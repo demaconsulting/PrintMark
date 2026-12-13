@@ -109,6 +109,142 @@ public class HelpCommandTests
     }
 
     /// <summary>
+    ///     Test that an argument list that does not start with the help verb is not answered and writes nothing.
+    /// </summary>
+    [Fact]
+    public void HelpCommand_TryRun_NotHelpVerb_ReturnsFalseAndWritesNothing()
+    {
+        // Arrange: a help command that writes to memory
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var command = HelpCommand.Create(output, error);
+
+        // Act: offer a normal command line, and one that has the verb in the wrong place
+        var answeredCompile = command.TryRun(["guide.md", "-o", "guide.pdf"], out _);
+        var answeredLate = command.TryRun(["--silent", "help"], out _);
+
+        // Assert: neither was answered, and nothing was written
+        Assert.False(answeredCompile);
+        Assert.False(answeredLate);
+        Assert.Equal(string.Empty, output.ToString());
+        Assert.Equal(string.Empty, error.ToString());
+    }
+
+    /// <summary>
+    ///     Test that an unknown topic is reported on the error writer with exit code 1.
+    /// </summary>
+    [Fact]
+    public void HelpCommand_TryRun_UnknownTopic_ReturnsOneAndWritesError()
+    {
+        // Arrange: a help command that writes to memory
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var command = HelpCommand.Create(output, error);
+
+        // Act: ask for a topic that does not exist
+        var answered = command.TryRun(["help", "no-such-topic"], out var exitCode);
+
+        // Assert: the command answered with exit code 1 and an error that names the topic and the known topics
+        Assert.True(answered);
+        Assert.Equal(1, exitCode);
+        Assert.Equal(string.Empty, output.ToString());
+        Assert.Contains("no-such-topic", error.ToString());
+        Assert.Contains("getting-started", error.ToString());
+    }
+
+    /// <summary>
+    ///     Test that an unknown option of the help command is reported on the error writer with exit code 1.
+    /// </summary>
+    [Fact]
+    public void HelpCommand_TryRun_UnknownOption_ReturnsOneAndWritesError()
+    {
+        // Arrange: a help command that writes to memory
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var command = HelpCommand.Create(output, error);
+
+        // Act: pass an option that the help command does not have, and one that lacks its value
+        var answeredUnknown = command.TryRun(["help", "--no-such-option"], out var unknownExit);
+        var answeredMissing = command.TryRun(["help", "command-line", "--example"], out var missingExit);
+
+        // Assert: both were answered with exit code 1 and an error, and nothing went to the output writer
+        Assert.True(answeredUnknown);
+        Assert.True(answeredMissing);
+        Assert.Equal(1, unknownExit);
+        Assert.Equal(1, missingExit);
+        Assert.Equal(string.Empty, output.ToString());
+        Assert.Contains("--no-such-option", error.ToString());
+        Assert.Contains("--example", error.ToString());
+    }
+
+    /// <summary>
+    ///     Test that the options --search, --example, and --json of HelpCards are available.
+    /// </summary>
+    [Fact]
+    public void HelpCommand_TryRun_SearchExampleAndJsonOptions_AnswerWithExitCodeZero()
+    {
+        // Arrange: a help command that writes to memory
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var command = HelpCommand.Create(output, error);
+
+        // Act: search, ask for one example, and ask for the index as JSON
+        var searched = command.TryRun(["help", "--search", "silent"], out var searchExit);
+        var searchText = output.ToString();
+        output.GetStringBuilder().Clear();
+        var example = command.TryRun(["help", "command-line", "--example", "compile"], out var exampleExit);
+        var exampleText = output.ToString();
+        output.GetStringBuilder().Clear();
+        var json = command.TryRun(["help", "--json"], out var jsonExit);
+        var jsonText = output.ToString();
+
+        // Assert: each was answered with exit code 0 and the expected content, and nothing was an error
+        Assert.True(searched && example && json);
+        Assert.Equal([0, 0, 0], [searchExit, exampleExit, jsonExit]);
+        Assert.Contains("command-line", searchText);
+        Assert.Contains("printmark guide.md --output guide.pdf", exampleText);
+        Assert.StartsWith("{", jsonText.TrimStart());
+        Assert.Equal(string.Empty, error.ToString());
+    }
+
+    /// <summary>
+    ///     Test that the shipped options map every failure of the help command to exit code 1.
+    /// </summary>
+    [Fact]
+    public void HelpCommand_CreateOptions_ExitCodes_UseZeroForSuccessAndOneForEveryFailure()
+    {
+        // Act: create the options that the tool ships
+        var exitCodes = HelpCommand.CreateOptions().ExitCodes;
+
+        // Assert: success is 0; usage errors and a defective catalog are both 1, where HelpCards would use 2 and 70
+        Assert.NotNull(exitCodes);
+        Assert.Equal(0, exitCodes.Success);
+        Assert.Equal(1, exitCodes.UsageError);
+        Assert.Equal(1, exitCodes.InternalError);
+    }
+
+    /// <summary>
+    ///     Test that the shipped catalog lists exactly the expected topics with their purpose tags.
+    /// </summary>
+    [Fact]
+    public void HelpCommand_CreateOptions_ShippedCatalog_HasExpectedTopicsAndPurposeTags()
+    {
+        // Arrange: the catalog the tool ships
+        var catalog = HelpCatalog.Create(HelpCommand.CreateOptions().GetCatalogConfiguration());
+
+        // Act: read the root topics, in order, with their tags
+        var roots = catalog.Cards.Where(card => HelpCommand.RootCardIds.Contains(card.Id)).ToList();
+
+        // Assert: the three topics are there, each with one of the purpose tags and no other tag
+        Assert.Equal(HelpCommand.RootCardIds.Order(StringComparer.Ordinal), roots.Select(card => card.Id).Order(StringComparer.Ordinal));
+        Assert.All(catalog.Cards, card =>
+        {
+            Assert.NotEmpty(card.Tags);
+            Assert.All(card.Tags, tag => Assert.Contains(tag, new[] { "tutorial", "reference", "troubleshooting" }));
+        });
+    }
+
+    /// <summary>
     ///     Test that every card prints in lines no wider than the maximum line width.
     /// </summary>
     [Fact]
@@ -117,24 +253,14 @@ public class HelpCommandTests
         // Arrange: the cards the tool ships
         var catalog = HelpCatalog.Create(HelpCommand.CreateOptions().GetCatalogConfiguration());
 
-        // Act: print every card with the shipped options but a fixed version, with its links and tokens
+        // Act: print every card through the help command with a fixed version, with its links and tokens
         // expanded, and measure its widest line
         var widths = catalog.Cards.Select(card =>
         {
             using var output = new StringWriter();
             using var error = new StringWriter();
-            var shipped = HelpCommand.CreateOptions(output, error);
-            var cli = HelpCli.Create(new HelpCliOptions
-            {
-                ToolName = shipped.ToolName,
-                Version = RepresentativeVersion,
-                ConfigureCatalog = shipped.ConfigureCatalog,
-                CommandTemplate = shipped.CommandTemplate,
-                DefaultWidth = shipped.DefaultWidth,
-                Output = output,
-                Error = error
-            });
-            var answered = cli.TryRun(["help", card.Id], out var exitCode);
+            var command = HelpCommand.Create(output, error, RepresentativeVersion);
+            var answered = command.TryRun(["help", card.Id], out var exitCode);
             return (card.Id, Answered: answered, ExitCode: exitCode, Width: output.ToString().Split('\n').Max(line => line.TrimEnd('\r').Length));
         }).ToList();
 

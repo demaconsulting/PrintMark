@@ -65,7 +65,8 @@ does not start with a dash is a Markdown input file.
 | `--number-headings` | Number the headings 1, 1.1, 1.1.1, and so on. |
 
 The command that [[#compile]] prints writes one file, and the one that [[#many]] prints sets several
-options. The PDF file is written only when the compilation has no error. It never replaces an input file.
+options. The PDF file is written only when the compilation has no error, and replaces an existing output file
+only then. It never replaces an input file.
 
 **General options.**
 
@@ -84,13 +85,16 @@ files) is replaced by readable text and reported as `Warning: file:line: PM0001:
 does not change the exit code. Notes are printed as `Info:` on stdout. An `Error:` line, such as a missing
 input file, an unusable option value, or a bad `SOURCE_DATE_EPOCH`, exits 1 and writes no PDF file.
 
-**Reproducible output.** The environment variable `SOURCE_DATE_EPOCH`, whole seconds since 1970-01-01 UTC, sets
-the creation date of the PDF file, as [[#reproducible]] shows. Without it the file has no date, so the same
-input always gives the same file on one .NET runtime.
+**Reproducible output.** The environment variable `SOURCE_DATE_EPOCH`, whole seconds since 1970-01-01 UTC from
+0 to 253402300799, sets the creation date of the PDF file, as [[#reproducible]] shows. Without it (or when it is
+empty) the file has no date, so the same input always gives the same file on one .NET runtime. Any other value is
+an error.
 
 **Order.** `--version`, when all arguments are valid, prints only the version and skips everything else.
 Without it, the tool prints a banner, then handles the first of `--help`, `--validate`, or the compilation.
 The command that [[#silent-log]] prints writes the version to the log file only.
+
+**Exit codes.** 0 means success; 1 means failure, for every kind of failure.
 
 **Errors.** An unknown argument, or an option without its value, prints `Error: ...` and exits 1
 ([[#unknown-option]]). These errors are found before `--silent` and `--log` take effect, so they are always
@@ -98,4 +102,4 @@ printed and never logged. Other errors, such as a missing input file, follow `--
 and also exit 1.
 
 **Help.** `help` is a command, not an option, and must be the first argument. `--silent` and `--log` do not
-apply to it, and an unknown topic exits 2.
+apply to it, and an unknown topic exits 1 like any other failure.

@@ -171,10 +171,10 @@ public class ProgramTests
     }
 
     /// <summary>
-    ///     Test that Main with invalid arguments returns non-zero exit code.
+    ///     Test that Main with invalid arguments returns exit code 1.
     /// </summary>
     [Fact]
-    public void Program_Main_WithInvalidArgs_ReturnsNonZeroExitCode()
+    public void Program_Main_WithInvalidArgs_ReturnsOne()
     {
         // Arrange: redirect stderr to suppress error output during test
         var originalError = Console.Error;
@@ -186,7 +186,7 @@ public class ProgramTests
             // Act: invoke Main with an invalid argument
             var result = Program.Main(["--invalid-argument"]);
 
-            // Assert: invalid arguments produce a non-zero exit code
+            // Assert: invalid arguments produce exit code 1, the one failure code of the tool
             Assert.Equal(1, result);
         }
         finally
@@ -314,16 +314,16 @@ public class ProgramTests
     }
 
     /// <summary>
-    ///     Test that the classification used by Main's expected-error catch includes every argument, file, and
-    ///     data failure type.
+    ///     Test that every kind of expected failure that reaches the entry point is reported as one 'Error:' line
+    ///     with exit code 1.
     /// </summary>
     /// <remarks>
-    ///     Only the classification is verified here. Main's catch, stderr format, and exit code are verified
-    ///     end to end by the Program_Main_* tests, with an argument failure and a file failure, because the
-    ///     other types need inputs that are hard to produce on every platform.
+    ///     The failures are raised through the action seam of <c>Program.Execute</c>, because most kinds need
+    ///     inputs that are hard to produce on every platform; the stderr format and the exit code are the
+    ///     observable behavior that is verified.
     /// </remarks>
     [Fact]
-    public void Program_IsExpectedError_ExpectedFailure_ReturnsTrue()
+    public void Program_Execute_ExpectedFailure_ReportsErrorAndReturnsOne()
     {
         // Arrange: one failure of every expected kind, including IOException subclasses
         Exception[] failures =
@@ -338,25 +338,112 @@ public class ProgramTests
             new FormatException("message"),
             new InvalidDataException("message")
         ];
+        var originalError = Console.Error;
+        try
+        {
+            foreach (var failure in failures)
+            {
+                using var errWriter = new StringWriter();
+                Console.SetError(errWriter);
 
-        // Act & Assert: each is classed as an expected error
-        Assert.All(failures, failure => Assert.True(Program.IsExpectedError(failure), failure.GetType().Name));
+                // Act: run the entry point with an action that raises the failure
+                var result = Program.Execute(["--silent"], _ => throw failure);
+
+                // Assert: one 'Error:' line with the message, and exit code 1
+                Assert.True(result == 1, failure.GetType().Name);
+                Assert.Equal("Error: message", errWriter.ToString().Trim());
+            }
+        }
+        finally
+        {
+            Console.SetError(originalError);
+        }
     }
 
     /// <summary>
-    ///     Test that a programming fault is not classed as an expected error.
+    ///     Test that a programming fault is reported as an unexpected error and re-thrown.
     /// </summary>
     [Fact]
-    public void Program_IsExpectedError_UnexpectedFailure_ReturnsFalse()
+    public void Program_Execute_UnexpectedFailure_ReportsUnexpectedErrorAndRethrows()
     {
         // Arrange: a failure that indicates a defect, not bad input
-        var exception = new NullReferenceException("message");
+        var originalError = Console.Error;
+        try
+        {
+            using var errWriter = new StringWriter();
+            Console.SetError(errWriter);
 
-        // Act: classify the failure
-        var expected = Program.IsExpectedError(exception);
+            // Act: run the entry point with an action that raises the failure
+            var exception = Assert.Throws<NullReferenceException>(
+                () => Program.Execute(["--silent"], _ => throw new NullReferenceException("defect")));
 
-        // Assert: it is not classed as expected, so it stays on the unexpected-error path
-        Assert.False(expected);
+            // Assert: the original exception is re-thrown for the runtime, after one 'Unexpected error:' line
+            Assert.Equal("defect", exception.Message);
+            Assert.Equal("Unexpected error: defect", errWriter.ToString().Trim());
+        }
+        finally
+        {
+            Console.SetError(originalError);
+        }
+    }
+
+    /// <summary>
+    ///     Test that the usage text lists the legacy --result alias and the range of --depth.
+    /// </summary>
+    [Fact]
+    public void Program_Run_WithHelpFlag_ListsResultAliasAndDepthRange()
+    {
+        // Arrange: capture console output
+        var originalOut = Console.Out;
+        try
+        {
+            using var outWriter = new StringWriter();
+            Console.SetOut(outWriter);
+            using var context = Context.Create(["--help"]);
+
+            // Act: print the usage
+            Program.Run(context);
+
+            // Assert: the alias and the depth range are documented
+            var output = outWriter.ToString();
+            Assert.Contains("--result <file>", output);
+            Assert.Contains("Legacy alias for --results", output);
+            Assert.Contains("1 to 6", output);
+        }
+        finally
+        {
+            Console.SetOut(originalOut);
+        }
+    }
+
+    /// <summary>
+    ///     Test that Main returns exit code 1, not the usage-error code of HelpCards, for an unknown help topic.
+    /// </summary>
+    [Fact]
+    public void Program_Main_WithUnknownHelpTopic_ReturnsOne()
+    {
+        // Arrange: capture console output
+        var originalOut = Console.Out;
+        var originalError = Console.Error;
+        try
+        {
+            using var outWriter = new StringWriter();
+            using var errWriter = new StringWriter();
+            Console.SetOut(outWriter);
+            Console.SetError(errWriter);
+
+            // Act: ask for a topic that does not exist
+            var result = Program.Main(["help", "no-such-topic"]);
+
+            // Assert: exit code 1, the single failure code of the tool, and a message that names the topic
+            Assert.Equal(1, result);
+            Assert.Contains("no-such-topic", errWriter.ToString());
+        }
+        finally
+        {
+            Console.SetOut(originalOut);
+            Console.SetError(originalError);
+        }
     }
 
     /// <summary>

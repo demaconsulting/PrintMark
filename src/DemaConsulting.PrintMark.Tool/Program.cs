@@ -55,22 +55,38 @@ internal static class Program
     ///     Main entry point for the PrintMark tool.
     /// </summary>
     /// <param name="args">Command-line arguments.</param>
-    /// <returns>Exit code: 0 for success, non-zero for failure.</returns>
+    /// <returns>Exit code: 0 for success, 1 for any failure.</returns>
+    /// <exception cref="Exception">Thrown when an unexpected error occurs; re-thrown after writing to stderr.</exception>
+    /// <remarks>
+    ///     The exit code of the tool is 0 for success and 1 for every failure, including a <c>help</c> command
+    ///     that fails. An unexpected exception is the one exception to the rule: it is re-thrown, so the exit
+    ///     code is the crash code of the runtime. See <see cref="Execute"/> for the handling.
+    /// </remarks>
+    public static int Main(string[] args) => Execute(args, Run);
+
+    /// <summary>
+    ///     Runs the tool with a given action in place of <see cref="Run"/>, and reports failures.
+    /// </summary>
+    /// <param name="args">Command-line arguments.</param>
+    /// <param name="run">The action that runs the program logic on the context.</param>
+    /// <returns>Exit code: 0 for success, 1 for any failure.</returns>
     /// <exception cref="Exception">Thrown when an unexpected error occurs; re-thrown after writing to stderr.</exception>
     /// <remarks>
     ///     <para>
     ///         The <c>help</c> command is answered first, by <see cref="HelpCommand"/>, before the
     ///         command-line options are parsed: <c>help</c> is a command and not an option, so
-    ///         <see cref="Context.Create"/> would reject it. Its exit code is returned as is.
+    ///         <see cref="Context.Create"/> would reject it. Its exit code is returned as is (0 or 1).
     ///     </para>
     ///     <para>
-    ///         Expected failures (see <see cref="IsExpectedError"/>) have their messages written to
-    ///         stderr as <c>Error: {message}</c>, and exit code 1 is returned without a stack trace. Any
-    ///         other exception is written to stderr and then re-thrown so that the runtime can record it
-    ///         in event logs.
+    ///         Expected failures (an argument or operation error, a file-system error, an unsupported path
+    ///         format, or bad data) have their messages written to stderr as <c>Error: {message}</c>, and exit
+    ///         code 1 is returned without a stack trace. Any other exception is written to stderr as
+    ///         <c>Unexpected error: {message}</c> and then re-thrown so that the runtime can record it in event
+    ///         logs. The action is a seam for tests, which raise each kind of failure through it;
+    ///         <see cref="Main"/> passes <see cref="Run"/>.
     ///     </para>
     /// </remarks>
-    public static int Main(string[] args)
+    internal static int Execute(string[] args, Action<Context> run)
     {
         try
         {
@@ -84,7 +100,7 @@ internal static class Program
             using var context = Context.Create(args);
 
             // Run the program logic
-            Run(context);
+            run(context);
 
             // Return the exit code from the context
             return context.ExitCode;
@@ -106,7 +122,7 @@ internal static class Program
     /// <summary>
     ///     Determines whether an exception is an expected failure that is reported as a plain error.
     /// </summary>
-    /// <param name="ex">The exception that reached <see cref="Main"/>. Must not be null.</param>
+    /// <param name="ex">The exception that reached <see cref="Execute"/>. Must not be null.</param>
     /// <returns>
     ///     <see langword="true"/> for argument and operation errors, file-system errors
     ///     (<see cref="IOException"/> and its subclasses, <see cref="UnauthorizedAccessException"/>,
@@ -121,7 +137,7 @@ internal static class Program
     ///     exceptions it uses (such as <c>JsonException</c>, <c>XmlException</c>, or <c>YamlException</c>)
     ///     and <c>HttpRequestException</c> to this list. Stateless and thread-safe.
     /// </remarks>
-    internal static bool IsExpectedError(Exception ex) =>
+    private static bool IsExpectedError(Exception ex) =>
         ex is ArgumentException
             or InvalidOperationException
             or IOException
@@ -207,7 +223,8 @@ internal static class Program
         context.WriteLine("  --silent                   Suppress console output");
         context.WriteLine("  --validate                 Run self-validation");
         context.WriteLine("  --results <file>           Write validation results to file (.trx or .xml)");
-        context.WriteLine("  --depth <#>                Set heading depth for markdown output (default: 1)");
+        context.WriteLine("  --result <file>            Legacy alias for --results");
+        context.WriteLine("  --depth <#>                Set heading depth for markdown output, 1 to 6 (default: 1)");
         context.WriteLine("  --log <file>               Write output to log file");
         context.WriteLine("");
         context.WriteLine(HelpCommand.Default.Footer);

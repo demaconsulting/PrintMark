@@ -28,8 +28,10 @@ namespace DemaConsulting.PrintMark.Tool.Cli;
 /// </summary>
 /// <remarks>
 ///     The only unit that references HelpCards. Creating an instance performs no I/O, and the catalog is
-///     built only when the first argument is <c>help</c>. The exit codes and the bypass of <see cref="Context"/>
-///     are described in the HelpCommand design.
+///     built only when the first argument is <c>help</c>. Exit codes follow the one rule of the tool: 0 for
+///     success and 1 for every failure (a wrong argument, an unknown topic, or a defective catalog), where
+///     HelpCards would use 2 and 70 by default. The bypass of <see cref="Context"/> is described in the
+///     HelpCommand design.
 /// </remarks>
 internal sealed class HelpCommand
 {
@@ -65,13 +67,14 @@ internal sealed class HelpCommand
     /// </summary>
     /// <param name="output">The writer for output, or <see langword="null"/> for the console output.</param>
     /// <param name="error">The writer for errors, or <see langword="null"/> for the console error.</param>
-    private HelpCommand(TextWriter? output, TextWriter? error) =>
-        _cli = HelpCli.Create(CreateOptions(output, error));
+    /// <param name="version">The version to show, or <see langword="null"/> for <see cref="Program.Version"/>.</param>
+    private HelpCommand(TextWriter? output, TextWriter? error, string? version) =>
+        _cli = HelpCli.Create(CreateOptions(output, error, version));
 
     /// <summary>
     ///     Gets the instance used by the tool, which writes to the console.
     /// </summary>
-    internal static HelpCommand Default { get; } = new(null, null);
+    internal static HelpCommand Default { get; } = new(null, null, null);
 
     /// <summary>
     ///     Gets the sentence that ends the usage text and points to <c>printmark help</c>.
@@ -84,18 +87,20 @@ internal sealed class HelpCommand
     /// </summary>
     /// <param name="output">The writer for output, or <see langword="null"/> for the console output.</param>
     /// <param name="error">The writer for errors, or <see langword="null"/> for the console error.</param>
+    /// <param name="version">The version to show, or <see langword="null"/> for <see cref="Program.Version"/>.</param>
     /// <returns>The options.</returns>
-    internal static HelpCliOptions CreateOptions(TextWriter? output = null, TextWriter? error = null) =>
+    internal static HelpCliOptions CreateOptions(TextWriter? output = null, TextWriter? error = null, string? version = null) =>
         new()
         {
             ToolName = ToolName,
-            Version = Program.Version,
+            Version = version ?? Program.Version,
             ConfigureCatalog = (builder, _) => builder
                 .AddSource(Cards)
                 .TagVocabulary(PurposeTags, PurposeTags)
                 .ExpectedRoots(RootCardIds),
             UsageLines = [$"{ToolName} help [topic]", $"{ToolName} help --search <words>"],
             IndexPreamble = $"Start with '{ToolName} help getting-started'.",
+            ExitCodes = new HelpCliExitCodes { Success = 0, UsageError = 1, InternalError = 1 },
             Output = output,
             Error = error
         };
@@ -105,8 +110,10 @@ internal sealed class HelpCommand
     /// </summary>
     /// <param name="output">The writer for output.</param>
     /// <param name="error">The writer for errors.</param>
+    /// <param name="version">The version to show, or <see langword="null"/> for <see cref="Program.Version"/>.</param>
     /// <returns>The new help command.</returns>
-    internal static HelpCommand Create(TextWriter output, TextWriter error) => new(output, error);
+    internal static HelpCommand Create(TextWriter output, TextWriter error, string? version = null) =>
+        new(output, error, version);
 
     /// <summary>
     ///     Runs the help command when the first argument is <c>help</c>.
