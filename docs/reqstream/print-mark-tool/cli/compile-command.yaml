@@ -1,0 +1,91 @@
+---
+# Software Unit Requirements for the CompileCommand Class
+#
+# The CompileCommand class compiles the Markdown files named on the command line into one PDF file with the
+# PrintMark library. It is the unit between the command line and the library.
+
+sections:
+  - title: PrintMarkTool Requirements
+    sections:
+      - title: Cli Subsystem Requirements
+        sections:
+          - title: CompileCommand Unit Requirements
+            requirements:
+              - id: PrintMark-CompileCommand-InputChecks
+                title: >-
+                  The CompileCommand class shall report an error and compile nothing when no input file or no
+                  output file is given, when an input file does not exist, when an input file is listed more than
+                  once, or when the output file is also an input file.
+                justification: |
+                  These mistakes are found before any file is read. Every missing file is named in one run, a
+                  repeated file would repeat its chapter, and writing the output over an input would destroy the
+                  source of the document.
+                tests:
+                  - CompileCommand_Run_NullContext_ThrowsArgumentNullException
+                  - CompileCommand_Run_NoInputFiles_ReportsError
+                  - CompileCommand_Run_NoOutputFile_ReportsError
+                  - CompileCommand_Run_MissingInputFile_ReportsErrorAndWritesNothing
+                  - CompileCommand_Run_OutputIsAlsoInput_ReportsError
+                  - CompileCommand_Run_InputListedTwice_ReportsError
+
+              - id: PrintMark-CompileCommand-Options
+                title: >-
+                  The CompileCommand class shall pass the title, author, subject, keywords, language, page size,
+                  justification, and heading numbering of the context to the compilation.
+                justification: |
+                  The options chosen on the command line must change the document in the way they say, and only
+                  the compiler decides how.
+                tests:
+                  - CompileCommand_Run_DocumentOptions_AppliedToPdf
+                  - CompileCommand_Run_PageSizeA4_UsesA4Pages
+                  - CompileCommand_Run_JustifyAndNumberHeadings_AppliedToPdf
+
+              - id: PrintMark-CompileCommand-CreationDate
+                title: >-
+                  The CompileCommand class shall record the date given by the `SOURCE_DATE_EPOCH` environment
+                  variable as the creation date of the document, record no date when the variable is not set, and
+                  report an error when the variable is not a whole number of seconds.
+                justification: |
+                  A date that comes from the clock would make every build different. The variable is the one
+                  place where the caller supplies the date, so the same inputs give the same file.
+                tests:
+                  - CompileCommand_Run_SourceDateEpoch_SetsCreationDate
+                  - CompileCommand_Run_InvalidSourceDateEpoch_ReportsError
+                  - CompileCommand_Run_RepeatedRuns_ProduceIdenticalBytes
+
+              - id: PrintMark-CompileCommand-Diagnostics
+                title: >-
+                  The CompileCommand class shall report every diagnostic of the compilation with its severity, its
+                  file and line, its code, and its message, writing a warning with the warning channel of the
+                  context and an error with the error channel.
+                justification: |
+                  The author must be able to find the text behind a diagnostic, and an editor or a build log can
+                  link a `file:line:` prefix. A warning must not fail the build.
+                tests:
+                  - CompileCommand_Run_Warnings_WrittenToStderrAndExitCodeIsZero
+                  - CompileCommand_Run_WarningsWhenSilent_NotPrintedButLogged
+
+              - id: PrintMark-CompileCommand-WritesOutput
+                title: >-
+                  The CompileCommand class shall write the PDF file that the compilation of all input files, in
+                  command-line order, gives, create the folder of the output file when it does not exist, and
+                  report the output file and the number of pages.
+                justification: |
+                  This is the result that the user asked for. Creating the folder spares the user a separate
+                  step, and the page count confirms what was written.
+                tests:
+                  - CompileCommand_Run_OneFile_WritesPdfAndReportsPageCount
+                  - CompileCommand_Run_SeveralFiles_JoinsInCommandLineOrder
+                  - CompileCommand_Run_OutputFolderMissing_CreatesFolder
+
+              - id: PrintMark-CompileCommand-Errors
+                title: >-
+                  The CompileCommand class shall report a compilation that has an error diagnostic, and an option
+                  value that the compiler rejects, as an error with a message that has no parameter name, and
+                  shall write no output file.
+                justification: |
+                  A document with an error must not be mistaken for a good one, so no file is written and the exit
+                  code is 1. The message is for a user of the command line, not for a programmer.
+                tests:
+                  - CompileCommand_Run_InvalidLanguage_ReportsErrorWithoutParameterName
+                  - CompileCommand_Run_MissingInputFile_ReportsErrorAndWritesNothing

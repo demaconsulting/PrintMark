@@ -1,7 +1,7 @@
 # Introduction
 
 This document provides the verification design for PrintMark, a .NET library that compiles Markdown into print-ready,
-tagged PDF documents.
+tagged PDF documents, and for the command-line tool `printmark` that compiles Markdown files with it.
 
 ## Purpose
 
@@ -32,12 +32,21 @@ constituent software items, specifically:
   **LineBreaker**, **BlockLayouter**, **Paginator**, and **PageLayout** units
 - **Rendering (Subsystem)** — Pages of positioned content to a tagged PDF file, with the **PdfRenderer** and
   **StructureTagger** units
+- **PrintMarkTool (System)** — The command-line tool `printmark` that compiles Markdown files into a PDF file with
+  the library
+- **Program (Unit)** — The entry point of the tool: error handling, dispatch, version, and usage output
+- **Cli (Subsystem)** — Command-line parsing and the commands, with the **Context**, **HelpCommand**, and
+  **CompileCommand** units
+- **SelfTest (Subsystem)** — Self-validation of the tool, with the **Validation** unit
+- **Utilities (Subsystem)** — Helper code of the tool, with the **PathHelpers** unit
 
-The following runtime OTS items and Shared Packages are also covered; they ship with the library:
+The following runtime OTS items and Shared Packages are also covered; they ship with the library or the tool:
 
-- **Markdig** — Markdown parser
-- **Liberation Fonts** — bundled typefaces, embedded in the output
-- **PdfKit** (Shared Package) — PDF writing and font embedding
+- **Markdig** — Markdown parser (library)
+- **Liberation Fonts** — bundled typefaces, embedded in the output (library)
+- **PdfKit** (Shared Package) — PDF writing and font embedding (library)
+- **HelpCards** — built-in help library (tool)
+- **TestResults** — test-results serialization library (tool)
 
 The following OTS items are also covered. All of them are OTS tools that build, test, and
 document the library but never ship with it:
@@ -80,6 +89,9 @@ trees. In-house items have artifacts in these parallel locations:
 - Source code: `src/{System}/.../{Item}.cs` (PascalCase for C#)
 - Tests: `test/{System}.Tests/.../{Item}Tests.cs` (PascalCase for C#)
 
+Here `{System}` is `DemaConsulting.PrintMark` for the library and `DemaConsulting.PrintMark.Tool` for the tool, and
+`{system}` in the other paths is `print-mark-library` or `print-mark-tool`.
+
 OTS tools have parallel artifacts in:
 
 - Requirements: `docs/reqstream/ots/tools/{tool-name}.yaml` (kebab-case)
@@ -90,7 +102,9 @@ Runtime OTS items and Shared Packages have parallel artifacts in:
 
 - Requirements: `docs/reqstream/ots/{ots-name}.yaml` and `docs/reqstream/shared/{package-name}.yaml` (kebab-case)
 - Verification: `docs/verification/ots/{ots-name}.md` and `docs/verification/shared/{package-name}.md` (kebab-case)
-- Tests of runtime OTS items: `test/OtsSoftwareTests/{OtsName}Tests.cs`
+- Tests of runtime OTS items of the library: `test/OtsSoftwareTests/{OtsName}Tests.cs`
+- Tests of runtime OTS items of the tool (HelpCards and TestResults): the tool's own tests in
+  `test/DemaConsulting.PrintMark.Tool.Tests/`, named in each item's verification document
 - SysML2 model: `docs/sysml2/model/ots.sysml` and `docs/sysml2/model/shared.sysml`
 
 Review-sets: defined in `.reviewmark.yaml`

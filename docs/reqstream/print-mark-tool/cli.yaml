@@ -1,0 +1,202 @@
+---
+# Cli Subsystem Requirements
+#
+# PURPOSE:
+# - Define requirements for the PrintMarkTool Cli subsystem
+# - The Cli subsystem spans Context.cs (command-line argument parsing and I/O), HelpCommand.cs (the built-in
+#   help command), and CompileCommand.cs (the compilation of the Markdown files)
+# - Subsystem requirements describe the externally visible command-line interface behavior
+
+sections:
+  - title: PrintMarkTool Requirements
+    sections:
+      - title: Cli Subsystem Requirements
+        requirements:
+          - id: PrintMark-Cli-CompileFiles
+            title: >-
+              The Cli subsystem shall take the Markdown files and the output file from the command line and write
+              the PDF file that the compilation of those files gives.
+            justification: |
+              The command line is the whole interface of the tool: the files to compile, in order, and the file to
+              write. The subsystem carries them from the arguments, through the compilation, to the written file,
+              so that the rest of the tool never reads the command line.
+            children:
+              - PrintMark-Context-InputFiles
+              - PrintMark-Context-Output
+              - PrintMark-CompileCommand-WritesOutput
+            tests:
+              - CliSubsystem_CompileFlow_ContextAndCompileCommand_WritesPdf
+
+          - id: PrintMark-Cli-CompileOptions
+            title: >-
+              The Cli subsystem shall apply the document, page size, and layout options of the command line to the
+              compilation.
+            justification: |
+              Title, metadata, paper size, justification, and heading numbers are the choices that an author makes
+              for a document. They must reach the compiler exactly as given, with a clear error for a value that
+              cannot be used.
+            children:
+              - PrintMark-Context-DocumentOptions
+              - PrintMark-Context-PageSize
+              - PrintMark-Context-LayoutFlags
+              - PrintMark-CompileCommand-Options
+            tests:
+              - CliSubsystem_CompileFlow_ContextAndCompileCommand_WritesPdf
+
+          - id: PrintMark-Cli-Diagnostics
+            title: >-
+              The Cli subsystem shall report the problems of a compilation on the error channel, a warning without
+              changing the exit code and an error with exit code 1, and shall write no file after an error.
+            justification: |
+              A build must not fail for a warning and must fail for an error. Both go to standard error so that
+              they never mix with data on standard output, and both reach the log file.
+            children:
+              - PrintMark-Context-WriteWarning
+              - PrintMark-CompileCommand-InputChecks
+              - PrintMark-CompileCommand-Diagnostics
+              - PrintMark-CompileCommand-Errors
+            tests:
+              - CliSubsystem_CompileDiagnostics_WarningsAndErrors_UseStderrAndExitCodes
+
+          - id: PrintMark-Cli-ArgumentParsing
+            title: The Cli subsystem shall accept command-line arguments and expose the parsed state to callers.
+            justification: |
+              Provides a standardized approach to command-line argument parsing across all
+              DEMA Consulting DotNet Tools. The Context class encapsulates all parsed flags
+              so that the rest of the tool has a single, consistent entry point for reading
+              CLI arguments.
+            children:
+              - PrintMark-Context-ArgumentParsing
+            tests:
+              - CliSubsystem_VersionFlow_ContextAndProgram_DisplaysVersionAndExits
+              - CliSubsystem_HelpFlow_ContextAndProgram_DisplaysHelpAndExits
+              - CliSubsystem_HelpFlow_ContextAndProgram_DisplaysHelpAndExits_WithShortQuestionFlag
+              - CliSubsystem_HelpFlow_ContextAndProgram_DisplaysHelpAndExits_WithShortHFlag
+              - CliSubsystem_ValidateFlow_ContextAndProgram_RunsValidationAndExits
+
+          - id: PrintMark-Cli-OutputChannels
+            title: >-
+              The Cli subsystem shall expose output channels (standard output and
+              error) so that callers can produce output without direct console
+              access.
+            justification: |
+              Decoupling output production from direct Console access enables testability
+              and flexible output routing (console, log file, or both) without requiring
+              callers to manage I/O directly.
+            children:
+              - PrintMark-Context-ConsoleOutput
+            tests:
+              - CliSubsystem_SilentFlow_ContextAndProgram_SuppressesOutput
+              - CliSubsystem_ErrorOutput_ContextAndProgram_WritesErrorToStderr
+
+          - id: PrintMark-Cli-Version
+            title: The Cli subsystem shall support -v and --version flags to signal version display.
+            justification: |
+              Users need to quickly identify the version of the tool they are using for
+              troubleshooting and compatibility verification.
+            tests:
+              - CliSubsystem_VersionFlow_ContextAndProgram_DisplaysVersionAndExits
+              - CliSubsystem_VersionFlow_ContextAndProgram_DisplaysVersionAndExits_WithShortVFlag
+
+          - id: PrintMark-Cli-Help
+            title: The Cli subsystem shall support -?, -h, and --help flags to signal help display.
+            justification: |
+              Users need access to command-line usage documentation without requiring
+              external resources.
+            tests:
+              - CliSubsystem_HelpFlow_ContextAndProgram_DisplaysHelpAndExits
+              - CliSubsystem_HelpFlow_ContextAndProgram_DisplaysHelpAndExits_WithShortQuestionFlag
+              - CliSubsystem_HelpFlow_ContextAndProgram_DisplaysHelpAndExits_WithShortHFlag
+
+          - id: PrintMark-Cli-Silent
+            title: The Cli subsystem shall support --silent flag to suppress console output.
+            justification: |
+              Enables automated scripts and CI/CD pipelines to run the tool without
+              cluttering output logs.
+            children:
+              - PrintMark-Context-Silent
+            tests:
+              - CliSubsystem_SilentFlow_ContextAndProgram_SuppressesOutput
+
+          - id: PrintMark-Cli-Validate
+            title: The Cli subsystem shall support --validate flag to signal self-validation.
+            justification: |
+              Provides a built-in mechanism to verify the tool is functioning correctly
+              in the deployment environment.
+            tests:
+              - CliSubsystem_ValidateFlow_ContextAndProgram_RunsValidationAndExits
+
+          - id: PrintMark-Cli-Results
+            title: The Cli subsystem shall support --results flag to specify a test results output file.
+            justification: |
+              Enables integration with CI/CD systems that expect standard test result formats.
+            tests:
+              - CliSubsystem_ResultsFlow_ContextAndProgram_WritesResultsFile
+
+          - id: PrintMark-Cli-Depth
+            title: The Cli subsystem shall support --depth flag to control the heading depth of markdown output.
+            justification: |
+              Enables validation output to be embedded within larger markdown documents at
+              the appropriate heading level, supporting documentation workflows that combine
+              multiple reports.
+            tests:
+              - CliSubsystem_DepthFlow_ContextAndProgram_AdjustsHeadingDepth
+
+          - id: PrintMark-Cli-Log
+            title: The Cli subsystem shall support --log flag to write output to a log file.
+            justification: |
+              Provides persistent logging for debugging and audit trails.
+            children:
+              - PrintMark-Context-LogOutput
+              - PrintMark-Context-LogFailure
+            tests:
+              - CliSubsystem_LogFlow_ContextAndProgram_WritesLogFile
+
+          - id: PrintMark-Cli-ErrorOutput
+            title: The Cli subsystem shall write error messages to stderr.
+            justification: |
+              Error messages must be written to stderr so they remain visible to the user
+              without polluting stdout, which consumers may pipe or redirect for data capture.
+            children:
+              - PrintMark-Context-ErrorOutput
+            tests:
+              - CliSubsystem_ErrorOutput_ContextAndProgram_WritesErrorToStderr
+
+          - id: PrintMark-Cli-InvalidArgs
+            title: The Cli subsystem shall reject unknown or malformed command-line arguments with a descriptive error.
+            justification: |
+              Providing clear feedback for invalid arguments helps users quickly correct
+              mistakes and prevents silent misconfiguration.
+            children:
+              - PrintMark-Context-InvalidArgs
+            tests:
+              - CliSubsystem_InvalidArgs_ContextAndProgram_RejectsUnknownArgumentsAndExitsNonZero
+
+          - id: PrintMark-Cli-ExitCode
+            title: The Cli subsystem shall return a non-zero exit code on failure.
+            justification: |
+              Callers (scripts, CI/CD pipelines) must be able to detect failure conditions
+              programmatically via the process exit code.
+            children:
+              - PrintMark-Context-ExitCode
+            tests:
+              - CliSubsystem_InvalidArgs_ContextAndProgram_RejectsUnknownArgumentsAndExitsNonZero
+
+          - id: PrintMark-Cli-ResultAlias
+            title: The Cli subsystem shall accept `--result` as a legacy alias for `--results` when parsing arguments.
+            justification: |
+              Backward compatibility with scripts that use the earlier `--result` spelling
+              prevents breakage when upgrading to newer tool versions.
+            tests:
+              - CliSubsystem_ResultAliasFlow_ContextAndProgram_WritesResultsFile
+
+          - id: PrintMark-Cli-HelpTopics
+            title: The Cli subsystem shall answer the `help` command from built-in help cards.
+            justification: |
+              Users and AI agents need help topics with worked examples from the installed tool.
+            children:
+              - PrintMark-HelpCommand-HelpVerb
+              - PrintMark-HelpCommand-ValidCards
+              - PrintMark-HelpCommand-LineWidth
+            tests:
+              - CliSubsystem_HelpCommand_TopicRequested_PrintsTopic

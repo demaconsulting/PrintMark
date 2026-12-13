@@ -2,12 +2,15 @@
 // Per SysML2Tools syntax, 'expose' is only valid inside a named 'view' usage
 // (not a 'view def' definition), and it - not 'render' - is what scopes the
 // rendered diagram content.
-package PrintMarkLibraryDesignViews {
+package PrintMarkDesignViews {
     private import StandardViewDefinitions::*;
     private import PrintMarkLibrary::*;
+    private import PrintMarkTool::*;
 
     view SoftwareStructureView : InterconnectionView {
         expose PrintMarkLibrary::PrintMarkLibrarySystem;
+        expose PrintMarkTool::PrintMarkToolSystem;
+        filter not (@SysML::Documentation);
     }
 
     view PrintMarkLibraryView {
@@ -45,6 +48,33 @@ package PrintMarkLibraryDesignViews {
         expose PrintMarkLibrary_PageLayout::PageLayout;
         expose OtsDependencies::LiberationFonts;
         expose SharedPackages::PdfKit;
+    }
+
+    view PrintMarkToolView {
+        expose PrintMarkToolSystem;
+    }
+
+    view CliView {
+        expose CliSubsystem;
+    }
+
+    view SelfTestView {
+        expose SelfTestSubsystem;
+    }
+
+    view UtilitiesView {
+        expose UtilitiesSubsystem;
+    }
+
+    view CliDependenciesView {
+        doc /* The dependencies of the units of the Cli subsystem, the Program that dispatches to them, and the units that they use. */
+        expose PrintMarkTool_Program::Program;
+        expose PrintMarkTool_Context::Context;
+        expose PrintMarkTool_HelpCommand::HelpCommand;
+        expose PrintMarkTool_CompileCommand::CompileCommand;
+        expose PrintMarkTool_PathHelpers::PathHelpers;
+        expose PrintMarkLibrary_Compiler::Compiler;
+        expose OtsDependencies::HelpCards;
     }
 
     view ToolchainView : InterconnectionView {

@@ -1,0 +1,196 @@
+# PrintMarkTool System Design
+
+This document provides the system-level design for PrintMarkTool, the `DemaConsulting.PrintMark.Tool` package that
+installs the `printmark` command, which compiles Markdown files into one print-ready, tagged PDF file.
+
+![PrintMarkTool Structure](PrintMarkToolView.svg)
+
+## Architecture
+
+PrintMarkTool is a command-line application built on .NET. It is one system with one top-level unit (`Program`) and
+three subsystems (`Cli`, `SelfTest`, and `Utilities`):
+
+| Item | Kind | Responsibility |
+| --- | --- | --- |
+| `Program` | unit | Entry point: answers the `help` command, creates the `Context`, dispatches, returns the exit code |
+| `Cli` | subsystem | The command-line interface: `Context`, `HelpCommand`, and `CompileCommand` |
+| `Context` | unit of `Cli` | Parses the arguments, owns the output channels and the exit code |
+| `HelpCommand` | unit of `Cli` | Answers `printmark help` from the help cards embedded in the tool assembly |
+| `CompileCommand` | unit of `Cli` | Compiles the input files with the PrintMark library and writes the PDF file |
+| `SelfTest` | subsystem | The self-validation that `--validate` runs: `Validation` |
+| `Utilities` | subsystem | Shared helpers: `PathHelpers` |
+
+`Program` is the entry point. It first offers the arguments to `HelpCommand`, which answers the `help` command from the
+built-in help cards. Otherwise it creates a `Context` from the `Cli` subsystem, dispatches to one action (version,
+help, self-validation, or compilation), and returns the exit code from `Context`. The compilation is the main action:
+`CompileCommand` reads the input files, calls the public API of PrintMarkLibrary, reports the diagnostics through the
+`Context`, and writes the PDF file. `Validation` calls `Program.Run` and `CompileCommand.Run` to exercise the tool
+during self-testing, and uses `PathHelpers` to create the folder of an output file; `Context` and `CompileCommand` use
+`PathHelpers` for the same purpose.
+
+The tool contains no PDF, Markdown, or layout code of its own. Everything that the document looks like is decided by
+PrintMarkLibrary; the tool only turns command-line arguments into library options and library diagnostics into
+messages.
+
+## External Interfaces
+
+**Command-Line Interface**: The primary input interface for tool invocation.
+
+- *Type*: CLI.
+- *Role*: Consumer (the host environment invokes the system with command-line arguments).
+- *Contract*: Accepts the `help` command as the first argument (see Help Command below), or any number of Markdown
+  input files followed or preceded by `-o`/`--output <file>` and the options `--title <text>`, `--author <text>`,
+  `--subject <text>`, `--keywords <list>`, `--language <tag>`, `--page-size letter|a4`, `--justify`, and
+  `--number-headings`; and the general options `-v`/`--version`, `-?`/`-h`/`--help`, `--silent`, `--validate`,
+  `--results <file>`, `--result <file>` (legacy alias for `--results`), `--depth <n>`, and `--log <file>`. An
+  argument that does not start with a dash is an input file. Returns exit code 0 for success and 1 for failures.
+- *Constraints*: Unknown arguments cause exit code 1 and an error message on stderr. A run without input files, or
+  without an output file, is an error. *Error reporting and `--silent`/`--log`*: argument errors, and a log file that
+  cannot be opened, are found while the `Context` is being created, before `--silent` and `--log` take effect, so they
+  are always printed to stderr and never logged. Every error found after that is reported through
+  `Context.WriteError`: `--silent` hides it from the console, `--log` records it, and the exit code is 1 either way.
+  An exception that escapes to `Program.Main` is printed to stderr like an argument error.
+
+**Markdown Files** (inbound): the input files named on the command line.
+
+- *Type*: Files.
+- *Role*: Consumer.
+- *Contract*: UTF-8 Markdown text, joined in the order of the command line into one document.
+- *Constraints*: Every file must exist; a file listed twice, or equal to the output file, is an error. Markdown has no
+  syntax errors, so a file is never rejected for its content: constructs that cannot be rendered are replaced by
+  readable text and reported as warnings.
+
+**PDF File** (outbound): the output file named with `--output`.
+
+- *Type*: File.
+- *Role*: Provider.
+- *Contract*: A tagged PDF file written by PrintMarkLibrary. The folder of the file is created when it does not
+  exist. The file is written only when the compilation has no error, so a failed run leaves no new file and never
+  replaces an input file.
+- *Constraints*: The path must be writable; a folder that cannot be created, or a file that cannot be written, is
+  reported as an `Error:` with exit code 1.
+
+**SOURCE_DATE_EPOCH** (inbound): the environment variable of the Reproducible Builds project.
+
+- *Type*: Environment variable.
+- *Role*: Consumer.
+- *Contract*: A whole number of seconds since 1970-01-01T00:00:00Z. When it is set, the creation date of the PDF
+  file is that instant. When it is not set or empty, the file carries no creation date, so compiling the same
+  files with the same options always gives the same bytes.
+- *Constraints*: Any other value is an error (exit code 1) and nothing is written.
+
+**Help Command**: Built-in help, answered from help cards embedded in the tool assembly.
+
+- *Type*: CLI.
+- *Role*: Provider.
+- *Contract*: `printmark help` prints the topic index and `printmark help <topic>` prints a topic card with its
+  examples; HelpCards adds `--example`, `--search`, and `--json`. Returns exit code 0 for success, 2 for a wrong
+  help argument or an unknown topic, and 70 for a defective card catalog.
+- *Constraints*: `help` must be the first argument. It is answered before the options are parsed, so `--silent` and
+  `--log` do not apply and no banner is printed.
+
+**Standard Output**: Normal program output written to `Console.Out`.
+
+- *Type*: Standard I/O.
+- *Role*: Provider.
+- *Contract*: Writes the version, the banner, the help text, the validation summary, notes of the compilation, and
+  the line that reports the file written and its number of pages. Suppressed when `--silent` is active; the log file
+  still receives all output.
+- *Constraints*: Human-readable text; no machine-parseable format contract.
+
+**Standard Error**: Warning and error output written to `Console.Error`.
+
+- *Type*: Standard I/O.
+- *Role*: Provider.
+- *Contract*: Writes warnings of the compilation in yellow, and error messages in red when a failure occurs. A
+  diagnostic is written as `Warning: guide.md:12: PM0002: message` (severity, file, line, stable code, message; an
+  error has the same form with `Error:`), with the file and line left out when the diagnostic has none. A warning
+  never changes the exit code. Output sent through the context is suppressed when `--silent` is active, but the exit
+  code is still set to 1 for an error; argument errors are always written (see *Error reporting* under Command-Line
+  Interface).
+- *Constraints*: Color output requires a terminal that supports `ConsoleColor`.
+
+**Log File**: Optional persistent output file.
+
+- *Type*: File.
+- *Role*: Provider.
+- *Contract*: When `--log <file>` is supplied, all `Context.WriteLine`, `Context.WriteWarning`, and
+  `Context.WriteError` output is written to the file regardless of `--silent`. The file is truncated at open, and its
+  folder is created when it does not exist.
+- *Constraints*: The path must be writable; failure to create the folder or open the file raises an
+  `InvalidOperationException` and causes exit code 1.
+
+**Results File**: Optional self-validation results file.
+
+- *Type*: File.
+- *Role*: Provider.
+- *Contract*: When `--results <file>` is supplied alongside `--validate`, self-validation results are serialized to
+  the file. Extension `.trx` selects MSTest TRX format; `.xml` selects JUnit XML format. The folder of the file is
+  created when it does not exist.
+- *Constraints*: Any other extension causes an error message and exit code 1; no file is written. A folder that
+  cannot be created, or a file that cannot be written, is reported through `Context.WriteError` and causes exit code
+  1.
+
+## Dependencies
+
+- **PrintMarkLibrary** (the library system of this repository): compiles the Markdown into the PDF file. The tool uses
+  only its public API (`PrintMarkCompiler`, `CompileOptions`, `CompileResult`, `MarkdownSource`, `Diagnostic`,
+  `DiagnosticSeverity`, and `PageSize`); see *System Design* of PrintMarkLibrary. The package of the tool carries the
+  library with everything that the library ships with: Markdig, the Liberation Fonts, and PdfKit. The tool does not
+  reference them directly, so their design and verification are recorded once, for the library.
+- **DemaConsulting.TestResults**: provides `TestResults`, `TestResult`, and `TestOutcome` for accumulating
+  self-validation results, and `TrxSerializer` and `JUnitSerializer` (`DemaConsulting.TestResults.IO`) for writing
+  results files (see *TestResults*, the OTS integration design).
+- **DemaConsulting.HelpCards**: loads, validates, and serves the built-in help cards for the `help` command (see
+  *HelpCards*, the OTS integration design).
+
+The OTS tools that build, test, and document the tool never ship; they are described in *OTS Integration Design*.
+
+## Risk Control Measures
+
+N/A - PrintMarkTool is a document-publishing tool with no safety-critical functionality that requires risk control
+measures (IEC 62304 §5.3.3). Its quality measures are that it never overwrites an input file, writes no output after
+an error, and produces the same bytes for the same inputs.
+
+## Data Flow
+
+1. The host environment starts the tool process and passes command-line arguments to `Program.Main`.
+2. `Program.Main` offers the arguments to `HelpCommand.TryRun`. When the first argument is `help`, the help command
+   builds the card catalog, writes its answer to the console, and `Program.Main` returns its exit code. Any other
+   first argument returns at once without building the catalog.
+3. `Program.Main` calls `Context.Create(args)`, which parses the arguments (input files, output file, document
+   options, page size, layout flags, and the general options) and opens the log file if `--log` was specified. An
+   `ArgumentException` or `InvalidOperationException` at this point is caught, written to stderr, and causes exit
+   code 1.
+4. `Program.Run(context)` inspects the parsed flags and dispatches to one handler:
+   - `--version` flag → `context.WriteLine(Version)`, then return.
+   - Otherwise, `PrintBanner` is called first; then:
+     - `--help` flag → `PrintHelp(context)`, which ends with the pointer to the help command, then return.
+     - `--validate` flag → `Validation.Run(context)`.
+     - No such flag → `CompileCommand.Run(context)`.
+5. `CompileCommand.Run` checks the input and output files, reads `SOURCE_DATE_EPOCH`, reads every input file as UTF-8
+   text, compiles the texts with the library, reports each diagnostic through the context, and, when there is no
+   error, creates the folder of the output file and writes the PDF bytes.
+6. `Program.Main` returns `context.ExitCode` (0 if no errors were reported, 1 otherwise). An expected failure that
+   escapes to `Program.Main` (an argument, operation, file-system, or bad-data exception) is written to stderr as
+   `Error: {message}` and causes exit code 1; any other exception is written as `Unexpected error: {message}` and
+   re-thrown.
+
+## Design Constraints
+
+- Platform: multi-targets net10.0 and net11.0 framework compatibility specifications on Windows, Linux, and macOS.
+- Threading: single-threaded console application; no shared mutable state between invocations.
+- Determinism: the output file depends on the input files and the options only. The tool adds no clock, machine, or
+  user information; the only date is the one in `SOURCE_DATE_EPOCH`.
+- Immutability: `Context` properties are set once at construction via `init` accessors and are read-only thereafter.
+- Resource lifecycle: `Context` implements `IDisposable`; callers must dispose it to flush and close any open log file
+  handle.
+- Path safety: fixed, known-relative path pieces are joined with `Path.Join` (never `Path.Combine`), and a
+  caller-supplied path component joined under a base directory is validated by `PathHelpers.SafePathCombine`. The
+  output file is compared with every input file by full path, so the tool never overwrites an input.
+- Output folders: every output file path is passed to `PathHelpers.CreateParentDirectory` before the file is written,
+  so a missing folder is created the same way for every output. Each caller reports the failures of that call and of
+  the write (`IOException`, `UnauthorizedAccessException`, `NotSupportedException`, and `ArgumentException` for a
+  malformed path, such as one with a NUL character) as an expected `Error:` with exit code 1.
+- Packaging: the tool is a .NET tool package whose command is `printmark`; it needs the .NET runtime of one of the
+  supported target frameworks and no other program.

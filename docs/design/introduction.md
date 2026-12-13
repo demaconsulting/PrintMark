@@ -1,7 +1,7 @@
 # Introduction
 
-This document provides the detailed design for PrintMark, a .NET library that compiles Markdown into print-ready,
-tagged PDF documents.
+This document provides the detailed design for PrintMark: a .NET library that compiles Markdown into print-ready,
+tagged PDF documents, and the `printmark` command-line tool that runs it.
 
 ## Purpose
 
@@ -33,15 +33,22 @@ software items, specifically:
   **LineBreaker**, **BlockLayouter**, **Paginator**, and **PageLayout** units
 - **Rendering (Subsystem)** — Pages of positioned content to a tagged PDF file, with the **PdfRenderer** and
   **StructureTagger** units
+- **PrintMarkTool (System)** — The `printmark` command-line tool that compiles Markdown files into one PDF file
+- **Program (Unit)** — The entry point of the tool: help command, dispatch, and exit code
+- **Cli (Subsystem)** — The command-line interface, with the **Context**, **HelpCommand**, and **CompileCommand** units
+- **SelfTest (Subsystem)** — The self-validation behind `--validate`, with the **Validation** unit
+- **Utilities (Subsystem)** — Shared helpers, with the **PathHelpers** unit
 
-The following runtime OTS items and Shared Packages are also covered; they ship with the library:
+The following runtime OTS items and Shared Packages are also covered; they ship with the library or the tool:
 
 - **Markdig** — Markdown parser
 - **Liberation Fonts** — bundled typefaces, embedded in the output
+- **HelpCards** — built-in help of the tool, served from help cards embedded in the tool assembly
+- **TestResults** — writes the self-validation results of the tool as TRX or JUnit XML
 - **PdfKit** (Shared Package) — PDF writing and font embedding
 
 The following OTS items are also covered. All of them are OTS tools that build, test, and
-document the library but never ship with it:
+document the library and the tool but never ship with them:
 
 - **ApiMark** — Markdown API reference generation tool
 - **BuildMark** — build-notes documentation tool
@@ -82,11 +89,15 @@ the OTS tools listed in Scope never ship, so they are the parts of the `Toolchai
 
 ![Software Structure](SoftwareStructureView.svg)
 
-The system consists of three units directly under it (`Compiler`, `MarkdownParser`, and `DocumentModel`), the `Theming`
-subsystem with its two units (`Theme` and `BuiltInTheme`), the `Layout` subsystem with its five units (`FontLibrary`,
+The structure view shows the two systems of the repository, PrintMarkLibrary and PrintMarkTool. PrintMarkLibrary
+consists of three units directly under it (`Compiler`, `MarkdownParser`, and `DocumentModel`), the `Theming` subsystem
+with its two units (`Theme` and `BuiltInTheme`), the `Layout` subsystem with its five units (`FontLibrary`,
 `LineBreaker`, `BlockLayouter`, `Paginator`, and `PageLayout`), and the `Rendering` subsystem with its two units
-(`PdfRenderer` and `StructureTagger`). The runtime OTS items (Markdig and the Liberation Fonts) and the Shared Package
-(PdfKit) are parts of the system in the model.
+(`PdfRenderer` and `StructureTagger`). Its runtime OTS items (Markdig and the Liberation Fonts) and its Shared Package
+(PdfKit) are parts of the system in the model. PrintMarkTool consists of one unit directly under it (`Program`), the
+`Cli` subsystem with its three units (`Context`, `HelpCommand`, and `CompileCommand`), the `SelfTest` subsystem with its
+unit `Validation`, and the `Utilities` subsystem with its unit `PathHelpers`; its runtime OTS items are HelpCards and
+TestResults. The tool uses the library only through the public API of the `Compiler` unit.
 
 The diagram below complements the structure view by showing the library in its run-time context. It is a placeholder
 that the repository-level documentation update replaces: its boxes still show the template's example items.
@@ -130,6 +141,23 @@ src/DemaConsulting.PrintMark/
 Folders mirror subsystems (`Theming/`, `Layout/`, `Rendering/`); units directly under the system sit at the top of the
 project folder. The `Layout/Fonts/thirdparty/` folder is data of the Liberation Fonts OTS item, not a software unit.
 
+```text
+src/DemaConsulting.PrintMark.Tool/
+├── Program.cs                  — Entry point of the tool: help command, dispatch, exit code (Program unit)
+├── Cli/
+│   ├── Context.cs              — Argument parsing, output channels, and exit code (Context unit)
+│   ├── HelpCommand.cs          — The built-in `help` command (HelpCommand unit)
+│   └── CompileCommand.cs       — Compiles the Markdown files into one PDF file (CompileCommand unit)
+├── Help/                       — Help cards embedded in the assembly (data of the HelpCommand unit)
+├── SelfTest/
+│   └── Validation.cs           — The self-validation suite behind `--validate` (Validation unit)
+└── Utilities/
+    └── PathHelpers.cs          — Safe path combination and output folder creation (PathHelpers unit)
+```
+
+The tool follows the same rule: `Cli/`, `SelfTest/`, and `Utilities/` are subsystems, and `Program.cs` is the unit
+directly under the system. The `Help/` folder holds the help cards, which are data of the `HelpCommand` unit.
+
 ## Document Conventions
 
 Throughout this document:
@@ -144,11 +172,13 @@ Throughout this document:
 
 Each software item has corresponding artifacts in parallel directory trees:
 
-- Requirements: `docs/reqstream/{system}/.../{item}.yaml` (kebab-case)
+- Requirements: `docs/reqstream/{system}/.../{item}.yaml` (kebab-case; the systems are `print-mark-library` and
+  `print-mark-tool`)
 - Design docs: `docs/design/{system}/.../{item}.md` (kebab-case)
 - Verification design: `docs/verification/{system}/.../{item}.md` (kebab-case)
-- Source code: `src/{System}/.../{Item}.cs` (PascalCase for C#)
-- Tests: `test/{System}.Tests/.../{Item}Tests.cs` (PascalCase for C#)
+- Source code: `src/{Project}/.../{Item}.cs` (PascalCase for C#; the projects are `DemaConsulting.PrintMark` and
+  `DemaConsulting.PrintMark.Tool`)
+- Tests: `test/{Project}.Tests/.../{Item}Tests.cs` (PascalCase for C#)
 - SysML2 model: `docs/sysml2/model/{system}/.../{item}.sysml` (kebab-case)
 - Review-sets: defined in `.reviewmark.yaml`
 
@@ -157,7 +187,9 @@ Runtime OTS items and Shared Packages have parallel artifacts that sit beside th
 - Requirements: `docs/reqstream/ots/{ots-name}.yaml` and `docs/reqstream/shared/{package-name}.yaml`
 - Design (integration and usage): `docs/design/ots/{ots-name}.md` and `docs/design/shared/{package-name}.md`
 - Verification: `docs/verification/ots/{ots-name}.md` and `docs/verification/shared/{package-name}.md`
-- Tests of runtime OTS items: `test/OtsSoftwareTests/{OtsName}Tests.cs` (never prefixed with a system name); Shared
+- Tests of runtime OTS items: `test/OtsSoftwareTests/{OtsName}Tests.cs` (never prefixed with a system name) for
+  Markdig and the Liberation Fonts; HelpCards and TestResults are verified through the tests of the tool
+  (`test/DemaConsulting.PrintMark.Tool.Tests/`). Shared
   Packages are verified through tests of the system that uses them
 - SysML2 model: `docs/sysml2/model/ots.sysml` and `docs/sysml2/model/shared.sysml`
 

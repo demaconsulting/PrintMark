@@ -25,8 +25,21 @@ includes:
   - docs/reqstream/print-mark-library/rendering.yaml
   - docs/reqstream/print-mark-library/rendering/pdf-renderer.yaml
   - docs/reqstream/print-mark-library/rendering/structure-tagger.yaml
+  - docs/reqstream/print-mark-tool.yaml
+  - docs/reqstream/print-mark-tool/platform-requirements.yaml
+  - docs/reqstream/print-mark-tool/program.yaml
+  - docs/reqstream/print-mark-tool/cli.yaml
+  - docs/reqstream/print-mark-tool/cli/context.yaml
+  - docs/reqstream/print-mark-tool/cli/help-command.yaml
+  - docs/reqstream/print-mark-tool/cli/compile-command.yaml
+  - docs/reqstream/print-mark-tool/self-test.yaml
+  - docs/reqstream/print-mark-tool/self-test/validation.yaml
+  - docs/reqstream/print-mark-tool/utilities.yaml
+  - docs/reqstream/print-mark-tool/utilities/path-helpers.yaml
   - docs/reqstream/ots/markdig.yaml
   - docs/reqstream/ots/liberation-fonts.yaml
+  - docs/reqstream/ots/help-cards.yaml
+  - docs/reqstream/ots/test-results.yaml
   - docs/reqstream/shared/pdf-kit.yaml
   - docs/reqstream/ots/tools/xunit.yaml
   - docs/reqstream/ots/tools/reqstream.yaml

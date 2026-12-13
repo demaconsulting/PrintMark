@@ -1,0 +1,362 @@
+---
+# PrintMarkTool System-Level Requirements
+#
+# PURPOSE:
+# - Define system-level requirements describing what end-users need the tool to provide
+# - These requirements capture the externally visible behavior of the complete system
+# - System requirements are validated through integration tests that exercise the
+#   published dotnet DLL end-to-end
+
+sections:
+  - title: PrintMarkTool Requirements
+    requirements:
+      - id: PrintMark-Tool-CompileFiles
+        title: >-
+          The tool shall compile the Markdown files named on the command line, in the order given, into one PDF
+          file.
+        tags: [system]
+        justification: |
+          This is the purpose of the tool: a user lists the chapters of a document and gets one print-ready PDF
+          file, with no other program and no project file. The order of the command line is the order of the
+          document, so the author controls the book without renaming files.
+        children:
+          - PrintMark-Program-Compile
+          - PrintMark-Cli-ArgumentParsing
+          - PrintMark-Cli-OutputChannels
+          - PrintMark-Cli-CompileFiles
+        tests:
+          - PrintMarkTool_CompileFile_Provided_WritesPdf
+          - PrintMarkTool_CompileSeveralFiles_Provided_JoinsInOrder
+
+      - id: PrintMark-Tool-Output
+        title: >-
+          The tool shall write the PDF file to the path given with `-o` or `--output`, create the folder of that
+          file when it does not exist, and write no file when the compilation fails.
+        tags: [system]
+        justification: |
+          Build scripts direct the document into a folder that a later step collects, such as `artifacts/docs/`,
+          and must not find a half-written or stale file after a failed run. Creating the folder is the
+          conventional behavior of command-line tools.
+        children:
+          - PrintMark-Cli-CompileFiles
+          - PrintMark-Utilities-OutputFolder
+        tests:
+          - PrintMarkTool_CompileFile_Provided_WritesPdf
+          - PrintMarkTool_OutputFolder_Missing_CreatesFolder
+          - PrintMarkTool_MissingInputFile_Provided_ReportsErrorAndReturnsOne
+
+      - id: PrintMark-Tool-Title
+        title: The tool shall set the title of the document to the value of the `--title` option.
+        tags: [system]
+        justification: |
+          The title is shown by PDF readers and read first by assistive technology, and it appears in the page
+          header. The author must be able to choose it instead of relying on the first heading.
+        children:
+          - PrintMark-Cli-CompileOptions
+        tests:
+          - PrintMarkTool_TitleOption_Provided_SetsPdfTitle
+
+      - id: PrintMark-Tool-PageSize
+        title: The tool shall lay the document out on US Letter pages by default and on A4 pages with `--page-size a4`.
+        tags: [system]
+        justification: |
+          Documents are printed on the paper of the reader's region. Letter and A4 cover the regions that the
+          tool serves.
+        children:
+          - PrintMark-Cli-CompileOptions
+        tests:
+          - PrintMarkTool_PageSizeOption_A4_WritesA4Pages
+
+      - id: PrintMark-Tool-Metadata
+        title: >-
+          The tool shall record the author, subject, keywords, and language given with `--author`, `--subject`,
+          `--keywords`, and `--language` in the PDF file.
+        tags: [system]
+        justification: |
+          Document metadata is how archives, search tools, and assistive technology identify a document, and the
+          language is needed to read it aloud correctly.
+        children:
+          - PrintMark-Cli-CompileOptions
+        tests:
+          - PrintMarkTool_MetadataOptions_Provided_WrittenToPdf
+
+      - id: PrintMark-Tool-Layout
+        title: >-
+          The tool shall justify the body text when `--justify` is given and number the headings when
+          `--number-headings` is given.
+        tags: [system]
+        justification: |
+          Justified text and numbered headings are the two layout choices that technical documents need most and
+          that cannot be left to the reader of the file.
+        children:
+          - PrintMark-Cli-CompileOptions
+        tests:
+          - PrintMarkTool_LayoutOptions_Provided_AppliedToPdf
+
+      - id: PrintMark-Tool-Diagnostics
+        title: >-
+          The tool shall print each diagnostic of the compilation with its file and line, shall print a warning
+          on the error output and still exit with code 0 and write the file, and shall exit with code 1 for an
+          error.
+        tags: [system]
+        justification: |
+          Markdown has no syntax errors, so the library never refuses a document: it replaces what it cannot
+          render by readable text and says so. The author needs to see where, a build must not fail for a
+          warning, and a build must fail for an error.
+        children:
+          - PrintMark-Cli-Diagnostics
+        tests:
+          - PrintMarkTool_UnsupportedMarkdown_Warns_ExitsZeroAndWritesPdf
+          - PrintMarkTool_MissingInputFile_Provided_ReportsErrorAndReturnsOne
+
+      - id: PrintMark-Tool-MissingInput
+        title: >-
+          The tool shall report an `Error:` message that names the file, exit with code 1, and write no PDF file
+          when an input file does not exist.
+        tags: [system]
+        justification: |
+          A mistyped file name must be found at once and must never produce a document that silently lacks a
+          chapter.
+        children:
+          - PrintMark-Cli-Diagnostics
+        tests:
+          - PrintMarkTool_MissingInputFile_Provided_ReportsErrorAndReturnsOne
+
+      - id: PrintMark-Tool-NoInput
+        title: The tool shall report an error and exit with code 1 when no input file is given.
+        tags: [system]
+        justification: |
+          Running the tool without input is a mistake in the script or the command, not a request for an empty
+          document, so it must fail instead of succeeding without output.
+        children:
+          - PrintMark-Program-Compile
+          - PrintMark-Cli-Diagnostics
+        tests:
+          - PrintMarkTool_NoArguments_Invoked_ReportsMissingInputAndReturnsOne
+
+      - id: PrintMark-Tool-SourceDateEpoch
+        title: >-
+          The tool shall record the creation date given by the `SOURCE_DATE_EPOCH` environment variable, shall
+          report an error when that variable is not a date, and shall write no date otherwise, so that compiling
+          the same files twice gives identical PDF files.
+        tags: [system]
+        justification: |
+          Reproducible builds require that the output depends on the inputs alone. `SOURCE_DATE_EPOCH` is the
+          convention of the Reproducible Builds project for supplying the one date that a build may record.
+        children:
+          - PrintMark-CompileCommand-CreationDate
+        tests:
+          - PrintMarkTool_SourceDateEpoch_Set_WritesCreationDate
+          - PrintMarkTool_SourceDateEpoch_Invalid_ReportsErrorAndReturnsOne
+          - PrintMarkTool_CompileTwice_SameInputs_ProducesIdenticalFiles
+
+      - id: PrintMark-Tool-Version
+        title: The tool shall display version information when the version flag is provided.
+        tags: [system]
+        justification: |
+          Users need to quickly identify the version of the tool they are using for
+          troubleshooting and compatibility verification. The version display must
+          work from a standard dotnet invocation without additional configuration.
+        children:
+          - PrintMark-Program-Version
+          - PrintMark-Cli-Version
+        tests:
+          - PrintMarkTool_VersionFlag_Provided_OutputsVersion
+
+      - id: PrintMark-Tool-Help
+        title: The tool shall display usage information when the help flag is provided.
+        tags: [system]
+        justification: |
+          Users need access to command-line usage documentation without requiring
+          external resources. Help output must be accessible from a standard dotnet
+          invocation and must list the available options so that users can self-serve.
+        children:
+          - PrintMark-Program-Help
+          - PrintMark-Cli-Help
+        tests:
+          - PrintMarkTool_HelpFlag_Provided_OutputsUsageInformation
+
+      - id: PrintMark-Tool-HelpTopics
+        title: The tool shall list its help topics when run with the `help` command.
+        tags: [system]
+        justification: |
+          Users and AI agents that have only the installed tool must be able to learn how to
+          use it from the tool itself. The short `--help` usage text points to the topic list,
+          and each topic explains a task with worked examples.
+        children:
+          - PrintMark-Program-HelpCommand
+          - PrintMark-Program-HelpFooter
+          - PrintMark-Cli-HelpTopics
+        tests:
+          - PrintMarkTool_HelpTopics_HelpVerb_ListsTopics
+
+      - id: PrintMark-Tool-HelpUnknownTopic
+        title: The tool shall exit with code 2 when the `help` command names an unknown topic.
+        tags: [system]
+        justification: |
+          Scripts and AI agents must be able to tell a mistyped topic from a successful answer,
+          and from the exit code 1 of a failed tool run.
+        children:
+          - PrintMark-Program-HelpCommand
+        tests:
+          - PrintMarkTool_HelpTopics_UnknownTopic_ReturnsUsageError
+
+      - id: PrintMark-Tool-HelpExamples
+        title: The tool shall provide help examples that give the result each example states when run.
+        tags: [system]
+        justification: |
+          A worked example in the help is only useful when it works. Running every command
+          example against the built tool, and comparing the exit code and output with what
+          the example states, keeps the help in step with the tool.
+        children:
+          - PrintMark-OTS-HelpCards-Testing
+        tests:
+          - PrintMarkTool_HelpExamples_AllCommandExamples_GiveStatedResults
+
+      - id: PrintMark-Tool-Validate
+        title: The tool shall execute self-validation tests when the validate flag is provided.
+        tags: [system]
+        justification: |
+          Regulated environments require tool qualification evidence to demonstrate
+          that the tool functions correctly in its deployment environment before it
+          is used to generate compliance artifacts. The validation mode exercises
+          core behaviors, including compiling a sample document twice, and produces a
+          structured test result file, providing the qualification evidence required by
+          quality management systems.
+        children:
+          - PrintMark-Program-Validate
+          - PrintMark-Cli-Validate
+          - PrintMark-SelfTest-Qualification
+          - PrintMark-SelfTest-CompileChecks
+        tests:
+          - PrintMarkTool_ValidateFlag_Provided_RunsValidation
+
+      - id: PrintMark-Tool-Silent
+        title: The tool shall suppress console output when the silent flag is provided.
+        tags: [system]
+        justification: |
+          Enables automated scripts and CI/CD pipelines to run the tool without
+          cluttering output logs when only the exit code is needed.
+        children:
+          - PrintMark-Cli-Silent
+        tests:
+          - PrintMarkTool_SilentFlag_Provided_SuppressesOutput
+
+      - id: PrintMark-Tool-Log
+        title: The tool shall write output to a log file when the log flag is provided.
+        tags: [system]
+        justification: |
+          Provides persistent logging for debugging and compliance audit trails.
+          Log files enable post-run inspection of tool output without requiring
+          console capture.
+        children:
+          - PrintMark-Cli-Log
+        tests:
+          - PrintMarkTool_LogFlag_Provided_WritesOutputToFile
+
+      - id: PrintMark-Tool-ErrorHandling
+        title: The tool shall return a non-zero exit code for unrecognized arguments.
+        tags: [system]
+        justification: |
+          A non-zero exit code enables CI/CD pipelines to detect and
+          surface misconfiguration failures automatically.
+        children:
+          - PrintMark-Program-ExitCode
+          - PrintMark-Cli-ExitCode
+        tests:
+          - PrintMarkTool_UnknownArgument_Provided_ReturnsError
+
+      - id: PrintMark-Tool-ErrorMessage
+        title: The tool shall report an error message for unrecognized arguments.
+        tags: [system]
+        justification: |
+          Clear feedback for unrecognized arguments helps users quickly correct
+          mistakes and prevents silent misconfiguration.
+        children:
+          - PrintMark-Cli-InvalidArgs
+          - PrintMark-Cli-ErrorOutput
+        tests:
+          - PrintMarkTool_UnknownArgument_Provided_ReturnsError
+          - PrintMarkTool_LogFlag_FollowedByOption_ReportsMissingValue
+
+      - id: PrintMark-Tool-ErrorReporting
+        title: >-
+          The tool shall report an expected failure, such as an invalid argument or a file that
+          cannot be written, as an `Error:` message with exit code 1 instead of crashing.
+        tags: [system]
+        justification: |
+          A one-line message that names the problem lets users correct their input, and exit
+          code 1 lets CI/CD pipelines detect the failure. A stack trace or a runtime crash code
+          hides the cause and looks like a defect in the tool.
+        children:
+          - PrintMark-Program-ExpectedErrors
+        tests:
+          - PrintMarkTool_LogFlag_FollowedByOption_ReportsMissingValue
+          - PrintMarkTool_LogFlag_FolderCannotBeCreated_ReportsError
+
+      - id: PrintMark-Tool-OutputFolder
+        title: >-
+          The tool shall create the missing folder of a log or results file before writing it, and
+          report an error with exit code 1 when the folder cannot be created.
+        tags: [system]
+        justification: |
+          Users and CI pipelines commonly direct output into a folder that a later step collects,
+          such as `artifacts/logs/`. Creating the folder is the conventional behavior of
+          command-line tools; failing with an unhandled exception would lose the run's evidence.
+        children:
+          - PrintMark-Utilities-OutputFolder
+        tests:
+          - PrintMarkTool_OutputFiles_MissingFolder_CreatesFolders
+          - PrintMarkTool_LogFlag_FolderCannotBeCreated_ReportsError
+          - PrintMarkTool_ResultsFlag_FolderCannotBeCreated_ReportsError
+
+      - id: PrintMark-Tool-Results
+        title: >-
+          The tool shall write self-validation results to a standard test result
+          file when the `--results` flag is provided.
+        tags: [system]
+        justification: |
+          Enables integration with CI/CD systems that expect standard test result formats.
+          TRX format is compatible with MSTest; JUnit XML is compatible with many CI tools.
+        children:
+          - PrintMark-Cli-Results
+          - PrintMark-SelfTest-ResultsOutput
+        tests:
+          - PrintMarkTool_ValidateWithTrxResults_Requested_GeneratesTrxFile
+          - PrintMarkTool_ValidateWithXmlResults_Requested_GeneratesJUnitFile
+
+      - id: PrintMark-Tool-Depth
+        title: The tool shall adjust the heading depth of validation output when the `--depth` flag is provided.
+        tags: [system]
+        justification: |
+          Enables validation output to be embedded within larger markdown documents at
+          the appropriate heading level, supporting documentation workflows that combine
+          multiple reports.
+        children:
+          - PrintMark-Cli-Depth
+        tests:
+          - PrintMarkTool_ValidateFlag_Provided_RunsValidation
+          - PrintMarkTool_ValidateWithDepth_DepthThree_OutputsCorrectHeadingLevel
+
+      - id: PrintMark-Tool-ValidateFailure
+        title: The tool shall return a non-zero exit code when the results file cannot be written.
+        tags: [system]
+        justification: |
+          A non-zero exit code on results-write failure enables CI/CD pipelines to detect
+          and surface output errors automatically, preventing silent loss of validation
+          evidence in compliance-critical workflows.
+        children:
+          - PrintMark-SelfTest-InvalidExtension
+        tests:
+          - PrintMarkTool_ValidateWithBadExtension_ExtensionInvalid_ReturnsNonZero
+
+      - id: PrintMark-Tool-ResultAlias
+        title: The tool shall accept `--result` as a legacy alias for `--results`.
+        tags: [system]
+        justification: |
+          Backward compatibility with scripts that use the earlier `--result` spelling
+          prevents breakage when upgrading to newer tool versions.
+        children:
+          - PrintMark-Cli-ResultAlias
+        tests:
+          - PrintMarkTool_ResultAlias_LegacyFlag_WritesResultsFile

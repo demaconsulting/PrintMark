@@ -21,9 +21,21 @@ input-files:
   - docs/verification/print-mark-library/rendering.md
   - docs/verification/print-mark-library/rendering/pdf-renderer.md
   - docs/verification/print-mark-library/rendering/structure-tagger.md
+  - docs/verification/print-mark-tool.md
+  - docs/verification/print-mark-tool/program.md
+  - docs/verification/print-mark-tool/cli.md
+  - docs/verification/print-mark-tool/cli/context.md
+  - docs/verification/print-mark-tool/cli/help-command.md
+  - docs/verification/print-mark-tool/cli/compile-command.md
+  - docs/verification/print-mark-tool/self-test.md
+  - docs/verification/print-mark-tool/self-test/validation.md
+  - docs/verification/print-mark-tool/utilities.md
+  - docs/verification/print-mark-tool/utilities/path-helpers.md
   - docs/verification/ots.md
   - docs/verification/ots/markdig.md
   - docs/verification/ots/liberation-fonts.md
+  - docs/verification/ots/help-cards.md
+  - docs/verification/ots/test-results.md
   - docs/verification/ots/tools/apimark.md
   - docs/verification/ots/tools/buildmark.md
   - docs/verification/ots/tools/canvasnet.md

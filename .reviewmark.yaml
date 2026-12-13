@@ -14,6 +14,7 @@ needs-review:
   - "docs/verification/**/*.md"  # Verification documentation files
   - "docs/user_guide/**/*.md"    # User guide documentation
   - "docs/sysml2/**/*.sysml"     # SysML2 architecture model
+  - "src/**/Help/**"              # Built-in help cards of the tool
   - "!**/obj/**"                  # Exclude build output
   - "!**/bin/**"                  # Exclude build output
   - "!node_modules/**"           # Exclude npm dependencies
@@ -45,7 +46,7 @@ reviews:
 
   # Decomposition Review (only one per repository)
   - id: Decomposition
-    title: Review that PrintMarkLibrary Decomposition Addresses the Stated Purpose
+    title: Review that PrintMark Decomposition Addresses the Stated Purpose
     context:
       - "README.md"
       - "docs/user_guide/**/*.md"
@@ -326,6 +327,181 @@ reviews:
       - "src/DemaConsulting.PrintMark/Rendering/StructureTagger.cs"         # unit source
       - "test/DemaConsulting.PrintMark.Tests/Rendering/StructureTaggerTests.cs"  # unit tests
 
+  # PrintMarkTool-Architecture Review (one per system)
+  - id: PrintMarkTool-Architecture
+    title: Review that PrintMarkTool Architecture Satisfies Requirements
+    context:
+      - "README.md"
+      - "docs/user_guide/**/*.md"
+    paths:
+      - "docs/reqstream/print-mark-tool.yaml"                                   # system requirements
+      - "docs/design/introduction.md"                                           # design introduction
+      - "docs/design/print-mark-tool.md"                                        # system design
+      - "docs/verification/introduction.md"                                     # verification introduction
+      - "docs/verification/print-mark-tool.md"                                  # system verification
+      - "test/DemaConsulting.PrintMark.Tool.Tests/IntegrationTests.cs"          # integration tests
+      - "test/DemaConsulting.PrintMark.Tool.Tests/Runner.cs"                    # test helper: runs the tool process
+      - "test/DemaConsulting.PrintMark.Tool.Tests/TestFolder.cs"                # test helper: temporary folder
+      - "test/DemaConsulting.PrintMark.Tool.Tests/PdfFile.cs"                   # test helper: reads PDF files back
+      - "test/DemaConsulting.PrintMark.Tool.Tests/AssemblyInfo.cs"              # test helper: assembly-wide settings
+
+  # PrintMarkTool-Design Review (one per system)
+  - id: PrintMarkTool-Design
+    title: Review that PrintMarkTool Design is Consistent and Complete
+    context:
+      - "docs/reqstream/print-mark-tool.yaml"
+    paths:
+      - "docs/reqstream/print-mark-tool/platform-requirements.yaml"         # platform requirements
+      - "docs/design/introduction.md"                                       # design introduction
+      - "docs/design/print-mark-tool.md"                                    # system design
+      - "docs/design/print-mark-tool/**/*.md"                               # all system design documents
+      - "docs/design/ots.md"                                                # OTS overview
+
+  # PrintMarkTool-Verification Review (one per system)
+  - id: PrintMarkTool-Verification
+    title: Review that PrintMarkTool Verification is Consistent and Complete
+    context:
+      - "docs/reqstream/print-mark-tool.yaml"
+    paths:
+      - "docs/verification/introduction.md"                                 # verification introduction
+      - "docs/verification/print-mark-tool.md"                              # system verification
+      - "docs/verification/print-mark-tool/**/*.md"                         # all verification documents
+      - "docs/verification/ots.md"                                          # OTS overview
+
+  # PrintMarkTool-AllRequirements Review (one per system)
+  - id: PrintMarkTool-AllRequirements
+    title: Review that All PrintMarkTool Requirements are Complete
+    context:
+      - "docs/design/print-mark-tool.md"
+      - "docs/reqstream/print-mark-tool.yaml"
+    paths:
+      - "docs/reqstream/print-mark-tool/**/*.yaml"                          # all system requirements files
+
+  # PrintMarkTool-Program Review (one per unit)
+  - id: PrintMarkTool-Program
+    title: Review that PrintMarkTool Program Implementation is Correct
+    context:
+      - "docs/design/print-mark-tool.md"
+      - "docs/reqstream/print-mark-tool.yaml"
+    paths:
+      - "docs/reqstream/print-mark-tool/program.yaml"                       # unit requirements
+      - "docs/design/print-mark-tool/program.md"                            # unit design
+      - "docs/verification/print-mark-tool/program.md"                      # unit verification
+      - "src/DemaConsulting.PrintMark.Tool/Program.cs"                      # unit source
+      - "test/DemaConsulting.PrintMark.Tool.Tests/ProgramTests.cs"          # unit tests
+
+  # PrintMarkTool-Cli Review (one per subsystem)
+  - id: PrintMarkTool-Cli
+    title: Review that PrintMarkTool Cli Satisfies Subsystem Requirements
+    context:
+      - "docs/design/print-mark-tool.md"
+      - "docs/reqstream/print-mark-tool.yaml"
+    paths:
+      - "docs/reqstream/print-mark-tool/cli.yaml"                           # subsystem requirements
+      - "docs/design/print-mark-tool/cli.md"                                # subsystem design
+      - "docs/verification/print-mark-tool/cli.md"                          # subsystem verification
+      - "test/DemaConsulting.PrintMark.Tool.Tests/Cli/CliSubsystemTests.cs"  # subsystem tests
+
+  # PrintMarkTool-Cli-Context Review (one per unit)
+  - id: PrintMarkTool-Cli-Context
+    title: Review that PrintMarkTool Cli Context Implementation is Correct
+    context:
+      - "docs/design/print-mark-tool.md"
+      - "docs/reqstream/print-mark-tool.yaml"
+      - "docs/design/print-mark-tool/cli.md"
+      - "docs/reqstream/print-mark-tool/cli.yaml"
+    paths:
+      - "docs/reqstream/print-mark-tool/cli/context.yaml"                   # unit requirements
+      - "docs/design/print-mark-tool/cli/context.md"                        # unit design
+      - "docs/verification/print-mark-tool/cli/context.md"                  # unit verification
+      - "src/DemaConsulting.PrintMark.Tool/Cli/Context.cs"                  # unit source
+      - "test/DemaConsulting.PrintMark.Tool.Tests/Cli/ContextTests.cs"      # unit tests
+
+  # PrintMarkTool-Cli-HelpCommand Review (one per unit)
+  - id: PrintMarkTool-Cli-HelpCommand
+    title: Review that PrintMarkTool Cli HelpCommand Implementation is Correct
+    context:
+      - "docs/design/print-mark-tool.md"
+      - "docs/reqstream/print-mark-tool.yaml"
+      - "docs/design/print-mark-tool/cli.md"
+      - "docs/reqstream/print-mark-tool/cli.yaml"
+    paths:
+      - "docs/reqstream/print-mark-tool/cli/help-command.yaml"              # unit requirements
+      - "docs/design/print-mark-tool/cli/help-command.md"                   # unit design
+      - "docs/verification/print-mark-tool/cli/help-command.md"             # unit verification
+      - "src/DemaConsulting.PrintMark.Tool/Cli/HelpCommand.cs"              # unit source
+      - "src/DemaConsulting.PrintMark.Tool/Help/**"                         # unit source (help cards)
+      - "test/DemaConsulting.PrintMark.Tool.Tests/Cli/HelpCommandTests.cs"  # unit tests
+
+  # PrintMarkTool-Cli-CompileCommand Review (one per unit)
+  - id: PrintMarkTool-Cli-CompileCommand
+    title: Review that PrintMarkTool Cli CompileCommand Implementation is Correct
+    context:
+      - "docs/design/print-mark-tool.md"
+      - "docs/reqstream/print-mark-tool.yaml"
+      - "docs/design/print-mark-tool/cli.md"
+      - "docs/reqstream/print-mark-tool/cli.yaml"
+    paths:
+      - "docs/reqstream/print-mark-tool/cli/compile-command.yaml"           # unit requirements
+      - "docs/design/print-mark-tool/cli/compile-command.md"                # unit design
+      - "docs/verification/print-mark-tool/cli/compile-command.md"          # unit verification
+      - "src/DemaConsulting.PrintMark.Tool/Cli/CompileCommand.cs"           # unit source
+      - "test/DemaConsulting.PrintMark.Tool.Tests/Cli/CompileCommandTests.cs"  # unit tests
+
+  # PrintMarkTool-SelfTest Review (one per subsystem)
+  - id: PrintMarkTool-SelfTest
+    title: Review that PrintMarkTool SelfTest Satisfies Subsystem Requirements
+    context:
+      - "docs/design/print-mark-tool.md"
+      - "docs/reqstream/print-mark-tool.yaml"
+    paths:
+      - "docs/reqstream/print-mark-tool/self-test.yaml"                     # subsystem requirements
+      - "docs/design/print-mark-tool/self-test.md"                          # subsystem design
+      - "docs/verification/print-mark-tool/self-test.md"                    # subsystem verification
+      - "test/DemaConsulting.PrintMark.Tool.Tests/SelfTest/SelfTestSubsystemTests.cs"  # subsystem tests
+
+  # PrintMarkTool-SelfTest-Validation Review (one per unit)
+  - id: PrintMarkTool-SelfTest-Validation
+    title: Review that PrintMarkTool SelfTest Validation Implementation is Correct
+    context:
+      - "docs/design/print-mark-tool.md"
+      - "docs/reqstream/print-mark-tool.yaml"
+      - "docs/design/print-mark-tool/self-test.md"
+      - "docs/reqstream/print-mark-tool/self-test.yaml"
+    paths:
+      - "docs/reqstream/print-mark-tool/self-test/validation.yaml"          # unit requirements
+      - "docs/design/print-mark-tool/self-test/validation.md"               # unit design
+      - "docs/verification/print-mark-tool/self-test/validation.md"         # unit verification
+      - "src/DemaConsulting.PrintMark.Tool/SelfTest/Validation.cs"          # unit source
+      - "test/DemaConsulting.PrintMark.Tool.Tests/SelfTest/ValidationTests.cs"  # unit tests
+
+  # PrintMarkTool-Utilities Review (one per subsystem)
+  - id: PrintMarkTool-Utilities
+    title: Review that PrintMarkTool Utilities Satisfies Subsystem Requirements
+    context:
+      - "docs/design/print-mark-tool.md"
+      - "docs/reqstream/print-mark-tool.yaml"
+    paths:
+      - "docs/reqstream/print-mark-tool/utilities.yaml"                     # subsystem requirements
+      - "docs/design/print-mark-tool/utilities.md"                          # subsystem design
+      - "docs/verification/print-mark-tool/utilities.md"                    # subsystem verification
+      - "test/DemaConsulting.PrintMark.Tool.Tests/Utilities/UtilitiesSubsystemTests.cs"  # subsystem tests
+
+  # PrintMarkTool-Utilities-PathHelpers Review (one per unit)
+  - id: PrintMarkTool-Utilities-PathHelpers
+    title: Review that PrintMarkTool Utilities PathHelpers Implementation is Correct
+    context:
+      - "docs/design/print-mark-tool.md"
+      - "docs/reqstream/print-mark-tool.yaml"
+      - "docs/design/print-mark-tool/utilities.md"
+      - "docs/reqstream/print-mark-tool/utilities.yaml"
+    paths:
+      - "docs/reqstream/print-mark-tool/utilities/path-helpers.yaml"        # unit requirements
+      - "docs/design/print-mark-tool/utilities/path-helpers.md"             # unit design
+      - "docs/verification/print-mark-tool/utilities/path-helpers.md"       # unit verification
+      - "src/DemaConsulting.PrintMark.Tool/Utilities/PathHelpers.cs"        # unit source
+      - "test/DemaConsulting.PrintMark.Tool.Tests/Utilities/PathHelpersTests.cs"  # unit tests
+
   # OTS-Markdig Review (one per OTS item)
   - id: OTS-Markdig
     title: Review that Markdig Provides Required Functionality
@@ -343,6 +519,22 @@ reviews:
       - "docs/design/ots/liberation-fonts.md"                       # OTS integration design
       - "docs/verification/ots/liberation-fonts.md"                 # OTS verification
       - "test/OtsSoftwareTests/LiberationFontsTests.cs"             # OTS integration tests
+
+  # OTS-HelpCards Review (one per OTS item)
+  - id: OTS-HelpCards
+    title: Review that HelpCards Provides Required Functionality
+    paths:
+      - "docs/reqstream/ots/help-cards.yaml"                        # OTS requirements
+      - "docs/design/ots/help-cards.md"                             # OTS integration design
+      - "docs/verification/ots/help-cards.md"                       # OTS verification
+
+  # OTS-TestResults Review (one per OTS item)
+  - id: OTS-TestResults
+    title: Review that TestResults Provides Required Functionality
+    paths:
+      - "docs/reqstream/ots/test-results.yaml"                      # OTS requirements
+      - "docs/design/ots/test-results.md"                           # OTS integration design
+      - "docs/verification/ots/test-results.md"                     # OTS verification
 
   # Shared-PdfKit Review (one per Shared Package)
   - id: Shared-PdfKit

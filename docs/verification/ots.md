@@ -12,9 +12,11 @@ Each tool's individual verification document
 (`docs/verification/ots/tools/{tool-name}.md`) records the detailed approach and named test
 scenarios.
 
-The runtime OTS items, which ship with the library, are verified differently: by integration tests in the fixed
-repository-level project `test/OtsSoftwareTests/`, one test file per item, that use the item directly (not through the
-library) and prove the functionality the library relies on. Each item's verification document
+The runtime OTS items of the library ship with the library and are verified differently: by integration tests in the
+fixed repository-level project `test/OtsSoftwareTests/`, one test file per item, that use the item directly (not through
+the library) and prove the functionality the library relies on. The runtime OTS items of the tool (HelpCards and
+TestResults) ship with the tool and are verified by the tool's own tests in `test/DemaConsulting.PrintMark.Tool.Tests/`,
+which use the real packages through the tool, in-process and through the built tool. Each item's verification document
 (`docs/verification/ots/{ots-name}.md`) maps its requirements to those tests.
 
 ## Runtime OTS Items
@@ -23,6 +25,8 @@ library) and prove the functionality the library relies on. Each item's verifica
 | --- | --- |
 | Markdig | Integration tests that parse Markdown with Markdig directly (`MarkdigTests.cs`) |
 | Liberation Fonts | Integration tests that load, measure, and embed the shipped fonts (`LiberationFontsTests.cs`) |
+| HelpCards | Tool tests that answer the help command from the embedded cards and run every help example |
+| TestResults | Tool tests that run the self-validation and check the TRX and JUnit files it writes |
 
 ## OTS Tools
 
