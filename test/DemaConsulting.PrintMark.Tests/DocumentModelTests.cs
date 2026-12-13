@@ -1,11 +1,7 @@
-using System.Reflection;
-using System.Text.RegularExpressions;
-
 namespace DemaConsulting.PrintMark.Tests;
 
 /// <summary>
-///     Unit tests for the DocumentModel unit: the immutable document, block, and inline types, plus the diagnostic
-///     codes the stages share.
+///     Unit tests for the DocumentModel unit: the immutable document, block, and inline types.
 /// </summary>
 public class DocumentModelTests
 {
@@ -163,45 +159,5 @@ public class DocumentModelTests
     {
         // Act / Assert: null is a programming error
         Assert.Throws<ArgumentNullException>(() => InlineText.ToPlainText(null!));
-    }
-
-    /// <summary>
-    ///     Proves that a diagnostic carries all of its fields and has value equality.
-    /// </summary>
-    [Fact]
-    public void DocumentModel_Diagnostic_Construction_CarriesFieldsAndHasValueEquality()
-    {
-        // Arrange / Act: two diagnostics with the same values and one with a different line
-        var a = new Diagnostic(DiagnosticSeverity.Warning, "PM0001", "message", "s.md", 3);
-        var b = new Diagnostic(DiagnosticSeverity.Warning, "PM0001", "message", "s.md", 3);
-        var c = a with { Line = 4 };
-
-        // Assert: fields are readable and equality compares values
-        Assert.Equal(DiagnosticSeverity.Warning, a.Severity);
-        Assert.Equal("PM0001", a.Code);
-        Assert.Equal("message", a.Message);
-        Assert.Equal("s.md", a.Source);
-        Assert.Equal(3, a.Line);
-        Assert.Equal(a, b);
-        Assert.NotEqual(a, c);
-    }
-
-    /// <summary>
-    ///     Proves that the diagnostic codes are well formed (PM and four digits) and that no two kinds share a code.
-    /// </summary>
-    [Fact]
-    public void DocumentModel_DiagnosticCodes_AllCodes_AreWellFormedAndUnique()
-    {
-        // Arrange: collect every constant code by reflection so a newly added code is checked automatically
-        var codes = typeof(DiagnosticCodes)
-            .GetFields(BindingFlags.Public | BindingFlags.Static)
-            .Where(field => field.IsLiteral)
-            .Select(field => (string)field.GetRawConstantValue()!)
-            .ToList();
-
-        // Assert: there are codes, each has the PM0000 form, and all differ
-        Assert.NotEmpty(codes);
-        Assert.All(codes, code => Assert.Matches(new Regex("^PM[0-9]{4}$"), code));
-        Assert.Equal(codes.Count, codes.Distinct().Count());
     }
 }

@@ -55,7 +55,7 @@
          - ApiMarkEnforceDocs fails the build on any public API member lacking an XML doc summary,
            so the shipped reference cannot silently develop gaps. -->
     <ApiMarkPackDocs>true</ApiMarkPackDocs>
-    <ApiMarkLibraryDescription>PrintMark compiles Markdown files into print-ready, tagged PDF documents in pure C#. The compile pipeline is under construction: the public API currently offers the input and report types of the pipeline.
+    <ApiMarkLibraryDescription>PrintMark compiles Markdown files into print-ready, tagged PDF documents in pure C#, without Pandoc, a headless browser, or any other external program. The PDF output is tagged for accessibility (headings, paragraphs, lists, quotations, code, links), embeds the bundled fonts as subsets, and is identical for identical input and options on the same .NET runtime.
 
 Install: `dotnet add package DemaConsulting.PrintMark` (targets .NET 10 and .NET 11).
 
@@ -63,16 +63,18 @@ Install: `dotnet add package DemaConsulting.PrintMark` (targets .NET 10 and .NET
 using System;
 using DemaConsulting.PrintMark;
 
-// Read a Markdown file as one named source of a document
-var source = MarkdownSource.FromFile("chapter1.md");
-Console.WriteLine(source.Name);
+// Compile a Markdown file to a PDF file, with a title and A4 pages
+var compiler = new PrintMarkCompiler(new CompileOptions { Title = "User Guide", PageSize = PageSize.A4 });
+var result = compiler.Compile([MarkdownSource.FromFile("guide.md")], "guide.pdf");
 
-// Describe a problem found while compiling
-var diagnostic = new Diagnostic(DiagnosticSeverity.Warning, "PM0001", "A table was converted to text.", source.Name, 12);
-Console.WriteLine($"{diagnostic.Source}:{diagnostic.Line}: {diagnostic.Message}");
+// Markdown that cannot be rendered yet is replaced by readable text and reported, never a failure
+foreach (var diagnostic in result.Diagnostics)
+{
+    Console.WriteLine($"{diagnostic.Severity} {diagnostic.Code} {diagnostic.Source}:{diagnostic.Line}: {diagnostic.Message}");
+}
 ```
 
-Where to start: `MarkdownSource` (a named Markdown text, optionally read from a file), `Diagnostic` and `DiagnosticSeverity` (a problem or note reported while compiling), and `PageSize` (the supported paper sizes).</ApiMarkLibraryDescription>
+Where to start: `PrintMarkCompiler` (compiles `MarkdownSource` values to a PDF file), `CompileOptions` (title, metadata, language, `PageSize`, justification, heading numbers, creation date), `CompileResult` (the page count and the `Diagnostic` values found), and `DiagnosticSeverity` (how serious a diagnostic is).</ApiMarkLibraryDescription>
     <ApiMarkEnforceDocs>Public</ApiMarkEnforceDocs>
     <ApiMarkEnforceDocsSeverity>Error</ApiMarkEnforceDocsSeverity>
   </PropertyGroup>

@@ -1,0 +1,593 @@
+using System.Globalization;
+using System.Xml;
+using System.Xml.Linq;
+using DemaConsulting.PdfKit;
+using DemaConsulting.PrintMark.Layout;
+using DemaConsulting.PrintMark.Theming;
+
+namespace DemaConsulting.PrintMark.Rendering;
+
+/// <summary>
+///     What the renderer needs to know about the document besides its pages: the metadata that is written into the
+///     PDF file and the one switch that changes how it is written.
+/// </summary>
+/// <param name="Title">The document title, shown by PDF readers and written to the metadata. Must not be empty.</param>
+/// <param name="Author">The author, or <see langword="null"/> for none.</param>
+/// <param name="Subject">The subject, or <see langword="null"/> for none.</param>
+/// <param name="Keywords">The keywords; empty for none.</param>
+/// <param name="Language">The natural language of the document as a language tag such as <c>en-US</c>. Must not be empty.</param>
+/// <param name="CreationDate">
+///     The creation date to record, or <see langword="null"/> to record no date at all, which is what keeps the output
+///     identical from run to run.
+/// </param>
+/// <param name="CompressStreams">Whether the streams of the PDF file are compressed.</param>
+internal sealed record RenderSettings(
+    string Title,
+    string? Author,
+    string? Subject,
+    IReadOnlyList<string> Keywords,
+    string Language,
+    DateTimeOffset? CreationDate,
+    bool CompressStreams = true);
+
+/// <summary>
+///     The product of rendering: the bytes of the PDF file and what went wrong while writing it.
+/// </summary>
+/// <param name="Bytes">The complete PDF file.</param>
+/// <param name="Diagnostics">Problems found while rendering, for example a link that could not be written.</param>
+internal sealed record RenderedPdf(byte[] Bytes, IReadOnlyList<Diagnostic> Diagnostics);
+
+/// <summary>
+///     Draws a laid-out document into a tagged PDF file: the last stage of the pipeline.
+/// </summary>
+/// <remarks>
+///     <para>
+///         The renderer exists so that everything PDF specific is in one place. It reads the <see cref="PageLayout"/>
+///         (positions, fonts, colors, and structure elements) and knows nothing about Markdown, themes, or line breaking.
+///         Each page of the layout becomes a page of the PDF file; text is drawn with the embedded fonts that layout
+///         measured with (so measured and drawn widths agree), and the fonts are written as subsets by the PDF library.
+///     </para>
+///     <para>
+///         Everything that is drawn is either tagged or an artifact: text belongs to the structure element that layout
+///         attached to it (see <see cref="StructureTagger"/>), while panels, rules, underlines, strike-through lines,
+///         and the running header and footer are artifacts, which assistive technology skips. Links get a clickable area
+///         that is part of the link element of the structure. A justified line is drawn with explicit adjustments at each
+///         space, because a PDF file cannot widen the spaces of embedded fonts any other way. A line of running text
+///         (not code) ends with a blank space glyph, because text extraction does not see line ends and would otherwise
+///         join the last word of a line to the first word of the next.
+///     </para>
+///     <para>
+///         Rendering is deterministic: it never reads the clock, and the only date written is the one given in the
+///         settings. A renderer instance lives for one call; the static entry point is safe to call concurrently.
+///     </para>
+/// </remarks>
+internal sealed class PdfRenderer
+{
+    /// <summary>
+    ///     The application name written to the producer field of the PDF file; fixed so that output does not vary.
+    /// </summary>
+    public const string Producer = "DemaConsulting.PrintMark";
+
+    /// <summary>
+    ///     The tolerance in points when matching a link area of the layout to a stretch of linked text.
+    /// </summary>
+    private const double MatchTolerance = 0.01;
+
+    /// <summary>
+    ///     Fallback thickness of an underline or strike-through line as a fraction of the font size, for fonts that do not
+    ///     state one.
+    /// </summary>
+    private const double DefaultDecorationThickness = 0.05;
+
+    /// <summary>
+    ///     The problems found so far.
+    /// </summary>
+    private readonly List<Diagnostic> _diagnostics = [];
+
+    /// <summary>
+    ///     The layout being drawn.
+    /// </summary>
+    private readonly PageLayout _layout;
+
+    /// <summary>
+    ///     The tagger that builds the structure tree, created when the document is.
+    /// </summary>
+    private readonly StructureTagger _tagger;
+
+    /// <summary>
+    ///     The PDF document being written.
+    /// </summary>
+    private readonly PdfDocument _document;
+
+    /// <summary>
+    ///     Initializes a new instance of the <see cref="PdfRenderer"/> class for one rendering.
+    /// </summary>
+    /// <param name="layout">The layout to draw.</param>
+    /// <param name="document">The PDF document that receives the pages, already set up for tagging.</param>
+    private PdfRenderer(PageLayout layout, PdfDocument document)
+    {
+        _layout = layout;
+        _document = document;
+        _tagger = new StructureTagger(document.StructureBuilder);
+    }
+
+    /// <summary>
+    ///     Renders a laid-out document as a tagged PDF file.
+    /// </summary>
+    /// <param name="layout">The layout to draw. Must not be null.</param>
+    /// <param name="settings">The metadata and options. Must not be null.</param>
+    /// <returns>The bytes of the PDF file and the diagnostics.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="layout"/> or <paramref name="settings"/> is null.</exception>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when the title or the language of <paramref name="settings"/> is null, empty, or white space.
+    /// </exception>
+    public static RenderedPdf Render(PageLayout layout, RenderSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(layout);
+        ArgumentNullException.ThrowIfNull(settings);
+        ArgumentException.ThrowIfNullOrWhiteSpace(settings.Title);
+        ArgumentException.ThrowIfNullOrWhiteSpace(settings.Language);
+
+        using var document = PdfDocument.Create();
+        ApplyMetadata(document, settings);
+
+        var renderer = new PdfRenderer(layout, document);
+        renderer.DrawPages();
+
+        var bytes = document.ToArray(new PdfSaveOptions { CompressStreams = settings.CompressStreams });
+        return new RenderedPdf(bytes, renderer._diagnostics);
+    }
+
+    /// <summary>
+    ///     Writes the metadata: the information dictionary, the XMP packet, the language, and the PDF/UA identification.
+    /// </summary>
+    /// <param name="document">The document to describe.</param>
+    /// <param name="settings">The metadata.</param>
+    private static void ApplyMetadata(PdfDocument document, RenderSettings settings)
+    {
+        // The XMP packet must exist before the PDF/UA identification is added, which extends it instead of replacing it
+        document.SetXmpMetadata(BuildXmp(settings));
+
+        var structure = document.StructureBuilder;
+        structure.Language = settings.Language.Trim();
+        structure.EnablePdfUa(settings.Title);
+
+        var info = document.Info;
+        info.Producer = Producer;
+        info.Author = settings.Author;
+        info.Subject = settings.Subject;
+        info.Keywords = settings.Keywords.Count > 0 ? string.Join(", ", settings.Keywords) : null;
+        if (settings.CreationDate is { } date)
+        {
+            info.CreationDate = date;
+            info.ModificationDate = date;
+        }
+    }
+
+    /// <summary>
+    ///     Builds the XMP metadata packet with the standard schemas for author, subject, keywords, language, producer, and
+    ///     dates; the title is added by the PDF library when the PDF/UA identification is written.
+    /// </summary>
+    /// <param name="settings">The metadata.</param>
+    /// <returns>The packet as an XML document; user text is escaped by the XML writer.</returns>
+    private static XDocument BuildXmp(RenderSettings settings)
+    {
+        XNamespace x = "adobe:ns:meta/";
+        XNamespace rdf = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
+        XNamespace dc = "http://purl.org/dc/elements/1.1/";
+        XNamespace pdf = "http://ns.adobe.com/pdf/1.3/";
+        XNamespace xmp = "http://ns.adobe.com/xap/1.0/";
+        XNamespace xml = XNamespace.Xml;
+
+        var description = new XElement(
+            rdf + "Description",
+            new XAttribute(rdf + "about", string.Empty),
+            new XAttribute(XNamespace.Xmlns + "dc", dc.NamespaceName),
+            new XAttribute(XNamespace.Xmlns + "pdf", pdf.NamespaceName),
+            new XAttribute(XNamespace.Xmlns + "xmp", xmp.NamespaceName),
+            new XElement(dc + "language", new XElement(rdf + "Bag", new XElement(rdf + "li", XmlSafe(settings.Language.Trim())))),
+            new XElement(pdf + "Producer", Producer),
+            new XElement(xmp + "CreatorTool", Producer));
+
+        // Optional fields are only written when they have a value, in a fixed order, so that the packet is reproducible
+        if (!string.IsNullOrWhiteSpace(settings.Author))
+        {
+            description.Add(new XElement(dc + "creator", new XElement(rdf + "Seq", new XElement(rdf + "li", XmlSafe(settings.Author)))));
+        }
+
+        if (!string.IsNullOrWhiteSpace(settings.Subject))
+        {
+            description.Add(new XElement(
+                dc + "description",
+                new XElement(rdf + "Alt", new XElement(rdf + "li", new XAttribute(xml + "lang", "x-default"), XmlSafe(settings.Subject)))));
+        }
+
+        if (settings.Keywords.Count > 0)
+        {
+            description.Add(new XElement(pdf + "Keywords", XmlSafe(string.Join(", ", settings.Keywords))));
+        }
+
+        if (settings.CreationDate is { } date)
+        {
+            // XMP dates are ISO 8601 with the offset from UTC, to the whole second
+            var text = date.ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture)
+                + date.ToString("zzz", CultureInfo.InvariantCulture);
+            description.Add(new XElement(xmp + "CreateDate", text), new XElement(xmp + "ModifyDate", text));
+        }
+
+        return new XDocument(
+            new XProcessingInstruction("xpacket", "begin=\"\" id=\"W5M0MpCehiHzreSzNTczkc9d\""),
+            new XElement(x + "xmpmeta", new XAttribute(XNamespace.Xmlns + "x", x.NamespaceName), new XElement(rdf + "RDF", new XAttribute(XNamespace.Xmlns + "rdf", rdf.NamespaceName), description)),
+            new XProcessingInstruction("xpacket", "end=\"w\""));
+    }
+
+    /// <summary>
+    ///     Removes the characters that XML cannot hold (control characters and unpaired surrogates), so that user text can
+    ///     never make the metadata invalid.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <returns>The text without characters that are not allowed in XML.</returns>
+    private static string XmlSafe(string text)
+    {
+        var result = new System.Text.StringBuilder(text.Length);
+        foreach (var rune in text.EnumerateRunes())
+        {
+            // Enumerating runes pairs the surrogates and replaces an unpaired one by U+FFFD, which XML allows; drop
+            // that replacement together with the control characters
+            if (rune.Value != 0xFFFD && (!rune.IsBmp || XmlConvert.IsXmlChar((char)rune.Value)))
+            {
+                result.Append(rune.ToString());
+            }
+        }
+
+        return result.ToString();
+    }
+
+    /// <summary>
+    ///     Draws every page and then ends the structure of the document.
+    /// </summary>
+    private void DrawPages()
+    {
+        foreach (var page in _layout.Pages)
+        {
+            var pdfPage = _document.AddPage(new PdfRectangle(0, 0, _layout.Setup.Width, _layout.Setup.Height));
+            var content = pdfPage.BeginContent();
+            DrawPage(page, pdfPage, content);
+            content.Finish();
+        }
+
+        // Elements that run over several pages stay open until here; every element must end before the file is saved
+        _tagger.Finish();
+    }
+
+    /// <summary>
+    ///     Draws the items of one page in order.
+    /// </summary>
+    /// <param name="page">The page of the layout.</param>
+    /// <param name="pdfPage">The PDF page that receives the drawing.</param>
+    /// <param name="content">The content builder of the PDF page.</param>
+    private void DrawPage(Page page, PdfPage pdfPage, PdfContentBuilder content)
+    {
+        var items = page.Items;
+
+        // Panels and bars are drawn first, in as few rectangles as possible: a panel that layout cut into one rectangle
+        // per line would show hairline seams between the lines in some viewers, and nothing is ever drawn under text
+        foreach (var (bounds, color) in MergeFills(items))
+        {
+            DrawRectangle(content, bounds, color);
+        }
+
+        for (var i = 0; i < items.Count; i++)
+        {
+            switch (items[i])
+            {
+                case PlacedRule rule:
+                    DrawRectangle(content, rule.Bounds, rule.Color);
+                    break;
+                case PlacedText { Role: ItemRole.Content } text:
+                    // The clickable areas of a line directly follow the line in the layout
+                    DrawContent(pdfPage, content, text, FollowingLinks(items, i + 1));
+                    break;
+                case PlacedText text:
+                    DrawRunning(content, text);
+                    break;
+            }
+
+            // Fills were drawn above; link areas are handled together with their line of text and need no drawing
+        }
+    }
+
+    /// <summary>
+    ///     Joins the fills of a page that touch each other vertically, have the same left edge, width, and color, into
+    ///     single rectangles.
+    /// </summary>
+    /// <param name="items">The items of the page in drawing order.</param>
+    /// <returns>The rectangles to fill, in the order of their first fill.</returns>
+    private static List<(Box Bounds, Rgb Color)> MergeFills(IReadOnlyList<PlacedItem> items)
+    {
+        var merged = new List<(Box Bounds, Rgb Color)>();
+        foreach (var fill in items.OfType<PlacedFill>())
+        {
+            // The fill continues the latest rectangle of the same look that ends where this one starts
+            var index = merged.FindLastIndex(m =>
+                m.Color == fill.Color
+                && Math.Abs(m.Bounds.X - fill.Bounds.X) <= MatchTolerance
+                && Math.Abs(m.Bounds.Width - fill.Bounds.Width) <= MatchTolerance
+                && Math.Abs(m.Bounds.Bottom - fill.Bounds.Y) <= MatchTolerance);
+            if (index < 0)
+            {
+                merged.Add((fill.Bounds, fill.Color));
+            }
+            else
+            {
+                var above = merged[index].Bounds;
+                merged[index] = (new Box(above.X, above.Y, above.Width, fill.Bounds.Bottom - above.Y), fill.Color);
+            }
+        }
+
+        return merged;
+    }
+
+    /// <summary>
+    ///     Collects the link areas that directly follow a line of text.
+    /// </summary>
+    /// <param name="items">The items of the page.</param>
+    /// <param name="start">The index of the item after the line.</param>
+    /// <returns>The link areas up to the next item that is not a link area.</returns>
+    private static List<PlacedLink> FollowingLinks(IReadOnlyList<PlacedItem> items, int start)
+    {
+        var links = new List<PlacedLink>();
+        for (var i = start; i < items.Count && items[i] is PlacedLink; i++)
+        {
+            links.Add((PlacedLink)items[i]);
+        }
+
+        return links;
+    }
+
+    /// <summary>
+    ///     Draws a line of document content: panels behind runs, the text tagged with its structure elements, and the
+    ///     decorations of the runs.
+    /// </summary>
+    /// <param name="pdfPage">The PDF page.</param>
+    /// <param name="content">The content builder of the PDF page.</param>
+    /// <param name="line">The line to draw.</param>
+    /// <param name="areas">The link areas of the line.</param>
+    private void DrawContent(PdfPage pdfPage, PdfContentBuilder content, PlacedText line, List<PlacedLink> areas)
+    {
+        // Panels behind runs go first so that the text is drawn on top of them
+        foreach (var run in line.Runs.Where(run => run.Background is not null))
+        {
+            DrawRectangle(content, new Box(run.X, line.Bounds.Y, run.Width, line.Bounds.Height), run.Background!.Value);
+        }
+
+        // Draw the text in stretches that belong to the same element: the line's own element, or a link inside it
+        var baseline = _layout.Setup.Height - line.Baseline;
+        var start = 0;
+        while (start < line.Runs.Count)
+        {
+            var link = line.Runs[start].Link;
+            var end = start + 1;
+            while (end < line.Runs.Count && ReferenceEquals(line.Runs[end].Link, link))
+            {
+                end++;
+            }
+
+            var node = link ?? line.Node
+                ?? throw new InvalidOperationException("A line of content has no structure element.");
+            var element = _tagger.Enter(node);
+            using (content.Tag(element))
+            {
+                for (var i = start; i < end; i++)
+                {
+                    // Text extraction does not see line ends, so a line of running text ends with a (blank) space glyph to
+                    // keep the words of consecutive lines apart; code keeps its text exactly as written
+                    var endsLine = i == line.Runs.Count - 1 && line.Node?.Kind != StructureKind.CodeBlock;
+                    DrawRun(content, line.Runs[i], baseline, line.ExtraSpace, endsLine);
+                }
+            }
+
+            if (link is not null)
+            {
+                AddLinkArea(pdfPage, line, link, start, end, areas);
+            }
+
+            start = end;
+        }
+
+        // Underlines and strike-through lines are decoration, drawn over the text
+        foreach (var run in line.Runs)
+        {
+            DrawDecorations(content, run, line.Baseline);
+        }
+    }
+
+    /// <summary>
+    ///     Draws a line of running text (header or footer) as a pagination artifact.
+    /// </summary>
+    /// <param name="content">The content builder of the PDF page.</param>
+    /// <param name="line">The line to draw.</param>
+    private void DrawRunning(PdfContentBuilder content, PlacedText line)
+    {
+        var subtype = line.Role == ItemRole.Header ? PdfArtifactSubtype.Header : PdfArtifactSubtype.Footer;
+        var baseline = _layout.Setup.Height - line.Baseline;
+        using (content.Artifact(PdfArtifactType.Pagination, subtype))
+        {
+            foreach (var run in line.Runs)
+            {
+                DrawRun(content, run, baseline, line.ExtraSpace);
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Draws one run of text with its font, size, and color.
+    /// </summary>
+    /// <param name="content">The content builder.</param>
+    /// <param name="run">The run.</param>
+    /// <param name="baseline">The baseline in PDF coordinates (from the bottom of the page).</param>
+    /// <param name="extraSpace">Points added to each space of the line by justification.</param>
+    /// <param name="endsLine">
+    ///     <see langword="true"/> to draw a space after the text, because the run ends a line of running text.
+    /// </param>
+    private static void DrawRun(PdfContentBuilder content, PlacedRun run, double baseline, double extraSpace, bool endsLine = false)
+    {
+        content.SetFillColor(ToPdfColor(run.Color));
+        content.BeginText().SetFont(run.Face.Font, run.Size).MoveText(run.X, baseline);
+
+        var text = endsLine ? run.Text + " " : run.Text;
+        if (extraSpace > 0 && text.Contains(' ', StringComparison.Ordinal))
+        {
+            content.ShowText(SpacedItems(text, extraSpace, run.Size));
+        }
+        else
+        {
+            content.ShowText(text);
+        }
+
+        content.EndText();
+    }
+
+    /// <summary>
+    ///     Splits a text after every space and puts an adjustment after each space that widens it.
+    /// </summary>
+    /// <remarks>
+    ///     The space is part of the text item, not replaced by the adjustment, so that readers that look at the text and not
+    ///     at the positions still see the word gap. An adjustment is in thousandths of the font size and subtracts from
+    ///     the position, so extra width is a negative number.
+    /// </remarks>
+    /// <param name="text">The text of the run.</param>
+    /// <param name="extraSpace">Points to add to each space.</param>
+    /// <param name="size">The font size in points.</param>
+    /// <returns>The texts and adjustments for a text-showing operator.</returns>
+    private static PdfTextItem[] SpacedItems(string text, double extraSpace, double size)
+    {
+        var adjustment = -extraSpace / size * 1000.0;
+        var items = new List<PdfTextItem>();
+        var start = 0;
+        for (var i = 0; i < text.Length; i++)
+        {
+            if (text[i] != ' ')
+            {
+                continue;
+            }
+
+            items.Add(PdfTextItem.FromString(text.Substring(start, i + 1 - start)));
+            items.Add(PdfTextItem.FromDouble(adjustment));
+            start = i + 1;
+        }
+
+        if (start < text.Length)
+        {
+            items.Add(PdfTextItem.FromString(text[start..]));
+        }
+
+        return [.. items];
+    }
+
+    /// <summary>
+    ///     Adds the clickable areas of a stretch of linked text.
+    /// </summary>
+    /// <param name="pdfPage">The PDF page.</param>
+    /// <param name="line">The line of text.</param>
+    /// <param name="link">The link element of the stretch.</param>
+    /// <param name="start">The index of the first run of the stretch.</param>
+    /// <param name="end">The index after the last run of the stretch.</param>
+    /// <param name="areas">The link areas of the line.</param>
+    private void AddLinkArea(PdfPage pdfPage, PlacedText line, StructureNode link, int start, int end, List<PlacedLink> areas)
+    {
+        var first = line.Runs[start];
+        var last = line.Runs[end - 1];
+
+        // Prefer the area that layout placed; derive the same rectangle from the runs when layout did not give one
+        var bounds = areas
+            .Where(area => ReferenceEquals(area.Node, link) && Math.Abs(area.Bounds.X - first.X) <= MatchTolerance)
+            .Select(area => area.Bounds)
+            .FirstOrDefault();
+        if (bounds.Width <= 0)
+        {
+            bounds = new Box(first.X, line.Bounds.Y, last.X + last.Width - first.X, line.Bounds.Height);
+        }
+
+        var height = _layout.Setup.Height;
+        var area = new PdfRectangle(bounds.X, height - bounds.Bottom, bounds.Right, height - bounds.Y);
+
+        // The PDF library accepts ASCII addresses only; the absolute form escapes everything else
+        if (link.Uri is null || !Uri.TryCreate(link.Uri, UriKind.Absolute, out var target) || target.AbsoluteUri.Length == 0)
+        {
+            _diagnostics.Add(new Diagnostic(
+                DiagnosticSeverity.Warning,
+                DiagnosticCodes.LinkNotWritten,
+                $"The link target '{link.Uri}' is not a valid address; the link text was written without a link.",
+                null,
+                null));
+            return;
+        }
+
+        var description = string.Concat(line.Runs.Skip(start).Take(end - start).Select(run => run.Text)).Trim();
+        if (description.Length == 0)
+        {
+            description = target.AbsoluteUri;
+        }
+
+        _tagger.AddLinkArea(pdfPage, link, area, target.AbsoluteUri, description);
+    }
+
+    /// <summary>
+    ///     Draws the underline and strike-through line of a run, as artifacts.
+    /// </summary>
+    /// <param name="content">The content builder.</param>
+    /// <param name="run">The run.</param>
+    /// <param name="baseline">The baseline in layout coordinates (from the top of the page).</param>
+    private void DrawDecorations(PdfContentBuilder content, PlacedRun run, double baseline)
+    {
+        if (!run.Underline && !run.Strikethrough)
+        {
+            return;
+        }
+
+        var metrics = run.Face.Font.Metrics;
+        var thickness = metrics.UnderlineThickness > 0
+            ? metrics.UnderlineThickness * run.Size / 1000.0
+            : run.Size * DefaultDecorationThickness;
+
+        if (run.Underline)
+        {
+            // The metrics give the center of the underline below the baseline (a negative number)
+            var center = baseline - (metrics.UnderlinePosition * run.Size / 1000.0);
+            DrawRectangle(content, new Box(run.X, center - (thickness / 2), run.Width, thickness), run.Color);
+        }
+
+        if (run.Strikethrough)
+        {
+            // Strike through the middle of the lowercase letters
+            var xHeight = metrics.XHeight > 0 ? metrics.XHeight * run.Size / 1000.0 : run.Size * 0.5;
+            var center = baseline - (xHeight / 2);
+            DrawRectangle(content, new Box(run.X, center - (thickness / 2), run.Width, thickness), run.Color);
+        }
+    }
+
+    /// <summary>
+    ///     Fills a rectangle as a layout artifact (decoration that is not part of the document structure).
+    /// </summary>
+    /// <param name="content">The content builder.</param>
+    /// <param name="bounds">The rectangle in layout coordinates.</param>
+    /// <param name="color">The fill color.</param>
+    private void DrawRectangle(PdfContentBuilder content, Box bounds, Rgb color)
+    {
+        using (content.Artifact(PdfArtifactType.Layout))
+        {
+            content.SetFillColor(ToPdfColor(color))
+                .Rectangle(bounds.X, _layout.Setup.Height - bounds.Bottom, bounds.Width, bounds.Height)
+                .Fill();
+        }
+    }
+
+    /// <summary>
+    ///     Converts a theme color to a PDF color.
+    /// </summary>
+    /// <param name="color">The color with components 0 through 255.</param>
+    /// <returns>The device RGB color with components 0 through 1.</returns>
+    private static PdfColor ToPdfColor(Rgb color) =>
+        PdfColor.FromRgb(color.Red / 255.0, color.Green / 255.0, color.Blue / 255.0);
+}

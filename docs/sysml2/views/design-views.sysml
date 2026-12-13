@@ -22,6 +22,20 @@ package PrintMarkLibraryDesignViews {
         expose LayoutSubsystem;
     }
 
+    view RenderingView {
+        expose RenderingSubsystem;
+    }
+
+    view RenderingDependenciesView {
+        doc /* The dependencies between the units of the Rendering subsystem and the layout units and the Shared Package that they use. */
+        expose PrintMarkLibrary_PdfRenderer::PdfRenderer;
+        expose PrintMarkLibrary_StructureTagger::StructureTagger;
+        expose PrintMarkLibrary_PageLayout::PageLayout;
+        expose PrintMarkLibrary_FontLibrary::FontLibrary;
+        expose PrintMarkLibrary_Theme::Theme;
+        expose SharedPackages::PdfKit;
+    }
+
     view LayoutDependenciesView {
         doc /* The dependencies between the units of the Layout subsystem and the runtime OTS and Shared Package that the font library uses. The Theme and DocumentModel units, which most units depend on, are left out. */
         expose PrintMarkLibrary_FontLibrary::FontLibrary;

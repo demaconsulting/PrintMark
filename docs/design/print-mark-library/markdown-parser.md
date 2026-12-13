@@ -2,8 +2,8 @@
 
 ![PrintMarkLibrary Structure](PrintMarkLibraryView.svg)
 
-The MarkdownParser unit turns Markdown source text into the document model. Its source files are `MarkdownParser.cs`
-(the parser and the `ParseResult` it returns) and `MarkdownSource.cs` (the public input type).
+The MarkdownParser unit turns Markdown source text into the document model. Its source file is `MarkdownParser.cs` (the
+parser and the `ParseResult` it returns). The public input type `MarkdownSource` belongs to the Compiler unit.
 
 ### Purpose
 
@@ -14,9 +14,9 @@ text and reported as a diagnostic, so the output is complete and the author is t
 
 ### Data Model
 
-`MarkdownSource` (public, immutable) holds a `Name` (non-empty, used in diagnostics and as the fallback title) and the
-Markdown `Text`. `ParseResult` (internal record) holds the `Document` and the list of `Diagnostic` values in discovery
-order.
+`MarkdownSource` (public, immutable, owned by the Compiler unit) holds a `Name` (non-empty, used in diagnostics and as
+the fallback title) and the Markdown `Text`. `ParseResult` (internal record) holds the `Document` and the list of
+`Diagnostic` values in discovery order.
 
 The static class holds one shared `MarkdownPipeline`: CommonMark plus strikethrough, bare-URL links, pipe tables,
 footnotes, and YAML front matter. The pipeline is immutable once built, so the class is stateless and thread-safe. A
@@ -80,9 +80,9 @@ the unit.
 ### Dependencies
 
 - **Markdig** (runtime OTS): syntax tree for the source text; see *Markdig Integration Design*.
-- **DocumentModel**: the model types and the `Diagnostic` types the parser produces.
+- **DocumentModel**: the model types the parser produces.
+- **Compiler**: the `MarkdownSource` input type and the `Diagnostic` type with its codes.
 
 ### Callers
 
-The compiler stage of the library (added with the pipeline) calls `MarkdownParser.Parse` with the sources of a
-compilation. `MarkdownSource` is also created directly by library users and by the command-line tool.
+The Compiler unit calls `MarkdownParser.Parse` with the sources of a compilation.

@@ -7,39 +7,49 @@ compiles Markdown into print-ready, tagged PDF documents.
 
 ## Architecture
 
-PrintMarkLibrary is a pipeline of independent stages that communicate only through plain, immutable data. The stages
-that exist so far are:
+PrintMarkLibrary is a pipeline of independent stages that communicate only through plain, immutable data:
 
+- **Compiler (unit)**: the public entry point. It validates the sources and options, runs the stages in order, collects
+  their diagnostics, checks the finished file for accessibility problems, and delivers the PDF file. It also owns the
+  public supporting types (`MarkdownSource`, `CompileOptions`, `CompileResult`, `Diagnostic`, `DiagnosticSeverity`,
+  `PageSize`).
 - **MarkdownParser (unit)**: reads Markdown sources and builds the document model, replacing every construct that
   cannot be rendered yet by readable text and a diagnostic.
-- **DocumentModel (unit)**: the format-independent description of a document (blocks and inlines) together with the
-  `Diagnostic` type that every stage uses to report problems.
+- **DocumentModel (unit)**: the format-independent description of a document (blocks and inlines).
 - **Theming (subsystem)**: the typed description of page geometry and appearance (`Theme`) and the default theme for
   each supported paper size (`BuiltInTheme`).
 - **Layout (subsystem)**: turns the document and a theme into pages of positioned content (`Paginator`), using the
   bundled fonts (`FontLibrary`), line breaking (`LineBreaker`), and the arrangement of blocks (`BlockLayouter`); its
   result, `PageLayout`, is the contract with the renderer.
+- **Rendering (subsystem)**: draws the pages of the layout into a tagged PDF file (`PdfRenderer`), recording the
+  structure of the document as tags (`StructureTagger`) and everything that is not content as artifacts.
 
-The public types of the system are `MarkdownSource` (a named Markdown text, the input of the pipeline), `Diagnostic`
-and `DiagnosticSeverity` (the report type), and `PageSize` (the supported paper sizes). Every other type is internal,
-so that the model, theme, and later layout and rendering stages can evolve without an API commitment. Each source file
-of the system is described by the design document of the unit that owns it; the supporting public types are described in
-*DocumentModel Design* (`Diagnostic`, `DiagnosticSeverity`), *MarkdownParser Design* (`MarkdownSource`), and
-*Theming Design* (`PageSize`).
-
-The pipeline stages that turn the pages into a tagged PDF file (rendering) and the compiler that drives all stages are
-added by later work and extend this design; layout only reads the document model and the theme, which is why both are
-plain immutable values, and rendering only reads the layout.
+The public types of the system are `PrintMarkCompiler`, `CompileOptions`, `CompileResult`, `MarkdownSource`,
+`Diagnostic`, `DiagnosticSeverity`, and `PageSize`, all described by *Compiler Design*. Every other type is internal, so
+that the model, theme, and the stages can evolve without an API commitment. Each source file of the system is described
+by the design document of the unit that owns it. Layout only reads the document model and the theme, and rendering only
+reads the layout, which is why those are plain immutable values.
 
 ## External Interfaces
 
+- **`new PrintMarkCompiler(options)`** (inbound, constructor call): `options` may be null (the defaults); the title, if
+  given, is not empty; the language is a language tag; the paper size and the keywords are valid.
+- **`Compile(sources, out result)`**, **`Compile(sources, stream)`**, and **`Compile(sources, path)`** (inbound, method
+  calls): `sources` is a non-empty list without null entries and without repeated names; the result gives the
+  diagnostics and the page count, the bytes are the PDF file, a stream is written and left open, a file is written only
+  after success.
 - **`MarkdownSource(name, text)`** (inbound, constructor call): `name` non-null and non-empty; `text` non-null.
 - **`MarkdownSource.FromFile(path)`** (inbound, method call reading a UTF-8 file): `path` non-null and non-empty; I/O
   errors surface as the standard .NET exceptions.
-- **`Diagnostic`** (outbound, immutable record with severity, code, message, source name, and line): codes are stable
-  (`PM` and four digits); the message text may change.
+- **`CompileOptions`** (inbound, immutable object with `init` properties): title, author, subject, keywords, language,
+  paper size, justification, heading numbers, creation date, and stream compression, all optional.
+- **`CompileResult`** and **`Diagnostic`** (outbound, immutable records): the diagnostics have a severity, a stable code
+  (`PM` and four digits), a message, and an optional source name and line; the message text may change, the code does
+  not.
 - **`DiagnosticSeverity`** (outbound, enumeration `Info`, `Warning`, `Error`): ordered from least to most serious.
 - **`PageSize`** (inbound, enumeration `Letter`, `A4`): only the listed values are supported.
+- **PDF file** (outbound): a tagged PDF file with embedded font subsets, the title, language, and metadata that were
+  asked for, and no date unless one was given.
 
 All public types are immutable and safe to share between threads.
 
@@ -67,26 +77,37 @@ dropping unsupported content, and never emitting an active link to anything but 
 
 ## Data Flow
 
-1. **Input**: one or more `MarkdownSource` values (name and Markdown text), in document order.
-2. **Parsing**: `MarkdownParser` parses each source with Markdig and converts the syntax tree to the document model,
+1. **Input**: one or more `MarkdownSource` values (name and Markdown text), in document order, and the `CompileOptions`.
+2. **Validation**: the `Compiler` rejects a missing, empty, or ambiguous list of sources before anything else happens.
+3. **Parsing**: `MarkdownParser` parses each source with Markdig and converts the syntax tree to the document model,
    producing the blocks of all sources in order plus the diagnostics found.
-3. **Theme selection**: `BuiltInTheme` produces the `Theme` for the requested `PageSize`; options such as justification
-   are applied by deriving a variant of the theme.
-4. **Layout**: `Paginator` lays the document out with the theme and the document title: `BlockLayouter` turns the blocks
+4. **Theme selection**: `BuiltInTheme` produces the `Theme` for the requested `PageSize`; the options justification and
+   heading numbers are applied by deriving a variant of the theme.
+5. **Layout**: `Paginator` lays the document out with the theme and the document title: `BlockLayouter` turns the blocks
    into rows of lines measured with the bundled fonts, and the rows are split over pages, positioned, and given the
    running header and footer. The result is a `PageLayout` (pages of positioned boxes with their structure elements)
    and the diagnostics of the layout, such as characters that the fonts cannot show.
-5. **Output (so far)**: the `PageLayout` and the list of `Diagnostic` values, which the rendering stage consumes to
-   produce the PDF file.
+6. **Rendering**: `PdfRenderer` draws the pages with PdfKit and the `StructureTagger` records the structure; the
+   metadata is written; the result is the bytes of the PDF file and the diagnostics of rendering.
+7. **Accessibility check**: the finished bytes are opened and checked; each finding becomes a warning.
+8. **Output**: the bytes are returned, written to the stream, or written to the file, together with the `CompileResult`
+   (the diagnostics in the order of the stages, and the page count).
 
 ## Design Constraints
 
 - **Determinism**: every stage is a pure function of its inputs: no clock, random values, machine names, or locale
-  influence the result, so the same inputs give the same output.
+  influence the result, so the same inputs give the same output. A creation date is recorded only when the caller
+  supplies one. The bytes are identical on the same .NET runtime; the compression of two runtimes can differ, which is
+  why the option to leave the streams uncompressed exists.
 - **Never fail on Markdown**: Markdown has no syntax errors; unsupported constructs degrade to text and are reported.
+- **Accessibility**: everything drawn is tagged content or an artifact, headings follow the outline, and the title and
+  language are always set; the result is checked with the accessibility checker of PdfKit, which finds common problems
+  and is not a conformance validator.
 - **Quality**: zero compiler warnings, documentation on every member, and every behavior linked to a requirement.
 - **Portability**: only the .NET base class library and the runtime dependencies listed above are used; there is no
   native interop and no operating-system-specific API.
+- **Not supported**: PdfKit cannot yet write outlines, named destinations, page labels, attachments, or PDF/A; the
+  library does not work around that with raw dictionaries and does not claim those features.
 
 ### Platform Support
 

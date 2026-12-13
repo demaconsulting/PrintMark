@@ -27,3 +27,84 @@ sections:
               - LiberationFonts_Coverage_UncoveredCharacters_AreReportedUnmapped
               - LiberationFonts_Metrics_Widths_ScaleWithSizeAndDifferByStyle
               - LiberationFonts_Embed_AllFaces_SavedDocumentKeepsSubsetFontsAndExtractableText
+
+          - id: PrintMark-Shared-PdfKit-PageContent
+            title: >-
+              PdfKit shall create documents with pages of a given size, draw text at exact positions with embedded fonts
+              (including text with explicit position adjustments between its parts) and filled rectangles in colors, and
+              save the document with the compression of its streams on or off.
+            justification: |
+              Drawing the laid-out pages is PdfKit functionality: PrintMark computes where everything goes and PdfKit
+              writes the PDF content, including the adjustments with which justified text is spaced.
+            tags: [shared]
+            tests:
+              - PdfRenderer_Render_TextLine_DrawsTextAtLayoutPosition
+              - PdfRenderer_Render_JustifiedLine_WidensEachSpaceByExtraSpace
+              - PdfRenderer_Render_FillAndRule_AreDrawnAsArtifactRectangles
+              - PrintMarkLibrary_PageSize_A4AndLetter_ProduceMatchingMediaBoxes
+
+          - id: PrintMark-Shared-PdfKit-TaggedStructure
+            title: >-
+              PdfKit shall write the logical structure of a tagged PDF file from nested elements of standard structure
+              types, tag drawn content as content of an element or as an artifact, and keep an element open across pages
+              until it is ended.
+            justification: |
+              The accessibility of the output rests on the structure tree and the marked content that PdfKit writes; the
+              rendering stage decides what the structure is and PdfKit records it.
+            tags: [shared]
+            tests:
+              - StructureTagger_Enter_NestedNode_OpensPathOutermostFirst
+              - StructureTagger_Finish_OpenElements_AreEndedAndDocumentCanBeSaved
+              - PdfRenderer_Render_ParagraphOverPageBreak_IsOneElementOnTwoPages
+              - PrintMarkLibrary_TaggedPdf_CompiledDocument_PassesAccessibilityChecker
+
+          - id: PrintMark-Shared-PdfKit-LinkAnnotations
+            title: >-
+              PdfKit shall add link annotations that open an address, with a description, to a page and make an
+              annotation part of a structure element so that assistive technology reaches it through the structure.
+            justification: |
+              Clickable links are PDF annotations, and tagged links must be reachable through the structure; PrintMark
+              uses both features and does not write annotation dictionaries itself.
+            tags: [shared]
+            tests:
+              - PdfRenderer_Render_Link_HasAnnotationInsideLinkElement
+              - PdfRenderer_Render_WrappedLink_IsOneElementWithAnAreaPerLine
+              - PrintMarkLibrary_Hyperlinks_AbsoluteLink_ProducesLinkAnnotation
+
+          - id: PrintMark-Shared-PdfKit-DocumentMetadata
+            title: >-
+              PdfKit shall write the document information (title, author, subject, keywords, producer, dates), the XMP
+              metadata with the PDF/UA identification added to an XMP packet that is already set, the document language,
+              and the preference to show the title.
+            justification: |
+              Metadata and language are part of the accessibility of the document and of its identification; PrintMark
+              supplies the values and PdfKit writes them in the formats the standards require.
+            tags: [shared]
+            tests:
+              - PdfRenderer_Render_Metadata_IsWrittenToInfoAndXmp
+              - PdfRenderer_Render_NoOptionalMetadata_WritesNoDatesAndNoOptionalFields
+              - PrintMarkLibrary_Metadata_Options_AreWrittenToInfoAndXmp
+
+          - id: PrintMark-Shared-PdfKit-AccessibilityChecker
+            title: >-
+              PdfKit shall check a PDF document for common accessibility problems (untagged content, missing title or
+              language, heading structure, fonts that are not embedded, and annotations outside the structure) and
+              report each as an issue with a message.
+            justification: |
+              PrintMark reports accessibility regressions of its output as warnings instead of implementing the checks
+              itself, and its tests rely on the same checker to prove the output is clean.
+            tags: [shared]
+            tests:
+              - PrintMarkCompiler_CheckAccessibility_Findings_AreWarnings
+              - PrintMarkLibrary_TaggedPdf_CompiledDocument_PassesAccessibilityChecker
+
+          - id: PrintMark-Shared-PdfKit-DeterministicOutput
+            title: >-
+              PdfKit shall save the same document twice with the same bytes within one process and shall write no date,
+              random value, or machine-specific value unless one is set.
+            justification: |
+              Reproducible output of PrintMark relies on PdfKit not adding anything of its own that varies between runs.
+            tags: [shared]
+            tests:
+              - PdfRenderer_Render_SameLayout_GivesIdenticalBytes
+              - PrintMarkLibrary_Deterministic_SameInputTwice_GivesIdenticalBytes

@@ -1,12 +1,86 @@
-using DemaConsulting.PrintMark;
+using System.Globalization;
+using System.Text.RegularExpressions;
+using DemaConsulting.PdfKit;
 
 namespace DemaConsulting.PrintMark.Tests;
 
 /// <summary>
-///     System-level tests for the PrintMarkLibrary system, exercising only its public API the way a consumer would.
+///     System-level tests for the PrintMarkLibrary system, exercising only its public API the way a consumer would and
+///     reading the resulting PDF files back with the PDF library: page counts, text, structure tags, link annotations,
+///     page boxes, embedded fonts, and the accessibility checker.
 /// </summary>
 public class PrintMarkLibraryTests
 {
+    /// <summary>
+    ///     The margin of the built-in theme in points; text must stay at least this far from every page edge.
+    /// </summary>
+    private const double Margin = 72;
+
+    /// <summary>
+    ///     Allowed difference in points when comparing glyph extents with the margins (glyph boxes include side bearings).
+    /// </summary>
+    private const double Slack = 1.5;
+
+    /// <summary>
+    ///     The height of a US Letter page in points.
+    /// </summary>
+    private const double LetterHeight = 792;
+
+    /// <summary>
+    ///     The width of a US Letter page in points.
+    /// </summary>
+    private const double LetterWidth = 612;
+
+    /// <summary>
+    ///     Compiles one Markdown text named <c>doc.md</c> and opens the result.
+    /// </summary>
+    /// <param name="markdown">The Markdown text.</param>
+    /// <param name="options">The options, or <see langword="null"/> for the defaults.</param>
+    /// <returns>The PDF file read back.</returns>
+    private static PdfReadback Compile(string markdown, CompileOptions? options = null) =>
+        Compile(markdown, options, out _);
+
+    /// <summary>
+    ///     Compiles one Markdown text named <c>doc.md</c> and opens the result.
+    /// </summary>
+    /// <param name="markdown">The Markdown text.</param>
+    /// <param name="options">The options, or <see langword="null"/> for the defaults.</param>
+    /// <param name="result">Receives the compile result.</param>
+    /// <returns>The PDF file read back.</returns>
+    private static PdfReadback Compile(string markdown, CompileOptions? options, out CompileResult result)
+    {
+        var bytes = new PrintMarkCompiler(options).Compile([new MarkdownSource("doc.md", markdown)], out result);
+        return PdfReadback.Open(bytes);
+    }
+
+    /// <summary>
+    ///     Creates text of a given number of words, deterministic and with words of varying length.
+    /// </summary>
+    /// <param name="count">The number of words.</param>
+    /// <param name="prefix">A word that starts the text, to recognize a paragraph in the output.</param>
+    /// <returns>The words separated by single spaces.</returns>
+    private static string Words(int count, string prefix)
+    {
+        string[] vocabulary = ["alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf", "hotel", "india", "kilo"];
+        return prefix + " " + string.Join(' ', Enumerable.Range(0, count).Select(i => vocabulary[(i * 7) % vocabulary.Length]));
+    }
+
+    /// <summary>
+    ///     Selects the lines of a page that lie inside the margins, which excludes the running header and footer.
+    /// </summary>
+    /// <param name="pdf">The file.</param>
+    /// <param name="page">The zero-based page index.</param>
+    /// <returns>The content lines in drawing order.</returns>
+    private static List<ReadLine> ContentLines(PdfReadback pdf, int page) =>
+        pdf.Lines(page).Where(l => l.Top > Margin - 1 && l.Bottom < LetterHeight - Margin + 1).ToList();
+
+    /// <summary>
+    ///     Tests whether an element is a heading (<c>H1</c> through <c>H6</c>).
+    /// </summary>
+    /// <param name="element">The element.</param>
+    /// <returns><see langword="true"/> for a heading.</returns>
+    private static bool IsHeadingElement(ReadElement element) => element.Type.Length == 2 && element.Type[0] == 'H' && char.IsDigit(element.Type[1]);
+
     /// <summary>
     ///     Proves that a consumer can read a Markdown file as a named source: the text is read as UTF-8 and the name
     ///     is the path as supplied.
@@ -80,5 +154,770 @@ public class PrintMarkLibraryTests
         Assert.Null(global.Line);
         Assert.True(DiagnosticSeverity.Info < DiagnosticSeverity.Warning);
         Assert.True(DiagnosticSeverity.Warning < DiagnosticSeverity.Error);
+    }
+
+    /// <summary>
+    ///     Proves the main use of the library: Markdown goes in and a PDF file comes out, through the stream, file, and
+    ///     byte array forms of the compile method, with the same page count and the same bytes.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Compile_Markdown_WritesPdfToStreamFileAndBytes()
+    {
+        // Arrange: a compiler with defaults, one source, and a unique output path
+        var compiler = new PrintMarkCompiler();
+        MarkdownSource[] sources = [new("doc.md", "# Title\n\nSome text.\n")];
+        var path = Path.Combine(Path.GetTempPath(), $"printmark-{Guid.NewGuid():N}.pdf");
+        using var stream = new MemoryStream();
+
+        try
+        {
+            // Act: compile to a stream, to a file, and to bytes
+            var streamResult = compiler.Compile(sources, stream);
+            var fileResult = compiler.Compile(sources, path);
+            var bytes = compiler.Compile(sources, out var bytesResult);
+
+            // Assert: all three give a PDF file with the page count from the result, and identical content
+            Assert.StartsWith("%PDF-", System.Text.Encoding.Latin1.GetString(bytes, 0, 5), StringComparison.Ordinal);
+            Assert.Equal(bytes, stream.ToArray());
+            Assert.Equal(bytes, File.ReadAllBytes(path));
+            Assert.Equal(1, streamResult.PageCount);
+            Assert.Equal(1, fileResult.PageCount);
+            Assert.Equal(1, bytesResult.PageCount);
+            Assert.True(bytesResult.Success);
+            Assert.Empty(bytesResult.Diagnostics);
+            using var pdf = PdfReadback.Open(bytes);
+            Assert.Equal(1, pdf.PageCount);
+            Assert.Contains("Some text.", pdf.FoldedAllText, StringComparison.Ordinal);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that several sources are compiled as one document in the order supplied.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_MultipleSources_TwoSources_ContentAppearsInSuppliedOrder()
+    {
+        // Arrange: two chapters, supplied second chapter last
+        MarkdownSource[] sources =
+        [
+            new("one.md", "# Chapter One\n\nFirst chapter text."),
+            new("two.md", "# Chapter Two\n\nSecond chapter text.")
+        ];
+
+        // Act
+        var bytes = new PrintMarkCompiler().Compile(sources, out var result);
+        using var pdf = PdfReadback.Open(bytes);
+
+        // Assert: one document with both chapters, in the order supplied, each heading tagged
+        var text = pdf.FoldedAllText;
+        Assert.True(text.IndexOf("Chapter One", StringComparison.Ordinal) < text.IndexOf("First chapter text.", StringComparison.Ordinal));
+        Assert.True(text.IndexOf("First chapter text.", StringComparison.Ordinal) < text.IndexOf("Chapter Two", StringComparison.Ordinal));
+        Assert.True(text.IndexOf("Chapter Two", StringComparison.Ordinal) < text.IndexOf("Second chapter text.", StringComparison.Ordinal));
+        Assert.Equal(["Chapter One", "Chapter Two"], pdf.Elements.Where(element => element.Type == "H1").Select(element => element.Text));
+        Assert.True(result.Success);
+    }
+
+    /// <summary>
+    ///     Proves that all six heading levels, written both ways, appear in document order, tagged as headings.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Headings_AllSixLevels_AppearInDocumentOrder()
+    {
+        // Arrange: six levels with number signs, and an underlined heading of level one and two after them
+        const string markdown = "# One\n\n## Two\n\n### Three\n\n#### Four\n\n##### Five\n\n###### Six\n\nSetext One\n==========\n\nSetext Two\n----------\n";
+
+        // Act
+        using var pdf = Compile(markdown);
+
+        // Assert: the headings are tagged with their types in order, and printed in the same order
+        var headings = pdf.Elements.Where(IsHeadingElement).ToList();
+        Assert.Equal(["One", "Two", "Three", "Four", "Five", "Six", "Setext One", "Setext Two"], headings.Select(h => h.Text));
+        Assert.Equal(["H1", "H2", "H3", "H4", "H5", "H6", "H1", "H2"], headings.Select(h => h.Type));
+        var printed = ContentLines(pdf, 0).Select(l => l.Text).ToList();
+        Assert.Equal(headings.Select(h => h.Text), printed.Where(t => headings.Any(h => h.Text == t)));
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves that emphasis, strong emphasis, strikethrough, and code spans keep the words of the paragraph and are
+    ///     drawn in the matching faces.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_InlineFormatting_EmphasisStrongStrikeCode_TextPreserved()
+    {
+        // Arrange
+        const string markdown = "Plain *slanted* **heavy** ~~gone~~ `mono` end.";
+
+        // Act
+        using var pdf = Compile(markdown);
+
+        // Assert: the line has exactly the words of the source
+        Assert.Contains("Plain slanted heavy gone mono end.", ContentLines(pdf, 0).Select(l => l.Text));
+
+        // Assert: each styled word is drawn in its own face (the letters are in drawing order, so find the word in them)
+        var letters = pdf.Letters(0);
+        var text = string.Concat(letters.Select(l => l.Text));
+        string FaceOf(string word) => letters[text.IndexOf(word, StringComparison.Ordinal)].FontName;
+        Assert.Contains("Italic", FaceOf("slanted"), StringComparison.Ordinal);
+        Assert.Contains("Bold", FaceOf("heavy"), StringComparison.Ordinal);
+        Assert.Contains("Mono", FaceOf("mono"), StringComparison.Ordinal);
+        Assert.EndsWith("LiberationSans", FaceOf("Plain"), StringComparison.Ordinal);
+
+        // Assert: the struck word has a line through it
+        Assert.Contains(pdf.Rectangles(0), r => r.Height < 2 && r.Width > 10 && r.Width < 60);
+    }
+
+    /// <summary>
+    ///     Proves that nested bulleted and numbered lists show a marker for every item, tagged as lists with labels and
+    ///     bodies, with the nested list inside the body of its item.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Lists_NestedBulletAndNumbered_MarkersAndTextPresent()
+    {
+        // Arrange: a bulleted list with a nested numbered list, and a numbered list starting at 3
+        const string markdown = "* first\n* second\n  1. inner one\n  2. inner two\n* third\n\n3. three\n4. four\n";
+
+        // Act
+        using var pdf = Compile(markdown);
+
+        // Assert: markers and text are all there
+        var text = pdf.FoldedAllText;
+        foreach (var expected in new[] { "\u2022 first", "\u2022 second", "1. inner one", "2. inner two", "\u2022 third", "3. three", "4. four" })
+        {
+            Assert.Contains(expected, text, StringComparison.Ordinal);
+        }
+
+        // Assert: the structure is list > item > label and body, and the inner list is inside the body of its item
+        var elements = pdf.Elements;
+        Assert.Equal(3, elements.Count(e => e.Type == "L"));
+        Assert.Equal(7, elements.Count(e => e.Type == "LI"));
+        Assert.Equal(7, elements.Count(e => e.Type == "Lbl"));
+        Assert.Equal(7, elements.Count(e => e.Type == "LBody"));
+        var inner = elements.First(e => e.Type == "L" && e.Depth > 1);
+        Assert.Contains("inner one", inner.Text, StringComparison.Ordinal);
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves that quoted text is printed, tagged as a quotation, and set apart by a bar.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_BlockQuotes_QuotedText_PresentInOutput()
+    {
+        // Arrange: a quotation with two paragraphs between normal text
+        const string markdown = "Before.\n\n> Quoted first paragraph.\n>\n> Quoted second paragraph.\n\nAfter.\n";
+
+        // Act
+        using var pdf = Compile(markdown);
+
+        // Assert: text present in order, tagged as one quotation holding both paragraphs
+        var text = pdf.FoldedAllText;
+        Assert.True(text.IndexOf("Before.", StringComparison.Ordinal) < text.IndexOf("Quoted first paragraph.", StringComparison.Ordinal));
+        Assert.True(text.IndexOf("Quoted second paragraph.", StringComparison.Ordinal) < text.IndexOf("After.", StringComparison.Ordinal));
+        var quote = Assert.Single(pdf.Elements, e => e.Type == "BlockQuote");
+        Assert.Contains("Quoted first paragraph.", quote.Text, StringComparison.Ordinal);
+        Assert.Contains("Quoted second paragraph.", quote.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("After.", quote.Text, StringComparison.Ordinal);
+
+        // Assert: the quoted lines are indented and a bar is drawn to their left beside each of them
+        var first = pdf.Lines(0).First(l => l.Text.StartsWith("Quoted first", StringComparison.Ordinal));
+        var second = pdf.Lines(0).First(l => l.Text.StartsWith("Quoted second", StringComparison.Ordinal));
+        var before = pdf.Lines(0).First(l => l.Text == "Before.");
+        Assert.True(first.Left > before.Left + 10);
+        var bars = pdf.Rectangles(0).Where(r => r.Width < 5 && r.Left < first.Left).ToList();
+        Assert.Contains(bars, bar => bar.Top <= first.Top && bar.Top + bar.Height >= first.Bottom);
+        Assert.Contains(bars, bar => bar.Top <= second.Top && bar.Top + bar.Height >= second.Bottom);
+    }
+
+    /// <summary>
+    ///     Proves that a fenced code block is printed verbatim: indentation, blank lines, and special characters stay,
+    ///     in the fixed-pitch face.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_CodeBlocks_FencedCode_PreservedVerbatim()
+    {
+        // Arrange: code with indentation, a blank line, and characters that Markdown would treat as formatting
+        const string markdown = "```csharp\nif (a < b)\n{\n    var s = \"*not emphasis*\";\n\n    return s;\n}\n```\n";
+
+        // Act
+        using var pdf = Compile(markdown);
+
+        // Assert: each line is printed as written
+        var lines = ContentLines(pdf, 0);
+        var texts = lines.Select(l => l.Text).ToList();
+        Assert.Equal(["if (a < b)", "{", "    var s = \"*not emphasis*\";", "    return s;", "}"], texts);
+
+        // Assert: the blank line is kept as space between its neighbors (two line pitches instead of one)
+        var pitch = lines[1].Top - lines[0].Top;
+        Assert.Equal(2 * pitch, lines[3].Top - lines[2].Top, 0.5);
+
+        // Assert: fixed-pitch face, tagged as code, on a shaded panel behind the code
+        Assert.All(lines, l => Assert.Contains("Mono", l.FontName, StringComparison.Ordinal));
+        Assert.Contains(pdf.Elements, e => e.Type == "Code" && e.Text.Contains("return s;", StringComparison.Ordinal));
+        Assert.Contains(pdf.Rectangles(0), r => r.Left < lines[0].Left && r.Top <= lines[0].Top && r.Top + r.Height >= lines[0].Bottom);
+        Assert.Contains(pdf.Rectangles(0), r => r.Left < lines[^1].Left && r.Top <= lines[^1].Top && r.Top + r.Height >= lines[^1].Bottom);
+    }
+
+    /// <summary>
+    ///     Proves that a horizontal rule is drawn across the text width between the paragraphs it separates.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_ThematicBreaks_Rule_SeparatesParagraphs()
+    {
+        // Arrange
+        const string markdown = "Above the rule.\n\n---\n\nBelow the rule.\n";
+
+        // Act
+        using var pdf = Compile(markdown);
+
+        // Assert: a thin rectangle as wide as the text lies between the two paragraphs
+        var above = pdf.Lines(0).First(l => l.Text == "Above the rule.");
+        var below = pdf.Lines(0).First(l => l.Text == "Below the rule.");
+        var rule = Assert.Single(pdf.Rectangles(0), r => r.Height < 2);
+        Assert.Equal(LetterWidth - (2 * Margin), rule.Width, 0.5);
+        Assert.Equal(Margin, rule.Left, 0.5);
+        Assert.True(rule.Top > above.Bottom);
+        Assert.True(rule.Top + rule.Height < below.Top);
+    }
+
+    /// <summary>
+    ///     Proves that links to absolute addresses become clickable annotations that belong to link elements of the
+    ///     structure, while a relative link is printed as plain text.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Hyperlinks_AbsoluteLink_ProducesLinkAnnotation()
+    {
+        // Arrange: an inline link, a bare address, a mail link, and a relative link
+        const string markdown = "See [the site](https://example.com/page?q=1), https://example.org/bare, [mail](mailto:a@example.com), and [local](other.md).";
+
+        // Act
+        using var pdf = Compile(markdown, null, out var result);
+
+        // Assert: three annotations, each a link to a URI, with the target addresses in the file
+        var links = pdf.Links(0);
+        Assert.Equal(3, links.Count);
+        Assert.All(links, link => Assert.Equal("URI", link.Action?.Type?.Value));
+        var targets = Regex.Matches(pdf.Raw, @"/URI \(([^)]*)\)", RegexOptions.None, TimeSpan.FromSeconds(5)).Select(m => m.Groups[1].Value);
+        Assert.Equal(["https://example.com/page?q=1", "https://example.org/bare", "mailto:a@example.com"], targets);
+
+        // Assert: each has a link element in the structure, and the relative link is only text with a warning
+        Assert.Equal(["the site", "https://example.org/bare", "mail"], pdf.Elements.Where(e => e.Type == "Link").Select(e => e.Text));
+        Assert.Contains("local", pdf.FoldedAllText, StringComparison.Ordinal);
+        Assert.Contains(result.Diagnostics, d => d.Code == "PM0006");
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves that a front matter block is consumed and not printed.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_FrontMatter_Block_NotPrinted()
+    {
+        // Arrange
+        const string markdown = "---\ntitle: Secret Metadata\nkeywords: hidden\n---\n\nVisible text.\n";
+
+        // Act
+        using var pdf = Compile(markdown);
+
+        // Assert
+        var text = pdf.FoldedAllText;
+        Assert.Contains("Visible text.", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Secret Metadata", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("hidden", text, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a document with a table, an image, an HTML block, and a footnote still compiles to a PDF file, with
+    ///     a warning for each construct and its text kept.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_UnsupportedConstructs_TableImageHtml_WarnAndStillProducePdf()
+    {
+        // Arrange
+        const string markdown = "| Name | Value |\n| --- | --- |\n| a | 1 |\n\n![Alternative text](pic.png)\n\n<div>Raw html</div>\n\nNote[^1].\n\n[^1]: Footnote text.\n";
+
+        // Act
+        using var pdf = Compile(markdown, null, out var result);
+
+        // Assert: the compilation succeeded with warnings and the readable fallbacks are in the file
+        Assert.True(result.Success);
+        Assert.All(result.Diagnostics, d => Assert.Equal(DiagnosticSeverity.Warning, d.Severity));
+        var codes = result.Diagnostics.Select(d => d.Code).ToList();
+        Assert.Contains("PM0001", codes);
+        Assert.Contains("PM0002", codes);
+        Assert.Contains("PM0003", codes);
+        Assert.Contains("PM0005", codes);
+        Assert.Equal("doc.md", result.Diagnostics.First(d => d.Code == "PM0001").Source);
+        var text = pdf.FoldedAllText;
+        foreach (var expected in new[] { "Name | Value", "a | 1", "Alternative text", "Raw html", "Footnote text." })
+        {
+            Assert.Contains(expected, text, StringComparison.Ordinal);
+        }
+
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves that the page size option gives pages with the media box of US Letter or ISO A4.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_PageSize_A4AndLetter_ProduceMatchingMediaBoxes()
+    {
+        // Act: compile the same text for each size, and with the default
+        using var letter = Compile("Text", new CompileOptions { PageSize = PageSize.Letter });
+        using var a4 = Compile("Text", new CompileOptions { PageSize = PageSize.A4 });
+        using var byDefault = Compile("Text");
+
+        // Assert
+        Assert.Equal(LetterWidth, letter.Document.Pages[0].MediaBox.Width, 0.01);
+        Assert.Equal(LetterHeight, letter.Document.Pages[0].MediaBox.Height, 0.01);
+        Assert.Equal(595.28, a4.Document.Pages[0].MediaBox.Width, 0.01);
+        Assert.Equal(841.89, a4.Document.Pages[0].MediaBox.Height, 0.01);
+        Assert.Equal(LetterWidth, byDefault.Document.Pages[0].MediaBox.Width, 0.01);
+    }
+
+    /// <summary>
+    ///     Proves that a document gets a finished appearance without any option: bold sans headings that fall in size by
+    ///     level, body text in a readable size, code in a fixed-pitch face on a panel, and a footer.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_DefaultAppearance_NoConfiguration_ProducesStyledDocument()
+    {
+        // Arrange
+        const string markdown = "# Big\n\n## Medium\n\nBody text here.\n\n```\ncode\n```\n";
+
+        // Act
+        using var pdf = Compile(markdown);
+
+        // Assert
+        var lines = pdf.Lines(0);
+        var h1 = lines.First(l => l.Text == "Big");
+        var h2 = lines.First(l => l.Text == "Medium");
+        var body = lines.First(l => l.Text == "Body text here.");
+        var code = lines.First(l => l.Text == "code");
+        Assert.Contains("LiberationSans-Bold", h1.FontName, StringComparison.Ordinal);
+        Assert.True(h1.FontSize > h2.FontSize);
+        Assert.True(h2.FontSize > body.FontSize);
+        Assert.InRange(body.FontSize, 10, 12);
+        Assert.EndsWith("LiberationSans", body.FontName, StringComparison.Ordinal);
+        Assert.Contains("LiberationMono", code.FontName, StringComparison.Ordinal);
+        Assert.Contains(lines, l => l.Text == "Page 1 of 1");
+        Assert.Contains(pdf.Rectangles(0), r => r.Width > 100 && r.Height > 10);
+    }
+
+    /// <summary>
+    ///     Proves that every font used is embedded as a subset of a bundled Liberation face and that no standard font
+    ///     that depends on the reader is used.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_EmbeddedFonts_CompiledDocument_EmbedsLiberationSubsets()
+    {
+        // Arrange: a document that uses regular, bold, italic, and fixed-pitch faces
+        const string markdown = "# Heading\n\nPlain *italic* **bold** `mono`.\n";
+
+        // Act
+        using var pdf = Compile(markdown);
+
+        // Assert: every glyph comes from an embedded subset font with a subset tag
+        var letters = pdf.Letters(0);
+        Assert.NotEmpty(letters);
+        Assert.All(letters, letter =>
+        {
+            Assert.NotNull(letter.Font.Program);
+            Assert.Matches("^[A-Z]{6}\\+Liberation(Sans|Mono|Serif)(-|$)", letter.FontName);
+        });
+        var names = letters.Select(l => l.FontName[7..]).Distinct().Order().ToList();
+        Assert.Equal(["LiberationMono", "LiberationSans", "LiberationSans-Bold", "LiberationSans-Italic"], names);
+        var raw = pdf.Raw;
+        Assert.Contains("/FontFile2", raw, StringComparison.Ordinal);
+        Assert.DoesNotContain("/Helvetica", raw, StringComparison.Ordinal);
+        Assert.True(pdf.Bytes.Length < 200_000, "Subsetting keeps the file far smaller than the font files.");
+    }
+
+    /// <summary>
+    ///     Proves that a long paragraph is wrapped into several lines that all stay between the margins and keep every
+    ///     word, with an explicit line break honored.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_TextWrapping_LongParagraph_WrapsInsideMargins()
+    {
+        // Arrange
+        var text = Words(160, "start");
+        var markdown = text + "  \nafter the break";
+
+        // Act
+        using var pdf = Compile(markdown);
+
+        // Assert
+        var content = ContentLines(pdf, 0);
+        Assert.True(content.Count > 5);
+        Assert.All(content, l =>
+        {
+            Assert.True(l.Left >= Margin - Slack, $"left {l.Left}");
+            Assert.True(l.Right <= LetterWidth - Margin + Slack, $"right {l.Right}");
+        });
+        Assert.Equal("after the break", content[^1].Text);
+        Assert.Equal(text, string.Join(' ', content.Take(content.Count - 1).Select(l => l.Text)));
+    }
+
+    /// <summary>
+    ///     Proves that numbered headings print their section numbers by outline position.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_HeadingNumbers_NumberedHeadings_PrefixSectionNumbers()
+    {
+        // Arrange
+        const string markdown = "# Intro\n\n## Scope\n\n## Goals\n\n# Method\n\n### Deep\n";
+
+        // Act
+        using var numbered = Compile(markdown, new CompileOptions { NumberHeadings = true });
+        using var plain = Compile(markdown);
+
+        // Assert: numbers by place in the outline, and none by default
+        Assert.Equal(["1 Intro", "1.1 Scope", "1.2 Goals", "2 Method", "2.1 Deep"], numbered.Elements.Where(IsHeadingElement).Select(e => e.Text));
+        Assert.Equal(["Intro", "Scope", "Goals", "Method", "Deep"], plain.Elements.Where(IsHeadingElement).Select(e => e.Text));
+    }
+
+    /// <summary>
+    ///     Proves that justified paragraphs fill the text width on every line but the last, while the same text is ragged
+    ///     when not justified, and that the words are unchanged.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Justification_JustifiedText_FillsLines()
+    {
+        // Arrange
+        var text = Words(120, "begin");
+
+        // Act
+        using var justified = Compile(text, new CompileOptions { Justify = true });
+        using var ragged = Compile(text);
+
+        // Assert: all but the last line end at the right margin; the last is shorter; the words are the same
+        var jLines = ContentLines(justified, 0);
+        Assert.True(jLines.Count > 4);
+        Assert.All(jLines.Take(jLines.Count - 1), l => Assert.Equal(LetterWidth - Margin, l.Right, 1.5));
+        Assert.True(jLines[^1].Right < LetterWidth - Margin - 20);
+        Assert.Equal(text, string.Join(' ', jLines.Select(l => l.Text)));
+        var rLines = ContentLines(ragged, 0);
+        Assert.Contains(rLines.Take(rLines.Count - 1), l => l.Right < LetterWidth - Margin - 3);
+    }
+
+    /// <summary>
+    ///     Proves that a word and a line of code that are longer than the text width are wrapped inside the margins
+    ///     without losing any character.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_LongContent_LongWordAndCodeLine_StayInsideMargins()
+    {
+        // Arrange: one long unbreakable word and one long code line
+        var word = string.Concat(Enumerable.Repeat("abcdefghij", 30));
+        var code = "x = " + string.Concat(Enumerable.Repeat("0123456789", 25));
+        var markdown = $"{word}\n\n```\n{code}\n```\n";
+
+        // Act
+        using var pdf = Compile(markdown);
+
+        // Assert: every line is inside the margins and no character is lost
+        var content = ContentLines(pdf, 0);
+        Assert.All(content, l =>
+        {
+            Assert.True(l.Left >= Margin - Slack, $"left {l.Left}");
+            Assert.True(l.Right <= LetterWidth - Margin + Slack, $"right {l.Right}");
+        });
+        Assert.Equal(word + code, string.Concat(content.Select(l => l.Text)));
+    }
+
+    /// <summary>
+    ///     Proves that a long document continues over many pages in order without loss, never leaves a heading as the
+    ///     last line of a page, and never splits a paragraph so that one line stays alone on a page.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Pagination_LongDocument_KeepsHeadingsWithTextAndAvoidsWidowsAndOrphans()
+    {
+        // Arrange: sections of paragraphs of varying length, each paragraph starting with a unique marker word
+        var markdown = new System.Text.StringBuilder();
+        var counter = 0;
+        for (var section = 1; section <= 14; section++)
+        {
+            markdown.Append(CultureInfo.InvariantCulture, $"## Section{section}\n\n");
+            for (var paragraph = 0; paragraph < 3; paragraph++)
+            {
+                markdown.Append(CultureInfo.InvariantCulture, $"{Words(25 + ((counter * 37) % 70), $"Para{counter:D3}")}\n\n");
+                counter++;
+            }
+        }
+
+        // Act
+        using var pdf = Compile(markdown.ToString(), null, out var result);
+
+        // Assert: several pages; collect the content lines of each page in reading order
+        Assert.True(pdf.PageCount >= 4);
+        var pages = Enumerable.Range(0, pdf.PageCount).Select(i => ContentLines(pdf, i)).ToList();
+        static bool IsHeading(ReadLine line) => line.FontName.Contains("Bold", StringComparison.Ordinal);
+
+        // No page ends with a heading
+        Assert.All(pages, lines => Assert.False(IsHeading(lines[^1]), $"page ends with heading '{lines[^1].Text}'"));
+
+        // Walk the lines in reading order and count the lines of each paragraph on each page
+        var perParagraph = new Dictionary<string, Dictionary<int, int>>();
+        string? current = null;
+        for (var page = 0; page < pages.Count; page++)
+        {
+            foreach (var line in pages[page])
+            {
+                if (IsHeading(line))
+                {
+                    current = null;
+                    continue;
+                }
+
+                var match = Regex.Match(line.Text, @"^Para\d{3}", RegexOptions.None, TimeSpan.FromSeconds(5));
+                if (match.Success)
+                {
+                    current = match.Value;
+                    perParagraph[current] = [];
+                }
+
+                Assert.NotNull(current);
+                perParagraph[current].TryGetValue(page, out var count);
+                perParagraph[current][page] = count + 1;
+            }
+        }
+
+        // Nothing was lost, some paragraph really was split over pages, and no part of a split paragraph is a single line
+        Assert.Equal(counter, perParagraph.Count);
+        var split = perParagraph.Values.Where(pagesOfParagraph => pagesOfParagraph.Count > 1).ToList();
+        Assert.NotEmpty(split);
+        Assert.All(split, pagesOfParagraph => Assert.All(pagesOfParagraph.Values, lines => Assert.True(lines >= 2)));
+        Assert.Equal(pdf.PageCount, result.PageCount);
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves that every page shows the document title as running header and "Page N of M" as footer, inside the
+    ///     margins, as page decoration that is not part of the structure.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_HeaderFooter_EveryPage_ShowsTitleAndPageNumbers()
+    {
+        // Arrange: enough text for three pages, and an explicit title
+        var markdown = string.Join("\n\n", Enumerable.Range(0, 40).Select(i => Words(60, $"Para{i}")));
+
+        // Act
+        using var pdf = Compile(markdown, new CompileOptions { Title = "Quarterly Report" });
+
+        // Assert: header and footer on every page, in the margins; and not in the structure
+        Assert.True(pdf.PageCount >= 3);
+        for (var page = 0; page < pdf.PageCount; page++)
+        {
+            var lines = pdf.Lines(page);
+            var header = lines.First(l => l.Text == "Quarterly Report");
+            var footer = lines.First(l => l.Text == $"Page {page + 1} of {pdf.PageCount}");
+            Assert.True(header.Bottom < Margin);
+            Assert.True(footer.Top > LetterHeight - Margin);
+        }
+
+        var structureText = string.Concat(pdf.Elements.Where(e => e.Depth == 1).Select(e => e.Text));
+        Assert.DoesNotContain("Quarterly Report", structureText, StringComparison.Ordinal);
+        Assert.DoesNotContain("Page 1 of", structureText, StringComparison.Ordinal);
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves that characters the bundled fonts cannot show are printed as question marks and reported once per
+    ///     distinct character.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_UnencodableCharacters_Text_ReplacedByQuestionMarkAndReported()
+    {
+        // Arrange: a character without a glyph used twice, and a second one used once
+        const string markdown = "Done \u2713 and again \u2713 plus \u2714 end.";
+
+        // Act
+        using var pdf = Compile(markdown, null, out var result);
+
+        // Assert: question marks in the text, one warning per distinct character, and no empty glyph for the checker
+        Assert.Contains("Done ? and again ? plus ? end.", pdf.FoldedAllText, StringComparison.Ordinal);
+        var warnings = result.Diagnostics.Where(d => d.Code == "PM0008").ToList();
+        Assert.Equal(2, warnings.Count);
+        Assert.All(warnings, w => Assert.Equal(DiagnosticSeverity.Warning, w.Severity));
+        Assert.Contains(warnings, w => w.Message.Contains("2713", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(warnings, w => w.Message.Contains("2714", StringComparison.OrdinalIgnoreCase));
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves that the structure of a document with every kind of block is tagged, that page decoration is not part
+    ///     of it, that the title and language are recorded, that skipped heading levels are repaired in the tags, and
+    ///     that the accessibility checker finds nothing.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_TaggedPdf_CompiledDocument_PassesAccessibilityChecker()
+    {
+        // Arrange: a document that starts below level one, skips a level, and uses every block kind
+        const string markdown = "## Starts at two\n\nA paragraph with a [link](https://example.com/).\n\n#### Skips levels\n\n* item\n\n> quote\n\n```\ncode\n```\n\n---\n\nEnd.\n";
+
+        // Act
+        using var pdf = Compile(markdown, new CompileOptions { Title = "Accessible", Language = "de-DE" }, out var result);
+
+        // Assert: nothing for the checker to find, no warning from the library's own check, and the document facts
+        Assert.Empty(pdf.AccessibilityIssues);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code == "PM0011");
+        Assert.Equal("Accessible", pdf.Document.Info.Title);
+        Assert.Equal("de-DE", pdf.Document.Language);
+        Assert.Equal(1, pdf.Document.GetXmpInfo()?.PdfUaPart);
+        var elements = pdf.Elements;
+        Assert.Equal("Document", elements[0].Type);
+        var types = elements.Select(e => e.Type).ToList();
+        foreach (var expected in new[] { "H1", "H2", "P", "Link", "L", "LI", "Lbl", "LBody", "BlockQuote", "Code" })
+        {
+            Assert.Contains(expected, types);
+        }
+
+        // Assert: the skipped levels are repaired in the tags (the first heading is H1, the next one level deeper)
+        Assert.Equal(["H1", "H2"], elements.Where(IsHeadingElement).Select(e => e.Type));
+
+        // Assert: page decoration is not part of the structure
+        Assert.DoesNotContain("Page 1 of 1", elements[0].Text, StringComparison.Ordinal);
+        Assert.Contains(pdf.Lines(0), l => l.Text == "Page 1 of 1");
+    }
+
+    /// <summary>
+    ///     Proves that compiling the same input twice gives byte-identical files, that the file holds no date unless one
+    ///     is given, and that a given date is the only thing that changes the bytes.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Deterministic_SameInputTwice_GivesIdenticalBytes()
+    {
+        // Arrange: a document with every kind of content, and options with all metadata but no date
+        var markdown = "# Title\n\nText with [a link](https://example.com/) and `code`.\n\n* item\n\n> quote\n\n```\ncode\n```\n\n" + Words(300, "Long");
+        var options = new CompileOptions { Author = "A. Author", Subject = "Subject", Keywords = ["one", "two"], Justify = true };
+        var dated = new CompileOptions
+        {
+            Author = "A. Author",
+            Subject = "Subject",
+            Keywords = ["one", "two"],
+            Justify = true,
+            CreationDate = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero)
+        };
+        MarkdownSource[] sources = [new("doc.md", markdown)];
+
+        // Act: compile twice with separate compilers, and twice with a date
+        var first = new PrintMarkCompiler(options).Compile(sources, out _);
+        var second = new PrintMarkCompiler(options).Compile(sources, out _);
+        var withDate = new PrintMarkCompiler(dated).Compile(sources, out _);
+        var withDateAgain = new PrintMarkCompiler(dated).Compile(sources, out _);
+
+        // Assert
+        Assert.Equal(first, second);
+        Assert.Equal(withDate, withDateAgain);
+        Assert.NotEqual(first, withDate);
+        var raw = System.Text.Encoding.Latin1.GetString(first);
+        Assert.DoesNotContain("/CreationDate", raw, StringComparison.Ordinal);
+        Assert.DoesNotContain("/ModDate", raw, StringComparison.Ordinal);
+        Assert.Contains("/CreationDate", System.Text.Encoding.Latin1.GetString(withDate), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the metadata options are written to the information dictionary, the XMP metadata, and the
+    ///     language entry of the file, and that the title falls back to the first heading.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Metadata_Options_AreWrittenToInfoAndXmp()
+    {
+        // Arrange: metadata with characters that need escaping in XML
+        var options = new CompileOptions
+        {
+            Title = "Guide <1> & more",
+            Author = "Jane \"JD\" Doe",
+            Subject = "Subject & scope",
+            Keywords = ["alpha", "beta"],
+            Language = "fr-FR",
+            CreationDate = new DateTimeOffset(2026, 5, 6, 7, 8, 9, TimeSpan.Zero)
+        };
+
+        // Act
+        using var pdf = Compile("# Heading\n\nText", options);
+        using var untitled = Compile("# First Heading\n\nText");
+        using var byName = Compile("Text only");
+
+        // Assert: info dictionary, XMP, language, and the date
+        var info = pdf.Document.Info;
+        Assert.Equal("Guide <1> & more", info.Title);
+        Assert.Equal("Jane \"JD\" Doe", info.Author);
+        Assert.Equal("Subject & scope", info.Subject);
+        Assert.Equal("alpha, beta", info.Keywords);
+        Assert.Equal("DemaConsulting.PrintMark", info.Producer);
+        Assert.Equal(new DateTimeOffset(2026, 5, 6, 7, 8, 9, TimeSpan.Zero), info.CreationDate);
+        Assert.Equal("fr-FR", pdf.Document.Language);
+        var xmp = pdf.Document.GetXmpInfo();
+        Assert.NotNull(xmp);
+        Assert.True(xmp.IsWellFormed);
+        Assert.Equal("Guide <1> & more", xmp.Title);
+        Assert.Equal(["Jane \"JD\" Doe"], xmp.Creators);
+        Assert.Equal("Subject & scope", xmp.Description);
+        Assert.Equal("alpha, beta", xmp.Keywords);
+        Assert.Equal(["fr-FR"], xmp.Languages);
+        Assert.Equal(1, xmp.PdfUaPart);
+
+        // Assert: without a title option the title is the first level-1 heading, or else the name of the source
+        Assert.Equal("First Heading", untitled.Document.Info.Title);
+        Assert.Equal("doc", byName.Document.Info.Title);
+    }
+
+    /// <summary>
+    ///     Proves that empty input still gives a valid single blank page, reported as a note.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_EmptyInput_BlankSource_GivesOneBlankPageAndNote()
+    {
+        // Act
+        using var pdf = Compile("   \n\n", null, out var result);
+
+        // Assert
+        Assert.Equal(1, pdf.PageCount);
+        Assert.True(result.Success);
+        var note = Assert.Single(result.Diagnostics);
+        Assert.Equal(DiagnosticSeverity.Info, note.Severity);
+        Assert.Equal("PM0009", note.Code);
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves that misuse of the compiler is rejected with argument exceptions and that nothing is written.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_InvalidArguments_NullEmptyDuplicateAndBadOptions_ThrowArgumentExceptions()
+    {
+        // Arrange
+        var compiler = new PrintMarkCompiler();
+        MarkdownSource[] valid = [new("a.md", "text")];
+        using var stream = new MemoryStream();
+
+        // Act / Assert: sources
+        Assert.Throws<ArgumentNullException>(() => compiler.Compile(null!, stream));
+        Assert.Throws<ArgumentException>(() => compiler.Compile([], stream));
+        Assert.Throws<ArgumentException>(() => compiler.Compile([null!], stream));
+        Assert.Throws<ArgumentException>(() => compiler.Compile([new("a.md", "1"), new("a.md", "2")], stream));
+
+        // Act / Assert: outputs
+        Assert.Throws<ArgumentNullException>(() => compiler.Compile(valid, (Stream)null!));
+        Assert.Throws<ArgumentNullException>(() => compiler.Compile(valid, (string)null!));
+        Assert.Throws<ArgumentException>(() => compiler.Compile(valid, string.Empty));
+        using var readOnly = new MemoryStream([1, 2, 3], false);
+        Assert.Throws<ArgumentException>(() => compiler.Compile(valid, readOnly));
+
+        // Act / Assert: options
+        Assert.Throws<ArgumentException>(() => new PrintMarkCompiler(new CompileOptions { Title = "  " }));
+        Assert.Throws<ArgumentException>(() => new PrintMarkCompiler(new CompileOptions { Language = "not a tag" }));
+        Assert.Throws<ArgumentException>(() => new PrintMarkCompiler(new CompileOptions { Keywords = [null!] }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new PrintMarkCompiler(new CompileOptions { PageSize = (PageSize)99 }));
+
+        // Assert: a failed call wrote nothing
+        Assert.Equal(0, stream.Length);
     }
 }

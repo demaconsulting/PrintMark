@@ -60,7 +60,7 @@ and the paginator) are responsible for consistent values.
 
 - **FontLibrary**: `FontFace`, the face of a run.
 - **Theme** (Theming): `Rgb` colors and `PageSetup`.
-- **DocumentModel**: the `Diagnostic` type.
+- **Compiler**: the `Diagnostic` type with its codes.
 
 #### Callers
 

@@ -6,6 +6,7 @@ input-files:
   - docs/verification/title.txt
   - docs/verification/introduction.md
   - docs/verification/print-mark-library.md
+  - docs/verification/print-mark-library/compiler.md
   - docs/verification/print-mark-library/markdown-parser.md
   - docs/verification/print-mark-library/document-model.md
   - docs/verification/print-mark-library/theming.md
@@ -17,6 +18,9 @@ input-files:
   - docs/verification/print-mark-library/layout/block-layouter.md
   - docs/verification/print-mark-library/layout/paginator.md
   - docs/verification/print-mark-library/layout/page-layout.md
+  - docs/verification/print-mark-library/rendering.md
+  - docs/verification/print-mark-library/rendering/pdf-renderer.md
+  - docs/verification/print-mark-library/rendering/structure-tagger.md
   - docs/verification/ots.md
   - docs/verification/ots/markdig.md
   - docs/verification/ots/liberation-fonts.md

@@ -1,0 +1,105 @@
+## Compiler
+
+![PrintMarkLibrary Structure](PrintMarkLibraryView.svg)
+
+The Compiler unit is the public entry point of the library: it takes Markdown sources and options, runs the stages of
+the pipeline, and returns the PDF file together with the diagnostics. Its source files are `PrintMarkCompiler.cs` (the
+entry point), `CompileOptions.cs` and `CompileResult.cs` (its options and result), and the public supporting types that
+it accepts and returns: `MarkdownSource.cs` (the input), `PageSize.cs` (the paper sizes), `Diagnostic.cs`,
+`DiagnosticSeverity.cs`, and `DiagnosticCodes.cs` (the report types and the stable codes of all stages).
+
+### Purpose
+
+The unit exists so that callers deal with one small, stable API while the stages behind it (parsing, theming, layout,
+rendering) stay internal and free to change. It owns everything a caller touches: it validates the input and the options
+where the mistake is made, chooses the title, runs the stages in order, collects the diagnostics of all stages in the
+order of the stages, checks the finished file for accessibility problems, and delivers the bytes. It is also the only
+place that decides how the options change the built-in theme, so no other stage knows about options.
+
+### Data Model
+
+All public types are immutable and safe to share between threads.
+
+- `PrintMarkCompiler` (sealed class): the constructor (options or none) and three `Compile` overloads that deliver the
+  file as bytes, to a stream, or to a file.
+- `CompileOptions` (sealed class with `init` properties): `Title`, `Author`, `Subject`, `Keywords`, `Language` (default
+  `en-US`), `PageSize` (default Letter), `Justify`, `NumberHeadings`, `CreationDate` (default none), and
+  `CompressStreams` (default on).
+- `CompileResult` (record): `Diagnostics`, `PageCount`, and `Success` (no diagnostic of severity error).
+- `MarkdownSource` (record): `Name` (not empty, unique within one compilation) and `Text`; `FromFile(path)` reads UTF-8.
+- `Diagnostic` (record): `Severity`, `Code`, `Message`, and the optional `Source` and `Line`.
+- `DiagnosticSeverity` (enumeration): `Info`, `Warning`, `Error`, ordered by seriousness.
+- `PageSize` (enumeration): `Letter` and `A4`.
+- `DiagnosticCodes` (internal static class): the stable code constants `PM0001` to `PM0011`.
+
+The compiler keeps a reference to its options and its own copy of the keyword list; it has no other state, which is what
+makes one compiler safe to use from several threads.
+
+Diagnostic codes, by stage: parsing `PM0001` (table), `PM0002` (image), `PM0003` (HTML block), `PM0004` (inline HTML),
+`PM0005` (footnote), `PM0006` (link target that is not an absolute web or mail address), `PM0007` (unknown construct or
+nesting beyond the limit); layout `PM0008` (character that no bundled font can show); the compiler and renderer `PM0009`
+(no content, a note), `PM0010` (a link address that could not be written, a warning), and `PM0011` (finding of the
+accessibility check, a warning). Codes are never reused or renumbered.
+
+### Key Methods
+
+#### PrintMarkCompiler.Compile(sources, out result)
+
+The core overload; the stream and file overloads call it and then write the bytes. Steps:
+
+1. Validate the sources: the list is not null and not empty, no entry is null, and no two entries have the same name.
+2. Parse with `MarkdownParser.Parse`; start the diagnostics with those of the parser; when the document has no blocks
+   add the note `PM0009`.
+3. Choose the title: the title option (trimmed); otherwise the plain text of the first top-level level-1 heading with
+   white space folded; otherwise the name of the first source without folder and extension; otherwise `Untitled`.
+4. Create the theme: the built-in theme for the paper size, with the body alignment set to justified when asked and the
+   heading numbering switched on when asked (both by deriving a copy with `with`).
+5. Lay out with `Paginator.Paginate` and the shared `FontLibrary.Default`; add the layout diagnostics.
+6. Render with `PdfRenderer.Render` and the settings (title, author, subject, keywords, language, creation date,
+   compression); add the renderer diagnostics.
+7. Check the bytes with `CheckAccessibility` and add each finding as a warning `PM0011`.
+8. Return the bytes and the `CompileResult` with the page count of the layout.
+
+Preconditions are those of step 1. Postconditions: a valid PDF file is always produced for valid arguments, whatever the
+Markdown says; the result lists the diagnostics in the order of the stages.
+
+#### PrintMarkCompiler.Compile(sources, stream) and Compile(sources, path)
+
+The stream overload requires a writable stream, compiles into memory first, and then writes all bytes in one call, so a
+failure never leaves partial output; the stream is not closed. The file overload requires a non-empty path, compiles
+first, and only then replaces the file, so a failed compilation leaves an existing file untouched.
+
+#### PrintMarkCompiler constructor
+
+Validates the options: a title that is not null must not be empty or white space; the language must be a plausible tag
+(a language of two or three letters followed by parts of one to eight letters or digits separated by hyphens); the paper
+size must be a defined value; the keywords must be a list without null entries. A problem raises an `ArgumentException`
+(or `ArgumentOutOfRangeException` for the paper size) that names the options parameter.
+
+#### PrintMarkCompiler.CheckAccessibility(pdf)
+
+Internal. Opens the bytes with PdfKit, runs the accessibility checker, and returns one warning `PM0011` per issue, with
+the message of the issue after the words "Accessibility check:". The checker looks for common problems and is not a
+conformance validator, so the library says "no findings of the checker" and never "PDF/UA conformant".
+
+### Error Handling
+
+Misuse of the API raises argument exceptions as described above. Markdown never fails: unsupported constructs,
+characters without a glyph, and links that cannot be written are diagnostics. Problems with a file or a stream (a
+missing folder, no permission, a failing stream) are the .NET exceptions of the operation and are not converted. Nothing
+is caught silently. The library itself does not produce diagnostics of severity error today; the severity exists so that
+callers (the command-line tool) can report their own errors in the same form.
+
+### Dependencies
+
+- **MarkdownParser**: the document and the diagnostics of the sources.
+- **BuiltInTheme** and **Theme** (Theming): the theme that the options adjust.
+- **Paginator**, **FontLibrary** (Layout): the page layout and the shared fonts.
+- **PdfRenderer** (Rendering): the PDF bytes and the diagnostics of rendering.
+- **DocumentModel**: the document and `InlineText` (for the title).
+- **PdfKit** (Shared Package): opening the finished file and the accessibility checker.
+
+### Callers
+
+Library users call the public methods; the command-line tool calls `Compile` with the files it reads and prints the
+diagnostics.

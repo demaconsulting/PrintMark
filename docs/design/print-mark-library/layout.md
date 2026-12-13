@@ -35,8 +35,8 @@ Exposed (internal to the assembly): `Paginator.Paginate(document, theme, fonts, 
 that layout measured with). `LineBreaker` and `BlockLayouter` are used inside the subsystem and by their tests only.
 
 Consumed: the document model (`Document` and its blocks and inlines), the theme (`Theme` and its parts, including the
-bundled family names), `Diagnostic` and its codes, the bundled Liberation Fonts (runtime OTS), and PdfKit (Shared
-Package) for loading and measuring the fonts.
+bundled family names), `Diagnostic` and its codes (Compiler), the bundled Liberation Fonts (runtime OTS), and PdfKit
+(Shared Package) for loading and measuring the fonts.
 
 All coordinates are in points (1/72 inch) from the top-left corner of the page with the vertical axis pointing down.
 

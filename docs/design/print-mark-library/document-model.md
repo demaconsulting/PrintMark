@@ -2,16 +2,15 @@
 
 ![PrintMarkLibrary Structure](PrintMarkLibraryView.svg)
 
-The DocumentModel unit is the format-independent description of a document that every stage after parsing consumes,
-together with the diagnostic type that every stage uses to report problems. Its source files are `DocumentModel.cs`
-(the model), `Diagnostic.cs`, `DiagnosticSeverity.cs`, and `DiagnosticCodes.cs` (the report types).
+The DocumentModel unit is the format-independent description of a document that every stage after parsing consumes. Its
+source file is `DocumentModel.cs`. (The public report types and the stable diagnostic codes belong to the Compiler unit;
+see *Compiler Design*.)
 
 ### Purpose
 
 The unit exists so that parsing, layout, and rendering never see each other's types: the parser fills the model, layout
 reads it, and later steps (tables, images, a table of contents, code highlighting) add new kinds without touching the
-stages that do not need them. The report types sit here because they are the shared vocabulary of all stages: a
-diagnostic is created by the parser today and by layout and rendering later.
+stages that do not need them.
 
 ### Data Model
 
@@ -35,11 +34,9 @@ Collections are read-only lists; a producer must not change a list after handing
 | `Link` | Inline | `Uri` (normalized absolute address), `Content` |
 | `SoftBreak`, `HardBreak` | Inline | none |
 
-The report types are public: `Diagnostic` (`Severity`, `Code`, `Message`, `Source`, `Line`), `DiagnosticSeverity`
-(`Info`, `Warning`, `Error`, ordered by seriousness), and the internal `DiagnosticCodes` (the stable code constants,
-`PM0001` to `PM0007` for the parser and `PM0008` for layout). Invariants: a block's line is at least one; a heading's
-level is 1 to 6; a link's address is an absolute `http`, `https`, or `mailto` address in ASCII form; diagnostic codes
-have the shape `PM` followed by four digits and are never reused for another kind of problem.
+The model has no report types of its own; the stages report problems with the `Diagnostic` of the Compiler unit.
+Invariants: a block's line is at least one; a heading's level is 1 to 6; a link's address is an absolute `http`,
+`https`, or `mailto` address in ASCII form.
 
 ### Key Methods
 
@@ -68,6 +65,4 @@ N/A - the unit uses only the .NET base class library. (`FrozenDictionary` provid
 
 ### Callers
 
-`MarkdownParser` creates the model and the parser diagnostics. Later stages (layout, rendering, and the compiler) read
-the model and create or collect diagnostics. The public report types are also consumed by library users and by the
-command-line tool.
+`MarkdownParser` creates the model. Later stages (layout, rendering, and the compiler) read it.

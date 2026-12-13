@@ -9,6 +9,7 @@ input-files:
   - docs/design/title.txt
   - docs/design/introduction.md
   - docs/design/print-mark-library.md
+  - docs/design/print-mark-library/compiler.md
   - docs/design/print-mark-library/markdown-parser.md
   - docs/design/print-mark-library/document-model.md
   - docs/design/print-mark-library/theming.md
@@ -20,6 +21,9 @@ input-files:
   - docs/design/print-mark-library/layout/block-layouter.md
   - docs/design/print-mark-library/layout/paginator.md
   - docs/design/print-mark-library/layout/page-layout.md
+  - docs/design/print-mark-library/rendering.md
+  - docs/design/print-mark-library/rendering/pdf-renderer.md
+  - docs/design/print-mark-library/rendering/structure-tagger.md
   - docs/design/ots.md
   - docs/design/ots/markdig.md
   - docs/design/ots/liberation-fonts.md

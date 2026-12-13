@@ -25,11 +25,14 @@ This document covers the detailed design of the PrintMark system and its constit
 software items, specifically:
 
 - **PrintMarkLibrary (System)** — The .NET library that compiles Markdown into print-ready, tagged PDF documents
+- **Compiler (Unit)** — The public entry point, its options and result, and the public input and report types
 - **MarkdownParser (Unit)** — Turns Markdown sources into the document model, with fallbacks and diagnostics
-- **DocumentModel (Unit)** — The format-independent document description and the diagnostics every stage reports
+- **DocumentModel (Unit)** — The format-independent document description
 - **Theming (Subsystem)** — Page geometry and appearance, with the **Theme** and **BuiltInTheme** units
 - **Layout (Subsystem)** — Document and theme to pages of positioned content, with the **FontLibrary**,
   **LineBreaker**, **BlockLayouter**, **Paginator**, and **PageLayout** units
+- **Rendering (Subsystem)** — Pages of positioned content to a tagged PDF file, with the **PdfRenderer** and
+  **StructureTagger** units
 
 The following runtime OTS items and Shared Packages are also covered; they ship with the library:
 
@@ -79,11 +82,11 @@ the OTS tools listed in Scope never ship, so they are the parts of the `Toolchai
 
 ![Software Structure](SoftwareStructureView.svg)
 
-The system consists of two units directly under it (`MarkdownParser` and `DocumentModel`), the `Theming` subsystem with
-its two units (`Theme` and `BuiltInTheme`), and the `Layout` subsystem with its five units (`FontLibrary`,
-`LineBreaker`, `BlockLayouter`, `Paginator`, and `PageLayout`). The runtime OTS items (Markdig and the Liberation Fonts)
-and the Shared Package (PdfKit) are parts of the system in the model. The rendering and compiler stages that complete
-the pipeline are added by later work and appear here when they exist.
+The system consists of three units directly under it (`Compiler`, `MarkdownParser`, and `DocumentModel`), the `Theming`
+subsystem with its two units (`Theme` and `BuiltInTheme`), the `Layout` subsystem with its five units (`FontLibrary`,
+`LineBreaker`, `BlockLayouter`, `Paginator`, and `PageLayout`), and the `Rendering` subsystem with its two units
+(`PdfRenderer` and `StructureTagger`). The runtime OTS items (Markdig and the Liberation Fonts) and the Shared Package
+(PdfKit) are parts of the system in the model.
 
 The diagram below complements the structure view by showing the library in its run-time context. It is a placeholder
 that the repository-level documentation update replaces: its boxes still show the template's example items.
@@ -97,29 +100,35 @@ and descriptions as follows:
 
 ```text
 src/DemaConsulting.PrintMark/
+├── PrintMarkCompiler.cs        — Public entry point of the library (Compiler unit)
+├── CompileOptions.cs           — Public options of a compilation (Compiler unit)
+├── CompileResult.cs            — Public result: diagnostics and page count (Compiler unit)
+├── MarkdownSource.cs           — Public named Markdown input (Compiler unit)
+├── PageSize.cs                 — Public paper size enumeration (Compiler unit)
+├── Diagnostic.cs               — Public report type (Compiler unit)
+├── DiagnosticSeverity.cs       — Public severity enumeration (Compiler unit)
+├── DiagnosticCodes.cs          — Stable diagnostic code constants (Compiler unit)
 ├── DocumentModel.cs            — Document, block, and inline model types (DocumentModel unit)
-├── Diagnostic.cs               — Public report type (DocumentModel unit)
-├── DiagnosticSeverity.cs       — Public severity enumeration (DocumentModel unit)
-├── DiagnosticCodes.cs          — Stable diagnostic code constants (DocumentModel unit)
 ├── MarkdownParser.cs           — Markdig tree to document model conversion (MarkdownParser unit)
-├── MarkdownSource.cs           — Public named Markdown input (MarkdownParser unit)
-├── PageSize.cs                 — Public paper size enumeration (Theming subsystem)
 ├── NamespaceDoc.cs             — Namespace documentation that ApiMark turns into the API reference landing page
 ├── Theming/
 │   ├── Theme.cs                — Typed page geometry and appearance values (Theme unit)
 │   └── BuiltInTheme.cs         — Default theme per paper size (BuiltInTheme unit)
-└── Layout/
-    ├── FontLibrary.cs         — Bundled font faces, measuring, and character substitution (FontLibrary unit)
-    ├── LineBreaker.cs         — Greedy line breaking, justification, and code wrapping (LineBreaker unit)
-    ├── BlockLayouter.cs       — Blocks to rows: lists, quotations, code, headings, spacing (BlockLayouter unit)
-    ├── FlowRow.cs             — Row types produced by the block layouter (BlockLayouter unit)
-    ├── Paginator.cs           — Rows to pages, header and footer, positions (Paginator unit)
-    ├── PageLayout.cs          — Positioned-box types and structure elements (PageLayout unit)
-    └── Fonts/thirdparty/       — Bundled Liberation Fonts, license texts, and provenance note (Liberation Fonts OTS item)
+├── Layout/
+│   ├── FontLibrary.cs         — Bundled font faces, measuring, and character substitution (FontLibrary unit)
+│   ├── LineBreaker.cs         — Greedy line breaking, justification, and code wrapping (LineBreaker unit)
+│   ├── BlockLayouter.cs       — Blocks to rows: lists, quotations, code, headings, spacing (BlockLayouter unit)
+│   ├── FlowRow.cs             — Row types produced by the block layouter (BlockLayouter unit)
+│   ├── Paginator.cs           — Rows to pages, header and footer, positions (Paginator unit)
+│   ├── PageLayout.cs          — Positioned-box types and structure elements (PageLayout unit)
+│   └── Fonts/thirdparty/       — Bundled Liberation Fonts, license texts, and provenance note (Liberation Fonts OTS item)
+└── Rendering/
+    ├── PdfRenderer.cs         — Pages to a tagged PDF file: drawing, links, metadata (PdfRenderer unit)
+    └── StructureTagger.cs     — Structure elements of the tagged file in reading order (StructureTagger unit)
 ```
 
-Folders mirror subsystems (`Theming/`, `Layout/`); units directly under the system sit at the top of the project folder.
-The `Layout/Fonts/thirdparty/` folder is data of the Liberation Fonts OTS item, not a software unit.
+Folders mirror subsystems (`Theming/`, `Layout/`, `Rendering/`); units directly under the system sit at the top of the
+project folder. The `Layout/Fonts/thirdparty/` folder is data of the Liberation Fonts OTS item, not a software unit.
 
 ## Document Conventions
 

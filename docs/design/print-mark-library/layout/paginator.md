@@ -71,7 +71,7 @@ too tall is placed anyway and, when no allowed break exists, the break is forced
 - **FontLibrary**: faces for the header and footer and for measuring them.
 - **PageLayout**: the result types.
 - **Theme** (Theming): page geometry and the header and footer definition.
-- **DocumentModel**: the `Document` and the `Diagnostic` type.
+- **DocumentModel**: the `Document`. **Compiler**: the `Diagnostic` type.
 
 #### Callers
 

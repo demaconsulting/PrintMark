@@ -12,9 +12,13 @@ tests of the subsystem and units sit beside them in the same project, and the ru
 separate `OtsSoftwareTests` project (see *OTS Verification Evidence*).
 
 The system requirements that concern the compiled PDF output (headings, formatting, lists, quotations, code, rules,
-links, front matter, unsupported constructs, page size, default appearance, and embedded fonts) are verified by
-system-level scenarios that compile Markdown and read the resulting document back; they are added together with the
-stages that produce that output. The scenarios that exist today exercise the public input and report types.
+links, front matter, unsupported constructs, page size, default appearance, embedded fonts, wrapping, justification,
+pagination, header and footer, metadata, tags, and reproducibility) are verified by scenarios that compile Markdown
+through the public API and read the resulting PDF file back with PdfKit through the helper `PdfReadback.cs`: the page
+count, the text and its lines with their positions, the structure tags, the link annotations, the media box, the fonts
+of the glyphs, the rectangles of the page content, the metadata, and the findings of the accessibility checker. The
+platform requirements are proven by the compile scenario that writes a file, on each operating system and target
+framework.
 
 ## Test Environment
 
@@ -60,11 +64,20 @@ Constructs sources with a null name, an empty name, and a null text and asserts 
 Creates a located diagnostic and one that applies to the whole document and asserts that severity, code, message, source
 name, and line are readable, that location is optional, and that the severities are ordered from `Info` to `Error`.
 
+### Compile: Markdown Becomes A PDF File In Every Form
+
+**Test**: `PrintMarkLibrary_Compile_Markdown_WritesPdfToStreamFileAndBytes`
+
+Compiles one source to a stream, to a file in the temporary folder, and to bytes, and asserts that all three are the
+same PDF file, that the page count of each result is the page count of the file, and that the result has no diagnostics.
+This scenario is also the evidence of the platform requirements (with a source filter for each operating system and
+target framework).
+
 ### Compiled Output Scenarios
 
 The following scenarios verify the system requirements that concern the compiled PDF document. Each compiles a small
 Markdown text through the public API and reads the resulting PDF document back (text, structure, annotations, and fonts)
-with an independent reader. They are implemented together with the stages that produce the output.
+with an independent reader.
 
 - `PrintMarkLibrary_MultipleSources_TwoSources_ContentAppearsInSuppliedOrder` (`PrintMark-Lib-MultipleSources`): Two
   sources compile to one document whose text follows the supplied order.
@@ -109,6 +122,15 @@ with an independent reader. They are implemented together with the stages that p
   (`PrintMark-Lib-UnencodableCharacters`): A character that the fonts cannot show is replaced by a question mark and
   reported once.
 - `PrintMarkLibrary_TaggedPdf_CompiledDocument_PassesAccessibilityChecker` (`PrintMark-Lib-TaggedPdf`): The structure of
-  a rich document is tagged and the accessibility checker reports no findings.
+  a rich document that starts below level one and skips levels is tagged with repaired heading levels, the title and
+  language are recorded, page decoration is not in the structure, and the accessibility checker reports no findings.
 - `PrintMarkLibrary_Deterministic_SameInputTwice_GivesIdenticalBytes` (`PrintMark-Lib-Deterministic`): Two compilations
-  of the same input give identical bytes.
+  of the same input give identical bytes, with no date in the file unless one is given.
+- `PrintMarkLibrary_Metadata_Options_AreWrittenToInfoAndXmp` (`PrintMark-Lib-Metadata`): Title, author, subject,
+  keywords, language, and date are in the information dictionary and the XMP metadata (with XML characters escaped);
+  without a title option the title is the first level-1 heading, then the name of the source.
+- `PrintMarkLibrary_EmptyInput_BlankSource_GivesOneBlankPageAndNote` (`PrintMark-Lib-EmptyInput`): An empty source gives
+  one valid blank page and a note.
+- `PrintMarkLibrary_InvalidArguments_NullEmptyDuplicateAndBadOptions_ThrowArgumentExceptions`
+  (`PrintMark-Lib-InvalidArguments`): No sources, a null source, repeated names, a missing output, and invalid options
+  are rejected with argument exceptions and nothing is written.

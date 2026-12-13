@@ -103,7 +103,7 @@ replaced and reported. All other inputs are valid; there are no other errors.
 - **FontLibrary**: faces, measuring, substitution.
 - **PageLayout**: the structure elements (`StructureNode`, `StructureKind`) that rows refer to.
 - **Theme** (Theming): all styles and the page geometry.
-- **DocumentModel**: the blocks and inlines, and the `Diagnostic` type with its codes.
+- **DocumentModel**: the blocks and inlines. **Compiler**: the `Diagnostic` type with its codes.
 
 #### Callers
 

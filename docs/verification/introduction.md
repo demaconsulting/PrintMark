@@ -24,9 +24,14 @@ This document covers the verification design for the PrintMark system and its
 constituent software items, specifically:
 
 - **PrintMarkLibrary (System)** — The .NET library that compiles Markdown into print-ready, tagged PDF documents
+- **Compiler (Unit)** — The public entry point, its options and result, and the public input and report types
 - **MarkdownParser (Unit)** — Turns Markdown sources into the document model, with fallbacks and diagnostics
-- **DocumentModel (Unit)** — The format-independent document description and the diagnostics every stage reports
+- **DocumentModel (Unit)** — The format-independent document description
 - **Theming (Subsystem)** — Page geometry and appearance, with the **Theme** and **BuiltInTheme** units
+- **Layout (Subsystem)** — Document and theme to pages of positioned content, with the **FontLibrary**,
+  **LineBreaker**, **BlockLayouter**, **Paginator**, and **PageLayout** units
+- **Rendering (Subsystem)** — Pages of positioned content to a tagged PDF file, with the **PdfRenderer** and
+  **StructureTagger** units
 
 The following runtime OTS items and Shared Packages are also covered; they ship with the library:
 

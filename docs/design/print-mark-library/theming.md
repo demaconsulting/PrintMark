@@ -3,8 +3,9 @@
 ![Theming Structure](ThemingView.svg)
 
 The Theming subsystem describes how a document looks: the page geometry and the appearance of every kind of content, as
-typed values that layout and rendering read. Its source folder is `Theming/`; it also owns the public `PageSize`
-enumeration (`PageSize.cs`).
+typed values that layout and rendering read. Its source folder is `Theming/`. The public `PageSize` enumeration
+(`PageSize.cs`) belongs to the Compiler unit, because it is an option of the compiler; this subsystem gives it its
+meaning by providing the dimensions.
 
 ### Overview
 
@@ -20,13 +21,13 @@ theme serves any number of compilations. A variant (for example justified body t
 with a `with` expression and leaves the default untouched; this is also the shape in which later steps load theme files
 and layer them (built-in default, project theme, per-document overrides).
 
-`PageSize` is a public enumeration (`Letter`, `A4`). Letter is 612 by 792 points and A4 is 595.28 by 841.89 points; the
-dimensions themselves are defined by `BuiltInTheme`, not by the enumeration.
+`PageSize` is a public enumeration of the Compiler unit (`Letter`, `A4`). Letter is 612 by 792 points and A4 is 595.28
+by 841.89 points; the dimensions themselves are defined by `BuiltInTheme`, not by the enumeration.
 
 ### Interfaces
 
 Exposed (internal to the assembly): `Theme` and its parts, `BuiltInTheme.Create(PageSize)`, the font family name
-constants of `BuiltInTheme`, and the color helpers of `Rgb`. Exposed publicly: `PageSize`.
+constants of `BuiltInTheme`, and the color helpers of `Rgb`.
 
 Consumed: nothing outside the .NET base class library. The family names in a theme (`Liberation Sans`, `Liberation
 Serif`, `Liberation Mono`) refer to the bundled fonts; resolving a name to a font face is the job of the layout stage,

@@ -4,7 +4,7 @@ package PrintMarkLibrary_ThemingSubsystem {
     private import SoftwareItemMetadata::*;
 
     part def ThemingSubsystem {
-        doc /* Describes how a document looks: page geometry and the appearance of every kind of content as typed values, with a complete built-in default for each supported paper size. The public PageSize enumeration belongs to this subsystem. */
+        doc /* Describes how a document looks: page geometry and the appearance of every kind of content as typed values, with a complete built-in default for each supported paper size. */
 
         metadata info : SoftwareInfo {
             testFiles = ("test/DemaConsulting.PrintMark.Tests/Theming/ThemingSubsystemTests.cs");

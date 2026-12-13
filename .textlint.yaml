@@ -57,6 +57,7 @@ words:
   - nestings
   - netstandard
   - printmark
+  - readback
   - SARIF
   - Sensmetry
   - Setext
@@ -66,12 +67,15 @@ words:
   - sonarscanner
   - subsettable
   - subsetting
+  - subtag
   - Syside
   - thirdparty
   - unencodable
   - unidirectionality
   - unshowable
   - venv
+  - xmpmeta
+  - xpacket
   - yamlfix
 
 # Exclude common build artifacts, dependencies, and vendored third-party code
@@ -89,3 +93,7 @@ ignorePaths:
   - "**/obj/**"
   # ApiMark-generated API reference (regenerated on every build)
   - "src/**/api/**"
+
+# Text that is not words: the XMP packet header must carry the fixed packet identifier of the XMP specification
+ignoreRegExpList:
+  - /W5M0MpCehiHzreSzNTczkc9d/

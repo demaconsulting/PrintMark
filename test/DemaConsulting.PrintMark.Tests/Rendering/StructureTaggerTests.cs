@@ -1,0 +1,231 @@
+using DemaConsulting.PdfKit;
+using DemaConsulting.PrintMark.Layout;
+using DemaConsulting.PrintMark.Rendering;
+
+namespace DemaConsulting.PrintMark.Tests.Rendering;
+
+/// <summary>
+///     Unit tests for the StructureTagger unit: how structure nodes become open elements of a tagged PDF file, in the
+///     order the content is drawn.
+/// </summary>
+public class StructureTaggerTests
+{
+    /// <summary>
+    ///     Proves that every kind of structure node maps to the matching standard structure type.
+    /// </summary>
+    [Fact]
+    public void StructureTagger_TypeOf_EveryKind_MapsToStandardType()
+    {
+        // Arrange: one node of each kind
+        var expected = new (StructureKind Kind, PdfStandardStructureType Type)[]
+        {
+            (StructureKind.Paragraph, PdfStandardStructureType.P),
+            (StructureKind.List, PdfStandardStructureType.L),
+            (StructureKind.ListItem, PdfStandardStructureType.LI),
+            (StructureKind.Label, PdfStandardStructureType.Lbl),
+            (StructureKind.ListBody, PdfStandardStructureType.LBody),
+            (StructureKind.BlockQuote, PdfStandardStructureType.BlockQuote),
+            (StructureKind.CodeBlock, PdfStandardStructureType.Code),
+            (StructureKind.Link, PdfStandardStructureType.Link)
+        };
+
+        // Act / Assert
+        Assert.All(expected, pair => Assert.Equal(pair.Type, StructureTagger.TypeOf(new StructureNode(pair.Kind, null))));
+        Assert.Equal(PdfStandardStructureType.H1, StructureTagger.TypeOf(new StructureNode(StructureKind.Heading, null, 1, outlineLevel: 1)));
+    }
+
+    /// <summary>
+    ///     Proves that a heading is tagged by its outline depth and not by the level as written, so that skipped levels
+    ///     do not reach the file, and that a node without a depth falls back to the written level and every level is
+    ///     limited to 6.
+    /// </summary>
+    [Fact]
+    public void StructureTagger_TypeOf_Heading_UsesOutlineDepthNotWrittenLevel()
+    {
+        // Arrange: a level 4 heading that is the second level of the outline, one without a depth, and an excessive depth
+        var skipped = new StructureNode(StructureKind.Heading, null, headingLevel: 4, outlineLevel: 2);
+        var noDepth = new StructureNode(StructureKind.Heading, null, headingLevel: 3);
+        var tooDeep = new StructureNode(StructureKind.Heading, null, headingLevel: 6, outlineLevel: 9);
+
+        // Act / Assert
+        Assert.Equal(PdfStandardStructureType.H2, StructureTagger.TypeOf(skipped));
+        Assert.Equal(PdfStandardStructureType.H3, StructureTagger.TypeOf(noDepth));
+        Assert.Equal(PdfStandardStructureType.H6, StructureTagger.TypeOf(tooDeep));
+        foreach (var (depth, type) in new[]
+        {
+            (1, PdfStandardStructureType.H1), (3, PdfStandardStructureType.H3), (4, PdfStandardStructureType.H4), (5, PdfStandardStructureType.H5)
+        })
+        {
+            Assert.Equal(type, StructureTagger.TypeOf(new StructureNode(StructureKind.Heading, null, 1, outlineLevel: depth)));
+        }
+    }
+
+    /// <summary>
+    ///     Proves that a kind that the tagger does not know and null arguments are rejected.
+    /// </summary>
+    [Fact]
+    public void StructureTagger_Arguments_UnknownKindAndNull_AreRejected()
+    {
+        // Arrange
+        using var document = PdfDocument.Create();
+        var tagger = new StructureTagger(document.StructureBuilder);
+
+        // Act / Assert
+        Assert.Throws<ArgumentOutOfRangeException>(() => StructureTagger.TypeOf(new StructureNode((StructureKind)99, null)));
+        Assert.Throws<ArgumentNullException>(() => StructureTagger.TypeOf(null!));
+        Assert.Throws<ArgumentNullException>(() => new StructureTagger(null!));
+        Assert.Throws<ArgumentNullException>(() => tagger.Enter(null!));
+        tagger.Finish();
+    }
+
+    /// <summary>
+    ///     Proves that entering a nested node opens the whole path from the outermost element, each as a child of the
+    ///     one before, and that the document element is the root of them all.
+    /// </summary>
+    [Fact]
+    public void StructureTagger_Enter_NestedNode_OpensPathOutermostFirst()
+    {
+        // Arrange: a list item body paragraph, three levels deep
+        using var document = PdfDocument.Create();
+        var tagger = new StructureTagger(document.StructureBuilder);
+        var list = new StructureNode(StructureKind.List, null);
+        var item = new StructureNode(StructureKind.ListItem, list);
+        var body = new StructureNode(StructureKind.ListBody, item);
+
+        // Act
+        var element = tagger.Enter(body);
+
+        // Assert: three open elements of the right types, linked as parents, below the document element
+        Assert.Equal(3, tagger.OpenCount);
+        Assert.Equal(PdfStandardStructureType.LBody, element.StandardType);
+        Assert.Equal(PdfStandardStructureType.LI, element.Parent?.StandardType);
+        Assert.Equal(PdfStandardStructureType.L, element.Parent?.Parent?.StandardType);
+        Assert.Equal(PdfStandardStructureType.Document, element.Parent?.Parent?.Parent?.StandardType);
+        Assert.True(element.IsOpen);
+        tagger.Finish();
+    }
+
+    /// <summary>
+    ///     Proves that entering the same node again keeps its element open and creates no new one, so that content on
+    ///     several lines (and pages) belongs to one element.
+    /// </summary>
+    [Fact]
+    public void StructureTagger_Enter_SameNodeAgain_ReusesOpenElement()
+    {
+        // Arrange
+        using var document = PdfDocument.Create();
+        var tagger = new StructureTagger(document.StructureBuilder);
+        var paragraph = new StructureNode(StructureKind.Paragraph, null);
+
+        // Act
+        var first = tagger.Enter(paragraph);
+        var second = tagger.Enter(paragraph);
+
+        // Assert
+        Assert.Same(first, second);
+        Assert.Equal(1, tagger.OpenCount);
+        tagger.Finish();
+    }
+
+    /// <summary>
+    ///     Proves that moving to a sibling ends the elements that the new content is no longer inside of, keeps the
+    ///     shared ancestors open, and that a child entered while its parent is open does not end the parent.
+    /// </summary>
+    [Fact]
+    public void StructureTagger_Enter_SiblingAndChild_EndsOnlyWhatIsLeft()
+    {
+        // Arrange: one list with two items, and a paragraph with a link
+        using var document = PdfDocument.Create();
+        var tagger = new StructureTagger(document.StructureBuilder);
+        var list = new StructureNode(StructureKind.List, null);
+        var item1 = new StructureNode(StructureKind.ListItem, list);
+        var item2 = new StructureNode(StructureKind.ListItem, list);
+        var paragraph = new StructureNode(StructureKind.Paragraph, null);
+        var link = new StructureNode(StructureKind.Link, paragraph, uri: "https://example.com/");
+
+        // Act: first item, second item, then a paragraph with a link inside it
+        var firstItem = tagger.Enter(item1);
+        var list1 = firstItem.Parent!;
+        var secondItem = tagger.Enter(item2);
+        var para = tagger.Enter(paragraph);
+        var linkElement = tagger.Enter(link);
+
+        // Assert: the first item ended, the list stayed open for the second item and ended with the paragraph
+        Assert.False(firstItem.IsOpen);
+        Assert.False(secondItem.IsOpen);
+        Assert.False(list1.IsOpen);
+        Assert.True(para.IsOpen);
+        Assert.True(linkElement.IsOpen);
+        Assert.Same(para, linkElement.Parent);
+        Assert.Equal(2, tagger.OpenCount);
+
+        // Act: back to the paragraph text ends the link only
+        Assert.Same(para, tagger.Enter(paragraph));
+        Assert.False(linkElement.IsOpen);
+        Assert.True(para.IsOpen);
+        tagger.Finish();
+        Assert.False(para.IsOpen);
+        Assert.Equal(0, tagger.OpenCount);
+    }
+
+    /// <summary>
+    ///     Proves that a link area can only be added while the element of the link is open, and that it is then part of
+    ///     the structure.
+    /// </summary>
+    [Fact]
+    public void StructureTagger_AddLinkArea_OpenAndClosedElement_AddsOnlyWhenOpen()
+    {
+        // Arrange
+        using var document = PdfDocument.Create();
+        var page = document.AddPage(PdfPageSize.Letter);
+        var tagger = new StructureTagger(document.StructureBuilder);
+        var paragraph = new StructureNode(StructureKind.Paragraph, null);
+        var link = new StructureNode(StructureKind.Link, paragraph, uri: "https://example.com/");
+        var area = new PdfRectangle(72, 700, 150, 712);
+
+        // Act / Assert: not open yet
+        Assert.False(tagger.AddLinkArea(page, link, area, "https://example.com/", "example"));
+
+        // Act / Assert: open, then closed again by entering the paragraph
+        tagger.Enter(link);
+        Assert.True(tagger.AddLinkArea(page, link, area, "https://example.com/", "example"));
+        Assert.Single(page.GetAnnotations());
+        tagger.Enter(paragraph);
+        Assert.False(tagger.AddLinkArea(page, link, area, "https://example.com/", "example"));
+        Assert.Throws<ArgumentNullException>(() => tagger.AddLinkArea(null!, link, area, "u", "d"));
+        Assert.Throws<ArgumentNullException>(() => tagger.AddLinkArea(page, null!, area, "u", "d"));
+        Assert.Throws<ArgumentNullException>(() => tagger.AddLinkArea(page, link, area, null!, "d"));
+        Assert.Throws<ArgumentNullException>(() => tagger.AddLinkArea(page, link, area, "u", null!));
+        tagger.Finish();
+    }
+
+    /// <summary>
+    ///     Proves that finishing ends every open element so that the document can be saved.
+    /// </summary>
+    [Fact]
+    public void StructureTagger_Finish_OpenElements_AreEndedAndDocumentCanBeSaved()
+    {
+        // Arrange: a document with one page, some tagged content, and elements left open
+        using var document = PdfDocument.Create();
+        var page = document.AddPage(PdfPageSize.Letter);
+        document.StructureBuilder.Language = "en-US";
+        document.StructureBuilder.EnablePdfUa("Title");
+        var tagger = new StructureTagger(document.StructureBuilder);
+        var element = tagger.Enter(new StructureNode(StructureKind.Paragraph, new StructureNode(StructureKind.BlockQuote, null)));
+        var content = page.BeginContent();
+        using (content.Tag(element))
+        {
+            content.BeginText().SetFont(PdfStandardFont.Helvetica, 11).MoveText(72, 700).ShowText("Quoted").EndText();
+        }
+
+        content.Finish();
+
+        // Act
+        Assert.Equal(3, document.StructureBuilder.OpenElementCount);
+        tagger.Finish();
+
+        // Assert: nothing is open, and saving works
+        Assert.Equal(0, document.StructureBuilder.OpenElementCount);
+        Assert.NotEmpty(document.ToArray());
+    }
+}

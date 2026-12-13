@@ -2,7 +2,7 @@
 # Software Unit Requirements for DocumentModel
 #
 # These requirements describe what the DocumentModel unit must provide: the format-independent description of a
-# document and the diagnostics that every stage reports. Each is a child of the system requirement it helps satisfy.
+# document, with its blocks, inlines, and source locations. Each is a child of the system requirement it helps satisfy.
 
 sections:
   - title: PrintMarkLibrary Requirements
@@ -44,14 +44,3 @@ sections:
             tests:
               - DocumentModel_Block_AllKinds_CarrySourceNameAndLine
               - DocumentModel_Document_Construction_ExposesSourceNamesAndBlocksInOrder
-
-          - id: PrintMark-DocumentModel-Diagnostics
-            title: >-
-              The DocumentModel shall provide a diagnostic that carries a severity, a stable code, a message, and an
-              optional source name and line, and shall keep the stable codes well formed and unique.
-            justification: |
-              All stages report problems in one form; callers match on the stable code, so two kinds of problem
-              must never share one and a code must always have the same shape.
-            tests:
-              - DocumentModel_Diagnostic_Construction_CarriesFieldsAndHasValueEquality
-              - DocumentModel_DiagnosticCodes_AllCodes_AreWellFormedAndUnique

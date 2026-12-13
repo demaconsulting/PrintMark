@@ -5,8 +5,8 @@ namespace DemaConsulting.PrintMark;
 ///     units and the documentation of the codes cannot drift apart.
 /// </summary>
 /// <remarks>
-///     Codes are never reused or renumbered once released. This class lists the codes of the stages that exist so far
-///     (parsing and layout); later stages add their codes at the end of the sequence.
+///     Codes are never reused or renumbered once released. This class lists the codes of all stages (parsing, layout,
+///     rendering, and the compiler itself); later features add their codes at the end of the sequence.
 /// </remarks>
 internal static class DiagnosticCodes
 {
@@ -51,4 +51,19 @@ internal static class DiagnosticCodes
     ///     A character cannot be shown with the bundled fonts; it is replaced by a question mark.
     /// </summary>
     public const string UnencodableCharacter = "PM0008";
+
+    /// <summary>
+    ///     The sources contain no content, so the document is a single blank page.
+    /// </summary>
+    public const string EmptyDocument = "PM0009";
+
+    /// <summary>
+    ///     A link target could not be written as a clickable area of the PDF file; the link text is kept.
+    /// </summary>
+    public const string LinkNotWritten = "PM0010";
+
+    /// <summary>
+    ///     The accessibility check of the finished PDF file found a problem.
+    /// </summary>
+    public const string AccessibilityFinding = "PM0011";
 }

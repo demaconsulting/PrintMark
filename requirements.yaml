@@ -12,6 +12,7 @@ includes:
   - docs/reqstream/print-mark-library/platform-requirements.yaml
   - docs/reqstream/print-mark-library/markdown-parser.yaml
   - docs/reqstream/print-mark-library/document-model.yaml
+  - docs/reqstream/print-mark-library/compiler.yaml
   - docs/reqstream/print-mark-library/theming.yaml
   - docs/reqstream/print-mark-library/theming/theme.yaml
   - docs/reqstream/print-mark-library/theming/built-in-theme.yaml
@@ -21,6 +22,9 @@ includes:
   - docs/reqstream/print-mark-library/layout/block-layouter.yaml
   - docs/reqstream/print-mark-library/layout/paginator.yaml
   - docs/reqstream/print-mark-library/layout/page-layout.yaml
+  - docs/reqstream/print-mark-library/rendering.yaml
+  - docs/reqstream/print-mark-library/rendering/pdf-renderer.yaml
+  - docs/reqstream/print-mark-library/rendering/structure-tagger.yaml
   - docs/reqstream/ots/markdig.yaml
   - docs/reqstream/ots/liberation-fonts.yaml
   - docs/reqstream/shared/pdf-kit.yaml

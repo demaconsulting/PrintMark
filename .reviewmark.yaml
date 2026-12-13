@@ -68,6 +68,7 @@ reviews:
       - "docs/verification/introduction.md"                                     # verification introduction
       - "docs/verification/print-mark-library.md"                               # system verification
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryTests.cs"          # integration tests
+      - "test/DemaConsulting.PrintMark.Tests/PdfReadback.cs"                    # test helper: reads PDF files back
       - "src/DemaConsulting.PrintMark/NamespaceDoc.cs"                          # namespace documentation (ApiMark)
 
   # PrintMarkLibrary-Design Review (one per system)
@@ -105,6 +106,26 @@ reviews:
       - "requirements.yaml"                                                 # root requirements file
       - "docs/reqstream/**/*.yaml"                                          # all requirements files
 
+  # PrintMarkLibrary-Compiler Review (one per unit)
+  - id: PrintMarkLibrary-Compiler
+    title: Review that PrintMarkLibrary Compiler Implementation is Correct
+    context:
+      - "docs/design/print-mark-library.md"
+      - "docs/reqstream/print-mark-library.yaml"
+    paths:
+      - "docs/reqstream/print-mark-library/compiler.yaml"                   # unit requirements
+      - "docs/design/print-mark-library/compiler.md"                        # unit design
+      - "docs/verification/print-mark-library/compiler.md"                  # unit verification
+      - "src/DemaConsulting.PrintMark/PrintMarkCompiler.cs"                 # unit source (public entry point)
+      - "src/DemaConsulting.PrintMark/CompileOptions.cs"                    # unit source (public options)
+      - "src/DemaConsulting.PrintMark/CompileResult.cs"                     # unit source (public result)
+      - "src/DemaConsulting.PrintMark/MarkdownSource.cs"                    # unit source (public input type)
+      - "src/DemaConsulting.PrintMark/PageSize.cs"                          # unit source (public paper sizes)
+      - "src/DemaConsulting.PrintMark/Diagnostic.cs"                        # unit source (public report type)
+      - "src/DemaConsulting.PrintMark/DiagnosticSeverity.cs"                # unit source (public report type)
+      - "src/DemaConsulting.PrintMark/DiagnosticCodes.cs"                   # unit source (stable codes)
+      - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerTests.cs"     # unit tests
+
   # PrintMarkLibrary-MarkdownParser Review (one per unit)
   - id: PrintMarkLibrary-MarkdownParser
     title: Review that PrintMarkLibrary MarkdownParser Implementation is Correct
@@ -116,7 +137,6 @@ reviews:
       - "docs/design/print-mark-library/markdown-parser.md"                 # unit design
       - "docs/verification/print-mark-library/markdown-parser.md"           # unit verification
       - "src/DemaConsulting.PrintMark/MarkdownParser.cs"                    # unit source
-      - "src/DemaConsulting.PrintMark/MarkdownSource.cs"                    # unit source (public input type)
       - "test/DemaConsulting.PrintMark.Tests/MarkdownParserTests.cs"        # unit tests
 
   # PrintMarkLibrary-DocumentModel Review (one per unit)
@@ -130,9 +150,6 @@ reviews:
       - "docs/design/print-mark-library/document-model.md"                  # unit design
       - "docs/verification/print-mark-library/document-model.md"            # unit verification
       - "src/DemaConsulting.PrintMark/DocumentModel.cs"                     # unit source
-      - "src/DemaConsulting.PrintMark/Diagnostic.cs"                        # unit source (public report type)
-      - "src/DemaConsulting.PrintMark/DiagnosticSeverity.cs"                # unit source (public report type)
-      - "src/DemaConsulting.PrintMark/DiagnosticCodes.cs"                   # unit source (stable codes)
       - "test/DemaConsulting.PrintMark.Tests/DocumentModelTests.cs"         # unit tests
 
   # PrintMarkLibrary-Theming Review (one per subsystem)
@@ -145,7 +162,6 @@ reviews:
       - "docs/reqstream/print-mark-library/theming.yaml"                    # subsystem requirements
       - "docs/design/print-mark-library/theming.md"                         # subsystem design
       - "docs/verification/print-mark-library/theming.md"                   # subsystem verification
-      - "src/DemaConsulting.PrintMark/PageSize.cs"                          # public paper size enumeration
       - "test/DemaConsulting.PrintMark.Tests/Theming/ThemingSubsystemTests.cs"  # subsystem tests
 
   # PrintMarkLibrary-Theming-Theme Review (one per unit)
@@ -266,6 +282,49 @@ reviews:
       - "docs/verification/print-mark-library/layout/page-layout.md"        # unit verification
       - "src/DemaConsulting.PrintMark/Layout/PageLayout.cs"                 # unit source
       - "test/DemaConsulting.PrintMark.Tests/Layout/PageLayoutTests.cs"     # unit tests
+
+  # PrintMarkLibrary-Rendering Review (one per subsystem)
+  - id: PrintMarkLibrary-Rendering
+    title: Review that PrintMarkLibrary Rendering Satisfies Subsystem Requirements
+    context:
+      - "docs/design/print-mark-library.md"
+      - "docs/reqstream/print-mark-library.yaml"
+    paths:
+      - "docs/reqstream/print-mark-library/rendering.yaml"                  # subsystem requirements
+      - "docs/design/print-mark-library/rendering.md"                       # subsystem design
+      - "docs/verification/print-mark-library/rendering.md"                 # subsystem verification
+      - "test/DemaConsulting.PrintMark.Tests/Rendering/RenderingSubsystemTests.cs"  # subsystem tests
+      - "test/DemaConsulting.PrintMark.Tests/Rendering/RenderingTestSupport.cs"  # test helpers
+
+  # PrintMarkLibrary-Rendering-PdfRenderer Review (one per unit)
+  - id: PrintMarkLibrary-Rendering-PdfRenderer
+    title: Review that PrintMarkLibrary Rendering PdfRenderer Implementation is Correct
+    context:
+      - "docs/design/print-mark-library.md"
+      - "docs/reqstream/print-mark-library.yaml"
+      - "docs/design/print-mark-library/rendering.md"
+      - "docs/reqstream/print-mark-library/rendering.yaml"
+    paths:
+      - "docs/reqstream/print-mark-library/rendering/pdf-renderer.yaml"     # unit requirements
+      - "docs/design/print-mark-library/rendering/pdf-renderer.md"          # unit design
+      - "docs/verification/print-mark-library/rendering/pdf-renderer.md"    # unit verification
+      - "src/DemaConsulting.PrintMark/Rendering/PdfRenderer.cs"             # unit source
+      - "test/DemaConsulting.PrintMark.Tests/Rendering/PdfRendererTests.cs"  # unit tests
+
+  # PrintMarkLibrary-Rendering-StructureTagger Review (one per unit)
+  - id: PrintMarkLibrary-Rendering-StructureTagger
+    title: Review that PrintMarkLibrary Rendering StructureTagger Implementation is Correct
+    context:
+      - "docs/design/print-mark-library.md"
+      - "docs/reqstream/print-mark-library.yaml"
+      - "docs/design/print-mark-library/rendering.md"
+      - "docs/reqstream/print-mark-library/rendering.yaml"
+    paths:
+      - "docs/reqstream/print-mark-library/rendering/structure-tagger.yaml"  # unit requirements
+      - "docs/design/print-mark-library/rendering/structure-tagger.md"      # unit design
+      - "docs/verification/print-mark-library/rendering/structure-tagger.md"  # unit verification
+      - "src/DemaConsulting.PrintMark/Rendering/StructureTagger.cs"         # unit source
+      - "test/DemaConsulting.PrintMark.Tests/Rendering/StructureTaggerTests.cs"  # unit tests
 
   # OTS-Markdig Review (one per OTS item)
   - id: OTS-Markdig

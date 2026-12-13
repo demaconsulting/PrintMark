@@ -2,10 +2,10 @@ package PrintMarkLibrary_MarkdownParser {
     private import SoftwareItemMetadata::*;
 
     part def MarkdownParser {
-        doc /* Turns Markdown sources into the document model with Markdig, replacing unsupported constructs by readable text and reporting them as diagnostics. The public MarkdownSource input type is part of this unit. */
+        doc /* Turns Markdown sources into the document model with Markdig, replacing unsupported constructs by readable text and reporting them as diagnostics. */
 
         metadata info : SoftwareInfo {
-            sourceFiles = ("src/DemaConsulting.PrintMark/MarkdownParser.cs", "src/DemaConsulting.PrintMark/MarkdownSource.cs");
+            sourceFiles = ("src/DemaConsulting.PrintMark/MarkdownParser.cs");
             testFiles = ("test/DemaConsulting.PrintMark.Tests/MarkdownParserTests.cs");
             designFiles = ("docs/design/print-mark-library/markdown-parser.md");
             verificationFiles = ("docs/verification/print-mark-library/markdown-parser.md");

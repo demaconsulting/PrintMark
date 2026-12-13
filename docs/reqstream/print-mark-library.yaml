@@ -9,6 +9,21 @@
 sections:
   - title: PrintMarkLibrary Requirements
     requirements:
+      - id: PrintMark-Lib-CompileMarkdown
+        title: >-
+          The library shall compile Markdown sources into a PDF file and deliver it as bytes, to a stream, or to a file,
+          and shall report the number of pages of the document.
+        tags: [system]
+        justification: |
+          This is the purpose of the library: callers hand over Markdown and get a print-ready document, in whichever
+          form suits them, without any other program.
+        children:
+          - PrintMark-Compiler-Pipeline
+          - PrintMark-Compiler-Outputs
+          - PrintMark-Rendering-Pages
+        tests:
+          - PrintMarkLibrary_Compile_Markdown_WritesPdfToStreamFileAndBytes
+
       - id: PrintMark-Lib-MultipleSources
         title: >-
           The library shall treat several Markdown sources as one document, in the order supplied, and shall
@@ -22,6 +37,7 @@ sections:
           - PrintMark-MarkdownParser-Sources
           - PrintMark-MarkdownParser-SourceLocations
           - PrintMark-DocumentModel-SourceLocations
+          - PrintMark-Compiler-Sources
         tests:
           - PrintMarkLibrary_MarkdownSource_FromFile_ReadsUtf8TextAndKeepsPath
           - PrintMarkLibrary_MarkdownSource_FromFile_MissingFile_ThrowsFileNotFoundException
@@ -56,6 +72,7 @@ sections:
           - PrintMark-MarkdownParser-InlineFormatting
           - PrintMark-DocumentModel-Inlines
           - PrintMark-Layout-InlineFormatting
+          - PrintMark-Rendering-Decorations
         tests:
           - PrintMarkLibrary_InlineFormatting_EmphasisStrongStrikeCode_TextPreserved
 
@@ -81,6 +98,7 @@ sections:
         children:
           - PrintMark-MarkdownParser-BlockQuotes
           - PrintMark-Layout-BlockQuotes
+          - PrintMark-Rendering-Decorations
         tests:
           - PrintMarkLibrary_BlockQuotes_QuotedText_PresentInOutput
 
@@ -95,6 +113,7 @@ sections:
         children:
           - PrintMark-MarkdownParser-CodeBlocks
           - PrintMark-Layout-CodeBlocks
+          - PrintMark-Rendering-Decorations
         tests:
           - PrintMarkLibrary_CodeBlocks_FencedCode_PreservedVerbatim
 
@@ -106,6 +125,7 @@ sections:
         children:
           - PrintMark-MarkdownParser-ThematicBreaks
           - PrintMark-Layout-ThematicBreaks
+          - PrintMark-Rendering-Decorations
         tests:
           - PrintMarkLibrary_ThematicBreaks_Rule_SeparatesParagraphs
 
@@ -121,6 +141,7 @@ sections:
         children:
           - PrintMark-MarkdownParser-Links
           - PrintMark-Layout-Hyperlinks
+          - PrintMark-Rendering-Links
         tests:
           - PrintMarkLibrary_Hyperlinks_AbsoluteLink_ProducesLinkAnnotation
 
@@ -163,7 +184,7 @@ sections:
           Callers and tools must decide programmatically whether a result is acceptable and must show the author
           where to look. A stable code lets them match on a kind of problem without parsing message text.
         children:
-          - PrintMark-DocumentModel-Diagnostics
+          - PrintMark-Compiler-Diagnostics
           - PrintMark-MarkdownParser-DiagnosticLocations
         tests:
           - PrintMarkLibrary_Diagnostics_Construction_ExposesAllFields
@@ -177,6 +198,7 @@ sections:
         children:
           - PrintMark-Theming-PageSizes
           - PrintMark-Layout-Pages
+          - PrintMark-Compiler-Options
         tests:
           - PrintMarkLibrary_PageSize_A4AndLetter_ProduceMatchingMediaBoxes
 
@@ -205,6 +227,7 @@ sections:
         children:
           - PrintMark-Theming-BundledFonts
           - PrintMark-Layout-Fonts
+          - PrintMark-Rendering-Fonts
         tests:
           - PrintMarkLibrary_EmbeddedFonts_CompiledDocument_EmbedsLiberationSubsets
 
@@ -244,6 +267,7 @@ sections:
           stretching them looks worse than a ragged edge.
         children:
           - PrintMark-Layout-Justification
+          - PrintMark-Rendering-Justification
         tests:
           - PrintMarkLibrary_Justification_JustifiedText_FillsLines
 
@@ -310,6 +334,10 @@ sections:
           accessible, regulated documentation.
         children:
           - PrintMark-Layout-StructureInformation
+          - PrintMark-Rendering-Structure
+          - PrintMark-Rendering-HeadingLevels
+          - PrintMark-Rendering-PageDecoration
+          - PrintMark-Compiler-AccessibilityCheck
         tests:
           - PrintMarkLibrary_TaggedPdf_CompiledDocument_PassesAccessibilityChecker
 
@@ -318,8 +346,51 @@ sections:
           The library shall produce identical output for identical input and options.
         tags: [system]
         justification: |
-          Reproducible output lets documents be rebuilt and compared, which compliance workflows depend on.
+          Reproducible output lets documents be rebuilt and compared, which compliance workflows depend on. The output
+          records a creation date only when the caller supplies one, so no clock reading can make two runs differ.
         children:
           - PrintMark-Layout-Determinism
+          - PrintMark-Rendering-Determinism
+          - PrintMark-Compiler-Deterministic
         tests:
           - PrintMarkLibrary_Deterministic_SameInputTwice_GivesIdenticalBytes
+
+      - id: PrintMark-Lib-Metadata
+        title: >-
+          The library shall record the title, author, subject, keywords, and language that the caller gives, and the
+          creation date when the caller gives one, in the PDF file, and shall derive a title when none is given.
+        tags: [system]
+        justification: |
+          Metadata identifies a document in file managers and archives, and the title and language are required for an
+          accessible document; a caller who gives no title must still get a document that has one.
+        children:
+          - PrintMark-Rendering-Metadata
+          - PrintMark-Compiler-Title
+        tests:
+          - PrintMarkLibrary_Metadata_Options_AreWrittenToInfoAndXmp
+
+      - id: PrintMark-Lib-EmptyInput
+        title: >-
+          The library shall compile sources without content into a document of one blank page and shall report a note.
+        tags: [system]
+        justification: |
+          Empty files happen (a chapter that is not written yet); they must not fail the compilation of a whole
+          book, and the note tells the author that nothing was printed.
+        children:
+          - PrintMark-Compiler-EmptyDocument
+        tests:
+          - PrintMarkLibrary_EmptyInput_BlankSource_GivesOneBlankPageAndNote
+
+      - id: PrintMark-Lib-InvalidArguments
+        title: >-
+          The library shall reject misuse of its API with argument exceptions, naming the problem: no sources, a null
+          source, two sources with the same name, a missing output, and invalid options.
+        tags: [system]
+        justification: |
+          Mistakes of the caller are programming errors that must surface where they are made, before anything is
+          written, and must not be mistaken for problems of the Markdown.
+        children:
+          - PrintMark-Compiler-Sources
+          - PrintMark-Compiler-Options
+        tests:
+          - PrintMarkLibrary_InvalidArguments_NullEmptyDuplicateAndBadOptions_ThrowArgumentExceptions

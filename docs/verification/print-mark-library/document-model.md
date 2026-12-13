@@ -5,9 +5,8 @@ This document describes the unit-level verification strategy for the `DocumentMo
 ### Verification Approach
 
 The unit is verified by unit tests in `DocumentModelTests.cs`. The model types are plain immutable records, so the tests
-construct them directly and assert on what a consumer can observe: the values read back, the plain text of inlines,
-value equality of diagnostics, and the behavior of a derived copy. Nothing is mocked; the unit has no dependencies other
-than the .NET base class library.
+construct them directly and assert on what a consumer can observe: the values read back, the plain text of inlines, and
+the behavior of a derived copy. Nothing is mocked; the unit has no dependencies other than the .NET base class library.
 
 ### Test Environment
 
@@ -15,8 +14,8 @@ No setup beyond the standard test runner: the tests use only in-memory objects.
 
 ### Acceptance Criteria
 
-All scenarios below pass on every target framework. Any wrong value read back, any original changed by a derived copy,
-or any malformed or duplicate diagnostic code is a failure.
+All scenarios below pass on every target framework. Any wrong value read back, or any original changed by a derived
+copy, is a failure.
 
 ### Test Scenarios
 
@@ -36,10 +35,3 @@ or any malformed or duplicate diagnostic code is a failure.
 - `DocumentModel_Inline_FormattingAndLinks_PlainTextIgnoresFormatting`: nested formatting and a link flatten to words.
 - `DocumentModel_Inline_Breaks_PlainTextIsSingleSpace`: soft and hard breaks flatten to one space.
 - `DocumentModel_InlineText_ToPlainText_Null_ThrowsArgumentNullException`: null content is rejected.
-
-#### Diagnostics
-
-- `DocumentModel_Diagnostic_Construction_CarriesFieldsAndHasValueEquality`: fields are readable; equal values are equal
-  and a different line is not.
-- `DocumentModel_DiagnosticCodes_AllCodes_AreWellFormedAndUnique`: every code constant has the shape `PM` and four
-  digits and no two kinds share a code (found by reflection, so a code added later is checked automatically).
