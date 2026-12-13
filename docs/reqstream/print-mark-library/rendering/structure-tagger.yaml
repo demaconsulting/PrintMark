@@ -2,9 +2,10 @@
 # Software Unit Requirements for StructureTagger
 #
 # These requirements describe what the StructureTagger unit must do: map the roles of content to the standard structure
-# types of tagged PDF, tag headings by their outline depth, keep elements open exactly as long as content needs them,
-# and attach the clickable areas of links to their elements. Each is a child of the Rendering subsystem requirement it
-# helps satisfy, and links down to the PdfKit requirement it relies on.
+# types of tagged PDF, tag headings by their outline depth, nest the elements in reading order, keep one element for
+# content that runs over lines and pages, end every element when it finishes, and attach the clickable areas of links
+# to their elements. How elements are opened and ended is a matter of the design. Each is a child of the Rendering
+# subsystem requirement it helps satisfy, and links down to the PdfKit requirement it relies on.
 
 sections:
   - title: PrintMarkLibrary Requirements
@@ -39,17 +40,35 @@ sections:
 
               - id: PrintMark-StructureTagger-Nesting
                 title: >-
-                  The StructureTagger shall, before content is drawn, open the elements of its path from the outermost
-                  inwards as children of each other below the document element, keep the elements that the content is
-                  still inside of, end the others innermost first, and end every element when it finishes.
+                  The StructureTagger shall make the elements of the content that is drawn the nested elements of the
+                  structure, each inside the element that encloses it and below the document element, in the order in
+                  which the content is read.
                 justification: |
-                  The children of a structure element are recorded in the order they are created, so the order and
-                  lifetime of the open elements decide the reading order; elements that stay open let a paragraph run
-                  over lines and pages as one element.
+                  The children of a structure element are recorded in the order they are created, so the nesting and the
+                  order decide the reading order; how the elements are opened and ended to achieve this is a matter of
+                  the design.
                 tests:
                   - StructureTagger_Enter_NestedNode_OpensPathOutermostFirst
-                  - StructureTagger_Enter_SameNodeAgain_ReusesOpenElement
                   - StructureTagger_Enter_SiblingAndChild_EndsOnlyWhatIsLeft
+
+              - id: PrintMark-StructureTagger-Continuity
+                title: >-
+                  The StructureTagger shall give content that belongs to the same element, on any number of lines and
+                  pages, the one structure element, and shall not create it again.
+                justification: |
+                  A paragraph that runs over lines and pages must be one element of the structure, or the reading order
+                  and the meaning of the document would be broken.
+                tests:
+                  - StructureTagger_Enter_SameNodeAgain_ReusesOpenElement
+
+              - id: PrintMark-StructureTagger-Finish
+                title: >-
+                  The StructureTagger shall, when it finishes, end every element it created so that the document can be
+                  saved.
+                justification: |
+                  A document with an element that is still open cannot be saved; every element must end before the file
+                  is written.
+                tests:
                   - StructureTagger_Finish_OpenElements_AreEndedAndDocumentCanBeSaved
 
               - id: PrintMark-StructureTagger-LinkAreas

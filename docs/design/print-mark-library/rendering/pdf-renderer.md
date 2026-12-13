@@ -35,11 +35,22 @@ element or an artifact; the result depends on the arguments only.
 The XMP packet is built first (as an XML document, so that user text is escaped) and set before the PDF/UA
 identification is written, which extends it instead of replacing it. The packet holds the language, the producer, and
 the creator tool always, and the author (creator), subject (description), keywords, and creation and modification dates
-only when they are given, in a fixed order. Characters that XML cannot hold (control characters and unpaired surrogates)
-are dropped from user text. The document language is set, `EnablePdfUa(title)` records the title (information dictionary
-and XMP), the PDF/UA identification, and the preference to show the title. The information dictionary gets the producer,
-the author, the subject, the keywords joined with a comma and a space, and, when given, the creation and modification
-dates (both the same whole second). No date is written otherwise, which is what keeps the output reproducible.
+only when they are given, in a fixed order. User text is escaped by the XML writer, and the characters that XML cannot
+hold are dropped before that: control characters and unpaired surrogates. The text is inspected as UTF-16 (a valid
+surrogate pair is kept as one character, a lone surrogate is dropped) so that a genuine U+FFFD replacement character,
+which XML allows, is kept like every other valid character. The document language is set, `EnablePdfUa(title)` records
+the title (information dictionary and XMP), the PDF/UA identification, and the preference to show the title. The
+information dictionary gets the producer, the author, the subject, the keywords joined with a comma and a space, and,
+when given, the creation and modification dates (both the same whole second, with the offset of the given date). No
+date is written otherwise, which is what keeps the output reproducible.
+
+##### Determinism
+
+The renderer reads nothing but its arguments: no clock, no random identifiers, no environment. On one runtime the same
+layout and settings therefore give the same bytes. The bytes of a compressed stream come from the compressor of the
+runtime (Deflate), which may differ between .NET versions without changing what is decoded; the output of two runtimes
+is thus equivalent (the same decoded content) but not necessarily byte-identical. Setting `CompressStreams` to false
+takes the compressor out of the file.
 
 ##### Drawing a page
 
@@ -96,7 +107,9 @@ consecutive lines continue it.
 
 A null layout or settings raises `ArgumentNullException`; a title or language that is null, empty, or white space raises
 `ArgumentException`. A line of content without a structure element is a defect of the layout stage and raises
-`InvalidOperationException` instead of being drawn untagged. PdfKit exceptions are not caught: they indicate a defect
+`InvalidOperationException` instead of being drawn untagged; the check is made on the line itself before its runs are
+looked at, so that a content line without runs (which would draw nothing) is refused too, while a blank line of code
+that has an element is accepted and draws nothing. PdfKit exceptions are not caught: they indicate a defect
 (for example an element that was not ended) and must not be hidden. Problems with the content are diagnostics
 (`PM0010`).
 

@@ -1,3 +1,5 @@
+using DemaConsulting.PdfKit;
+using DemaConsulting.PdfKit.Objects;
 using DemaConsulting.PrintMark.Layout;
 using DemaConsulting.PrintMark.Rendering;
 using DemaConsulting.PrintMark.Theming;
@@ -110,4 +112,138 @@ internal static class RenderingTestSupport
         rendered = PdfRenderer.Render(layout, settings ?? Settings());
         return PdfReadback.Open(rendered.Bytes);
     }
+}
+
+/// <summary>
+///     A rectangle that a page paints, with the marked content that surrounds it, as read back from the content stream.
+/// </summary>
+/// <param name="Left">Distance from the left edge of the page.</param>
+/// <param name="Top">Distance from the top edge of the page.</param>
+/// <param name="Width">Width in points.</param>
+/// <param name="Height">Height in points.</param>
+/// <param name="Tag">The tag of the innermost marked-content sequence, or <see langword="null"/> when there is none.</param>
+/// <param name="ArtifactType">The artifact type (for example <c>Layout</c>), or <see langword="null"/> outside an artifact.</param>
+internal sealed record MarkedRectangle(double Left, double Top, double Width, double Height, string? Tag, string? ArtifactType)
+{
+    /// <summary>
+    ///     Gets the distance of the rectangle's right edge from the left edge of the page.
+    /// </summary>
+    public double Right => Left + Width;
+
+    /// <summary>
+    ///     Gets the distance of the rectangle's bottom edge from the top edge of the page.
+    /// </summary>
+    public double Bottom => Top + Height;
+}
+
+/// <summary>
+///     Reads back the parts of a rendered PDF file that the rendering tests check beyond what <see cref="PdfReadback"/>
+///     offers: the marked content around rectangles and text, the colors and fonts of glyphs, and the logical structure
+///     as a tree. Everything is read from the finished bytes, never from the renderer.
+/// </summary>
+internal static class RenderingReadback
+{
+    /// <summary>
+    ///     Reads the rectangles painted on a page together with the marked content they are drawn in.
+    /// </summary>
+    /// <param name="pdf">The file.</param>
+    /// <param name="pageIndex">The zero-based page index.</param>
+    /// <returns>The rectangles in drawing order, as distances from the top-left corner of the page.</returns>
+    public static IReadOnlyList<MarkedRectangle> Rectangles(PdfReadback pdf, int pageIndex)
+    {
+        var page = pdf.Document.Pages[pageIndex];
+        var height = page.MediaBox.Height;
+        var open = new Stack<(string Tag, PdfDictionary? Properties)>();
+        var rectangles = new List<MarkedRectangle>();
+        foreach (var operation in page.GetContentOperations())
+        {
+            switch (operation.Operator)
+            {
+                case "BMC":
+                    open.Push((((PdfName)operation.Operands[0]).Value, null));
+                    break;
+                case "BDC":
+                    open.Push((((PdfName)operation.Operands[0]).Value, operation.Operands[1] as PdfDictionary));
+                    break;
+                case "EMC":
+                    open.Pop();
+                    break;
+                case "re":
+                    var n = operation.Operands.Select(operand => ((PdfNumber)operand).ToDouble()).ToArray();
+                    var (tag, properties) = open.Count > 0 ? open.Peek() : (null, null);
+                    var artifactType = tag == "Artifact" ? (properties?.Get("Type") as PdfName)?.Value : null;
+                    rectangles.Add(new MarkedRectangle(n[0], height - n[1] - n[3], n[2], n[3], tag, artifactType));
+                    break;
+            }
+        }
+
+        return rectangles;
+    }
+
+    /// <summary>
+    ///     Determines whether a glyph is drawn as an artifact (decoration that is not part of the structure).
+    /// </summary>
+    /// <param name="letter">The glyph.</param>
+    /// <returns><see langword="true"/> when the glyph is in an artifact sequence.</returns>
+    public static bool IsArtifact(PdfLetter letter) => letter.MarkedContent?.Tag?.Value == "Artifact";
+
+    /// <summary>
+    ///     Gets the artifact type of a glyph, for example <c>Pagination</c>.
+    /// </summary>
+    /// <param name="letter">The glyph.</param>
+    /// <returns>The type, or <see langword="null"/> when the glyph is not an artifact.</returns>
+    public static string? ArtifactType(PdfLetter letter) =>
+        IsArtifact(letter) ? (letter.MarkedContent!.Properties?.Get("Type") as PdfName)?.Value : null;
+
+    /// <summary>
+    ///     Gets the artifact subtype of a glyph, for example <c>Header</c> or <c>Footer</c>.
+    /// </summary>
+    /// <param name="letter">The glyph.</param>
+    /// <returns>The subtype, or <see langword="null"/> when there is none.</returns>
+    public static string? ArtifactSubtype(PdfLetter letter) =>
+        IsArtifact(letter) ? (letter.MarkedContent!.Properties?.Get("Subtype") as PdfName)?.Value : null;
+
+    /// <summary>
+    ///     Gets the fill color of a glyph as components from 0 through 255.
+    /// </summary>
+    /// <param name="letter">The glyph.</param>
+    /// <returns>The red, green, and blue components rounded to whole numbers.</returns>
+    public static (int Red, int Green, int Blue) Color(PdfLetter letter)
+    {
+        var values = letter.FillColor.GetValues();
+        return ((int)Math.Round(values[0] * 255), (int)Math.Round(values[1] * 255), (int)Math.Round(values[2] * 255));
+    }
+
+    /// <summary>
+    ///     Reads the logical structure of the file.
+    /// </summary>
+    /// <param name="pdf">The file.</param>
+    /// <returns>All elements of the structure, depth first, in reading order.</returns>
+    public static IReadOnlyList<PdfLogicalElement> Structure(PdfReadback pdf) =>
+        PdfLogicalStructure.Read(pdf.Document, null, TestContext.Current.CancellationToken)
+            .EnumerateElements()
+            .ToList();
+
+    /// <summary>
+    ///     Reads the pages that the structure says have letters in no element and in no artifact.
+    /// </summary>
+    /// <param name="pdf">The file.</param>
+    /// <returns>The number of letters that are neither tagged nor artifacts, summed over all pages.</returns>
+    public static int UntaggedLetterCount(PdfReadback pdf) =>
+        PdfLogicalStructure.Read(pdf.Document, null, TestContext.Current.CancellationToken)
+            .Pages.Sum(page => page.UnreferencedLetters.Count);
+
+    /// <summary>
+    ///     Gets the text of a structure element with the white space folded to single spaces.
+    /// </summary>
+    /// <param name="element">The element.</param>
+    /// <returns>The folded text of the element and its descendants.</returns>
+    public static string FoldedText(PdfLogicalElement element) => PdfReadback.Fold(element.GetText());
+
+    /// <summary>
+    ///     Gets the standard type of an element, such as <c>P</c> or <c>LI</c>.
+    /// </summary>
+    /// <param name="element">The element.</param>
+    /// <returns>The type, or an empty string when there is none.</returns>
+    public static string TypeOf(PdfLogicalElement element) => element.StandardType?.Value ?? string.Empty;
 }

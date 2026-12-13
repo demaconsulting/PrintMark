@@ -23,6 +23,7 @@ sections:
           - PrintMark-Compiler-Outputs
           - PrintMark-Compiler-FileOutput
           - PrintMark-Rendering-Pages
+          - PrintMark-Rendering-Text
         tests:
           - PrintMarkLibrary_Compile_Markdown_WritesPdfToStreamFileAndBytes
           - PrintMarkLibrary_Compile_FailingOutput_ReportsIoErrorAndKeepsExistingOutput
@@ -354,6 +355,8 @@ sections:
         children:
           - PrintMark-Layout-StructureInformation
           - PrintMark-Rendering-Structure
+          - PrintMark-Rendering-StructureContinuity
+          - PrintMark-Rendering-ReadableText
           - PrintMark-Rendering-HeadingLevels
           - PrintMark-Rendering-PageDecoration
           - PrintMark-Compiler-AccessibilityCheck
@@ -390,6 +393,8 @@ sections:
           accessible document; a caller who gives no title must still get a document that has one.
         children:
           - PrintMark-Rendering-Metadata
+          - PrintMark-Rendering-MetadataCreationDate
+          - PrintMark-Rendering-MetadataEscaping
           - PrintMark-Compiler-Title
         tests:
           - PrintMarkLibrary_Metadata_Options_AreWrittenToInfoAndXmp

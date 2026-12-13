@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+using DemaConsulting.PdfKit;
 using DemaConsulting.PrintMark.Layout;
 using DemaConsulting.PrintMark.Rendering;
 using DemaConsulting.PrintMark.Theming;
@@ -8,20 +10,68 @@ namespace DemaConsulting.PrintMark.Tests.Rendering;
 /// <summary>
 ///     Subsystem-level tests for Rendering: documents go through layout and then through the whole rendering subsystem,
 ///     and the resulting PDF files are read back with the PDF library the way a consumer or an accessibility checker
-///     would read them.
+///     would read them. The layout that was rendered is kept, so that the file can be compared with what layout decided.
 /// </summary>
 public class RenderingSubsystemTests
 {
     /// <summary>
-    ///     Renders a document with the built-in theme.
+    ///     One run of text of the layout together with the glyphs that the file holds for it.
+    /// </summary>
+    /// <param name="PageIndex">The zero-based page index.</param>
+    /// <param name="Line">The line of the layout the run belongs to.</param>
+    /// <param name="Run">The run of the layout.</param>
+    /// <param name="Expected">The text that the run is expected to draw, with the blank that ends a line of running text.</param>
+    /// <param name="Letters">The glyphs of the file for the run, in drawing order.</param>
+    private sealed record DrawnRun(int PageIndex, PlacedText Line, PlacedRun Run, string Expected, IReadOnlyList<PdfLetter> Letters);
+
+    /// <summary>
+    ///     Lays a document out with the given or the default theme and the title "Test".
     /// </summary>
     /// <param name="document">The document.</param>
+    /// <param name="theme">The theme; the default theme when omitted.</param>
+    /// <returns>The layout.</returns>
+    private static PageLayout LayOut(Document document, Theme? theme = null) =>
+        Paginator.Paginate(document, theme ?? DefaultTheme(), FontLibrary.Default, "Test");
+
+    /// <summary>
+    ///     Renders a layout and reads the file back.
+    /// </summary>
+    /// <param name="layout">The layout.</param>
     /// <param name="settings">The settings; plain defaults when omitted.</param>
     /// <returns>The file read back.</returns>
-    private static PdfReadback Render(Document document, RenderSettings? settings = null)
+    private static PdfReadback Open(PageLayout layout, RenderSettings? settings = null) =>
+        PdfReadback.Open(PdfRenderer.Render(layout, settings ?? RenderingTestSupport.Settings()).Bytes);
+
+    /// <summary>
+    ///     Pairs every run of the layout with the glyphs that the file holds for it, page by page in drawing order, and
+    ///     checks that the file holds no glyph beyond them.
+    /// </summary>
+    /// <param name="layout">The layout that was rendered.</param>
+    /// <param name="pdf">The file that was read back.</param>
+    /// <returns>All runs in page order and drawing order.</returns>
+    private static List<DrawnRun> DrawnRuns(PageLayout layout, PdfReadback pdf)
     {
-        var layout = Paginator.Paginate(document, DefaultTheme(), FontLibrary.Default, "Test");
-        return PdfReadback.Open(PdfRenderer.Render(layout, settings ?? RenderingTestSupport.Settings()).Bytes);
+        var result = new List<DrawnRun>();
+        for (var pageIndex = 0; pageIndex < layout.Pages.Count; pageIndex++)
+        {
+            var letters = pdf.Letters(pageIndex);
+            var cursor = 0;
+            foreach (var line in layout.Pages[pageIndex].Items.OfType<PlacedText>())
+            {
+                for (var i = 0; i < line.Runs.Count; i++)
+                {
+                    // A line of running text (not code) ends with a blank space glyph; header and footer lines do not
+                    var endsLine = line.Role == ItemRole.Content && i == line.Runs.Count - 1 && line.Node!.Kind != StructureKind.CodeBlock;
+                    var expected = line.Runs[i].Text + (endsLine ? " " : string.Empty);
+                    result.Add(new DrawnRun(pageIndex, line, line.Runs[i], expected, letters.Skip(cursor).Take(expected.Length).ToList()));
+                    cursor += expected.Length;
+                }
+            }
+
+            Assert.Equal(letters.Count, cursor);
+        }
+
+        return result;
     }
 
     /// <summary>
@@ -40,46 +90,198 @@ public class RenderingSubsystemTests
         Para(Words(500)));
 
     /// <summary>
+    ///     Builds a document that uses every inline style, a code block with a blank line, a quotation, and a list, so
+    ///     that runs differ in face, size, color, and decoration.
+    /// </summary>
+    /// <returns>The document.</returns>
+    private static Document RichDocument() => Doc(
+        Head(1, "Rich"),
+        Head(3, "Deeper"),
+        ParaOf(
+            new TextRun("plain "),
+            new Strong([new TextRun("strong ")]),
+            new Emphasis([new TextRun("emphasis ")]),
+            new CodeSpan("code"),
+            new TextRun(" "),
+            new Strikethrough([new TextRun("gone")]),
+            new TextRun(" "),
+            new Link("https://example.com/rich", [new TextRun("linked")])),
+        Quote(Para("quoted")),
+        Code("x = 1\n\ny = 2"),
+        ListOf(false, true, "first item", "second item"));
+
+    /// <summary>
     ///     Proves that a document with every kind of block is rendered as a tagged file with the matching structure types
-    ///     and no finding of the accessibility checker, over several pages.
+    ///     nested the way the blocks are nested, the right text in each element, no untagged text, and no finding of the
+    ///     accessibility checker, over several pages.
     /// </summary>
     [Fact]
     public void RenderingSubsystem_Render_MixedDocument_IsTaggedAndAccessibilityClean()
     {
-        // Act
-        using var pdf = Render(MixedDocument());
+        // Arrange / Act
+        var layout = LayOut(MixedDocument());
+        using var pdf = Open(layout);
 
-        // Assert
-        Assert.True(pdf.PageCount > 1);
-        var types = pdf.Elements.Select(e => e.Type).ToList();
-        foreach (var expected in new[] { "Document", "H1", "H2", "P", "L", "LI", "Lbl", "LBody", "BlockQuote", "Code" })
+        // Assert: one page of the file for each page of the layout, more than one
+        Assert.True(layout.Pages.Count > 1);
+        Assert.Equal(layout.Pages.Count, pdf.PageCount);
+
+        // Assert: one document element holds the blocks in order (the rule is decoration and is not among them)
+        var structure = RenderingReadback.Structure(pdf);
+        var document = Assert.Single(structure, e => RenderingReadback.TypeOf(e) == "Document");
+        Assert.Equal(structure[0], document);
+        Assert.Equal(
+            ["H1", "P", "H2", "L", "BlockQuote", "Code", "L", "P"],
+            document.Children.Select(RenderingReadback.TypeOf));
+
+        // Assert: the elements hold the text of their blocks
+        Assert.Equal("Chapter", RenderingReadback.FoldedText(document.Children[0]));
+        Assert.Equal(Words(300), RenderingReadback.FoldedText(document.Children[1]));
+        Assert.Equal("Section", RenderingReadback.FoldedText(document.Children[2]));
+        Assert.Equal(string.Concat(Enumerable.Range(1, 30).Select(i => $"code line {i}")), document.Children[5].GetText().Trim());
+        Assert.Equal(Words(500), RenderingReadback.FoldedText(document.Children[7]));
+
+        // Assert: lists hold items, each with a marker and a body; the quotation holds its two paragraphs
+        foreach (var list in document.Children.Where(e => RenderingReadback.TypeOf(e) == "L"))
         {
-            Assert.Contains(expected, types);
+            Assert.All(list.Children, item =>
+            {
+                Assert.Equal("LI", RenderingReadback.TypeOf(item));
+                Assert.Equal(["Lbl", "LBody"], item.Children.Select(RenderingReadback.TypeOf));
+            });
         }
 
-        Assert.Equal("Document", types[0]);
+        var bulletList = document.Children[3];
+        Assert.Equal([Words(20), Words(30)], bulletList.Children.Select(item => RenderingReadback.FoldedText(item.Children[1])));
+        Assert.All(bulletList.Children, item => Assert.Equal("\u2022", RenderingReadback.FoldedText(item.Children[0])));
+        var numberedList = document.Children[6];
+        Assert.Equal(["1.", "2."], numberedList.Children.Select(item => RenderingReadback.FoldedText(item.Children[0])));
+        Assert.Equal(["one", "two"], numberedList.Children.Select(item => RenderingReadback.FoldedText(item.Children[1])));
+        var quote = document.Children[4];
+        Assert.Equal(["P", "P"], quote.Children.Select(RenderingReadback.TypeOf));
+        Assert.Equal([Words(40), "second"], quote.Children.Select(RenderingReadback.FoldedText));
+
+        // Assert: all text is in an element or is page decoration, and the checker finds nothing
+        Assert.Equal(0, RenderingReadback.UntaggedLetterCount(pdf));
         Assert.Empty(pdf.AccessibilityIssues);
     }
 
     /// <summary>
-    ///     Proves that a paragraph that runs over page breaks is one paragraph element whose content is on several pages,
-    ///     and that a code block that does so is one code element.
+    ///     Proves that the file has one page of the size of the layout for each laid-out page, for both paper sizes.
+    /// </summary>
+    [Fact]
+    public void RenderingSubsystem_Render_PageSizes_AreThoseOfTheLayout()
+    {
+        foreach (var size in new[] { PageSize.Letter, PageSize.A4 })
+        {
+            // Arrange / Act: a document of several pages on each paper size
+            var theme = BuiltInTheme.Create(size);
+            var layout = LayOut(MixedDocument(), theme);
+            using var pdf = Open(layout);
+
+            // Assert: the page count, and the media box of every page is the size of the layout
+            Assert.True(layout.Pages.Count > 1);
+            Assert.Equal(layout.Pages.Count, pdf.PageCount);
+            for (var i = 0; i < pdf.PageCount; i++)
+            {
+                var box = pdf.Document.Pages[i].MediaBox;
+                Assert.Equal(0, box.Left, 0.001);
+                Assert.Equal(0, box.Bottom, 0.001);
+                Assert.Equal(theme.Page.Width, box.Width, 0.01);
+                Assert.Equal(theme.Page.Height, box.Height, 0.01);
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Proves that all text is drawn the way layout placed it: every run of the layout is in the file with its text,
+    ///     in its font face and size and color, starting at its position (with the vertical axis turned), and the file
+    ///     has no other text.
+    /// </summary>
+    [Fact]
+    public void RenderingSubsystem_Render_Text_UsesFontsSizesColorsAndPositionsOfLayout()
+    {
+        // Arrange: a document with runs of several faces, sizes, and colors, over several pages
+        var layout = LayOut(Doc([.. RichDocument().Blocks, .. MixedDocument().Blocks]));
+
+        // Act
+        using var pdf = Open(layout);
+
+        // Assert: each run is drawn with its own text, face, size, color, and starting point
+        var runs = DrawnRuns(layout, pdf);
+        Assert.True(runs.Count > 50);
+        Assert.Contains(runs, r => r.Run.Face.Font.BaseFontName == "LiberationSans-Bold");
+        Assert.Contains(runs, r => r.Run.Face.Font.BaseFontName == "LiberationSans-Italic");
+        Assert.Contains(runs, r => r.Run.Face.Font.BaseFontName == "LiberationMono");
+        foreach (var drawn in runs.Where(r => r.Expected.Length > 0))
+        {
+            var (run, letters) = (drawn.Run, drawn.Letters);
+            Assert.Equal(drawn.Expected, string.Concat(letters.Select(l => l.Text)));
+            Assert.Equal(run.X, letters[0].Origin.X, 0.01);
+            Assert.Equal(layout.Setup.Height - drawn.Line.Baseline, letters[0].Origin.Y, 0.01);
+            Assert.All(letters, letter =>
+            {
+                Assert.Equal(run.Size, letter.FontSize, 0.001);
+                Assert.EndsWith("+" + run.Face.Font.BaseFontName, letter.FontName, StringComparison.Ordinal);
+                Assert.Equal((run.Color.Red, run.Color.Green, run.Color.Blue), RenderingReadback.Color(letter));
+            });
+        }
+    }
+
+    /// <summary>
+    ///     Proves that the text of a paragraph that was wrapped over many lines is extracted whole, with the words at the
+    ///     end of one line apart from those at the start of the next, and that lines of code are not padded.
+    /// </summary>
+    [Fact]
+    public void RenderingSubsystem_Render_WrappedText_ExtractsAsWrittenWithWordsApart()
+    {
+        // Arrange: a long paragraph and a code block, whose lines are all of different text
+        var code = string.Join('\n', Enumerable.Range(1, 5).Select(i => $"code {i}"));
+        var layout = LayOut(Doc(Para(Words(200)), Code(code)));
+
+        // Act
+        using var pdf = Open(layout);
+
+        // Assert: the lines of the paragraph run together with one blank between words, and the code lines are not padded
+        var structure = RenderingReadback.Structure(pdf);
+        Assert.True(layout.Pages[0].Items.OfType<PlacedText>().Count(t => t.Node?.Kind == StructureKind.Paragraph) > 5);
+        Assert.Equal(Words(200), RenderingReadback.FoldedText(Assert.Single(structure, e => RenderingReadback.TypeOf(e) == "P")));
+        Assert.Equal("code 1code 2code 3code 4code 5", Assert.Single(structure, e => RenderingReadback.TypeOf(e) == "Code").GetText().Trim());
+    }
+
+    /// <summary>
+    ///     Proves that a paragraph that runs over page breaks is one paragraph element whose content is on exactly the
+    ///     pages where layout put its lines, and that a code block that does so is one code element.
     /// </summary>
     [Fact]
     public void RenderingSubsystem_Render_ElementsOverPageBreaks_StayOneElement()
     {
         // Arrange: a paragraph and a code block that are each longer than a page
-        var document = Doc(Para(Words(1500)), Code(string.Join('\n', Enumerable.Range(1, 120).Select(i => $"line {i}"))));
+        var codeLines = Enumerable.Range(1, 120).Select(i => $"line {i}").ToList();
+        var layout = LayOut(Doc(Para(Words(1500)), Code(string.Join('\n', codeLines))));
 
         // Act
-        using var pdf = Render(document);
+        using var pdf = Open(layout);
 
-        // Assert
+        // Assert: one element of each kind, with all its text
         Assert.True(pdf.PageCount >= 3);
-        var paragraph = Assert.Single(pdf.Elements, e => e.Type == "P");
-        var code = Assert.Single(pdf.Elements, e => e.Type == "Code");
-        Assert.True(paragraph.PageCount >= 2);
-        Assert.True(code.PageCount >= 2);
+        var structure = RenderingReadback.Structure(pdf);
+        var paragraph = Assert.Single(structure, e => RenderingReadback.TypeOf(e) == "P");
+        var code = Assert.Single(structure, e => RenderingReadback.TypeOf(e) == "Code");
+        Assert.Equal(Words(1500), RenderingReadback.FoldedText(paragraph));
+        Assert.Equal(string.Concat(codeLines), code.GetText().Trim());
+
+        // Assert: each element has content on exactly the pages where layout placed lines of it
+        List<int> PagesOf(StructureKind kind) => layout.Pages
+            .Where(page => page.Items.OfType<PlacedText>().Any(t => t.Node?.Kind == kind))
+            .Select(page => page.Number - 1)
+            .ToList();
+        var paragraphPages = PagesOf(StructureKind.Paragraph);
+        var codePages = PagesOf(StructureKind.CodeBlock);
+        Assert.True(paragraphPages.Count >= 2);
+        Assert.True(codePages.Count >= 2);
+        Assert.Equal(paragraphPages, paragraph.PageIndexes.Distinct().Order().ToList());
+        Assert.Equal(codePages, code.PageIndexes.Distinct().Order().ToList());
         Assert.Empty(pdf.AccessibilityIssues);
     }
 
@@ -92,21 +294,28 @@ public class RenderingSubsystemTests
     {
         // Arrange: a document that starts at level 3, skips to 5, goes back to 3, and ends at 1
         var document = Doc(Head(3, "Third"), Head(5, "Fifth"), Head(3, "Third again"), Head(1, "First"));
+        var layout = LayOut(document);
 
         // Act
-        using var pdf = Render(document);
+        using var pdf = Open(layout);
 
-        // Assert: tags H1, H2, H1, H1 and sizes of levels 3, 5, 3, 1
-        Assert.Equal(["H1", "H2", "H1", "H1"], pdf.Elements.Where(e => e.Type.Length == 2 && e.Type[0] == 'H').Select(e => e.Type));
+        // Assert: tags H1, H2, H1, H1 on the headings in order
+        var headings = RenderingReadback.Structure(pdf).Where(e => RenderingReadback.TypeOf(e) is ['H', _]).ToList();
+        Assert.Equal(["H1", "H2", "H1", "H1"], headings.Select(RenderingReadback.TypeOf));
+        Assert.Equal(["Third", "Fifth", "Third again", "First"], headings.Select(RenderingReadback.FoldedText));
+
+        // Assert: the sizes are those of levels 3, 5, 3, and 1
         var theme = DefaultTheme();
+        double[] expected = [theme.GetHeading(3).Text.Size, theme.GetHeading(5).Text.Size, theme.GetHeading(3).Text.Size, theme.GetHeading(1).Text.Size];
         var sizes = pdf.Lines(0).Where(l => l.Top > 60 && l.Bottom < 730).Select(l => l.FontSize).ToList();
-        Assert.Equal([theme.GetHeading(3).Text.Size, theme.GetHeading(5).Text.Size, theme.GetHeading(3).Text.Size, theme.GetHeading(1).Text.Size], sizes);
+        Assert.Equal(expected, sizes);
         Assert.Empty(pdf.AccessibilityIssues);
     }
 
     /// <summary>
     ///     Proves that a link that wraps over several lines is a single link element with a clickable area on each of
-    ///     its lines, and that the paragraph around it keeps its text.
+    ///     its lines: each area is where layout put it, opens the address, and describes the text of its line, and the
+    ///     paragraph around the link keeps its text.
     /// </summary>
     [Fact]
     public void RenderingSubsystem_Render_WrappedLink_IsOneLinkWithAnAreaPerLine()
@@ -114,43 +323,90 @@ public class RenderingSubsystemTests
         // Arrange: a paragraph whose link text is long enough to wrap
         var linkText = string.Join(' ', Enumerable.Repeat("linked words", 25));
         var document = Doc(ParaOf(new TextRun("Before "), new Link("https://example.com/long", [new TextRun(linkText)]), new TextRun(" after.")));
+        var layout = LayOut(document);
 
         // Act
-        using var pdf = Render(document);
+        using var pdf = Open(layout);
 
-        // Assert
+        // Assert: one annotation for each area of the layout, at the place layout gave, opening the address
+        var areas = layout.Pages[0].Items.OfType<PlacedLink>().ToList();
         var links = pdf.Links(0);
-        Assert.True(links.Count >= 3);
-        Assert.All(links, link => Assert.Equal("URI", link.Action?.Type?.Value));
-        var element = Assert.Single(pdf.Elements, e => e.Type == "Link");
-        Assert.Equal(linkText, element.Text.Replace("  ", " ", StringComparison.Ordinal));
-        Assert.Equal("Before " + linkText + " after.", Assert.Single(pdf.Elements, e => e.Type == "P").Text);
+        Assert.True(areas.Count >= 3);
+        Assert.Equal(areas.Count, links.Count);
+        var height = layout.Setup.Height;
+        for (var i = 0; i < areas.Count; i++)
+        {
+            Assert.Equal("https://example.com/long", Assert.IsType<PdfUriAction>(links[i].Action).Uri);
+            Assert.Equal(areas[i].Bounds.X, links[i].Rectangle.Left, 0.01);
+            Assert.Equal(areas[i].Bounds.Right, links[i].Rectangle.Right, 0.01);
+            Assert.Equal(height - areas[i].Bounds.Bottom, links[i].Rectangle.Bottom, 0.01);
+            Assert.Equal(height - areas[i].Bounds.Y, links[i].Rectangle.Top, 0.01);
+        }
+
+        // Assert: each area is described by the linked text of its own line (the line that the area follows in the layout)
+        var items = layout.Pages[0].Items;
+        string DescriptionOf(PlacedLink area)
+        {
+            var index = 0;
+            while (!ReferenceEquals(items[index], area))
+            {
+                index++;
+            }
+
+            var line = items.Take(index).OfType<PlacedText>().Last();
+            return string.Concat(line.Runs.Where(run => ReferenceEquals(run.Link, area.Node)).Select(run => run.Text)).Trim();
+        }
+
+        var descriptions = areas.Select(DescriptionOf).ToList();
+        Assert.Equal(descriptions, links.Select(l => l.Contents));
+        Assert.Equal(linkText, string.Join(' ', descriptions));
+
+        // Assert: one link element inside the paragraph holds all the areas, and the text is whole
+        var structure = RenderingReadback.Structure(pdf);
+        var linkElement = Assert.Single(structure, e => RenderingReadback.TypeOf(e) == "Link");
+        Assert.Equal("P", RenderingReadback.TypeOf(linkElement.Parent!));
+        Assert.Equal(areas.Count, linkElement.Content.Count(c => c.Kind == PdfLogicalContentKind.Annotation));
+        Assert.Equal(linkText, RenderingReadback.FoldedText(linkElement));
+        Assert.Equal("Before " + linkText + " after.", RenderingReadback.FoldedText(linkElement.Parent!));
         Assert.Empty(pdf.AccessibilityIssues);
     }
 
     /// <summary>
-    ///     Proves that all text of the document is in the structure or is page decoration: header and footer are on every
-    ///     page but not in the structure, and the checker finds no untagged content.
+    ///     Proves that the running header and footer are on every page as pagination artifacts with their own subtype,
+    ///     with the text layout gave them, and that none of their text is in the structure.
     /// </summary>
     [Fact]
     public void RenderingSubsystem_Render_PageDecoration_IsArtifactNotStructure()
     {
-        // Act
-        using var pdf = Render(MixedDocument());
+        // Arrange / Act
+        var layout = LayOut(MixedDocument());
+        using var pdf = Open(layout);
 
-        // Assert
+        // Assert: on every page the header is "Test" and the footer reads "Page n of m", both as artifacts
+        Assert.True(pdf.PageCount > 1);
         for (var page = 0; page < pdf.PageCount; page++)
         {
-            Assert.Contains(pdf.Lines(page), l => l.Text == $"Page {page + 1} of {pdf.PageCount}");
+            var artifacts = pdf.Letters(page).Where(RenderingReadback.IsArtifact).ToList();
+            Assert.All(artifacts, l =>
+            {
+                Assert.Equal("Pagination", RenderingReadback.ArtifactType(l));
+            });
+            string TextOf(string subtype) =>
+                string.Concat(artifacts.Where(l => RenderingReadback.ArtifactSubtype(l) == subtype).Select(l => l.Text));
+            Assert.Equal("Test", TextOf("Header"));
+            Assert.Equal($"Page {page + 1} of {pdf.PageCount}", TextOf("Footer"));
+            Assert.Equal(artifacts.Count, artifacts.Count(l => RenderingReadback.ArtifactSubtype(l) is "Header" or "Footer"));
         }
 
-        Assert.DoesNotContain("Page 1 of", pdf.Elements[0].Text, StringComparison.Ordinal);
+        // Assert: nothing of it is in the structure, and all other text is
+        Assert.DoesNotContain("Page 1 of", RenderingReadback.Structure(pdf)[0].GetText(), StringComparison.Ordinal);
+        Assert.Equal(0, RenderingReadback.UntaggedLetterCount(pdf));
         Assert.Empty(pdf.AccessibilityIssues);
     }
 
     /// <summary>
-    ///     Proves that justified lines are drawn with the widened spaces: every line but the last of a justified paragraph
-    ///     ends at the right margin in the file, and the words are unchanged.
+    ///     Proves that justified lines are drawn with the widened spaces: every word of a justified line starts where layout
+    ///     computed it, every line but the last of a paragraph ends at the right margin, and the words are unchanged.
     /// </summary>
     [Fact]
     public void RenderingSubsystem_Render_JustifiedParagraph_DrawsFullLines()
@@ -159,10 +415,10 @@ public class RenderingSubsystemTests
         var theme = DefaultTheme();
         theme = theme with { Body = theme.Body with { Alignment = TextAlignment.Justify } };
         var text = Words(120);
-        var layout = Paginator.Paginate(Doc(Para(text)), theme, FontLibrary.Default, "T");
+        var layout = LayOut(Doc(Para(text)), theme);
 
         // Act
-        using var pdf = PdfReadback.Open(PdfRenderer.Render(layout, RenderingTestSupport.Settings()).Bytes);
+        using var pdf = Open(layout);
 
         // Assert: the lines of the file are the lines of the layout, full except the last
         var lines = pdf.Lines(0).Where(l => l.Top > 71 && l.Bottom < 721).ToList();
@@ -170,97 +426,261 @@ public class RenderingSubsystemTests
         Assert.All(lines.Take(lines.Count - 1), l => Assert.Equal(theme.Page.Width - theme.Page.Margins.Right, l.Right, 1.5));
         Assert.True(lines[^1].Right < theme.Page.Width - theme.Page.Margins.Right - 20);
         Assert.Equal(text, string.Join(' ', lines.Select(l => l.Text)));
+
+        // Assert: within a justified line every word starts at the run position plus the text before it plus the extra
+        // space of each earlier space
+        var justified = DrawnRuns(layout, pdf).Where(r => r.Line.ExtraSpace > 0 && r.Run.Text.Contains(' ', StringComparison.Ordinal)).ToList();
+        Assert.True(justified.Count > 4);
+        foreach (var drawn in justified)
+        {
+            var spaces = 0;
+            for (var j = 1; j < drawn.Run.Text.Length; j++)
+            {
+                if (drawn.Run.Text[j - 1] != ' ')
+                {
+                    continue;
+                }
+
+                spaces++;
+                var expected = drawn.Run.X + drawn.Run.Face.Measure(drawn.Run.Text[..j], drawn.Run.Size) + (spaces * drawn.Line.ExtraSpace);
+                Assert.Equal(expected, drawn.Letters[j].Origin.X, 0.05);
+            }
+        }
+
         Assert.Empty(pdf.AccessibilityIssues);
     }
 
     /// <summary>
-    ///     Proves that the decorations of a document (a rule, a quotation bar, a code panel, and a strike-through line)
-    ///     are drawn as rectangles, and that they are artifacts: the structure holds only the content, and the checker
-    ///     finds no untagged content.
+    ///     Proves that every decoration of a document is drawn as an artifact and not as structure: each rule is drawn at
+    ///     the place layout gave it, each panel and bar is covered, and each underline and strike-through line is as wide
+    ///     as its run and on the right side of the baseline, and none of them is in the structure.
     /// </summary>
     [Fact]
     public void RenderingSubsystem_Render_Decorations_AreDrawnAsArtifacts()
     {
-        // Arrange: one of each decorated block, and a struck-through word
+        // Arrange: one of each decorated block, a struck-through word, and an underlined link
         var document = Doc(
             Para("before"),
             Rule(),
             Quote(Para("quoted")),
             Code("a\nb"),
-            ParaOf(new TextRun("kept "), new Strikethrough([new TextRun("struck")])));
+            ParaOf(new TextRun("kept "), new Strikethrough([new TextRun("struck")]), new TextRun(" "), new Link("https://example.com/", [new TextRun("linked")])));
+        var layout = LayOut(document);
 
         // Act
-        using var pdf = Render(document);
+        using var pdf = Open(layout);
 
-        // Assert: a rule across the width, a bar, panels for the code lines, and a thin line through the struck word
-        var rectangles = pdf.Rectangles(0);
-        var width = DefaultTheme().Page.ContentWidth;
-        Assert.Contains(rectangles, r => Math.Abs(r.Width - width) < 0.01 && r.Height < 2);
-        Assert.Contains(rectangles, r => r.Width < 5 && r.Height > 10);
-        Assert.Single(rectangles, r => Math.Abs(r.Width - width) < 0.01 && r.Height > 10);
-        Assert.Contains(rectangles, r => r.Width < width / 2 && r.Height < 2);
-        Assert.Contains("BDC", pdf.Operators(0));
+        // Assert: every rectangle of every page is an artifact of the type layout
+        var rectangles = Enumerable.Range(0, pdf.PageCount).SelectMany(page => RenderingReadback.Rectangles(pdf, page)).ToList();
+        Assert.NotEmpty(rectangles);
+        Assert.All(rectangles, r =>
+        {
+            Assert.Equal("Artifact", r.Tag);
+            Assert.Equal("Layout", r.ArtifactType);
+        });
+
+        // Assert: the rule of the layout is drawn exactly
+        var page0 = RenderingReadback.Rectangles(pdf, 0);
+        var items = layout.Pages[0].Items;
+        var rule = Assert.Single(items.OfType<PlacedRule>());
+        Assert.Contains(page0, r => Math.Abs(r.Left - rule.Bounds.X) < 0.01 && Math.Abs(r.Top - rule.Bounds.Y) < 0.01
+            && Math.Abs(r.Width - rule.Bounds.Width) < 0.01 && Math.Abs(r.Height - rule.Bounds.Height) < 0.01);
+
+        // Assert: the quotation bar and each row of the code panel are covered by a drawn rectangle
+        var fills = items.OfType<PlacedFill>().ToList();
+        Assert.True(fills.Count >= 3);
+        Assert.All(fills, fill => Assert.Contains(page0, r =>
+            r.Left <= fill.Bounds.X + 0.01 && r.Right >= fill.Bounds.Right - 0.01
+            && r.Top <= fill.Bounds.Y + 0.01 && r.Bottom >= fill.Bounds.Bottom - 0.01));
+
+        // Assert: the strike-through line and the underline are as wide as their runs and on the right side of the baseline
+        var runs = items.OfType<PlacedText>().SelectMany(line => line.Runs.Select(run => (Line: line, Run: run))).ToList();
+        var struck = Assert.Single(runs, r => r.Run.Strikethrough);
+        Assert.Contains(page0, r => Math.Abs(r.Left - struck.Run.X) < 0.01 && Math.Abs(r.Width - struck.Run.Width) < 0.01
+            && r.Height < 2 && r.Top < struck.Line.Baseline - 1 && r.Top > struck.Line.Bounds.Y);
+        var underlined = Assert.Single(runs, r => r.Run.Underline);
+        Assert.Contains(page0, r => Math.Abs(r.Left - underlined.Run.X) < 0.01 && Math.Abs(r.Width - underlined.Run.Width) < 0.01
+            && r.Height < 2 && r.Top > underlined.Line.Baseline - 1);
 
         // Assert: none of it is in the structure, and nothing is left untagged
-        Assert.DoesNotContain(pdf.Elements, e => e.Type is "Figure" or "Artifact");
+        Assert.DoesNotContain(RenderingReadback.Structure(pdf), e => RenderingReadback.TypeOf(e) is "Figure" or "Artifact");
+        Assert.Equal(0, RenderingReadback.UntaggedLetterCount(pdf));
         Assert.Empty(pdf.AccessibilityIssues);
     }
 
     /// <summary>
-    ///     Proves that the fonts of the document are embedded as subsets (and not the whole font files), with the faces
-    ///     the document uses.
+    ///     Proves that the fonts of the document are embedded as subsets of the faces that layout measured with: each
+    ///     face is embedded once for the whole file, every drawn character has a glyph, and a font that no text uses is
+    ///     not embedded.
     /// </summary>
     [Fact]
     public void RenderingSubsystem_Render_Fonts_AreEmbeddedAsSubsets()
     {
-        // Act
-        using var pdf = Render(MixedDocument());
+        // Arrange: a document that uses several faces over several pages
+        var layout = LayOut(Doc([.. RichDocument().Blocks, .. MixedDocument().Blocks]));
 
-        // Assert: every glyph is from a subset of a Liberation face, and several faces are used
-        var fonts = Enumerable.Range(0, pdf.PageCount).SelectMany(pdf.Letters).Select(l => l.FontName).Distinct().ToList();
-        Assert.True(fonts.Count >= 3);
-        Assert.All(fonts, name => Assert.Matches("^[A-Z]{6}\\+Liberation(Sans|Mono)", name));
-        Assert.True(pdf.Bytes.Length < 400_000);
+        // Act
+        using var pdf = Open(layout);
+
+        // Assert: the embedded fonts are exactly the faces that layout used, once each, as subsets with a subset tag
+        var expectedFaces = layout.Pages.SelectMany(p => p.Items.OfType<PlacedText>()).SelectMany(t => t.Runs)
+            .Select(run => run.Face.Font.BaseFontName).Distinct().Order().ToList();
+        var letters = Enumerable.Range(0, pdf.PageCount).SelectMany(pdf.Letters).ToList();
+        var embedded = letters.GroupBy(l => l.FontName).ToList();
+        Assert.True(expectedFaces.Count >= 4);
+        Assert.Equal(expectedFaces.Count, embedded.Count);
+        Assert.Equal(expectedFaces, embedded.Select(g => Regex.Replace(g.Key, "^[A-Z]{6}\\+", string.Empty, RegexOptions.None, TimeSpan.FromSeconds(5))).Order().ToList());
+
+        // Assert: each font program is embedded in the file and is a small subset, nowhere near a whole font file
+        Assert.All(embedded, g =>
+        {
+            var program = g.First().Font.Program;
+            Assert.Equal(PdfFontProgramKind.TrueType, program?.Kind);
+            Assert.InRange(program!.GetData(pdf.Document).Length, 1, 100_000);
+        });
+
+        // Assert: every drawn character has a glyph that maps back to it
+        Assert.All(letters, l =>
+        {
+            Assert.True(l.HasUnicode);
+            Assert.False(l.IsPrivateUse);
+            Assert.True(l.GlyphId > 0);
+        });
     }
 
     /// <summary>
-    ///     Proves that rendering is deterministic: the same layout gives the same bytes, also from separate layouts of the
-    ///     same document.
+    ///     Proves that a face that no text uses is not embedded: a document of plain text embeds only the plain face.
+    /// </summary>
+    [Fact]
+    public void RenderingSubsystem_Render_PlainDocument_EmbedsOnlyTheFaceItUses()
+    {
+        // Arrange: plain text only, with header and footer in the same face
+        var layout = LayOut(Doc(Para("Plain words only.")));
+
+        // Act: not compressed, so that the font file entries can be counted in the file
+        using var pdf = Open(layout, RenderingTestSupport.Settings() with { CompressStreams = false });
+
+        // Assert: one font file is embedded, for the one face the text uses
+        Assert.Single(pdf.Letters(0).Select(l => l.FontName).Distinct());
+        Assert.Single(Regex.Matches(pdf.Raw, "/FontFile2", RegexOptions.None, TimeSpan.FromSeconds(5)));
+    }
+
+    /// <summary>
+    ///     Proves that rendering is deterministic on one runtime: the same layout gives the same bytes, also from
+    ///     separate layouts of the same document, and the stream compression setting changes the bytes but not the
+    ///     content.
     /// </summary>
     [Fact]
     public void RenderingSubsystem_Render_SameDocumentTwice_GivesIdenticalBytes()
     {
         // Arrange
         var theme = DefaultTheme();
+        var settings = RenderingTestSupport.Settings();
 
-        // Act: lay out twice and render each
-        var first = PdfRenderer.Render(Paginator.Paginate(MixedDocument(), theme, FontLibrary.Default, "T"), RenderingTestSupport.Settings());
-        var second = PdfRenderer.Render(Paginator.Paginate(MixedDocument(), theme, FontLibrary.Default, "T"), RenderingTestSupport.Settings());
+        // Act: lay out twice and render each, and once more without compression
+        var first = PdfRenderer.Render(Paginator.Paginate(MixedDocument(), theme, FontLibrary.Default, "T"), settings);
+        var second = PdfRenderer.Render(Paginator.Paginate(MixedDocument(), theme, FontLibrary.Default, "T"), settings);
+        var plain = PdfRenderer.Render(Paginator.Paginate(MixedDocument(), theme, FontLibrary.Default, "T"), settings with { CompressStreams = false });
 
-        // Assert
+        // Assert: identical bytes for identical input; other bytes with the same content when compression is off
         Assert.Equal(first.Bytes, second.Bytes);
+        Assert.NotEqual(first.Bytes, plain.Bytes);
+        using var compressedPdf = PdfReadback.Open(first.Bytes);
+        using var plainPdf = PdfReadback.Open(plain.Bytes);
+        Assert.Equal(compressedPdf.AllText, plainPdf.AllText);
+        Assert.Equal(compressedPdf.Elements, plainPdf.Elements);
     }
 
     /// <summary>
-    ///     Proves that the title, language, and metadata reach the file for a document that went through layout, and that a
-    ///     theme with a different page size gives pages of that size.
+    ///     Proves that every metadata field that was given reaches the information dictionary and the XMP packet for a
+    ///     document that went through layout, together with the language.
     /// </summary>
     [Fact]
-    public void RenderingSubsystem_Render_MetadataAndPageSize_ReachTheFile()
+    public void RenderingSubsystem_Render_Metadata_ReachesInfoAndXmp()
     {
-        // Arrange
-        var theme = BuiltInTheme.Create(PageSize.A4);
-        var layout = Paginator.Paginate(Doc(Para("text")), theme, FontLibrary.Default, "Doc");
-        var settings = new RenderSettings("Doc", "Me", null, ["x"], "nl-NL", null);
+        // Arrange: a value for every field
+        var layout = LayOut(Doc(Para("text")));
+        var settings = new RenderSettings("Doc title", "Me", "About it", ["x", "y z"], "nl-NL", null);
 
         // Act
-        using var pdf = PdfReadback.Open(PdfRenderer.Render(layout, settings).Bytes);
+        using var pdf = Open(layout, settings);
 
-        // Assert
-        Assert.Equal(595.28, pdf.Document.Pages[0].MediaBox.Width, 0.01);
-        Assert.Equal("Doc", pdf.Document.Info.Title);
-        Assert.Equal("Me", pdf.Document.Info.Author);
+        // Assert: information dictionary
+        var info = pdf.Document.Info;
+        Assert.Equal("Doc title", info.Title);
+        Assert.Equal("Me", info.Author);
+        Assert.Equal("About it", info.Subject);
+        Assert.Equal("x, y z", info.Keywords);
+
+        // Assert: XMP packet
+        var xmp = pdf.Document.GetXmpInfo();
+        Assert.NotNull(xmp);
+        Assert.True(xmp.IsWellFormed);
+        Assert.Equal("Doc title", xmp.Title);
+        Assert.Equal(["Me"], xmp.Creators);
+        Assert.Equal("About it", xmp.Description);
+        Assert.Equal("x, y z", xmp.Keywords);
+        Assert.Equal(["nl-NL"], xmp.Languages);
+
+        // Assert: the document language, and no accessibility finding
         Assert.Equal("nl-NL", pdf.Document.Language);
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves that the creation date is written to both representations when it is given and that no date is
+    ///     written when it is not.
+    /// </summary>
+    [Fact]
+    public void RenderingSubsystem_Render_CreationDate_IsWrittenOnlyWhenGiven()
+    {
+        // Arrange
+        var layout = LayOut(Doc(Para("text")));
+        var date = new DateTimeOffset(2026, 3, 4, 5, 6, 7, TimeSpan.FromHours(2));
+
+        // Act
+        using var dated = Open(layout, RenderingTestSupport.Settings() with { CreationDate = date });
+        using var undated = Open(layout);
+
+        // Assert: the given date, with its offset, is in the information dictionary and in the XMP packet
+        Assert.Equal(date, dated.Document.Info.CreationDate);
+        Assert.Equal(date, dated.Document.GetXmpInfo()?.CreateDate);
+
+        // Assert: without a date there is none in either place
+        Assert.Null(undated.Document.Info.CreationDate);
+        Assert.Null(undated.Document.Info.ModificationDate);
+        Assert.Null(undated.Document.GetXmpInfo()?.CreateDate);
+        Assert.Null(undated.Document.GetXmpInfo()?.ModifyDate);
+    }
+
+    /// <summary>
+    ///     Proves that text with markup characters, control characters, and unpaired surrogates in the metadata cannot make
+    ///     the XMP packet invalid, while valid characters are kept.
+    /// </summary>
+    [Fact]
+    public void RenderingSubsystem_Render_MetadataText_IsEscapedSoThatXmpStaysValid()
+    {
+        // Arrange: markup that would close the packet, a control character, an unpaired surrogate, and a valid emoji
+        var layout = LayOut(Doc(Para("text")));
+        var settings = new RenderSettings(
+            "<?xpacket end=\"w\"?> & <x>",
+            "A\u0000u\u0008th\uD800or \uD83D\uDE00",
+            "]]> </rdf:RDF>",
+            ["a&b", "<c>"],
+            "en",
+            null);
+
+        // Act
+        using var pdf = Open(layout, settings);
+
+        // Assert: the packet is well-formed and carries the text, minus what XML cannot hold
+        var xmp = pdf.Document.GetXmpInfo();
+        Assert.NotNull(xmp);
+        Assert.True(xmp.IsWellFormed);
+        Assert.Equal("<?xpacket end=\"w\"?> & <x>", xmp.Title);
+        Assert.Equal(["Author \uD83D\uDE00"], xmp.Creators);
+        Assert.Equal("]]> </rdf:RDF>", xmp.Description);
+        Assert.Equal("a&b, <c>", xmp.Keywords);
         Assert.Empty(pdf.AccessibilityIssues);
     }
 }

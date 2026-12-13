@@ -223,20 +223,26 @@ internal sealed class PdfRenderer
 
     /// <summary>
     ///     Removes the characters that XML cannot hold (control characters and unpaired surrogates), so that user text can
-    ///     never make the metadata invalid.
+    ///     never make the metadata invalid. Valid characters, including a genuine U+FFFD replacement character, are kept.
     /// </summary>
     /// <param name="text">The text.</param>
     /// <returns>The text without characters that are not allowed in XML.</returns>
     private static string XmlSafe(string text)
     {
         var result = new System.Text.StringBuilder(text.Length);
-        foreach (var rune in text.EnumerateRunes())
+        var index = 0;
+        while (index < text.Length)
         {
-            // Enumerating runes pairs the surrogates and replaces an unpaired one by U+FFFD, which XML allows; drop
-            // that replacement together with the control characters
-            if (rune.Value != 0xFFFD && (!rune.IsBmp || XmlConvert.IsXmlChar((char)rune.Value)))
+            var c = text[index++];
+            if (char.IsHighSurrogate(c) && index < text.Length && char.IsLowSurrogate(text[index]))
             {
-                result.Append(rune.ToString());
+                // A valid pair is a character outside the Basic Multilingual Plane, which XML allows
+                result.Append(c).Append(text[index++]);
+            }
+            else if (!char.IsSurrogate(c) && XmlConvert.IsXmlChar(c))
+            {
+                // An unpaired surrogate (or a control character) is dropped; U+FFFD is an ordinary XML character
+                result.Append(c);
             }
         }
 
@@ -355,6 +361,13 @@ internal sealed class PdfRenderer
     /// <param name="areas">The link areas of the line.</param>
     private void DrawContent(PdfPage pdfPage, PdfContentBuilder content, PlacedText line, List<PlacedLink> areas)
     {
+        // Layout must give every line of content its element; checking before the runs are looked at means that a line
+        // without runs, which would draw nothing, cannot slip through unnoticed either
+        if (line.Node is null)
+        {
+            throw new InvalidOperationException("A line of content has no structure element.");
+        }
+
         // Panels behind runs go first so that the text is drawn on top of them
         foreach (var run in line.Runs.Where(run => run.Background is not null))
         {
@@ -373,8 +386,7 @@ internal sealed class PdfRenderer
                 end++;
             }
 
-            var node = link ?? line.Node
-                ?? throw new InvalidOperationException("A line of content has no structure element.");
+            var node = link ?? line.Node;
             var element = _tagger.Enter(node);
             using (content.Tag(element))
             {
@@ -382,7 +394,7 @@ internal sealed class PdfRenderer
                 {
                     // Text extraction does not see line ends, so a line of running text ends with a (blank) space glyph to
                     // keep the words of consecutive lines apart; code keeps its text exactly as written
-                    var endsLine = i == line.Runs.Count - 1 && line.Node?.Kind != StructureKind.CodeBlock;
+                    var endsLine = i == line.Runs.Count - 1 && line.Node.Kind != StructureKind.CodeBlock;
                     DrawRun(content, line.Runs[i], baseline, line.ExtraSpace, endsLine);
                 }
             }

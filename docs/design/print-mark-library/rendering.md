@@ -55,3 +55,8 @@ their first content is about to be drawn, and never in advance.
 The two units depend on each other in one direction: `PdfRenderer` uses `StructureTagger`. The subsystem has no state
 beyond one rendering, needs no initialization, and needs no disposal; the PDF document is disposed by the renderer when
 the bytes have been produced.
+
+The subsystem is deterministic: it reads nothing but the layout and the settings (no clock, no random identifiers), and
+the only date in the file is the one that the settings give. On one runtime the same layout and settings give the same
+bytes; the compressed streams are produced by the runtime, so the files of two runtimes have the same decoded content
+but not necessarily the same bytes (see *PdfRenderer Design*).
