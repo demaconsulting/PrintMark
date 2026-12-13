@@ -103,8 +103,8 @@ dropping unsupported content, and never emitting an active link to anything but 
   creation date is recorded only when the caller supplies one (the command-line tool takes it from
   `SOURCE_DATE_EPOCH`). Across runtimes the output is equivalent but not necessarily byte-identical: .NET 10 and .NET 11
   can compress the streams of the file differently (both results are valid and decode to the same content), so only
-  the decoded content is promised across runtimes, and the option to leave the streams uncompressed exists for callers
-  that need the same bytes everywhere. The library does not work around this with its own compression encoder.
+  the decoded content is promised across runtimes. The library does not work around this with its own compression
+  encoder.
 - **Never fail on Markdown**: Markdown has no syntax errors; unsupported constructs degrade to text and are reported.
 - **Code is reproduced, not reflowed**: the characters, spaces, and blank lines of a code block are kept (tabs expand to
   four-column tab stops, and trailing blank lines at the end of the block are dropped) and no word is moved from one

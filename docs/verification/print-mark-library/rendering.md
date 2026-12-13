@@ -69,4 +69,4 @@ not well-formed, or two different files for one document on one runtime is a fai
   characters, and an unpaired surrogate leave the XMP well-formed, and the valid text is kept.
 
 Equivalence of the files of two runtimes is not testable in one test run; it follows from the compressor being the only
-part of the file that the runtime decides, which the uncompressed comparison above takes out.
+part of the file that the runtime decides.

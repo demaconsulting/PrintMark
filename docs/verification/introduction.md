@@ -102,9 +102,10 @@ Runtime OTS items and Shared Packages have parallel artifacts in:
 
 - Requirements: `docs/reqstream/ots/{ots-name}.yaml` and `docs/reqstream/shared/{package-name}.yaml` (kebab-case)
 - Verification: `docs/verification/ots/{ots-name}.md` and `docs/verification/shared/{package-name}.md` (kebab-case)
-- Tests of runtime OTS items of the library: `test/OtsSoftwareTests/{OtsName}Tests.cs`
-- Tests of runtime OTS items of the tool (HelpCards and TestResults): the tool's own tests in
-  `test/DemaConsulting.PrintMark.Tool.Tests/`, named in each item's verification document
+- Tests of runtime OTS items (Markdig, the Liberation Fonts, TestResults) and of the PdfKit shared package:
+  `test/OtsSoftwareTests/{OtsName}Tests.cs`
+- Tests of the runtime OTS item HelpCards: the tool's own tests in
+  `test/DemaConsulting.PrintMark.Tool.Tests/`, named in its verification document
 - SysML2 model: `docs/sysml2/model/ots.sysml` and `docs/sysml2/model/shared.sysml`
 
 Review-sets: defined in `.reviewmark.yaml`

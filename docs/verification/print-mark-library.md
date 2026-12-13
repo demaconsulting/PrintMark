@@ -170,10 +170,9 @@ with an independent reader.
 - `PrintMarkLibrary_Deterministic_SameInputTwice_GivesIdenticalBytes` (`PrintMark-Lib-Deterministic`): Two compilations
   of the same input by separate compilers on the same runtime give identical bytes, with and without a date, with and
   without stream compression; no date is in the file unless one is given; a given date changes the bytes; and the
-  uncompressed form decodes to the same text and page count as the compressed form. The equivalence of two runtimes is
-  shown the same way: the suite runs on every target framework, each run proves identical bytes on its own runtime, and
-  the decoded content is compared through the uncompressed form (compressed bytes can differ between .NET 10 and
-  .NET 11 and are not compared across runtimes).
+  uncompressed form decodes to the same text and page count as the compressed form. Two runtimes are not compared in
+  one test run: the suite runs on every target framework and each run proves identical bytes on its own runtime
+  (compressed bytes can differ between .NET 10 and .NET 11 and are not compared across runtimes).
 - `PrintMarkLibrary_Metadata_Options_AreWrittenToInfoAndXmp` (`PrintMark-Lib-Metadata`): Title, author, subject,
   keywords, language, and date are in the information dictionary and the XMP metadata (with XML characters escaped);
   without a title option the title is the first level-1 heading, then the name of the source.

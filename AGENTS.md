@@ -23,7 +23,8 @@ These values are the canonical source for the project-wide placeholders used thr
 - **tests**: xUnit v3 on Microsoft.Testing.Platform (`global.json` `test.runner`), multi-targeted `net10.0` and
   `net11.0`, in `test/DemaConsulting.PrintMark.Tests/` (the library; main file `PrintMarkLibraryTests.cs` for the
   system tests), `test/DemaConsulting.PrintMark.Tool.Tests/` (the tool; main file `IntegrationTests.cs` for the
-  system tests), and `test/OtsSoftwareTests/` (the runtime OTS items Markdig and the Liberation Fonts)
+  system tests), and `test/OtsSoftwareTests/` (the runtime OTS items Markdig, the Liberation Fonts, and TestResults, and
+  the PdfKit shared package)
 - **naming**: requirement IDs `PrintMark-{Item}-{Feature}` (e.g., `PrintMark-Lib-TaggedPdf`,
   `PrintMark-LineBreaker-GreedyWrap`, `PrintMark-OTS-Markdig-CommonMark`, `PrintMark-Shared-PdfKit-TaggedStructure`);
   test names `{Prefix}_{Functionality}_{Scenario}_{ExpectedBehavior}` with prefix `PrintMarkLibrary` or `PrintMarkTool`

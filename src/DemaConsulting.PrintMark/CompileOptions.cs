@@ -16,8 +16,7 @@ namespace DemaConsulting.PrintMark;
 ///         <b>Reproducible output.</b> PrintMark never reads the clock. The PDF file records a creation date only when
 ///         <see cref="CreationDate"/> is set, so the same input and options give the same bytes on every run on the
 ///         same .NET runtime. Two runtimes can compress the streams of the file differently: the output is then
-///         equivalent (the same decoded content) but not necessarily byte-identical, so set
-///         <see cref="CompressStreams"/> to <see langword="false"/> when the file must be identical across runtimes.
+///         equivalent (the same decoded content) but not necessarily byte-identical.
 ///     </para>
 /// </remarks>
 public sealed class CompileOptions

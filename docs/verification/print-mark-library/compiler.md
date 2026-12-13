@@ -92,5 +92,4 @@ order of the stages is a failure.
   the same bytes.
 - `PrintMarkCompiler_Compile_CreationDate_IsOnlyWrittenWhenGiven`: no dates without the option; the given date in the
   file when given. Identical bytes are promised per runtime only: the scenarios run on each target framework, so each
-  runtime proves its own identity, and equivalence across runtimes is shown through the uncompressed form (see the
-  system verification).
+  runtime proves its own identity (see the system verification for the cross-runtime position).

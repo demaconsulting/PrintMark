@@ -198,9 +198,9 @@ Runtime OTS items and Shared Packages have parallel artifacts that sit beside th
 - Design (integration and usage): `docs/design/ots/{ots-name}.md` and `docs/design/shared/{package-name}.md`
 - Verification: `docs/verification/ots/{ots-name}.md` and `docs/verification/shared/{package-name}.md`
 - Tests of runtime OTS items: `test/OtsSoftwareTests/{OtsName}Tests.cs` (never prefixed with a system name) for
-  Markdig and the Liberation Fonts; HelpCards and TestResults are verified through the tests of the tool
-  (`test/DemaConsulting.PrintMark.Tool.Tests/`). Shared
-  Packages are verified through tests of the system that uses them
+  Markdig, the Liberation Fonts, and TestResults; HelpCards is verified through the tests of the tool
+  (`test/DemaConsulting.PrintMark.Tool.Tests/`). Shared Packages are verified by direct tests of the package in
+  `test/OtsSoftwareTests/PdfKitTests.cs` and by tests of the system that uses them
 - SysML2 model: `docs/sysml2/model/ots.sysml` and `docs/sysml2/model/shared.sysml`
 
 ## References

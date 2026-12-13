@@ -374,8 +374,7 @@ sections:
           Reproducible output lets documents be rebuilt and compared, which compliance workflows depend on. The output
           records a creation date only when the caller supplies one, so no clock reading can make two runs differ.
           Two .NET runtimes can compress the streams of a file differently while both results are valid and decode to
-          the same content, so the library promises identical bytes per runtime and identical content across runtimes;
-          callers that need identical bytes across runtimes can turn compression off.
+          the same content, so the library promises identical bytes per runtime and identical content across runtimes.
         children:
           - PrintMark-Layout-Determinism
           - PrintMark-Rendering-Determinism

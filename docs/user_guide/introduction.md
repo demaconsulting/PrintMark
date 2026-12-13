@@ -317,7 +317,7 @@ readable document:
 | `Justify` | `false` | Justify paragraphs |
 | `NumberHeadings` | `false` | Print section numbers before headings |
 | `CreationDate` | none | Creation date to record; none keeps the output identical |
-| `CompressStreams` | `true` | Compress the streams; `false` gives the same bytes on every runtime |
+| `CompressStreams` | `true` | Compress the streams; `false` gives a larger file |
 
 Without a title, the compiler uses the text of the first level-1 heading, then the name of the first source without its
 folder and extension (`docs/guide.md` gives `guide`), then `Untitled`. The options are set when the object is created,
@@ -442,8 +442,8 @@ SOURCE_DATE_EPOCH=1700000000 printmark guide.md --output guide.pdf
 ```
 
 Two .NET runtimes can compress the streams of a file differently, so the output of .NET 10 and .NET 11 is equivalent
-(the same text, structure, and pages once decoded) but not necessarily byte-identical. Set `CompressStreams` to `false`
-in the library to get a file that is identical on every runtime, at the cost of a larger file.
+(the same text, structure, and pages once decoded) but not necessarily byte-identical. On one runtime, the same input
+and options always give the same bytes.
 
 # Diagnostics
 
