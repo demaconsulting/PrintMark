@@ -116,8 +116,8 @@ dropping unsupported content, and never emitting an active link to anything but 
 - **Quality**: zero compiler warnings, documentation on every member, and every behavior linked to a requirement.
 - **Portability**: only the .NET base class library and the runtime dependencies listed above are used; there is no
   native interop and no operating-system-specific API.
-- **Not supported**: PdfKit cannot write outlines, named destinations, page labels, attachments, or PDF/A; the
-  library does not work around that with raw dictionaries and does not claim those features.
+- **Not supported**: the library does not yet produce outlines, named destinations, page labels, attachments, or
+  PDF/A, and does not claim those features, although PdfKit can write them.
 
 ### Platform Support
 

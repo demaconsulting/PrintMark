@@ -44,8 +44,9 @@ package.
   streams to different bytes, so the files that they write are equivalent (they decode to the same content) but not
   necessarily byte-identical.
 
-PdfKit does not write outlines, named destinations, page labels, attachments, or PDF/A; PrintMark neither works
-around that nor relies on it.
+PdfKit can write outlines, named destinations, page labels, attachments, and PDF/A-3, but PrintMark does not use
+these features and does not claim them. PdfKit can also apply pair kerning when text is drawn or measured with kerning
+on; PrintMark measures and draws with kerning off, so its layout does not depend on it.
 
 ### Integration Pattern
 
