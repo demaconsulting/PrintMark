@@ -779,6 +779,74 @@ public class CompileCommandTests
     }
 
     /// <summary>
+    ///     Test that an output in a folder that is a link to the folder of an input is refused and the input is kept.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_OutputInLinkedFolderOfInput_ReportsError()
+    {
+        // Arrange: a Markdown file in a real folder, and a symbolic link to that folder; the output names the same
+        // file through the link
+        using var folder = new TestFolder();
+        var realFolder = folder.Combine("real");
+        Directory.CreateDirectory(realFolder);
+        var input = Path.Join(realFolder, "guide.md");
+        File.WriteAllText(input, Guide);
+        var linkFolder = folder.CreateFolderLink("link-to-real", realFolder);
+
+        // Act: compile the input onto its own name through the link
+        var result = Run(input, "-o", Path.Join(linkFolder, "guide.md"));
+
+        // Assert: refused, and the input still holds its Markdown
+        Assert.Equal(1, result.ExitCode);
+        Assert.Contains("is also an input file", result.Error);
+        Assert.Equal(Guide, File.ReadAllText(input));
+    }
+
+    /// <summary>
+    ///     Test that an input that is a link to the output file is refused and the output file is kept.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_InputIsLinkToOutput_ReportsError()
+    {
+        // Arrange: a file, and a symbolic link to it that is named as the input; the file itself is the output
+        using var folder = new TestFolder();
+        var target = folder.Write("guide.md", Guide);
+        var link = folder.CreateFileLink("link.md", target);
+
+        // Act: compile the link onto the file
+        var result = Run(link, "-o", target);
+
+        // Assert: refused, and the file still holds its Markdown
+        Assert.Equal(1, result.ExitCode);
+        Assert.Contains("is also an input file", result.Error);
+        Assert.Equal(Guide, File.ReadAllText(target));
+    }
+
+    /// <summary>
+    ///     Test that two input names that reach one file through a linked folder are reported as a repeated input.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_InputsThroughLinkedFolder_ReportsError()
+    {
+        // Arrange: a Markdown file in a real folder, named once directly and once through a link to the folder
+        using var folder = new TestFolder();
+        var realFolder = folder.Combine("real");
+        Directory.CreateDirectory(realFolder);
+        var input = Path.Join(realFolder, "guide.md");
+        File.WriteAllText(input, Guide);
+        var linkFolder = folder.CreateFolderLink("link-to-real", realFolder);
+        var output = folder.Combine("out.pdf");
+
+        // Act: compile both names
+        var result = Run(input, Path.Join(linkFolder, "guide.md"), "-o", output);
+
+        // Assert: refused, and nothing is written
+        Assert.Equal(1, result.ExitCode);
+        Assert.Contains("is listed more than once", result.Error);
+        Assert.False(File.Exists(output));
+    }
+
+    /// <summary>
     ///     Test that the justify and number-headings options change the PDF file as asked.
     /// </summary>
     [Fact]

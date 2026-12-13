@@ -602,6 +602,35 @@ public class CliSubsystemTests
     }
 
     /// <summary>
+    ///     Test that an output file or a log file that is an input file, and a log file that is the output file, are
+    ///     refused with an error and exit code 1, and that none of the files is modified.
+    /// </summary>
+    [Fact]
+    public void CliSubsystem_FileProtection_Main_OutputOrLogIsInput_ReportsErrorAndKeepsFiles()
+    {
+        // Arrange: an input file, and an existing output file
+        using var folder = new TestFolder();
+        var input = folder.Write("guide.md", "# Guide\n\nHello world.\n");
+        var output = folder.Write("out.pdf", "previous result");
+
+        // Act: run the entry point with the output named as the input, with the log named as the input, and with the
+        // log named as the output
+        var outputError = RunMainCapturingError([input, "-o", input], out var outputExit);
+        var inputLogError = RunMainCapturingError([input, "-o", output, "--log", input], out var inputLogExit);
+        var outputLogError = RunMainCapturingError([input, "-o", output, "--log", output], out var outputLogExit);
+
+        // Assert: each is an error on standard error with exit code 1, and both files are intact
+        Assert.Equal([1, 1, 1], [outputExit, inputLogExit, outputLogExit]);
+        Assert.Contains("is also an input file", outputError);
+        Assert.Contains("Error: Failed to open log file", inputLogError);
+        Assert.Contains("is also an input file", inputLogError);
+        Assert.Contains("Error: Failed to open log file", outputLogError);
+        Assert.Contains("is also the output file", outputLogError);
+        Assert.Equal("# Guide\n\nHello world.\n", File.ReadAllText(input));
+        Assert.Equal("previous result", File.ReadAllText(output));
+    }
+
+    /// <summary>
     ///     Test that a missing input file, a rejected option value, and a bad SOURCE_DATE_EPOCH are each reported
     ///     on standard error with exit code 1, and that none of them writes a PDF file.
     /// </summary>

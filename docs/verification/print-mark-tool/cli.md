@@ -30,6 +30,8 @@ temporary folder of the operating system and delete it afterwards.
   1 and no PDF file.
 - Failures of the `help` command are covered by the `HelpCommand` unit tests and by the system tests, which run the
   tool as a process.
+- A log file that is an input file or the output file, and an output file that is an input file, are refused with an
+  `Error:` line on standard error and exit code 1, and none of the files is modified.
 
 ### Test Scenarios
 
@@ -107,6 +109,13 @@ file, for a language tag that the library rejects, and for a bad `SOURCE_DATE_EP
 standard error, the exit code is 1 each time, and no PDF file exists, confirming the error path across `Context`,
 `CompileCommand`, and `Program`. This scenario is tested by
 `CliSubsystem_CompileErrors_Main_ReportOnStderrExitOneAndWriteNoPdf`.
+
+**CliSubsystem_FileProtection_Main_OutputOrLogIsInput_ReportsErrorAndKeepsFiles**: `Program.Main` is run with the
+output file named as the input file, with the `--log` file named as the input file, and with the `--log` file named as
+an existing output file; each writes an `Error:` line on standard error that says the file is also an input file or
+the output file, the exit code is 1 each time, and the input and the output file still hold their content, confirming
+the protection across `Context`, `CompileCommand`, and `Program`. This scenario is tested by
+`CliSubsystem_FileProtection_Main_OutputOrLogIsInput_ReportsErrorAndKeepsFiles`.
 
 **CliSubsystem_CompileDiagnostics_WarningsAndErrors_UseStderrAndExitCodes**: A Markdown file with a construct that the
 library cannot render is compiled, and then a missing input file is named; the warning is written to standard error

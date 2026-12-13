@@ -57,21 +57,10 @@ Steps:
 
 Reports an error when there are no input files (the message names the usage `printmark <input.md>... --output
 <file.pdf>`) or no output file. Then reports one error for every input file that does not exist, so that one run shows
-all of them. For the files that exist, it asks whether two names are the same file with `IsSameFile` on the canonical
-paths from `GetCanonicalPath`: a file listed a second time is an error (it would repeat its content), and an input
-that is the same file as the output is an error (the output would replace the source).
-
-**GetCanonicalPath**: Gets the full path of a file, following a symbolic link to its final target (a link that cannot
-be resolved is compared by its own full path).
-
-**IsSameFile**: Decides whether two full paths name the same file on this file system. Equal paths are the same file.
-Paths that differ in more than letter case are different files. Paths that differ only in letter case are the same
-file when the file system treats them as one: both exist and have the same size, creation time, and last write time.
-Whether case matters is a property of the volume (Windows and the default macOS volumes ignore it, Linux does not),
-so the unit asks the file system and does not branch on the platform. On a case-sensitive volume a case-variant name
-that exists is a different file; two such files with the same size and both time stamps would be taken for one, which
-is the safe side because the tool then refuses to write instead of overwriting. The comparison is
-private to this unit; the library implements its own for its file-path API.
+all of them. For the files that exist, it asks whether two names are the same file with `FileIdentity.IsSameFile`: a
+file listed a second time is an error (it would repeat its content), and an input that is the same file as the output
+is an error (the output would replace the source). The comparison follows every link on the path of both names and is
+the one of `FileIdentity`, which `Context` shares for the log file.
 
 **TryGetCreationDate**: Reads the creation date from `SOURCE_DATE_EPOCH`.
 
@@ -140,6 +129,7 @@ the compressed streams of another runtime may differ while the decoded content i
 - **PrintMarkLibrary** — `PrintMarkCompiler`, `CompileOptions`, `CompileResult`, `MarkdownSource`, `Diagnostic`, and
   `DiagnosticSeverity`; the only code that turns Markdown into a PDF file.
 - **Context** — the input values, and the output channels.
+- **FileIdentity** — `IsSameFile` decides whether two input names, or an input name and the output name, reach one file.
 - **PathHelpers** — `CreateParentDirectory` creates the folder of the output file.
 - **HelpCommand** — `ToolName` for the usage message.
 - **.NET BCL** — `File`, `Path`, `Environment`, and `DateTimeOffset`.

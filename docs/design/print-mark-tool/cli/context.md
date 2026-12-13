@@ -52,15 +52,20 @@ entries dropped; empty by default.
 - *Parameters*: `string[] args` — raw command-line argument array.
 - *Returns*: `Context` — a new instance with all properties set.
 - *Preconditions*: `args` is not null (`ArgumentNullException` otherwise).
-- *Postconditions*: All properties reflect the parsed argument state; the log file is open if `--log` was supplied.
+- *Postconditions*: All properties reflect the parsed argument state; the log file is open if `--log` was supplied, and
+  no input file or output file was truncated by it.
 
 Delegates to the private `ArgumentParser` helper to parse the arguments, then opens the log file by calling
-`OpenLogFile` if `--log` was present. `OpenLogFile` first calls `PathHelpers.CreateParentDirectory` so that a log file
-in a folder that does not exist yet can be written. The parser reads the arguments left to right. An argument that
-names an option sets the matching value, taking the next argument as its value when the option has one. An argument
-that starts with a dash and is not a known option is an error; any other argument is an input file. Throws
-`ArgumentException` for unknown or malformed arguments; throws `InvalidOperationException` if the folder cannot be
-created or the log file cannot be opened.
+`OpenLogFile` if `--log` was present. Opening a file for writing truncates it, so `OpenLogFile` first checks that the
+log file is not an input file and not the output file, with `FileIdentity.IsSameFile` (links and letter case are
+resolved the way `CompileCommand` resolves them), and throws before anything is opened or created when it is; the check
+needs only the parsed arguments, so it is made at the open and the open is not deferred until the inputs and the output
+have been validated by `CompileCommand`. `OpenLogFile` then calls `PathHelpers.CreateParentDirectory` so that a log file
+in a folder that does not exist yet can be written. The parser reads the arguments left to right. An argument that names
+an option sets the matching value, taking the next argument as its value when the option has one. An argument that
+starts with a dash and is not a known option is an error; any other argument is an input file. Throws
+`ArgumentException` for unknown or malformed arguments; throws `InvalidOperationException` if the log file is an input
+file or the output file, if the folder cannot be created, or if the log file cannot be opened.
 
 **WriteLine**: Writes a message to standard output and to the log file.
 
@@ -95,7 +100,7 @@ created or the log file cannot be opened.
 
 #### Error Handling
 
-`Create` throws `ArgumentNullException` when `args` is null, `ArgumentException` for any unrecognized option
+`Context.Create` throws `ArgumentNullException` when `args` is null, `ArgumentException` for any unrecognized option
 ("Unsupported argument '{arg}'"), missing required value ("{option} requires {description}"), a `--depth` that is
 not a whole number from 1 to 6 ("--depth requires an integer between 1 and 6 for ..."), or page size that is not
 `letter` or `a4` ("--page-size requires 'letter' or 'a4', not '{value}'"; the comparison ignores case). A token that
@@ -103,7 +108,9 @@ is one of the tool's own option names (an exact match against the parser's list 
 missing value, so `--log --silent` is an error rather than a log file named `--silent`; any other value, including one
 that starts with `-`, is accepted. The exception is created without a parameter name, so its message is exactly the
 text above with no `(Parameter 'args')` suffix. It throws `InvalidOperationException` ("Failed to open log file
-'{path}': {detail}") when the folder of the `--log` file cannot be created or the file cannot be opened. These
+'{path}': {detail}") when the `--log` file is also an input file (`{detail}` is "the file is also an input file") or the
+output file ("the file is also the output file"), when the folder of the `--log` file cannot be created, or when the
+file cannot be opened; an input file or an output file is never opened or changed by the log. These
 exceptions propagate to `Program.Main`.
 
 `WriteLine`, `WriteWarning`, and `WriteError` do not throw for the console channels. A failure to write the log file
@@ -115,6 +122,7 @@ before it writes, so the exit code stays 1. `Program.Main` reports the exception
 
 #### Dependencies
 
+- **FileIdentity** — `IsSameFile` decides whether the log file is an input file or the output file.
 - **PathHelpers** — `CreateParentDirectory` creates the folder of the log file.
 - **PrintMarkLibrary** — the `PageSize` enumeration is the type of the `PageSize` property.
 - **.NET BCL** — `Console`, `StreamWriter`, and `Path`.

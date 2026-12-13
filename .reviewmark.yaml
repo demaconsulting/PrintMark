@@ -447,6 +447,21 @@ reviews:
       - "src/DemaConsulting.PrintMark.Tool/Cli/CompileCommand.cs"           # unit source
       - "test/DemaConsulting.PrintMark.Tool.Tests/Cli/CompileCommandTests.cs"  # unit tests
 
+  # PrintMarkTool-Cli-FileIdentity Review (one per unit)
+  - id: PrintMarkTool-Cli-FileIdentity
+    title: Review that PrintMarkTool Cli FileIdentity Implementation is Correct
+    context:
+      - "docs/design/print-mark-tool.md"
+      - "docs/reqstream/print-mark-tool.yaml"
+      - "docs/design/print-mark-tool/cli.md"
+      - "docs/reqstream/print-mark-tool/cli.yaml"
+    paths:
+      - "docs/reqstream/print-mark-tool/cli/file-identity.yaml"             # unit requirements
+      - "docs/design/print-mark-tool/cli/file-identity.md"                  # unit design
+      - "docs/verification/print-mark-tool/cli/file-identity.md"            # unit verification
+      - "src/DemaConsulting.PrintMark.Tool/Cli/FileIdentity.cs"             # unit source
+      - "test/DemaConsulting.PrintMark.Tool.Tests/Cli/FileIdentityTests.cs"  # unit tests
+
   # PrintMarkTool-SelfTest Review (one per subsystem)
   - id: PrintMarkTool-SelfTest
     title: Review that PrintMarkTool SelfTest Satisfies Subsystem Requirements

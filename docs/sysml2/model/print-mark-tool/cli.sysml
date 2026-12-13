@@ -2,6 +2,7 @@ package PrintMarkTool_CliSubsystem {
     public import PrintMarkTool_Context::*;
     public import PrintMarkTool_HelpCommand::*;
     public import PrintMarkTool_CompileCommand::*;
+    public import PrintMarkTool_FileIdentity::*;
     private import SoftwareItemMetadata::*;
 
     part def CliSubsystem {
@@ -17,5 +18,6 @@ package PrintMarkTool_CliSubsystem {
         part context : Context;
         part helpCommand : HelpCommand;
         part compileCommand : CompileCommand;
+        part fileIdentity : FileIdentity;
     }
 }

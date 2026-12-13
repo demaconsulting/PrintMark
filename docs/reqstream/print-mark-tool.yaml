@@ -72,8 +72,25 @@ sections:
           comparison asks the file system and not only the text of the paths.
         children:
           - PrintMark-Cli-CompileErrors
+          - PrintMark-Cli-InputProtected
         tests:
           - PrintMarkTool_OutputIsInput_Provided_ReportsErrorAndKeepsInput
+
+      - id: PrintMark-Tool-LogProtected
+        title: >-
+          The tool shall refuse to use a log file that is the same file as an input file or as the output file, with an
+          `Error:` message and exit code 1, and shall leave both files unchanged.
+        tags: [system]
+        justification: |
+          The log file is opened for writing, which truncates it, before the inputs and the output are validated, so
+          `--log input.md` would erase the source of the document and `--log out.pdf` would collide with the PDF file.
+          The same comparison as for the output file applies: two names can reach one file through a link or a
+          letter-case variant.
+        children:
+          - PrintMark-Cli-LogProtected
+        tests:
+          - PrintMarkTool_LogIsInput_Provided_ReportsErrorAndKeepsInput
+          - PrintMarkTool_LogIsOutput_Provided_ReportsErrorAndKeepsOutput
 
       - id: PrintMark-Tool-Title
         title: The tool shall set the title of the document to the value of the `--title` option.
@@ -443,8 +460,6 @@ sections:
           command-line tools; failing with an unhandled exception would lose the run's evidence.
         children:
           - PrintMark-Utilities-OutputFolder
-          - PrintMark-Utilities-SafePaths
-          - PrintMark-Utilities-RootedPathRejection
         tests:
           - PrintMarkTool_OutputFiles_MissingFolder_CreatesFolders
           - PrintMarkTool_LogFlag_FolderCannotBeCreated_ReportsError

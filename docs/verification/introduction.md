@@ -35,8 +35,8 @@ constituent software items, specifically:
 - **PrintMarkTool (System)** — The command-line tool `printmark` that compiles Markdown files into a PDF file with
   the library
 - **Program (Unit)** — The entry point of the tool: error handling, dispatch, version, and usage output
-- **Cli (Subsystem)** — Command-line parsing and the commands, with the **Context**, **HelpCommand**, and
-  **CompileCommand** units
+- **Cli (Subsystem)** — Command-line parsing and the commands, with the **Context**, **HelpCommand**,
+  **CompileCommand**, and **FileIdentity** units
 - **SelfTest (Subsystem)** — Self-validation of the tool, with the **Validation** unit
 - **Utilities (Subsystem)** — Helper code of the tool, with the **PathHelpers** unit
 

@@ -159,20 +159,18 @@ internal static class CompileCommand
 
         // Two entries for one file would repeat its content, and the output must never replace an input; the
         // comparison asks whether two names reach the same file on this file system, not whether the text is equal
-        var outputPath = GetCanonicalPath(context.OutputFile);
         var seen = new List<string>();
         foreach (var input in context.InputFiles.Where(File.Exists))
         {
-            var inputPath = GetCanonicalPath(input);
-            if (seen.Exists(other => IsSameFile(other, inputPath)))
+            if (seen.Exists(other => FileIdentity.IsSameFile(other, input)))
             {
                 context.WriteError($"Error: Input file '{input}' is listed more than once");
                 valid = false;
             }
             else
             {
-                seen.Add(inputPath);
-                if (IsSameFile(inputPath, outputPath))
+                seen.Add(input);
+                if (FileIdentity.IsSameFile(input, context.OutputFile))
                 {
                     context.WriteError($"Error: The output file '{context.OutputFile}' is also an input file");
                     valid = false;
@@ -181,65 +179,6 @@ internal static class CompileCommand
         }
 
         return valid;
-    }
-
-    /// <summary>
-    ///     Gets the full path of a file, following a symbolic link to its target.
-    /// </summary>
-    /// <param name="path">The path as typed.</param>
-    /// <returns>The full path of the file, or of the file that the link points to.</returns>
-    private static string GetCanonicalPath(string path)
-    {
-        var fullPath = Path.GetFullPath(path);
-        try
-        {
-            // A link that cannot be resolved (for example a broken one) is compared by its own path
-            return new FileInfo(fullPath).ResolveLinkTarget(returnFinalTarget: true)?.FullName ?? fullPath;
-        }
-        catch (IOException)
-        {
-            return fullPath;
-        }
-        catch (UnauthorizedAccessException)
-        {
-            return fullPath;
-        }
-    }
-
-    /// <summary>
-    ///     Determines whether two full paths name the same file on this file system.
-    /// </summary>
-    /// <param name="first">The full path of the first file.</param>
-    /// <param name="second">The full path of the second file; need not exist.</param>
-    /// <returns>
-    ///     <see langword="true"/> when the paths are equal, or differ only in letter case and the file system
-    ///     treats them as one file; otherwise <see langword="false"/>.
-    /// </returns>
-    /// <remarks>
-    ///     Whether letter case matters is a property of the volume (Windows and the default macOS volumes ignore
-    ///     it; Linux does not), so it is asked of the file system instead of the platform: when the two paths
-    ///     differ only in case, they are the same file when both exist and carry the same size and time stamps.
-    ///     On a case-sensitive volume a second file with a case-variant name does not exist, or is another file.
-    /// </remarks>
-    private static bool IsSameFile(string first, string second)
-    {
-        if (string.Equals(first, second, StringComparison.Ordinal))
-        {
-            return true;
-        }
-
-        if (!string.Equals(first, second, StringComparison.OrdinalIgnoreCase)
-            || !File.Exists(first)
-            || !File.Exists(second))
-        {
-            return false;
-        }
-
-        var a = new FileInfo(first);
-        var b = new FileInfo(second);
-        return a.Length == b.Length
-               && a.LastWriteTimeUtc == b.LastWriteTimeUtc
-               && a.CreationTimeUtc == b.CreationTimeUtc;
     }
 
     /// <summary>

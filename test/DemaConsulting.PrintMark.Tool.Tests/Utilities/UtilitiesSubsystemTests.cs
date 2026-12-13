@@ -29,171 +29,14 @@ namespace DemaConsulting.PrintMark.Tool.Tests;
 public class UtilitiesSubsystemTests
 {
     /// <summary>
-    ///     Test that utilities subsystem can handle path combination workflows.
-    /// </summary>
-    [Fact]
-    public void UtilitiesSubsystem_PathResolutionWorkflow_ValidPaths_ResolvesCorrectly()
-    {
-        // Arrange: setup base path and test paths for path combination testing
-        var basePath = Path.GetTempPath();
-        var testPaths = new[]
-        {
-            "test.txt",
-            "subdirectory/test.txt",
-            "nested/dir/test.txt"
-        };
-
-        // Act & Assert: combine each test path with base path and verify results are valid absolute paths
-        foreach (var testPath in testPaths)
-        {
-            var combinedPath = PathHelpers.SafePathCombine(basePath, testPath);
-            var fullBasePath = Path.GetFullPath(basePath);
-            var fullCombinedPath = Path.GetFullPath(combinedPath);
-            var relativePath = Path.GetRelativePath(fullBasePath, fullCombinedPath);
-
-            // The requested relative components are present in the returned path, below the base
-            Assert.Equal(Path.Join(basePath, testPath), combinedPath);
-            Assert.EndsWith(testPath.Replace('/', Path.DirectorySeparatorChar), fullCombinedPath, StringComparison.Ordinal);
-            Assert.True(Path.IsPathFullyQualified(combinedPath),
-                $"SafePathCombine should return absolute path for {testPath}");
-            Assert.False(
-                Path.IsPathRooted(relativePath) ||
-                relativePath.Equals("..", StringComparison.Ordinal) ||
-                relativePath.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal) ||
-                relativePath.StartsWith(".." + Path.AltDirectorySeparatorChar, StringComparison.Ordinal),
-                $"Combined path should be within base directory for {testPath}");
-        }
-    }
-
-    /// <summary>
-    ///     Test that utilities subsystem accepts a double-dot segment that resolves inside the base directory and
-    ///     keeps the relative components as supplied.
-    /// </summary>
-    [Fact]
-    public void UtilitiesSubsystem_PathResolutionWorkflow_DoubleDotsStayingInBase_KeepsComponents()
-    {
-        // Arrange: a base path and relative paths whose double-dot segments never leave the base
-        var basePath = Path.GetTempPath();
-        var testPaths = new[] { "sub/../file.txt", "a/b/../../file.txt", "..data/file.txt" };
-
-        // Act & Assert: each path is accepted, returned unnormalized, and resolves below the base
-        foreach (var testPath in testPaths)
-        {
-            var combinedPath = PathHelpers.SafePathCombine(basePath, testPath);
-
-            Assert.Equal(Path.Join(basePath, testPath), combinedPath);
-            Assert.StartsWith(Path.GetFullPath(basePath), Path.GetFullPath(combinedPath), StringComparison.Ordinal);
-        }
-    }
-
-    /// <summary>
-    ///     Test that utilities subsystem rejects null inputs to the path combination.
-    /// </summary>
-    [Fact]
-    public void UtilitiesSubsystem_PathResolutionWorkflow_NullInputs_ThrowsArgumentNullException()
-    {
-        // Arrange: a valid base path and a valid relative path to pair with the null input
-        var basePath = Path.GetTempPath();
-
-        // Act & Assert: a null base path and a null relative path are each rejected
-        Assert.Throws<ArgumentNullException>(() => PathHelpers.SafePathCombine(null!, "file.txt"));
-        Assert.Throws<ArgumentNullException>(() => PathHelpers.SafePathCombine(basePath, null!));
-    }
-
-    /// <summary>
-    ///     Test that utilities subsystem rejects dangerous path traversal attempts.
-    /// </summary>
-    [Fact]
-    public void UtilitiesSubsystem_PathTraversalValidation_DangerousPaths_ThrowsException()
-    {
-        // Arrange: setup base path and dangerous path traversal attempts
-        var basePath = Path.GetTempPath();
-        var dangerousPaths = new[]
-        {
-            "../escape.txt",
-            "../../escape.txt",
-            "subdir/../../../escape.txt"
-        };
-
-        // Act & Assert: attempt path traversal and verify exceptions are thrown
-        foreach (var dangerousPath in dangerousPaths)
-        {
-            Assert.Throws<ArgumentException>(() =>
-                PathHelpers.SafePathCombine(basePath, dangerousPath));
-        }
-    }
-
-    /// <summary>
-    ///     Test that utilities subsystem rejects absolute path injection at the subsystem level.
-    /// </summary>
-    [Fact]
-    public void UtilitiesSubsystem_AbsolutePathRejection_ThrowsException()
-    {
-        // Arrange: setup base path and absolute path injection attempts
-        var basePath = Path.GetTempPath();
-        var absolutePaths = new List<string> { "/etc/passwd" };
-        if (OperatingSystem.IsWindows())
-        {
-            absolutePaths.Add(@"C:\Windows\System32\file.txt");
-        }
-
-        // Act & Assert: attempt absolute path injection and verify exceptions are thrown
-        foreach (var absolutePath in absolutePaths)
-        {
-            Assert.Throws<ArgumentException>(() =>
-                PathHelpers.SafePathCombine(basePath, absolutePath));
-        }
-    }
-
-    /// <summary>
-    ///     Test that utilities subsystem can handle directory creation workflows.
-    /// </summary>
-    [Fact]
-    public void UtilitiesSubsystem_DirectoryCreationWorkflow_ValidPaths_CreatesDirectories()
-    {
-        // Arrange: setup temp directory and unique root directories for cleanup tracking
-        var tempDir = Path.GetTempPath();
-        var rootDir1 = PathHelpers.SafePathCombine(tempDir, $"test_{Guid.NewGuid()}");
-        var rootDir2 = PathHelpers.SafePathCombine(tempDir, $"nested_{Guid.NewGuid()}");
-        var testDirs = new[]
-        {
-            rootDir1,
-            PathHelpers.SafePathCombine(rootDir2, "subdirectory")
-        };
-
-        try
-        {
-            // Act & Assert: create directories and verify they exist
-            foreach (var testDir in testDirs)
-            {
-                Directory.CreateDirectory(testDir);
-
-                Assert.True(Directory.Exists(testDir),
-                    $"Directory should be created successfully: {testDir}");
-            }
-        }
-        finally
-        {
-            // Cleanup: delete only the root directories created by this test
-            foreach (var rootDir in new[] { rootDir1, rootDir2 })
-            {
-                if (Directory.Exists(rootDir))
-                {
-                    Directory.Delete(rootDir, true);
-                }
-            }
-        }
-    }
-
-    /// <summary>
     ///     Test that utilities subsystem prepares an output file path in a folder that does not exist yet.
     /// </summary>
     [Fact]
     public void UtilitiesSubsystem_OutputFileWorkflow_MissingFolder_CreatesFolderForFile()
     {
-        // Arrange: a safe output path below a folder that does not exist
-        var rootDir = PathHelpers.SafePathCombine(Path.GetTempPath(), $"output_{Guid.NewGuid()}");
-        var outputFile = PathHelpers.SafePathCombine(rootDir, "reports/result.txt");
+        // Arrange: an output path below a folder that does not exist
+        var rootDir = Path.Join(Path.GetTempPath(), $"output_{Guid.NewGuid()}");
+        var outputFile = Path.Join(rootDir, "reports/result.txt");
         try
         {
             // Act: create the folder of the output file, then write the file
@@ -221,7 +64,7 @@ public class UtilitiesSubsystemTests
         // Arrange: a file that stands where the folder of the output file must be
         using var folder = new TestFolder();
         var blockingFile = folder.Write("blocker.txt", "not a folder");
-        var outputFile = PathHelpers.SafePathCombine(blockingFile, "reports/result.txt");
+        var outputFile = Path.Join(blockingFile, "reports/result.txt");
 
         // Act & Assert: the folder cannot be created, so the caller receives an IOException, and the file is intact
         Assert.ThrowsAny<IOException>(() => PathHelpers.CreateParentDirectory(outputFile));
@@ -244,4 +87,3 @@ public class UtilitiesSubsystemTests
         Assert.ThrowsAny<ArgumentException>(() => PathHelpers.CreateParentDirectory(malformedPath));
     }
 }
-

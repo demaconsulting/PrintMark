@@ -5,7 +5,8 @@ This document describes the unit-level verification strategy for the `Context` u
 #### Verification Approach
 
 `Context` is verified with unit tests defined in `ContextTests.cs`. `Context` depends on .NET BCL types (`Console`,
-`StreamWriter`) and on `PathHelpers` for creating the log folder; these are used as they are, so no mocking or test
+`StreamWriter`), on `FileIdentity` for deciding whether the log file is an input or the output, and on `PathHelpers`
+for creating the log folder; these are used as they are, so no mocking or test
 doubles are required. Tests call `Context.Create` with controlled argument arrays, inspect the resulting properties and
 exit codes, and verify output written to captured streams.
 
@@ -25,6 +26,8 @@ N/A - standard test environment.
   its message has no parameter-name suffix; `ArgumentNullException` is thrown for a null argument array.
 - `ExitCode` is 1 after `WriteError` is called and 0 otherwise; `WriteWarning` never changes it.
 - Silent mode suppresses console output but does not affect the log file.
+- A log file that is the same file as an input file or as the output file is refused with an `InvalidOperationException`
+  before it is opened, so the file keeps its content; any other log file is opened as before.
 - `Dispose` never throws and may be repeated.
 
 #### Test Scenarios
@@ -229,3 +232,24 @@ scenario is tested by `Context_Create_LogFlag_MissingFolder_CreatesLogFile`.
 `--log` path whose folder name is taken by an existing file; an `InvalidOperationException` whose message starts with
 `Failed to open log file` is thrown. This scenario is tested by
 `Context_Create_LogFlag_FolderCannotBeCreated_ThrowsInvalidOperationException`.
+
+**Context_Create_LogFlag_IsInputFile_ThrowsAndKeepsInput**: `Context.Create` is called with a Markdown file as the input
+and the same path as the `--log` file; an `InvalidOperationException` whose message starts with
+`Failed to open log file` and contains `is also an input file` is thrown, and the input file still holds its content,
+confirming that the log file is refused before it is opened (an open for writing truncates the file). This scenario is
+tested by `Context_Create_LogFlag_IsInputFile_ThrowsAndKeepsInput`.
+
+**Context_Create_LogFlag_IsOutputFile_ThrowsAndKeepsOutput**: `Context.Create` is called with an input file, an existing
+output file, and the output file as the `--log` file; an `InvalidOperationException` whose message contains
+`is also the output file` is thrown, and the output file still holds its content. This scenario is tested by
+`Context_Create_LogFlag_IsOutputFile_ThrowsAndKeepsOutput`.
+
+**Context_Create_LogFlag_IsInputFileThroughLinkedFolder_ThrowsAndKeepsInput**: The `--log` path names an input file
+through a symbolic link to its folder; an `InvalidOperationException` is thrown and the input is unchanged. Skipped,
+with a stated reason, where symbolic links are not allowed; supplementary evidence, not linked to a requirement. This
+scenario is tested by `Context_Create_LogFlag_IsInputFileThroughLinkedFolder_ThrowsAndKeepsInput`.
+
+**Context_Create_LogFlag_OtherFileThanInputAndOutput_OpensLogFile**: `Context.Create` is called with an input file, an
+output name, and a different `--log` file; the log file is opened, `WriteLine` reaches it, and the input file is
+unchanged, confirming that the check refuses only the files it names. This scenario is tested by
+`Context_Create_LogFlag_OtherFileThanInputAndOutput_OpensLogFile`.

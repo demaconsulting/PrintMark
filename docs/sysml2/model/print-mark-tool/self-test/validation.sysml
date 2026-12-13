@@ -13,7 +13,7 @@ package PrintMarkTool_Validation {
         }
 
         // The checks run the version and help paths of the program and the compile command in a context of their own,
-        // and the results file is created with the safe path helpers
+        // and the results file is created with the path helpers
         dependency Validation to PrintMarkTool_Context::Context;
         dependency Validation to PrintMarkTool_Program::Program;
         dependency Validation to PrintMarkTool_CompileCommand::CompileCommand;

@@ -225,7 +225,9 @@ stamp, and test results. Each test has a stable name:
 ## Silent Mode and Logging
 
 `--silent` suppresses console output. `--log <file>` writes the output to a log file, creating its folder when needed.
-They combine: `printmark guide.md -o guide.pdf --silent --log artifacts/logs/printmark.log`.
+The log file must not be one of the input files or the output file: the tool then reports an error and exits with code 1
+before it opens the log file, so no file is truncated. They combine:
+`printmark guide.md -o guide.pdf --silent --log artifacts/logs/printmark.log`.
 
 ## Use in a CI Pipeline
 

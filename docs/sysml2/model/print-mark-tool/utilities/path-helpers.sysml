@@ -2,7 +2,7 @@ package PrintMarkTool_PathHelpers {
     private import SoftwareItemMetadata::*;
 
     part def PathHelpers {
-        doc /* Safe path-combination utility guarding against path traversal, and creation of the parent directory of an output file. */
+        doc /* Creation of the parent directory of an output file. */
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.PrintMark.Tool/Utilities/PathHelpers.cs");

@@ -13,12 +13,13 @@ three subsystems (`Cli`, `SelfTest`, and `Utilities`):
 | Item | Kind | Responsibility |
 | --- | --- | --- |
 | `Program` | unit | Entry point: answers the `help` command, creates the `Context`, dispatches, returns the exit code |
-| `Cli` | subsystem | The command-line interface: `Context`, `HelpCommand`, and `CompileCommand` |
+| `Cli` | subsystem | The command-line interface: `Context`, `HelpCommand`, `CompileCommand`, and `FileIdentity` |
 | `Context` | unit of `Cli` | Parses the arguments, owns the output channels and the exit code |
 | `HelpCommand` | unit of `Cli` | Answers `printmark help` from the help cards embedded in the tool assembly |
 | `CompileCommand` | unit of `Cli` | Compiles the input files with the PrintMark library and writes the PDF file |
+| `FileIdentity` | unit of `Cli` | Decides whether two file names reach one file, so no output replaces an input |
 | `SelfTest` | subsystem | The self-validation that `--validate` runs: `Validation` |
-| `Utilities` | subsystem | Shared helpers: `PathHelpers` |
+| `Utilities` | subsystem | Shared helpers: `PathHelpers` (the folder of an output file) |
 
 `Program` is the entry point. It first offers the arguments to `HelpCommand`, which answers the `help` command from the
 built-in help cards. Otherwise it creates a `Context` from the `Cli` subsystem, dispatches to one action (version,
@@ -26,7 +27,8 @@ help, self-validation, or compilation), and returns the exit code from `Context`
 `CompileCommand` reads the input files, calls the public API of PrintMarkLibrary, reports the diagnostics through the
 `Context`, and writes the PDF file. `Validation` calls `Program.Run` and `CompileCommand.Run` to exercise the tool
 during self-testing, and uses `PathHelpers` to create the folder of an output file; `Context` and `CompileCommand` use
-`PathHelpers` for the same purpose.
+`PathHelpers` for the same purpose. `CompileCommand` and `Context` use `FileIdentity` to refuse an output file or a log
+file that is an input.
 
 The tool contains no PDF, Markdown, or layout code of its own. Everything that the document looks like is decided by
 PrintMarkLibrary; the tool only turns command-line arguments into library options and library diagnostics into
@@ -48,11 +50,12 @@ messages.
   that fails); this is the one statement of the rule, which every other document refers to. The one exception is an
   unexpected defect, which is re-thrown and ends the process with the crash code of the runtime.
 - *Constraints*: Unknown arguments cause exit code 1 and an error message on stderr. A run without input files, or
-  without an output file, is an error. *Error reporting and `--silent`/`--log`*: argument errors, and a log file that
-  cannot be opened, are found while the `Context` is being created, before `--silent` and `--log` take effect, so they
-  are always printed to stderr and never logged. Every error found after that is reported through
-  `Context.WriteError`: `--silent` hides it from the console, `--log` records it, and the exit code is 1 either way.
-  An exception that escapes to `Program.Main` is printed to stderr like an argument error.
+  without an output file, is an error, and so is a `--log` file that is an input file or the output file (it is checked
+  when the log file is opened, so nothing is truncated). *Error reporting and `--silent`/`--log`*: argument errors, and
+  a log file that cannot be opened, are found while the `Context` is being created, before `--silent` and `--log` take
+  effect, so they are always printed to stderr and never logged. Every error found after that is reported through
+  `Context.WriteError`: `--silent` hides it from the console, `--log` records it, and the exit code is 1 either way. An
+  exception that escapes to `Program.Main` is printed to stderr like an argument error.
 
 **Markdown Files** (inbound): the input files named on the command line.
 
@@ -60,9 +63,11 @@ messages.
 - *Role*: Consumer.
 - *Contract*: UTF-8 Markdown text, joined in the order of the command line into one document.
 - *Constraints*: Every file must exist; a file listed twice, or equal to the output file, is an error. Two names are
-  the same file when their full paths are equal, when a link leads from one to the other, or when they differ only in
+  the same file when their canonical paths are equal (every link on the path, in the file name and in every folder, is
+  resolved), or when they differ only in
   letter case on a file system that ignores case (Windows and the default macOS volumes), which the tool asks the file
-  system instead of assuming from the platform. Markdown has no syntax errors, so a file is never rejected for its
+  system instead of assuming from the platform. The log file must not be an input file either (opening it would
+  truncate the input). Markdown has no syntax errors, so a file is never rejected for its
   content: constructs that cannot be rendered are replaced by readable text and reported as warnings.
 
 **PDF File** (outbound): the output file named with `--output`.
@@ -205,10 +210,11 @@ an error, and produces the same bytes for the same inputs on the same runtime.
 - Immutability: `Context` properties are set once at construction via `init` accessors and are read-only thereafter;
   the lists of input files and keywords are copies of the parsed lists, exposed as read-only lists.
 - Resource lifecycle: `Context` implements `IDisposable`; callers must dispose it to close any open log file handle.
-- Path safety: fixed, known-relative path pieces are joined with `Path.Join` (never `Path.Combine`), and a
-  caller-supplied path component joined under a base directory is validated by `PathHelpers.SafePathCombine`. The
-  output file is compared with every input file by full path, following links, and ignoring letter case where the
-  file system does, so the tool never overwrites an input. The comparison is private to `CompileCommand`.
+- Path safety: fixed, known-relative path pieces are joined with `Path.Join` (never `Path.Combine`). The tool never
+  overwrites or truncates an input: the output file is compared with every input file, and the log file with every
+  input file and with the output file, by canonical path (every link on the path is resolved, in the file name and in
+  every folder) and ignoring letter case where the file system does. The comparison is the `FileIdentity` unit of `Cli`,
+  shared by `CompileCommand` and `Context`.
 - Output folders: every output file path is passed to `PathHelpers.CreateParentDirectory` before the file is written,
   so a missing folder is created the same way for every output. Each caller reports the failures of that call and of
   the write (`IOException`, `UnauthorizedAccessException`, `NotSupportedException`, and `ArgumentException` for a

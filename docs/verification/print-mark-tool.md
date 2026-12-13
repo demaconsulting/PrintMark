@@ -57,7 +57,8 @@ byte-for-byte comparisons, which are made within one runtime.
   that the arguments call for; `--justify` and `--number-headings` each act on their own; and the file is written only
   when the compilation has no error.
 - A failed run leaves an output file that already exists unchanged and leaves no temporary file; the output is never
-  written over an input file.
+  written over an input file, and a `--log` file that is an input file or the output file is refused before it is
+  opened, so neither is truncated.
 - Compiling the same inputs twice on one runtime gives identical files, with and without `SOURCE_DATE_EPOCH`, and
   `SOURCE_DATE_EPOCH` sets the creation date of the file.
 - Results files are created at the specified paths when `--results` is used with `--validate`.
@@ -129,9 +130,18 @@ by `PrintMarkTool_OutputCannotBeReplaced_Failure_ReportsErrorAndLeavesNoTemporar
 
 **PrintMarkTool_OutputIsInput_Provided_ReportsErrorAndKeepsInput**: The output path is the input file; the tool exits
 with code 1 with the error that the output file is also an input file, and the input still holds its Markdown. Names
-that differ only in letter case, and links, are verified by the `CompileCommand` unit tests, because whether they are
-the same file depends on the volume. This scenario is tested by
+that differ only in letter case, and links, are verified by the `FileIdentity` and `CompileCommand` unit tests, because
+whether they are the same file depends on the volume. This scenario is tested by
 `PrintMarkTool_OutputIsInput_Provided_ReportsErrorAndKeepsInput`.
+
+**PrintMarkTool_LogIsInput_Provided_ReportsErrorAndKeepsInput**: The `--log` path is the input file; the tool exits
+with code 1 with an `Error: Failed to open log file` line that says the file is also an input file, no PDF file is
+written, and the input still holds its Markdown, confirming that the log file is refused before it is opened (opening
+truncates it). This scenario is tested by `PrintMarkTool_LogIsInput_Provided_ReportsErrorAndKeepsInput`.
+
+**PrintMarkTool_LogIsOutput_Provided_ReportsErrorAndKeepsOutput**: The `--log` path is the output file, which already
+exists; the tool exits with code 1 with the error that the log file is also the output file, and the output file still
+holds its content. This scenario is tested by `PrintMarkTool_LogIsOutput_Provided_ReportsErrorAndKeepsOutput`.
 
 **PrintMarkTool_ErrorDiagnostics_Silent_StillReturnsOne**: A missing input file is passed together with `--silent`; the
 combined output is empty, yet the tool exits with code 1, confirming that `--silent` hides the console output but not

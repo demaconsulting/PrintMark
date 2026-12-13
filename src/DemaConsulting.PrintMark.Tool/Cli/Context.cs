@@ -182,15 +182,30 @@ internal sealed class Context : IDisposable
     /// </summary>
     /// <param name="logFile">Log file path</param>
     /// <remarks>
-    ///     The folder of the log file is created when it does not exist.
+    ///     The folder of the log file is created when it does not exist. Opening a file for writing truncates it, so
+    ///     a log file that is the same file as an input file or as the output file is refused before anything is
+    ///     opened or created. The check needs only the parsed arguments, so it is made here, before the open, and the
+    ///     open is not deferred until the inputs and the output are validated.
     /// </remarks>
     /// <exception cref="InvalidOperationException">
-    ///     Thrown when the folder cannot be created or the file cannot be opened.
+    ///     Thrown when the log file is an input file or the output file, when the folder cannot be created, or when
+    ///     the file cannot be opened.
     /// </exception>
     private void OpenLogFile(string logFile)
     {
         try
         {
+            // Refuse a log file that would truncate an input file or collide with the output file
+            if (InputFiles.Any(input => FileIdentity.IsSameFile(logFile, input)))
+            {
+                throw new InvalidOperationException("the file is also an input file");
+            }
+
+            if (OutputFile is not null && FileIdentity.IsSameFile(logFile, OutputFile))
+            {
+                throw new InvalidOperationException("the file is also the output file");
+            }
+
             // Create the folder of the log file when it does not exist
             PathHelpers.CreateParentDirectory(logFile);
 
@@ -200,8 +215,9 @@ internal sealed class Context : IDisposable
         }
         // Generic catch is justified here to wrap any file system exception with context, which Main
         // then reports as an expected 'Error:' line with exit code 1. Expected exceptions from
-        // PathHelpers.CreateParentDirectory and the open are IOException, UnauthorizedAccessException,
-        // NotSupportedException, and ArgumentException (a malformed path, such as one with a NUL character).
+        // FileIdentity.IsSameFile, PathHelpers.CreateParentDirectory and the open are IOException,
+        // UnauthorizedAccessException, NotSupportedException, and ArgumentException (a malformed path, such as one
+        // with a NUL character).
         catch (Exception ex)
         {
             throw new InvalidOperationException($"Failed to open log file '{logFile}': {ex.Message}", ex);

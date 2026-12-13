@@ -1,9 +1,7 @@
 ---
 # Software Unit Requirements for the PathHelpers Class
 #
-# The PathHelpers class provides safe path-combination utilities that protect
-# against path-traversal attacks by rejecting relative paths that resolve outside
-# the base directory, and rooted paths when a relative path is expected.
+# The PathHelpers class creates the missing folder of an output file before the file is written.
 
 sections:
   - title: PrintMarkTool Requirements
@@ -12,48 +10,6 @@ sections:
         sections:
           - title: PathHelpers Unit Requirements
             requirements:
-              - id: PrintMark-PathHelpers-SafeCombine
-                title: >-
-                  The PathHelpers class shall combine a base path and a relative path with `Path.Join` semantics,
-                  and reject a relative path whose resolved location lies outside the base directory.
-                justification: |
-                  Prevents path-traversal vulnerabilities when constructing file paths from
-                  user-supplied or external inputs. The rule is about where the combined path resolves, not
-                  about the text of the relative path: a relative path that resolves outside the base
-                  directory (for example "../x", "a/../../x", or a sibling such as "../project2/x" next to
-                  "project") is rejected with an ArgumentException. A ".." segment that resolves back inside
-                  the base directory (for example "sub/../file") is accepted and returned as supplied, without
-                  normalization, and a name that merely begins with dots (such as "..data") is an ordinary
-                  name. Containment is compared with an ordinal comparison, because case sensitivity depends
-                  on the volume, so a case variant of the base folder name is rejected rather than
-                  assumed to be the base. A null base path or relative path is rejected with an
-                  ArgumentNullException.
-                tests:
-                  - PathHelpers_SafePathCombine_ValidPaths_CombinesCorrectly
-                  - PathHelpers_SafePathCombine_PathTraversalWithDoubleDots_ThrowsArgumentException
-                  - PathHelpers_SafePathCombine_DoubleDotsInMiddle_ThrowsArgumentException
-                  - PathHelpers_SafePathCombine_DoubleDotsStayingInBase_ReturnsJoinedPathUnnormalized
-                  - PathHelpers_SafePathCombine_SiblingWithSharedPrefix_ThrowsArgumentException
-                  - PathHelpers_SafePathCombine_BaseNameInOtherCase_ThrowsArgumentException
-                  - PathHelpers_SafePathCombine_NestedPaths_CombinesCorrectly
-                  - PathHelpers_SafePathCombine_CurrentDirectoryReference_CombinesCorrectly
-                  - PathHelpers_SafePathCombine_EmptyRelativePath_ReturnsBasePath
-                  - PathHelpers_SafePathCombine_DotDotPrefixedName_CombinesCorrectly
-                  - PathHelpers_SafePathCombine_NullBasePath_ThrowsArgumentNullException
-                  - PathHelpers_SafePathCombine_NullRelativePath_ThrowsArgumentNullException
-
-              - id: PrintMark-PathHelpers-RootedPathRejection
-                title: >-
-                  The PathHelpers class shall reject a rooted (absolute, drive-relative, or root-relative)
-                  relative path argument with an ArgumentException.
-                justification: |
-                  A rooted path names a location of its own, and a combine that accepted it would either
-                  discard the base path or place the result outside it. The rejection is by the rooted shape
-                  of the argument, so it does not depend on where the path happens to resolve.
-                tests:
-                  - PathHelpers_SafePathCombine_AbsolutePath_ThrowsArgumentException
-                  - PathHelpers_SafePathCombine_RootRelativePath_ThrowsArgumentException
-
               - id: PrintMark-PathHelpers-OutputFolder
                 title: >-
                   The PathHelpers class shall create the missing folders of an output file path, and

@@ -7,7 +7,8 @@
 The `Cli` subsystem is the boundary between the host environment's command-line invocation and the tool's internal
 logic. It owns argument parsing, output channel management, exit-code tracking, the built-in `help` command, and the
 compilation of the Markdown files. All other subsystems receive a `Context` object from this subsystem to read parsed
-flags and write output. The `Cli` subsystem contains three units: `Context`, `HelpCommand`, and `CompileCommand`.
+flags and write output. The `Cli` subsystem contains four units: `Context`, `HelpCommand`, `CompileCommand`, and
+`FileIdentity`.
 
 ### Interfaces
 
@@ -17,12 +18,13 @@ flags and write output. The `Cli` subsystem contains three units: `Context`, `He
 - *Role*: Provider.
 - *Contract*: Parses `string[] args` into properties (the input files in order, the output file, the document
   options, the page size, the layout flags, and the general flags) and opens the log file if `--log` is present,
-  creating the folder of the log file when it does not exist. Returns a fully initialized `Context`. Accepts
+  creating the folder of the log file when it does not exist; a log file that is the same file as an input file or as
+  the output file is refused before it is opened. Returns a fully initialized `Context`. Accepts
   `--result` as a legacy alias for `--results`.
 - *Constraints*: Throws `ArgumentNullException` when `args` is null; throws `ArgumentException` for unknown or
   malformed arguments (an option without its value, a `--depth` outside 1 to 6, a page size other than `letter` and
-  `a4`); throws `InvalidOperationException` when the folder of the log file cannot be created or the log file cannot
-  be opened.
+  `a4`); throws `InvalidOperationException` when the log file is an input file or the output file, when the folder of
+  the log file cannot be created, or when the log file cannot be opened.
 
 **Context.WriteLine**: Writes a message to stdout and to the log file.
 
@@ -93,12 +95,17 @@ flags and write output. The `Cli` subsystem contains three units: `Context`, `He
 
 ### Design
 
-The `Cli` subsystem has no subsystem-level code of its own; its behavior is provided by its three units.
+The `Cli` subsystem has no subsystem-level code of its own; its behavior is provided by its four units.
 `Program.Main` offers the arguments to `HelpCommand.TryRun` first. When the help command answers, the invocation ends
 with its exit code and no `Context` is created. Otherwise `Program` creates a `Context` and passes it to the units
 that produce output. `Context` and `HelpCommand` do not call each other. `CompileCommand` reads its inputs from a
 `Context`, writes all its output through that `Context`, and reads the tool name for its usage message from
-`HelpCommand`.
+`HelpCommand`. `FileIdentity` is the one place that decides whether two file names reach the same file (following
+links on every folder of the path, and letter case where the volume ignores it): `CompileCommand` asks it whether an
+output is an input and whether an input is listed twice, and `Context` asks it whether the log file is an input or the
+output. The log file is checked when it is opened in `Context.Create` (the check needs only the parsed arguments),
+because opening it truncates it and `Context.Create` runs before `CompileCommand` validates anything; the open is
+therefore not deferred.
 
 `HelpCommand` writes its answers to the console itself. It is the one exception to `Context` owning all output,
 because the `help` command is answered before a `Context` exists.
@@ -107,10 +114,11 @@ The subsystem depends on one other tool subsystem and on the library: `Context` 
 `PathHelpers.CreateParentDirectory` (see *Utilities*) to create the folder of an output file, and `CompileCommand`
 calls the public API of PrintMarkLibrary to do the compilation. Otherwise `Context` uses only .NET BCL types
 (`Console`, `StreamWriter`); `HelpCommand` uses the HelpCards OTS library and reads the tool version from
-`Program.Version`.
+`Program.Version`; `FileIdentity` uses only .NET BCL file-system types.
 
 Error handling flows in two ways. Errors found while parsing the command line propagate from `Context.Create` to
-`Program.Main` as `ArgumentException` (arguments) or `InvalidOperationException` (log file), where they are written to
+`Program.Main` as `ArgumentException` (arguments) or `InvalidOperationException` (log file, including a log file that
+is an input or the output), where they are written to
 stderr with exit code 1. Errors found while compiling are written by `CompileCommand` with `Context.WriteError`, so
 that `--silent` and `--log` apply to them. Warnings are written with `Context.WriteWarning` and never change the exit
 code.

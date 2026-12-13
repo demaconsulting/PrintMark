@@ -6,7 +6,8 @@ This document describes the unit-level verification strategy for the `CompileCom
 
 `CompileCommand` is verified with unit tests defined in `CompileCommandTests.cs`. Each test creates a real `Context`
 from a controlled argument array and calls `CompileCommand.Run` in-process, with standard output and standard error
-captured in memory. The PrintMark library (`PrintMarkCompiler`, `CompileOptions`, `MarkdownSource`) and `PathHelpers`
+captured in memory. The PrintMark library (`PrintMarkCompiler`, `CompileOptions`, `MarkdownSource`), `FileIdentity`, and
+`PathHelpers`
 are documented dependencies and are used for real; the one exception is the pair of error-diagnostic scenarios, which
 replace the compile function of the unit through its `CompileFunction` seam, because the library reports no error
 diagnostic for any Markdown today. Each test writes Markdown input files into a scratch folder and checks the result in
@@ -32,9 +33,10 @@ operating system and delete it afterwards; they need no network and no installed
 - A missing, repeated, or output-equal input file, a missing output file, no input file, an option value that the
   library rejects, and a bad `SOURCE_DATE_EPOCH` are reported as `Error:` lines on the context, so the exit code is 1,
   and no PDF file is written; the error for a rejected option value has no parameter-name suffix.
-- Two names are the same file when their full paths are equal, when a link leads from one to the other, and when they
-  differ only in letter case on a volume that ignores case; the output is never written over an input, whatever name
-  it is given. On a case-sensitive volume a case-variant name is another file and is accepted.
+- Two names are the same file when their canonical paths are equal (every link, in the file name and in every folder
+  of the path, is resolved by `FileIdentity`), and when they differ only in letter case on a volume that ignores case;
+  the output is never written over an input, whatever name it is given. On a case-sensitive volume a case-variant name
+  is another file and is accepted.
 - The output file is replaced only after the whole PDF file was written: a failure of the compilation (an option the
   library rejects, an error diagnostic) or of the write (an output path that is an existing folder) leaves an
   existing output file untouched and no temporary file behind.
@@ -100,6 +102,22 @@ is refused with the error that the output file is also an input file and the inp
 skipped, with a stated reason, when the file system or the user does not allow symbolic links; it is supplementary
 evidence and is not linked to a requirement. This scenario is tested by
 `CompileCommand_Run_OutputIsLinkToInput_ReportsError`.
+
+**CompileCommand_Run_OutputInLinkedFolderOfInput_ReportsError**: The input file lies in a real folder, and the output
+path names the same file through a symbolic link to that folder; the run is refused with the error that the output file
+is also an input file and the input is unchanged, confirming that a link on a folder of the path is resolved. Skipped,
+with a stated reason, where symbolic links are not allowed; supplementary evidence, not linked to a requirement. This
+scenario is tested by `CompileCommand_Run_OutputInLinkedFolderOfInput_ReportsError`.
+
+**CompileCommand_Run_InputIsLinkToOutput_ReportsError**: An input is a symbolic link to the file that is named as the
+output; the run is refused with the error that the output file is also an input file and the file is unchanged. Skipped,
+with a stated reason, where symbolic links are not allowed; supplementary evidence, not linked to a requirement. This
+scenario is tested by `CompileCommand_Run_InputIsLinkToOutput_ReportsError`.
+
+**CompileCommand_Run_InputsThroughLinkedFolder_ReportsError**: An input file is named once directly and once through a
+symbolic link to its folder; the error that the file is listed more than once is reported, the exit code is 1, and no
+PDF file is written. Skipped, with a stated reason, where symbolic links are not allowed; supplementary evidence, not
+linked to a requirement. This scenario is tested by `CompileCommand_Run_InputsThroughLinkedFolder_ReportsError`.
 
 **CompileCommand_Run_InputListedTwice_ReportsError**: The same input file is given twice; the error that the file is
 listed more than once is reported, the exit code is 1, and no PDF file is written. This scenario is tested by

@@ -21,73 +21,10 @@
 namespace DemaConsulting.PrintMark.Tool.Utilities;
 
 /// <summary>
-///     Helper utilities for safe path operations.
+///     Helper utilities for path operations.
 /// </summary>
 internal static class PathHelpers
 {
-    /// <summary>
-    ///     Safely combines two paths, ensuring the resolved combined path stays within the base directory.
-    /// </summary>
-    /// <param name="basePath">The base path.</param>
-    /// <param name="relativePath">The relative path to combine.</param>
-    /// <returns>The combined path.</returns>
-    /// <remarks>
-    ///     Provides a security boundary for caller-supplied path components. Stateless and thread-safe.
-    ///     A <c>..</c> segment is rejected only when the resolved combined path lies outside the base directory;
-    ///     one that resolves back inside the base is accepted, and the returned path is not normalized.
-    ///     Performs no file-system I/O; only string-level path normalization is applied. The paths are
-    ///     joined with <see cref="Path.Join(string, string)"/> rather than <c>Path.Combine</c>, because
-    ///     <c>Path.Combine</c> silently discards the base when the second path is rooted; rooted
-    ///     components are instead rejected explicitly.
-    /// </remarks>
-    /// <exception cref="ArgumentNullException">Thrown when <paramref name="basePath"/> or <paramref name="relativePath"/> is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentException">
-    ///     Thrown when <paramref name="relativePath"/> is rooted, when the resolved combined path escapes the
-    ///     base directory, or when a supplied path is invalid.
-    /// </exception>
-    /// <exception cref="NotSupportedException">Thrown when a supplied path contains an unsupported format.</exception>
-    /// <exception cref="PathTooLongException">Thrown when the combined or resolved path exceeds the system-defined maximum length.</exception>
-    internal static string SafePathCombine(string basePath, string relativePath)
-    {
-        // Validate inputs
-        ArgumentNullException.ThrowIfNull(basePath);
-        ArgumentNullException.ThrowIfNull(relativePath);
-
-        // Reject rooted components (absolute, drive-relative, or root-relative): a rooted path
-        // names a location of its own rather than one under the base directory
-        if (Path.IsPathRooted(relativePath))
-        {
-            throw new ArgumentException($"Invalid path component: {relativePath}", nameof(relativePath));
-        }
-
-        // Join the paths (preserves the caller's relative/absolute style of the base path)
-        var combinedPath = Path.Join(basePath, relativePath);
-
-        // Security check: resolve both paths to absolute form and verify the combined path is
-        // the base directory itself or lies below it. The prefix ends in a directory separator
-        // so a sibling that merely shares the name prefix (for example "project2" next to
-        // "project") is not mistaken for a child. The comparison is ordinal on every platform:
-        // whether a volume is case-sensitive cannot be told from the operating system, and both
-        // sides come from the same base, so only a caller-supplied case variant of a base folder
-        // name is affected; refusing it is the safe outcome.
-        var absoluteBase = Path.GetFullPath(basePath);
-        var absoluteCombined = Path.GetFullPath(combinedPath);
-        var basePrefix = Path.EndsInDirectorySeparator(absoluteBase)
-            ? absoluteBase
-            : absoluteBase + Path.DirectorySeparatorChar;
-
-        if (!string.Equals(
-                Path.TrimEndingDirectorySeparator(absoluteCombined),
-                Path.TrimEndingDirectorySeparator(absoluteBase),
-                StringComparison.Ordinal)
-            && !absoluteCombined.StartsWith(basePrefix, StringComparison.Ordinal))
-        {
-            throw new ArgumentException($"Invalid path component: {relativePath}", nameof(relativePath));
-        }
-
-        return combinedPath;
-    }
-
     /// <summary>
     ///     Creates the folder that will hold an output file, when that folder does not exist.
     /// </summary>

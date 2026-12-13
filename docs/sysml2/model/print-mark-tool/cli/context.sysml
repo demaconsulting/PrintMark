@@ -12,7 +12,9 @@ package PrintMarkTool_Context {
             requirementFiles = ("docs/reqstream/print-mark-tool/cli/context.yaml");
         }
 
-        // The log file is created under its parent directory with the safe path helpers
+        // The log file is created under its parent directory with the path helpers, and it is checked against the
+        // input files and the output file with the file identity unit before it is opened
         dependency Context to PrintMarkTool_PathHelpers::PathHelpers;
+        dependency Context to PrintMarkTool_FileIdentity::FileIdentity;
     }
 }

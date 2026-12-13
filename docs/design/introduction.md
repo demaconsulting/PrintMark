@@ -35,7 +35,8 @@ software items, specifically:
   **StructureTagger** units
 - **PrintMarkTool (System)** — The `printmark` command-line tool that compiles Markdown files into one PDF file
 - **Program (Unit)** — The entry point of the tool: help command, dispatch, and exit code
-- **Cli (Subsystem)** — The command-line interface, with the **Context**, **HelpCommand**, and **CompileCommand** units
+- **Cli (Subsystem)** — The command-line interface, with the **Context**, **HelpCommand**, **CompileCommand**, and
+  **FileIdentity** units
 - **SelfTest (Subsystem)** — The self-validation behind `--validate`, with the **Validation** unit
 - **Utilities (Subsystem)** — Shared helpers, with the **PathHelpers** unit
 
@@ -100,9 +101,9 @@ with its two units (`Theme` and `BuiltInTheme`), the `Layout` subsystem with its
 `LineBreaker`, `BlockLayouter`, `Paginator`, and `PageLayout`), and the `Rendering` subsystem with its two units
 (`PdfRenderer` and `StructureTagger`). Its runtime OTS items (Markdig and the Liberation Fonts) and its Shared Package
 (PdfKit) are parts of the system in the model. PrintMarkTool consists of one unit directly under it (`Program`), the
-`Cli` subsystem with its three units (`Context`, `HelpCommand`, and `CompileCommand`), the `SelfTest` subsystem with its
-unit `Validation`, and the `Utilities` subsystem with its unit `PathHelpers`; its runtime OTS items are HelpCards and
-TestResults. The tool uses the library only through the public API of the `Compiler` unit.
+`Cli` subsystem with its four units (`Context`, `HelpCommand`, `CompileCommand`, and `FileIdentity`), the `SelfTest`
+subsystem with its unit `Validation`, and the `Utilities` subsystem with its unit `PathHelpers`; its runtime OTS items
+are HelpCards and TestResults. The tool uses the library only through the public API of the `Compiler` unit.
 
 The diagram below complements the structure view by showing the library in its run-time context: the `printmark` tool
 or an application calls the public entry point of the library (`Compiler`), which runs the parser, the `Layout`
@@ -157,12 +158,13 @@ src/DemaConsulting.PrintMark.Tool/
 ├── Cli/
 │   ├── Context.cs              — Argument parsing, output channels, and exit code (Context unit)
 │   ├── HelpCommand.cs          — The built-in `help` command (HelpCommand unit)
-│   └── CompileCommand.cs       — Compiles the Markdown files into one PDF file (CompileCommand unit)
+│   ├── CompileCommand.cs       — Compiles the Markdown files into one PDF file (CompileCommand unit)
+│   └── FileIdentity.cs         — Decides whether two file names reach the same file (FileIdentity unit)
 ├── Help/                       — Help cards embedded in the assembly (data of the HelpCommand unit)
 ├── SelfTest/
 │   └── Validation.cs           — The self-validation suite behind `--validate` (Validation unit)
 └── Utilities/
-    └── PathHelpers.cs          — Safe path combination and output folder creation (PathHelpers unit)
+    └── PathHelpers.cs          — Output folder creation (PathHelpers unit)
 ```
 
 The tool follows the same rule: `Cli/`, `SelfTest/`, and `Utilities/` are subsystems, and `Program.cs` is the unit

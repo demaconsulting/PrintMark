@@ -47,6 +47,48 @@ internal sealed class TestFolder : IDisposable
     public string Combine(string name) => System.IO.Path.Join(Path, name);
 
     /// <summary>
+    ///     Creates a symbolic link to a file below the folder; the test is skipped where that is not allowed.
+    /// </summary>
+    /// <param name="name">The relative name of the link.</param>
+    /// <param name="target">The path that the link points to.</param>
+    /// <returns>The full path of the link.</returns>
+    public string CreateFileLink(string name, string target)
+    {
+        var link = Combine(name);
+        try
+        {
+            File.CreateSymbolicLink(link, target);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
+        {
+            Assert.Skip("The file system or the user does not allow symbolic links.");
+        }
+
+        return link;
+    }
+
+    /// <summary>
+    ///     Creates a symbolic link to a folder below the folder; the test is skipped where that is not allowed.
+    /// </summary>
+    /// <param name="name">The relative name of the link.</param>
+    /// <param name="target">The path of the folder that the link points to.</param>
+    /// <returns>The full path of the link.</returns>
+    public string CreateFolderLink(string name, string target)
+    {
+        var link = Combine(name);
+        try
+        {
+            Directory.CreateSymbolicLink(link, target);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
+        {
+            Assert.Skip("The file system or the user does not allow symbolic links.");
+        }
+
+        return link;
+    }
+
+    /// <summary>
     ///     Writes a UTF-8 text file below the folder.
     /// </summary>
     /// <param name="name">The relative name of the file.</param>

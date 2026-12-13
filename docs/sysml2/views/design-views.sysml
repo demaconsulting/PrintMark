@@ -72,6 +72,7 @@ package PrintMarkDesignViews {
         expose PrintMarkTool_Context::Context;
         expose PrintMarkTool_HelpCommand::HelpCommand;
         expose PrintMarkTool_CompileCommand::CompileCommand;
+        expose PrintMarkTool_FileIdentity::FileIdentity;
         expose PrintMarkTool_PathHelpers::PathHelpers;
         expose PrintMarkLibrary_Compiler::Compiler;
         expose OtsDependencies::HelpCards;

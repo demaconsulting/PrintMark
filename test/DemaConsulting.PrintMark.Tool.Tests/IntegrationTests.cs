@@ -1012,6 +1012,47 @@ public class IntegrationTests
     }
 
     /// <summary>
+    ///     Test that a log file that is an input file is refused and the input is kept.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_LogIsInput_Provided_ReportsErrorAndKeepsInput()
+    {
+        // Arrange: a Markdown file that is also named as the log file
+        using var folder = new TestFolder();
+        var input = folder.Write("guide.md", "Text.\n");
+
+        // Act: run the tool
+        var exitCode = Runner.Run(out var console, "dotnet", _dllPath, input, "-o", folder.Combine("out.pdf"), "--log", input);
+
+        // Assert: refused with exit code 1, no PDF file, and the input still holds its Markdown
+        Assert.Equal(1, exitCode);
+        Assert.Contains("Error: Failed to open log file", console);
+        Assert.Contains("is also an input file", console);
+        Assert.Equal("Text.\n", File.ReadAllText(input));
+        Assert.False(File.Exists(folder.Combine("out.pdf")));
+    }
+
+    /// <summary>
+    ///     Test that a log file that is the output file is refused and the output file is kept.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_LogIsOutput_Provided_ReportsErrorAndKeepsOutput()
+    {
+        // Arrange: an input file, and an existing output file that is also named as the log file
+        using var folder = new TestFolder();
+        var input = folder.Write("guide.md", "Text.\n");
+        var output = folder.Write("out.pdf", "previous result");
+
+        // Act: run the tool
+        var exitCode = Runner.Run(out var console, "dotnet", _dllPath, input, "-o", output, "--log", output);
+
+        // Assert: refused with exit code 1, and the output file is as it was
+        Assert.Equal(1, exitCode);
+        Assert.Contains("is also the output file", console);
+        Assert.Equal("previous result", File.ReadAllText(output));
+    }
+
+    /// <summary>
     ///     Test that --silent hides the error but the exit code is still 1.
     /// </summary>
     [Fact]

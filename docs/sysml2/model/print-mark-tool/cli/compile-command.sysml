@@ -13,10 +13,12 @@ package PrintMarkTool_CompileCommand {
         }
 
         // The compilation runs in the library, the options and the output channels come from the context, the output
-        // directory is created with the safe path helpers, and the usage message names the tool
+        // directory is created with the path helpers, whether two names reach the same file is decided by the file
+        // identity unit, and the usage message names the tool
         dependency CompileCommand to PrintMarkLibrary_Compiler::Compiler;
         dependency CompileCommand to PrintMarkTool_Context::Context;
         dependency CompileCommand to PrintMarkTool_PathHelpers::PathHelpers;
+        dependency CompileCommand to PrintMarkTool_FileIdentity::FileIdentity;
         dependency CompileCommand to PrintMarkTool_HelpCommand::HelpCommand;
     }
 }

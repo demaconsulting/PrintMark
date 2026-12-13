@@ -3,7 +3,7 @@
 #
 # PURPOSE:
 # - Define requirements for the PrintMarkTool Utilities subsystem
-# - The Utilities subsystem spans PathHelpers.cs (safe path-combination utilities)
+# - The Utilities subsystem spans PathHelpers.cs (creation of the folder of an output file)
 # - Subsystem requirements describe the shared utility behavior available to all other subsystems
 
 sections:
@@ -11,42 +11,6 @@ sections:
     sections:
       - title: Utilities Subsystem Requirements
         requirements:
-          - id: PrintMark-Utilities-SafePaths
-            title: >-
-              The Utilities subsystem shall provide safe file path manipulation that prevents path traversal:
-              combining a base path and a relative path shall fail when the combined path resolves outside the
-              base directory.
-            justification: |
-              The Utilities subsystem provides shared path utilities consumed by other subsystems.
-              When constructing file paths from caller-supplied inputs, the subsystem must reject
-              path traversal, meaning any relative path whose resolved location lies outside the base
-              directory (for example '../x', or 'a/../../x'), to prevent unintended file system access.
-              A '..' segment that resolves back inside the base directory is not traversal and a name that
-              only begins with dots (such as '..data') is an ordinary name. The returned path keeps the
-              relative components exactly as supplied. This requirement captures the subsystem-level safety
-              guarantee that all consumers of the Utilities subsystem can rely upon.
-            children:
-              - PrintMark-PathHelpers-SafeCombine
-            tests:
-              - UtilitiesSubsystem_PathResolutionWorkflow_ValidPaths_ResolvesCorrectly
-              - UtilitiesSubsystem_DirectoryCreationWorkflow_ValidPaths_CreatesDirectories
-              - UtilitiesSubsystem_PathTraversalValidation_DangerousPaths_ThrowsException
-              - UtilitiesSubsystem_PathResolutionWorkflow_DoubleDotsStayingInBase_KeepsComponents
-              - UtilitiesSubsystem_PathResolutionWorkflow_NullInputs_ThrowsArgumentNullException
-
-          - id: PrintMark-Utilities-RootedPathRejection
-            title: >-
-              The Utilities subsystem shall reject a rooted (absolute, drive-relative, or root-relative) path
-              where a relative path to combine with a base path is expected.
-            justification: |
-              A rooted path names a location of its own, so combining it with a base path would either escape
-              the base directory or silently discard the base. Rejecting it protects callers that build file
-              paths from caller-supplied components from absolute path injection.
-            children:
-              - PrintMark-PathHelpers-RootedPathRejection
-            tests:
-              - UtilitiesSubsystem_AbsolutePathRejection_ThrowsException
-
           - id: PrintMark-Utilities-OutputFolder
             title: The Utilities subsystem shall create the missing folders of an output file path.
             justification: |

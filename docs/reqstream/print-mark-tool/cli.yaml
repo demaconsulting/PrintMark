@@ -4,7 +4,8 @@
 # PURPOSE:
 # - Define requirements for the PrintMarkTool Cli subsystem
 # - The Cli subsystem spans Context.cs (command-line argument parsing and I/O), HelpCommand.cs (the built-in
-#   help command), and CompileCommand.cs (the compilation of the Markdown files)
+#   help command), CompileCommand.cs (the compilation of the Markdown files), and FileIdentity.cs (the decision
+#   whether two file names reach the same file)
 # - Subsystem requirements describe the externally visible command-line interface behavior
 
 sections:
@@ -112,6 +113,37 @@ sections:
             tests:
               - CliSubsystem_CompileDiagnostics_WarningsAndErrors_UseStderrAndExitCodes
               - CliSubsystem_CompileErrors_Main_ReportOnStderrExitOneAndWriteNoPdf
+
+          - id: PrintMark-Cli-InputProtected
+            title: >-
+              The Cli subsystem shall refuse an output file that is the same file as an input file, and shall leave
+              the input unchanged, deciding by the file system that two names reach one file (every link on the path
+              is followed, and letter case is ignored where the volume does).
+            justification: |
+              Writing the PDF file over a Markdown source would destroy the source of the document. Two names can
+              reach one file through a link on the file or on any folder of its path, or through a letter-case
+              variant, so one unit decides the question for the whole subsystem.
+            children:
+              - PrintMark-CompileCommand-OutputNotInput
+              - PrintMark-FileIdentity-CanonicalPath
+              - PrintMark-FileIdentity-SameFile
+            tests:
+              - CliSubsystem_FileProtection_Main_OutputOrLogIsInput_ReportsErrorAndKeepsFiles
+
+          - id: PrintMark-Cli-LogProtected
+            title: >-
+              The Cli subsystem shall refuse a log file that is the same file as an input file or as the output file,
+              with an error and exit code 1, before the log file is opened, and shall leave both files unchanged.
+            justification: |
+              Opening the log file for writing truncates it, and the log is opened while the command line is parsed,
+              before the inputs and the output are validated. Without the check, `--log input.md` erases the source
+              and `--log out.pdf` collides with the PDF file. The same file identity as for the output file is used.
+            children:
+              - PrintMark-Context-LogProtected
+              - PrintMark-FileIdentity-CanonicalPath
+              - PrintMark-FileIdentity-SameFile
+            tests:
+              - CliSubsystem_FileProtection_Main_OutputOrLogIsInput_ReportsErrorAndKeepsFiles
 
           - id: PrintMark-Cli-ArgumentParsing
             title: >-

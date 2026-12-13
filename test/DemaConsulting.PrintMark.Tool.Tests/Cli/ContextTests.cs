@@ -690,6 +690,84 @@ public class ContextTests
     }
 
     /// <summary>
+    ///     Test that --log reports an error and leaves the file alone when the log file is an input file.
+    /// </summary>
+    [Fact]
+    public void Context_Create_LogFlag_IsInputFile_ThrowsAndKeepsInput()
+    {
+        // Arrange: a Markdown file that is also named as the log file
+        using var folder = new TestFolder();
+        var input = folder.Write("guide.md", "# Guide\n");
+
+        // Act & Assert: the log file is refused, and opening it did not truncate the input
+        var exception = Assert.Throws<InvalidOperationException>(() => Context.Create([input, "--log", input]));
+        Assert.StartsWith("Failed to open log file", exception.Message);
+        Assert.Contains("is also an input file", exception.Message);
+        Assert.Equal("# Guide\n", File.ReadAllText(input));
+    }
+
+    /// <summary>
+    ///     Test that --log reports an error and leaves the file alone when the log file is the output file.
+    /// </summary>
+    [Fact]
+    public void Context_Create_LogFlag_IsOutputFile_ThrowsAndKeepsOutput()
+    {
+        // Arrange: an existing PDF file that is also named as the log file
+        using var folder = new TestFolder();
+        var input = folder.Write("guide.md", "# Guide\n");
+        var output = folder.Write("out.pdf", "previous result");
+
+        // Act & Assert: the log file is refused, and opening it did not truncate the output
+        var exception = Assert.Throws<InvalidOperationException>(() =>
+            Context.Create([input, "-o", output, "--log", output]));
+        Assert.StartsWith("Failed to open log file", exception.Message);
+        Assert.Contains("is also the output file", exception.Message);
+        Assert.Equal("previous result", File.ReadAllText(output));
+    }
+
+    /// <summary>
+    ///     Test that --log refuses a log file that is an input file reached through a link to its folder.
+    /// </summary>
+    [Fact]
+    public void Context_Create_LogFlag_IsInputFileThroughLinkedFolder_ThrowsAndKeepsInput()
+    {
+        // Arrange: a Markdown file in a real folder, and a symbolic link to the folder that names it as the log file
+        using var folder = new TestFolder();
+        var realFolder = folder.Combine("real");
+        Directory.CreateDirectory(realFolder);
+        var input = Path.Join(realFolder, "guide.md");
+        File.WriteAllText(input, "# Guide\n");
+        var linkFolder = folder.CreateFolderLink("link-to-real", realFolder);
+
+        // Act & Assert: the log file is refused, and the input is intact
+        Assert.Throws<InvalidOperationException>(() =>
+            Context.Create([input, "--log", Path.Join(linkFolder, "guide.md")]));
+        Assert.Equal("# Guide\n", File.ReadAllText(input));
+    }
+
+    /// <summary>
+    ///     Test that --log still opens a log file that is neither an input file nor the output file.
+    /// </summary>
+    [Fact]
+    public void Context_Create_LogFlag_OtherFileThanInputAndOutput_OpensLogFile()
+    {
+        // Arrange: an input file, an output name, and a different log file
+        using var folder = new TestFolder();
+        var input = folder.Write("guide.md", "# Guide\n");
+        var log = folder.Combine("run.log");
+
+        // Act: open the log and write to it
+        using (var context = Context.Create([input, "-o", folder.Combine("out.pdf"), "--log", log]))
+        {
+            context.WriteLine("Test message");
+        }
+
+        // Assert: the log holds the message and the input is intact
+        Assert.Contains("Test message", File.ReadAllText(log));
+        Assert.Equal("# Guide\n", File.ReadAllText(input));
+    }
+
+    /// <summary>
     ///     Test that arguments that are not options are the input files, in command-line order.
     /// </summary>
     [Fact]

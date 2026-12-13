@@ -216,3 +216,21 @@ sections:
                 tests:
                   - Context_Create_LogFlag_InvalidPath_ThrowsInvalidOperationException
                   - Context_Create_LogFlag_FolderCannotBeCreated_ThrowsInvalidOperationException
+
+              - id: PrintMark-Context-LogProtected
+                title: >-
+                  The Context class shall report an error, with an `InvalidOperationException` that names the
+                  log file, and open and create nothing, when the log file is the same file as an input file or as
+                  the output file.
+                justification: |
+                  Opening a log file for writing truncates it, and the context opens the log before the command
+                  has validated anything, so `--log input.md` would erase the source of the document and
+                  `--log out.pdf` would collide with the PDF file. The check needs only the parsed arguments, so it is
+                  made when the log file is opened and the open is not deferred; it uses the same file identity
+                  (links on every folder of the path, letter case where the volume ignores it) as the check of the
+                  output file. The test of a log file reached through a link is skipped where symbolic links are
+                  not allowed, so it is supplementary evidence and is not linked here.
+                tests:
+                  - Context_Create_LogFlag_IsInputFile_ThrowsAndKeepsInput
+                  - Context_Create_LogFlag_IsOutputFile_ThrowsAndKeepsOutput
+                  - Context_Create_LogFlag_OtherFileThanInputAndOutput_OpensLogFile
