@@ -227,6 +227,7 @@ sections:
         children:
           - PrintMark-Theming-DefaultAppearance
           - PrintMark-Layout-BlockSpacing
+          - PrintMark-Theming-Variants
         tests:
           - PrintMarkLibrary_DefaultAppearance_NoConfiguration_ProducesStyledDocument
 

@@ -21,31 +21,47 @@ public class BuiltInThemeTests
         new[] { theme.Body.Text, theme.Code.Text, theme.Furniture.Text }.Concat(theme.Headings.Select(h => h.Text));
 
     /// <summary>
-    ///     Proves the Letter and A4 page dimensions and the one-inch margins.
+    ///     Proves the Letter and A4 page dimensions and the content area that the margins leave.
     /// </summary>
     [Fact]
-    public void BuiltInTheme_Create_PageSize_HasPaperDimensionsAndOneInchMargins()
+    public void BuiltInTheme_Create_PageSize_HasPaperDimensionsAndContentArea()
     {
-        // Act / Assert: Letter is 8.5 x 11 in and A4 is 210 x 297 mm in points, with 72-point margins on every side
+        // Act / Assert: Letter is 8.5 x 11 in and A4 is 210 x 297 mm in points; the content area is the page less 144
         foreach (var (size, width, height) in new[] { (PageSize.Letter, 612.0, 792.0), (PageSize.A4, 595.28, 841.89) })
         {
             var page = BuiltInTheme.Create(size).Page;
             Assert.Equal(width, page.Width, 2);
             Assert.Equal(height, page.Height, 2);
-            Assert.Equal(new Margins(72, 72, 72, 72), page.Margins);
             Assert.Equal(width - 144, page.ContentWidth, 2);
             Assert.Equal(height - 144, page.ContentHeight, 2);
         }
     }
 
     /// <summary>
-    ///     Proves that an undefined page size is rejected.
+    ///     Proves the one-inch margins on every side for both paper sizes.
+    /// </summary>
+    [Fact]
+    public void BuiltInTheme_Create_PageSize_HasOneInchMargins()
+    {
+        // Act / Assert: 72 points on the top, right, bottom, and left for each size
+        foreach (var size in new[] { PageSize.Letter, PageSize.A4 })
+        {
+            Assert.Equal(new Margins(72, 72, 72, 72), BuiltInTheme.Create(size).Page.Margins);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that a page size that is not Letter or A4 is rejected, at the boundaries of the enumeration and at
+    ///     the extremes of its integer range.
     /// </summary>
     [Fact]
     public void BuiltInTheme_Create_UndefinedPageSize_ThrowsArgumentOutOfRangeException()
     {
-        // Act / Assert: a value outside the enumeration has no theme
-        Assert.Throws<ArgumentOutOfRangeException>(() => BuiltInTheme.Create((PageSize)99));
+        // Act / Assert: values just outside the enumeration, and the extremes, have no theme
+        foreach (var value in new[] { int.MinValue, -1, 2, 99, int.MaxValue })
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => BuiltInTheme.Create((PageSize)value));
+        }
     }
 
     /// <summary>
@@ -63,6 +79,26 @@ public class BuiltInThemeTests
         Assert.Equal("Liberation Mono", theme.Code.Text.Family);
         Assert.Equal("Liberation Mono", theme.InlineCode.Family);
         Assert.Equal("Liberation Sans", theme.Body.Text.Family);
+    }
+
+    /// <summary>
+    ///     Proves that body text is in the sans-serif family and code in the fixed-pitch family, each with a positive
+    ///     size and a line height of more than one line.
+    /// </summary>
+    [Fact]
+    public void BuiltInTheme_Create_BodyAndCode_UseSansAndFixedPitchWithReadableSpacing()
+    {
+        // Arrange
+        var theme = BuiltInTheme.Create(PageSize.A4);
+
+        // Act / Assert
+        Assert.Equal(BuiltInTheme.SansFamily, theme.Body.Text.Family);
+        Assert.Equal(BuiltInTheme.MonoFamily, theme.Code.Text.Family);
+        Assert.All(new[] { theme.Body.Text, theme.Code.Text }, style =>
+        {
+            Assert.True(style.Size > 0);
+            Assert.True(style.LineHeight > 1.0);
+        });
     }
 
     /// <summary>
@@ -105,57 +141,115 @@ public class BuiltInThemeTests
     }
 
     /// <summary>
-    ///     Proves that the default furniture is the document title as header and "Page N of M" as footer, both inside
-    ///     the page margins.
+    ///     Proves that the default furniture is the document title as header and "Page N of M" as footer.
     /// </summary>
     [Fact]
-    public void BuiltInTheme_Create_Furniture_HasTitleHeaderAndPageFooterInsideMargins()
+    public void BuiltInTheme_Create_Furniture_HasTitleHeaderAndPageFooter()
     {
         // Arrange
         var theme = BuiltInTheme.Create(PageSize.Letter);
 
-        // Assert: the templates use the documented fields and sit within the margin area
+        // Assert: the templates use the documented fields
         Assert.Equal("{title}", theme.Furniture.Header?.Template);
         Assert.Equal("Page {page} of {pages}", theme.Furniture.Footer?.Template);
-        Assert.True(theme.Furniture.HeaderDistance < theme.Page.Margins.Top);
-        Assert.True(theme.Furniture.FooterDistance < theme.Page.Margins.Bottom);
     }
 
     /// <summary>
-    ///     Proves that list bullets are provided for nesting and that headings are not numbered by default.
+    ///     Proves that the header and footer sit inside the page margins for both paper sizes.
     /// </summary>
     [Fact]
-    public void BuiltInTheme_Create_Defaults_HaveBulletsAndUnnumberedHeadings()
+    public void BuiltInTheme_Create_Furniture_SitsInsideTheMargins()
+    {
+        // Act / Assert: the distances from the page edge are positive and smaller than the margins
+        foreach (var size in new[] { PageSize.Letter, PageSize.A4 })
+        {
+            var theme = BuiltInTheme.Create(size);
+            Assert.InRange(theme.Furniture.HeaderDistance, 0.001, theme.Page.Margins.Top - 0.001);
+            Assert.InRange(theme.Furniture.FooterDistance, 0.001, theme.Page.Margins.Bottom - 0.001);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that three nesting levels have a bullet each and that the bullets differ.
+    /// </summary>
+    [Fact]
+    public void BuiltInTheme_Create_ListBullets_AreDistinctForThreeLevels()
+    {
+        // Act
+        var bullets = BuiltInTheme.Create(PageSize.Letter).List.Bullets;
+
+        // Assert: at least three bullets, none empty, all different
+        Assert.True(bullets.Count >= 3);
+        Assert.All(bullets, bullet => Assert.NotEmpty(bullet));
+        Assert.Equal(bullets.Count, bullets.Distinct().Count());
+    }
+
+    /// <summary>
+    ///     Proves that headings are not numbered and body text is left aligned by default.
+    /// </summary>
+    [Fact]
+    public void BuiltInTheme_Create_Options_AreUnnumberedHeadingsAndLeftAlignedBody()
     {
         // Act
         var theme = BuiltInTheme.Create(PageSize.Letter);
 
-        // Assert: at least one bullet, none empty, headings unnumbered, body left aligned
-        Assert.NotEmpty(theme.List.Bullets);
-        Assert.All(theme.List.Bullets, bullet => Assert.NotEmpty(bullet));
+        // Assert
         Assert.False(theme.NumberHeadings);
         Assert.Equal(TextAlignment.Left, theme.Body.Alignment);
     }
 
     /// <summary>
-    ///     Proves that the theme is a pure function of the page size: two calls give equal values and the paper sizes
-    ///     differ only in the page.
+    ///     Proves that the theme is a pure function of the page size: two calls give equal values in every field.
     /// </summary>
     [Fact]
     public void BuiltInTheme_Create_SamePageSizeTwice_GivesEqualValues()
     {
-        // Act: create the same theme twice and the other paper size once
-        var first = BuiltInTheme.Create(PageSize.Letter);
-        var second = BuiltInTheme.Create(PageSize.Letter);
+        // Act: create the same theme twice for each paper size
+        foreach (var size in new[] { PageSize.Letter, PageSize.A4 })
+        {
+            var first = BuiltInTheme.Create(size);
+            var second = BuiltInTheme.Create(size);
+
+            // Assert: every part is equal (compared one by one so that a failure names the part) and so is the whole
+            Assert.Equal(first.Page, second.Page);
+            Assert.Equal(first.Body, second.Body);
+            Assert.Equal(first.Headings, second.Headings);
+            Assert.Equal(first.Code, second.Code);
+            Assert.Equal(first.InlineCode, second.InlineCode);
+            Assert.Equal(first.Link, second.Link);
+            Assert.Equal(first.Quote, second.Quote);
+            Assert.Equal(first.List, second.List);
+            Assert.Equal(first.Rule, second.Rule);
+            Assert.Equal(first.Furniture, second.Furniture);
+            Assert.Equal(first.NumberHeadings, second.NumberHeadings);
+            Assert.Equal(first, second);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that the two paper sizes differ only in the page: every other value of the Letter theme equals the
+    ///     one of the A4 theme.
+    /// </summary>
+    [Fact]
+    public void BuiltInTheme_Create_PageSizes_DifferOnlyInPage()
+    {
+        // Act
+        var letter = BuiltInTheme.Create(PageSize.Letter);
         var a4 = BuiltInTheme.Create(PageSize.A4);
 
-        // Assert: identical styles on repeat; the paper size changes only the page
-        Assert.Equal(first.Page, second.Page);
-        Assert.Equal(first.Body, second.Body);
-        Assert.Equal(first.Headings, second.Headings);
-        Assert.Equal(first.Furniture, second.Furniture);
-        Assert.NotEqual(first.Page, a4.Page);
-        Assert.Equal(first.Body, a4.Body);
-        Assert.Equal(first.Headings, a4.Headings);
+        // Assert: the pages differ, each remaining field is equal one by one, and the whole themes agree once the page
+        // is replaced
+        Assert.NotEqual(letter.Page, a4.Page);
+        Assert.Equal(letter.Body, a4.Body);
+        Assert.Equal(letter.Headings, a4.Headings);
+        Assert.Equal(letter.Code, a4.Code);
+        Assert.Equal(letter.InlineCode, a4.InlineCode);
+        Assert.Equal(letter.Link, a4.Link);
+        Assert.Equal(letter.Quote, a4.Quote);
+        Assert.Equal(letter.List, a4.List);
+        Assert.Equal(letter.Rule, a4.Rule);
+        Assert.Equal(letter.Furniture, a4.Furniture);
+        Assert.Equal(letter.NumberHeadings, a4.NumberHeadings);
+        Assert.Equal(letter, a4 with { Page = letter.Page });
     }
 }

@@ -2,8 +2,9 @@
 # Software Unit Requirements for BuiltInTheme
 #
 # These requirements describe what the BuiltInTheme unit must provide: the default appearance for each supported page
-# size. Each is a child of the Theming subsystem requirement it helps satisfy. The bundled fonts themselves (runtime
-# OTS) are used by the FontLibrary unit of the Layout subsystem, whose requirements link to the OTS requirements.
+# size. Each is a child of the Theming subsystem requirement it helps satisfy, and each states one criterion that one
+# unit test can show. The bundled fonts themselves (runtime OTS) are used by the FontLibrary unit of the Layout
+# subsystem, whose requirements link to the OTS requirements.
 
 sections:
   - title: PrintMarkLibrary Requirements
@@ -14,27 +15,83 @@ sections:
             requirements:
               - id: PrintMark-BuiltInTheme-PageSizes
                 title: >-
-                  The BuiltInTheme shall provide a theme for US Letter (612 by 792 points) and ISO A4 (595.28 by
-                  841.89 points) with margins of one inch on every side, and shall reject any other page size.
+                  The BuiltInTheme shall provide a theme for US Letter (612 by 792 points) and for ISO A4 (595.28 by
+                  841.89 points), with the content area that the margins leave.
                 justification: |
-                  These are the dimensions of the two supported paper sizes; one-inch margins suit print and
-                  binding. An undefined size must be refused rather than given a guessed page.
+                  These are the dimensions of the two supported paper sizes; layout breaks lines and pages at the
+                  content area that follows from them.
                 tests:
-                  - BuiltInTheme_Create_PageSize_HasPaperDimensionsAndOneInchMargins
+                  - BuiltInTheme_Create_PageSize_HasPaperDimensionsAndContentArea
+
+              - id: PrintMark-BuiltInTheme-Margins
+                title: >-
+                  The BuiltInTheme shall give the page margins of one inch (72 points) on every side, for both paper
+                  sizes.
+                justification: |
+                  One-inch margins suit print and binding, and a header and footer fit inside them.
+                tests:
+                  - BuiltInTheme_Create_PageSize_HasOneInchMargins
+
+              - id: PrintMark-BuiltInTheme-InvalidPageSize
+                title: >-
+                  The BuiltInTheme shall reject any page size other than US Letter and ISO A4.
+                justification: |
+                  An undefined size must be refused rather than given a guessed page, which would give wrong output
+                  without a sign of it.
+                tests:
                   - BuiltInTheme_Create_UndefinedPageSize_ThrowsArgumentOutOfRangeException
+
+              - id: PrintMark-BuiltInTheme-PageSizeIndependence
+                title: >-
+                  The BuiltInTheme shall give the same typography, colors, spacing, and running text for both paper
+                  sizes, so that the two themes differ only in the page.
+                justification: |
+                  A document must look the same on Letter and on A4 apart from the paper; this keeps the output of the
+                  two sizes comparable.
+                tests:
+                  - BuiltInTheme_Create_PageSizes_DifferOnlyInPage
 
               - id: PrintMark-BuiltInTheme-Typography
                 title: >-
-                  The BuiltInTheme shall style body text and fixed-pitch code, six bold heading levels whose sizes
-                  decrease with the level and never fall below body size, and list bullets for nested levels, shall
-                  leave headings unnumbered and body text left-aligned by default, and shall give the same values
-                  every time for the same page size.
+                  The BuiltInTheme shall style the six heading levels bold, with sizes that decrease from level 1 to
+                  level 6 and never fall below the size of body text.
                 justification: |
-                  A visible hierarchy makes the structure of the document readable, a fixed-pitch typeface keeps the
-                  columns of code, and identical values for identical inputs are needed for reproducible output.
+                  A visible hierarchy makes the structure of the document readable.
                 tests:
                   - BuiltInTheme_Create_Headings_AreBoldAndShrinkWithLevel
-                  - BuiltInTheme_Create_Defaults_HaveBulletsAndUnnumberedHeadings
+
+              - id: PrintMark-BuiltInTheme-BodyAndCode
+                title: >-
+                  The BuiltInTheme shall style body text in the sans-serif typeface and code in a fixed-pitch
+                  typeface, each with a positive size and a line height of more than one line.
+                justification: |
+                  A fixed-pitch typeface keeps the columns of code, and readable line spacing keeps paragraphs open.
+                tests:
+                  - BuiltInTheme_Create_BodyAndCode_UseSansAndFixedPitchWithReadableSpacing
+
+              - id: PrintMark-BuiltInTheme-ListBullets
+                title: >-
+                  The BuiltInTheme shall provide a different list bullet for each of three nesting levels.
+                justification: |
+                  Distinct bullets let the reader see the nesting of a list.
+                tests:
+                  - BuiltInTheme_Create_ListBullets_AreDistinctForThreeLevels
+
+              - id: PrintMark-BuiltInTheme-Options
+                title: >-
+                  The BuiltInTheme shall leave headings unnumbered and body text left-aligned.
+                justification: |
+                  Heading numbers and justification are options that the author asks for; the default document is
+                  plain.
+                tests:
+                  - BuiltInTheme_Create_Options_AreUnnumberedHeadingsAndLeftAlignedBody
+
+              - id: PrintMark-BuiltInTheme-Repeatable
+                title: >-
+                  The BuiltInTheme shall give equal values every time for the same page size.
+                justification: |
+                  Identical values for identical inputs are needed for reproducible output.
+                tests:
                   - BuiltInTheme_Create_SamePageSizeTwice_GivesEqualValues
 
               - id: PrintMark-BuiltInTheme-Contrast
@@ -50,12 +107,21 @@ sections:
               - id: PrintMark-BuiltInTheme-RunningText
                 title: >-
                   The BuiltInTheme shall provide the document title as running header and "Page N of M" as running
-                  footer, both placed inside the page margins.
+                  footer.
                 justification: |
                   Page numbers and a title on every page are expected in print-ready documents and keep loose
                   pages identifiable.
                 tests:
-                  - BuiltInTheme_Create_Furniture_HasTitleHeaderAndPageFooterInsideMargins
+                  - BuiltInTheme_Create_Furniture_HasTitleHeaderAndPageFooter
+
+              - id: PrintMark-BuiltInTheme-FurniturePlacement
+                title: >-
+                  The BuiltInTheme shall place the running header and footer inside the page margins, closer to the
+                  page edge than the content area.
+                justification: |
+                  Running text that reached into the content area would collide with the document text.
+                tests:
+                  - BuiltInTheme_Create_Furniture_SitsInsideTheMargins
 
               - id: PrintMark-BuiltInTheme-BundledFonts
                 title: >-

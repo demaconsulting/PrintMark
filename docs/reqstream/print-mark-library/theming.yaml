@@ -18,11 +18,14 @@ sections:
               Layout needs concrete page dimensions to break lines and pages, and the two supported paper sizes
               must differ only in the page, not in the typography.
             tests:
-              - ThemingSubsystem_BuiltInTheme_EachPageSize_ProvidesCompleteTheme
+              - ThemingSubsystem_BuiltInTheme_EachPageSize_HasPaperDimensionsMarginsAndContentArea
               - ThemingSubsystem_BuiltInTheme_PageSizes_DifferOnlyInPage
             children:
               - PrintMark-Theme-PageGeometry
               - PrintMark-BuiltInTheme-PageSizes
+              - PrintMark-BuiltInTheme-Margins
+              - PrintMark-BuiltInTheme-InvalidPageSize
+              - PrintMark-BuiltInTheme-PageSizeIndependence
 
           - id: PrintMark-Theming-DefaultAppearance
             title: >-
@@ -34,12 +37,20 @@ sections:
               produce needs a style, or layout would have to invent values.
             tests:
               - ThemingSubsystem_BuiltInTheme_EachPageSize_ProvidesCompleteTheme
+              - ThemingSubsystem_BuiltInTheme_TextColors_HaveAccessibleContrastAgainstTheirBackground
             children:
               - PrintMark-Theme-StyleValues
+              - PrintMark-Theme-HeadingLevels
               - PrintMark-Theme-Colors
+              - PrintMark-Theme-ContrastRatio
               - PrintMark-BuiltInTheme-Typography
+              - PrintMark-BuiltInTheme-BodyAndCode
+              - PrintMark-BuiltInTheme-ListBullets
+              - PrintMark-BuiltInTheme-Options
+              - PrintMark-BuiltInTheme-Repeatable
               - PrintMark-BuiltInTheme-Contrast
               - PrintMark-BuiltInTheme-RunningText
+              - PrintMark-BuiltInTheme-FurniturePlacement
 
           - id: PrintMark-Theming-BundledFonts
             title: >-
@@ -51,3 +62,15 @@ sections:
               - ThemingSubsystem_BuiltInTheme_AllStyles_NameBundledFamilies
             children:
               - PrintMark-BuiltInTheme-BundledFonts
+
+          - id: PrintMark-Theming-Variants
+            title: >-
+              The Theming subsystem shall allow a variant of a theme, for an option such as justified text or numbered
+              headings, to be derived without changing the theme it came from or the default for later compilations.
+            justification: |
+              One theme serves any number of compilations, possibly at the same time; options must change only the
+              compilation that asks for them.
+            tests:
+              - ThemingSubsystem_BuiltInTheme_VariantWithOptions_DoesNotAffectDefault
+            children:
+              - PrintMark-Theme-Immutability

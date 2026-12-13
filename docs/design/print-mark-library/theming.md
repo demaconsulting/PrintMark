@@ -17,7 +17,8 @@ The subsystem has two units:
 - **BuiltInTheme**: the function that creates the default `Theme` for a `PageSize`.
 
 The subsystem is the single source of every presentation choice. Nothing in a theme depends on the document, so one
-theme serves any number of compilations. A variant (for example justified body text or numbered headings) is derived
+theme serves any number of compilations; the values are deeply immutable (the lists inside them are private read-only
+copies), so that sharing is safe. A variant (for example justified body text or numbered headings) is derived
 with a `with` expression and leaves the default untouched; theme values are layered the same way (built-in default,
 project theme, per-document overrides).
 

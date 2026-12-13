@@ -192,18 +192,115 @@ internal sealed record QuoteStyle(
 /// <param name="Indent">How far item content is indented from the list edge per nesting level, in points.</param>
 /// <param name="Bullets">
 ///     The bullet characters by nesting level; a deeper level than listed reuses the list from the start. Never empty.
+///     The style keeps its own read-only copy, so a later change to the supplied collection does not reach the style.
 /// </param>
 /// <param name="TightItemSpacing">Space between items of a tight list in points.</param>
 /// <param name="LooseItemSpacing">Space between items of a loose list in points.</param>
 /// <param name="SpaceBefore">Space above an outermost list in points.</param>
 /// <param name="SpaceAfter">Space below an outermost list in points.</param>
+/// <exception cref="ArgumentNullException">Thrown when <paramref name="Bullets"/> is null.</exception>
+/// <exception cref="ArgumentException">Thrown when <paramref name="Bullets"/> is empty or contains null.</exception>
 internal sealed record ListStyle(
     double Indent,
     IReadOnlyList<string> Bullets,
     double TightItemSpacing,
     double LooseItemSpacing,
     double SpaceBefore,
-    double SpaceAfter);
+    double SpaceAfter)
+{
+    /// <summary>
+    ///     The bullet field; assigned from the constructor parameter and from <c>with</c> expressions, always as a
+    ///     private read-only snapshot.
+    /// </summary>
+    private readonly IReadOnlyList<string> _bullets = ThemeCollections.Snapshot(Bullets, nameof(Bullets), 1);
+
+    /// <summary>
+    ///     Gets the bullet characters by nesting level: a private, read-only copy of the collection that was supplied.
+    /// </summary>
+    public IReadOnlyList<string> Bullets
+    {
+        get => _bullets;
+        init => _bullets = ThemeCollections.Snapshot(value, nameof(Bullets), 1);
+    }
+
+    /// <summary>
+    ///     Determines whether another list style has the same values, comparing the bullets by content.
+    /// </summary>
+    /// <param name="other">The style to compare with.</param>
+    /// <returns><see langword="true"/> when every value is equal.</returns>
+    public bool Equals(ListStyle? other) =>
+        other is not null
+        && Bullets.SequenceEqual(other.Bullets)
+        && (Indent, TightItemSpacing, LooseItemSpacing, SpaceBefore, SpaceAfter).Equals(
+            (other.Indent, other.TightItemSpacing, other.LooseItemSpacing, other.SpaceBefore, other.SpaceAfter));
+
+    /// <summary>
+    ///     Gets a hash code that is consistent with <see cref="Equals(ListStyle?)"/>.
+    /// </summary>
+    /// <returns>The hash code.</returns>
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(Indent);
+        foreach (var bullet in Bullets)
+        {
+            hash.Add(bullet);
+        }
+
+        hash.Add(TightItemSpacing);
+        hash.Add(LooseItemSpacing);
+        hash.Add(SpaceBefore);
+        hash.Add(SpaceAfter);
+        return hash.ToHashCode();
+    }
+}
+
+/// <summary>
+///     Makes the read-only copies that keep list-valued theme properties immutable.
+/// </summary>
+internal static class ThemeCollections
+{
+    /// <summary>
+    ///     Copies a collection into a read-only snapshot that nothing outside the theme can change.
+    /// </summary>
+    /// <typeparam name="T">The element type.</typeparam>
+    /// <param name="source">The collection to copy.</param>
+    /// <param name="name">The property name for exception messages.</param>
+    /// <param name="minCount">The smallest acceptable number of elements.</param>
+    /// <param name="maxCount">The largest acceptable number of elements.</param>
+    /// <returns>A read-only list with its own copy of the elements.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="source"/> is null.</exception>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when the count is not acceptable or an element is null.
+    /// </exception>
+    public static IReadOnlyList<T> Snapshot<T>(
+        IReadOnlyList<T>? source,
+        string name,
+        int minCount,
+        int maxCount = int.MaxValue)
+        where T : class
+    {
+        if (source is null)
+        {
+            throw new ArgumentNullException(name);
+        }
+
+        // Copy first so that the checks and the stored list see the same elements even if the caller changes theirs
+        var copy = source.ToArray();
+        if (copy.Length < minCount || copy.Length > maxCount)
+        {
+            var need = minCount == maxCount ? $"exactly {minCount}" : $"at least {minCount}";
+            throw new ArgumentException($"{name} needs {need} element(s) but has {copy.Length}.", name);
+        }
+
+        if (Array.IndexOf(copy, null) >= 0)
+        {
+            throw new ArgumentException($"{name} must not contain null.", name);
+        }
+
+        return Array.AsReadOnly(copy);
+    }
+}
 
 /// <summary>
 ///     How a horizontal rule looks.
@@ -247,8 +344,14 @@ internal sealed record PageFurniture(
 ///     <para>
 ///         The theme is a plain, immutable value: nothing in it depends on the document, so one theme can serve any
 ///         number of compilations, and a variant is made with a <c>with</c> expression that leaves the original
-///         This is also the shape from which variants are layered (built-in default,
-///         project theme, per-document overrides).
+///         unchanged. This is also the shape from which variants are layered (built-in default, project theme,
+///         per-document overrides).
+///     </para>
+///     <para>
+///         The immutability is deep: the list-valued properties (the heading styles here, the bullets of the list
+///         style) are copied into private read-only snapshots when a value is created or changed with <c>with</c>,
+///         so no collection that a caller still holds can change a theme afterwards. Two themes are equal when all
+///         their values are equal, the lists compared by content.
 ///     </para>
 ///     <para>
 ///         All lengths are in points (1/72 inch). The theme holds no behavior beyond reading its values.
@@ -256,7 +359,10 @@ internal sealed record PageFurniture(
 /// </remarks>
 /// <param name="Page">Page size and margins.</param>
 /// <param name="Body">Style of ordinary paragraphs (and the base of list and quote text).</param>
-/// <param name="Headings">Styles of heading levels 1 through 6, in that order; exactly six entries.</param>
+/// <param name="Headings">
+///     Styles of heading levels 1 through 6, in that order; exactly six entries. The theme keeps its own read-only
+///     copy.
+/// </param>
 /// <param name="Code">Style of code blocks.</param>
 /// <param name="InlineCode">Style of code inside running text.</param>
 /// <param name="Link">Style of hyperlinks.</param>
@@ -265,6 +371,10 @@ internal sealed record PageFurniture(
 /// <param name="Rule">Style of horizontal rules.</param>
 /// <param name="Furniture">Running header and footer.</param>
 /// <param name="NumberHeadings"><see langword="true"/> to prefix headings with their section numbers.</param>
+/// <exception cref="ArgumentNullException">Thrown when <paramref name="Headings"/> is null.</exception>
+/// <exception cref="ArgumentException">
+///     Thrown when <paramref name="Headings"/> does not have exactly six entries or contains null.
+/// </exception>
 internal sealed record Theme(
     PageSetup Page,
     BlockStyle Body,
@@ -279,19 +389,84 @@ internal sealed record Theme(
     bool NumberHeadings)
 {
     /// <summary>
+    ///     The number of heading levels (1 through 6) that Markdown defines and that a theme must style.
+    /// </summary>
+    public const int HeadingLevels = 6;
+
+    /// <summary>
+    ///     The heading field; assigned from the constructor parameter and from <c>with</c> expressions, always as a
+    ///     private read-only snapshot of exactly <see cref="HeadingLevels"/> entries.
+    /// </summary>
+    private readonly IReadOnlyList<BlockStyle> _headings =
+        ThemeCollections.Snapshot(Headings, nameof(Headings), HeadingLevels, HeadingLevels);
+
+    /// <summary>
+    ///     Gets the styles of heading levels 1 through 6: a private, read-only copy of the collection that was supplied.
+    /// </summary>
+    public IReadOnlyList<BlockStyle> Headings
+    {
+        get => _headings;
+        init => _headings = ThemeCollections.Snapshot(value, nameof(Headings), HeadingLevels, HeadingLevels);
+    }
+
+    /// <summary>
     ///     Gets the style for one heading level.
     /// </summary>
     /// <param name="level">The heading level, 1 (most important) through 6.</param>
     /// <returns>The block style of the heading level.</returns>
     /// <exception cref="ArgumentOutOfRangeException">
-    ///     Thrown when <paramref name="level"/> is not between 1 and the number of heading styles.
+    ///     Thrown when <paramref name="level"/> is not between 1 and <see cref="HeadingLevels"/>.
     /// </exception>
     public BlockStyle GetHeading(int level)
     {
         // Levels are one-based in Markdown but the list is zero-based; reject anything that would index outside it
         ArgumentOutOfRangeException.ThrowIfLessThan(level, 1);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(level, Headings.Count);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(level, HeadingLevels);
 
         return Headings[level - 1];
+    }
+
+    /// <summary>
+    ///     Determines whether another theme has the same values, comparing the heading styles by content.
+    /// </summary>
+    /// <param name="other">The theme to compare with.</param>
+    /// <returns><see langword="true"/> when every value is equal.</returns>
+    public bool Equals(Theme? other) =>
+        other is not null
+        && Page == other.Page
+        && Body == other.Body
+        && Headings.SequenceEqual(other.Headings)
+        && Code == other.Code
+        && InlineCode == other.InlineCode
+        && Link == other.Link
+        && Quote == other.Quote
+        && List == other.List
+        && Rule == other.Rule
+        && Furniture == other.Furniture
+        && NumberHeadings == other.NumberHeadings;
+
+    /// <summary>
+    ///     Gets a hash code that is consistent with <see cref="Equals(Theme?)"/>.
+    /// </summary>
+    /// <returns>The hash code.</returns>
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(Page);
+        hash.Add(Body);
+        foreach (var heading in Headings)
+        {
+            hash.Add(heading);
+        }
+
+        hash.Add(Code);
+        hash.Add(InlineCode);
+        hash.Add(Link);
+        hash.Add(Quote);
+        hash.Add(List);
+        hash.Add(Rule);
+        hash.Add(Furniture);
+        hash.Add(NumberHeadings);
+        return hash.ToHashCode();
     }
 }
