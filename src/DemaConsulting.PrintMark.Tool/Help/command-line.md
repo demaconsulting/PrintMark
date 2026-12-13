@@ -75,10 +75,19 @@ only then. It never replaces an input file.
 | `-v`, `--version` | Print only the version. |
 | `-?`, `-h`, `--help` | Print the short usage text. |
 | `--silent` | Hide console output. Errors still set exit code 1. |
-| `--log <file>` | Also write the output to a file. A missing folder is created. |
+| `--log <file>` | Also write the output to a file. A missing folder is created; an existing log is replaced. |
+| `--file-access <mode>` | How links are treated: `follow` (default), `within`, or `block`. See below. |
+| `--allow-root <folder>` | A folder that files may be in (repeatable; implies `within`). See below. |
 | `--validate` | Run the self-tests; see [[self-validation]]. |
 | `--results <file>` | Write the self-test results as `.trx` or `.xml`. `--result` also works. |
 | `--depth <n>` | First heading level of the self-test report, 1 to 6; default 1. |
+
+**File access.** By default the tool follows links, as it always did. `--file-access within` follows a link only when
+its target is inside an allowed root, and `block` refuses every link; both require every path (the Markdown files, the
+PDF file, the log, and the results file) to be inside a root. `--allow-root` names a root, can be repeated, and alone
+implies `within`; without it, the only root is the working folder. A refused path is an `Error:` and nothing is written,
+and a mistake in these options is reported before any input is read. Whatever the mode, the output, the log, and the
+results file never replace an input.
 
 **Diagnostics.** Markdown that the tool cannot render (tables, images, HTML, footnotes, links to other
 files) is replaced by readable text and reported as `Warning: file:line: PM0001: message` on stderr. A warning

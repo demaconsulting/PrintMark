@@ -19,8 +19,8 @@
 // SOFTWARE.
 
 using System.Runtime.InteropServices;
+using DemaConsulting.FileScope;
 using DemaConsulting.PrintMark.Tool.Cli;
-using DemaConsulting.PrintMark.Tool.Utilities;
 using DemaConsulting.TestResults.IO;
 
 namespace DemaConsulting.PrintMark.Tool.SelfTest;
@@ -101,6 +101,11 @@ internal static class Validation
     private const int MinimumValueWidth = 50;
 
     /// <summary>
+    ///     The prefix of the names of the scratch folders of the self-tests.
+    /// </summary>
+    private const string ScratchPrefix = "printmark_validation_";
+
+    /// <summary>
     ///     Prints the validation header with system information.
     /// </summary>
     /// <param name="context">The context for output.</param>
@@ -174,8 +179,8 @@ internal static class Validation
 
         try
         {
-            using var tempDir = new TemporaryDirectory();
-            var logFile = Path.Join(tempDir.DirectoryPath, "version-test.log");
+            using var scratch = ScratchDirectory.Create(ScratchPrefix);
+            var logFile = scratch.PathOf("version-test.log");
 
             // Build command line arguments
             var args = new List<string>
@@ -197,7 +202,7 @@ internal static class Validation
             if (exitCode == 0)
             {
                 // Read log content
-                var logContent = File.ReadAllText(logFile);
+                var logContent = scratch.Scope.ReadAllText(logFile);
 
                 // Verify version string is in log (version contains dots like 0.0.0)
                 var versionPattern = new System.Text.RegularExpressions.Regex(
@@ -246,8 +251,8 @@ internal static class Validation
 
         try
         {
-            using var tempDir = new TemporaryDirectory();
-            var logFile = Path.Join(tempDir.DirectoryPath, "help-test.log");
+            using var scratch = ScratchDirectory.Create(ScratchPrefix);
+            var logFile = scratch.PathOf("help-test.log");
 
             // Build command line arguments
             var args = new List<string>
@@ -269,7 +274,7 @@ internal static class Validation
             if (exitCode == 0)
             {
                 // Read log content
-                var logContent = File.ReadAllText(logFile);
+                var logContent = scratch.Scope.ReadAllText(logFile);
 
                 // Verify help text is in log: the usage line and the compile option that distinguishes this tool
                 if (logContent.Contains("Usage:") && logContent.Contains("--output"))
@@ -345,10 +350,10 @@ internal static class Validation
 
         try
         {
-            using var tempDir = new TemporaryDirectory();
+            using var scratch = ScratchDirectory.Create(ScratchPrefix);
 
             // Compile the sample through the tool itself and keep what it said in a log file
-            var (exitCode, pdfPath, log) = CompileSample(tempDir, "sample");
+            var (exitCode, pdfPath, log) = CompileSample(scratch, "sample");
 
             // Check the exit code, then the file, then the report of the run
             string? failure = null;
@@ -356,7 +361,7 @@ internal static class Validation
             {
                 failure = $"Exit code {exitCode}";
             }
-            else if (!StartsWithPdfSignature(pdfPath))
+            else if (!StartsWithPdfSignature(scratch.Scope, pdfPath))
             {
                 failure = "The output file is not a PDF file";
             }
@@ -402,18 +407,18 @@ internal static class Validation
 
         try
         {
-            using var tempDir = new TemporaryDirectory();
+            using var scratch = ScratchDirectory.Create(ScratchPrefix);
 
             // Compile the same sample twice, into two files
-            var (firstExit, firstPdf, _) = CompileSample(tempDir, "first");
-            var (secondExit, secondPdf, _) = CompileSample(tempDir, "second");
+            var (firstExit, firstPdf, _) = CompileSample(scratch, "first");
+            var (secondExit, secondPdf, _) = CompileSample(scratch, "second");
 
             string? failure = null;
             if (firstExit != 0 || secondExit != 0)
             {
                 failure = $"Exit codes {firstExit} and {secondExit}";
             }
-            else if (!File.ReadAllBytes(firstPdf).AsSpan().SequenceEqual(File.ReadAllBytes(secondPdf)))
+            else if (!scratch.Scope.ReadAllBytes(firstPdf).AsSpan().SequenceEqual(scratch.Scope.ReadAllBytes(secondPdf)))
             {
                 failure = "The two PDF files differ";
             }
@@ -431,17 +436,16 @@ internal static class Validation
     }
 
     /// <summary>
-    ///     Compiles the built-in sample through the tool, in the temporary folder.
+    ///     Compiles the built-in sample through the tool, in the scratch folder.
     /// </summary>
-    /// <param name="tempDir">The temporary folder that receives the Markdown file, the PDF file, and the log.</param>
+    /// <param name="scratch">The scratch folder that receives the Markdown file, the PDF file, and the log.</param>
     /// <param name="name">The base name of the three files.</param>
     /// <returns>The exit code of the run, the path of the PDF file, and the log text of the run.</returns>
-    private static (int ExitCode, string PdfPath, string Log) CompileSample(TemporaryDirectory tempDir, string name)
+    private static (int ExitCode, string PdfPath, string Log) CompileSample(ScratchDirectory scratch, string name)
     {
-        var markdownPath = Path.Join(tempDir.DirectoryPath, $"{name}.md");
-        var pdfPath = Path.Join(tempDir.DirectoryPath, $"{name}.pdf");
-        var logPath = Path.Join(tempDir.DirectoryPath, $"{name}.log");
-        File.WriteAllText(markdownPath, SampleMarkdown);
+        var markdownPath = scratch.WriteText($"{name}.md", SampleMarkdown);
+        var pdfPath = scratch.PathOf($"{name}.pdf");
+        var logPath = scratch.PathOf($"{name}.log");
 
         int exitCode;
         using (var testContext = Context.Create(["--silent", "--log", logPath, markdownPath, "--output", pdfPath]))
@@ -450,24 +454,25 @@ internal static class Validation
             exitCode = testContext.ExitCode;
         }
 
-        return (exitCode, pdfPath, File.Exists(logPath) ? File.ReadAllText(logPath) : string.Empty);
+        return (exitCode, pdfPath, scratch.Scope.FileExists(logPath) ? scratch.Scope.ReadAllText(logPath) : string.Empty);
     }
 
     /// <summary>
     ///     Tests whether a file exists and starts with the PDF signature.
     /// </summary>
+    /// <param name="scope">The scope through which the file is read.</param>
     /// <param name="path">The path of the file.</param>
     /// <returns><see langword="true"/> when the file starts with <c>%PDF-</c>.</returns>
-    private static bool StartsWithPdfSignature(string path)
+    private static bool StartsWithPdfSignature(Scope scope, string path)
     {
-        if (!File.Exists(path))
+        if (!scope.FileExists(path))
         {
             return false;
         }
 
-        using var stream = File.OpenRead(path);
+        using var file = scope.OpenRead(path);
         Span<byte> header = stackalloc byte[5];
-        return stream.ReadAtLeast(header, header.Length, throwOnEndOfStream: false) == header.Length
+        return file.Stream.ReadAtLeast(header, header.Length, throwOnEndOfStream: false) == header.Length
                && header.SequenceEqual("%PDF-"u8);
     }
 
@@ -525,15 +530,23 @@ internal static class Validation
                 return;
             }
 
-            // Create the folder of the results file when it does not exist, then write the file
-            PathHelpers.CreateParentDirectory(context.ResultsFile);
-            File.WriteAllText(context.ResultsFile, content);
+            // A results file replaces whatever is at its path, so it must not be an input, the output, or the log
+            var collision = context.FindCollision(context.ResultsFile);
+            if (collision is not null)
+            {
+                context.WriteError($"Error: Failed to write results file: {collision}");
+                return;
+            }
+
+            // The scope creates the folder of the results file when it does not exist and writes the file atomically,
+            // replacing a link or hard link at its path instead of writing through it
+            context.Files.WriteAllText(context.ResultsFile, content);
             context.WriteLine($"Results written to {context.ResultsFile}");
         }
         // Generic catch is justified here as a top-level handler that reports any failure to write the
-        // results file as an 'Error:' line with exit code 1. Expected exceptions from
-        // PathHelpers.CreateParentDirectory and the write are IOException, UnauthorizedAccessException,
-        // NotSupportedException, and ArgumentException (a malformed path, such as one with a NUL character).
+        // results file as an 'Error:' line with exit code 1. Expected exceptions from the scope and the write are
+        // IOException, UnauthorizedAccessException (including a path that the scope refuses), NotSupportedException,
+        // and ArgumentException (a malformed path, such as one with a NUL character).
         catch (Exception ex)
         {
             context.WriteError($"Error: Failed to write results file: {ex.Message}");
@@ -586,51 +599,5 @@ internal static class Validation
         test.Outcome = DemaConsulting.TestResults.TestOutcome.Failed;
         test.ErrorMessage = $"Exception: {ex.Message}";
         context.WriteError($"✗ {testName} - FAILED: {ex.Message}");
-    }
-
-    /// <summary>
-    ///     Represents a temporary directory that is automatically deleted when disposed.
-    /// </summary>
-    private sealed class TemporaryDirectory : IDisposable
-    {
-        /// <summary>
-        ///     Gets the path to the temporary directory.
-        /// </summary>
-        public string DirectoryPath { get; }
-
-        /// <summary>
-        ///     Initializes a new instance of the <see cref="TemporaryDirectory"/> class.
-        /// </summary>
-        public TemporaryDirectory()
-        {
-            DirectoryPath = Path.Join(Path.GetTempPath(), $"printmark_validation_{Guid.NewGuid()}");
-
-            try
-            {
-                Directory.CreateDirectory(DirectoryPath);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
-            {
-                throw new InvalidOperationException($"Failed to create temporary directory: {ex.Message}", ex);
-            }
-        }
-
-        /// <summary>
-        ///     Deletes the temporary directory and all its contents.
-        /// </summary>
-        public void Dispose()
-        {
-            try
-            {
-                if (Directory.Exists(DirectoryPath))
-                {
-                    Directory.Delete(DirectoryPath, true);
-                }
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                // Ignore cleanup errors during disposal
-            }
-        }
     }
 }

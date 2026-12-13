@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.RegularExpressions;
+using DemaConsulting.FileScope;
 using DemaConsulting.PdfKit;
 
 namespace DemaConsulting.PrintMark.Tests;
@@ -143,40 +144,37 @@ public class PrintMarkCompilerTests
     [Fact]
     public void PrintMarkCompiler_Compile_FilePath_WritesOnlyAfterSuccess()
     {
-        // Arrange: an existing file with known content
-        var path = Path.Combine(Path.GetTempPath(), $"printmark-{Guid.NewGuid():N}.pdf");
-        File.WriteAllText(path, "old");
+        // Arrange: an existing file with known content, in a scratch folder with its own scope
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        var path = scratch.WriteText("out.pdf", "old");
         var compiler = new PrintMarkCompiler();
 
-        try
-        {
-            // Act / Assert: a failing call (duplicate names) leaves the file alone
-            Assert.Throws<ArgumentException>(() => compiler.Compile([new("a.md", "1"), new("a.md", "2")], path));
-            Assert.Equal("old", File.ReadAllText(path));
+        // Act / Assert: a failing call (duplicate names) leaves the file alone
+        Assert.Throws<ArgumentException>(() => compiler.Compile([new("a.md", "1"), new("a.md", "2")], scratch.Scope, path));
+        Assert.Equal("old", File.ReadAllText(path));
 
-            // Act / Assert: a successful call replaces it with a PDF file
-            compiler.Compile([new("a.md", "text")], path);
-            Assert.StartsWith("%PDF-", Encoding.Latin1.GetString(File.ReadAllBytes(path), 0, 5), StringComparison.Ordinal);
-        }
-        finally
-        {
-            File.Delete(path);
-        }
+        // Act / Assert: a successful call replaces it with a PDF file
+        compiler.Compile([new("a.md", "text")], scratch.Scope, path);
+        Assert.StartsWith("%PDF-", Encoding.Latin1.GetString(File.ReadAllBytes(path), 0, 5), StringComparison.Ordinal);
     }
 
     /// <summary>
-    ///     Proves that a folder that does not exist is reported with the standard .NET exception.
+    ///     Proves that the missing folders of the output path are created by the scope.
     /// </summary>
     [Fact]
-    public void PrintMarkCompiler_Compile_FilePath_MissingFolder_ThrowsDirectoryNotFoundException()
+    public void PrintMarkCompiler_Compile_FilePath_MissingFolder_CreatesFolders()
     {
-        // Arrange: a path whose folder does not exist
-        var path = Path.Combine(Path.GetTempPath(), $"printmark-missing-{Guid.NewGuid():N}", "out.pdf");
+        // Arrange: a path whose folders do not exist
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        var path = scratch.PathOf("missing/deeper/out.pdf");
         var compiler = new PrintMarkCompiler();
         MarkdownSource[] sources = [new("a.md", "text")];
 
-        // Act / Assert: the I/O problem surfaces to the caller
-        Assert.Throws<DirectoryNotFoundException>(() => compiler.Compile(sources, path));
+        // Act
+        compiler.Compile(sources, scratch.Scope, path);
+
+        // Assert: the file was written below the new folders
+        Assert.StartsWith("%PDF-", Encoding.Latin1.GetString(File.ReadAllBytes(path), 0, 5), StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -187,26 +185,18 @@ public class PrintMarkCompilerTests
     public void PrintMarkCompiler_Compile_FilePath_Success_LeavesOnlyTheDestinationFile()
     {
         // Arrange: a private folder with an existing destination file
-        var folder = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), $"printmark-{Guid.NewGuid():N}")).FullName;
-        var path = Path.Combine(folder, "out.pdf");
-        File.WriteAllText(path, "old");
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        var path = scratch.WriteText("out.pdf", "old");
         var compiler = new PrintMarkCompiler();
         MarkdownSource[] sources = [new("a.md", "text")];
 
-        try
-        {
-            // Act
-            var result = compiler.Compile(sources, path);
+        // Act
+        var result = compiler.Compile(sources, scratch.Scope, path);
 
-            // Assert: the destination holds the PDF file that the bytes overload gives, and nothing else is in the folder
-            Assert.Equal(compiler.Compile(sources, out _), File.ReadAllBytes(path));
-            Assert.Equal(1, result.PageCount);
-            Assert.Equal([path], Directory.GetFileSystemEntries(folder));
-        }
-        finally
-        {
-            Directory.Delete(folder, true);
-        }
+        // Assert: the destination holds the PDF file that the bytes overload gives, and nothing else is in the folder
+        Assert.Equal(compiler.Compile(sources, out _), File.ReadAllBytes(path));
+        Assert.Equal(1, result.PageCount);
+        Assert.Equal([path], Directory.GetFileSystemEntries(scratch.Path));
     }
 
     /// <summary>
@@ -217,29 +207,21 @@ public class PrintMarkCompilerTests
     public void PrintMarkCompiler_Compile_FilePath_FailedWrite_LeavesDestinationUntouchedAndNoTemporaryFile()
     {
         // Arrange: a private folder whose destination path is an existing folder with a file in it
-        var folder = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), $"printmark-{Guid.NewGuid():N}")).FullName;
-        var destination = Directory.CreateDirectory(Path.Combine(folder, "out.pdf")).FullName;
-        var marker = Path.Combine(destination, "marker.txt");
-        File.WriteAllText(marker, "keep");
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        var marker = scratch.WriteText("out.pdf/marker.txt", "keep");
+        var destination = scratch.PathOf("out.pdf");
         var compiler = new PrintMarkCompiler();
         MarkdownSource[] sources = [new("a.md", "text")];
 
-        try
-        {
-            // Act
-            var failure = Record.Exception(() => compiler.Compile(sources, destination));
+        // Act
+        var failure = Record.Exception(() => compiler.Compile(sources, scratch.Scope, destination));
 
-            // Assert: the I/O problem reached the caller, the destination and its content are intact, and no temporary
-            // file was left in the folder
-            Assert.True(failure is IOException or UnauthorizedAccessException, $"Unexpected: {failure}");
-            Assert.True(Directory.Exists(destination));
-            Assert.Equal("keep", File.ReadAllText(marker));
-            Assert.Equal([destination], Directory.GetFileSystemEntries(folder));
-        }
-        finally
-        {
-            Directory.Delete(folder, true);
-        }
+        // Assert: the I/O problem reached the caller, the destination and its content are intact, and no temporary
+        // file was left in the folder
+        Assert.True(failure is IOException or UnauthorizedAccessException, $"Unexpected: {failure}");
+        Assert.True(Directory.Exists(destination));
+        Assert.Equal("keep", File.ReadAllText(marker));
+        Assert.Equal([destination], Directory.GetFileSystemEntries(scratch.Path));
     }
 
     /// <summary>
@@ -249,20 +231,23 @@ public class PrintMarkCompilerTests
     [Fact]
     public void PrintMarkCompiler_Compile_MissingOutput_ThrowsArgumentExceptionsAndWritesNothing()
     {
-        // Arrange: valid sources and a read-only stream
+        // Arrange: valid sources, a scope, and a read-only stream
         var compiler = new PrintMarkCompiler();
         MarkdownSource[] sources = [new("a.md", "text")];
+        using var scope = Scope.Trusted();
         using var readOnly = new MemoryStream([1, 2, 3], false);
 
         // Act: each unusable output
         var nullStream = Assert.Throws<ArgumentNullException>(() => compiler.Compile(sources, (Stream)null!));
-        var nullPath = Assert.Throws<ArgumentNullException>(() => compiler.Compile(sources, (string)null!));
-        var emptyPath = Assert.Throws<ArgumentException>(() => compiler.Compile(sources, string.Empty));
-        var blankPath = Assert.Throws<ArgumentException>(() => compiler.Compile(sources, "   "));
+        var nullScope = Assert.Throws<ArgumentNullException>(() => compiler.Compile(sources, null!, "out.pdf"));
+        var nullPath = Assert.Throws<ArgumentNullException>(() => compiler.Compile(sources, scope, null!));
+        var emptyPath = Assert.Throws<ArgumentException>(() => compiler.Compile(sources, scope, string.Empty));
+        var blankPath = Assert.Throws<ArgumentException>(() => compiler.Compile(sources, scope, "   "));
         var readOnlyStream = Assert.Throws<ArgumentException>(() => compiler.Compile(sources, readOnly));
 
         // Assert: the exceptions name the argument, and the stream was not written
         Assert.Equal("output", nullStream.ParamName);
+        Assert.Equal("scope", nullScope.ParamName);
         Assert.Equal("outputPath", nullPath.ParamName);
         Assert.Equal("outputPath", emptyPath.ParamName);
         Assert.Equal("outputPath", blankPath.ParamName);
@@ -298,25 +283,19 @@ public class PrintMarkCompilerTests
         // Arrange / Act
         var a = new MarkdownSource("a.md", "text");
         var b = new MarkdownSource("a.md", "text");
-        var path = Path.Combine(Path.GetTempPath(), $"printmark-{Guid.NewGuid():N}.md");
-        File.WriteAllBytes(path, [0xEF, 0xBB, 0xBF, 0x23, 0x20, 0xC3, 0xA9]);
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        var path = scratch.Write("bom.md", [0xEF, 0xBB, 0xBF, 0x23, 0x20, 0xC3, 0xA9]);
 
-        try
-        {
-            // Assert: value equality, argument validation, and a byte order mark is honored (not part of the text)
-            Assert.Equal(a, b);
-            Assert.NotEqual(a, new MarkdownSource("a.md", "other"));
-            Assert.Throws<ArgumentNullException>(() => new MarkdownSource(null!, "x"));
-            Assert.Throws<ArgumentException>(() => new MarkdownSource(string.Empty, "x"));
-            Assert.Throws<ArgumentNullException>(() => new MarkdownSource("x", null!));
-            Assert.Equal("# \u00E9", MarkdownSource.FromFile(path).Text);
-            Assert.Throws<ArgumentNullException>(() => MarkdownSource.FromFile(null!));
-            Assert.Throws<ArgumentException>(() => MarkdownSource.FromFile(string.Empty));
-        }
-        finally
-        {
-            File.Delete(path);
-        }
+        // Assert: value equality, argument validation, and a byte order mark is honored (not part of the text)
+        Assert.Equal(a, b);
+        Assert.NotEqual(a, new MarkdownSource("a.md", "other"));
+        Assert.Throws<ArgumentNullException>(() => new MarkdownSource(null!, "x"));
+        Assert.Throws<ArgumentException>(() => new MarkdownSource(string.Empty, "x"));
+        Assert.Throws<ArgumentNullException>(() => new MarkdownSource("x", null!));
+        Assert.Equal("# \u00E9", MarkdownSource.FromFile(scratch.Scope, path).Text);
+        Assert.Throws<ArgumentNullException>(() => MarkdownSource.FromFile(null!, path));
+        Assert.Throws<ArgumentNullException>(() => MarkdownSource.FromFile(scratch.Scope, null!));
+        Assert.Throws<ArgumentException>(() => MarkdownSource.FromFile(scratch.Scope, string.Empty));
     }
 
     /// <summary>

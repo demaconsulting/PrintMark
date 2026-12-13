@@ -21,14 +21,14 @@ place that decides how the options change the built-in theme, so no other stage 
 All public types are immutable and safe to share between threads.
 
 - `PrintMarkCompiler` (sealed class): the constructor (options or none) and three `Compile` overloads that deliver the
-  file as bytes, to a stream, or to a file.
+  file as bytes, to a stream, or (through a caller-supplied FileScope scope) to a file.
 - `CompileOptions` (sealed class with `init` properties): `Title`, `Author`, `Subject`, `Keywords` (a read-only copy of
   the list that is set), `Language` (default `en-US`), `PageSize` (default Letter), `Justify`, `NumberHeadings`,
   `CreationDate` (default none), and `CompressStreams` (default on).
 - `CompileResult` (record): `Diagnostics` (a read-only copy of the list given; the list and its entries must not be
   null), `PageCount` (at least 1), and `Success` (no diagnostic of severity error).
 - `MarkdownSource` (record): `Name` (not null or empty, unique within one compilation) and `Text` (not null, may be
-  empty); `FromFile(path)` reads UTF-8 and honors a byte order mark.
+  empty); `FromFile(scope, path)` reads UTF-8 through the scope that the caller supplies and honors a byte order mark.
 - `Diagnostic` (record): `Severity`, `Code`, `Message`, and the optional `Source` and `Line`.
 - `DiagnosticSeverity` (enumeration): `Info`, `Warning`, `Error`, ordered by seriousness.
 - `PageSize` (enumeration): `Letter` and `A4`.
@@ -67,27 +67,36 @@ Markdown says; the result lists the diagnostics in the order of the stages. The 
 options (no clock, machine, user, or random value is read), so one runtime gives identical bytes for identical input;
 two runtimes can compress the streams differently and give equivalent but not byte-identical files.
 
-#### PrintMarkCompiler.Compile(sources, stream) and Compile(sources, path)
+#### PrintMarkCompiler.Compile(sources, stream) and Compile(sources, scope, path)
 
 The stream overload requires a non-null, writable stream (`ArgumentNullException` and `ArgumentException` naming
 `output`), compiles into memory first, and then writes all bytes in one call, so a failed compilation never leaves
 partial output; the stream is not closed, and an exception of the stream itself reaches the caller unchanged.
 
-The file overload requires a path that is not null, empty, or white space (`ArgumentNullException` and
-`ArgumentException` naming `outputPath`), compiles first, and then commits the bytes atomically:
+The file overload requires a scope that is not null and a path that is not null, empty, or white space
+(`ArgumentNullException` naming `scope` or `outputPath`, `ArgumentException` naming `outputPath`), compiles first, and
+then hands the bytes to the scope with `Scope.WriteFile`. The library has no writer of its own: FileScope
 
-1. Resolve the full path and create a temporary file in the same folder (a hidden name with a random suffix, opened with
-   `FileMode.CreateNew`), so the move stays on one volume. A missing folder fails here with
-   `DirectoryNotFoundException`.
-2. Write all bytes and flush them to the disk.
-3. Move the temporary file over the destination with overwrite (`File.Move`), which replaces an existing file in one
-   operation.
-4. If any step fails, delete the temporary file (a failure to delete is ignored so that the original exception is the
-   one the caller sees) and let the exception propagate. The destination is touched only by step 3, so an existing file
-   stays as it was after a failed compilation, a failed write, or a failed move (for example when the destination is an
-   existing folder).
+1. resolves a relative path against the base folder of the scope (never the working directory) and applies the link
+   mode and the roots of the caller (a path that the scope refuses is an `UnauthorizedAccessException`, a malformed
+   path an `ArgumentException`);
+2. creates the missing folders, and writes all bytes to a temporary file in the folder of the destination;
+3. replaces the destination with that file in one operation, replacing a symbolic link or hard link at the path as a
+   name instead of writing through it;
+4. if any step fails, removes the temporary file and lets the exception propagate. The destination is touched only by
+   step 3, so an existing file stays as it was after a failed compilation or a failed write (for example when the
+   destination is an existing folder).
 
 A file that was replaced is complete: a reader never sees a partial document.
+
+#### MarkdownSource.FromFile(scope, path)
+
+Requires a scope that is not null (`ArgumentNullException` naming `scope`) and a path that is not null or empty
+(`ArgumentNullException` or `ArgumentException` naming `path`), and returns a source named after the path as supplied,
+with the content of `Scope.ReadAllText` (UTF-8, a byte order mark honored). The scope decides everything about the file:
+a relative path is resolved against its base folder, and its link mode and roots decide whether the file may be read at
+all. A missing file is a `FileNotFoundException`, a refused path an `UnauthorizedAccessException`
+(`PathAccessException`), and a malformed path an `ArgumentException` (`PathException`).
 
 #### PrintMarkCompiler constructor
 
@@ -117,7 +126,8 @@ conformance validator, so the library says "no findings of the checker" and neve
 
 Misuse of the API raises argument exceptions as described above. Markdown never fails: unsupported constructs,
 characters without a glyph, and links that cannot be written are diagnostics. Problems with a file or a stream (a
-missing folder, no permission, a failing stream) are the .NET exceptions of the operation and are not converted. Nothing
+no permission, a path that the scope refuses, a failing stream) are the .NET exceptions of the operation and are not
+converted. Nothing
 is caught silently. The library itself does not produce diagnostics of severity error today; the severity exists so that
 callers (the command-line tool) can report their own errors in the same form.
 
@@ -129,8 +139,10 @@ callers (the command-line tool) can report their own errors in the same form.
 - **PdfRenderer** (Rendering): the PDF bytes and the diagnostics of rendering.
 - **DocumentModel**: the document and `InlineText` (for the title).
 - **PdfKit** (Shared Package): opening the finished file and the accessibility checker.
+- **FileScope** (Shared Package): reads the Markdown files and writes the PDF file through the scope of the caller; see
+  *FileScope Integration Design* (`docs/design/shared/file-scope.md`).
 
 ### Callers
 
-Library users call the public methods; the command-line tool calls `Compile` with the files it reads and prints the
-diagnostics.
+Library users call the public methods; the command-line tool reads its files through its own scope, calls `Compile`
+with the sources, and prints the diagnostics.

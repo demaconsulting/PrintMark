@@ -75,12 +75,13 @@ package PrintMarkLibrary_Compiler {
         }
 
         // The compiler drives the stages in order: parse, theme, layout, render; the accessibility check of the finished
-        // file uses PdfKit directly
+        // file uses PdfKit directly, and the files that it reads and writes go through the FileScope scope of the caller
         dependency Compiler to PrintMarkLibrary_MarkdownParser::MarkdownParser;
         dependency Compiler to PrintMarkLibrary_DocumentModel::DocumentModel;
         dependency Compiler to PrintMarkLibrary_ThemingSubsystem::ThemingSubsystem;
         dependency Compiler to PrintMarkLibrary_LayoutSubsystem::LayoutSubsystem;
         dependency Compiler to PrintMarkLibrary_RenderingSubsystem::RenderingSubsystem;
         dependency Compiler to SharedPackages::PdfKit;
+        dependency Compiler to SharedPackages::FileScope;
     }
 }

@@ -18,6 +18,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+using DemaConsulting.FileScope;
 using DemaConsulting.PrintMark.Tool.Cli;
 
 namespace DemaConsulting.PrintMark.Tool.Tests;
@@ -181,29 +182,21 @@ public class ContextTests
     public void Context_Create_LogFlag_OpensLogFile()
     {
         // Arrange: setup test conditions
-        var logFile = Path.GetTempFileName();
-        try
-        {
-            // Act: execute the operation being tested
-            using (var context = Context.Create(["--log", logFile]))
-            {
-                context.WriteLine("Test message");
-                Assert.Equal(0, context.ExitCode);
-            }
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var logFile = folder.PathOf("run.log");
 
-            // Assert: verify expected behavior
-            // Verify log file was written
-            Assert.True(File.Exists(logFile));
-            var logContent = File.ReadAllText(logFile);
-            Assert.Contains("Test message", logContent);
-        }
-        finally
+        // Act: execute the operation being tested
+        using (var context = Context.Create(["--log", logFile]))
         {
-            if (File.Exists(logFile))
-            {
-                File.Delete(logFile);
-            }
+            context.WriteLine("Test message");
+            Assert.Equal(0, context.ExitCode);
         }
+
+        // Assert: verify expected behavior
+        // Verify log file was written
+        Assert.True(File.Exists(logFile));
+        var logContent = File.ReadAllText(logFile);
+        Assert.Contains("Test message", logContent);
     }
 
     /// <summary>
@@ -421,9 +414,9 @@ public class ContextTests
     public void Context_Dispose_CalledTwice_DoesNotThrow()
     {
         // Arrange: one context without a log file and one with
-        using var folder = new TestFolder();
+        using var folder = ScratchDirectory.Create("printmark_test_");
         var withoutLog = Context.Create([]);
-        var withLog = Context.Create(["--log", folder.Combine("run.log")]);
+        var withLog = Context.Create(["--log", folder.PathOf("run.log")]);
         withLog.WriteLine("entry");
 
         // Act: dispose each twice
@@ -437,7 +430,7 @@ public class ContextTests
 
         // Assert: nothing was thrown, and the entry was kept in the log file
         Assert.Null(exception);
-        Assert.Contains("entry", File.ReadAllText(folder.Combine("run.log")));
+        Assert.Contains("entry", File.ReadAllText(folder.PathOf("run.log")));
     }
 
     /// <summary>
@@ -447,8 +440,8 @@ public class ContextTests
     public void Context_WriteLine_AfterDispose_DoesNotThrowAndKeepsNoLateEntry()
     {
         // Arrange: a context whose log file is closed by disposing it
-        using var folder = new TestFolder();
-        var context = Context.Create(["--silent", "--log", folder.Combine("run.log")]);
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var context = Context.Create(["--silent", "--log", folder.PathOf("run.log")]);
         context.Dispose();
 
         // Act: write after the dispose
@@ -456,7 +449,7 @@ public class ContextTests
 
         // Assert: nothing is thrown, and the closed log keeps no late entry
         Assert.Null(exception);
-        Assert.DoesNotContain("late entry", File.ReadAllText(folder.Combine("run.log")));
+        Assert.DoesNotContain("late entry", File.ReadAllText(folder.PathOf("run.log")));
     }
 
     /// <summary>
@@ -600,28 +593,20 @@ public class ContextTests
     public void Context_WriteError_WritesToLogFile()
     {
         // Arrange: setup test conditions
-        var logFile = Path.GetTempFileName();
-        try
-        {
-            // Act - use silent to avoid console output; verify the error still goes to the log
-            using (var context = Context.Create(["--silent", "--log", logFile]))
-            {
-                context.WriteError("Test error in log");
-                Assert.Equal(1, context.ExitCode);
-            }
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var logFile = folder.PathOf("run.log");
 
-            // Assert - log file should contain the error message
-            Assert.True(File.Exists(logFile));
-            var logContent = File.ReadAllText(logFile);
-            Assert.Contains("Test error in log", logContent);
-        }
-        finally
+        // Act - use silent to avoid console output; verify the error still goes to the log
+        using (var context = Context.Create(["--silent", "--log", logFile]))
         {
-            if (File.Exists(logFile))
-            {
-                File.Delete(logFile);
-            }
+            context.WriteError("Test error in log");
+            Assert.Equal(1, context.ExitCode);
         }
+
+        // Assert - log file should contain the error message
+        Assert.True(File.Exists(logFile));
+        var logContent = File.ReadAllText(logFile);
+        Assert.Contains("Test error in log", logContent);
     }
 
     /// <summary>
@@ -630,9 +615,9 @@ public class ContextTests
     [Fact]
     public void Context_Create_LogFlag_InvalidPath_ThrowsInvalidOperationException()
     {
-        // Arrange: a path that cannot be opened as a file (directory or invalid characters)
-        // Use a directory path so it cannot be opened as a file
-        var invalidLogPath = Path.GetTempPath(); // temp directory itself, not a file
+        // Arrange: a path that cannot be opened as a file: a folder
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var invalidLogPath = folder.CreateFolder("a-folder");
 
         // Act & Assert
         Assert.Throws<InvalidOperationException>(() => Context.Create(["--log", invalidLogPath]));
@@ -645,26 +630,17 @@ public class ContextTests
     public void Context_Create_LogFlag_MissingFolder_CreatesLogFile()
     {
         // Arrange: a log file path below a folder that does not exist
-        var rootDir = Path.Join(Path.GetTempPath(), $"context_test_{Guid.NewGuid()}");
-        var logFile = Path.Join(rootDir, "missing", "output.log");
-        try
-        {
-            // Act: open the log and write to it
-            using (var context = Context.Create(["--log", logFile]))
-            {
-                context.WriteLine("Test message");
-            }
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var logFile = folder.PathOf("missing/deeper/output.log");
 
-            // Assert: the folder and the log file were created
-            Assert.Contains("Test message", File.ReadAllText(logFile));
-        }
-        finally
+        // Act: open the log and write to it
+        using (var context = Context.Create(["--log", logFile]))
         {
-            if (Directory.Exists(rootDir))
-            {
-                Directory.Delete(rootDir, true);
-            }
+            context.WriteLine("Test message");
         }
+
+        // Assert: the folders and the log file were created
+        Assert.Contains("Test message", File.ReadAllText(logFile));
     }
 
     /// <summary>
@@ -674,19 +650,13 @@ public class ContextTests
     public void Context_Create_LogFlag_FolderCannotBeCreated_ThrowsInvalidOperationException()
     {
         // Arrange: a file that stands where the folder of the log file must be
-        var blockingFile = Path.Join(Path.GetTempPath(), $"context_test_{Guid.NewGuid()}.txt");
-        File.WriteAllText(blockingFile, "not a folder");
-        try
-        {
-            // Act & Assert: the usual log-open error is reported
-            var exception = Assert.Throws<InvalidOperationException>(() =>
-                Context.Create(["--log", Path.Join(blockingFile, "output.log")]));
-            Assert.StartsWith("Failed to open log file", exception.Message);
-        }
-        finally
-        {
-            File.Delete(blockingFile);
-        }
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var blockingFile = folder.WriteText("blocker.txt", "not a folder");
+
+        // Act & Assert: the usual log-open error is reported
+        var exception = Assert.Throws<InvalidOperationException>(() =>
+            Context.Create(["--log", Path.Join(blockingFile, "output.log")]));
+        Assert.StartsWith("Failed to open log file", exception.Message);
     }
 
     /// <summary>
@@ -696,8 +666,8 @@ public class ContextTests
     public void Context_Create_LogFlag_IsInputFile_ThrowsAndKeepsInput()
     {
         // Arrange: a Markdown file that is also named as the log file
-        using var folder = new TestFolder();
-        var input = folder.Write("guide.md", "# Guide\n");
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", "# Guide\n");
 
         // Act & Assert: the log file is refused, and opening it did not truncate the input
         var exception = Assert.Throws<InvalidOperationException>(() => Context.Create([input, "--log", input]));
@@ -713,9 +683,9 @@ public class ContextTests
     public void Context_Create_LogFlag_IsOutputFile_ThrowsAndKeepsOutput()
     {
         // Arrange: an existing PDF file that is also named as the log file
-        using var folder = new TestFolder();
-        var input = folder.Write("guide.md", "# Guide\n");
-        var output = folder.Write("out.pdf", "previous result");
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", "# Guide\n");
+        var output = folder.WriteText("out.pdf", "previous result");
 
         // Act & Assert: the log file is refused, and opening it did not truncate the output
         var exception = Assert.Throws<InvalidOperationException>(() =>
@@ -732,12 +702,9 @@ public class ContextTests
     public void Context_Create_LogFlag_IsInputFileThroughLinkedFolder_ThrowsAndKeepsInput()
     {
         // Arrange: a Markdown file in a real folder, and a symbolic link to the folder that names it as the log file
-        using var folder = new TestFolder();
-        var realFolder = folder.Combine("real");
-        Directory.CreateDirectory(realFolder);
-        var input = Path.Join(realFolder, "guide.md");
-        File.WriteAllText(input, "# Guide\n");
-        var linkFolder = folder.CreateFolderLink("link-to-real", realFolder);
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("real/guide.md", "# Guide\n");
+        var linkFolder = LinkGate.Create(folder, LinkGate.FolderKind, "link-to-real", "real");
 
         // Act & Assert: the log file is refused, and the input is intact
         Assert.Throws<InvalidOperationException>(() =>
@@ -752,12 +719,12 @@ public class ContextTests
     public void Context_Create_LogFlag_OtherFileThanInputAndOutput_OpensLogFile()
     {
         // Arrange: an input file, an output name, and a different log file
-        using var folder = new TestFolder();
-        var input = folder.Write("guide.md", "# Guide\n");
-        var log = folder.Combine("run.log");
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", "# Guide\n");
+        var log = folder.PathOf("run.log");
 
         // Act: open the log and write to it
-        using (var context = Context.Create([input, "-o", folder.Combine("out.pdf"), "--log", log]))
+        using (var context = Context.Create([input, "-o", folder.PathOf("out.pdf"), "--log", log]))
         {
             context.WriteLine("Test message");
         }
@@ -1005,23 +972,300 @@ public class ContextTests
     public void Context_WriteWarning_WritesToLogFile()
     {
         // Arrange: a log file
-        var logFile = Path.GetTempFileName();
-        try
-        {
-            // Act: write a warning to a silent context with a log
-            using (var context = Context.Create(["--silent", "--log", logFile]))
-            {
-                context.WriteWarning("Test warning in log");
-                Assert.Equal(0, context.ExitCode);
-            }
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var logFile = folder.PathOf("run.log");
 
-            // Assert: the log has the warning
-            Assert.Contains("Test warning in log", File.ReadAllText(logFile));
-        }
-        finally
+        // Act: write a warning to a silent context with a log
+        using (var context = Context.Create(["--silent", "--log", logFile]))
         {
-            File.Delete(logFile);
+            context.WriteWarning("Test warning in log");
+            Assert.Equal(0, context.ExitCode);
         }
+
+        // Assert: the log has the warning
+        Assert.Contains("Test warning in log", File.ReadAllText(logFile));
+    }
+
+    /// <summary>
+    ///     Test that --log replaces an existing log file when it is opened.
+    /// </summary>
+    [Fact]
+    public void Context_Create_LogFlag_ExistingLogFile_ReplacesOldContent()
+    {
+        // Arrange: a log file from an earlier run
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var log = folder.WriteText("run.log", "old entry\n");
+
+        // Act: open the log and write to it
+        using (var context = Context.Create(["--silent", "--log", log]))
+        {
+            context.WriteLine("new entry");
+        }
+
+        // Assert: only the new run is in the log
+        var text = File.ReadAllText(log);
+        Assert.Contains("new entry", text);
+        Assert.DoesNotContain("old entry", text);
+    }
+
+    /// <summary>
+    ///     Test that --log replaces a hard link at the log path as a name and never writes through it, so the file that
+    ///     it shares content with is not truncated.
+    /// </summary>
+    [Fact]
+    public void Context_Create_LogFlag_LogIsHardLinkToOtherFile_ReplacesLinkAndKeepsOtherFile()
+    {
+        // Arrange: a file that matters, and a hard link to it that is named as the log file
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var other = folder.WriteText("other.txt", "precious");
+        var log = LinkGate.Create(folder, LinkKind.HardLink, "run.log", "other.txt");
+
+        // Act: open the log and write to it
+        using (var context = Context.Create(["--silent", "--log", log]))
+        {
+            context.WriteLine("log entry");
+        }
+
+        // Assert: the log holds the entry, and the other file is unchanged
+        Assert.Contains("log entry", File.ReadAllText(log));
+        Assert.Equal("precious", File.ReadAllText(other));
+    }
+
+    /// <summary>
+    ///     Test that --log refuses a hard link to an input file, which needs no privilege to create.
+    /// </summary>
+    [Fact]
+    public void Context_Create_LogFlag_LogIsHardLinkToInput_ThrowsAndKeepsInput()
+    {
+        // Arrange: a Markdown file and a hard link to it that is named as the log file
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", "# Guide\n");
+        var log = LinkGate.Create(folder, LinkKind.HardLink, "run.log", "guide.md");
+
+        // Act & Assert: the log file is refused, and the input is intact
+        var exception = Assert.Throws<InvalidOperationException>(() => Context.Create([input, "--log", log]));
+        Assert.Contains("is also an input file", exception.Message);
+        Assert.Equal("# Guide\n", File.ReadAllText(input));
+    }
+
+    /// <summary>
+    ///     Test that --log refuses a symbolic link to the output file.
+    /// </summary>
+    [Fact]
+    public void Context_Create_LogFlag_LogIsSymbolicLinkToOutput_ThrowsAndKeepsOutput()
+    {
+        // Arrange: an existing output file and a symbolic link to it that is named as the log file
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", "# Guide\n");
+        var output = folder.WriteText("out.pdf", "previous result");
+        var log = LinkGate.Create(folder, LinkKind.SymbolicLinkFile, "run.log", "out.pdf");
+
+        // Act & Assert: the log file is refused, and the output is intact
+        var exception = Assert.Throws<InvalidOperationException>(() =>
+            Context.Create([input, "-o", output, "--log", log]));
+        Assert.Contains("is also the output file", exception.Message);
+        Assert.Equal("previous result", File.ReadAllText(output));
+    }
+
+    /// <summary>
+    ///     Test that --log refuses an output file that does not exist yet and has the same path as the log file.
+    /// </summary>
+    [Fact]
+    public void Context_Create_LogFlag_SamePathAsMissingOutput_Throws()
+    {
+        // Arrange: one path for the log file and for an output file that does not exist
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var path = folder.PathOf("out.pdf");
+
+        // Act & Assert: the same real path is refused although no file exists yet
+        var exception = Assert.Throws<InvalidOperationException>(() => Context.Create(["-o", path, "--log", path]));
+        Assert.Contains("is also the output file", exception.Message);
+        Assert.False(File.Exists(path));
+    }
+
+    /// <summary>
+    ///     Test that IsSameFile recognizes one file named in different ways: with dot segments, through a hard link,
+    ///     through a link to its folder, and (where the volume ignores case) in another letter case.
+    /// </summary>
+    [Fact]
+    public void Context_IsSameFile_DifferentNamesOfOneFile_ReturnsTrue()
+    {
+        // Arrange: a file, a hard link to it, and a link to its folder
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var file = folder.WriteText("real/input.md", "text");
+        var hardLink = LinkGate.Create(folder, LinkKind.HardLink, "hard.md", "real/input.md");
+        var linkFolder = LinkGate.Create(folder, LinkGate.FolderKind, "link-to-real", "real");
+        using var context = Context.Create([]);
+
+        // Act & Assert: every spelling names the same file
+        Assert.True(context.IsSameFile(file, file));
+        Assert.True(context.IsSameFile(file, Path.Join(folder.Path, "real", "..", "real", "input.md")));
+        Assert.True(context.IsSameFile(file, hardLink));
+        Assert.True(context.IsSameFile(file, Path.Join(linkFolder, "input.md")));
+    }
+
+    /// <summary>
+    ///     Test that IsSameFile tells two different files apart, also when one of them does not exist yet.
+    /// </summary>
+    [Fact]
+    public void Context_IsSameFile_DifferentFiles_ReturnsFalse()
+    {
+        // Arrange: two files with the same content, and a name that is not a file yet
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var first = folder.WriteText("first.md", "text");
+        var second = folder.WriteText("second.md", "text");
+        using var context = Context.Create([]);
+
+        // Act & Assert: content does not matter, only the file
+        Assert.False(context.IsSameFile(first, second));
+        Assert.False(context.IsSameFile(first, folder.PathOf("missing.md")));
+        Assert.True(context.IsSameFile(folder.PathOf("missing.md"), folder.PathOf("missing.md")));
+    }
+
+    /// <summary>
+    ///     Test that IsSameFile reports a malformed path as an argument error.
+    /// </summary>
+    [Fact]
+    public void Context_IsSameFile_MalformedPath_ThrowsArgumentException()
+    {
+        // Arrange
+        using var context = Context.Create([]);
+
+        // Act & Assert: a NUL character is not valid in a path
+        Assert.ThrowsAny<ArgumentException>(() => context.IsSameFile("bad\0name", "other.md"));
+    }
+
+    /// <summary>
+    ///     Test that FindCollision names the file that a report file would destroy, and finds nothing for another file.
+    /// </summary>
+    [Fact]
+    public void Context_FindCollision_InputOutputLogAndOther_NamesTheCollision()
+    {
+        // Arrange: an input, an output, and a log, all different files
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", "# Guide\n");
+        var output = folder.PathOf("out.pdf");
+        var log = folder.PathOf("run.log");
+        using var context = Context.Create([input, "-o", output, "--log", log]);
+
+        // Act & Assert: each role is found by its own file, and an unrelated file collides with nothing
+        Assert.Equal("the file is also an input file", context.FindCollision(input));
+        Assert.Equal("the file is also the output file", context.FindCollision(output));
+        Assert.Equal("the file is also the log file", context.FindCollision(log));
+        Assert.Null(context.FindCollision(folder.PathOf("results.trx")));
+    }
+
+    /// <summary>
+    ///     Test that the file scope follows links and enforces no root by default, and resolves relative paths against
+    ///     the working directory.
+    /// </summary>
+    [Fact]
+    public void Context_Create_NoFileAccessOptions_ScopeIsTrustedOverWorkingDirectory()
+    {
+        // Act
+        using var context = Context.Create([]);
+
+        // Assert: follow mode, no roots, base folder is the working directory
+        Assert.Equal(LinkMode.Follow, context.Files.LinkMode);
+        Assert.Empty(context.Files.Roots);
+        Assert.Equal(Path.GetFullPath(Environment.CurrentDirectory), context.Files.BaseDirectory);
+    }
+
+    /// <summary>
+    ///     Test that --file-access selects the link mode, in any case, and that the last value wins.
+    /// </summary>
+    [Theory]
+    [InlineData("follow", LinkMode.Follow)]
+    [InlineData("WITHIN", LinkMode.Within)]
+    [InlineData("Block", LinkMode.Block)]
+    public void Context_Create_FileAccessFlag_SelectsLinkMode(string value, LinkMode expected)
+    {
+        // Act
+        using var context = Context.Create(["--file-access", "follow", "--file-access", value]);
+
+        // Assert
+        Assert.Equal(expected, context.Files.LinkMode);
+    }
+
+    /// <summary>
+    ///     Test that within and block default to one root, the working directory.
+    /// </summary>
+    [Fact]
+    public void Context_Create_FileAccessWithin_WithoutRoot_RootIsWorkingDirectory()
+    {
+        // Act
+        using var within = Context.Create(["--file-access", "within"]);
+        using var block = Context.Create(["--file-access", "block"]);
+
+        // Assert: one root, the real path of the working directory
+        Assert.Single(within.Files.Roots);
+        Assert.Single(block.Files.Roots);
+        Assert.Equal(within.Files.BaseDirectory, within.Files.Roots[0], PathIdentity.Comparer);
+    }
+
+    /// <summary>
+    ///     Test that --allow-root alone implies the within mode, repeats, and resolves a relative root against the
+    ///     working directory.
+    /// </summary>
+    [Fact]
+    public void Context_Create_AllowRootFlag_ImpliesWithinWithEveryRoot()
+    {
+        // Arrange: two folders
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.CreateFolder("one");
+        folder.CreateFolder("two");
+
+        // Act
+        using var context = Context.Create(["--allow-root", folder.PathOf("one"), "--allow-root", folder.PathOf("two")]);
+
+        // Assert
+        Assert.Equal(LinkMode.Within, context.Files.LinkMode);
+        Assert.Equal(2, context.Files.Roots.Count);
+    }
+
+    /// <summary>
+    ///     Test that an unknown --file-access value, or a missing one, is reported with the three choices.
+    /// </summary>
+    [Fact]
+    public void Context_Create_FileAccessFlag_BadValue_ThrowsArgumentException()
+    {
+        // Act & Assert
+        var unknown = Assert.Throws<ArgumentException>(() => Context.Create(["--file-access", "everything"]));
+        var missing = Assert.Throws<ArgumentException>(() => Context.Create(["--file-access"]));
+        Assert.Equal(
+            "Option value 'everything' is not valid; --file-access takes follow, within, or block.",
+            unknown.Message);
+        Assert.Contains("--file-access requires a mode argument", missing.Message);
+    }
+
+    /// <summary>
+    ///     Test that --allow-root cannot be combined with --file-access follow, and needs a folder.
+    /// </summary>
+    [Fact]
+    public void Context_Create_AllowRootFlag_WithFollowOrWithoutValue_ThrowsArgumentException()
+    {
+        // Act & Assert
+        var follow = Assert.Throws<ArgumentException>(() =>
+            Context.Create(["--file-access", "follow", "--allow-root", "."]));
+        var missing = Assert.Throws<ArgumentException>(() => Context.Create(["--allow-root"]));
+        Assert.Equal(
+            "Option value '--allow-root' is not valid; it cannot be used with --file-access follow.",
+            follow.Message);
+        Assert.Contains("--allow-root requires a folder argument", missing.Message);
+    }
+
+    /// <summary>
+    ///     Test that a root that does not exist is refused before any input is read.
+    /// </summary>
+    [Fact]
+    public void Context_Create_AllowRootFlag_MissingFolder_ThrowsArgumentException()
+    {
+        // Arrange: a folder name that does not exist
+        using var folder = ScratchDirectory.Create("printmark_test_");
+
+        // Act & Assert: the scope refuses the root with a path error that the program reports as an error
+        var exception = Assert.Throws<PathException>(() => Context.Create(["--allow-root", folder.PathOf("missing")]));
+        Assert.Equal(PathFault.NotFound, exception.Fault);
     }
 }
 

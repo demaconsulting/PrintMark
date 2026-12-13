@@ -8,9 +8,9 @@ The unit is verified by unit tests in `PrintMarkCompilerTests.cs` that use the p
 `CompileOptions`, `CompileResult`, `MarkdownSource`, `Diagnostic`) and the internal accessibility check, and read the
 compiled PDF files back with PdfKit (page count, title, language, dates, media box, text). The stages behind the
 compiler (parser, theme, layout, renderer) are documented dependencies and are used for real; nothing is mocked. Tests
-that touch the file system use unique names (and, where they inspect a folder, a private folder) in the temporary folder
-of the operating system and delete what they create. Failures of the destination are provoked with real conditions, not
-mocks: a missing folder, a destination that is an existing folder, and a stream whose write throws.
+that touch the file system work in a scratch folder of the Shared Package FileScope (`ScratchDirectory`), whose scope is
+the one that the tests hand to the library, and delete what they create. Failures of the destination are provoked with
+real conditions, not mocks: a destination that is an existing folder, and a stream whose write throws.
 
 ### Test Environment
 
@@ -42,8 +42,8 @@ order of the stages is a failure.
 - `PrintMarkCompiler_Compile_FilePath_FailedWrite_LeavesDestinationUntouchedAndNoTemporaryFile`: the destination is an
   existing folder, which cannot be replaced by a file; the `IOException` or `UnauthorizedAccessException` reaches the
   caller, the folder and its content are intact, and no temporary file is left in the parent folder.
-- `PrintMarkCompiler_Compile_FilePath_MissingFolder_ThrowsDirectoryNotFoundException`: the .NET exception reaches the
-  caller.
+- `PrintMarkCompiler_Compile_FilePath_MissingFolder_CreatesFolders`: the scope creates the missing folders of the
+  output path and the file is written below them.
 - `PrintMarkCompiler_Compile_MissingOutput_ThrowsArgumentExceptionsAndWritesNothing`: a null stream, a null path, an
   empty path, a white-space path, and a read-only stream are rejected with the documented exception types naming
   `output` or `outputPath`, and the read-only stream is untouched.
@@ -53,7 +53,10 @@ order of the stages is a failure.
 - `PrintMarkCompiler_Compile_InvalidSources_ThrowArgumentExceptions`: null, empty, a null entry, and repeated names (the
   message names the repeated name), and a null stream.
 - `PrintMarkCompiler_MarkdownSource_Construction_ValidatesAndComparesByValue`: argument validation, value equality, and
-  a byte order mark that is honored when reading a file.
+  a byte order mark that is honored when reading a file through a scope; a null scope, a null path, and an empty path
+  are rejected.
+- `PrintMarkCompiler_Compile_MissingOutput_ThrowsArgumentExceptionsAndWritesNothing`: a null stream, a null scope, a
+  null, empty, or white-space path, and a read-only stream are rejected with exceptions that name the argument.
 - `PrintMarkCompiler_CompileOptions_Defaults_AreDocumented`: every default.
 - `PrintMarkCompiler_Constructor_InvalidOptions_ThrowsArgumentException`: empty title, bad language tags, a null
   keyword, and an undefined paper size are rejected, naming the options parameter.

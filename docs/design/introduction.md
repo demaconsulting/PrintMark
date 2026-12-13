@@ -35,15 +35,14 @@ software items, specifically:
   **StructureTagger** units
 - **PrintMarkTool (System)** — The `printmark` command-line tool that compiles Markdown files into one PDF file
 - **Program (Unit)** — The entry point of the tool: help command, dispatch, and exit code
-- **Cli (Subsystem)** — The command-line interface, with the **Context**, **HelpCommand**, **CompileCommand**, and
-  **FileIdentity** units
+- **Cli (Subsystem)** — The command-line interface, with the **Context**, **HelpCommand**, and **CompileCommand** units
 - **SelfTest (Subsystem)** — The self-validation behind `--validate`, with the **Validation** unit
-- **Utilities (Subsystem)** — Shared helpers, with the **PathHelpers** unit
 
 The following runtime OTS items and the Shared Package are also covered. They are consumed by the library or the tool at
 run time, but PrintMark delivers only some of them itself: the Liberation Fonts are shipped inside the library assembly
-(with their license) and the help cards inside the tool assembly, while Markdig, HelpCards, TestResults, and PdfKit are
-packages that NuGet restores as dependencies of the PrintMark packages and that PrintMark does not redistribute:
+(with their license) and the help cards inside the tool assembly, while Markdig, HelpCards, TestResults, PdfKit, and
+FileScope are packages that NuGet restores as dependencies of the PrintMark packages and that PrintMark does not
+redistribute:
 
 - **Markdig** — Markdown parser (a package dependency of the library)
 - **Liberation Fonts** — bundled typefaces, shipped in the library assembly and embedded in the output
@@ -52,6 +51,8 @@ packages that NuGet restores as dependencies of the PrintMark packages and that 
 - **TestResults** — writes the self-validation results of the tool as TRX or JUnit XML (a package dependency of the
   tool)
 - **PdfKit** (Shared Package) — PDF writing and font embedding (a package dependency consumed by the library)
+- **FileScope** (Shared Package) — safe, consistent file and path access with a caller-chosen link mode (a package
+  dependency consumed by the library and the tool)
 
 The following OTS items are also covered. All of them are OTS tools that build, test, and
 document the library and the tool but never ship with them:
@@ -99,17 +100,17 @@ The structure view shows the two systems of the repository, PrintMarkLibrary and
 consists of three units directly under it (`Compiler`, `MarkdownParser`, and `DocumentModel`), the `Theming` subsystem
 with its two units (`Theme` and `BuiltInTheme`), the `Layout` subsystem with its five units (`FontLibrary`,
 `LineBreaker`, `BlockLayouter`, `Paginator`, and `PageLayout`), and the `Rendering` subsystem with its two units
-(`PdfRenderer` and `StructureTagger`). Its runtime OTS items (Markdig and the Liberation Fonts) and its Shared Package
-(PdfKit) are parts of the system in the model. PrintMarkTool consists of one unit directly under it (`Program`), the
-`Cli` subsystem with its four units (`Context`, `HelpCommand`, `CompileCommand`, and `FileIdentity`), the `SelfTest`
-subsystem with its unit `Validation`, and the `Utilities` subsystem with its unit `PathHelpers`; its runtime OTS items
-are HelpCards and TestResults. The tool uses the library only through the public API of the `Compiler` unit.
+(`PdfRenderer` and `StructureTagger`). Its runtime OTS items (Markdig and the Liberation Fonts) and its Shared Packages
+(PdfKit and FileScope) are parts of the system in the model. PrintMarkTool consists of one unit directly under it
+(`Program`), the `Cli` subsystem with its three units (`Context`, `HelpCommand`, and `CompileCommand`), and the
+`SelfTest` subsystem with its unit `Validation`; its runtime OTS items are HelpCards and TestResults, and its Shared
+Package is FileScope. The tool uses the library only through the public API of the `Compiler` unit.
 
-The diagram below complements the structure view by showing the library in its run-time context: the `printmark` tool
-or an application calls the public entry point of the library (`Compiler`), which runs the parser, the `Layout`
-subsystem, and the `Rendering` subsystem in order, and the library relies on Markdig, the Liberation Fonts, and PdfKit.
-The `Theming` subsystem supplies the page geometry and styles to the layout. The SysML2 model remains the authority
-when the diagram and the model disagree.
+The diagram below complements the structure view by showing the library in its run-time context: the `printmark` tool or
+an application calls the public entry point of the library (`Compiler`), which runs the parser, the `Layout` subsystem,
+and the `Rendering` subsystem in order, and the library relies on Markdig, the Liberation Fonts, PdfKit, and FileScope
+(every file that it reads or writes goes through the scope of the caller). The `Theming` subsystem supplies the page
+geometry and styles to the layout. The SysML2 model remains the authority when the diagram and the model disagree.
 
 ![Architecture of PrintMark: the printmark tool or an application calls the Compiler of the library, which runs the
 Markdown parser, the layout engine, and the PDF renderer, and returns a tagged PDF file, the page count, and
@@ -158,16 +159,13 @@ src/DemaConsulting.PrintMark.Tool/
 ├── Cli/
 │   ├── Context.cs              — Argument parsing, output channels, and exit code (Context unit)
 │   ├── HelpCommand.cs          — The built-in `help` command (HelpCommand unit)
-│   ├── CompileCommand.cs       — Compiles the Markdown files into one PDF file (CompileCommand unit)
-│   └── FileIdentity.cs         — Decides whether two file names reach the same file (FileIdentity unit)
+│   └── CompileCommand.cs       — Compiles the Markdown files into one PDF file (CompileCommand unit)
 ├── Help/                       — Help cards embedded in the assembly (data of the HelpCommand unit)
-├── SelfTest/
-│   └── Validation.cs           — The self-validation suite behind `--validate` (Validation unit)
-└── Utilities/
-    └── PathHelpers.cs          — Output folder creation (PathHelpers unit)
+└── SelfTest/
+    └── Validation.cs           — The self-validation suite behind `--validate` (Validation unit)
 ```
 
-The tool follows the same rule: `Cli/`, `SelfTest/`, and `Utilities/` are subsystems, and `Program.cs` is the unit
+The tool follows the same rule: `Cli/` and `SelfTest/` are subsystems, and `Program.cs` is the unit
 directly under the system. The `Help/` folder holds the help cards, which are data of the `HelpCommand` unit.
 
 ## Document Conventions
@@ -202,7 +200,8 @@ Runtime OTS items and Shared Packages have parallel artifacts that sit beside th
 - Tests of runtime OTS items: `test/OtsSoftwareTests/{OtsName}Tests.cs` (never prefixed with a system name) for
   Markdig, the Liberation Fonts, and TestResults; HelpCards is verified through the tests of the tool
   (`test/DemaConsulting.PrintMark.Tool.Tests/`). Shared Packages are verified by direct tests of the package in
-  `test/OtsSoftwareTests/PdfKitTests.cs` and by tests of the system that uses them
+  `test/OtsSoftwareTests/PdfKitTests.cs` and `test/OtsSoftwareTests/FileScopeTests.cs` and by tests of the system that
+  uses them
 - SysML2 model: `docs/sysml2/model/ots.sysml` and `docs/sysml2/model/shared.sysml`
 
 ## References

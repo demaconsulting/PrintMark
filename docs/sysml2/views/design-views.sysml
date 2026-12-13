@@ -62,18 +62,13 @@ package PrintMarkDesignViews {
         expose SelfTestSubsystem;
     }
 
-    view UtilitiesView {
-        expose UtilitiesSubsystem;
-    }
-
     view CliDependenciesView {
         doc /* The dependencies of the units of the Cli subsystem, the Program that dispatches to them, and the units that they use. */
         expose PrintMarkTool_Program::Program;
         expose PrintMarkTool_Context::Context;
         expose PrintMarkTool_HelpCommand::HelpCommand;
         expose PrintMarkTool_CompileCommand::CompileCommand;
-        expose PrintMarkTool_FileIdentity::FileIdentity;
-        expose PrintMarkTool_PathHelpers::PathHelpers;
+        expose SharedPackages::FileScope;
         expose PrintMarkLibrary_Compiler::Compiler;
         expose OtsDependencies::HelpCards;
     }

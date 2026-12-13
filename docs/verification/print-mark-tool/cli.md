@@ -14,8 +14,10 @@ The help command is verified through `HelpCommand.Create`, which writes to in-me
 
 ### Test Environment
 
-N/A - standard test environment. The compilation scenarios write Markdown and PDF files into a scratch folder in the
-temporary folder of the operating system and delete it afterwards.
+N/A - standard test environment. The compilation scenarios write Markdown and PDF files into a scratch folder of
+FileScope (`ScratchDirectory`) in the temporary folder of the operating system and delete it afterwards. The link
+fixtures use the link kinds that the machine can create; a kind that it cannot create skips the test with a reason, or
+fails it when `FILESCOPE_REQUIRE_LINKS=1` (CI).
 
 ### Acceptance Criteria
 
@@ -32,6 +34,8 @@ temporary folder of the operating system and delete it afterwards.
   tool as a process.
 - A log file that is an input file or the output file, and an output file that is an input file, are refused with an
   `Error:` line on standard error and exit code 1, and none of the files is modified.
+- The file access options reach the file scope of every file: with `--file-access block` the compile command refuses an
+  input reached through a link, writes nothing, and exits with 1, while the default follows the link.
 
 ### Test Scenarios
 
@@ -116,6 +120,13 @@ an existing output file; each writes an `Error:` line on standard error that say
 the output file, the exit code is 1 each time, and the input and the output file still hold their content, confirming
 the protection across `Context`, `CompileCommand`, and `Program`. This scenario is tested by
 `CliSubsystem_FileProtection_Main_OutputOrLogIsInput_ReportsErrorAndKeepsFiles`.
+
+**CliSubsystem_FileAccess_ContextAndCompileCommand_BlockRefusesLinkedInput**: An input is named through a link to its
+folder and compiled with the default and then with `--file-access block --allow-root <folder>` through `Context.Create`
+and `CompileCommand.Run`; the default writes the PDF file, and the blocked run has the `Block` link mode in its scope,
+reports an error (exit code 1), and writes nothing, confirming that the options parsed by `Context` govern the files
+that the compile command reads. This scenario is tested by
+`CliSubsystem_FileAccess_ContextAndCompileCommand_BlockRefusesLinkedInput`.
 
 **CliSubsystem_CompileDiagnostics_WarningsAndErrors_UseStderrAndExitCodes**: A Markdown file with a construct that the
 library cannot render is compiled, and then a missing input file is named; the warning is written to standard error

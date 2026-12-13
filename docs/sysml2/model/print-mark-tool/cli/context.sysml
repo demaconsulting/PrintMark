@@ -12,9 +12,9 @@ package PrintMarkTool_Context {
             requirementFiles = ("docs/reqstream/print-mark-tool/cli/context.yaml");
         }
 
-        // The log file is created under its parent directory with the path helpers, and it is checked against the
-        // input files and the output file with the file identity unit before it is opened
-        dependency Context to PrintMarkTool_PathHelpers::PathHelpers;
-        dependency Context to PrintMarkTool_FileIdentity::FileIdentity;
+        // The context owns the file scope of the run (the link mode and roots of --file-access and --allow-root), opens
+        // the log file through it, and decides with it whether a file is the same file as an input, the output, or the
+        // log before the log or a results file replaces it
+        dependency Context to SharedPackages::FileScope;
     }
 }

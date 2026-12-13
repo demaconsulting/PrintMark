@@ -1,3 +1,4 @@
+using DemaConsulting.FileScope;
 using DemaConsulting.PdfKit;
 using DemaConsulting.PrintMark.Layout;
 using DemaConsulting.PrintMark.Rendering;
@@ -27,6 +28,14 @@ namespace DemaConsulting.PrintMark;
 ///         .NET exceptions of the operation (<see cref="IOException"/> and its subclasses).
 ///     </para>
 ///     <para>
+///         <b>Files.</b> The library touches a file only through a <see cref="Scope"/> that the caller creates and
+///         owns (<see cref="MarkdownSource.FromFile(Scope, string)"/> reads a file, and
+///         <see cref="Compile(IReadOnlyList{MarkdownSource}, Scope, string)"/> writes the PDF file), so the caller
+///         chooses the base folder for relative paths, the link mode (follow, within, or block), and the allowed
+///         roots for every file the library reads or writes. The overloads that take a stream or return bytes touch
+///         no file.
+///     </para>
+///     <para>
 ///         <b>Reproducible output.</b> The same sources and options always give the same bytes on the same .NET runtime:
 ///         nothing depends on the clock, the machine, the user, or random values, and a creation date is recorded only
 ///         when the options supply one. Two runtimes can compress the streams of the file differently, so the output of
@@ -39,10 +48,12 @@ namespace DemaConsulting.PrintMark;
 /// </remarks>
 /// <example>
 ///     <code language="csharp">
+/// using DemaConsulting.FileScope;
 /// using DemaConsulting.PrintMark;
 ///
+/// using var scope = Scope.Trusted();
 /// var compiler = new PrintMarkCompiler(new CompileOptions { Title = "User Guide", PageSize = PageSize.A4 });
-/// var result = compiler.Compile([MarkdownSource.FromFile("guide.md")], "guide.pdf");
+/// var result = compiler.Compile([MarkdownSource.FromFile(scope, "guide.md")], scope, "guide.pdf");
 /// foreach (var diagnostic in result.Diagnostics)
 /// {
 ///     Console.WriteLine($"{diagnostic.Severity} {diagnostic.Code}: {diagnostic.Message}");
@@ -135,31 +146,39 @@ public sealed class PrintMarkCompiler
     }
 
     /// <summary>
-    ///     Compiles Markdown sources into a PDF file and writes it to a file path.
+    ///     Compiles Markdown sources into a PDF file and writes it to a file path through a file scope.
     /// </summary>
     /// <remarks>
-    ///     The file is written to a temporary file in the folder of <paramref name="outputPath"/> and then moved over
-    ///     the destination, so the destination is only ever replaced by a complete file: a failed compilation, a failed
-    ///     write, or a failed move leaves an existing file untouched and removes the temporary file.
+    ///     The scope decides everything about the path: a relative path is resolved against the base folder of the
+    ///     scope, and the link mode and roots of the scope govern where the file may be written. The file is written
+    ///     atomically by the scope: to a temporary file in the folder of <paramref name="outputPath"/>, which then
+    ///     replaces the destination in one step. A missing folder is created, a symbolic link or hard link at the
+    ///     destination is replaced and never written through, and a failed compilation or write leaves an existing
+    ///     file untouched and leaves no temporary file.
     /// </remarks>
     /// <param name="sources">The Markdown sources, in document order. Must not be null or empty or contain null.</param>
-    /// <param name="outputPath">
-    ///     The path of the PDF file to write; an existing file is replaced. The folder must exist.
-    /// </param>
+    /// <param name="scope">The file scope through which the file is written. Must not be null; the caller owns it.</param>
+    /// <param name="outputPath">The path of the PDF file to write; an existing file is replaced.</param>
     /// <returns>The diagnostics and the page count.</returns>
-    /// <exception cref="ArgumentNullException">Thrown when <paramref name="sources"/> or <paramref name="outputPath"/> is null.</exception>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="sources"/>, <paramref name="scope"/>, or <paramref name="outputPath"/> is null.
+    /// </exception>
     /// <exception cref="ArgumentException">
     ///     Thrown when <paramref name="sources"/> is empty, contains null, or contains two sources with the same name, or
-    ///     when <paramref name="outputPath"/> is empty or white space.
+    ///     when <paramref name="outputPath"/> is empty, white space, or malformed (<see cref="PathException"/>).
     /// </exception>
-    /// <exception cref="IOException">Thrown when the file cannot be written (including <see cref="DirectoryNotFoundException"/>).</exception>
-    /// <exception cref="UnauthorizedAccessException">Thrown when the caller may not write the file.</exception>
-    public CompileResult Compile(IReadOnlyList<MarkdownSource> sources, string outputPath)
+    /// <exception cref="UnauthorizedAccessException">
+    ///     Thrown when the scope refuses the path (<see cref="PathAccessException"/>) or the caller may not write the
+    ///     file.
+    /// </exception>
+    /// <exception cref="IOException">Thrown when the file cannot be written.</exception>
+    public CompileResult Compile(IReadOnlyList<MarkdownSource> sources, Scope scope, string outputPath)
     {
+        ArgumentNullException.ThrowIfNull(scope);
         ArgumentException.ThrowIfNullOrWhiteSpace(outputPath);
 
         var bytes = Compile(sources, out var result);
-        WriteReplacing(outputPath, bytes);
+        scope.WriteFile(outputPath, bytes);
         return result;
     }
 
@@ -212,49 +231,6 @@ public sealed class PrintMarkCompiler
 
         result = new CompileResult(diagnostics, layout.PageCount);
         return rendered.Bytes;
-    }
-
-    /// <summary>
-    ///     Writes bytes to a file by writing a temporary file next to it and moving that over the destination.
-    /// </summary>
-    /// <param name="outputPath">The destination path; an existing file is replaced.</param>
-    /// <param name="bytes">The content to write.</param>
-    /// <exception cref="IOException">Thrown when the temporary file cannot be written or moved.</exception>
-    /// <exception cref="UnauthorizedAccessException">Thrown when the caller may not write the file.</exception>
-    private static void WriteReplacing(string outputPath, byte[] bytes)
-    {
-        // The temporary file lives in the folder of the destination so that the move stays on one volume and is atomic
-        var fullPath = Path.GetFullPath(outputPath);
-        var folder = Path.GetDirectoryName(fullPath) ?? throw new ArgumentException("The output path has no folder.", nameof(outputPath));
-        var temporaryPath = Path.Combine(folder, $".{Path.GetFileName(fullPath)}.{Guid.NewGuid():N}.tmp");
-
-        var committed = false;
-        try
-        {
-            using (var stream = new FileStream(temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-            {
-                stream.Write(bytes, 0, bytes.Length);
-                stream.Flush(true);
-            }
-
-            File.Move(temporaryPath, fullPath, overwrite: true);
-            committed = true;
-        }
-        finally
-        {
-            // A failure must not leave the temporary file behind; the destination was not touched before the move
-            if (!committed)
-            {
-                try
-                {
-                    File.Delete(temporaryPath);
-                }
-                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-                {
-                    // Best effort: the original failure is the one the caller needs to see
-                }
-            }
-        }
     }
 
     /// <summary>

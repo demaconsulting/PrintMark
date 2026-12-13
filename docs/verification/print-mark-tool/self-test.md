@@ -7,9 +7,9 @@ This document describes the subsystem-level verification strategy for the SelfTe
 The `SelfTest` subsystem is verified by integration tests defined in `SelfTestSubsystemTests.cs`. Each test exercises
 `Validation.Run` with a real `Context` to confirm that the subsystem produces correct output and result files across the
 supported result-format options, and that the compilation tests of the suite are run and reported. No mocking is
-applied; `Context`, `Program`, `CompileCommand`, the PrintMark library, and `PathHelpers` all execute their real
-implementations. Temporary directories are used for result file output to keep tests isolated and leave no permanent
-file-system side-effects.
+applied; `Context`, `Program`, `CompileCommand`, the PrintMark library, and the Shared Package FileScope all execute
+their real implementations. Scratch folders of FileScope (`ScratchDirectory`) are used for result file output to keep
+tests isolated and leave no permanent file-system side-effects.
 
 ### Test Environment
 
@@ -27,6 +27,7 @@ N/A - standard test environment.
 - The determinism test compares two compilations made on the same runtime; no comparison across runtimes is made.
 - An unsupported result file extension produces exit code 1 and no file is created.
 - A results file whose folder cannot be created produces an error, exit code 1, and no file.
+- A results file that is an input file of the run is refused with an error and exit code 1, and the file is unchanged.
 
 ### Test Scenarios
 
@@ -69,3 +70,8 @@ of two compilations on the same runtime runs as part of the suite and is reporte
 a context whose `ResultsFile` is a `.trx` path below an existing file, and a log file; `context.ExitCode` is 1, the log
 contains `Error: Failed to write results file:`, no results file exists, and the blocking file is unchanged. This
 scenario is tested by `SelfTestSubsystem_ValidationWorkflow_ResultsFolderBlockedByFile_EmitsErrorAndNoFile`.
+
+**SelfTestSubsystem_ValidationWorkflow_ResultsIsInputFile_EmitsErrorAndKeepsInput**: `Validation.Run` is called with an
+input file that has the name of a results file, the same path as `--results`, and a log file; `context.ExitCode` is 1,
+the log says that the file is also an input file, and the file keeps its content. This scenario is tested by
+`SelfTestSubsystem_ValidationWorkflow_ResultsIsInputFile_EmitsErrorAndKeepsInput`.

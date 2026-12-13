@@ -17,7 +17,8 @@ sections:
         justification: |
           This is the purpose of the library: callers hand over Markdown and get a print-ready document, in whichever
           form suits them, without any other program. A failing destination must be reported to the caller and must
-          never leave a damaged or half-written document behind.
+          never leave a damaged or half-written document behind, and a file destination is written atomically through
+          the file scope of the caller.
         children:
           - PrintMark-Compiler-Pipeline
           - PrintMark-Compiler-Outputs
@@ -44,10 +45,28 @@ sections:
           - PrintMark-Compiler-Sources
         tests:
           - PrintMarkLibrary_MarkdownSource_FromFile_ReadsUtf8TextAndKeepsPath
+          - PrintMarkLibrary_MarkdownSource_FromFile_RelativePath_IsResolvedAgainstTheScopeBase
           - PrintMarkLibrary_MarkdownSource_FromFile_MissingFile_ThrowsFileNotFoundException
           - PrintMarkLibrary_MarkdownSource_InvalidArguments_ThrowArgumentExceptions
           - PrintMarkLibrary_MultipleSources_TwoSources_ContentAppearsInSuppliedOrder
 
+      - id: PrintMark-Lib-FileAccess
+        title: >-
+          The library shall read a Markdown file and write a PDF file only through a file scope that the caller
+          supplies, so that the base folder, the link mode (follow, within, or block), and the allowed roots that the
+          caller chose govern every file that the library touches.
+        tags: [system]
+        justification: |
+          The library is used by tools that compile untrusted trees as well as by trusted ones, and later versions
+          resolve images and included files relative to the Markdown files. Every file access of the library goes
+          through the scope of the caller, so a link planted in a tree cannot make the library read or overwrite a file
+          that the caller did not allow, and the library has no file access of its own to audit.
+        children:
+          - PrintMark-Compiler-FileScope
+        tests:
+          - PrintMarkLibrary_MarkdownSource_FromFile_RelativePath_IsResolvedAgainstTheScopeBase
+          - PrintMarkLibrary_MarkdownSource_FromFile_LinkPolicyOfScope_GovernsWhichFilesAreRead
+          - PrintMarkLibrary_Compile_FilePath_ScopeGovernsOutput_RefusesOutsideRootAndNeverWritesThroughLinks
       - id: PrintMark-Lib-Headings
         title: >-
           The library shall render the six levels of Markdown headings (written with number signs or with

@@ -51,14 +51,18 @@ byte-for-byte comparisons, which are made within one runtime.
 - Exit code 0 is returned for all valid invocations, including a compilation that reports only warnings.
 - Exit code 1 is returned for all invalid invocations: no input file, a missing input file, a bad `SOURCE_DATE_EPOCH`,
   an unknown argument, a `--depth` outside 1 to 6, an unknown `help` topic, an output that is an input file, an output
-  that cannot be replaced, and an error that is found while `--silent` is given. There is no other failure code.
+  that cannot be replaced, a mistake in `--file-access` or `--allow-root`, an input that the link mode refuses, and an
+  error that is found while `--silent` is given. There is no other failure code.
 - Warnings are on standard error, errors are on standard error, and neither is on standard output.
 - The PDF file written by a compilation has the page count, paper size (US Letter by default), metadata, and text order
   that the arguments call for; `--justify` and `--number-headings` each act on their own; and the file is written only
   when the compilation has no error.
 - A failed run leaves an output file that already exists unchanged and leaves no temporary file; the output is never
-  written over an input file, and a `--log` file that is an input file or the output file is refused before it is
-  opened, so neither is truncated.
+  written over an input file (also through a hard link), and a `--log` file that is an input file or the output file is
+  refused before it is opened, so neither is replaced; a `--results` file that is an input file is refused too.
+- `--file-access` follows links by default and with `follow`, `within` follows a link only when its target is inside a
+  root, and `block` follows none; an input or output that the scope refuses is an error with exit code 1 and nothing is
+  written; a mistake in the options is reported before any input is read.
 - Compiling the same inputs twice on one runtime gives identical files, with and without `SOURCE_DATE_EPOCH`, and
   `SOURCE_DATE_EPOCH` sets the creation date of the file.
 - Results files are created at the specified paths when `--results` is used with `--validate`.
@@ -130,9 +134,15 @@ by `PrintMarkTool_OutputCannotBeReplaced_Failure_ReportsErrorAndLeavesNoTemporar
 
 **PrintMarkTool_OutputIsInput_Provided_ReportsErrorAndKeepsInput**: The output path is the input file; the tool exits
 with code 1 with the error that the output file is also an input file, and the input still holds its Markdown. Names
-that differ only in letter case, and links, are verified by the `FileIdentity` and `CompileCommand` unit tests, because
-whether they are the same file depends on the volume. This scenario is tested by
-`PrintMarkTool_OutputIsInput_Provided_ReportsErrorAndKeepsInput`.
+that differ only in letter case, and symbolic links and junctions, are verified by the `Context` and `CompileCommand`
+unit tests, because whether they are the same file depends on the volume and on the privilege to create the link. This
+scenario is tested by `PrintMarkTool_OutputIsInput_Provided_ReportsErrorAndKeepsInput`.
+
+**PrintMarkTool_OutputIsHardLinkToInput_Provided_ReportsErrorAndKeepsInput**: A hard link to the input file is named as
+the output; the tool exits with code 1 with the error that the output file is also an input file, and the input still
+holds its Markdown. A hard link needs no privilege, so this protection is verified on every machine, where the symbolic
+link and junction variants are verified by the unit tests only on machines that can create them. This scenario is tested
+by `PrintMarkTool_OutputIsHardLinkToInput_Provided_ReportsErrorAndKeepsInput`.
 
 **PrintMarkTool_LogIsInput_Provided_ReportsErrorAndKeepsInput**: The `--log` path is the input file; the tool exits
 with code 1 with an `Error: Failed to open log file` line that says the file is also an input file, no PDF file is
@@ -226,6 +236,32 @@ This scenario is tested by `PrintMarkTool_ResultsFlag_FolderCannotBeCreated_Repo
 working folder; the tool exits with code 1, the combined output is exactly `Error: --log requires a filename argument`
 (no parameter-name suffix), and no file is created. This scenario is tested by
 `PrintMarkTool_LogFlag_FollowedByOption_ReportsMissingValue`.
+
+**PrintMarkTool_ResultsIsInput_Provided_ReportsErrorAndKeepsInput**: An input file that has the name of a results
+file is passed to `--validate` and also named with `--results`; the self-tests run, the combined output contains
+`Error: Failed to write results file: the file is also an input file`, the tool exits with code 1, and the file is
+unchanged. This scenario is tested by `PrintMarkTool_ResultsIsInput_Provided_ReportsErrorAndKeepsInput`.
+
+**PrintMarkTool_FileAccessDefault_InputThroughLinkedFolder_WritesPdf**: A Markdown file is named through a link to its
+folder, with no file access option and with `--file-access follow`; both runs exit with code 0 and write the PDF file,
+because the default follows links as the tool always did. This scenario is tested by
+`PrintMarkTool_FileAccessDefault_InputThroughLinkedFolder_WritesPdf`.
+
+**PrintMarkTool_FileAccessBlock_InputThroughLinkedFolder_ReportsErrorAndWritesNothing**: The same input is compiled with
+`--file-access block --allow-root <folder>`; the tool exits with code 1 with one `Error:` line from the scope (no
+`Unexpected error`), and no PDF file is written. This scenario is tested by
+`PrintMarkTool_FileAccessBlock_InputThroughLinkedFolder_ReportsErrorAndWritesNothing`.
+
+**PrintMarkTool_FileAccessWithin_LinkInsideAndOutsideRoot_FollowsOnlyInside**: With `--file-access within` and one
+allowed root, an input reached through a link to a folder inside the root is compiled (exit code 0), and an input
+reached through a link to a folder outside every root is refused (exit code 1, an `Error:` line, no file written). This
+scenario is tested by `PrintMarkTool_FileAccessWithin_LinkInsideAndOutsideRoot_FollowsOnlyInside`.
+
+**PrintMarkTool_FileAccessOptions_Mistakes_ReportErrorBeforeReadingInputs**: A missing input is passed with an unknown
+mode, with `--allow-root` and `--file-access follow`, and with a root that does not exist; each run exits with code 1
+with one `Error:` line about the option (the two messages of the shared contract are asserted exactly), none mentions
+the missing input, which shows that the options are checked before any input is read, and no file is written. This
+scenario is tested by `PrintMarkTool_FileAccessOptions_Mistakes_ReportErrorBeforeReadingInputs`.
 
 **PrintMarkTool_ValidateWithDepth_DepthThree_OutputsCorrectHeadingLevel**: The `--validate` flag is combined with
 `--depth 3`; the combined output contains `###` (heading at depth 3) and the tool exits with code 0. This scenario is

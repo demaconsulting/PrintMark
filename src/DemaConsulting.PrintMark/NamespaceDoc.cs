@@ -14,6 +14,11 @@ namespace DemaConsulting.PrintMark;
 ///         images, HTML, footnotes) to readable text and reports it with a stable code instead of failing.
 ///     </para>
 ///     <para>
+///         The library reads and writes a file only through a <c>Scope</c> of DemaConsulting.FileScope that the caller
+///         creates and owns, so the caller chooses the base folder of relative paths, the link mode (follow, within, or
+///         block), and the allowed roots for every file the library touches.
+///     </para>
+///     <para>
 ///         The PDF file is tagged for accessibility (headings, paragraphs, lists, quotations, code, and links), embeds
 ///         the bundled Liberation fonts as subsets, and is identical for identical input and options (on the same .NET
 ///         runtime). All types are immutable and safe to share between threads. This namespace documentation is read by
@@ -24,10 +29,12 @@ namespace DemaConsulting.PrintMark;
 ///     Compile a Markdown file to a PDF file and print what the compiler reports.
 ///     <code language="csharp">
 /// using System;
+/// using DemaConsulting.FileScope;
 /// using DemaConsulting.PrintMark;
 ///
+/// using var scope = Scope.Trusted();
 /// var compiler = new PrintMarkCompiler(new CompileOptions { Title = "User Guide", PageSize = PageSize.A4 });
-/// var result = compiler.Compile([MarkdownSource.FromFile("guide.md")], "guide.pdf");
+/// var result = compiler.Compile([MarkdownSource.FromFile(scope, "guide.md")], scope, "guide.pdf");
 /// Console.WriteLine($"{result.PageCount} pages");
 /// foreach (var diagnostic in result.Diagnostics)
 /// {

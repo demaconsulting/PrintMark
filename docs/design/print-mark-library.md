@@ -34,15 +34,19 @@ reads the layout, which is why those are plain immutable values.
 
 - **`new PrintMarkCompiler(options)`** (inbound, constructor call): `options` may be null (the defaults); the title, if
   given, is not empty; the language is a language tag; the paper size and the keywords are valid.
-- **`Compile(sources, out result)`**, **`Compile(sources, stream)`**, and **`Compile(sources, path)`** (inbound, method
-  calls): `sources` is a non-empty list without null entries and without repeated names; the result gives the
+- **`Compile(sources, out result)`**, **`Compile(sources, stream)`**, and **`Compile(sources, scope, path)`** (inbound,
+  method calls): `sources` is a non-empty list without null entries and without repeated names; the result gives the
   diagnostics and the page count, the bytes are the PDF file, a stream is written and left open, and a file is written
-  through a temporary file in its folder that replaces the destination only after success (a failure leaves an
-  existing destination untouched and removes the temporary file). The stream must not be null and must be writable, and
-  the path must not be null, empty, or white space.
+  through the FileScope `Scope` that the caller supplies, which writes a temporary file in the folder of the path and
+  replaces the destination only after success (a failure leaves an existing destination untouched and leaves no
+  temporary file; the missing folders are created, and a link or hard link at the path is replaced and never written
+  through). The stream must not be null and must be writable, the scope must not be null, and the path must not be
+  null, empty, or white space.
 - **`MarkdownSource(name, text)`** (inbound, constructor call): `name` non-null and non-empty; `text` non-null.
-- **`MarkdownSource.FromFile(path)`** (inbound, method call reading a UTF-8 file): `path` non-null and non-empty; I/O
-  errors surface as the standard .NET exceptions.
+- **`MarkdownSource.FromFile(scope, path)`** (inbound, method call reading a UTF-8 file through the scope): `scope`
+  non-null; `path` non-null and non-empty; a relative path is resolved against the base folder of the scope, and the
+  link mode and roots of the scope decide whether the file may be read; I/O and access errors surface as the standard
+  .NET exceptions.
 - **`CompileOptions`** (inbound, immutable object with `init` properties): title, author, subject, keywords, language,
   paper size, justification, heading numbers, creation date, and stream compression, all optional.
 - **`CompileResult`** and **`Diagnostic`** (outbound, immutable records): the diagnostics have a severity, a stable code
@@ -57,13 +61,17 @@ All public types are immutable and safe to share between threads.
 
 ## Dependencies
 
-PrintMarkLibrary has two runtime dependencies and one bundled data set, each described in its own document:
+PrintMarkLibrary has three runtime dependencies and one bundled data set, each described in its own document:
 
 - **Markdig** (runtime OTS): parses Markdown; see *Markdig Integration Design* (`docs/design/ots/markdig.md`).
 - **Liberation Fonts** (runtime OTS): the bundled typefaces that the default theme names, shipped unmodified inside the
   assembly with their license; see *Liberation Fonts Integration Design* (`docs/design/ots/liberation-fonts.md`).
 - **PdfKit** (Shared Package): writes the PDF output and loads the bundled fonts; see *PdfKit Integration Design*
   (`docs/design/shared/pdf-kit.md`).
+- **FileScope** (Shared Package): every file that the library reads or writes goes through a `Scope` that the caller
+  creates and owns, so the base folder, the link mode, and the roots of the caller govern it; see *FileScope
+  Integration Design* (`docs/design/shared/file-scope.md`). The library project enables the banned-API list of
+  FileScope, so the build fails when library code uses a `System.IO` file API that bypasses a scope.
 
 The package references for analyzers, SourceLink, SBOM generation, and ApiMark are private build-time assets that do
 not flow to consumers. ApiMark generates the Markdown API reference that ships in the `api/` folder of the package from
@@ -92,9 +100,9 @@ dropping unsupported content, and never emitting an active link to anything but 
 6. **Rendering**: `PdfRenderer` draws the pages with PdfKit and the `StructureTagger` records the structure; the
    metadata is written; the result is the bytes of the PDF file and the diagnostics of rendering.
 7. **Accessibility check**: the finished bytes are opened and checked; each finding becomes a warning.
-8. **Output**: the bytes are returned, written to the stream, or written to the file (through a temporary file that is
-   moved over the destination only on success), together with the `CompileResult` (the diagnostics in the order of the
-   stages, and the page count).
+8. **Output**: the bytes are returned, written to the stream, or written to the file through the scope of the caller
+   (which replaces the destination in one step only on success), together with the `CompileResult` (the diagnostics in
+   the order of the stages, and the page count).
 
 ## Design Constraints
 

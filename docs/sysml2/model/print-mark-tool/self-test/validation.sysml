@@ -12,12 +12,12 @@ package PrintMarkTool_Validation {
             requirementFiles = ("docs/reqstream/print-mark-tool/self-test/validation.yaml");
         }
 
-        // The checks run the version and help paths of the program and the compile command in a context of their own,
-        // and the results file is created with the path helpers
+        // The checks run the version and help paths of the program and the compile command in a context of their own, in
+        // a scratch folder of the file scope, and the results file is written through the scope of the context
         dependency Validation to PrintMarkTool_Context::Context;
         dependency Validation to PrintMarkTool_Program::Program;
         dependency Validation to PrintMarkTool_CompileCommand::CompileCommand;
-        dependency Validation to PrintMarkTool_PathHelpers::PathHelpers;
+        dependency Validation to SharedPackages::FileScope;
 
         // Writes the self-validation results as TRX or JUnit XML files
         dependency Validation to OtsDependencies::TestResults;

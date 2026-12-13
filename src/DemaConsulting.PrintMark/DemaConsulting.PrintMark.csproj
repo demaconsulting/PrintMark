@@ -35,6 +35,7 @@
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <EnableNETAnalyzers>true</EnableNETAnalyzers>
     <AnalysisLevel>latest</AnalysisLevel>
+    <FileScopeBannedApis>true</FileScopeBannedApis>
 
     <!-- SBOM Configuration -->
     <GenerateSBOM>true</GenerateSBOM>
@@ -61,11 +62,15 @@ Install: `dotnet add package DemaConsulting.PrintMark` (targets .NET 10 and .NET
 
 ```csharp
 using System;
+using DemaConsulting.FileScope;
 using DemaConsulting.PrintMark;
+
+// A scope gives every file the library touches the caller's base folder and link policy (Trusted follows links)
+using var scope = Scope.Trusted();
 
 // Compile a Markdown file to a PDF file, with a title and A4 pages
 var compiler = new PrintMarkCompiler(new CompileOptions { Title = "User Guide", PageSize = PageSize.A4 });
-var result = compiler.Compile([MarkdownSource.FromFile("guide.md")], "guide.pdf");
+var result = compiler.Compile([MarkdownSource.FromFile(scope, "guide.md")], scope, "guide.pdf");
 
 // Markdown that cannot be rendered is replaced by readable text and reported, never a failure
 foreach (var diagnostic in result.Diagnostics)
@@ -74,16 +79,19 @@ foreach (var diagnostic in result.Diagnostics)
 }
 ```
 
-Where to start: `PrintMarkCompiler` (compiles `MarkdownSource` values to a PDF file), `CompileOptions` (title, metadata, language, `PageSize`, justification, heading numbers, creation date), `CompileResult` (the page count and the `Diagnostic` values found), and `DiagnosticSeverity` (how serious a diagnostic is).</ApiMarkLibraryDescription>
+Where to start: `PrintMarkCompiler` (compiles `MarkdownSource` values to a PDF file), `CompileOptions` (title, metadata, language, `PageSize`, justification, heading numbers, creation date), `CompileResult` (the page count and the `Diagnostic` values found), and `DiagnosticSeverity` (how serious a diagnostic is). Files are read and written only through a `Scope` of DemaConsulting.FileScope that you create and own (`Scope.Trusted()` for the behavior of a command-line tool, or `Scope.Create` with a link mode and roots for a boundary).</ApiMarkLibraryDescription>
     <ApiMarkEnforceDocs>Public</ApiMarkEnforceDocs>
     <ApiMarkEnforceDocsSeverity>Error</ApiMarkEnforceDocsSeverity>
   </PropertyGroup>
 
   <!-- Runtime Dependencies: Markdig parses the Markdown source; DemaConsulting.PdfKit.Core (a prerelease, so
-       this package can only be released as a prerelease while PdfKit is) writes the tagged PDF output. -->
+       this package can only be released as a prerelease while PdfKit is) writes the tagged PDF output;
+       DemaConsulting.FileScope (also a prerelease) gives every file the library touches the scope and link policy of
+       the caller (its Scope type is part of the public API). -->
   <ItemGroup>
     <PackageReference Include="Markdig" Version="1.6.0" />
     <PackageReference Include="DemaConsulting.PdfKit.Core" Version="0.1.0-beta.4" />
+    <PackageReference Include="DemaConsulting.FileScope" Version="0.1.0-beta.4" />
   </ItemGroup>
 
   <!-- Bundled Fonts: the Liberation Fonts (SIL Open Font License 1.1) are embedded unmodified by file name so the
@@ -116,6 +124,12 @@ Where to start: `PrintMarkCompiler` (compiles `MarkdownSource` values to a PDF f
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
     <PackageReference Include="SonarAnalyzer.CSharp" Version="10.35.0.4138">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <!-- Banned-API analyzer: FileScope's shipped list (FileScopeBannedApis) bans direct System.IO file-system access so
+         that all file and path access goes through DemaConsulting.FileScope (see docs/design/shared/file-scope.md) -->
+    <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="4.14.0">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>

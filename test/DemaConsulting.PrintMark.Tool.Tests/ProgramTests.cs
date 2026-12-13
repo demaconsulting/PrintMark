@@ -18,6 +18,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+using DemaConsulting.FileScope;
 using DemaConsulting.PrintMark.Tool.Cli;
 using DemaConsulting.PrintMark.Tool.Tests.Cli;
 
@@ -228,8 +229,8 @@ public class ProgramTests
     public void Program_Main_WithBlockedLogFolder_ReportsErrorAndReturnsOne()
     {
         // Arrange: a file that stands where the folder of the log file must be; capture stderr
-        var blockingFile = Path.Join(Path.GetTempPath(), $"program_test_{Guid.NewGuid()}.txt");
-        File.WriteAllText(blockingFile, "not a folder");
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        var blockingFile = scratch.WriteText("blocker.txt", "not a folder");
         var originalError = Console.Error;
         try
         {
@@ -248,7 +249,6 @@ public class ProgramTests
         finally
         {
             Console.SetError(originalError);
-            File.Delete(blockingFile);
         }
     }
 

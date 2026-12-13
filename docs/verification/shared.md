@@ -13,8 +13,10 @@ the ReqStream trace matrix records the mapping.
 | Shared Package | Verification Approach |
 | --- | --- |
 | PdfKit | Tests that load, measure, embed, save, and re-read the bundled fonts through PdfKit |
+| FileScope | Direct tests of the package in a scratch folder, and tests of the library and the tool that use a scope |
 
-The layout and rendering units use further PdfKit features, which their own verification documents cover.
+The layout and rendering units use further PdfKit features, which their own verification documents cover. The library
+and the tool use FileScope in every unit that touches a file; the verification documents of those units name the tests.
 
 Each Shared Package has an individual verification document (`docs/verification/shared/{package-name}.md`) that records
 the approach and the named test scenarios.

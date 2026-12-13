@@ -146,11 +146,43 @@ The following command-line options are supported:
 | `-?`, `-h`, `--help` | Display help message |
 | `--silent` | Suppress console output |
 | `--log <file>` | Write output to log file |
+| `--file-access <mode>` | How links are treated: `follow` (default), `within`, or `block` |
+| `--allow-root <folder>` | A folder files may be in (repeatable; implies `within`) |
 | `--validate` | Run self-validation |
 | `--results <file>`, `--result <file>` | Write validation results to file (TRX or JUnit format) |
 | `--depth <#>` | Set heading depth for markdown output (default: 1) |
 
 An argument that does not start with a dash is a Markdown input file.
+
+## File Access and Links
+
+By default the tool acts with the permissions of the person who runs it and follows symbolic links and junctions
+wherever they lead, as it always did. When you compile a tree that you do not fully trust, such as a pull request from a
+fork, a link inside it could make the tool read a file outside the tree, or write the PDF file or the log over a file
+elsewhere. `--file-access` lets you decide, for every file that the tool reads or writes (the Markdown files, the PDF
+file, the log file, and the results file):
+
+| Value | Meaning |
+| ----- | ------- |
+| `follow` | The default. Links are followed wherever they lead, and no folder is enforced. |
+| `within` | A link is followed only when its final target is inside an allowed root. Every path must be in a root. |
+| `block` | Every link is refused. Every path must be in a root. |
+
+`--allow-root <folder>` names a folder that files may be in; repeat it for several folders. `--allow-root` alone implies
+`within`, and it cannot be combined with `--file-access follow`. A relative root is relative to the working folder.
+With `within` or `block` and no `--allow-root`, the only root is the working folder. The values are not case-sensitive,
+and if you give `--file-access` twice, the last value wins. For example:
+
+```bash
+printmark docs/guide.md -o build/guide.pdf --file-access block --allow-root docs --allow-root build
+```
+
+A path that the choice refuses is an error (`Error: ...`, exit code 1) and nothing is written. A mistake in the options
+(an unknown value, a root that does not exist, `--allow-root` with `follow`) is reported before any input is read. These
+options are the same in every tool of DEMA Consulting that is built on FileScope. Whatever the mode, the tool never
+overwrites an input: the output file, the log file, and the results file must not be the same file as an input file,
+also through a link or a hard link, and the files are written as a whole (to a temporary file that replaces the old
+file), so a link or hard link at an output path is replaced and never written through.
 
 ## Diagnostics on the Command Line
 
@@ -226,7 +258,7 @@ stamp, and test results. Each test has a stable name:
 
 `--silent` suppresses console output. `--log <file>` writes the output to a log file, creating its folder when needed.
 The log file must not be one of the input files or the output file: the tool then reports an error and exits with code 1
-before it opens the log file, so no file is truncated. They combine:
+before it opens the log file, so no file is replaced. An existing log file is replaced, not appended to. They combine:
 `printmark guide.md -o guide.pdf --silent --log artifacts/logs/printmark.log`.
 
 ## Use in a CI Pipeline
@@ -249,11 +281,15 @@ warnings stay in the log:
 
 ## Compile a File
 
-Create a `PrintMarkCompiler` with the options you want, and call `Compile` with the Markdown sources and the PDF file to
-write:
+Create a `Scope` (a [FileScope](https://github.com/demaconsulting/FileScope) type, which the library reads and
+writes every file through), create a `PrintMarkCompiler` with the options you want, and call `Compile` with the Markdown
+sources, the scope, and the PDF file to write:
 
 ```csharp
+using DemaConsulting.FileScope;
 using DemaConsulting.PrintMark;
+
+using var scope = Scope.Trusted();
 
 var compiler = new PrintMarkCompiler(new CompileOptions
 {
@@ -263,7 +299,7 @@ var compiler = new PrintMarkCompiler(new CompileOptions
     NumberHeadings = true,
 });
 
-CompileResult result = compiler.Compile([MarkdownSource.FromFile("guide.md")], "guide.pdf");
+CompileResult result = compiler.Compile([MarkdownSource.FromFile(scope, "guide.md")], scope, "guide.pdf");
 
 Console.WriteLine($"{result.PageCount} pages, success: {result.Success}");
 foreach (Diagnostic diagnostic in result.Diagnostics)
@@ -273,9 +309,36 @@ foreach (Diagnostic diagnostic in result.Diagnostics)
 ```
 
 `MarkdownSource.FromFile` reads a file as UTF-8 text and uses its path as the source name. The output file is replaced,
-and its folder must exist. The compiler writes the PDF file to a temporary file in that folder and moves it over the
-destination only when the compilation and the write succeeded, so a failure leaves an existing file as it was and no
-temporary file behind.
+and its missing folders are created. The scope writes the PDF file to a temporary file in that folder and moves it over
+the destination only when the compilation and the write succeeded, so a failure leaves an existing file as it was and no
+temporary file behind, and a symbolic link or hard link at the destination is replaced and never written through.
+
+## Choose What the Library May Touch
+
+The library never reads or writes a file except through the `Scope` that you pass in, and never uses the working
+directory of the process. The scope holds three choices, which govern every file the library touches:
+
+- the **base folder** that relative paths are resolved against (`Scope.Trusted()` takes the working directory once, and
+  `Scope.Trusted(folder)` takes a folder that you name);
+- the **link mode**: `LinkMode.Follow` (links are followed wherever they lead), `LinkMode.Within` (a link is followed
+  only when its target is inside a root), or `LinkMode.Block` (every link is refused);
+- the **roots**, the folders that files must be in for `Within` and `Block`.
+
+```csharp
+using DemaConsulting.FileScope;
+using DemaConsulting.PrintMark;
+
+// Read and write only below the "work" folder, and refuse every link
+using var scope = Scope.Contained("/work", ["."], LinkMode.Block);
+
+var compiler = new PrintMarkCompiler();
+compiler.Compile([MarkdownSource.FromFile(scope, "docs/guide.md")], scope, "build/guide.pdf");
+```
+
+A path that the scope refuses throws an `UnauthorizedAccessException` (a `PathAccessException`), and a malformed path an
+`ArgumentException` (a `PathException`). You own the scope and dispose it when you are done. The overloads that take
+a stream or return bytes touch no file, so they need no scope. See the documentation of FileScope for everything that a
+scope offers.
 
 ## Compile Text in Memory
 
@@ -343,7 +406,7 @@ Misuse of the API is a programming error and throws before anything is written:
 ```csharp
 try
 {
-    compiler.Compile([], "guide.pdf");
+    compiler.Compile([], scope, "guide.pdf");
 }
 catch (ArgumentException ex)
 {
@@ -352,10 +415,11 @@ catch (ArgumentException ex)
 ```
 
 A null or empty list of sources, a null source, two sources with the same name, a missing output (a null stream, a
-stream that cannot be written, or a null, empty, or white-space path), and invalid options
-(an empty title, a language that is not a language tag, a null keyword, or an unknown page size) throw
-`ArgumentException` or one of its subclasses. A source file that does not exist throws `FileNotFoundException`, and a
-file that cannot be written throws an `IOException` or an `UnauthorizedAccessException`.
+stream that cannot be written, a null scope, or a null, empty, or white-space path), and invalid options (an empty
+title, a language that is not a language tag, a null keyword, or an unknown page size) throw `ArgumentException` or one
+of its subclasses. A source file that does not exist throws `FileNotFoundException`, a path that the scope refuses
+throws an `UnauthorizedAccessException`, and a file that cannot be written throws an `IOException` or an
+`UnauthorizedAccessException`.
 
 ## Thread Safety
 

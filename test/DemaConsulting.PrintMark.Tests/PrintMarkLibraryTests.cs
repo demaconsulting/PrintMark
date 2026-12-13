@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using DemaConsulting.FileScope;
 using DemaConsulting.PdfKit;
 
 namespace DemaConsulting.PrintMark.Tests;
@@ -130,24 +131,127 @@ public class PrintMarkLibraryTests
     [Fact]
     public void PrintMarkLibrary_MarkdownSource_FromFile_ReadsUtf8TextAndKeepsPath()
     {
-        // Arrange: write a UTF-8 file containing non-ASCII text to a unique temporary path
-        var path = Path.Combine(Path.GetTempPath(), $"printmark-{Guid.NewGuid():N}.md");
+        // Arrange: write a UTF-8 file containing non-ASCII text to a scratch folder
+        using var scratch = ScratchDirectory.Create("printmark_test_");
         const string text = "# Caf\u00E9 \u2014 Example\n";
-        File.WriteAllText(path, text, new System.Text.UTF8Encoding(false));
+        var path = scratch.WriteText("source.md", text);
 
-        try
-        {
-            // Act: read the file through the public API
-            var source = MarkdownSource.FromFile(path);
+        // Act: read the file through the public API
+        var source = MarkdownSource.FromFile(scratch.Scope, path);
 
-            // Assert: the text round-trips and the name is the path the caller supplied
-            Assert.Equal(text, source.Text);
-            Assert.Equal(path, source.Name);
-        }
-        finally
+        // Assert: the text round-trips and the name is the path the caller supplied
+        Assert.Equal(text, source.Text);
+        Assert.Equal(path, source.Name);
+    }
+
+    /// <summary>
+    ///     Proves that a relative path is resolved against the base folder of the scope the caller supplies, never
+    ///     against the working directory of the process, and that the name stays the path as supplied.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_MarkdownSource_FromFile_RelativePath_IsResolvedAgainstTheScopeBase()
+    {
+        // Arrange: a file below the base folder of the scope
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        scratch.WriteText("docs/chapter.md", "# Chapter\n");
+
+        // Act: read it by a path that is relative to the base of the scope
+        var source = MarkdownSource.FromFile(scratch.Scope, "docs/chapter.md");
+
+        // Assert: the content was found there, and the name is the relative path
+        Assert.Equal("# Chapter\n", source.Text);
+        Assert.Equal("docs/chapter.md", source.Name);
+    }
+
+    /// <summary>
+    ///     Proves that the link mode and the roots of the scope the caller supplies govern which Markdown file may be
+    ///     read: a link inside the root is followed in the within mode, a link that leads out is refused, and every link
+    ///     is refused in the block mode, while the follow mode reads through any link.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_MarkdownSource_FromFile_LinkPolicyOfScope_GovernsWhichFilesAreRead()
+    {
+        // Arrange: a root folder holding a link to a folder inside it and a link to a folder outside it
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        scratch.WriteText("root/real/inside.md", "# Inside\n");
+        scratch.WriteText("outside/secret.md", "# Secret\n");
+        var kind = OperatingSystem.IsWindows() ? LinkKind.Junction : LinkKind.SymbolicLinkFolder;
+        GateLink(scratch, kind, "root/to-inside", "root/real");
+        GateLink(scratch, kind, "root/to-outside", "outside");
+        var root = scratch.PathOf("root");
+
+        // Act
+        using var within = Scope.Contained(root, ["."], LinkMode.Within);
+        using var block = Scope.Contained(root, ["."], LinkMode.Block);
+        using var follow = Scope.Trusted(root);
+
+        // Assert: within follows the link that stays inside and refuses the one that leaves
+        Assert.Equal("# Inside\n", MarkdownSource.FromFile(within, "to-inside/inside.md").Text);
+        Assert.ThrowsAny<UnauthorizedAccessException>(() => MarkdownSource.FromFile(within, "to-outside/secret.md"));
+
+        // Assert: block refuses both links, and reads the file that is reached without a link
+        Assert.ThrowsAny<UnauthorizedAccessException>(() => MarkdownSource.FromFile(block, "to-inside/inside.md"));
+        Assert.Equal("# Inside\n", MarkdownSource.FromFile(block, "real/inside.md").Text);
+
+        // Assert: follow reads through both
+        Assert.Equal("# Secret\n", MarkdownSource.FromFile(follow, "to-outside/secret.md").Text);
+    }
+
+    /// <summary>
+    ///     Proves that a scope with roots refuses to write the PDF file outside them and writes nothing, and that the
+    ///     PDF file replaces a hard link at its path instead of writing through it.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Compile_FilePath_ScopeGovernsOutput_RefusesOutsideRootAndNeverWritesThroughLinks()
+    {
+        // Arrange: a root folder, a sibling outside it, and a hard link inside the root to a file outside it
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        scratch.CreateFolder("root");
+        var other = scratch.WriteText("outside/other.txt", "precious");
+        GateLink(scratch, LinkKind.HardLink, "root/out.pdf", "outside/other.txt");
+        using var contained = Scope.Create(new ScopeOptions
         {
-            File.Delete(path);
+            BaseDirectory = scratch.PathOf("root"),
+            Roots = ["."],
+            LinkMode = LinkMode.Within,
+            AllowHardLinks = true
+        });
+        var compiler = new PrintMarkCompiler();
+        MarkdownSource[] sources = [new("doc.md", "# Title\n\nSome text.\n")];
+
+        // Act / Assert: an output outside the root is refused, and nothing is created there
+        Assert.ThrowsAny<UnauthorizedAccessException>(() => compiler.Compile(sources, contained, scratch.PathOf("outside/new.pdf")));
+        Assert.False(File.Exists(scratch.PathOf("outside/new.pdf")));
+
+        // Act: write onto the hard link inside the root
+        compiler.Compile(sources, contained, "out.pdf");
+
+        // Assert: the name was replaced by the PDF file and the file it shared content with is unchanged
+        Assert.StartsWith("%PDF-", System.Text.Encoding.Latin1.GetString(File.ReadAllBytes(scratch.PathOf("root/out.pdf")), 0, 5), StringComparison.Ordinal);
+        Assert.Equal("precious", File.ReadAllText(other));
+    }
+
+    /// <summary>
+    ///     Creates a link in a scratch folder, skipping the test when the machine cannot create the kind and failing it
+    ///     when the run requires the kind (<c>FILESCOPE_REQUIRE_LINKS=1</c>, as in CI).
+    /// </summary>
+    /// <param name="scratch">The scratch folder.</param>
+    /// <param name="kind">The kind of link.</param>
+    /// <param name="link">The link, relative to the scratch folder.</param>
+    /// <param name="target">The target, relative to the scratch folder.</param>
+    private static void GateLink(ScratchDirectory scratch, LinkKind kind, string link, string target)
+    {
+        if (!scratch.CanCreateLink(kind, out var reason))
+        {
+            if (ScratchDirectory.IsLinkRequired(kind))
+            {
+                Assert.Fail(reason);
+            }
+
+            Assert.Skip(reason);
         }
+
+        Assert.True(scratch.TryCreateLink(kind, link, target, out _, out reason), reason);
     }
 
     /// <summary>
@@ -156,11 +260,12 @@ public class PrintMarkLibraryTests
     [Fact]
     public void PrintMarkLibrary_MarkdownSource_FromFile_MissingFile_ThrowsFileNotFoundException()
     {
-        // Arrange: a path in a unique temporary name that does not exist
-        var path = Path.Combine(Path.GetTempPath(), $"printmark-missing-{Guid.NewGuid():N}.md");
+        // Arrange: a path in a scratch folder that does not exist
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        var path = scratch.PathOf("missing.md");
 
         // Act / Assert: the I/O problem surfaces to the caller
-        Assert.Throws<FileNotFoundException>(() => MarkdownSource.FromFile(path));
+        Assert.Throws<FileNotFoundException>(() => MarkdownSource.FromFile(scratch.Scope, path));
     }
 
     /// <summary>
@@ -205,37 +310,31 @@ public class PrintMarkLibraryTests
     [Fact]
     public void PrintMarkLibrary_Compile_Markdown_WritesPdfToStreamFileAndBytes()
     {
-        // Arrange: a compiler with defaults, one source, and a unique output path
+        // Arrange: a compiler with defaults, one source, and an output path in a scratch folder
         var compiler = new PrintMarkCompiler();
         MarkdownSource[] sources = [new("doc.md", "# Title\n\nSome text.\n")];
-        var path = Path.Combine(Path.GetTempPath(), $"printmark-{Guid.NewGuid():N}.pdf");
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        var path = scratch.PathOf("out.pdf");
         using var stream = new MemoryStream();
 
-        try
-        {
-            // Act: compile to a stream, to a file, and to bytes
-            var streamResult = compiler.Compile(sources, stream);
-            var fileResult = compiler.Compile(sources, path);
-            var bytes = compiler.Compile(sources, out var bytesResult);
+        // Act: compile to a stream, to a file, and to bytes
+        var streamResult = compiler.Compile(sources, stream);
+        var fileResult = compiler.Compile(sources, scratch.Scope, path);
+        var bytes = compiler.Compile(sources, out var bytesResult);
 
-            // Assert: all three give a PDF file with the page count from the result, and identical content
-            Assert.StartsWith("%PDF-", System.Text.Encoding.Latin1.GetString(bytes, 0, 5), StringComparison.Ordinal);
-            Assert.Equal(bytes, stream.ToArray());
-            Assert.True(stream.CanWrite, "The stream must be left open");
-            Assert.Equal(bytes, File.ReadAllBytes(path));
-            Assert.Equal(1, streamResult.PageCount);
-            Assert.Equal(1, fileResult.PageCount);
-            Assert.Equal(1, bytesResult.PageCount);
-            Assert.True(bytesResult.Success);
-            Assert.Empty(bytesResult.Diagnostics);
-            using var pdf = PdfReadback.Open(bytes);
-            Assert.Equal(1, pdf.PageCount);
-            Assert.Contains("Some text.", pdf.FoldedAllText, StringComparison.Ordinal);
-        }
-        finally
-        {
-            File.Delete(path);
-        }
+        // Assert: all three give a PDF file with the page count from the result, and identical content
+        Assert.StartsWith("%PDF-", System.Text.Encoding.Latin1.GetString(bytes, 0, 5), StringComparison.Ordinal);
+        Assert.Equal(bytes, stream.ToArray());
+        Assert.True(stream.CanWrite, "The stream must be left open");
+        Assert.Equal(bytes, File.ReadAllBytes(path));
+        Assert.Equal(1, streamResult.PageCount);
+        Assert.Equal(1, fileResult.PageCount);
+        Assert.Equal(1, bytesResult.PageCount);
+        Assert.True(bytesResult.Success);
+        Assert.Empty(bytesResult.Diagnostics);
+        using var pdf = PdfReadback.Open(bytes);
+        Assert.Equal(1, pdf.PageCount);
+        Assert.Contains("Some text.", pdf.FoldedAllText, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -247,34 +346,24 @@ public class PrintMarkLibraryTests
     [Fact]
     public void PrintMarkLibrary_Compile_FailingOutput_ReportsIoErrorAndKeepsExistingOutput()
     {
-        // Arrange: a stream that fails on write, a missing folder, and a destination that is an existing folder
+        // Arrange: a stream that fails on write, and a destination that is an existing folder
         var compiler = new PrintMarkCompiler();
         MarkdownSource[] sources = [new("doc.md", "# Title\n\nSome text.\n")];
         using var failing = new FailingStream();
-        var root = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), $"printmark-{Guid.NewGuid():N}")).FullName;
-        var missing = Path.Combine(root, "missing", "out.pdf");
-        var destination = Directory.CreateDirectory(Path.Combine(root, "out.pdf")).FullName;
-        File.WriteAllText(Path.Combine(destination, "keep.txt"), "keep");
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        var keep = scratch.WriteText("out.pdf/keep.txt", "keep");
+        var destination = scratch.PathOf("out.pdf");
 
-        try
-        {
-            // Act
-            var streamFailure = Assert.Throws<IOException>(() => compiler.Compile(sources, failing));
-            var missingFailure = Record.Exception(() => compiler.Compile(sources, missing));
-            var destinationFailure = Record.Exception(() => compiler.Compile(sources, destination));
+        // Act
+        var streamFailure = Assert.Throws<IOException>(() => compiler.Compile(sources, failing));
+        var destinationFailure = Record.Exception(() => compiler.Compile(sources, scratch.Scope, destination));
 
-            // Assert: the stream stays open, the I/O problems reach the caller, and nothing was damaged or left behind
-            Assert.Equal("The stream failed.", streamFailure.Message);
-            Assert.True(failing.CanWrite);
-            Assert.IsType<DirectoryNotFoundException>(missingFailure);
-            Assert.True(destinationFailure is IOException or UnauthorizedAccessException, $"Unexpected: {destinationFailure}");
-            Assert.Equal("keep", File.ReadAllText(Path.Combine(destination, "keep.txt")));
-            Assert.Equal([destination], Directory.GetFileSystemEntries(root));
-        }
-        finally
-        {
-            Directory.Delete(root, true);
-        }
+        // Assert: the stream stays open, the I/O problems reach the caller, and nothing was damaged or left behind
+        Assert.Equal("The stream failed.", streamFailure.Message);
+        Assert.True(failing.CanWrite);
+        Assert.True(destinationFailure is IOException or UnauthorizedAccessException, $"Unexpected: {destinationFailure}");
+        Assert.Equal("keep", File.ReadAllText(keep));
+        Assert.Equal([destination], Directory.GetFileSystemEntries(scratch.Path));
     }
 
     /// <summary>
@@ -1186,8 +1275,10 @@ public class PrintMarkLibraryTests
 
         // Act / Assert: outputs
         Assert.Throws<ArgumentNullException>(() => compiler.Compile(valid, (Stream)null!));
-        Assert.Throws<ArgumentNullException>(() => compiler.Compile(valid, (string)null!));
-        Assert.Throws<ArgumentException>(() => compiler.Compile(valid, string.Empty));
+        using var scope = Scope.Trusted();
+        Assert.Throws<ArgumentNullException>(() => compiler.Compile(valid, null!, "out.pdf"));
+        Assert.Throws<ArgumentNullException>(() => compiler.Compile(valid, scope, null!));
+        Assert.Throws<ArgumentException>(() => compiler.Compile(valid, scope, string.Empty));
         using var readOnly = new MemoryStream([1, 2, 3], false);
         Assert.Throws<ArgumentException>(() => compiler.Compile(valid, readOnly));
 

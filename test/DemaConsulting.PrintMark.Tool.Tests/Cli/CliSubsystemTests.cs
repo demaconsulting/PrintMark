@@ -18,6 +18,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+using DemaConsulting.FileScope;
 using DemaConsulting.PrintMark.Tool.Cli;
 
 namespace DemaConsulting.PrintMark.Tool.Tests.Cli;
@@ -259,29 +260,18 @@ public class CliSubsystemTests
     public void CliSubsystem_ResultsFlow_ContextAndProgram_WritesResultsFile()
     {
         // Arrange: temporary results file path and validation command with results output
-        var tempDir = Path.GetTempPath();
-        var resultsFile = Path.Join(tempDir, $"cli_test_{Guid.NewGuid()}.trx");
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        var resultsFile = scratch.PathOf("file.trx");
         var args = new[] { "--validate", "--silent", "--results", resultsFile };
 
-        try
-        {
-            // Act: create context and run program logic
-            using var context = Context.Create(args);
-            Program.Run(context);
+        // Act: create context and run program logic
+        using var context = Context.Create(args);
+        Program.Run(context);
 
-            // Assert: results flag is parsed, validation runs, and results file is written
-            Assert.Equal(resultsFile, context.ResultsFile);
-            Assert.Equal(0, context.ExitCode);
-            Assert.True(File.Exists(resultsFile), "Results file should be written to specified path");
-        }
-        finally
-        {
-            // Cleanup
-            if (File.Exists(resultsFile))
-            {
-                File.Delete(resultsFile);
-            }
-        }
+        // Assert: results flag is parsed, validation runs, and results file is written
+        Assert.Equal(resultsFile, context.ResultsFile);
+        Assert.Equal(0, context.ExitCode);
+        Assert.True(File.Exists(resultsFile), "Results file should be written to specified path");
     }
 
     /// <summary>
@@ -291,35 +281,24 @@ public class CliSubsystemTests
     public void CliSubsystem_LogFlow_ContextAndProgram_WritesLogFile()
     {
         // Arrange: temporary log file path and version command with log output
-        var tempDir = Path.GetTempPath();
-        var logFile = Path.Join(tempDir, $"cli_test_{Guid.NewGuid()}.log");
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        var logFile = scratch.PathOf("file.log");
         var args = new[] { "--version", "--log", logFile };
 
-        try
+        // Act: create context and run program logic
+        using (var context = Context.Create(args))
         {
-            // Act: create context and run program logic
-            using (var context = Context.Create(args))
-            {
-                Program.Run(context);
+            Program.Run(context);
 
-                // Assert: version flag is parsed and exit code is success
-                Assert.True(context.Version, "Context should parse version flag");
-                Assert.Equal(0, context.ExitCode);
-            }
+            // Assert: version flag is parsed and exit code is success
+            Assert.True(context.Version, "Context should parse version flag");
+            Assert.Equal(0, context.ExitCode);
+        }
 
-            // Assert: log file is written with version output
-            Assert.True(File.Exists(logFile), "Log file should be created at specified path");
-            var logContent = File.ReadAllText(logFile);
-            Assert.False(string.IsNullOrWhiteSpace(logContent), "Log file should contain version output");
-        }
-        finally
-        {
-            // Cleanup
-            if (File.Exists(logFile))
-            {
-                File.Delete(logFile);
-            }
-        }
+        // Assert: log file is written with version output
+        Assert.True(File.Exists(logFile), "Log file should be created at specified path");
+        var logContent = File.ReadAllText(logFile);
+        Assert.False(string.IsNullOrWhiteSpace(logContent), "Log file should contain version output");
     }
 
     /// <summary>
@@ -387,29 +366,18 @@ public class CliSubsystemTests
     public void CliSubsystem_ResultAliasFlow_ContextAndProgram_WritesResultsFile()
     {
         // Arrange: temporary results file path and validation command with legacy --result alias
-        var tempDir = Path.GetTempPath();
-        var resultsFile = Path.Join(tempDir, $"cli_test_{Guid.NewGuid()}.trx");
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        var resultsFile = scratch.PathOf("file.trx");
         var args = new[] { "--validate", "--silent", "--result", resultsFile };
 
-        try
-        {
-            // Act: create context and run program logic
-            using var context = Context.Create(args);
-            Program.Run(context);
+        // Act: create context and run program logic
+        using var context = Context.Create(args);
+        Program.Run(context);
 
-            // Assert: legacy --result alias is parsed, validation runs, and results file is written
-            Assert.Equal(resultsFile, context.ResultsFile);
-            Assert.Equal(0, context.ExitCode);
-            Assert.True(File.Exists(resultsFile), "Results file should be written to specified path");
-        }
-        finally
-        {
-            // Cleanup
-            if (File.Exists(resultsFile))
-            {
-                File.Delete(resultsFile);
-            }
-        }
+        // Assert: legacy --result alias is parsed, validation runs, and results file is written
+        Assert.Equal(resultsFile, context.ResultsFile);
+        Assert.Equal(0, context.ExitCode);
+        Assert.True(File.Exists(resultsFile), "Results file should be written to specified path");
     }
 
     /// <summary>
@@ -419,34 +387,23 @@ public class CliSubsystemTests
     public void CliSubsystem_DepthFlow_ContextAndProgram_AdjustsHeadingDepth()
     {
         // Arrange: command line with --validate, --depth 2, and a log file to capture output
-        var tempDir = Path.GetTempPath();
-        var logFile = Path.Join(tempDir, $"cli_test_{Guid.NewGuid()}.log");
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        var logFile = scratch.PathOf("file.log");
         var args = new[] { "--validate", "--silent", "--depth", "2", "--log", logFile };
 
-        try
+        // Act: create context and run program logic
+        using (var context = Context.Create(args))
         {
-            // Act: create context and run program logic
-            using (var context = Context.Create(args))
-            {
-                Program.Run(context);
+            Program.Run(context);
 
-                // Assert: depth is parsed correctly
-                Assert.Equal(2, context.HeadingDepth);
-                Assert.Equal(0, context.ExitCode);
-            }
+            // Assert: depth is parsed correctly
+            Assert.Equal(2, context.HeadingDepth);
+            Assert.Equal(0, context.ExitCode);
+        }
 
-            // Assert: log contains level-2 heading
-            var logContent = File.ReadAllText(logFile);
-            Assert.Contains("## DEMA Consulting", logContent);
-        }
-        finally
-        {
-            // Cleanup
-            if (File.Exists(logFile))
-            {
-                File.Delete(logFile);
-            }
-        }
+        // Assert: log contains level-2 heading
+        var logContent = File.ReadAllText(logFile);
+        Assert.Contains("## DEMA Consulting", logContent);
     }
 
     /// <summary>
@@ -476,9 +433,9 @@ public class CliSubsystemTests
     public void CliSubsystem_CompileFlow_ContextAndCompileCommand_WritesPdf()
     {
         // Arrange: a Markdown file and a command line with several options; no console output wanted
-        using var folder = new TestFolder();
-        var input = folder.Write("guide.md", "# Guide\n\nHello world.\n");
-        var output = folder.Combine("guide.pdf");
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", "# Guide\n\nHello world.\n");
+        var output = folder.PathOf("guide.pdf");
         var args = new[] { "--silent", input, "-o", output, "--title", "Manual", "--page-size", "a4", "--number-headings" };
 
         // Act: create context and run the compile command
@@ -500,9 +457,9 @@ public class CliSubsystemTests
     public void CliSubsystem_CompileDiagnostics_WarningsAndErrors_UseStderrAndExitCodes()
     {
         // Arrange: a document that causes a warning, a missing file, and the console channels
-        using var folder = new TestFolder();
-        var table = folder.Write("table.md", "| a | b |\n|---|---|\n| 1 | 2 |\n");
-        var output = folder.Combine("table.pdf");
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var table = folder.WriteText("table.md", "| a | b |\n|---|---|\n| 1 | 2 |\n");
+        var output = folder.PathOf("table.pdf");
         var originalOut = Console.Out;
         var originalError = Console.Error;
         using var capturedOut = new StringWriter();
@@ -517,7 +474,7 @@ public class CliSubsystemTests
             using var warnContext = Context.Create([table, "-o", output]);
             Program.Run(warnContext);
             var warnError = capturedError.ToString();
-            using var errorContext = Context.Create([folder.Combine("missing.md"), "-o", folder.Combine("other.pdf")]);
+            using var errorContext = Context.Create([folder.PathOf("missing.md"), "-o", folder.PathOf("other.pdf")]);
             Program.Run(errorContext);
 
             // Assert: the warning is on standard error and leaves the exit code at 0; the error exits with 1
@@ -527,7 +484,7 @@ public class CliSubsystemTests
             Assert.DoesNotContain("Warning: ", capturedOut.ToString());
             Assert.Equal(1, errorContext.ExitCode);
             Assert.Contains("Error: Input file", capturedError.ToString());
-            Assert.False(File.Exists(folder.Combine("other.pdf")));
+            Assert.False(File.Exists(folder.PathOf("other.pdf")));
         }
         finally
         {
@@ -544,11 +501,11 @@ public class CliSubsystemTests
     public void CliSubsystem_CompileFlow_AllOptions_ReachPdf()
     {
         // Arrange: a Markdown file with headings and a long paragraph, and a command line with every compile option
-        using var folder = new TestFolder();
+        using var folder = ScratchDirectory.Create("printmark_test_");
         var words = string.Join(' ', Enumerable.Range(0, 150).Select(i => $"word{i}"));
-        var input = folder.Write("guide.md", $"# Intro\n\n## Scope\n\n{words}\n");
-        var plain = folder.Combine("plain.pdf");
-        var output = folder.Combine("all.pdf");
+        var input = folder.WriteText("guide.md", $"# Intro\n\n## Scope\n\n{words}\n");
+        var plain = folder.PathOf("plain.pdf");
+        var output = folder.PathOf("all.pdf");
 
         // Act: compile the file plainly and with every option through context creation and the compile command
         using var plainContext = Context.Create(["--silent", input, "-o", plain]);
@@ -609,9 +566,9 @@ public class CliSubsystemTests
     public void CliSubsystem_FileProtection_Main_OutputOrLogIsInput_ReportsErrorAndKeepsFiles()
     {
         // Arrange: an input file, and an existing output file
-        using var folder = new TestFolder();
-        var input = folder.Write("guide.md", "# Guide\n\nHello world.\n");
-        var output = folder.Write("out.pdf", "previous result");
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", "# Guide\n\nHello world.\n");
+        var output = folder.WriteText("out.pdf", "previous result");
 
         // Act: run the entry point with the output named as the input, with the log named as the input, and with the
         // log named as the output
@@ -638,17 +595,17 @@ public class CliSubsystemTests
     public void CliSubsystem_CompileErrors_Main_ReportOnStderrExitOneAndWriteNoPdf()
     {
         // Arrange: an input file, and three command lines that each fail in a different place
-        using var folder = new TestFolder();
-        var input = folder.Write("guide.md", "# Guide\n\nHello world.\n");
-        var missingOutput = folder.Combine("missing.pdf");
-        var languageOutput = folder.Combine("language.pdf");
-        var dateOutput = folder.Combine("date.pdf");
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", "# Guide\n\nHello world.\n");
+        var missingOutput = folder.PathOf("missing.pdf");
+        var languageOutput = folder.PathOf("language.pdf");
+        var dateOutput = folder.PathOf("date.pdf");
         var original = Environment.GetEnvironmentVariable(CompileCommand.SourceDateEpochVariable);
 
         try
         {
             // Act: run the entry point on each
-            var missingError = RunMainCapturingError([folder.Combine("nope.md"), "-o", missingOutput], out var missingExit);
+            var missingError = RunMainCapturingError([folder.PathOf("nope.md"), "-o", missingOutput], out var missingExit);
             var languageError = RunMainCapturingError([input, "-o", languageOutput, "--language", "not a tag"], out var languageExit);
             Environment.SetEnvironmentVariable(CompileCommand.SourceDateEpochVariable, "yesterday");
             var dateError = RunMainCapturingError([input, "-o", dateOutput], out var dateExit);
@@ -666,5 +623,37 @@ public class CliSubsystemTests
         {
             Environment.SetEnvironmentVariable(CompileCommand.SourceDateEpochVariable, original);
         }
+    }
+
+    /// <summary>
+    ///     Test that Context and CompileCommand work together on the file access options: the scope that the context
+    ///     builds from --file-access and --allow-root governs which input the compile command may read.
+    /// </summary>
+    [Fact]
+    public void CliSubsystem_FileAccess_ContextAndCompileCommand_BlockRefusesLinkedInput()
+    {
+        // Arrange: a Markdown file in a real folder, a link to that folder, and a plain output
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.WriteText("real/guide.md", "# Guide\n\nHello world.\n");
+        var link = LinkGate.Create(folder, LinkGate.FolderKind, "link-to-real", "real");
+        var linked = Path.Join(link, "guide.md");
+        var followed = folder.PathOf("followed.pdf");
+        var blocked = folder.PathOf("blocked.pdf");
+
+        // Act: compile through the link with the default mode, and with every link blocked
+        using (var follow = Context.Create(["--silent", linked, "-o", followed]))
+        {
+            CompileCommand.Run(follow);
+            Assert.Equal(0, follow.ExitCode);
+        }
+
+        using var block = Context.Create(["--silent", linked, "-o", blocked, "--file-access", "block", "--allow-root", folder.Path]);
+        CompileCommand.Run(block);
+
+        // Assert: the default followed the link; the blocked run reported an error and wrote nothing
+        Assert.True(PdfFile.HasPdfSignature(followed));
+        Assert.Equal(LinkMode.Block, block.Files.LinkMode);
+        Assert.Equal(1, block.ExitCode);
+        Assert.False(File.Exists(blocked));
     }
 }

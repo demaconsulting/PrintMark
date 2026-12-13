@@ -25,8 +25,10 @@ framework.
 - **Framework**: xUnit v3 running under the .NET SDK on the Microsoft Testing Platform
 - **Execution**: `dotnet test` invoked by `build.ps1` and the CI pipeline, for `net10.0` and `net11.0`
 - **Dependencies**: no external services, databases, or network access
-- **Files**: the file tests create files with unique names in the temporary folder of the operating system and delete
-  them afterwards
+- **Files**: the file tests work in a scratch folder of FileScope (`ScratchDirectory`), which is deleted afterwards; the
+  link fixtures use the link kinds that the machine can create (a hard link everywhere, a junction on Windows, a
+  symbolic link to a folder elsewhere), and a kind that it cannot create skips the test with the reason, or fails it
+  when `FILESCOPE_REQUIRE_LINKS=1` (CI)
 - **Isolation**: each test method creates its own data; there is no shared state between tests
 
 ## Acceptance Criteria
@@ -42,8 +44,24 @@ platform requirements are proven by the same scenario passing on Windows, Linux,
 
 **Test**: `PrintMarkLibrary_MarkdownSource_FromFile_ReadsUtf8TextAndKeepsPath`
 
-Writes a UTF-8 file containing non-ASCII text, reads it with `MarkdownSource.FromFile`, and asserts that the text
-round-trips and that the source name is the path as supplied.
+Writes a UTF-8 file containing non-ASCII text, reads it with `MarkdownSource.FromFile` through the scope of the scratch
+folder, and asserts that the text round-trips and that the source name is the path as supplied.
+
+### Source: A Relative Path Is Resolved Against The Base Of The Scope
+
+**Test**: `PrintMarkLibrary_MarkdownSource_FromFile_RelativePath_IsResolvedAgainstTheScopeBase`
+
+Writes a file below the base folder of a scope and reads it by a relative path, asserting that the content is found and
+that the source name stays the relative path, which shows that the scope, not the working directory, resolves the path.
+
+### Source: The Link Policy Of The Scope Governs Which Files Are Read
+
+**Test**: `PrintMarkLibrary_MarkdownSource_FromFile_LinkPolicyOfScope_GovernsWhichFilesAreRead`
+
+Builds a root that holds a link to a folder inside it and a link to a folder outside it, and reads Markdown files
+through three scopes: `within` follows the link that stays inside and refuses the one that leaves (an
+`UnauthorizedAccessException`), `block` refuses both links and reads a file without a link, and `follow` reads through
+both. The links are junctions on Windows and symbolic links elsewhere.
 
 ### Source: Missing File Is Reported
 
@@ -68,21 +86,28 @@ name, and line are readable, that location is optional, and that the severities 
 
 **Test**: `PrintMarkLibrary_Compile_Markdown_WritesPdfToStreamFileAndBytes`
 
-Compiles one source to a stream, to a file in the temporary folder, and to bytes, and asserts that all three are the
-same PDF file, that the stream is left open, that the page count of each result is the page count of the file, and that
-the result has no diagnostics.
-This scenario is also the evidence of the platform requirements (with a source filter for each operating system and
-target framework).
+Compiles one source to a stream, to a file in the scratch folder through its scope, and to bytes, and asserts that all
+three are the same PDF file, that the stream is left open, that the page count of each result is the page count of the
+file, and that the result has no diagnostics. This scenario is also the evidence of the platform requirements (with a
+source filter for each operating system and target framework).
 
 ### Compile: A Failing Output Is Reported And Damages Nothing
 
 **Test**: `PrintMarkLibrary_Compile_FailingOutput_ReportsIoErrorAndKeepsExistingOutput`
 
-Compiles to a stream that fails every write, to a path in a folder that does not exist, and to a path that is an
-existing folder with a file in it. Asserts that the stream's `IOException` reaches the caller and the stream stays open,
-that the missing folder gives `DirectoryNotFoundException`, that the existing folder and its file are untouched, and
-that no temporary file is left in the folder (the folder holds only the original entry). Like the scenario above, it is
-evidence of the platform requirements, because the replacement of a file behaves differently on each operating system.
+Compiles to a stream that fails every write, and to a path that is an existing folder with a file in it. Asserts that
+the stream's `IOException` reaches the caller and the stream stays open, that the existing folder and its file are
+untouched, and that no temporary file is left in the folder (the folder holds only the original entry). Like the
+scenario above, it is evidence of the platform requirements, because the replacement of a file behaves differently on
+each operating system.
+
+### Compile: The Scope Governs The Output
+
+**Test**: `PrintMarkLibrary_Compile_FilePath_ScopeGovernsOutput_RefusesOutsideRootAndNeverWritesThroughLinks`
+
+Compiles through a contained scope whose root holds a hard link to a file outside it. Asserts that an output path
+outside the root is refused (an `UnauthorizedAccessException`) and creates nothing, and that compiling onto the hard
+link inside the root replaces the name with the PDF file while the file that it shared content with keeps its content.
 
 ### Diagnostics: Source And Line Are Reported Through The Whole Pipeline
 

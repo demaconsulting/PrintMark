@@ -18,6 +18,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+using DemaConsulting.FileScope;
 using DemaConsulting.PrintMark.Tool.Cli;
 using DemaConsulting.PrintMark.Tool.SelfTest;
 
@@ -49,32 +50,23 @@ public class ValidationTests
     public void Validation_Run_WithSilentContext_PrintsSummary()
     {
         // Arrange: setup unique log file path to capture silent context output
-        var logFile = Path.Join(Path.GetTempPath(), $"validation_test_{Guid.NewGuid()}.log");
-        try
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        var logFile = scratch.PathOf("file.log");
+        using (var context = Context.Create(["--silent", "--log", logFile]))
         {
-            using (var context = Context.Create(["--silent", "--log", logFile]))
-            {
-                // Act: run validation with silent context and log file
-                Validation.Run(context);
-            }
+            // Act: run validation with silent context and log file
+            Validation.Run(context);
+        }
 
-            // Assert: verify summary lines are written to log file
-            var logContent = File.ReadAllText(logFile);
-            Assert.Contains("Total Tests: 4", logContent);
-            Assert.Contains("Passed: 4", logContent);
-            Assert.Contains("Failed: 0", logContent);
-            Assert.Contains("✓ PrintMark_VersionDisplay - Passed", logContent);
-            Assert.Contains("✓ PrintMark_HelpDisplay - Passed", logContent);
-            Assert.Contains("✓ PrintMark_CompileSample - Passed", logContent);
-            Assert.Contains("✓ PrintMark_DeterministicOutput - Passed", logContent);
-        }
-        finally
-        {
-            if (File.Exists(logFile))
-            {
-                File.Delete(logFile);
-            }
-        }
+        // Assert: verify summary lines are written to log file
+        var logContent = File.ReadAllText(logFile);
+        Assert.Contains("Total Tests: 4", logContent);
+        Assert.Contains("Passed: 4", logContent);
+        Assert.Contains("Failed: 0", logContent);
+        Assert.Contains("✓ PrintMark_VersionDisplay - Passed", logContent);
+        Assert.Contains("✓ PrintMark_HelpDisplay - Passed", logContent);
+        Assert.Contains("✓ PrintMark_CompileSample - Passed", logContent);
+        Assert.Contains("✓ PrintMark_DeterministicOutput - Passed", logContent);
     }
 
     /// <summary>
@@ -84,27 +76,18 @@ public class ValidationTests
     public void Validation_Run_CompileSampleTest_PassesAndIsReported()
     {
         // Arrange: a silent context with a log file that captures the report
-        var logFile = Path.Join(Path.GetTempPath(), $"validation_test_{Guid.NewGuid()}.log");
-        try
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        var logFile = scratch.PathOf("file.log");
+        using (var context = Context.Create(["--silent", "--log", logFile]))
         {
-            using (var context = Context.Create(["--silent", "--log", logFile]))
-            {
-                // Act: run validation
-                Validation.Run(context);
-            }
+            // Act: run validation
+            Validation.Run(context);
+        }
 
-            // Assert: the compile test is reported as passed, on a line of its own
-            var logLines = File.ReadAllLines(logFile);
-            Assert.Contains("✓ PrintMark_CompileSample - Passed", logLines);
-            Assert.DoesNotContain(logLines, line => line.StartsWith("✗", StringComparison.Ordinal));
-        }
-        finally
-        {
-            if (File.Exists(logFile))
-            {
-                File.Delete(logFile);
-            }
-        }
+        // Assert: the compile test is reported as passed, on a line of its own
+        var logLines = File.ReadAllLines(logFile);
+        Assert.Contains("✓ PrintMark_CompileSample - Passed", logLines);
+        Assert.DoesNotContain(logLines, line => line.StartsWith("✗", StringComparison.Ordinal));
     }
 
     /// <summary>
@@ -114,27 +97,18 @@ public class ValidationTests
     public void Validation_Run_DeterministicOutputTest_PassesAndIsReported()
     {
         // Arrange: a silent context with a log file that captures the report
-        var logFile = Path.Join(Path.GetTempPath(), $"validation_test_{Guid.NewGuid()}.log");
-        try
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        var logFile = scratch.PathOf("file.log");
+        using (var context = Context.Create(["--silent", "--log", logFile]))
         {
-            using (var context = Context.Create(["--silent", "--log", logFile]))
-            {
-                // Act: run validation
-                Validation.Run(context);
-            }
+            // Act: run validation
+            Validation.Run(context);
+        }
 
-            // Assert: the determinism test is reported as passed, on a line of its own
-            var logLines = File.ReadAllLines(logFile);
-            Assert.Contains("✓ PrintMark_DeterministicOutput - Passed", logLines);
-            Assert.DoesNotContain(logLines, line => line.StartsWith("✗", StringComparison.Ordinal));
-        }
-        finally
-        {
-            if (File.Exists(logFile))
-            {
-                File.Delete(logFile);
-            }
-        }
+        // Assert: the determinism test is reported as passed, on a line of its own
+        var logLines = File.ReadAllLines(logFile);
+        Assert.Contains("✓ PrintMark_DeterministicOutput - Passed", logLines);
+        Assert.DoesNotContain(logLines, line => line.StartsWith("✗", StringComparison.Ordinal));
     }
 
     /// <summary>
@@ -144,28 +118,19 @@ public class ValidationTests
     public void Validation_Run_InformationTable_AllRowsHaveSameWidth()
     {
         // Arrange: setup unique log file path to capture silent context output
-        var logFile = Path.Join(Path.GetTempPath(), $"validation_test_{Guid.NewGuid()}.log");
-        try
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        var logFile = scratch.PathOf("file.log");
+        using (var context = Context.Create(["--silent", "--log", logFile]))
         {
-            using (var context = Context.Create(["--silent", "--log", logFile]))
-            {
-                // Act: run validation, which writes the information table
-                Validation.Run(context);
-            }
+            // Act: run validation, which writes the information table
+            Validation.Run(context);
+        }
 
-            // Assert: the header, separator, and all five value rows have one width
-            var rows = File.ReadAllLines(logFile).Where(line => line.StartsWith('|')).ToList();
-            Assert.Equal(7, rows.Count);
-            Assert.All(rows, row => Assert.Equal(rows[0].Length, row.Length));
-            Assert.Contains(rows, row => row.StartsWith("| Time Stamp", StringComparison.Ordinal));
-        }
-        finally
-        {
-            if (File.Exists(logFile))
-            {
-                File.Delete(logFile);
-            }
-        }
+        // Assert: the header, separator, and all five value rows have one width
+        var rows = File.ReadAllLines(logFile).Where(line => line.StartsWith('|')).ToList();
+        Assert.Equal(7, rows.Count);
+        Assert.All(rows, row => Assert.Equal(rows[0].Length, row.Length));
+        Assert.Contains(rows, row => row.StartsWith("| Time Stamp", StringComparison.Ordinal));
     }
 
     /// <summary>
@@ -217,26 +182,17 @@ public class ValidationTests
     public void Validation_Run_WithTrxResultsFile_WritesTrxFile()
     {
         // Arrange: setup TRX file path for test results output
-        var trxFile = Path.Join(Path.GetTempPath(), $"validation_test_{Guid.NewGuid()}.trx");
-        try
-        {
-            using var context = Context.Create(["--silent", "--results", trxFile]);
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        var trxFile = scratch.PathOf("file.trx");
+        using var context = Context.Create(["--silent", "--results", trxFile]);
 
-            // Act: run validation with TRX results output
-            Validation.Run(context);
+        // Act: run validation with TRX results output
+        Validation.Run(context);
 
-            // Assert: verify TRX file is created and its XML root element is TestRun
-            Assert.True(File.Exists(trxFile));
-            var document = System.Xml.Linq.XDocument.Load(trxFile);
-            Assert.Equal("TestRun", document.Root?.Name.LocalName);
-        }
-        finally
-        {
-            if (File.Exists(trxFile))
-            {
-                File.Delete(trxFile);
-            }
-        }
+        // Assert: verify TRX file is created and its XML root element is TestRun
+        Assert.True(File.Exists(trxFile));
+        var document = System.Xml.Linq.XDocument.Load(trxFile);
+        Assert.Equal("TestRun", document.Root?.Name.LocalName);
     }
 
     /// <summary>
@@ -246,26 +202,16 @@ public class ValidationTests
     public void Validation_Run_WithResultsFileInMissingFolder_WritesFile()
     {
         // Arrange: a TRX path below a folder that does not exist
-        var rootDir = Path.Join(Path.GetTempPath(), $"validation_test_{Guid.NewGuid()}");
-        var trxFile = Path.Join(rootDir, "results", "validation.trx");
-        try
-        {
-            using var context = Context.Create(["--silent", "--results", trxFile]);
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        var trxFile = scratch.PathOf("results/validation.trx");
+        using var context = Context.Create(["--silent", "--results", trxFile]);
 
-            // Act: run validation with the results file in the missing folder
-            Validation.Run(context);
+        // Act: run validation with the results file in the missing folder
+        Validation.Run(context);
 
-            // Assert: the folder and the TRX file were created with a TestRun root, and no error was reported
-            Assert.Equal("TestRun", System.Xml.Linq.XDocument.Load(trxFile).Root?.Name.LocalName);
-            Assert.Equal(0, context.ExitCode);
-        }
-        finally
-        {
-            if (Directory.Exists(rootDir))
-            {
-                Directory.Delete(rootDir, true);
-            }
-        }
+        // Assert: the folder and the TRX file were created with a TestRun root, and no error was reported
+        Assert.Equal("TestRun", System.Xml.Linq.XDocument.Load(trxFile).Root?.Name.LocalName);
+        Assert.Equal(0, context.ExitCode);
     }
 
     /// <summary>
@@ -275,32 +221,21 @@ public class ValidationTests
     public void Validation_Run_WithResultsFolderBlockedByFile_ReportsError()
     {
         // Arrange: a file that stands where the folder of the results file must be, and a log to capture errors
-        var blockingFile = Path.Join(Path.GetTempPath(), $"validation_test_{Guid.NewGuid()}.txt");
-        var logFile = Path.Join(Path.GetTempPath(), $"validation_test_{Guid.NewGuid()}.log");
-        File.WriteAllText(blockingFile, "not a folder");
-        try
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        var blockingFile = scratch.WriteText("blocker.txt", "not a folder");
+        var logFile = scratch.PathOf("file.log");
+        var trxFile = Path.Join(blockingFile, "validation.trx");
+        using (var context = Context.Create(["--silent", "--log", logFile, "--results", trxFile]))
         {
-            var trxFile = Path.Join(blockingFile, "validation.trx");
-            using (var context = Context.Create(["--silent", "--log", logFile, "--results", trxFile]))
-            {
-                // Act: run validation with the results file below the blocking file
-                Validation.Run(context);
+            // Act: run validation with the results file below the blocking file
+            Validation.Run(context);
 
-                // Assert: the error sets exit code 1
-                Assert.Equal(1, context.ExitCode);
-            }
+            // Assert: the error sets exit code 1
+            Assert.Equal(1, context.ExitCode);
+        }
 
-            // Assert: the error is reported in the usual form
-            Assert.Contains("Error: Failed to write results file:", File.ReadAllText(logFile));
-        }
-        finally
-        {
-            File.Delete(blockingFile);
-            if (File.Exists(logFile))
-            {
-                File.Delete(logFile);
-            }
-        }
+        // Assert: the error is reported in the usual form
+        Assert.Contains("Error: Failed to write results file:", File.ReadAllText(logFile));
     }
 
     /// <summary>
@@ -310,26 +245,17 @@ public class ValidationTests
     public void Validation_Run_WithXmlResultsFile_WritesXmlFile()
     {
         // Arrange: setup XML file path for JUnit results output
-        var xmlFile = Path.Join(Path.GetTempPath(), $"validation_test_{Guid.NewGuid()}.xml");
-        try
-        {
-            using var context = Context.Create(["--silent", "--results", xmlFile]);
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        var xmlFile = scratch.PathOf("file.xml");
+        using var context = Context.Create(["--silent", "--results", xmlFile]);
 
-            // Act: run validation with XML results output  
-            Validation.Run(context);
+        // Act: run validation with XML results output  
+        Validation.Run(context);
 
-            // Assert: verify XML file is created and its XML root element is testsuites (JUnit format)
-            Assert.True(File.Exists(xmlFile));
-            var document = System.Xml.Linq.XDocument.Load(xmlFile);
-            Assert.Equal("testsuites", document.Root?.Name.LocalName);
-        }
-        finally
-        {
-            if (File.Exists(xmlFile))
-            {
-                File.Delete(xmlFile);
-            }
-        }
+        // Assert: verify XML file is created and its XML root element is testsuites (JUnit format)
+        Assert.True(File.Exists(xmlFile));
+        var document = System.Xml.Linq.XDocument.Load(xmlFile);
+        Assert.Equal("testsuites", document.Root?.Name.LocalName);
     }
 
     /// <summary>
@@ -339,37 +265,47 @@ public class ValidationTests
     public void Validation_Run_WithUnsupportedResultsFormat_DoesNotWriteFile()
     {
         // Arrange: setup unsupported file extension and log file to capture error output
-        var jsonFile = Path.Join(Path.GetTempPath(), $"validation_test_{Guid.NewGuid()}.json");
-        var logFile = Path.Join(Path.GetTempPath(), $"validation_test_{Guid.NewGuid()}.log");
-        try
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        var jsonFile = scratch.PathOf("file.json");
+        var logFile = scratch.PathOf("file.log");
+        using (var context = Context.Create(["--silent", "--results", jsonFile, "--log", logFile]))
         {
-            using (var context = Context.Create(["--silent", "--results", jsonFile, "--log", logFile]))
-            {
-                // Act: run validation with unsupported results file extension
-                Validation.Run(context);
+            // Act: run validation with unsupported results file extension
+            Validation.Run(context);
 
-                // Assert context state while still valid: no results file and non-zero exit code
-                Assert.False(File.Exists(jsonFile));
-                Assert.Equal(1, context.ExitCode);
-            }
-
-            // Assert log content after disposal to ensure the log writer has been closed and flushed
-            Assert.True(File.Exists(logFile));
-            var logContent = File.ReadAllText(logFile);
-            Assert.Contains("Unsupported results file format", logContent);
+            // Assert context state while still valid: no results file and non-zero exit code
+            Assert.False(File.Exists(jsonFile));
+            Assert.Equal(1, context.ExitCode);
         }
-        finally
+
+        // Assert log content after disposal to ensure the log writer has been closed and flushed
+        Assert.True(File.Exists(logFile));
+        var logContent = File.ReadAllText(logFile);
+        Assert.Contains("Unsupported results file format", logContent);
+    }
+
+    /// <summary>
+    ///     Test that Run refuses a results file that is an input file of the run, and leaves that file unchanged.
+    /// </summary>
+    [Fact]
+    public void Validation_Run_ResultsFileIsInputFile_ReportsErrorAndKeepsInput()
+    {
+        // Arrange: an input file that has the name of a results file, and a log to capture errors
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        var input = scratch.WriteText("results.xml", "<keep/>");
+        var logFile = scratch.PathOf("file.log");
+        using (var context = Context.Create(["--silent", "--log", logFile, input, "--results", input]))
         {
-            if (File.Exists(jsonFile))
-            {
-                File.Delete(jsonFile);
-            }
+            // Act: run validation with the input file also named as the results file
+            Validation.Run(context);
 
-            if (File.Exists(logFile))
-            {
-                File.Delete(logFile);
-            }
+            // Assert: the error sets exit code 1
+            Assert.Equal(1, context.ExitCode);
         }
+
+        // Assert: the refusal is reported in the usual form, and the file is unchanged
+        Assert.Contains("Error: Failed to write results file: the file is also an input file", File.ReadAllText(logFile));
+        Assert.Equal("<keep/>", File.ReadAllText(input));
     }
 }
 

@@ -18,6 +18,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+using DemaConsulting.FileScope;
 using DemaConsulting.HelpCards.Catalog;
 using DemaConsulting.HelpCards.Testing;
 using DemaConsulting.PrintMark.Tool.Cli;
@@ -142,34 +143,25 @@ public class IntegrationTests
     public void PrintMarkTool_ValidateWithTrxResults_Requested_GeneratesTrxFile()
     {
         // Arrange: temporary TRX results file path
-        var resultsFile = Path.Join(Path.GetTempPath(), $"integration_test_{Guid.NewGuid()}.trx");
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        var resultsFile = scratch.PathOf("file.trx");
 
-        try
-        {
-            // Act: run validation with TRX results output
-            var exitCode = Runner.Run(
-                out var _,
-                "dotnet",
-                _dllPath,
-                "--validate",
-                "--results",
-                resultsFile);
+        // Act: run validation with TRX results output
+        var exitCode = Runner.Run(
+            out var _,
+            "dotnet",
+            _dllPath,
+            "--validate",
+            "--results",
+            resultsFile);
 
-            // Assert: results file is created with valid TRX structure
-            Assert.Equal(0, exitCode);
-            Assert.True(File.Exists(resultsFile), "Results file was not created");
+        // Assert: results file is created with valid TRX structure
+        Assert.Equal(0, exitCode);
+        Assert.True(File.Exists(resultsFile), "Results file was not created");
 
-            var trxContent = File.ReadAllText(resultsFile);
-            Assert.Contains("<TestRun", trxContent);
-            Assert.Contains("</TestRun>", trxContent);
-        }
-        finally
-        {
-            if (File.Exists(resultsFile))
-            {
-                File.Delete(resultsFile);
-            }
-        }
+        var trxContent = File.ReadAllText(resultsFile);
+        Assert.Contains("<TestRun", trxContent);
+        Assert.Contains("</TestRun>", trxContent);
     }
 
     /// <summary>
@@ -179,30 +171,21 @@ public class IntegrationTests
     public void PrintMarkTool_ResultAlias_LegacyFlag_WritesResultsFile()
     {
         // Arrange: temporary TRX results file path; use legacy --result alias
-        var resultsFile = Path.Join(Path.GetTempPath(), $"integration_test_{Guid.NewGuid()}.trx");
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        var resultsFile = scratch.PathOf("file.trx");
 
-        try
-        {
-            // Act: run validation with legacy --result alias
-            var exitCode = Runner.Run(
-                out var _,
-                "dotnet",
-                _dllPath,
-                "--validate",
-                "--result",
-                resultsFile);
+        // Act: run validation with legacy --result alias
+        var exitCode = Runner.Run(
+            out var _,
+            "dotnet",
+            _dllPath,
+            "--validate",
+            "--result",
+            resultsFile);
 
-            // Assert: results file is created; exit code is success
-            Assert.Equal(0, exitCode);
-            Assert.True(File.Exists(resultsFile), "Results file was not created for legacy --result alias");
-        }
-        finally
-        {
-            if (File.Exists(resultsFile))
-            {
-                File.Delete(resultsFile);
-            }
-        }
+        // Assert: results file is created; exit code is success
+        Assert.Equal(0, exitCode);
+        Assert.True(File.Exists(resultsFile), "Results file was not created for legacy --result alias");
     }
 
     /// <summary>
@@ -212,30 +195,21 @@ public class IntegrationTests
     public void PrintMarkTool_ValidateWithBadExtension_ExtensionInvalid_ReturnsNonZero()
     {
         // Arrange: unsupported results file extension triggers WriteError → ExitCode 1
-        var resultsFile = Path.Join(Path.GetTempPath(), $"integration_test_{Guid.NewGuid()}.bad");
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        var resultsFile = scratch.PathOf("file.bad");
 
-        try
-        {
-            // Act: run validation with unsupported extension
-            var exitCode = Runner.Run(
-                out var _,
-                "dotnet",
-                _dllPath,
-                "--validate",
-                "--results",
-                resultsFile);
+        // Act: run validation with unsupported extension
+        var exitCode = Runner.Run(
+            out var _,
+            "dotnet",
+            _dllPath,
+            "--validate",
+            "--results",
+            resultsFile);
 
-            // Assert: exit code 1 indicates the error path was triggered
-            Assert.Equal(1, exitCode);
-            Assert.False(File.Exists(resultsFile), "No file should be created for unsupported extension");
-        }
-        finally
-        {
-            if (File.Exists(resultsFile))
-            {
-                File.Delete(resultsFile);
-            }
-        }
+        // Assert: exit code 1 indicates the error path was triggered
+        Assert.Equal(1, exitCode);
+        Assert.False(File.Exists(resultsFile), "No file should be created for unsupported extension");
     }
 
     /// <summary>
@@ -266,34 +240,25 @@ public class IntegrationTests
     public void PrintMarkTool_LogFlag_Provided_WritesOutputToFile()
     {
         // Arrange: temporary log file path
-        var logFile = Path.GetTempFileName();
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        var logFile = scratch.PathOf("file.log");
 
-        try
-        {
-            // Act: run the tool with the help flag (which prints the banner) and the log flag
-            var exitCode = Runner.Run(
-                out var output,
-                "dotnet",
-                _dllPath,
-                "--help",
-                "--log",
-                logFile);
+        // Act: run the tool with the help flag (which prints the banner) and the log flag
+        var exitCode = Runner.Run(
+            out var output,
+            "dotnet",
+            _dllPath,
+            "--help",
+            "--log",
+            logFile);
 
-            // Assert: log file is created and contains tool output; console output matches
-            Assert.Equal(0, exitCode);
-            Assert.True(File.Exists(logFile), "Log file was not created");
+        // Assert: log file is created and contains tool output; console output matches
+        Assert.Equal(0, exitCode);
+        Assert.True(File.Exists(logFile), "Log file was not created");
 
-            var logContent = File.ReadAllText(logFile);
-            Assert.Contains("PrintMark version", logContent);
-            Assert.Contains("PrintMark version", output);
-        }
-        finally
-        {
-            if (File.Exists(logFile))
-            {
-                File.Delete(logFile);
-            }
-        }
+        var logContent = File.ReadAllText(logFile);
+        Assert.Contains("PrintMark version", logContent);
+        Assert.Contains("PrintMark version", output);
     }
 
     /// <summary>
@@ -303,33 +268,24 @@ public class IntegrationTests
     public void PrintMarkTool_ValidateWithXmlResults_Requested_GeneratesJUnitFile()
     {
         // Arrange: temporary XML results file path
-        var resultsFile = Path.Join(Path.GetTempPath(), $"integration_test_{Guid.NewGuid()}.xml");
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        var resultsFile = scratch.PathOf("file.xml");
 
-        try
-        {
-            // Act: run validation with JUnit XML results output
-            var exitCode = Runner.Run(
-                out var _,
-                "dotnet",
-                _dllPath,
-                "--validate",
-                "--results",
-                resultsFile);
+        // Act: run validation with JUnit XML results output
+        var exitCode = Runner.Run(
+            out var _,
+            "dotnet",
+            _dllPath,
+            "--validate",
+            "--results",
+            resultsFile);
 
-            // Assert: results file is created with valid JUnit structure
-            Assert.Equal(0, exitCode);
-            Assert.True(File.Exists(resultsFile), "Results file was not created");
+        // Assert: results file is created with valid JUnit structure
+        Assert.Equal(0, exitCode);
+        Assert.True(File.Exists(resultsFile), "Results file was not created");
 
-            var xmlContent = File.ReadAllText(resultsFile);
-            Assert.Contains("<testsuites", xmlContent);
-        }
-        finally
-        {
-            if (File.Exists(resultsFile))
-            {
-                File.Delete(resultsFile);
-            }
-        }
+        var xmlContent = File.ReadAllText(resultsFile);
+        Assert.Contains("<testsuites", xmlContent);
     }
 
     /// <summary>
@@ -360,35 +316,25 @@ public class IntegrationTests
     public void PrintMarkTool_OutputFiles_MissingFolder_CreatesFolders()
     {
         // Arrange: log and results paths below folders that do not exist
-        var rootDir = Path.Join(Path.GetTempPath(), $"integration_test_{Guid.NewGuid()}");
-        var logFile = Path.Join(rootDir, "logs", "tool.log");
-        var resultsFile = Path.Join(rootDir, "results", "validation.trx");
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        var logFile = scratch.PathOf("logs/tool.log");
+        var resultsFile = scratch.PathOf("results/validation.trx");
 
-        try
-        {
-            // Act: run validation with both output files in missing folders
-            var exitCode = Runner.Run(
-                out var _,
-                "dotnet",
-                _dllPath,
-                "--validate",
-                "--log",
-                logFile,
-                "--results",
-                resultsFile);
+        // Act: run validation with both output files in missing folders
+        var exitCode = Runner.Run(
+            out var _,
+            "dotnet",
+            _dllPath,
+            "--validate",
+            "--log",
+            logFile,
+            "--results",
+            resultsFile);
 
-            // Assert: success, and both files were written into the new folders
-            Assert.Equal(0, exitCode);
-            Assert.Contains("Total Tests:", File.ReadAllText(logFile));
-            Assert.Contains("<TestRun", File.ReadAllText(resultsFile));
-        }
-        finally
-        {
-            if (Directory.Exists(rootDir))
-            {
-                Directory.Delete(rootDir, true);
-            }
-        }
+        // Assert: success, and both files were written into the new folders
+        Assert.Equal(0, exitCode);
+        Assert.Contains("Total Tests:", File.ReadAllText(logFile));
+        Assert.Contains("<TestRun", File.ReadAllText(resultsFile));
     }
 
     /// <summary>
@@ -398,28 +344,21 @@ public class IntegrationTests
     public void PrintMarkTool_LogFlag_FolderCannotBeCreated_ReportsError()
     {
         // Arrange: a file that stands where the folder of the log file must be
-        var blockingFile = Path.Join(Path.GetTempPath(), $"integration_test_{Guid.NewGuid()}.txt");
-        File.WriteAllText(blockingFile, "not a folder");
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        var blockingFile = scratch.WriteText("blocker.txt", "not a folder");
 
-        try
-        {
-            // Act: run the tool with a log file inside the blocking file
-            var exitCode = Runner.Run(
-                out var output,
-                "dotnet",
-                _dllPath,
-                "--log",
-                Path.Join(blockingFile, "tool.log"));
+        // Act: run the tool with a log file inside the blocking file
+        var exitCode = Runner.Run(
+            out var output,
+            "dotnet",
+            _dllPath,
+            "--log",
+            Path.Join(blockingFile, "tool.log"));
 
-            // Assert: a single error line and exit code 1, not a crash
-            Assert.Equal(1, exitCode);
-            Assert.StartsWith("Error: Failed to open log file", output.Trim());
-            Assert.DoesNotContain("Unexpected error", output);
-        }
-        finally
-        {
-            File.Delete(blockingFile);
-        }
+        // Assert: a single error line and exit code 1, not a crash
+        Assert.Equal(1, exitCode);
+        Assert.StartsWith("Error: Failed to open log file", output.Trim());
+        Assert.DoesNotContain("Unexpected error", output);
     }
 
     /// <summary>
@@ -429,30 +368,23 @@ public class IntegrationTests
     public void PrintMarkTool_ResultsFlag_FolderCannotBeCreated_ReportsError()
     {
         // Arrange: a file that stands where the folder of the results file must be
-        var blockingFile = Path.Join(Path.GetTempPath(), $"integration_test_{Guid.NewGuid()}.txt");
-        File.WriteAllText(blockingFile, "not a folder");
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        var blockingFile = scratch.WriteText("blocker.txt", "not a folder");
 
-        try
-        {
-            // Act: run validation with the results file inside the blocking file
-            var exitCode = Runner.Run(
-                out var output,
-                "dotnet",
-                _dllPath,
-                "--validate",
-                "--results",
-                Path.Join(blockingFile, "validation.trx"));
+        // Act: run validation with the results file inside the blocking file
+        var exitCode = Runner.Run(
+            out var output,
+            "dotnet",
+            _dllPath,
+            "--validate",
+            "--results",
+            Path.Join(blockingFile, "validation.trx"));
 
-            // Assert: the tests ran, the write failure is an error line, and the exit code is 1, not a crash
-            Assert.Equal(1, exitCode);
-            Assert.Contains("Total Tests:", output);
-            Assert.Contains("Error: Failed to write results file:", output);
-            Assert.DoesNotContain("Unexpected error", output);
-        }
-        finally
-        {
-            File.Delete(blockingFile);
-        }
+        // Assert: the tests ran, the write failure is an error line, and the exit code is 1, not a crash
+        Assert.Equal(1, exitCode);
+        Assert.Contains("Total Tests:", output);
+        Assert.Contains("Error: Failed to write results file:", output);
+        Assert.DoesNotContain("Unexpected error", output);
     }
 
     /// <summary>
@@ -462,29 +394,22 @@ public class IntegrationTests
     public void PrintMarkTool_LogFlag_FollowedByOption_ReportsMissingValue()
     {
         // Arrange: an empty working folder, so a stray file named '--silent' would be visible
-        var workDir = Path.Join(Path.GetTempPath(), $"integration_test_{Guid.NewGuid()}");
-        Directory.CreateDirectory(workDir);
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        var workDir = scratch.Path;
 
-        try
-        {
-            // Act: run the tool with another option where the log file name belongs
-            var exitCode = Runner.RunInDirectory(
-                out var output,
-                workDir,
-                "dotnet",
-                _dllPath,
-                "--log",
-                "--silent");
+        // Act: run the tool with another option where the log file name belongs
+        var exitCode = Runner.RunInDirectory(
+            out var output,
+            workDir,
+            "dotnet",
+            _dllPath,
+            "--log",
+            "--silent");
 
-            // Assert: exit code 1, the plain missing-value message, and no file created
-            Assert.Equal(1, exitCode);
-            Assert.Equal("Error: --log requires a filename argument", output.Trim());
-            Assert.Empty(Directory.GetFileSystemEntries(workDir));
-        }
-        finally
-        {
-            Directory.Delete(workDir, true);
-        }
+        // Assert: exit code 1, the plain missing-value message, and no file created
+        Assert.Equal(1, exitCode);
+        Assert.Equal("Error: --log requires a filename argument", output.Trim());
+        Assert.Empty(Directory.GetFileSystemEntries(workDir));
     }
 
     /// <summary>
@@ -691,9 +616,9 @@ public class IntegrationTests
     public void PrintMarkTool_CompileFile_Provided_WritesPdf()
     {
         // Arrange: a Markdown file and an output path
-        using var folder = new TestFolder();
-        var input = folder.Write("guide.md", "# Guide\n\nHello world.\n");
-        var output = folder.Combine("guide.pdf");
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", "# Guide\n\nHello world.\n");
+        var output = folder.PathOf("guide.pdf");
 
         // Act: run the tool
         var exitCode = Runner.Run(out var console, "dotnet", _dllPath, input, "--output", output);
@@ -714,10 +639,10 @@ public class IntegrationTests
     public void PrintMarkTool_CompileSeveralFiles_Provided_JoinsInOrder()
     {
         // Arrange: two Markdown files
-        using var folder = new TestFolder();
-        var first = folder.Write("one.md", "First part.\n");
-        var second = folder.Write("two.md", "Second part.\n");
-        var output = folder.Combine("both.pdf");
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var first = folder.WriteText("one.md", "First part.\n");
+        var second = folder.WriteText("two.md", "Second part.\n");
+        var output = folder.PathOf("both.pdf");
 
         // Act: run the tool with the files in reverse order of their names
         var exitCode = Runner.Run(out _, "dotnet", _dllPath, second, first, "-o", output);
@@ -738,10 +663,10 @@ public class IntegrationTests
     public void PrintMarkTool_TitleOption_Provided_SetsPdfTitle()
     {
         // Arrange: a Markdown file whose first heading differs from the title option
-        using var folder = new TestFolder();
-        var input = folder.Write("guide.md", "# Heading\n\nText.\n");
-        var titled = folder.Combine("titled.pdf");
-        var untitled = folder.Combine("untitled.pdf");
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", "# Heading\n\nText.\n");
+        var titled = folder.PathOf("titled.pdf");
+        var untitled = folder.PathOf("untitled.pdf");
 
         // Act: run the tool with and without --title
         var titledExit = Runner.Run(out _, "dotnet", _dllPath, input, "-o", titled, "--title", "The Title");
@@ -763,9 +688,9 @@ public class IntegrationTests
     public void PrintMarkTool_PageSizeOption_A4_WritesA4Pages()
     {
         // Arrange: a Markdown file
-        using var folder = new TestFolder();
-        var input = folder.Write("guide.md", "Text.\n");
-        var output = folder.Combine("a4.pdf");
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", "Text.\n");
+        var output = folder.PathOf("a4.pdf");
 
         // Act: run the tool with A4 pages
         var exitCode = Runner.Run(out _, "dotnet", _dllPath, input, "-o", output, "--page-size", "a4");
@@ -784,9 +709,9 @@ public class IntegrationTests
     public void PrintMarkTool_PageSizeOption_Default_WritesLetterPages()
     {
         // Arrange: a Markdown file
-        using var folder = new TestFolder();
-        var input = folder.Write("guide.md", "Text.\n");
-        var output = folder.Combine("letter.pdf");
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", "Text.\n");
+        var output = folder.PathOf("letter.pdf");
 
         // Act: run the tool without a page size
         var exitCode = Runner.Run(out _, "dotnet", _dllPath, input, "-o", output);
@@ -805,9 +730,9 @@ public class IntegrationTests
     public void PrintMarkTool_MetadataOptions_Provided_WrittenToPdf()
     {
         // Arrange: a Markdown file
-        using var folder = new TestFolder();
-        var input = folder.Write("guide.md", "Text.\n");
-        var output = folder.Combine("meta.pdf");
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", "Text.\n");
+        var output = folder.PathOf("meta.pdf");
 
         // Act: run the tool with every metadata option
         var exitCode = Runner.Run(
@@ -837,11 +762,11 @@ public class IntegrationTests
     public void PrintMarkTool_JustifyOption_Provided_ChangesLinesOnly()
     {
         // Arrange: a document with headings and a paragraph that wraps over several lines
-        using var folder = new TestFolder();
+        using var folder = ScratchDirectory.Create("printmark_test_");
         var words = string.Join(' ', Enumerable.Range(0, 150).Select(i => $"word{i}"));
-        var input = folder.Write("guide.md", $"# Intro\n\n## Scope\n\n{words}\n");
-        var plain = folder.Combine("plain.pdf");
-        var justified = folder.Combine("justified.pdf");
+        var input = folder.WriteText("guide.md", $"# Intro\n\n## Scope\n\n{words}\n");
+        var plain = folder.PathOf("plain.pdf");
+        var justified = folder.PathOf("justified.pdf");
 
         // Act: run the tool without and with --justify only
         var plainExit = Runner.Run(out _, "dotnet", _dllPath, input, "-o", plain);
@@ -862,10 +787,10 @@ public class IntegrationTests
     public void PrintMarkTool_NumberHeadingsOption_Provided_NumbersHeadings()
     {
         // Arrange: a document with headings of two levels
-        using var folder = new TestFolder();
-        var input = folder.Write("guide.md", "# Intro\n\n## Scope\n\nText.\n");
-        var plain = folder.Combine("plain.pdf");
-        var numbered = folder.Combine("numbered.pdf");
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", "# Intro\n\n## Scope\n\nText.\n");
+        var plain = folder.PathOf("plain.pdf");
+        var numbered = folder.PathOf("numbered.pdf");
 
         // Act: run the tool without and with --number-headings only
         var plainExit = Runner.Run(out _, "dotnet", _dllPath, input, "-o", plain);
@@ -889,9 +814,9 @@ public class IntegrationTests
     public void PrintMarkTool_UnsupportedMarkdown_Warns_ExitsZeroAndWritesPdf()
     {
         // Arrange: a document with a table
-        using var folder = new TestFolder();
-        var input = folder.Write("table.md", "# Table\n\n| a | b |\n|---|---|\n| 1 | 2 |\n");
-        var output = folder.Combine("table.pdf");
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("table.md", "# Table\n\n| a | b |\n|---|---|\n| 1 | 2 |\n");
+        var output = folder.PathOf("table.pdf");
 
         // Act: run the tool, capturing the two streams apart
         var exitCode = Runner.RunSeparately(out var stdout, out var stderr, null, "dotnet", _dllPath, input, "-o", output);
@@ -911,13 +836,13 @@ public class IntegrationTests
     public void PrintMarkTool_Diagnostics_WithAndWithoutLocation_PrintsLocationWhenKnown()
     {
         // Arrange: a document with a table (a diagnostic with file and line) and an empty file (one with neither)
-        using var folder = new TestFolder();
-        var table = folder.Write("table.md", "# Table\n\n| a | b |\n|---|---|\n| 1 | 2 |\n");
-        var empty = folder.Write("empty.md", string.Empty);
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var table = folder.WriteText("table.md", "# Table\n\n| a | b |\n|---|---|\n| 1 | 2 |\n");
+        var empty = folder.WriteText("empty.md", string.Empty);
 
         // Act: run the tool on each, capturing the two streams apart
-        var tableExit = Runner.RunSeparately(out _, out var tableError, null, "dotnet", _dllPath, table, "-o", folder.Combine("table.pdf"));
-        var emptyExit = Runner.RunSeparately(out var emptyOutput, out _, null, "dotnet", _dllPath, empty, "-o", folder.Combine("empty.pdf"));
+        var tableExit = Runner.RunSeparately(out _, out var tableError, null, "dotnet", _dllPath, table, "-o", folder.PathOf("table.pdf"));
+        var emptyExit = Runner.RunSeparately(out var emptyOutput, out _, null, "dotnet", _dllPath, empty, "-o", folder.PathOf("empty.pdf"));
 
         // Assert: the first has 'Severity: file:line: CODE: message'; the second has 'Severity: CODE: message'
         Assert.Equal(0, tableExit);
@@ -933,9 +858,9 @@ public class IntegrationTests
     public void PrintMarkTool_MissingInputFile_Provided_ReportsErrorAndReturnsOne()
     {
         // Arrange: the name of a file that does not exist
-        using var folder = new TestFolder();
-        var missing = folder.Combine("missing.md");
-        var output = folder.Combine("out.pdf");
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var missing = folder.PathOf("missing.md");
+        var output = folder.PathOf("out.pdf");
 
         // Act: run the tool, capturing the two streams apart
         var exitCode = Runner.RunSeparately(out var stdout, out var stderr, null, "dotnet", _dllPath, missing, "-o", output);
@@ -954,9 +879,9 @@ public class IntegrationTests
     public void PrintMarkTool_FailedCompile_ExistingOutput_LeavesOutputUntouched()
     {
         // Arrange: an existing output file and an option value that the compiler rejects after reading the input
-        using var folder = new TestFolder();
-        var input = folder.Write("guide.md", "Text.\n");
-        var output = folder.Combine("out.pdf");
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", "Text.\n");
+        var output = folder.PathOf("out.pdf");
         File.WriteAllText(output, "previous content");
 
         // Act: run the tool with a language that is not a language tag
@@ -976,10 +901,9 @@ public class IntegrationTests
     public void PrintMarkTool_OutputCannotBeReplaced_Failure_ReportsErrorAndLeavesNoTemporaryFile()
     {
         // Arrange: an output path that is an existing folder, which no file can replace
-        using var folder = new TestFolder();
-        var input = folder.Write("guide.md", "Text.\n");
-        var output = folder.Combine("out.pdf");
-        Directory.CreateDirectory(output);
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", "Text.\n");
+        var output = folder.CreateFolder("out.pdf");
 
         // Act: run the tool
         var exitCode = Runner.Run(out var console, "dotnet", _dllPath, input, "-o", output);
@@ -999,8 +923,8 @@ public class IntegrationTests
     public void PrintMarkTool_OutputIsInput_Provided_ReportsErrorAndKeepsInput()
     {
         // Arrange: a Markdown file that is also named as the output
-        using var folder = new TestFolder();
-        var input = folder.Write("guide.md", "Text.\n");
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", "Text.\n");
 
         // Act: run the tool
         var exitCode = Runner.Run(out var console, "dotnet", _dllPath, input, "-o", input);
@@ -1018,18 +942,18 @@ public class IntegrationTests
     public void PrintMarkTool_LogIsInput_Provided_ReportsErrorAndKeepsInput()
     {
         // Arrange: a Markdown file that is also named as the log file
-        using var folder = new TestFolder();
-        var input = folder.Write("guide.md", "Text.\n");
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", "Text.\n");
 
         // Act: run the tool
-        var exitCode = Runner.Run(out var console, "dotnet", _dllPath, input, "-o", folder.Combine("out.pdf"), "--log", input);
+        var exitCode = Runner.Run(out var console, "dotnet", _dllPath, input, "-o", folder.PathOf("out.pdf"), "--log", input);
 
         // Assert: refused with exit code 1, no PDF file, and the input still holds its Markdown
         Assert.Equal(1, exitCode);
         Assert.Contains("Error: Failed to open log file", console);
         Assert.Contains("is also an input file", console);
         Assert.Equal("Text.\n", File.ReadAllText(input));
-        Assert.False(File.Exists(folder.Combine("out.pdf")));
+        Assert.False(File.Exists(folder.PathOf("out.pdf")));
     }
 
     /// <summary>
@@ -1039,9 +963,9 @@ public class IntegrationTests
     public void PrintMarkTool_LogIsOutput_Provided_ReportsErrorAndKeepsOutput()
     {
         // Arrange: an input file, and an existing output file that is also named as the log file
-        using var folder = new TestFolder();
-        var input = folder.Write("guide.md", "Text.\n");
-        var output = folder.Write("out.pdf", "previous result");
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", "Text.\n");
+        var output = folder.WriteText("out.pdf", "previous result");
 
         // Act: run the tool
         var exitCode = Runner.Run(out var console, "dotnet", _dllPath, input, "-o", output, "--log", output);
@@ -1059,12 +983,12 @@ public class IntegrationTests
     public void PrintMarkTool_ErrorDiagnostics_Silent_StillReturnsOne()
     {
         // Arrange: the name of a file that does not exist, and a log file
-        using var folder = new TestFolder();
-        var missing = folder.Combine("missing.md");
-        var log = folder.Combine("run.log");
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var missing = folder.PathOf("missing.md");
+        var log = folder.PathOf("run.log");
 
         // Act: run the tool silently
-        var exitCode = Runner.Run(out var console, "dotnet", _dllPath, "--silent", "--log", log, missing, "-o", folder.Combine("out.pdf"));
+        var exitCode = Runner.Run(out var console, "dotnet", _dllPath, "--silent", "--log", log, missing, "-o", folder.PathOf("out.pdf"));
 
         // Assert: nothing on the console, the error in the log, and exit code 1
         Assert.Equal(1, exitCode);
@@ -1079,10 +1003,10 @@ public class IntegrationTests
     public void PrintMarkTool_SourceDateEpoch_Set_WritesCreationDate()
     {
         // Arrange: a Markdown file
-        using var folder = new TestFolder();
-        var input = folder.Write("guide.md", "Text.\n");
-        var dated = folder.Combine("dated.pdf");
-        var undated = folder.Combine("undated.pdf");
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", "Text.\n");
+        var dated = folder.PathOf("dated.pdf");
+        var undated = folder.PathOf("undated.pdf");
         int datedExit = -1;
         int undatedExit = -1;
 
@@ -1106,9 +1030,9 @@ public class IntegrationTests
     public void PrintMarkTool_SourceDateEpoch_Invalid_ReportsErrorAndReturnsOne()
     {
         // Arrange: a Markdown file
-        using var folder = new TestFolder();
-        var input = folder.Write("guide.md", "Text.\n");
-        var output = folder.Combine("out.pdf");
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", "Text.\n");
+        var output = folder.PathOf("out.pdf");
         var exitCode = -1;
         var console = string.Empty;
 
@@ -1128,10 +1052,10 @@ public class IntegrationTests
     public void PrintMarkTool_CompileTwice_SameInputs_ProducesIdenticalFiles()
     {
         // Arrange: a document with several kinds of content, and no creation date
-        using var folder = new TestFolder();
-        var input = folder.Write("guide.md", "# Guide\n\nText with **bold** and a [link](https://example.com/).\n\n- one\n- two\n");
-        var first = folder.Combine("first.pdf");
-        var second = folder.Combine("second.pdf");
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", "# Guide\n\nText with **bold** and a [link](https://example.com/).\n\n- one\n- two\n");
+        var first = folder.PathOf("first.pdf");
+        var second = folder.PathOf("second.pdf");
         int firstExit = -1;
         int secondExit = -1;
 
@@ -1152,10 +1076,10 @@ public class IntegrationTests
     public void PrintMarkTool_CompileTwice_SourceDateEpochSet_ProducesIdenticalFiles()
     {
         // Arrange: a document with several kinds of content
-        using var folder = new TestFolder();
-        var input = folder.Write("guide.md", "# Guide\n\nText with **bold** and a [link](https://example.com/).\n\n- one\n- two\n");
-        var first = folder.Combine("first.pdf");
-        var second = folder.Combine("second.pdf");
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", "# Guide\n\nText with **bold** and a [link](https://example.com/).\n\n- one\n- two\n");
+        var first = folder.PathOf("first.pdf");
+        var second = folder.PathOf("second.pdf");
         int firstExit = -1;
         int secondExit = -1;
 
@@ -1178,9 +1102,9 @@ public class IntegrationTests
     public void PrintMarkTool_OutputFolder_Missing_CreatesFolder()
     {
         // Arrange: an output path below folders that do not exist
-        using var folder = new TestFolder();
-        var input = folder.Write("guide.md", "Text.\n");
-        var output = folder.Combine(Path.Join("build", "pdf", "guide.pdf"));
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", "Text.\n");
+        var output = folder.PathOf(Path.Join("build", "pdf", "guide.pdf"));
 
         // Act: run the tool
         var exitCode = Runner.Run(out _, "dotnet", _dllPath, input, "-o", output);
@@ -1188,5 +1112,155 @@ public class IntegrationTests
         // Assert: success, and the file is in the new folder
         Assert.Equal(0, exitCode);
         Assert.True(PdfFile.HasPdfSignature(output));
+    }
+
+    /// <summary>
+    ///     Test that an output file that is a hard link to an input file is refused and the input is kept; a hard link
+    ///     needs no privilege, so this protection is checked on every machine.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_OutputIsHardLinkToInput_Provided_ReportsErrorAndKeepsInput()
+    {
+        // Arrange: a Markdown file and a hard link to it that is named as the output
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", "Text.\n");
+        var link = LinkGate.Create(folder, LinkKind.HardLink, "hard.pdf", "guide.md");
+
+        // Act: run the tool
+        var exitCode = Runner.Run(out var console, "dotnet", _dllPath, input, "-o", link);
+
+        // Assert: refused with exit code 1, and the input still holds its Markdown
+        Assert.Equal(1, exitCode);
+        Assert.Contains("is also an input file", console);
+        Assert.Equal("Text.\n", File.ReadAllText(input));
+    }
+
+    /// <summary>
+    ///     Test that a results file that is an input file is refused and the input is kept.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_ResultsIsInput_Provided_ReportsErrorAndKeepsInput()
+    {
+        // Arrange: an input file that has the name of a results file
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("results.xml", "<keep/>");
+
+        // Act: run the self-validation with the input file also named as the results file
+        var exitCode = Runner.Run(out var console, "dotnet", _dllPath, "--validate", input, "--results", input);
+
+        // Assert: the tests ran, the write was refused with exit code 1, and the file is unchanged
+        Assert.Equal(1, exitCode);
+        Assert.Contains("Error: Failed to write results file: the file is also an input file", console);
+        Assert.Equal("<keep/>", File.ReadAllText(input));
+    }
+
+    /// <summary>
+    ///     Test that the tool follows links by default, and with --file-access follow.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_FileAccessDefault_InputThroughLinkedFolder_WritesPdf()
+    {
+        // Arrange: a Markdown file in a real folder and a link to that folder
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.WriteText("real/guide.md", "Text.\n");
+        var link = LinkGate.Create(folder, LinkGate.FolderKind, "link-to-real", "real");
+        var output = folder.PathOf("out.pdf");
+
+        // Act: compile the file through the link, with the default and with the explicit mode
+        var byDefault = Runner.Run(out _, "dotnet", _dllPath, Path.Join(link, "guide.md"), "-o", output);
+        File.Delete(output);
+        var explicitFollow = Runner.Run(out _, "dotnet", _dllPath, Path.Join(link, "guide.md"), "-o", output, "--file-access", "follow");
+
+        // Assert: both runs read through the link
+        Assert.Equal(0, byDefault);
+        Assert.Equal(0, explicitFollow);
+        Assert.True(PdfFile.HasPdfSignature(output));
+    }
+
+    /// <summary>
+    ///     Test that --file-access block refuses an input that is reached through a link, and writes nothing.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_FileAccessBlock_InputThroughLinkedFolder_ReportsErrorAndWritesNothing()
+    {
+        // Arrange: a Markdown file in a real folder and a link to that folder
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.WriteText("real/guide.md", "Text.\n");
+        var link = LinkGate.Create(folder, LinkGate.FolderKind, "link-to-real", "real");
+        var output = folder.PathOf("out.pdf");
+
+        // Act: run the tool with every link blocked
+        var exitCode = Runner.Run(
+            out var console,
+            "dotnet",
+            _dllPath,
+            Path.Join(link, "guide.md"),
+            "-o",
+            output,
+            "--file-access",
+            "block",
+            "--allow-root",
+            folder.Path);
+
+        // Assert: one error line and exit code 1, not a crash; nothing was written
+        Assert.Equal(1, exitCode);
+        Assert.Matches(@"(?m)^Error: .+$", console);
+        Assert.DoesNotContain("Unexpected error", console);
+        Assert.False(File.Exists(output));
+    }
+
+    /// <summary>
+    ///     Test that --file-access within follows a link inside a root and refuses a link that leaves every root.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_FileAccessWithin_LinkInsideAndOutsideRoot_FollowsOnlyInside()
+    {
+        // Arrange: a root that holds a link to a folder inside it and a link to a folder outside it
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.WriteText("root/real/guide.md", "Text.\n");
+        folder.WriteText("outside/guide.md", "Text.\n");
+        var inside = LinkGate.Create(folder, LinkGate.FolderKind, "root/to-inside", "root/real");
+        var outside = LinkGate.Create(folder, LinkGate.FolderKind, "root/to-outside", "outside");
+        var output = folder.PathOf("root/out.pdf");
+
+        // Act: compile through each link with only the root allowed
+        var insideExit = Runner.Run(out _, "dotnet", _dllPath, Path.Join(inside, "guide.md"), "-o", output, "--file-access", "within", "--allow-root", folder.PathOf("root"));
+        var insideWritten = File.Exists(output);
+        File.Delete(output);
+        var outsideExit = Runner.Run(out var console, "dotnet", _dllPath, Path.Join(outside, "guide.md"), "-o", output, "--file-access", "within", "--allow-root", folder.PathOf("root"));
+
+        // Assert: the link inside was followed; the link outside was refused with an error and nothing was written
+        Assert.Equal(0, insideExit);
+        Assert.True(insideWritten);
+        Assert.Equal(1, outsideExit);
+        Assert.Matches(@"(?m)^Error: .+$", console);
+        Assert.False(File.Exists(output));
+    }
+
+    /// <summary>
+    ///     Test that a mistake in --file-access or --allow-root is reported before any input is read.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_FileAccessOptions_Mistakes_ReportErrorBeforeReadingInputs()
+    {
+        // Arrange: an input that does not exist, which would be the first error if the inputs were read
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var missing = folder.PathOf("missing.md");
+        var output = folder.PathOf("out.pdf");
+
+        // Act: run the tool with a bad mode, with a root with follow, and with a root that does not exist
+        var badMode = Runner.Run(out var badModeOutput, "dotnet", _dllPath, missing, "-o", output, "--file-access", "everything");
+        var followRoot = Runner.Run(out var followRootOutput, "dotnet", _dllPath, missing, "-o", output, "--file-access", "follow", "--allow-root", folder.Path);
+        var missingRoot = Runner.Run(out var missingRootOutput, "dotnet", _dllPath, missing, "-o", output, "--allow-root", folder.PathOf("nowhere"));
+
+        // Assert: each is one error line about the option, none mentions the missing input, and nothing was written
+        Assert.Equal(1, badMode);
+        Assert.Equal("Error: Option value 'everything' is not valid; --file-access takes follow, within, or block.", badModeOutput.Trim());
+        Assert.Equal(1, followRoot);
+        Assert.Equal("Error: Option value '--allow-root' is not valid; it cannot be used with --file-access follow.", followRootOutput.Trim());
+        Assert.Equal(1, missingRoot);
+        Assert.StartsWith("Error: ", missingRootOutput.Trim());
+        Assert.DoesNotContain("was not found", missingRootOutput);
+        Assert.False(File.Exists(output));
     }
 }

@@ -226,6 +226,8 @@ internal static class Program
         context.WriteLine("  --result <file>            Legacy alias for --results");
         context.WriteLine("  --depth <#>                Set heading depth for markdown output, 1 to 6 (default: 1)");
         context.WriteLine("  --log <file>               Write output to log file");
+        context.WriteLine("  --file-access <mode>       How links are treated: follow (default), within, or block");
+        context.WriteLine("  --allow-root <folder>      A folder files may be in (repeatable; implies within)");
         context.WriteLine("");
         context.WriteLine(HelpCommand.Default.Footer);
     }

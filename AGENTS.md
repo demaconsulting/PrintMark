@@ -8,14 +8,15 @@ These values are the canonical source for the project-wide placeholders used thr
 - **project-tagline**: `Print-ready PDF publishing from Markdown`
 - **description**: PrintMark compiles Markdown files into print-ready, tagged PDF documents in pure C#, without
   Pandoc, a headless browser, or WeasyPrint. It ships as the `DemaConsulting.PrintMark` .NET library and the
-  `printmark` command-line tool, built on DemaConsulting.PdfKit (PDF writing) and Markdig (Markdown parsing). The
+  `printmark` command-line tool, built on DemaConsulting.PdfKit (PDF writing), Markdig (Markdown parsing), and
+  DemaConsulting.FileScope (safe file access with a link policy chosen by the caller or the user). The
   output carries the tagged structure that PDF/UA accessibility checks expect, embeds its fonts, and is identical for
   identical input, so it suits automated documentation builds and regulated compliance workflows. Today it renders
   headings, paragraphs with inline formatting, lists, block quotations, code blocks, horizontal rules, and links on
   US Letter or A4 pages, with a running header and footer, optional heading numbers and justification, and document
   metadata. Tables, images, HTML, and footnotes fall back to readable text and are reported as diagnostics.
 - **languages**: `C#`
-- **technologies**: `.NET`, `Markdig`, `DemaConsulting.PdfKit`, `xUnit v3`
+- **technologies**: `.NET`, `Markdig`, `DemaConsulting.PdfKit`, `DemaConsulting.FileScope`, `xUnit v3`
 - **packages**: NuGet package `DemaConsulting.PrintMark` (the library) and NuGet package
   `DemaConsulting.PrintMark.Tool` (a .NET tool with the command `printmark`)
 - **dotnet**: targets `net10.0` and `net11.0` (the tool also rolls forward to the latest installed major version);
@@ -24,7 +25,7 @@ These values are the canonical source for the project-wide placeholders used thr
   `net11.0`, in `test/DemaConsulting.PrintMark.Tests/` (the library; main file `PrintMarkLibraryTests.cs` for the
   system tests), `test/DemaConsulting.PrintMark.Tool.Tests/` (the tool; main file `IntegrationTests.cs` for the
   system tests), and `test/OtsSoftwareTests/` (the runtime OTS items Markdig, the Liberation Fonts, and TestResults, and
-  the PdfKit shared package)
+  the PdfKit and FileScope shared packages)
 - **naming**: requirement IDs `PrintMark-{Item}-{Feature}` (e.g., `PrintMark-Lib-TaggedPdf`,
   `PrintMark-LineBreaker-GreedyWrap`, `PrintMark-OTS-Markdig-CommonMark`, `PrintMark-Shared-PdfKit-TaggedStructure`);
   test names `{Prefix}_{Functionality}_{Scenario}_{ExpectedBehavior}` with prefix `PrintMarkLibrary` or `PrintMarkTool`

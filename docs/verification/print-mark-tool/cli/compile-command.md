@@ -6,22 +6,22 @@ This document describes the unit-level verification strategy for the `CompileCom
 
 `CompileCommand` is verified with unit tests defined in `CompileCommandTests.cs`. Each test creates a real `Context`
 from a controlled argument array and calls `CompileCommand.Run` in-process, with standard output and standard error
-captured in memory. The PrintMark library (`PrintMarkCompiler`, `CompileOptions`, `MarkdownSource`), `FileIdentity`, and
-`PathHelpers`
-are documented dependencies and are used for real; the one exception is the pair of error-diagnostic scenarios, which
-replace the compile function of the unit through its `CompileFunction` seam, because the library reports no error
-diagnostic for any Markdown today. Each test writes Markdown input files into a scratch folder and checks the result in
-four ways: the exit code of the context, the captured output of both streams, which
-files exist afterwards, and the written PDF file, which is read back with PdfKit (page count, media box, metadata,
-creation date, and the order of the text). Determinism is verified by two runs on one runtime whose files are compared
-byte for byte; no claim is made across runtimes.
-The tests that depend on `SOURCE_DATE_EPOCH` set the environment variable for the duration of the test and restore its
-previous value afterwards.
+captured in memory. The PrintMark library (`PrintMarkCompiler`, `CompileOptions`, `MarkdownSource`) and the Shared
+Package FileScope (through the file scope of the `Context`) are documented dependencies and are used for real; the one
+exception is the pair of error-diagnostic scenarios, which replace the compile function of the unit through its
+`CompileFunction` seam, because the library reports no error diagnostic for any Markdown today. Each test writes
+Markdown input files into a scratch folder and checks the result in four ways: the exit code of the context, the
+captured output of both streams, which files exist afterwards, and the written PDF file, which is read back with PdfKit
+(page count, media box, metadata, creation date, and the order of the text). Determinism is verified by two runs on one
+runtime whose files are compared byte for byte; no claim is made across runtimes. The tests that depend on
+`SOURCE_DATE_EPOCH` set the environment variable for the duration of the test and restore its previous value afterwards.
 
 #### Test Environment
 
-N/A - standard test environment. The tests use a scratch folder with a unique name in the temporary folder of the
-operating system and delete it afterwards; they need no network and no installed fonts.
+N/A - standard test environment. The tests use a scratch folder of FileScope (`ScratchDirectory`, a unique folder in
+the temporary folder of the operating system that is deleted afterwards without following links) and its link
+fixtures through `LinkGate`; a link kind that the machine cannot create skips the test with the reason, and fails it in
+CI, where `FILESCOPE_REQUIRE_LINKS=1`; they need no network and no installed fonts.
 
 #### Acceptance Criteria
 
@@ -33,13 +33,19 @@ operating system and delete it afterwards; they need no network and no installed
 - A missing, repeated, or output-equal input file, a missing output file, no input file, an option value that the
   library rejects, and a bad `SOURCE_DATE_EPOCH` are reported as `Error:` lines on the context, so the exit code is 1,
   and no PDF file is written; the error for a rejected option value has no parameter-name suffix.
-- Two names are the same file when their canonical paths are equal (every link, in the file name and in every folder
-  of the path, is resolved by `FileIdentity`), and when they differ only in letter case on a volume that ignores case;
-  the output is never written over an input, whatever name it is given. On a case-sensitive volume a case-variant name
+- Two names are the same file when their real paths are equal (every link, in the file name and in every folder of the
+  path, is resolved by the scope through `Context.IsSameFile`), when both are hard links of one file, and when they
+  differ only in letter case on a volume that ignores case; the output is never written over an input, whatever name it
+  is given. On a case-sensitive volume a case-variant name
   is another file and is accepted.
 - The output file is replaced only after the whole PDF file was written: a failure of the compilation (an option the
   library rejects, an error diagnostic) or of the write (an output path that is an existing folder) leaves an
-  existing output file untouched and no temporary file behind.
+  existing output file untouched and no temporary file behind; an output that is a hard link to another file is
+  replaced as a name and the other file keeps its content.
+- The link mode and the roots of the context govern the files: the default follows a link to a folder; `block` refuses
+  an input reached through a link (an error, exit code 1, nothing written) and compiles plain files below the root;
+  `within` follows a link whose target is inside the root and refuses one that leads out; an output outside every root
+  is refused before any file or folder is created.
 - Every diagnostic is written with its severity, its file and line when it has them, its code, and its message:
   warnings to standard error unless the context is silent, always to the log, leaving the exit code at 0 and the PDF
   file written; an error diagnostic to standard error with exit code 1, no PDF file, and the output file untouched; a
@@ -99,15 +105,49 @@ input is intact, and the PDF file is written under the other name. This scenario
 
 **CompileCommand_Run_OutputIsLinkToInput_ReportsError**: The output path is a symbolic link to the input file; the run
 is refused with the error that the output file is also an input file and the input is unchanged. The scenario is
-skipped, with a stated reason, when the file system or the user does not allow symbolic links; it is supplementary
-evidence and is not linked to a requirement. This scenario is tested by
+skipped, with the reason of FileScope, when the machine cannot create a symbolic link (and failed in CI, which requires
+it); it is supplementary evidence and is not linked to a unit requirement. This scenario is tested by
 `CompileCommand_Run_OutputIsLinkToInput_ReportsError`.
+
+**CompileCommand_Run_OutputIsHardLinkToInput_ReportsError**: The output path is a hard link to the input file; the run
+is refused with the error that the output file is also an input file and the input is unchanged. A hard link needs no
+privilege, so this runs everywhere. This scenario is tested by
+`CompileCommand_Run_OutputIsHardLinkToInput_ReportsError`.
+
+**CompileCommand_Run_OutputIsHardLinkToOtherFile_ReplacesLinkAndKeepsOtherFile**: The output path is a hard link to a
+file that is not an input; the run succeeds, the output is a PDF file, and the other file keeps its content, because the
+scope replaces the link as a name and never writes through it. This scenario is tested by
+`CompileCommand_Run_OutputIsHardLinkToOtherFile_ReplacesLinkAndKeepsOtherFile`.
+
+**CompileCommand_Run_FileAccessDefault_FollowsLinkedFolder**: An input is named through a link to its folder, with no
+option and with `--file-access follow`; both runs write the PDF file. This scenario is tested by
+`CompileCommand_Run_FileAccessDefault_FollowsLinkedFolder`.
+
+**CompileCommand_Run_FileAccessBlock_InputThroughLinkedFolder_IsRefused**: With `--file-access block` and the scratch
+folder as the root, the same input is refused with an `Error:` line, the exit code is 1, and no PDF file is written.
+This scenario is tested by `CompileCommand_Run_FileAccessBlock_InputThroughLinkedFolder_IsRefused`.
+
+**CompileCommand_Run_FileAccessBlock_PlainFilesBelowRoot_Compile**: With `--file-access block`, a plain input below the
+root is compiled and the output below a missing folder is written. This scenario is tested by
+`CompileCommand_Run_FileAccessBlock_PlainFilesBelowRoot_Compile`.
+
+**CompileCommand_Run_FileAccessWithin_LinkInsideRoot_IsFollowed**: With `--file-access within`, an input reached through
+a link to a folder inside the root is compiled. This scenario is tested by
+`CompileCommand_Run_FileAccessWithin_LinkInsideRoot_IsFollowed`.
+
+**CompileCommand_Run_FileAccessWithin_LinkLeadsOutsideRoot_IsRefused**: With `--file-access within` and only an inner
+folder as the root, an input reached through a link to a folder outside the root is refused, the exit code is 1, and
+nothing is written. This scenario is tested by `CompileCommand_Run_FileAccessWithin_LinkLeadsOutsideRoot_IsRefused`.
+
+**CompileCommand_Run_AllowRootOnly_OutputOutsideRoot_IsRefused**: With `--allow-root` alone (which implies `within`) and
+an output outside the root, the scope refuses the output with an access error before any file or folder is created. This
+scenario is tested by `CompileCommand_Run_AllowRootOnly_OutputOutsideRoot_IsRefused`.
 
 **CompileCommand_Run_OutputInLinkedFolderOfInput_ReportsError**: The input file lies in a real folder, and the output
 path names the same file through a symbolic link to that folder; the run is refused with the error that the output file
-is also an input file and the input is unchanged, confirming that a link on a folder of the path is resolved. Skipped,
-with a stated reason, where symbolic links are not allowed; supplementary evidence, not linked to a requirement. This
-scenario is tested by `CompileCommand_Run_OutputInLinkedFolderOfInput_ReportsError`.
+is also an input file and the input is unchanged, confirming that a link on a folder of the path is resolved. The link
+is a junction on Windows and a symbolic link elsewhere. This scenario is tested by
+`CompileCommand_Run_OutputInLinkedFolderOfInput_ReportsError`.
 
 **CompileCommand_Run_InputIsLinkToOutput_ReportsError**: An input is a symbolic link to the file that is named as the
 output; the run is refused with the error that the output file is also an input file and the file is unchanged. Skipped,

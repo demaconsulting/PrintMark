@@ -5,10 +5,13 @@ This document describes the unit-level verification strategy for the `Context` u
 #### Verification Approach
 
 `Context` is verified with unit tests defined in `ContextTests.cs`. `Context` depends on .NET BCL types (`Console`,
-`StreamWriter`), on `FileIdentity` for deciding whether the log file is an input or the output, and on `PathHelpers`
-for creating the log folder; these are used as they are, so no mocking or test
-doubles are required. Tests call `Context.Create` with controlled argument arrays, inspect the resulting properties and
-exit codes, and verify output written to captured streams.
+`StreamWriter`) and on the Shared Package FileScope for the file scope of the run, the log stream, and the real-path and
+file-identity decisions; these are used as they are, so no mocking or test doubles are required. Tests call
+`Context.Create` with controlled argument arrays, inspect the resulting properties and exit codes, and verify output
+written to captured streams. The scratch folders, files, and links of the tests come from FileScope
+(`ScratchDirectory`); the link kinds that need no privilege on the machine (a hard link everywhere, a junction on
+Windows, a symbolic link to a folder elsewhere) run everywhere, and a kind that the machine cannot create skips the test
+with the reason, or fails it when `FILESCOPE_REQUIRE_LINKS=1` (CI).
 
 #### Test Environment
 
@@ -26,8 +29,17 @@ N/A - standard test environment.
   its message has no parameter-name suffix; `ArgumentNullException` is thrown for a null argument array.
 - `ExitCode` is 1 after `WriteError` is called and 0 otherwise; `WriteWarning` never changes it.
 - Silent mode suppresses console output but does not affect the log file.
-- A log file that is the same file as an input file or as the output file is refused with an `InvalidOperationException`
-  before it is opened, so the file keeps its content; any other log file is opened as before.
+- A log file that is the same file as an input file or as the output file (also through a link, a hard link, or when
+  neither exists yet) is refused with an `InvalidOperationException` before it is opened, so the file keeps its content;
+  any other log file is opened as before. An existing log file is replaced when the new log is opened, and a hard link
+  at the log path is replaced as a name, so the file it shared content with keeps its content.
+- Without file access options the scope is trusted (follow, no roots, the working directory as base); `--file-access`
+  selects the link mode in any letter case and the last value wins; `within` and `block` have the working directory as
+  their one root unless `--allow-root` names others, and `--allow-root` alone implies `within`; an unknown value, a
+  missing value, `--allow-root` with `follow`, and a root that does not exist are errors.
+- `IsSameFile` is true for a file named with dot segments, through a hard link, and through a link to its folder, and
+  false for two files with the same content and for a file that does not exist; `FindCollision` names the role of the
+  file that a report file would destroy.
 - `Dispose` never throws and may be repeated.
 
 #### Test Scenarios
@@ -245,9 +257,75 @@ output file, and the output file as the `--log` file; an `InvalidOperationExcept
 `Context_Create_LogFlag_IsOutputFile_ThrowsAndKeepsOutput`.
 
 **Context_Create_LogFlag_IsInputFileThroughLinkedFolder_ThrowsAndKeepsInput**: The `--log` path names an input file
-through a symbolic link to its folder; an `InvalidOperationException` is thrown and the input is unchanged. Skipped,
-with a stated reason, where symbolic links are not allowed; supplementary evidence, not linked to a requirement. This
-scenario is tested by `Context_Create_LogFlag_IsInputFileThroughLinkedFolder_ThrowsAndKeepsInput`.
+through a link to its folder (a junction on Windows, a symbolic link elsewhere); an `InvalidOperationException` is
+thrown and the input is unchanged. This scenario is tested by
+`Context_Create_LogFlag_IsInputFileThroughLinkedFolder_ThrowsAndKeepsInput`.
+
+**Context_Create_LogFlag_LogIsHardLinkToInput_ThrowsAndKeepsInput**: The `--log` path is a hard link to an input file;
+an `InvalidOperationException` that says the file is also an input file is thrown and the input is unchanged. A hard
+link needs no privilege, so this runs everywhere. This scenario is tested by
+`Context_Create_LogFlag_LogIsHardLinkToInput_ThrowsAndKeepsInput`.
+
+**Context_Create_LogFlag_LogIsSymbolicLinkToOutput_ThrowsAndKeepsOutput**: The `--log` path is a symbolic link to the
+existing output file; the log is refused (the output file is also the log) and the output keeps its content. Skipped,
+with the reason of FileScope, where the machine cannot create a symbolic link, and failed in CI, which requires it. This
+scenario is tested by `Context_Create_LogFlag_LogIsSymbolicLinkToOutput_ThrowsAndKeepsOutput`.
+
+**Context_Create_LogFlag_SamePathAsMissingOutput_Throws**: The `--log` path and an output file that does not exist yet
+are the same path; the log is refused because the real paths are equal, although no file exists. This scenario is tested
+by `Context_Create_LogFlag_SamePathAsMissingOutput_Throws`.
+
+**Context_Create_LogFlag_ExistingLogFile_ReplacesOldContent**: A log file from an earlier run exists; after a new
+context wrote one entry, the log holds only the new entry. This scenario is tested by
+`Context_Create_LogFlag_ExistingLogFile_ReplacesOldContent`.
+
+**Context_Create_LogFlag_LogIsHardLinkToOtherFile_ReplacesLinkAndKeepsOtherFile**: The `--log` path is a hard link to a
+file that is not an input or the output; the log holds the entry, and the file that it shared content with keeps its
+content (the link was replaced as a name, never written through). This scenario is tested by
+`Context_Create_LogFlag_LogIsHardLinkToOtherFile_ReplacesLinkAndKeepsOtherFile`.
+
+**Context_IsSameFile_DifferentNamesOfOneFile_ReturnsTrue**: One file is named with dot segments, through a hard link,
+and through a link to its folder; every pair of names is the same file. This scenario is tested by
+`Context_IsSameFile_DifferentNamesOfOneFile_ReturnsTrue`.
+
+**Context_IsSameFile_DifferentFiles_ReturnsFalse**: Two files with the same content, and a file and a name that does not
+exist, are different files; a missing name is the same as itself. This scenario is tested by
+`Context_IsSameFile_DifferentFiles_ReturnsFalse`.
+
+**Context_IsSameFile_MalformedPath_ThrowsArgumentException**: A path with a NUL character is reported as an argument
+error (`PathException`). This scenario is tested by `Context_IsSameFile_MalformedPath_ThrowsArgumentException`.
+
+**Context_FindCollision_InputOutputLogAndOther_NamesTheCollision**: With an input, an output, and a log file, each of
+the three paths is reported with its role, and an unrelated path collides with nothing. This scenario is tested by
+`Context_FindCollision_InputOutputLogAndOther_NamesTheCollision`.
+
+**Context_Create_NoFileAccessOptions_ScopeIsTrustedOverWorkingDirectory**: `Context.Create` is called without file
+access options; the scope follows links, has no roots, and has the working directory as its base. This scenario is
+tested by `Context_Create_NoFileAccessOptions_ScopeIsTrustedOverWorkingDirectory`.
+
+**Context_Create_FileAccessFlag_SelectsLinkMode**: `--file-access` is given with each of the three values in different
+letter cases after an earlier `follow`; the last value decides the link mode of the scope. This scenario is tested by
+`Context_Create_FileAccessFlag_SelectsLinkMode`.
+
+**Context_Create_FileAccessWithin_WithoutRoot_RootIsWorkingDirectory**: `within` and `block` without a root have one
+root, the working directory. This scenario is tested by
+`Context_Create_FileAccessWithin_WithoutRoot_RootIsWorkingDirectory`.
+
+**Context_Create_AllowRootFlag_ImpliesWithinWithEveryRoot**: Two `--allow-root` options without `--file-access` give a
+`within` scope with two roots. This scenario is tested by `Context_Create_AllowRootFlag_ImpliesWithinWithEveryRoot`.
+
+**Context_Create_FileAccessFlag_BadValue_ThrowsArgumentException**: An unknown mode gives exactly `Option value
+'everything' is not valid; --file-access takes follow, within, or block.`, and a missing value is reported as a missing
+argument. This scenario is tested by `Context_Create_FileAccessFlag_BadValue_ThrowsArgumentException`.
+
+**Context_Create_AllowRootFlag_WithFollowOrWithoutValue_ThrowsArgumentException**: `--allow-root` with `--file-access
+follow` gives exactly `Option value '--allow-root' is not valid; it cannot be used with --file-access follow.`, and a
+missing value is reported as a missing argument. This scenario is tested by
+`Context_Create_AllowRootFlag_WithFollowOrWithoutValue_ThrowsArgumentException`.
+
+**Context_Create_AllowRootFlag_MissingFolder_ThrowsArgumentException**: A root that does not exist is refused by the
+scope with a `PathException` whose fault is `NotFound`, before any input is read. This scenario is tested by
+`Context_Create_AllowRootFlag_MissingFolder_ThrowsArgumentException`.
 
 **Context_Create_LogFlag_OtherFileThanInputAndOutput_OpensLogFile**: `Context.Create` is called with an input file, an
 output name, and a different `--log` file; the log file is opened, `WriteLine` reaches it, and the input file is

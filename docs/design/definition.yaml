@@ -32,8 +32,6 @@ input-files:
   - docs/design/print-mark-tool/cli/compile-command.md
   - docs/design/print-mark-tool/self-test.md
   - docs/design/print-mark-tool/self-test/validation.md
-  - docs/design/print-mark-tool/utilities.md
-  - docs/design/print-mark-tool/utilities/path-helpers.md
   - docs/design/ots.md
   - docs/design/ots/markdig.md
   - docs/design/ots/liberation-fonts.md
@@ -58,6 +56,7 @@ input-files:
   - docs/design/ots/tools/yamllint.md
   - docs/design/shared.md
   - docs/design/shared/pdf-kit.md
+  - docs/design/shared/file-scope.md
 template: template.html
 table-of-contents: true
 number-sections: true

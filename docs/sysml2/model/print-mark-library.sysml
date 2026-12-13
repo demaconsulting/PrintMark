@@ -38,5 +38,6 @@ package PrintMarkLibrary {
         part markdig : Markdig;
         part liberationFonts : LiberationFonts;
         part pdfKit : PdfKit;
+        part fileScope : FileScope;
     }
 }

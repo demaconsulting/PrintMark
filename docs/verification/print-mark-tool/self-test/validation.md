@@ -6,9 +6,10 @@ This document describes the unit-level verification strategy for the `Validation
 
 `Validation` is verified with unit tests defined in `ValidationTests.cs`. Tests supply a real `Context` object (not
 mocked) with controlled arguments and assert on exit codes, output content, and result files. `Program`,
-`CompileCommand`, the PrintMark library, and `PathHelpers` also execute their real implementations, because the
-self-tests of the suite run the tool itself; no test doubles are introduced. Temporary directories are used for result
-file paths to keep tests isolated.
+`CompileCommand`, the PrintMark library, and the Shared Package FileScope also execute their real implementations,
+because the self-tests of the suite run the tool itself; no test doubles are introduced. Scratch folders of FileScope
+(`ScratchDirectory`) are used for result file paths to keep tests isolated; the self-tests of the suite use scratch
+folders of their own, which the passing compile tests show can be created, used, and read back.
 
 #### Test Environment
 
@@ -27,6 +28,7 @@ N/A - standard test environment.
 - TRX and JUnit XML result files are created, and their parsed XML root elements are `TestRun` and `testsuites`.
 - An unsupported result file extension produces no file and an error message on the context.
 - A results file whose folder cannot be created produces an error with exit code 1.
+- A results file that is an input file of the run produces an error with exit code 1, and the file is unchanged.
 - The determinism test compares two compilations made in one process on one runtime.
 
 #### Test Scenarios
@@ -81,6 +83,11 @@ contains `Error: Failed to write results file:`. This scenario is tested by
 points to a temporary `.xml` path; a file is created at the specified path and its parsed XML root element is
 `testsuites`.
 This scenario is tested by `Validation_Run_WithXmlResultsFile_WritesXmlFile`.
+
+**Validation_Run_ResultsFileIsInputFile_ReportsErrorAndKeepsInput**: `Validation.Run` is called with a silent context, a
+log file, an input file that has the name of a results file, and that same path as `--results`; `context.ExitCode` is 1,
+the log contains `Error: Failed to write results file: the file is also an input file`, and the file keeps its content.
+This scenario is tested by `Validation_Run_ResultsFileIsInputFile_ReportsErrorAndKeepsInput`.
 
 **Validation_Run_WithUnsupportedResultsFormat_DoesNotWriteFile**: `Validation.Run` is called with a context whose
 `ResultsFile` has a `.json` extension (unsupported); no file is created, no exception is thrown, and an error message

@@ -340,7 +340,7 @@ reviews:
       - "docs/verification/print-mark-tool.md"                                  # system verification
       - "test/DemaConsulting.PrintMark.Tool.Tests/IntegrationTests.cs"          # integration tests
       - "test/DemaConsulting.PrintMark.Tool.Tests/Runner.cs"                    # test helper: runs the tool process
-      - "test/DemaConsulting.PrintMark.Tool.Tests/TestFolder.cs"                # test helper: temporary folder
+      - "test/DemaConsulting.PrintMark.Tool.Tests/LinkGate.cs"                  # test helper: link fixtures
       - "test/DemaConsulting.PrintMark.Tool.Tests/PdfFile.cs"                   # test helper: reads PDF files back
       - "test/DemaConsulting.PrintMark.Tool.Tests/AssemblyInfo.cs"              # test helper: assembly-wide settings
 
@@ -447,21 +447,6 @@ reviews:
       - "src/DemaConsulting.PrintMark.Tool/Cli/CompileCommand.cs"           # unit source
       - "test/DemaConsulting.PrintMark.Tool.Tests/Cli/CompileCommandTests.cs"  # unit tests
 
-  # PrintMarkTool-Cli-FileIdentity Review (one per unit)
-  - id: PrintMarkTool-Cli-FileIdentity
-    title: Review that PrintMarkTool Cli FileIdentity Implementation is Correct
-    context:
-      - "docs/design/print-mark-tool.md"
-      - "docs/reqstream/print-mark-tool.yaml"
-      - "docs/design/print-mark-tool/cli.md"
-      - "docs/reqstream/print-mark-tool/cli.yaml"
-    paths:
-      - "docs/reqstream/print-mark-tool/cli/file-identity.yaml"             # unit requirements
-      - "docs/design/print-mark-tool/cli/file-identity.md"                  # unit design
-      - "docs/verification/print-mark-tool/cli/file-identity.md"            # unit verification
-      - "src/DemaConsulting.PrintMark.Tool/Cli/FileIdentity.cs"             # unit source
-      - "test/DemaConsulting.PrintMark.Tool.Tests/Cli/FileIdentityTests.cs"  # unit tests
-
   # PrintMarkTool-SelfTest Review (one per subsystem)
   - id: PrintMarkTool-SelfTest
     title: Review that PrintMarkTool SelfTest Satisfies Subsystem Requirements
@@ -488,33 +473,6 @@ reviews:
       - "docs/verification/print-mark-tool/self-test/validation.md"         # unit verification
       - "src/DemaConsulting.PrintMark.Tool/SelfTest/Validation.cs"          # unit source
       - "test/DemaConsulting.PrintMark.Tool.Tests/SelfTest/ValidationTests.cs"  # unit tests
-
-  # PrintMarkTool-Utilities Review (one per subsystem)
-  - id: PrintMarkTool-Utilities
-    title: Review that PrintMarkTool Utilities Satisfies Subsystem Requirements
-    context:
-      - "docs/design/print-mark-tool.md"
-      - "docs/reqstream/print-mark-tool.yaml"
-    paths:
-      - "docs/reqstream/print-mark-tool/utilities.yaml"                     # subsystem requirements
-      - "docs/design/print-mark-tool/utilities.md"                          # subsystem design
-      - "docs/verification/print-mark-tool/utilities.md"                    # subsystem verification
-      - "test/DemaConsulting.PrintMark.Tool.Tests/Utilities/UtilitiesSubsystemTests.cs"  # subsystem tests
-
-  # PrintMarkTool-Utilities-PathHelpers Review (one per unit)
-  - id: PrintMarkTool-Utilities-PathHelpers
-    title: Review that PrintMarkTool Utilities PathHelpers Implementation is Correct
-    context:
-      - "docs/design/print-mark-tool.md"
-      - "docs/reqstream/print-mark-tool.yaml"
-      - "docs/design/print-mark-tool/utilities.md"
-      - "docs/reqstream/print-mark-tool/utilities.yaml"
-    paths:
-      - "docs/reqstream/print-mark-tool/utilities/path-helpers.yaml"        # unit requirements
-      - "docs/design/print-mark-tool/utilities/path-helpers.md"             # unit design
-      - "docs/verification/print-mark-tool/utilities/path-helpers.md"       # unit verification
-      - "src/DemaConsulting.PrintMark.Tool/Utilities/PathHelpers.cs"        # unit source
-      - "test/DemaConsulting.PrintMark.Tool.Tests/Utilities/PathHelpersTests.cs"  # unit tests
 
   # OTS-Markdig Review (one per OTS item)
   - id: OTS-Markdig
@@ -560,6 +518,14 @@ reviews:
       - "docs/verification/shared/pdf-kit.md"                       # Shared Package verification
       - "test/OtsSoftwareTests/PdfKitTests.cs"                      # Shared Package integration tests
 
+  # Shared-FileScope Review (one per Shared Package)
+  - id: Shared-FileScope
+    title: Review that FileScope Provides Required Features
+    paths:
+      - "docs/reqstream/shared/file-scope.yaml"                     # Shared Package requirements
+      - "docs/design/shared/file-scope.md"                          # Shared Package integration design
+      - "docs/verification/shared/file-scope.md"                    # Shared Package verification
+      - "test/OtsSoftwareTests/FileScopeTests.cs"                   # Shared Package integration tests
   # OTS-ApiMark Review (one per OTS item)
   - id: OTS-ApiMark
     title: Review that ApiMark Provides Required Functionality

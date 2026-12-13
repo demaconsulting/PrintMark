@@ -35,16 +35,16 @@ constituent software items, specifically:
 - **PrintMarkTool (System)** — The command-line tool `printmark` that compiles Markdown files into a PDF file with
   the library
 - **Program (Unit)** — The entry point of the tool: error handling, dispatch, version, and usage output
-- **Cli (Subsystem)** — Command-line parsing and the commands, with the **Context**, **HelpCommand**,
-  **CompileCommand**, and **FileIdentity** units
+- **Cli (Subsystem)** — Command-line parsing and the commands, with the **Context**, **HelpCommand**, and
+  **CompileCommand** units
 - **SelfTest (Subsystem)** — Self-validation of the tool, with the **Validation** unit
-- **Utilities (Subsystem)** — Helper code of the tool, with the **PathHelpers** unit
 
 The following runtime OTS items and Shared Packages are also covered; they ship with the library or the tool:
 
 - **Markdig** — Markdown parser (library)
 - **Liberation Fonts** — bundled typefaces, embedded in the output (library)
 - **PdfKit** (Shared Package) — PDF writing and font embedding (library)
+- **FileScope** (Shared Package) — file and path access with a caller-chosen link policy (library and tool)
 - **HelpCards** — built-in help library (tool)
 - **TestResults** — test-results serialization library (tool)
 
@@ -102,8 +102,8 @@ Runtime OTS items and Shared Packages have parallel artifacts in:
 
 - Requirements: `docs/reqstream/ots/{ots-name}.yaml` and `docs/reqstream/shared/{package-name}.yaml` (kebab-case)
 - Verification: `docs/verification/ots/{ots-name}.md` and `docs/verification/shared/{package-name}.md` (kebab-case)
-- Tests of runtime OTS items (Markdig, the Liberation Fonts, TestResults) and of the PdfKit shared package:
-  `test/OtsSoftwareTests/{OtsName}Tests.cs`
+- Tests of runtime OTS items (Markdig, the Liberation Fonts, TestResults) and of the PdfKit and FileScope shared
+  packages: `test/OtsSoftwareTests/{OtsName}Tests.cs`
 - Tests of the runtime OTS item HelpCards: the tool's own tests in
   `test/DemaConsulting.PrintMark.Tool.Tests/`, named in its verification document
 - SysML2 model: `docs/sysml2/model/ots.sysml` and `docs/sysml2/model/shared.sysml`

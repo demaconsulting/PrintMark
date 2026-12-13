@@ -18,7 +18,8 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-using DemaConsulting.PrintMark.Tool.Utilities;
+using System.Text;
+using DemaConsulting.FileScope;
 
 namespace DemaConsulting.PrintMark.Tool.Cli;
 
@@ -31,6 +32,20 @@ internal sealed class Context : IDisposable
     ///     Log file stream writer (if logging is enabled).
     /// </summary>
     private StreamWriter? _logWriter;
+
+    /// <summary>
+    ///     The path of the log file as given on the command line, or <see langword="null"/> when logging is off.
+    /// </summary>
+    private string? _logFile;
+
+    /// <summary>
+    ///     The real path of the log file, found before it was opened, or <see langword="null"/> when logging is off.
+    /// </summary>
+    /// <remarks>
+    ///     On Windows the open log cannot be queried through its path (the handle of the log allows no other open that
+    ///     does not share deletion), so the real path is found once, before the log is opened.
+    /// </remarks>
+    private string? _logRealPath;
 
     /// <summary>
     ///     Indicates whether errors have been reported.
@@ -126,10 +141,27 @@ internal sealed class Context : IDisposable
     public int ExitCode => _hasErrors ? 1 : 0;
 
     /// <summary>
+    ///     Gets the file scope through which the run reads its inputs and writes its outputs, including the log file
+    ///     and the results file.
+    /// </summary>
+    /// <remarks>
+    ///     Without <c>--file-access</c> and <c>--allow-root</c> the scope is trusted (<see cref="Scope.Trusted()"/>:
+    ///     links are followed and no roots are enforced, which is how the tool behaves for the person who runs it).
+    ///     <c>--file-access within</c> or <c>block</c>, or <c>--allow-root</c>, makes it a contained scope over the
+    ///     allowed roots (by default the working directory). The base folder is the working directory at the time the
+    ///     context was created (<see cref="Scope.Trusted()"/> is the one place the tool reads it), so every relative
+    ///     path of the command line is resolved against that folder and never against hidden process state. The
+    ///     context owns the scope and disposes it.
+    /// </remarks>
+    public Scope Files { get; }
+
+    /// <summary>
     ///     Private constructor - use Create factory method instead.
     /// </summary>
-    private Context()
+    /// <param name="files">The file scope of the run, which the context owns.</param>
+    private Context(Scope files)
     {
+        Files = files;
     }
 
     /// <summary>
@@ -138,7 +170,10 @@ internal sealed class Context : IDisposable
     /// <param name="args">Command-line arguments.</param>
     /// <returns>A new Context instance.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="args"/> is null.</exception>
-    /// <exception cref="ArgumentException">Thrown when arguments are invalid.</exception>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when arguments are invalid, including a mistake in <c>--file-access</c> or <c>--allow-root</c>, which
+    ///     is reported before any input is read.
+    /// </exception>
     /// <exception cref="InvalidOperationException">Thrown when the specified log file cannot be opened.</exception>
     public static Context Create(string[] args)
     {
@@ -148,7 +183,7 @@ internal sealed class Context : IDisposable
         var parser = new ArgumentParser();
         parser.ParseArguments(args);
 
-        var result = new Context
+        var result = new Context(CreateScope(parser))
         {
             Version = parser.Version,
             Help = parser.Help,
@@ -171,54 +206,169 @@ internal sealed class Context : IDisposable
         // Open log file if specified
         if (parser.LogFile != null)
         {
-            result.OpenLogFile(parser.LogFile);
+            try
+            {
+                result.OpenLogFile(parser.LogFile);
+            }
+            catch
+            {
+                // Do not leak the scope of a context that is never returned
+                result.Dispose();
+                throw;
+            }
         }
 
         return result;
     }
 
     /// <summary>
+    ///     Creates the file scope of the run from the <c>--file-access</c> and <c>--allow-root</c> options.
+    /// </summary>
+    /// <param name="parser">The parsed arguments.</param>
+    /// <returns>The scope: trusted for <c>follow</c> (the default), contained for <c>within</c> and <c>block</c>.</returns>
+    /// <remarks>
+    ///     The options follow the command-line contract of FileScope. <c>--allow-root</c> alone implies <c>within</c>,
+    ///     and it is refused with an explicit <c>--file-access follow</c>. A relative root is resolved against the
+    ///     working directory, and without a root the one root of a contained scope is the working directory.
+    /// </remarks>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when <c>--allow-root</c> is combined with <c>--file-access follow</c>, or when FileScope refuses a
+    ///     root (<see cref="PathException"/>, for example a root that does not exist).
+    /// </exception>
+    private static Scope CreateScope(ArgumentParser parser)
+    {
+        // The roots only mean something to a contained scope
+        if (parser.FileAccess == LinkMode.Follow && parser.AllowRoots.Count > 0)
+        {
+            throw new ArgumentException(
+                "Option value '--allow-root' is not valid; it cannot be used with --file-access follow.");
+        }
+
+        // A trusted scope reads the working directory once; a contained scope takes the same base folder from it
+        var trusted = Scope.Trusted();
+        var mode = parser.FileAccess ?? (parser.AllowRoots.Count > 0 ? LinkMode.Within : LinkMode.Follow);
+        if (mode == LinkMode.Follow)
+        {
+            return trusted;
+        }
+
+        try
+        {
+            return Scope.Create(new ScopeOptions
+            {
+                BaseDirectory = trusted.BaseDirectory,
+                LinkMode = mode,
+                Roots = parser.AllowRoots.Count > 0 ? [.. parser.AllowRoots] : ["."]
+            });
+        }
+        finally
+        {
+            trusted.Dispose();
+        }
+    }
+
+    /// <summary>
+    ///     Decides whether two paths name the same file, also through links, hard links, and letter-case variants.
+    /// </summary>
+    /// <param name="first">The first path as the user wrote it.</param>
+    /// <param name="second">The second path as the user wrote it.</param>
+    /// <returns><see langword="true"/> when both paths name one file.</returns>
+    /// <remarks>
+    ///     The paths name one file when their real paths are equal under the comparison of the platform
+    ///     (<see cref="Scope.TryGetRealPath"/> resolves links, junctions, and the on-disk spelling, also for a file that
+    ///     does not exist yet), or when both exist and have the same file identity (<see cref="Scope.TryIsSameFile"/>),
+    ///     which also recognizes two hard links of one file. A path that the scope refuses is not the same file as
+    ///     anything; the operation that uses the path reports the refusal.
+    /// </remarks>
+    /// <exception cref="ArgumentException">Thrown when a path is malformed (<see cref="PathException"/>).</exception>
+    public bool IsSameFile(string first, string second) =>
+        PathIdentity.Comparer.Equals(RealPath(first), RealPath(second)) ||
+        (Files.TryIsSameFile(first, second, out var same, out _) && same);
+
+    /// <summary>
+    ///     Finds out why a file must not be overwritten by a report of the run (the log file or the results file).
+    /// </summary>
+    /// <param name="path">The path of the report file as the user wrote it.</param>
+    /// <returns>
+    ///     The reason as a phrase (for example <c>the file is also an input file</c>), or <see langword="null"/> when
+    ///     the file collides with nothing.
+    /// </returns>
+    /// <remarks>
+    ///     A report file replaces whatever is at its path, so a path that is the same file as an input file, as the
+    ///     output file, or as the log file would destroy that file. The check needs only the parsed arguments.
+    /// </remarks>
+    /// <exception cref="ArgumentException">Thrown when a path is malformed (<see cref="PathException"/>).</exception>
+    public string? FindCollision(string path)
+    {
+        // The open log cannot be queried on Windows, so the same spelling of its path is decided without a query
+        if (_logFile is not null && PathIdentity.Comparer.Equals(Files.Resolve(path), Files.Resolve(_logFile)))
+        {
+            return "the file is also the log file";
+        }
+
+        if (InputFiles.Any(input => IsSameFile(path, input)))
+        {
+            return "the file is also an input file";
+        }
+
+        if (OutputFile is not null && IsSameFile(path, OutputFile))
+        {
+            return "the file is also the output file";
+        }
+
+        return _logRealPath is not null && PathIdentity.Comparer.Equals(RealPath(path), _logRealPath)
+            ? "the file is also the log file"
+            : null;
+    }
+
+    /// <summary>
+    ///     Finds the real path of a path, so that two spellings of one file compare equal.
+    /// </summary>
+    /// <param name="path">The path as the user wrote it.</param>
+    /// <returns>The real path, or the lexically resolved path when FileScope cannot determine a real path.</returns>
+    private string RealPath(string path) =>
+        Files.TryGetRealPath(path, out var real, out _) ? real : Files.Resolve(path);
+
+    /// <summary>
     ///     Opens the log file for writing
     /// </summary>
     /// <param name="logFile">Log file path</param>
     /// <remarks>
-    ///     The folder of the log file is created when it does not exist. Opening a file for writing truncates it, so
-    ///     a log file that is the same file as an input file or as the output file is refused before anything is
-    ///     opened or created. The check needs only the parsed arguments, so it is made here, before the open, and the
-    ///     open is not deferred until the inputs and the output are validated.
+    ///     A log file that is the same file as an input file or as the output file is refused before anything is
+    ///     opened or created, because opening the log replaces whatever is at its path. The log is created with
+    ///     <see cref="Scope.CreateOrReplace"/>, which creates the missing folder and replaces an existing log file when
+    ///     the new one is opened, so the previous log is kept when the open fails, and a link or hard link at the log
+    ///     path is replaced as a name and never written through. The stream is an ordinary write stream, so every
+    ///     entry that was flushed survives a crash. The check needs only the parsed arguments, so it is made here,
+    ///     before the open, and the open is not deferred until the inputs and the output are validated.
     /// </remarks>
     /// <exception cref="InvalidOperationException">
-    ///     Thrown when the log file is an input file or the output file, when the folder cannot be created, or when
-    ///     the file cannot be opened.
+    ///     Thrown when the log file is an input file or the output file, when the scope refuses the path, when the
+    ///     folder cannot be created, or when the file cannot be opened.
     /// </exception>
     private void OpenLogFile(string logFile)
     {
         try
         {
-            // Refuse a log file that would truncate an input file or collide with the output file
-            if (InputFiles.Any(input => FileIdentity.IsSameFile(logFile, input)))
+            // Refuse a log file that would replace an input file or collide with the output file
+            var collision = FindCollision(logFile);
+            if (collision is not null)
             {
-                throw new InvalidOperationException("the file is also an input file");
+                throw new InvalidOperationException(collision);
             }
 
-            if (OutputFile is not null && FileIdentity.IsSameFile(logFile, OutputFile))
-            {
-                throw new InvalidOperationException("the file is also the output file");
-            }
-
-            // Create the folder of the log file when it does not exist
-            PathHelpers.CreateParentDirectory(logFile);
-
-            // Open with AutoFlush enabled so log entries are immediately written to disk
-            // even if the application terminates unexpectedly before Dispose is called
-            _logWriter = new StreamWriter(logFile, append: false) { AutoFlush = true };
+            // Find the real path while the file can still be queried, then open with AutoFlush enabled so log entries
+            // are immediately written to disk even if the application terminates unexpectedly before Dispose is called
+            var realPath = RealPath(logFile);
+            _logWriter = new StreamWriter(Files.CreateOrReplace(logFile), new UTF8Encoding(false)) { AutoFlush = true };
+            _logFile = logFile;
+            _logRealPath = realPath;
         }
-        // Generic catch is justified here to wrap any file system exception with context, which Main
-        // then reports as an expected 'Error:' line with exit code 1. Expected exceptions from
-        // FileIdentity.IsSameFile, PathHelpers.CreateParentDirectory and the open are IOException,
-        // UnauthorizedAccessException, NotSupportedException, and ArgumentException (a malformed path, such as one
-        // with a NUL character).
-        catch (Exception ex)
+        // Only the exceptions that FileScope and the open stream document are wrapped with context, which Main then
+        // reports as an expected 'Error:' line with exit code 1; a malformed path, such as one with a NUL character,
+        // raises PathException (an ArgumentException). Anything else is a defect and must not be disguised.
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException
+                                       or ArgumentException or InvalidOperationException)
         {
             throw new InvalidOperationException($"Failed to open log file '{logFile}': {ex.Message}", ex);
         }
@@ -254,7 +404,9 @@ internal sealed class Context : IDisposable
             "--language",
             "--page-size",
             "--justify",
-            "--number-headings"
+            "--number-headings",
+            "--file-access",
+            "--allow-root"
         };
 
         /// <summary>
@@ -341,6 +493,16 @@ internal sealed class Context : IDisposable
         ///     Gets a value indicating whether the headings are numbered.
         /// </summary>
         public bool NumberHeadings { get; private set; }
+
+        /// <summary>
+        ///     Gets the link mode given with <c>--file-access</c>, or <see langword="null"/> when none was given.
+        /// </summary>
+        public LinkMode? FileAccess { get; private set; }
+
+        /// <summary>
+        ///     Gets the roots given with <c>--allow-root</c>, in command-line order.
+        /// </summary>
+        public List<string> AllowRoots { get; } = [];
 
         /// <summary>
         ///     Parses command-line arguments
@@ -439,6 +601,14 @@ internal sealed class Context : IDisposable
                     NumberHeadings = true;
                     return index;
 
+                case "--file-access":
+                    FileAccess = ParseFileAccess(GetRequiredStringArgument(arg, args, index, "a mode argument"));
+                    return index + 1;
+
+                case "--allow-root":
+                    AllowRoots.Add(GetRequiredStringArgument(arg, args, index, "a folder argument"));
+                    return index + 1;
+
                 default:
                     // An argument that starts with a dash is an option the tool does not know; anything else is
                     // a Markdown input file. No parameter name: Program prints the message, which must not end
@@ -474,6 +644,22 @@ internal sealed class Context : IDisposable
                 "letter" => PageSize.Letter,
                 "a4" => PageSize.A4,
                 _ => throw new ArgumentException($"{arg} requires 'letter' or 'a4', not '{value}'")
+            };
+
+        /// <summary>
+        ///     Converts the value of <c>--file-access</c> to a link mode.
+        /// </summary>
+        /// <param name="value">The option value; the case does not matter.</param>
+        /// <returns>The link mode.</returns>
+        /// <exception cref="ArgumentException">Thrown when the value is not <c>follow</c>, <c>within</c>, or <c>block</c>.</exception>
+        private static LinkMode ParseFileAccess(string value) =>
+            value.ToLowerInvariant() switch
+            {
+                "follow" => LinkMode.Follow,
+                "within" => LinkMode.Within,
+                "block" => LinkMode.Block,
+                _ => throw new ArgumentException(
+                    $"Option value '{value}' is not valid; --file-access takes follow, within, or block.")
             };
 
         /// <summary>
@@ -620,5 +806,8 @@ internal sealed class Context : IDisposable
         {
             // Every entry was flushed when it was written, so a failure to close the file loses nothing
         }
+
+        // Release the file scope
+        Files.Dispose();
     }
 }

@@ -93,3 +93,29 @@ sections:
                   unhandled exception or a silent pass.
                 tests:
                   - Validation_Run_WithResultsFolderBlockedByFile_ReportsError
+
+              - id: PrintMark-Validation-ResultsProtected
+                title: >-
+                  The Validation class shall report an error, set exit code 1, and leave the file unchanged when the
+                  results file is the same file as an input file, the output file, or the log file of the run.
+                justification: |
+                  A results file replaces whatever is at its path, so it must never destroy a file that the run reads
+                  or writes. The context decides whether two names reach one file, through links, hard links, and
+                  letter case, so the self-validation asks it instead of comparing text.
+                tests:
+                  - Validation_Run_ResultsFileIsInputFile_ReportsErrorAndKeepsInput
+
+              - id: PrintMark-Validation-ScratchFolders
+                title: >-
+                  The Validation class shall run each self-test that touches files in a scratch folder of its own,
+                  created and deleted by the file scope tools, and shall write only the files that the user named
+                  (the log and the results file) outside it.
+                justification: |
+                  The self-validation must work on any machine without leaving files behind or touching the working
+                  directory. A scratch folder that is unique, private to the user, and deleted without following links
+                  gives that, and FileScope provides it.
+                children:
+                  - PrintMark-Shared-FileScope-ScratchWorkspace
+                tests:
+                  - Validation_Run_CompileSampleTest_PassesAndIsReported
+                  - Validation_Run_DeterministicOutputTest_PassesAndIsReported

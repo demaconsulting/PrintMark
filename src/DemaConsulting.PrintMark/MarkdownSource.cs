@@ -1,3 +1,5 @@
+using DemaConsulting.FileScope;
+
 namespace DemaConsulting.PrintMark;
 
 /// <summary>
@@ -46,26 +48,36 @@ public sealed record MarkdownSource
     public string Text { get; }
 
     /// <summary>
-    ///     Reads a Markdown file into a source named after the path it was read from.
+    ///     Reads a Markdown file through a file scope into a source named after the path it was read from.
     /// </summary>
     /// <remarks>
     ///     The file is read as UTF-8 (a byte order mark is honored), which is what Markdown files use in practice;
-    ///     reading is the only side effect. The path is kept exactly as supplied so that diagnostics show the path
-    ///     the caller knows.
+    ///     reading is the only side effect. The scope decides everything about the path: a relative path is resolved
+    ///     against the base folder of the scope (never the working directory of the process), and the link mode and
+    ///     roots of the scope govern whether the file may be read at all. The path is kept exactly as supplied so that
+    ///     diagnostics show the path the caller knows.
     /// </remarks>
+    /// <param name="scope">The file scope through which the file is read. Must not be null; the caller owns it.</param>
     /// <param name="path">Path of the file to read. Must not be null or empty.</param>
     /// <returns>A source whose name is <paramref name="path"/> and whose text is the content of the file.</returns>
-    /// <exception cref="ArgumentNullException">Thrown when <paramref name="path"/> is null.</exception>
-    /// <exception cref="ArgumentException">Thrown when <paramref name="path"/> is empty.</exception>
-    /// <exception cref="IOException">
-    ///     Thrown (as <see cref="FileNotFoundException"/>, <see cref="DirectoryNotFoundException"/>, or another
-    ///     <see cref="IOException"/>) when the file cannot be read; the caller decides how to report it.
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="scope"/> or <paramref name="path"/> is null.</exception>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when <paramref name="path"/> is empty or malformed (<see cref="PathException"/>).
     /// </exception>
-    public static MarkdownSource FromFile(string path)
+    /// <exception cref="UnauthorizedAccessException">
+    ///     Thrown when the scope refuses the path, for example a link that the link mode does not allow or a path
+    ///     outside the roots (<see cref="PathAccessException"/>), or when the operating system denies access.
+    /// </exception>
+    /// <exception cref="IOException">
+    ///     Thrown (as <see cref="FileNotFoundException"/> or another <see cref="IOException"/>) when the file cannot be
+    ///     read; the caller decides how to report it.
+    /// </exception>
+    public static MarkdownSource FromFile(Scope scope, string path)
     {
-        // Validate first so that a null path is reported against the right parameter name
+        // Validate first so that a null argument is reported against the right parameter name
+        ArgumentNullException.ThrowIfNull(scope);
         ArgumentException.ThrowIfNullOrEmpty(path);
 
-        return new MarkdownSource(path, File.ReadAllText(path, System.Text.Encoding.UTF8));
+        return new MarkdownSource(path, scope.ReadAllText(path));
     }
 }

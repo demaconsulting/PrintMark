@@ -52,6 +52,8 @@
   <ItemGroup>
     <PackageReference Include="Markdig" Version="1.6.0" />
     <PackageReference Include="DemaConsulting.PdfKit.Core" Version="0.1.0-beta.4" />
+    <!-- DemaConsulting.FileScope is a Shared Package, used here to prove the file-access features that the library and the tool rely on. -->
+    <PackageReference Include="DemaConsulting.FileScope" Version="0.1.0-beta.4" />
     <!-- Used by the tool to write its self-validation results; the version must match src/DemaConsulting.PrintMark.Tool. -->
     <PackageReference Include="DemaConsulting.TestResults" Version="1.10.0" />
   </ItemGroup>

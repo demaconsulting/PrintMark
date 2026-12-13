@@ -19,7 +19,6 @@
 // SOFTWARE.
 
 using System.Globalization;
-using DemaConsulting.PrintMark.Tool.Utilities;
 
 namespace DemaConsulting.PrintMark.Tool.Cli;
 
@@ -31,6 +30,8 @@ namespace DemaConsulting.PrintMark.Tool.Cli;
 ///     the <see cref="Context"/> and the <c>SOURCE_DATE_EPOCH</c> environment variable, runs the compilation, reports
 ///     every diagnostic, and writes the PDF file only when there is no error. All problems that the user can fix
 ///     are reported through the context, so <c>--silent</c> and <c>--log</c> apply to them and the exit code is 1.
+///     Every file is read and written through the file scope of the context, so the link mode and roots that the
+///     user chose with <c>--file-access</c> and <c>--allow-root</c> govern each of them.
 /// </remarks>
 internal static class CompileCommand
 {
@@ -50,8 +51,9 @@ internal static class CompileCommand
     ///     rejects, and a compilation with an error diagnostic are written with
     ///     <see cref="Context.WriteError"/>; warnings are written with <see cref="Context.WriteWarning"/> and
     ///     notes with <see cref="Context.WriteLine"/>. No output file is written after an error, and a failure while
-    ///     writing leaves an output file that existed before untouched (the file is written to a temporary file in
-    ///     the folder of the output file, which then replaces it). File-system exceptions while reading or writing
+    ///     writing leaves an output file that existed before untouched (the scope writes the file to a temporary file
+    ///     in the folder of the output file, which then replaces it, and replaces a link or hard link at the output
+    ///     path instead of writing through it). File-system exceptions while reading or writing
     ///     propagate to <see cref="Program.Main"/>, which reports them.
     /// </remarks>
     public static void Run(Context context) => Run(context, CompileWithLibrary);
@@ -102,8 +104,8 @@ internal static class CompileCommand
             return;
         }
 
-        // Read every input file, in command-line order
-        var sources = context.InputFiles.Select(MarkdownSource.FromFile).ToList();
+        // Read every input file through the scope of the run, in command-line order
+        var sources = context.InputFiles.Select(input => MarkdownSource.FromFile(context.Files, input)).ToList();
 
         // Compile; options the library rejects (such as a bad language tag) are reported like any other error
         byte[] pdf;
@@ -126,7 +128,8 @@ internal static class CompileCommand
             return;
         }
 
-        WriteAtomically(context.OutputFile!, pdf);
+        // The scope streams the file into a temporary file next to the output and replaces the output in one step
+        context.Files.Write(context.OutputFile!, stream => stream.Write(pdf));
         context.WriteLine($"Wrote {context.OutputFile} ({result.PageCount} {(result.PageCount == 1 ? "page" : "pages")})");
     }
 
@@ -149,20 +152,34 @@ internal static class CompileCommand
             return false;
         }
 
-        // Report every missing file at once, so one run shows all of them
+        // Report every missing or refused file at once, so one run shows all of them
         var valid = true;
-        foreach (var input in context.InputFiles.Where(input => !File.Exists(input)))
+        var existing = new List<string>();
+        foreach (var input in context.InputFiles)
         {
-            context.WriteError($"Error: Input file '{input}' was not found");
-            valid = false;
+            if (!context.Files.TryFileExists(input, out var exists, out var decision))
+            {
+                // The scope refuses the path (a link that --file-access does not allow, or a path outside the roots)
+                context.WriteError($"Error: {decision.Message}");
+                valid = false;
+            }
+            else if (!exists)
+            {
+                context.WriteError($"Error: Input file '{input}' was not found");
+                valid = false;
+            }
+            else
+            {
+                existing.Add(input);
+            }
         }
 
         // Two entries for one file would repeat its content, and the output must never replace an input; the
         // comparison asks whether two names reach the same file on this file system, not whether the text is equal
         var seen = new List<string>();
-        foreach (var input in context.InputFiles.Where(File.Exists))
+        foreach (var input in existing)
         {
-            if (seen.Exists(other => FileIdentity.IsSameFile(other, input)))
+            if (seen.Exists(other => context.IsSameFile(other, input)))
             {
                 context.WriteError($"Error: Input file '{input}' is listed more than once");
                 valid = false;
@@ -170,7 +187,7 @@ internal static class CompileCommand
             else
             {
                 seen.Add(input);
-                if (FileIdentity.IsSameFile(input, context.OutputFile))
+                if (context.IsSameFile(input, context.OutputFile))
                 {
                     context.WriteError($"Error: The output file '{context.OutputFile}' is also an input file");
                     valid = false;
@@ -179,60 +196,6 @@ internal static class CompileCommand
         }
 
         return valid;
-    }
-
-    /// <summary>
-    ///     Writes the PDF file by writing a temporary file next to it and moving that over the output file.
-    /// </summary>
-    /// <param name="outputFile">The path of the output file; its folder is created when it does not exist.</param>
-    /// <param name="pdf">The bytes of the PDF file.</param>
-    /// <remarks>
-    ///     The output file is replaced only when the whole content was written, so a failure leaves any output
-    ///     file that existed before untouched, and a reader never sees a half-written file. The temporary file is
-    ///     removed when the write or the move fails; the exception then propagates.
-    /// </remarks>
-    private static void WriteAtomically(string outputFile, byte[] pdf)
-    {
-        PathHelpers.CreateParentDirectory(outputFile);
-
-        // The temporary file lies in the folder of the output file so that the move stays on one volume
-        var fullPath = Path.GetFullPath(outputFile);
-        var directory = Path.GetDirectoryName(fullPath) ?? Path.GetPathRoot(fullPath)!;
-        var temporary = Path.Join(directory, $".{Path.GetFileName(fullPath)}.{Guid.NewGuid():N}.tmp");
-        var moved = false;
-        try
-        {
-            File.WriteAllBytes(temporary, pdf);
-            File.Move(temporary, fullPath, overwrite: true);
-            moved = true;
-        }
-        finally
-        {
-            if (!moved)
-            {
-                DeleteQuietly(temporary);
-            }
-        }
-    }
-
-    /// <summary>
-    ///     Deletes a file and ignores a failure, so that the original exception of the caller is the one reported.
-    /// </summary>
-    /// <param name="path">The path of the file.</param>
-    private static void DeleteQuietly(string path)
-    {
-        try
-        {
-            File.Delete(path);
-        }
-        catch (IOException)
-        {
-            // Nothing more can be done; the exception that made the write fail is the one to report
-        }
-        catch (UnauthorizedAccessException)
-        {
-            // Nothing more can be done; the exception that made the write fail is the one to report
-        }
     }
 
     /// <summary>

@@ -89,7 +89,8 @@ PrintMark is one repository with two software systems that are packaged separate
   `DemaConsulting.PrintMark.Tool`), which uses the public API of the library
 - `test/DemaConsulting.PrintMark.Tests/`: tests of the library
 - `test/DemaConsulting.PrintMark.Tool.Tests/`: tests of the tool
-- `test/OtsSoftwareTests/`: tests of the runtime OTS items (Markdig and the Liberation Fonts)
+- `test/OtsSoftwareTests/`: tests of the runtime OTS items (Markdig and the Liberation Fonts) and of the Shared Packages
+  (PdfKit and FileScope)
 - `docs/`: user guide, design and verification documents, requirements, and the SysML2 architecture model
 
 `docs/design/introduction.md` describes the structure and the companion artifact folders in detail. The architecture
@@ -304,10 +305,10 @@ Releases are managed by project maintainers. The process includes:
 4. It creates the GitHub release with artifacts and release notes
 5. It publishes the packages to NuGet using Trusted Publishing
 
-Both packages depend on the prerelease `DemaConsulting.PdfKit.Core`. NuGet refuses to pack a stable version of a
-package that has a prerelease dependency (warning NU5104, an error in this repository), so release versions must be
-prerelease versions such as `0.1.0-beta.1` until PdfKit has a stable release. Builds on push use versions such as
-`0.0.0-run.123`, which are prerelease versions too.
+Both packages depend on the prerelease `DemaConsulting.PdfKit.Core` and `DemaConsulting.FileScope`. NuGet refuses to
+pack a stable version of a package that has a prerelease dependency (warning NU5104, an error in this repository), so
+release versions must be prerelease versions such as `0.1.0-beta.1` until PdfKit and FileScope have a stable release.
+Builds on push use versions such as `0.0.0-run.123`, which are prerelease versions too.
 
 ## Getting Help
 

@@ -79,13 +79,28 @@ printmark --validate
 The tool prints diagnostics for Markdown it cannot render, such as tables and images, and exits `0` unless there is
 an error such as a missing input file, which exits `1`.
 
-Use the library from C#:
+Choose how the tool treats symbolic links and junctions with `--file-access` (`follow`, the default, `within`, or
+`block`) and the folders that files may be in with `--allow-root`, for example when you compile a tree that you do not
+fully trust:
+
+```bash
+# Read and write only below the working folder, and follow only links that stay inside it
+printmark guide.md -o guide.pdf --file-access within
+
+# Allow two folders, and refuse every link
+printmark docs/guide.md -o build/guide.pdf --file-access block --allow-root docs --allow-root build
+```
+
+Use the library from C#. The library reads and writes files only through a [FileScope][link-filescope] `Scope` that you
+create, so you choose the base folder, the link mode, and the roots for every file it touches:
 
 ```csharp
+using DemaConsulting.FileScope;
 using DemaConsulting.PrintMark;
 
+using var scope = Scope.Trusted();
 var compiler = new PrintMarkCompiler(new CompileOptions { Title = "User Guide", PageSize = PageSize.A4 });
-CompileResult result = compiler.Compile([MarkdownSource.FromFile("guide.md")], "guide.pdf");
+CompileResult result = compiler.Compile([MarkdownSource.FromFile(scope, "guide.md")], scope, "guide.pdf");
 
 Console.WriteLine($"{result.PageCount} pages");
 foreach (Diagnostic diagnostic in result.Diagnostics)
@@ -156,6 +171,7 @@ Version 1.1. The license text ships in both NuGet packages, and the PDF files em
 [badge-nuget]: https://img.shields.io/nuget/v/DemaConsulting.PrintMark?style=plastic
 
 <!-- Link References -->
+[link-filescope]: https://github.com/demaconsulting/FileScope
 [link-forks]: https://github.com/demaconsulting/PrintMark/network/members
 [link-stars]: https://github.com/demaconsulting/PrintMark/stargazers
 [link-contributors]: https://github.com/demaconsulting/PrintMark/graphs/contributors

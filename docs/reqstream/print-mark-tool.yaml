@@ -39,7 +39,6 @@ sections:
           Creating the folder is the conventional behavior of command-line tools.
         children:
           - PrintMark-Cli-OutputFile
-          - PrintMark-Utilities-OutputFolder
         tests:
           - PrintMarkTool_CompileFile_Provided_WritesPdf
           - PrintMarkTool_OutputFolder_Missing_CreatesFolder
@@ -68,13 +67,15 @@ sections:
         tags: [system]
         justification: |
           Writing the PDF file over a Markdown source would destroy the source of the document. Two names can
-          reach one file (a path that differs only in letter case on a case-insensitive volume, or a link), so the
-          comparison asks the file system and not only the text of the paths.
+          reach one file (a path that differs only in letter case on a case-insensitive volume, a symbolic link, a
+          junction, or a hard link), so the comparison asks the file system, through FileScope, and not only the text
+          of the paths.
         children:
           - PrintMark-Cli-CompileErrors
           - PrintMark-Cli-InputProtected
         tests:
           - PrintMarkTool_OutputIsInput_Provided_ReportsErrorAndKeepsInput
+          - PrintMarkTool_OutputIsHardLinkToInput_Provided_ReportsErrorAndKeepsInput
 
       - id: PrintMark-Tool-LogProtected
         title: >-
@@ -82,16 +83,50 @@ sections:
           `Error:` message and exit code 1, and shall leave both files unchanged.
         tags: [system]
         justification: |
-          The log file is opened for writing, which truncates it, before the inputs and the output are validated, so
-          `--log input.md` would erase the source of the document and `--log out.pdf` would collide with the PDF file.
-          The same comparison as for the output file applies: two names can reach one file through a link or a
-          letter-case variant.
+          The log file is opened, which replaces whatever is at its path, before the inputs and the output are
+          validated, so `--log input.md` would erase the source of the document and `--log out.pdf` would collide with
+          the PDF file. The same comparison as for the output file applies: two names can reach one file through a
+          link, a hard link, or a letter-case variant.
         children:
           - PrintMark-Cli-LogProtected
         tests:
           - PrintMarkTool_LogIsInput_Provided_ReportsErrorAndKeepsInput
           - PrintMarkTool_LogIsOutput_Provided_ReportsErrorAndKeepsOutput
 
+      - id: PrintMark-Tool-ResultsProtected
+        title: >-
+          The tool shall refuse to write a results file that is the same file as an input file, the output file, or the
+          log file, with an `Error:` message and exit code 1, and shall leave that file unchanged.
+        tags: [system]
+        justification: |
+          A results file replaces whatever is at its path, so `--results input.xml` would erase the source of a run that
+          names it as an input. The same comparison as for the log file applies: two names can reach one file through a
+          link, a hard link, or a letter-case variant.
+        children:
+          - PrintMark-SelfTest-ResultsProtected
+        tests:
+          - PrintMarkTool_ResultsIsInput_Provided_ReportsErrorAndKeepsInput
+
+      - id: PrintMark-Tool-FileAccess
+        title: >-
+          The tool shall let the user choose how symbolic links and junctions are treated with `--file-access`
+          (`follow`, the default, `within`, or `block`) and the folders that files may be in with `--allow-root`, shall
+          apply the choice to every file that it reads or writes, and shall report a mistake in the options before it
+          reads any input.
+        tags: [system]
+        justification: |
+          The person who runs the tool, not its author, decides whether a link may be followed. By default the tool acts
+          with the permissions of that person and follows links, as before. Build servers and agent hosts that compile
+          untrusted trees choose `within` or `block`, so that a link planted in the tree cannot make the tool read or
+          overwrite a file outside it. The options and their values are the shared command-line contract of the tools
+          of DEMA Consulting, and are provided by FileScope.
+        children:
+          - PrintMark-Cli-FileAccess
+        tests:
+          - PrintMarkTool_FileAccessDefault_InputThroughLinkedFolder_WritesPdf
+          - PrintMarkTool_FileAccessBlock_InputThroughLinkedFolder_ReportsErrorAndWritesNothing
+          - PrintMarkTool_FileAccessWithin_LinkInsideAndOutsideRoot_FollowsOnlyInside
+          - PrintMarkTool_FileAccessOptions_Mistakes_ReportErrorBeforeReadingInputs
       - id: PrintMark-Tool-Title
         title: The tool shall set the title of the document to the value of the `--title` option.
         tags: [system]
@@ -459,7 +494,9 @@ sections:
           such as `artifacts/logs/`. Creating the folder is the conventional behavior of
           command-line tools; failing with an unhandled exception would lose the run's evidence.
         children:
-          - PrintMark-Utilities-OutputFolder
+          - PrintMark-Cli-Log
+          - PrintMark-SelfTest-ResultsOutput
+          - PrintMark-SelfTest-ResultsWriteFailure
         tests:
           - PrintMarkTool_OutputFiles_MissingFolder_CreatesFolders
           - PrintMarkTool_LogFlag_FolderCannotBeCreated_ReportsError

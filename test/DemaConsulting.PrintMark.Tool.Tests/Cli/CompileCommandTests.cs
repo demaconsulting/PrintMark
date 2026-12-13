@@ -18,6 +18,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+using DemaConsulting.FileScope;
 using DemaConsulting.PrintMark.Tool.Cli;
 
 namespace DemaConsulting.PrintMark.Tool.Tests.Cli;
@@ -123,9 +124,9 @@ public class CompileCommandTests
     public void CompileCommand_Run_ErrorDiagnostic_ReportsOnStderrExitsOneAndWritesNothing()
     {
         // Arrange: an input file and a compile function that reports an error, a warning, and a note
-        using var folder = new TestFolder();
-        var input = folder.Write("guide.md", Guide);
-        var output = folder.Combine("guide.pdf");
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", Guide);
+        var output = folder.PathOf("guide.pdf");
 
         // Act: compile it
         var result = RunWith(CompileWithError, input, "-o", output);
@@ -148,9 +149,9 @@ public class CompileCommandTests
     public void CompileCommand_Run_ErrorDiagnostic_ExistingOutputUntouched()
     {
         // Arrange: an input file, an output file with other content, and a compile function that reports an error
-        using var folder = new TestFolder();
-        var input = folder.Write("guide.md", Guide);
-        var output = folder.Write("guide.pdf", "previous content");
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", Guide);
+        var output = folder.WriteText("guide.pdf", "previous content");
 
         // Act: compile it
         var result = RunWith(CompileWithError, input, "-o", output);
@@ -199,9 +200,9 @@ public class CompileCommandTests
     public void CompileCommand_Run_OneFile_WritesPdfAndReportsPageCount()
     {
         // Arrange: one Markdown file
-        using var folder = new TestFolder();
-        var input = folder.Write("guide.md", Guide);
-        var output = folder.Combine("guide.pdf");
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", Guide);
+        var output = folder.PathOf("guide.pdf");
 
         // Act: compile it
         var result = Run(input, "--output", output);
@@ -222,10 +223,10 @@ public class CompileCommandTests
     public void CompileCommand_Run_SeveralFiles_JoinsInCommandLineOrder()
     {
         // Arrange: two files, named on the command line in the opposite order of their names
-        using var folder = new TestFolder();
-        var alpha = folder.Write("alpha.md", "Alpha content.\n");
-        var beta = folder.Write("beta.md", "Beta content.\n");
-        var output = folder.Combine("both.pdf");
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var alpha = folder.WriteText("alpha.md", "Alpha content.\n");
+        var beta = folder.WriteText("beta.md", "Beta content.\n");
+        var output = folder.PathOf("both.pdf");
 
         // Act: compile beta first
         var result = Run(beta, alpha, "-o", output);
@@ -246,9 +247,9 @@ public class CompileCommandTests
     public void CompileCommand_Run_DocumentOptions_AppliedToPdf()
     {
         // Arrange: one Markdown file
-        using var folder = new TestFolder();
-        var input = folder.Write("guide.md", Guide);
-        var output = folder.Combine("guide.pdf");
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", Guide);
+        var output = folder.PathOf("guide.pdf");
 
         // Act: compile it with every document option
         var result = Run(
@@ -277,10 +278,10 @@ public class CompileCommandTests
     public void CompileCommand_Run_PageSizeA4_UsesA4Pages()
     {
         // Arrange: one Markdown file
-        using var folder = new TestFolder();
-        var input = folder.Write("guide.md", Guide);
-        var a4 = folder.Combine("a4.pdf");
-        var letter = folder.Combine("letter.pdf");
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", Guide);
+        var a4 = folder.PathOf("a4.pdf");
+        var letter = folder.PathOf("letter.pdf");
 
         // Act: compile it twice, with and without the option
         var a4Result = Run(input, "-o", a4, "--page-size", "a4");
@@ -304,10 +305,10 @@ public class CompileCommandTests
     public void CompileCommand_Run_MissingInputFile_ReportsErrorAndWritesNothing()
     {
         // Arrange: one file that exists and one that does not
-        using var folder = new TestFolder();
-        var present = folder.Write("present.md", Guide);
-        var missing = folder.Combine("missing.md");
-        var output = folder.Combine("out.pdf");
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var present = folder.WriteText("present.md", Guide);
+        var missing = folder.PathOf("missing.md");
+        var output = folder.PathOf("out.pdf");
 
         // Act: compile both
         var result = Run(present, missing, "-o", output);
@@ -325,8 +326,8 @@ public class CompileCommandTests
     public void CompileCommand_Run_NoInputFiles_ReportsError()
     {
         // Arrange: an output file but no input
-        using var folder = new TestFolder();
-        var output = folder.Combine("out.pdf");
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var output = folder.PathOf("out.pdf");
 
         // Act: run without inputs
         var result = Run("-o", output);
@@ -344,8 +345,8 @@ public class CompileCommandTests
     public void CompileCommand_Run_NoOutputFile_ReportsError()
     {
         // Arrange: an input file but no output option
-        using var folder = new TestFolder();
-        var input = folder.Write("guide.md", Guide);
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", Guide);
 
         // Act: run without --output
         var result = Run(input);
@@ -362,8 +363,8 @@ public class CompileCommandTests
     public void CompileCommand_Run_OutputIsAlsoInput_ReportsError()
     {
         // Arrange: a Markdown file that is also named as the output
-        using var folder = new TestFolder();
-        var input = folder.Write("guide.md", Guide);
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", Guide);
 
         // Act: compile it onto itself
         var result = Run(input, "-o", input);
@@ -381,9 +382,9 @@ public class CompileCommandTests
     public void CompileCommand_Run_InputListedTwice_ReportsError()
     {
         // Arrange: one file, listed twice
-        using var folder = new TestFolder();
-        var input = folder.Write("guide.md", Guide);
-        var output = folder.Combine("out.pdf");
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", Guide);
+        var output = folder.PathOf("out.pdf");
 
         // Act: compile it
         var result = Run(input, input, "-o", output);
@@ -401,9 +402,9 @@ public class CompileCommandTests
     public void CompileCommand_Run_Warnings_WrittenToStderrAndExitCodeIsZero()
     {
         // Arrange: a document with a table, which is reported as a warning
-        using var folder = new TestFolder();
-        var input = folder.Write("table.md", TableDocument);
-        var output = folder.Combine("table.pdf");
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("table.md", TableDocument);
+        var output = folder.PathOf("table.pdf");
 
         // Act: compile it
         var result = Run(input, "-o", output);
@@ -422,10 +423,10 @@ public class CompileCommandTests
     public void CompileCommand_Run_WarningsWhenSilent_NotPrintedButLogged()
     {
         // Arrange: a document with a table and a log file
-        using var folder = new TestFolder();
-        var input = folder.Write("table.md", TableDocument);
-        var output = folder.Combine("table.pdf");
-        var log = folder.Combine("run.log");
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("table.md", TableDocument);
+        var output = folder.PathOf("table.pdf");
+        var log = folder.PathOf("run.log");
 
         // Act: compile it silently, with a log
         var result = Run("--silent", "--log", log, input, "-o", output);
@@ -448,9 +449,9 @@ public class CompileCommandTests
     public void CompileCommand_Run_OutputFolderMissing_CreatesFolder()
     {
         // Arrange: an output path below folders that do not exist
-        using var folder = new TestFolder();
-        var input = folder.Write("guide.md", Guide);
-        var output = folder.Combine(Path.Join("build", "pdf", "guide.pdf"));
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", Guide);
+        var output = folder.PathOf(Path.Join("build", "pdf", "guide.pdf"));
 
         // Act: compile it
         var result = Run(input, "-o", output);
@@ -467,9 +468,9 @@ public class CompileCommandTests
     public void CompileCommand_Run_InvalidLanguage_ReportsErrorWithoutParameterName()
     {
         // Arrange: an input file and a language that is not a language tag
-        using var folder = new TestFolder();
-        var input = folder.Write("guide.md", Guide);
-        var output = folder.Combine("guide.pdf");
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", Guide);
+        var output = folder.PathOf("guide.pdf");
 
         // Act: compile it
         var result = Run(input, "-o", output, "--language", "not a tag");
@@ -488,10 +489,10 @@ public class CompileCommandTests
     public void CompileCommand_Run_SourceDateEpoch_SetsCreationDate()
     {
         // Arrange: one Markdown file
-        using var folder = new TestFolder();
-        var input = folder.Write("guide.md", Guide);
-        var dated = folder.Combine("dated.pdf");
-        var undated = folder.Combine("undated.pdf");
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", Guide);
+        var dated = folder.PathOf("dated.pdf");
+        var undated = folder.PathOf("undated.pdf");
 
         // Act: compile it with and without the variable
         var datedResult = WithSourceDateEpoch("1700000000", () => Run(input, "-o", dated));
@@ -513,9 +514,9 @@ public class CompileCommandTests
     public void CompileCommand_Run_InvalidSourceDateEpoch_ReportsError()
     {
         // Arrange: one Markdown file
-        using var folder = new TestFolder();
-        var input = folder.Write("guide.md", Guide);
-        var output = folder.Combine("guide.pdf");
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", Guide);
+        var output = folder.PathOf("guide.pdf");
 
         foreach (var value in new[] { "abc", "-5", "+5", "1.5", "1e3", "0x10", "99999999999999999999", "253402300800", "999999999999" })
         {
@@ -539,8 +540,8 @@ public class CompileCommandTests
     public void CompileCommand_Run_SourceDateEpochBoundaries_AreAccepted()
     {
         // Arrange: one Markdown file, and the values at the ends of the range
-        using var folder = new TestFolder();
-        var input = folder.Write("guide.md", Guide);
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", Guide);
         var cases = new (string Value, long Seconds)[]
         {
             ("0", 0),
@@ -551,7 +552,7 @@ public class CompileCommandTests
 
         foreach (var (value, seconds) in cases)
         {
-            var output = folder.Combine($"out-{seconds}.pdf");
+            var output = folder.PathOf($"out-{seconds}.pdf");
 
             // Act: compile it with the value
             var result = WithSourceDateEpoch(value, () => Run(input, "-o", output));
@@ -570,12 +571,12 @@ public class CompileCommandTests
     public void CompileCommand_Run_EmptySourceDateEpoch_WritesNoCreationDate()
     {
         // Arrange: one Markdown file
-        using var folder = new TestFolder();
-        var input = folder.Write("guide.md", Guide);
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", Guide);
 
         foreach (var value in new[] { string.Empty, "   " })
         {
-            var output = folder.Combine($"out-{value.Length}.pdf");
+            var output = folder.PathOf($"out-{value.Length}.pdf");
 
             // Act: compile it with the empty variable
             var result = WithSourceDateEpoch(value, () => Run(input, "-o", output));
@@ -594,10 +595,10 @@ public class CompileCommandTests
     public void CompileCommand_Run_RepeatedRuns_ProduceIdenticalBytes()
     {
         // Arrange: a document with several kinds of content
-        using var folder = new TestFolder();
-        var input = folder.Write("guide.md", Guide + "\n- one\n- two\n\n> quote\n\n[link](https://example.com/)\n");
-        var first = folder.Combine("first.pdf");
-        var second = folder.Combine("second.pdf");
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", Guide + "\n- one\n- two\n\n> quote\n\n[link](https://example.com/)\n");
+        var first = folder.PathOf("first.pdf");
+        var second = folder.PathOf("second.pdf");
 
         // Act: compile it twice, with a fixed creation date
         var firstResult = WithSourceDateEpoch("1700000000", () => Run(input, "-o", first, "--title", "T"));
@@ -614,7 +615,7 @@ public class CompileCommandTests
     /// </summary>
     /// <param name="folder">The folder.</param>
     /// <returns>The sorted names of the entries.</returns>
-    private static string[] EntryNames(TestFolder folder) =>
+    private static string[] EntryNames(ScratchDirectory folder) =>
         Directory.GetFileSystemEntries(folder.Path).Select(Path.GetFileName).OfType<string>().Order(StringComparer.Ordinal).ToArray();
 
     /// <summary>
@@ -624,9 +625,9 @@ public class CompileCommandTests
     public void CompileCommand_Run_ExistingOutput_ReplacedOnSuccess()
     {
         // Arrange: an input file and an output file that already holds other content
-        using var folder = new TestFolder();
-        var input = folder.Write("guide.md", Guide);
-        var output = folder.Write("guide.pdf", "previous content");
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", Guide);
+        var output = folder.WriteText("guide.pdf", "previous content");
 
         // Act: compile it
         var result = Run(input, "-o", output);
@@ -644,9 +645,9 @@ public class CompileCommandTests
     public void CompileCommand_Run_CompileFails_ExistingOutputUntouched()
     {
         // Arrange: an input file, an output file with other content, and a language that the compiler rejects
-        using var folder = new TestFolder();
-        var input = folder.Write("guide.md", Guide);
-        var output = folder.Write("guide.pdf", "previous content");
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", Guide);
+        var output = folder.WriteText("guide.pdf", "previous content");
 
         // Act: compile it
         var result = Run(input, "-o", output, "--language", "not a tag");
@@ -664,10 +665,9 @@ public class CompileCommandTests
     public void CompileCommand_Run_OutputIsFolder_ThrowsAndLeavesNoTemporaryFile()
     {
         // Arrange: an input file and an output path that is a folder, which no file can replace
-        using var folder = new TestFolder();
-        var input = folder.Write("guide.md", Guide);
-        var output = folder.Combine("guide.pdf");
-        Directory.CreateDirectory(output);
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", Guide);
+        var output = folder.CreateFolder("guide.pdf");
 
         // Act: compile it
         var exception = Record.Exception(() => Run(input, "-o", output));
@@ -687,9 +687,9 @@ public class CompileCommandTests
     {
         // Arrange: a Markdown file, and the same name in upper case as the output; the volume decides whether
         // that is the same file, which the existence of the upper-case name shows
-        using var folder = new TestFolder();
-        var input = folder.Write("guide.md", Guide);
-        var alias = folder.Combine("GUIDE.MD");
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", Guide);
+        var alias = folder.PathOf("GUIDE.MD");
         var sameFile = File.Exists(alias);
 
         // Act: compile it
@@ -720,16 +720,16 @@ public class CompileCommandTests
     {
         // Arrange: a Markdown file, and the same name in upper case; the volume decides whether that is the same
         // file, which the existence of the upper-case name shows
-        using var folder = new TestFolder();
-        var input = folder.Write("guide.md", Guide);
-        var alias = folder.Combine("GUIDE.MD");
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", Guide);
+        var alias = folder.PathOf("GUIDE.MD");
         var sameFile = File.Exists(alias);
         if (!sameFile)
         {
             File.WriteAllText(alias, "Second file.\n");
         }
 
-        var output = folder.Combine("out.pdf");
+        var output = folder.PathOf("out.pdf");
 
         // Act: compile both names
         var result = Run(input, alias, "-o", output);
@@ -756,18 +756,9 @@ public class CompileCommandTests
     public void CompileCommand_Run_OutputIsLinkToInput_ReportsError()
     {
         // Arrange: a Markdown file and a symbolic link to it, named as the output
-        using var folder = new TestFolder();
-        var input = folder.Write("guide.md", Guide);
-        var link = folder.Combine("link.pdf");
-        try
-        {
-            File.CreateSymbolicLink(link, input);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
-        {
-            Assert.Skip("The file system or the user does not allow symbolic links.");
-            return;
-        }
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", Guide);
+        var link = LinkGate.Create(folder, LinkKind.SymbolicLinkFile, "link.pdf", "guide.md");
 
         // Act: compile it onto the link
         var result = Run(input, "-o", link);
@@ -786,12 +777,9 @@ public class CompileCommandTests
     {
         // Arrange: a Markdown file in a real folder, and a symbolic link to that folder; the output names the same
         // file through the link
-        using var folder = new TestFolder();
-        var realFolder = folder.Combine("real");
-        Directory.CreateDirectory(realFolder);
-        var input = Path.Join(realFolder, "guide.md");
-        File.WriteAllText(input, Guide);
-        var linkFolder = folder.CreateFolderLink("link-to-real", realFolder);
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("real/guide.md", Guide);
+        var linkFolder = LinkGate.Create(folder, LinkGate.FolderKind, "link-to-real", "real");
 
         // Act: compile the input onto its own name through the link
         var result = Run(input, "-o", Path.Join(linkFolder, "guide.md"));
@@ -809,9 +797,9 @@ public class CompileCommandTests
     public void CompileCommand_Run_InputIsLinkToOutput_ReportsError()
     {
         // Arrange: a file, and a symbolic link to it that is named as the input; the file itself is the output
-        using var folder = new TestFolder();
-        var target = folder.Write("guide.md", Guide);
-        var link = folder.CreateFileLink("link.md", target);
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var target = folder.WriteText("guide.md", Guide);
+        var link = LinkGate.Create(folder, LinkKind.SymbolicLinkFile, "link.md", "guide.md");
 
         // Act: compile the link onto the file
         var result = Run(link, "-o", target);
@@ -829,13 +817,10 @@ public class CompileCommandTests
     public void CompileCommand_Run_InputsThroughLinkedFolder_ReportsError()
     {
         // Arrange: a Markdown file in a real folder, named once directly and once through a link to the folder
-        using var folder = new TestFolder();
-        var realFolder = folder.Combine("real");
-        Directory.CreateDirectory(realFolder);
-        var input = Path.Join(realFolder, "guide.md");
-        File.WriteAllText(input, Guide);
-        var linkFolder = folder.CreateFolderLink("link-to-real", realFolder);
-        var output = folder.Combine("out.pdf");
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("real/guide.md", Guide);
+        var linkFolder = LinkGate.Create(folder, LinkGate.FolderKind, "link-to-real", "real");
+        var output = folder.PathOf("out.pdf");
 
         // Act: compile both names
         var result = Run(input, Path.Join(linkFolder, "guide.md"), "-o", output);
@@ -853,11 +838,11 @@ public class CompileCommandTests
     public void CompileCommand_Run_JustifyAndNumberHeadings_AppliedToPdf()
     {
         // Arrange: a document with headings and a paragraph that wraps over several lines
-        using var folder = new TestFolder();
+        using var folder = ScratchDirectory.Create("printmark_test_");
         var words = string.Join(' ', Enumerable.Range(0, 150).Select(i => $"word{i}"));
-        var input = folder.Write("guide.md", $"# Intro\n\n## Scope\n\n{words}\n");
-        var plain = folder.Combine("plain.pdf");
-        var styled = folder.Combine("styled.pdf");
+        var input = folder.WriteText("guide.md", $"# Intro\n\n## Scope\n\n{words}\n");
+        var plain = folder.PathOf("plain.pdf");
+        var styled = folder.PathOf("styled.pdf");
 
         // Act: compile it plainly and with both options
         var plainResult = Run(input, "-o", plain);
@@ -874,5 +859,182 @@ public class CompileCommandTests
         Assert.Contains("1 Intro", styledText);
         Assert.Contains("1.1 Scope", styledText);
         Assert.NotEqual(File.ReadAllBytes(plain), File.ReadAllBytes(styled));
+    }
+
+    /// <summary>
+    ///     Test that an output path that is a hard link to an input file is refused and the input is kept; a hard
+    ///     link needs no privilege, so this protection is checked on every machine.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_OutputIsHardLinkToInput_ReportsError()
+    {
+        // Arrange: a Markdown file and a hard link to it, named as the output
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", Guide);
+        var link = LinkGate.Create(folder, LinkKind.HardLink, "hard.pdf", "guide.md");
+
+        // Act: compile it onto the hard link
+        var result = Run(input, "-o", link);
+
+        // Assert: refused, and the input still holds its Markdown
+        Assert.Equal(1, result.ExitCode);
+        Assert.Contains("is also an input file", result.Error);
+        Assert.Equal(Guide, File.ReadAllText(input));
+    }
+
+    /// <summary>
+    ///     Test that the output file replaces a link at its path instead of writing through it, so the file that the
+    ///     link points to keeps its content.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_OutputIsHardLinkToOtherFile_ReplacesLinkAndKeepsOtherFile()
+    {
+        // Arrange: an input file, and a hard link named as the output to a file that is not an input
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", Guide);
+        var other = folder.WriteText("other.txt", "precious");
+        var link = LinkGate.Create(folder, LinkKind.HardLink, "out.pdf", "other.txt");
+
+        // Act: compile onto the link
+        var result = Run(input, "-o", link);
+
+        // Assert: the output is a PDF file now, and the other file is unchanged
+        Assert.Equal(0, result.ExitCode);
+        Assert.True(PdfFile.HasPdfSignature(link));
+        Assert.Equal("precious", File.ReadAllText(other));
+    }
+
+    /// <summary>
+    ///     Test that the default file access follows links, as the tool always did.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_FileAccessDefault_FollowsLinkedFolder()
+    {
+        // Arrange: a Markdown file in a real folder and a link to that folder
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.WriteText("real/guide.md", Guide);
+        var linkFolder = LinkGate.Create(folder, LinkGate.FolderKind, "link-to-real", "real");
+        var output = folder.PathOf("out.pdf");
+
+        // Act: compile the file through the link, with the default and with --file-access follow
+        var byDefault = Run(Path.Join(linkFolder, "guide.md"), "-o", output);
+        var explicitFollow = Run(Path.Join(linkFolder, "guide.md"), "-o", output, "--file-access", "follow");
+
+        // Assert: both runs read the file through the link
+        Assert.Equal(0, byDefault.ExitCode);
+        Assert.Equal(0, explicitFollow.ExitCode);
+        Assert.True(PdfFile.HasPdfSignature(output));
+    }
+
+    /// <summary>
+    ///     Test that --file-access block refuses an input that is reached through a link, and writes nothing.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_FileAccessBlock_InputThroughLinkedFolder_IsRefused()
+    {
+        // Arrange: a Markdown file in a real folder and a link to that folder, both below the allowed root
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.WriteText("real/guide.md", Guide);
+        var linkFolder = LinkGate.Create(folder, LinkGate.FolderKind, "link-to-real", "real");
+        var output = folder.PathOf("out.pdf");
+
+        // Act: compile the file through the link with every link blocked
+        var result = Run(Path.Join(linkFolder, "guide.md"), "-o", output, "--file-access", "block", "--allow-root", folder.Path);
+
+        // Assert: the scope refuses the link, the run fails, and nothing is written
+        Assert.Equal(1, result.ExitCode);
+        Assert.Contains("Error:", result.Error);
+        Assert.Contains("link", result.Error);
+        Assert.False(File.Exists(output));
+    }
+
+    /// <summary>
+    ///     Test that --file-access block still reads and writes ordinary files below the root.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_FileAccessBlock_PlainFilesBelowRoot_Compile()
+    {
+        // Arrange: a Markdown file and an output below the root
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", Guide);
+        var output = folder.PathOf("out/guide.pdf");
+
+        // Act: compile with every link blocked
+        var result = Run(input, "-o", output, "--file-access", "block", "--allow-root", folder.Path);
+
+        // Assert: the file was written, and the missing folder was created
+        Assert.Equal(0, result.ExitCode);
+        Assert.True(PdfFile.HasPdfSignature(output));
+    }
+
+    /// <summary>
+    ///     Test that --file-access within follows a link whose target is inside a root.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_FileAccessWithin_LinkInsideRoot_IsFollowed()
+    {
+        // Arrange: a Markdown file in a real folder and a link to that folder, both below the root
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.WriteText("real/guide.md", Guide);
+        var linkFolder = LinkGate.Create(folder, LinkGate.FolderKind, "link-to-real", "real");
+        var output = folder.PathOf("out.pdf");
+
+        // Act: compile the file through the link
+        var result = Run(Path.Join(linkFolder, "guide.md"), "-o", output, "--file-access", "within", "--allow-root", folder.Path);
+
+        // Assert: the link led to a file inside the root, so it was read
+        Assert.Equal(0, result.ExitCode);
+        Assert.True(PdfFile.HasPdfSignature(output));
+    }
+
+    /// <summary>
+    ///     Test that --file-access within refuses a link whose target is outside every root, and writes nothing.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_FileAccessWithin_LinkLeadsOutsideRoot_IsRefused()
+    {
+        // Arrange: a root folder that holds a link to a sibling folder with a Markdown file
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.WriteText("outside/guide.md", Guide);
+        folder.CreateFolder("inside");
+        var linkFolder = LinkGate.Create(folder, LinkGate.FolderKind, "inside/escape", "outside");
+        var output = folder.PathOf("inside/out.pdf");
+
+        // Act: compile the file through the link with only the inside folder allowed
+        var result = Run(
+            Path.Join(linkFolder, "guide.md"),
+            "-o",
+            output,
+            "--file-access",
+            "within",
+            "--allow-root",
+            folder.PathOf("inside"));
+
+        // Assert: refused, and nothing is written
+        Assert.Equal(1, result.ExitCode);
+        Assert.Contains("Error:", result.Error);
+        Assert.False(File.Exists(output));
+    }
+
+    /// <summary>
+    ///     Test that --allow-root alone implies the within mode, which refuses an output outside every root before any
+    ///     file is written.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_AllowRootOnly_OutputOutsideRoot_IsRefused()
+    {
+        // Arrange: a Markdown file inside the root, and an output outside it
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("inside/guide.md", Guide);
+        var output = folder.PathOf("outside/out.pdf");
+
+        // Act: compile with only the inside folder allowed
+        var exception = Record.Exception(() => Run(input, "-o", output, "--allow-root", folder.PathOf("inside")));
+
+        // Assert: the scope refuses the output (an access refusal that the program reports as an error), and no file
+        // or folder was created
+        Assert.IsAssignableFrom<UnauthorizedAccessException>(exception);
+        Assert.False(File.Exists(output));
+        Assert.False(Directory.Exists(folder.PathOf("outside")));
     }
 }

@@ -39,26 +39,30 @@ sections:
 
           - id: PrintMark-Compiler-FileOutput
             title: >-
-              The Compiler shall write a PDF file to a path by writing a temporary file in the folder of the path and
-              moving it over the destination only when the compilation and the write succeeded; on any failure it shall
-              leave an existing destination untouched, remove the temporary file, and report the problem with the
-              standard .NET exceptions.
+              The Compiler shall write a PDF file to a path through the file scope that the caller supplies, which
+              writes a temporary file in the folder of the path and moves it over the destination only when the
+              compilation and the write succeeded, creates the missing folders, and replaces a link or hard link at the
+              path instead of writing through it; on any failure it shall leave an existing destination untouched, leave
+              no temporary file, and report the problem with the standard .NET exceptions.
             justification: |
-              A failed compilation or a failed write (full disk, missing folder, a destination that cannot be replaced)
-              must never leave a partial or replaced document behind: a reader that opens the destination sees either
-              the old document or the complete new one.
+              A failed compilation or a failed write (full disk, a destination that cannot be replaced) must never
+              leave a partial or replaced document behind: a reader that opens the destination sees either the old
+              document or the complete new one, and a destination that is a link to another file never changes that
+              file. The scope of FileScope does all of this, so the library keeps no writer of its own.
+            children:
+              - PrintMark-Shared-FileScope-AtomicWrite
             tests:
               - PrintMarkCompiler_Compile_FilePath_WritesOnlyAfterSuccess
               - PrintMarkCompiler_Compile_FilePath_Success_LeavesOnlyTheDestinationFile
               - PrintMarkCompiler_Compile_FilePath_FailedWrite_LeavesDestinationUntouchedAndNoTemporaryFile
-              - PrintMarkCompiler_Compile_FilePath_MissingFolder_ThrowsDirectoryNotFoundException
+              - PrintMarkCompiler_Compile_FilePath_MissingFolder_CreatesFolders
 
           - id: PrintMark-Compiler-OutputArgument
             title: >-
               The Compiler shall reject a missing output with an argument exception that names the argument: a null
               stream (ArgumentNullException for "output"), a stream that cannot be written (ArgumentException for
-              "output"), and a null (ArgumentNullException), empty, or white-space path (ArgumentException) for
-              "outputPath", before it writes anything.
+              "output"), a null scope (ArgumentNullException for "scope"), and a null (ArgumentNullException), empty, or
+              white-space path (ArgumentException) for "outputPath", before it writes anything.
             justification: |
               A missing or unusable destination is a programming error of the caller that must surface where it is made,
               named precisely, and must not be mistaken for a problem of the Markdown or the file system.
@@ -68,14 +72,41 @@ sections:
           - id: PrintMark-Compiler-Sources
             title: >-
               The Compiler shall accept Markdown as named sources whose name is not null or empty and whose text is not
-              null (empty text is allowed), that compare by value, and that can be read from a file as UTF-8 text
-              (honoring a byte order mark) with the path as name.
+              null (empty text is allowed), that compare by value, and that can be read through a file scope from a file
+              as UTF-8 text (honoring a byte order mark) with the path as name.
             justification: |
               A name identifies the source in diagnostics and as the fallback title, so it must exist; a missing text is
               a programming error that must surface to the caller. Markdown files are UTF-8 in practice.
+            children:
+              - PrintMark-Shared-FileScope-ReadFile
+              - PrintMark-Shared-FileScope-BaseFolder
             tests:
               - PrintMarkCompiler_MarkdownSource_Construction_ValidatesAndComparesByValue
 
+          - id: PrintMark-Compiler-FileScope
+            title: >-
+              The Compiler shall read a Markdown file and write a PDF file only through a file scope that the caller
+              supplies and owns (a null scope is rejected), resolve a relative path against the base folder of that
+              scope, let the link mode and the roots of that scope govern whether a file may be read or written (an
+              access that the scope refuses is an UnauthorizedAccessException, a malformed path an ArgumentException,
+              and a missing file a FileNotFoundException), and use no other way to touch a file.
+            justification: |
+              The caller, not the library, knows whether the Markdown tree is trusted. Taking the scope from the caller
+              puts every file under the caller's policy, now and for the files that later versions resolve relative to
+              the Markdown files, and a banned-API rule of the build keeps the library from bypassing it. The standard
+              .NET exception types keep the failures documented without a type of the library for each.
+            children:
+              - PrintMark-Shared-FileScope-LinkPolicy
+              - PrintMark-Shared-FileScope-ErrorContract
+              - PrintMark-Shared-FileScope-ScratchWorkspace
+              - PrintMark-Shared-FileScope-ScratchFixtures
+              - PrintMark-Shared-FileScope-LinkCreation
+              - PrintMark-Shared-FileScope-RequiredLinks
+            tests:
+              - PrintMarkLibrary_MarkdownSource_FromFile_RelativePath_IsResolvedAgainstTheScopeBase
+              - PrintMarkLibrary_MarkdownSource_FromFile_LinkPolicyOfScope_GovernsWhichFilesAreRead
+              - PrintMarkLibrary_Compile_FilePath_ScopeGovernsOutput_RefusesOutsideRootAndNeverWritesThroughLinks
+              - PrintMarkCompiler_Compile_MissingOutput_ThrowsArgumentExceptionsAndWritesNothing
           - id: PrintMark-Compiler-SourceList
             title: >-
               The Compiler shall reject a null list of sources with an ArgumentNullException and an empty list, a list

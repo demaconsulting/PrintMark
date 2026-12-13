@@ -166,6 +166,7 @@ sections:
                   - Context_Create_LogFlag_OpensLogFile
                   - Context_WriteError_WritesToLogFile
                   - Context_Create_LogFlag_MissingFolder_CreatesLogFile
+                  - Context_Create_LogFlag_ExistingLogFile_ReplacesOldContent
 
               - id: PrintMark-Context-Silent
                 title: The Context class shall suppress console output when the silent flag is set.
@@ -213,6 +214,8 @@ sections:
                   Failure to open a log file must be surfaced immediately so that users know their
                   log output will not be captured, preventing silent data loss in audit or
                   compliance workflows.
+                children:
+                  - PrintMark-Shared-FileScope-ErrorContract
                 tests:
                   - Context_Create_LogFlag_InvalidPath_ThrowsInvalidOperationException
                   - Context_Create_LogFlag_FolderCannotBeCreated_ThrowsInvalidOperationException
@@ -221,16 +224,82 @@ sections:
                 title: >-
                   The Context class shall report an error, with an `InvalidOperationException` that names the
                   log file, and open and create nothing, when the log file is the same file as an input file or as
-                  the output file.
+                  the output file, and shall tell a report file (the log file or the results file) that collides with
+                  an input file, the output file, or the log file, by name.
                 justification: |
-                  Opening a log file for writing truncates it, and the context opens the log before the command
+                  Opening a log file replaces whatever is at its path, and the context opens the log before the command
                   has validated anything, so `--log input.md` would erase the source of the document and
                   `--log out.pdf` would collide with the PDF file. The check needs only the parsed arguments, so it is
                   made when the log file is opened and the open is not deferred; it uses the same file identity
-                  (links on every folder of the path, letter case where the volume ignores it) as the check of the
-                  output file. The test of a log file reached through a link is skipped where symbolic links are
-                  not allowed, so it is supplementary evidence and is not linked here.
+                  (links on every folder of the path, hard links, letter case where the volume ignores it) as the check
+                  of the output file. The same decision is offered to the self-validation for the results file. The
+                  tests of a log file that is a symbolic link are skipped where symbolic links are not allowed, so they
+                  are supplementary evidence and are not linked here; the hard link tests run everywhere.
                 tests:
                   - Context_Create_LogFlag_IsInputFile_ThrowsAndKeepsInput
                   - Context_Create_LogFlag_IsOutputFile_ThrowsAndKeepsOutput
                   - Context_Create_LogFlag_OtherFileThanInputAndOutput_OpensLogFile
+                  - Context_Create_LogFlag_LogIsHardLinkToInput_ThrowsAndKeepsInput
+                  - Context_Create_LogFlag_SamePathAsMissingOutput_Throws
+                  - Context_FindCollision_InputOutputLogAndOther_NamesTheCollision
+
+              - id: PrintMark-Context-LogReplace
+                title: >-
+                  The Context class shall open the log file by replacing the file at its path when it is opened, with
+                  its missing folders created, and shall never write through a link or hard link at that path.
+                justification: |
+                  A log path that is a link to another file must not change that file, and the previous log must
+                  survive a log that cannot be opened. Opening the log through FileScope gives all of this, and every
+                  entry is flushed when it is written, so a crash keeps what was logged.
+                children:
+                  - PrintMark-Shared-FileScope-CrashSafeLog
+                tests:
+                  - Context_Create_LogFlag_ExistingLogFile_ReplacesOldContent
+                  - Context_Create_LogFlag_LogIsHardLinkToOtherFile_ReplacesLinkAndKeepsOtherFile
+                  - Context_Create_LogFlag_MissingFolder_CreatesLogFile
+
+              - id: PrintMark-Context-FileAccess
+                title: >-
+                  The Context class shall create one file scope for the run from the `--file-access` and `--allow-root`
+                  options: a trusted scope over the working directory that follows links by default, and a contained
+                  scope over the allowed roots (by default the working directory) for `within` and `block`, with
+                  `--allow-root` alone implying `within`; it shall accept the values in any letter case, let the last
+                  `--file-access` win, and reject an unknown value, a missing value, `--allow-root` with `follow`, and
+                  a root that does not exist, before any input is read.
+                justification: |
+                  The user chooses how links are treated, and the choice must be the same for every file of the run, so
+                  the context builds the one scope that every other unit uses. The options, values, default, and
+                  messages are the shared command-line contract of FileScope, so every tool of DEMA Consulting behaves
+                  alike.
+                children:
+                  - PrintMark-Shared-FileScope-TrustedScope
+                  - PrintMark-Shared-FileScope-BaseFolder
+                  - PrintMark-Shared-FileScope-LinkPolicy
+                tests:
+                  - Context_Create_NoFileAccessOptions_ScopeIsTrustedOverWorkingDirectory
+                  - Context_Create_FileAccessFlag_SelectsLinkMode
+                  - Context_Create_FileAccessWithin_WithoutRoot_RootIsWorkingDirectory
+                  - Context_Create_AllowRootFlag_ImpliesWithinWithEveryRoot
+                  - Context_Create_FileAccessFlag_BadValue_ThrowsArgumentException
+                  - Context_Create_AllowRootFlag_WithFollowOrWithoutValue_ThrowsArgumentException
+                  - Context_Create_AllowRootFlag_MissingFolder_ThrowsArgumentException
+
+              - id: PrintMark-Context-SameFile
+                title: >-
+                  The Context class shall decide whether two paths name the same file by the real paths that the
+                  scope reports (links, junctions, dot segments, and letter case where the volume ignores it, also for a
+                  file that does not exist yet) and by the identity of the files (two hard links of one file), and
+                  shall report a malformed path as an argument error.
+                justification: |
+                  An output, a log, or a results file must never replace an input, and the same file has many names. One
+                  decision, made with the real path and the file identity of FileScope instead of any comparison of
+                  text, serves the log file, the output file, the duplicate-input check, and the results file.
+                children:
+                  - PrintMark-Shared-FileScope-RealPath
+                  - PrintMark-Shared-FileScope-FileIdentity
+                  - PrintMark-Shared-FileScope-LinkCreation
+                  - PrintMark-Shared-FileScope-RequiredLinks
+                tests:
+                  - Context_IsSameFile_DifferentNamesOfOneFile_ReturnsTrue
+                  - Context_IsSameFile_DifferentFiles_ReturnsFalse
+                  - Context_IsSameFile_MalformedPath_ThrowsArgumentException

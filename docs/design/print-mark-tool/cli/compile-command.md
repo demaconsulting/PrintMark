@@ -8,7 +8,8 @@
 is the unit between the command line and the library: it checks the inputs, builds the compile options from the
 `Context` and the `SOURCE_DATE_EPOCH` environment variable, runs the compilation, reports every diagnostic, and writes
 the PDF file only when there is no error. It decides nothing about the appearance of the document; that is the
-library's work.
+library's work, and nothing about which files it may touch; that is the file scope of the `Context`, which holds the
+link mode and the roots that the user chose.
 
 #### Data Model
 
@@ -22,8 +23,8 @@ through which `Run(Context, CompileFunction)` compiles; tests replace the librar
 error diagnostic, which the library reports for no Markdown today.
 
 The unit reads these values of the `Context`: `InputFiles`, `OutputFile`, `Title`, `Author`, `Subject`, `Keywords`,
-`Language`, `PageSize`, `Justify`, and `NumberHeadings`. It writes only through `WriteLine`, `WriteWarning`, and
-`WriteError`.
+`Language`, `PageSize`, `Justify`, and `NumberHeadings`, and its `Files` scope and `IsSameFile` decision. It writes only
+through `WriteLine`, `WriteWarning`, and `WriteError`.
 
 #### Key Methods
 
@@ -39,8 +40,8 @@ Steps:
 
 1. Check the command line and the environment with `CheckArguments` and `TryGetCreationDate`, before any file is read;
    stop after the first of the two that reports an error.
-2. Read every input file, in command-line order, with `MarkdownSource.FromFile` (UTF-8). The name of a source is the
-   path as typed, so diagnostics name the file the way the user wrote it.
+2. Read every input file, in command-line order, with `MarkdownSource.FromFile(context.Files, path)` (UTF-8, through
+   the scope). The name of a source is the path as typed, so diagnostics name the file the way the user wrote it.
 3. Create a `PrintMarkCompiler` with the options from `CreateOptions` and compile the sources. The compile call goes
    through the `CompileFunction` seam: `Run(Context)` passes the library, and tests pass a function that reports
    diagnostics the library never reports today (an error diagnostic). An `ArgumentException` of the library (for
@@ -48,7 +49,7 @@ Steps:
    message, and the run ends.
 4. Report every diagnostic with `ReportDiagnostics`. When the result is not a success (it has an error diagnostic),
    report that the output file was not written and end the run.
-5. Write the bytes with `WriteAtomically` (see below) and report `Wrote {file} ({n} page|pages)`.
+5. Write the bytes with `context.Files.Write` (see *Output writing* below) and report `Wrote {file} ({n} page|pages)`.
 
 **CheckArguments**: Checks the input files and the output file of the context.
 
@@ -56,11 +57,13 @@ Steps:
 - *Returns*: `bool` — `true` when the compilation can start; otherwise at least one error was reported.
 
 Reports an error when there are no input files (the message names the usage `printmark <input.md>... --output
-<file.pdf>`) or no output file. Then reports one error for every input file that does not exist, so that one run shows
-all of them. For the files that exist, it asks whether two names are the same file with `FileIdentity.IsSameFile`: a
-file listed a second time is an error (it would repeat its content), and an input that is the same file as the output
-is an error (the output would replace the source). The comparison follows every link on the path of both names and is
-the one of `FileIdentity`, which `Context` shares for the log file.
+<file.pdf>`) or no output file. Then asks the scope with `TryFileExists` about every input file and reports one error
+for every input that does not exist, and one error with the reason of the scope for every input that the scope refuses
+(a link that the mode does not allow, a path outside the roots), so that one run shows all of them. For the files that
+exist, it asks whether two names are the same file with `Context.IsSameFile`: a file listed a second time is an error
+(it would repeat its content), and an input that is the same file as the output is an error (the output would replace
+the source). The comparison uses the real paths and file identities that the scope reports, so it follows every link on
+the path of both names and recognizes hard links, and it is the one that `Context` uses for the log file.
 
 **TryGetCreationDate**: Reads the creation date from `SOURCE_DATE_EPOCH`.
 
@@ -74,19 +77,18 @@ exponent, or inner space; leading zeros are fine) and not greater than 253402300
 Any other value reports `SOURCE_DATE_EPOCH must be a whole number of seconds since 1970-01-01, from 0 to 253402300799,
 not '{value}'`.
 
-**WriteAtomically**: Writes the PDF file without ever exposing a partial file.
+**Output writing**: Writes the PDF file without ever exposing a partial file.
 
-- *Parameters*: `string outputFile`, `byte[] pdf`.
-- *Postconditions*: Either the output file holds exactly `pdf` or, when an exception propagated, the output file is
-  as it was before and no temporary file remains.
+- *Postconditions*: Either the output file holds exactly the bytes of the PDF file or, when an exception propagated, the
+  output file is as it was before and no temporary file remains.
 
-Creates the folder of the output file with `PathHelpers.CreateParentDirectory`, writes the bytes to a uniquely named
-temporary file in the same folder (`.{name}.{guid}.tmp`, so that the move stays on one volume), and moves it over the
-output file with `File.Move(..., overwrite: true)`, which replaces the file in one step. If the write or the move
-throws (a full disk, no permission, an output path that is an existing folder), the temporary file is deleted, a
-failure of that delete is ignored so that the original exception is the one reported, and the exception propagates.
-The output file is reached only by the final move, so a failed compilation or a failed write never touches an
-existing file.
+The unit calls `context.Files.Write(outputFile, stream => stream.Write(pdf))`. FileScope creates the missing folders of
+the output file, streams the bytes into a temporary file in the same folder, and replaces the output file in one step
+when the callback returns; it replaces a symbolic link or hard link at the output path as a name instead of writing
+through it, and in the `within` and `block` modes it refuses a path outside the roots before it creates anything. If
+the write fails (a full disk, no permission, an output path that is an existing folder), the temporary file is removed
+and the exception propagates. The output file is reached only by the final replacement, so a failed compilation or a
+failed write never touches an existing file. The unit has no writer of its own.
 
 **CreateOptions**: Builds the `CompileOptions` from the context.
 
@@ -116,9 +118,9 @@ writing the output file: a missing input or output, a missing, repeated, or over
 code of the program is then 1, whether or not `--silent` hides the message, and the message is in the log file when
 `--log` is given. Warnings are written with `Context.WriteWarning` and do not change the exit code. File-system
 exceptions while reading an input file, creating the folder, or writing or replacing the output (`IOException`,
-`UnauthorizedAccessException`, `NotSupportedException`, or `ArgumentException` for a malformed path) propagate to
-`Program.Main`, which reports them as one `Error:` line with exit code 1; `WriteAtomically` has removed its temporary
-file and left an existing output file untouched by then. An unexpected exception of the library is not caught.
+`UnauthorizedAccessException` for a path that the scope refuses, or `ArgumentException` for a malformed path) propagate
+to `Program.Main`, which reports them as one `Error:` line with exit code 1; the scope has removed its temporary file
+and left an existing output file untouched by then. An unexpected exception of the library is not caught.
 
 **Determinism**: the unit adds no clock, machine, or random value (the temporary file name is random but never part of
 the output), so the same inputs, options, and `SOURCE_DATE_EPOCH` give byte-identical files on the same .NET runtime;
@@ -128,11 +130,12 @@ the compressed streams of another runtime may differ while the decoded content i
 
 - **PrintMarkLibrary** — `PrintMarkCompiler`, `CompileOptions`, `CompileResult`, `MarkdownSource`, `Diagnostic`, and
   `DiagnosticSeverity`; the only code that turns Markdown into a PDF file.
-- **Context** — the input values, and the output channels.
-- **FileIdentity** — `IsSameFile` decides whether two input names, or an input name and the output name, reach one file.
-- **PathHelpers** — `CreateParentDirectory` creates the folder of the output file.
+- **Context** — the input values, the output channels, the file scope (`Files`), and `IsSameFile`, which decides whether
+  two input names, or an input name and the output name, reach one file.
+- **FileScope** (Shared Package) — `Scope.TryFileExists`, `Scope.Write`, and (through the library)
+  `Scope.ReadAllText`.
 - **HelpCommand** — `ToolName` for the usage message.
-- **.NET BCL** — `File`, `Path`, `Environment`, and `DateTimeOffset`.
+- **.NET BCL** — `Environment` and `DateTimeOffset`.
 
 #### Callers
 

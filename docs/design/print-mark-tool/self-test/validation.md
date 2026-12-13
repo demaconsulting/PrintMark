@@ -61,20 +61,20 @@ of the table has the same width. The method is `internal` so that the tests can 
 - *Parameters*: `Context context`, `DemaConsulting.TestResults.TestResults testResults`.
 - *Returns*: `void`.
 
-Creates a `TemporaryDirectory`, constructs a log path with `Path.Join`, invokes `Program.Run` with
-`["--silent", "--log", logFile, "--version"]`, reads the log, and asserts the content matches a semver-like regex
-(`\b\d+\.\d+\.\d+`). Records pass or fail. Any exception is caught by a broad `catch (Exception)` and recorded via
-`HandleTestException`.
+Creates a `ScratchDirectory` (FileScope), takes the log path from it with `PathOf`, invokes `Program.Run` with
+`["--silent", "--log", logFile, "--version"]`, reads the log through the scope of the scratch folder, and asserts the
+content matches a semver-like regex (`\b\d+\.\d+\.\d+`). Records pass or fail. Any exception is caught by a broad
+`catch (Exception)` and recorded via `HandleTestException`.
 
 **RunHelpTest**: Verifies that `--help` produces usage text (test `PrintMark_HelpDisplay`).
 
 - *Parameters*: `Context context`, `DemaConsulting.TestResults.TestResults testResults`.
 - *Returns*: `void`.
 
-Creates a `TemporaryDirectory`, constructs a log path with `Path.Join`, invokes `Program.Run` with
-`["--silent", "--log", logFile, "--help"]`, reads the log, and asserts the content contains both `"Usage:"` and the
-compile option `"--output"`. Records pass or fail. Any exception is caught by a broad `catch (Exception)` and recorded
-via `HandleTestException`.
+Creates a `ScratchDirectory`, takes the log path from it with `PathOf`, invokes `Program.Run` with
+`["--silent", "--log", logFile, "--help"]`, reads the log through the scope of the scratch folder, and asserts the
+content contains both `"Usage:"` and the compile option `"--output"`. Records pass or fail. Any exception is caught by a
+broad `catch (Exception)` and recorded via `HandleTestException`.
 
 **RunCompileSampleTest**: Verifies that the tool compiles a Markdown sample (test `PrintMark_CompileSample`).
 
@@ -91,19 +91,19 @@ is the failure text.
 - *Parameters*: `Context context`, `DemaConsulting.TestResults.TestResults testResults`.
 - *Returns*: `void`.
 
-Compiles the sample twice, into two files of one temporary folder, and passes only when both exit codes are 0 and the
+Compiles the sample twice, into two files of one scratch folder, and passes only when both exit codes are 0 and the
 two files are identical byte for byte. The test does not set `SOURCE_DATE_EPOCH`; whatever the environment holds, the
 two runs see the same value.
 
 **CompileSample**: Compiles the built-in sample through the tool.
 
-- *Parameters*: `TemporaryDirectory tempDir`, `string name` — the base name of the three files.
+- *Parameters*: `ScratchDirectory scratch`, `string name` — the base name of the three files.
 - *Returns*: the exit code, the path of the PDF file, and the text of the log of the run.
 
-Writes the sample to `{name}.md`, creates a `Context` for `["--silent", "--log", {name}.log, {name}.md, "--output",
-{name}.pdf]`, calls `CompileCommand.Run`, and reads the log.
+Writes the sample to `{name}.md` with `ScratchDirectory.WriteText`, creates a `Context` for
+`["--silent", "--log", {name}.log, {name}.md, "--output", {name}.pdf]`, calls `CompileCommand.Run`, and reads the log.
 
-**StartsWithPdfSignature**: Tests whether a file exists and starts with `%PDF-`.
+**StartsWithPdfSignature**: Tests whether a file exists and starts with `%PDF-`, reading it through a scope.
 
 **RecordOutcome**: Records the outcome of a test from its failure text: no text means pass (`✓ {name} - Passed`);
 otherwise the test is failed with that text as its error message and `Context.WriteError` is called.
@@ -115,9 +115,12 @@ otherwise the test is failed with that text as its error message and `Context.Wr
 
 Determines the format from the file extension: `.trx` uses `TrxSerializer.Serialize`; `.xml` uses
 `JUnitSerializer.Serialize`. Any other extension calls `context.WriteError` with a descriptive message and returns
-without writing. Before writing, it calls `PathHelpers.CreateParentDirectory` so the folder of the results file is
-created when it does not exist. Folder-creation and file-write exceptions are caught by a broad `catch (Exception)`
-and reported via `context.WriteError`.
+without writing. Then it asks `context.FindCollision` whether the results file is the same file as an input file, the
+output file, or the log file of the run, and reports `Failed to write results file: {reason}` without writing when it
+is (a results file replaces whatever is at its path). Otherwise it writes the file with `context.Files.WriteAllText`,
+which creates the folder of the results file when it does not exist and writes the file atomically, replacing a link or
+hard link at the path instead of writing through it. Folder-creation and file-write exceptions are caught by a broad
+`catch (Exception)` and reported via `context.WriteError`.
 
 **CreateTestResult**: Creates a `TestResult` pre-populated with class and code-base metadata.
 
@@ -138,17 +141,15 @@ and reported via `context.WriteError`.
 Sets `test.Outcome` to `Failed`, records `ex.Message` as `test.ErrorMessage`, and calls `context.WriteError` with a
 failure message.
 
-**TemporaryDirectory** (nested class): Manages a temporary directory for test execution. Implements `IDisposable`. The
-constructor calls `Directory.CreateDirectory` and wraps `IOException`, `UnauthorizedAccessException`, and
-`ArgumentException` in `InvalidOperationException`. `Dispose` attempts best-effort deletion of the directory tree;
-`IOException` and `UnauthorizedAccessException` during cleanup are silently ignored.
+**ScratchPrefix**: `string` constant — the prefix of the names of the scratch folders (`printmark_validation_`).
 
 #### Error Handling
 
 `Run` throws `ArgumentNullException` if `context` is null. Each test runner wraps its body in a broad
 `catch (Exception)` to ensure test-suite robustness: any unexpected exception is recorded as a test failure via
 `HandleTestException` and execution continues with the next test. `WriteResultsFile` catches file-write exceptions and
-reports them via `context.WriteError`.
+reports them via `context.WriteError`; a failure to create a scratch folder is an exception of the test that needs it
+and is recorded as that test's failure.
 
 An unsupported `context.ResultsFile` extension is treated as a user error: `WriteError` is called with a descriptive
 message (e.g., `"Error: Unsupported results file format '.json'. Use .trx or .xml extension."`) and the method returns
@@ -160,7 +161,9 @@ without writing a file, causing `context.ExitCode` to return 1.
   of its own to run the tool.
 - **Program** — `Program.Run` is called within the version and help tests to exercise the tool.
 - **CompileCommand** — `CompileCommand.Run` is called within the two compile tests to exercise the tool.
-- **PathHelpers** — `CreateParentDirectory` creates the folder of the results file.
+- **FileScope** (Shared Package) — `ScratchDirectory` (`Create`, `PathOf`, `WriteText`, `Scope`) for the scratch folder
+  of each self-test, which is deleted without following links when it is disposed; the scope of the context
+  (`Context.Files`) for the results file.
 - **TestResults** (OTS) — `TestResults`, `TestResult`, and `TestOutcome` types for accumulating and representing
   self-validation results, and `TrxSerializer` and `JUnitSerializer` (`DemaConsulting.TestResults.IO`) for serializing
   them to `.trx` and `.xml` files; see *TestResults*, the OTS integration design.

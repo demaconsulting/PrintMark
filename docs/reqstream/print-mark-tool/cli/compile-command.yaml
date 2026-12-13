@@ -32,11 +32,15 @@ sections:
 
               - id: PrintMark-CompileCommand-MissingInputs
                 title: >-
-                  The CompileCommand class shall report an error that names each input file that does not exist,
-                  all in one run, and compile nothing.
+                  The CompileCommand class shall report an error that names each input file that does not exist, all in
+                  one run, and compile nothing, and shall report an input that the file scope refuses with the reason of
+                  the scope.
                 justification: |
                   A mistyped file name must be found at once, and every missing file is named in one run so that
-                  the user does not fix them one at a time.
+                  the user does not fix them one at a time. A path that the link mode or the roots refuse is not a
+                  missing file, and is reported as what it is.
+                children:
+                  - PrintMark-Shared-FileScope-ExistenceCheck
                 tests:
                   - CompileCommand_Run_MissingInputFile_ReportsErrorAndWritesNothing
 
@@ -56,13 +60,16 @@ sections:
                 title: >-
                   The CompileCommand class shall report an error, compile nothing, and leave the input unchanged
                   when the output file is the same file as an input file, comparing full paths, following links,
-                  and ignoring letter case where the file system does.
+                  recognizing hard links of one file, and ignoring letter case where the file system does.
                 justification: |
                   Writing the output over an input would destroy the source of the document. A path that differs
-                  only in letter case on a case-insensitive volume, or a link, reaches the same file.
+                  only in letter case on a case-insensitive volume, or a link, reaches the same file. The tests of a
+                  symbolic link are skipped where symbolic links are not allowed, so they are supplementary evidence
+                  and are not linked here; the hard link test runs everywhere.
                 tests:
                   - CompileCommand_Run_OutputIsAlsoInput_ReportsError
                   - CompileCommand_Run_OutputDiffersInCaseFromInput_RefusedOnlyOnCaseInsensitiveVolume
+                  - CompileCommand_Run_OutputIsHardLinkToInput_ReportsError
 
               - id: PrintMark-CompileCommand-Options
                 title: >-
@@ -157,6 +164,8 @@ sections:
                   command-line order, gives, and report the output file and the number of pages.
                 justification: |
                   This is the result that the user asked for, and the page count confirms what was written.
+                children:
+                  - PrintMark-Shared-FileScope-ReadFile
                 tests:
                   - CompileCommand_Run_OneFile_WritesPdfAndReportsPageCount
                   - CompileCommand_Run_SeveralFiles_JoinsInCommandLineOrder
@@ -166,20 +175,26 @@ sections:
                   The CompileCommand class shall create the folder of the output file when it does not exist.
                 justification: |
                   Creating the folder spares the user a separate step.
+                children:
+                  - PrintMark-Shared-FileScope-AtomicWrite
                 tests:
                   - CompileCommand_Run_OutputFolderMissing_CreatesFolder
 
               - id: PrintMark-CompileCommand-OutputCommit
                 title: >-
-                  The CompileCommand class shall write the output file to a temporary file in the folder of the
-                  output file and move it over the output file only after the whole file was written, and shall
-                  remove the temporary file and leave an existing output file untouched when the write fails.
+                  The CompileCommand class shall write the output file through the file scope, which writes a
+                  temporary file in the folder of the output file and moves it over the output file only after the
+                  whole file was written, replaces a link or hard link at the output path instead of writing through
+                  it, and removes the temporary file and leaves an existing output file untouched when the write fails.
                 justification: |
-                  A reader of the output folder never sees a half-written file, and a failed run never destroys
-                  the last good document.
+                  A reader of the output folder never sees a half-written file, a failed run never destroys the last
+                  good document, and an output that is a link to another file never changes that file.
+                children:
+                  - PrintMark-Shared-FileScope-AtomicWrite
                 tests:
                   - CompileCommand_Run_ExistingOutput_ReplacedOnSuccess
                   - CompileCommand_Run_OutputIsFolder_ThrowsAndLeavesNoTemporaryFile
+                  - CompileCommand_Run_OutputIsHardLinkToOtherFile_ReplacesLinkAndKeepsOtherFile
 
               - id: PrintMark-CompileCommand-Errors
                 title: >-
@@ -202,3 +217,22 @@ sections:
                 tests:
                   - CompileCommand_Run_InvalidLanguage_ReportsErrorWithoutParameterName
                   - CompileCommand_Run_CompileFails_ExistingOutputUntouched
+
+              - id: PrintMark-CompileCommand-FileAccess
+                title: >-
+                  The CompileCommand class shall read every input file and write the output file through the file scope
+                  of the context, so that the link mode and the roots of the user govern both: an input that the scope
+                  refuses is an error and compiles nothing, and an output that the scope refuses is refused before any
+                  file or folder is created.
+                justification: |
+                  The user chose with `--file-access` and `--allow-root` what the tool may touch. A file access of
+                  the command that bypassed the scope would silently ignore that choice.
+                children:
+                  - PrintMark-Shared-FileScope-LinkPolicy
+                tests:
+                  - CompileCommand_Run_FileAccessDefault_FollowsLinkedFolder
+                  - CompileCommand_Run_FileAccessBlock_InputThroughLinkedFolder_IsRefused
+                  - CompileCommand_Run_FileAccessBlock_PlainFilesBelowRoot_Compile
+                  - CompileCommand_Run_FileAccessWithin_LinkInsideRoot_IsFollowed
+                  - CompileCommand_Run_FileAccessWithin_LinkLeadsOutsideRoot_IsRefused
+                  - CompileCommand_Run_AllowRootOnly_OutputOutsideRoot_IsRefused
