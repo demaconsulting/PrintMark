@@ -40,6 +40,7 @@ sections:
           - PrintMark-MarkdownParser-Headings
           - PrintMark-MarkdownParser-HeadingIds
           - PrintMark-DocumentModel-Blocks
+          - PrintMark-Layout-Headings
         tests:
           - PrintMarkLibrary_Headings_AllSixLevels_AppearInDocumentOrder
 
@@ -54,6 +55,7 @@ sections:
         children:
           - PrintMark-MarkdownParser-InlineFormatting
           - PrintMark-DocumentModel-Inlines
+          - PrintMark-Layout-InlineFormatting
         tests:
           - PrintMarkLibrary_InlineFormatting_EmphasisStrongStrikeCode_TextPreserved
 
@@ -66,6 +68,7 @@ sections:
           conversion, otherwise the document changes meaning.
         children:
           - PrintMark-MarkdownParser-Lists
+          - PrintMark-Layout-Lists
         tests:
           - PrintMarkLibrary_Lists_NestedBulletAndNumbered_MarkersAndTextPresent
 
@@ -77,6 +80,7 @@ sections:
           surrounding text.
         children:
           - PrintMark-MarkdownParser-BlockQuotes
+          - PrintMark-Layout-BlockQuotes
         tests:
           - PrintMarkLibrary_BlockQuotes_QuotedText_PresentInOutput
 
@@ -90,6 +94,7 @@ sections:
           content, so code must be reproduced exactly as written.
         children:
           - PrintMark-MarkdownParser-CodeBlocks
+          - PrintMark-Layout-CodeBlocks
         tests:
           - PrintMarkLibrary_CodeBlocks_FencedCode_PreservedVerbatim
 
@@ -100,6 +105,7 @@ sections:
           A horizontal rule is the author's explicit request for a visible break between two parts of the text.
         children:
           - PrintMark-MarkdownParser-ThematicBreaks
+          - PrintMark-Layout-ThematicBreaks
         tests:
           - PrintMarkLibrary_ThematicBreaks_Rule_SeparatesParagraphs
 
@@ -114,6 +120,7 @@ sections:
           than as links that do nothing or do harm.
         children:
           - PrintMark-MarkdownParser-Links
+          - PrintMark-Layout-Hyperlinks
         tests:
           - PrintMarkLibrary_Hyperlinks_AbsoluteLink_ProducesLinkAnnotation
 
@@ -143,6 +150,7 @@ sections:
           - PrintMark-MarkdownParser-UnsupportedHtml
           - PrintMark-MarkdownParser-UnsupportedFootnotes
           - PrintMark-MarkdownParser-NeverFails
+          - PrintMark-Layout-NeverFails
         tests:
           - PrintMarkLibrary_UnsupportedConstructs_TableImageHtml_WarnAndStillProducePdf
 
@@ -168,6 +176,7 @@ sections:
           rest of the world.
         children:
           - PrintMark-Theming-PageSizes
+          - PrintMark-Layout-Pages
         tests:
           - PrintMarkLibrary_PageSize_A4AndLetter_ProduceMatchingMediaBoxes
 
@@ -195,6 +204,122 @@ sections:
           build machine.
         children:
           - PrintMark-Theming-BundledFonts
-          - PrintMark-Shared-PdfKit-EmbeddedFonts
+          - PrintMark-Layout-Fonts
         tests:
           - PrintMarkLibrary_EmbeddedFonts_CompiledDocument_EmbedsLiberationSubsets
+
+      - id: PrintMark-Lib-TextWrapping
+        title: >-
+          The library shall wrap running text at spaces (and after hyphens inside words) so that every line fits
+          between the margins, keeping all words and starting a new line where the author asked for one.
+        tags: [system]
+        justification: |
+          Text that runs past the margin cannot be read or printed. Breaking only at word boundaries keeps the text
+          readable and honoring explicit line breaks keeps the formatting the author chose.
+        children:
+          - PrintMark-Layout-TextFlow
+        tests:
+          - PrintMarkLibrary_TextWrapping_LongParagraph_WrapsInsideMargins
+
+      - id: PrintMark-Lib-HeadingNumbers
+        title: >-
+          The library shall, when asked, number the headings of the document by their place in its outline (1, 1.1, 1.2,
+          2, and so on) and print the number as part of the heading.
+        tags: [system]
+        justification: |
+          Section numbers let readers and cross-references point at a section, as technical and regulated documents
+          require; they must follow the outline of the document so that they never skip or repeat.
+        children:
+          - PrintMark-Layout-HeadingNumbers
+        tests:
+          - PrintMarkLibrary_HeadingNumbers_NumberedHeadings_PrefixSectionNumbers
+
+      - id: PrintMark-Lib-Justification
+        title: >-
+          The library shall, when asked, justify the paragraphs of the document so that every full line spans the text
+          width, except the last line of a paragraph and lines that end at an explicit line break.
+        tags: [system]
+        justification: |
+          Justified text gives the clean edges that printed documents often use; sparse lines are left alone because
+          stretching them looks worse than a ragged edge.
+        children:
+          - PrintMark-Layout-Justification
+        tests:
+          - PrintMarkLibrary_Justification_JustifiedText_FillsLines
+
+      - id: PrintMark-Lib-LongContent
+        title: >-
+          The library shall keep all text inside the page margins, wrapping words and lines of code that are longer than
+          a line, without losing any character.
+        tags: [system]
+        justification: |
+          Long addresses, identifiers, and lines of code are common in technical documents and must not run off the
+          page or be cut.
+        children:
+          - PrintMark-Layout-LongContent
+        tests:
+          - PrintMarkLibrary_LongContent_LongWordAndCodeLine_StayInsideMargins
+
+      - id: PrintMark-Lib-Pagination
+        title: >-
+          The library shall continue a document on as many pages as it needs, in order and without losing content,
+          keeping a heading on the same page as the text after it and not leaving a single line of a paragraph alone at
+          the top or the bottom of a page.
+        tags: [system]
+        justification: |
+          Documents are longer than a page. A heading at the bottom of a page and single lines of a paragraph stranded
+          on a page are recognized typographic defects in print-ready documents.
+        children:
+          - PrintMark-Layout-Pagination
+        tests:
+          - PrintMarkLibrary_Pagination_LongDocument_KeepsHeadingsWithTextAndAvoidsWidowsAndOrphans
+
+      - id: PrintMark-Lib-HeaderFooter
+        title: >-
+          The library shall print a running header and footer on every page inside the margins, by default the document
+          title at the top and "Page N of M" at the bottom.
+        tags: [system]
+        justification: |
+          Page numbers and the title keep loose pages identifiable and let readers refer to a page.
+        children:
+          - PrintMark-Layout-HeaderFooter
+        tests:
+          - PrintMarkLibrary_HeaderFooter_EveryPage_ShowsTitleAndPageNumbers
+
+      - id: PrintMark-Lib-UnencodableCharacters
+        title: >-
+          The library shall replace each character that the bundled fonts cannot show by a question mark and report
+          each distinct such character once as a warning.
+        tags: [system]
+        justification: |
+          A character without a glyph would be drawn as an empty box and make the document inaccessible; replacing it
+          and warning the author completes the document without hiding the loss.
+        children:
+          - PrintMark-Layout-UnencodableCharacters
+        tests:
+          - PrintMarkLibrary_UnencodableCharacters_Text_ReplacedByQuestionMarkAndReported
+
+      - id: PrintMark-Lib-TaggedPdf
+        title: >-
+          The library shall record the structure of the document (headings, paragraphs, lists with their markers,
+          quotations, code, and links) in the PDF output as tagged structure that an accessibility checker accepts, and
+          shall mark page decoration as such.
+        tags: [system]
+        justification: |
+          Tagged structure is what makes a PDF file usable with assistive technology and is a requirement for
+          accessible, regulated documentation.
+        children:
+          - PrintMark-Layout-StructureInformation
+        tests:
+          - PrintMarkLibrary_TaggedPdf_CompiledDocument_PassesAccessibilityChecker
+
+      - id: PrintMark-Lib-Deterministic
+        title: >-
+          The library shall produce identical output for identical input and options.
+        tags: [system]
+        justification: |
+          Reproducible output lets documents be rebuilt and compared, which compliance workflows depend on.
+        children:
+          - PrintMark-Layout-Determinism
+        tests:
+          - PrintMarkLibrary_Deterministic_SameInputTwice_GivesIdenticalBytes

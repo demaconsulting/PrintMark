@@ -1,0 +1,67 @@
+## Layout Verification
+
+This document describes the subsystem-level verification strategy for the Layout subsystem.
+
+### Verification Approach
+
+The subsystem is verified by integration tests in `Layout/LayoutSubsystemTests.cs` that send documents, built directly
+from the document model, through `Paginator.Paginate` with the built-in theme and the bundled fonts, so that every unit
+of the subsystem (fonts, line breaking, block layout, pagination, and the layout types) works together the way the
+renderer consumes them. The tests assert on the boxes that come out: positions against the margins, text of lines,
+sizes, faces, structure elements, link rectangles, page counts, and diagnostics. Nothing is mocked; the subsystem has no
+dependencies beyond the document model, the theme, the bundled fonts, and PdfKit, all of which are used for real. The
+helpers in `Layout/LayoutTestSupport.cs` build documents and read layouts for the subsystem and the unit tests.
+
+### Test Environment
+
+No setup beyond the standard test runner. The tests need no files, network, or installed fonts: the fonts are embedded
+in the library assembly.
+
+### Acceptance Criteria
+
+All scenarios below pass on every target framework. Content outside the content area, a lost or reordered line, a
+heading at the end of a page, a paragraph split so that one line is left alone, a missing link rectangle, a missing
+structure element, a character that is not replaced and reported, or two different layouts for the same input is a
+failure.
+
+### Test Scenarios
+
+- `LayoutSubsystem_Paginate_MixedDocument_PlacesEveryBoxInsideContentArea`: a document with every kind of block spans
+  several pages and every content box lies inside the content area.
+- `LayoutSubsystem_Paginate_PageSizes_UseThemePageGeometry`: Letter and A4 give pages of the theme's size and lines that
+  fit the content width of each.
+- `LayoutSubsystem_Paginate_LongParagraph_WrapsInsideContentWidthKeepingAllWords`: a long paragraph with a hard break
+  wraps inside the margins and keeps all words in order.
+- `LayoutSubsystem_Paginate_Headings_SizedByLevelAndKeptWithText`: heading sizes fall with the level and no page of a
+  long document ends with a heading.
+- `LayoutSubsystem_Paginate_NumberedHeadings_PrefixSectionNumbers`: numbered headings read "1", "1.1", "1.2", "2".
+- `LayoutSubsystem_Paginate_InlineFormatting_UsesMatchingFacesAndKeepsText`: italic, bold, struck-through, and code runs
+  use the matching faces and decorations and the text is complete.
+- `LayoutSubsystem_Paginate_NestedLists_MarkersAndIndentation`: markers come in reading order with the items, nested
+  content is indented further, and every marker ends before its text.
+- `LayoutSubsystem_Paginate_BlockQuote_IndentedWithBar`: quoted text is indented by the quotation indent, has a bar, and
+  a quoted code block is included.
+- `LayoutSubsystem_Paginate_CodeBlock_VerbatimMonospaceOnPanel`: code lines keep indentation, blank lines are kept as
+  panel rows, text is in the fixed-pitch face on a panel of the theme color.
+- `LayoutSubsystem_Paginate_ThematicBreak_PlacesRuleBetweenParagraphs`: a rule rectangle lies between the paragraphs.
+- `LayoutSubsystem_Paginate_WrappedLink_ProducesRectanglePerLine`: a link over several lines has one rectangle per line,
+  all for one link element, and its runs are underlined in the link color.
+- `LayoutSubsystem_Paginate_JustifiedParagraph_FillsLineWidth`: the lines of a justified paragraph span the content
+  width except the last one.
+- `LayoutSubsystem_Paginate_LongWordAndLongCodeLine_StayInsideContentArea`: a very long word and code line stay inside
+  the margins and keep all characters.
+- `LayoutSubsystem_Paginate_LongDocument_BreaksPagesInOrderWithoutLoss`: pages are numbered and the paragraphs appear
+  once each in order.
+- `LayoutSubsystem_Paginate_PageEnd_KeepsHeadingWithNextAndAvoidsWidowsAndOrphans`: on a short page, no page ends with a
+  heading and no split paragraph leaves a single line on a page.
+- `LayoutSubsystem_Paginate_RunningText_ShowsTitleAndPageNumbersOnEveryPage`: every page has the title and "Page N of M"
+  inside the margins.
+- `LayoutSubsystem_Paginate_AllText_UsesBundledFaces`: every run, content and running text, uses a bundled face and has
+  a positive width.
+- `LayoutSubsystem_Paginate_UnshowableCharacters_ReplacedAndReportedOnce`: unshowable characters in text, code, and a
+  paragraph are replaced and reported once per distinct character.
+- `LayoutSubsystem_Paginate_Content_CarriesStructureNodes`: heading, paragraph, list marker, quotation, code, and link
+  boxes carry the right structure elements with the right nesting.
+- `LayoutSubsystem_Paginate_OversizedAndUnknownContent_StillLaysOutEverything`: a page shorter than a line and a block
+  of an unknown kind give a complete layout and a warning.
+- `LayoutSubsystem_Paginate_SameInputTwice_GivesSameLayout`: two layouts of one document describe the same boxes.

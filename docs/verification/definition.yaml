@@ -11,6 +11,12 @@ input-files:
   - docs/verification/print-mark-library/theming.md
   - docs/verification/print-mark-library/theming/theme.md
   - docs/verification/print-mark-library/theming/built-in-theme.md
+  - docs/verification/print-mark-library/layout.md
+  - docs/verification/print-mark-library/layout/font-library.md
+  - docs/verification/print-mark-library/layout/line-breaker.md
+  - docs/verification/print-mark-library/layout/block-layouter.md
+  - docs/verification/print-mark-library/layout/paginator.md
+  - docs/verification/print-mark-library/layout/page-layout.md
   - docs/verification/ots.md
   - docs/verification/ots/markdig.md
   - docs/verification/ots/liberation-fonts.md

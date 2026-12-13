@@ -1,0 +1,268 @@
+---
+# Subsystem Requirements for Layout
+#
+# These requirements describe what the Layout subsystem must do to turn a document and a theme into pages of
+# positioned content: measuring text with the bundled fonts, breaking it into lines, arranging blocks, and splitting the
+# result into pages. Each is a child of the system requirement it helps satisfy and links down to the unit requirements
+# of the FontLibrary, LineBreaker, BlockLayouter, Paginator, and PageLayout units.
+
+sections:
+  - title: PrintMarkLibrary Requirements
+    sections:
+      - title: Layout Requirements
+        requirements:
+          - id: PrintMark-Layout-Pages
+            title: >-
+              The Layout subsystem shall arrange a document on pages of the size and margins of the theme as boxes with
+              a position and a size and with the spacing of the theme between blocks, such that all content lies inside
+              the content area, which excludes the space that the running header and footer need.
+            justification: |
+              Rendering needs exact positions, and the output must respect the page and margins the theme describes
+              for the chosen paper size; content outside the margins would be cut off by printers or overlap the
+              header and footer. Consistent spacing is what makes the blocks read as one document.
+            tests:
+              - LayoutSubsystem_Paginate_MixedDocument_PlacesEveryBoxInsideContentArea
+              - LayoutSubsystem_Paginate_PageSizes_UseThemePageGeometry
+            children:
+              - PrintMark-Paginator-ContentArea
+              - PrintMark-PageLayout-Geometry
+              - PrintMark-BlockLayouter-Spacing
+
+          - id: PrintMark-Layout-TextFlow
+            title: >-
+              The Layout subsystem shall break running text into lines that fit between the margins, at spaces and
+              after hyphens, without losing or reordering any word, and shall start a new line where the author asked
+              for one.
+            justification: |
+              Text that runs past the margin cannot be read or printed; breaking only at word boundaries keeps the
+              text readable, and honoring explicit line breaks keeps the author's formatting.
+            tests:
+              - LayoutSubsystem_Paginate_LongParagraph_WrapsInsideContentWidthKeepingAllWords
+            children:
+              - PrintMark-LineBreaker-GreedyWrap
+              - PrintMark-LineBreaker-HyphenBreaks
+              - PrintMark-LineBreaker-LineBreaks
+              - PrintMark-BlockLayouter-Paragraphs
+
+          - id: PrintMark-Layout-Headings
+            title: >-
+              The Layout subsystem shall draw each heading in the size and weight of its level, in document order, and
+              shall keep every heading on the same page as the text that follows it.
+            justification: |
+              A visible hierarchy makes a document navigable, and a heading left alone at the bottom of a page is a
+              layout defect that readers notice at once.
+            tests:
+              - LayoutSubsystem_Paginate_Headings_SizedByLevelAndKeptWithText
+            children:
+              - PrintMark-BlockLayouter-Headings
+              - PrintMark-Paginator-KeepWithNext
+
+          - id: PrintMark-Layout-HeadingNumbers
+            title: >-
+              The Layout subsystem shall, when headings are numbered, prefix every heading with its section number
+              according to its place in the outline of the document.
+            justification: |
+              Section numbers let readers and cross-references point at a section, as technical and regulated
+              documents require; numbers must follow the outline so that they never skip or repeat.
+            tests:
+              - LayoutSubsystem_Paginate_NumberedHeadings_PrefixSectionNumbers
+            children:
+              - PrintMark-BlockLayouter-HeadingNumbers
+
+          - id: PrintMark-Layout-InlineFormatting
+            title: >-
+              The Layout subsystem shall draw emphasis in an italic face, strong emphasis in a bold face, struck-through
+              text with a line through it, and code spans in the fixed-pitch face, without changing the words.
+            justification: |
+              Inline formatting carries emphasis the author intended; drawing it with the matching faces, without
+              touching the words, keeps the meaning of the text.
+            tests:
+              - LayoutSubsystem_Paginate_InlineFormatting_UsesMatchingFacesAndKeepsText
+            children:
+              - PrintMark-BlockLayouter-InlineFormatting
+              - PrintMark-LineBreaker-InlineStyles
+
+          - id: PrintMark-Layout-Lists
+            title: >-
+              The Layout subsystem shall draw each item of a bulleted or numbered list with its marker beside the item
+              content, indenting the content of nested lists one level further.
+            justification: |
+              Markers and indentation are what make a list readable as a list, and nesting must be visible or the
+              structure of the list is lost.
+            tests:
+              - LayoutSubsystem_Paginate_NestedLists_MarkersAndIndentation
+            children:
+              - PrintMark-BlockLayouter-Lists
+
+          - id: PrintMark-Layout-BlockQuotes
+            title: >-
+              The Layout subsystem shall draw a block quotation indented and with a bar along its left side that stays
+              continuous over the blocks of the quotation and over page breaks.
+            justification: |
+              A quotation must be visibly set apart from the author's own text, over its whole length, also when it
+              runs across a page.
+            tests:
+              - LayoutSubsystem_Paginate_BlockQuote_IndentedWithBar
+            children:
+              - PrintMark-BlockLayouter-BlockQuotes
+              - PrintMark-Paginator-Decorations
+
+          - id: PrintMark-Layout-CodeBlocks
+            title: >-
+              The Layout subsystem shall draw a code block verbatim in the fixed-pitch face on a shaded panel that stays
+              continuous over its lines and over page breaks, keeping indentation and blank lines.
+            justification: |
+              Whitespace and line structure are part of code, and the panel marks where code starts and ends, also
+              when a long listing runs across pages.
+            tests:
+              - LayoutSubsystem_Paginate_CodeBlock_VerbatimMonospaceOnPanel
+            children:
+              - PrintMark-BlockLayouter-CodeBlocks
+              - PrintMark-LineBreaker-PreformattedWrap
+              - PrintMark-Paginator-Decorations
+
+          - id: PrintMark-Layout-ThematicBreaks
+            title: >-
+              The Layout subsystem shall draw a horizontal rule across the content width, with space around it.
+            justification: |
+              A rule is the author's explicit request for a visible separation between two parts of the text.
+            tests:
+              - LayoutSubsystem_Paginate_ThematicBreak_PlacesRuleBetweenParagraphs
+            children:
+              - PrintMark-BlockLayouter-ThematicBreaks
+              - PrintMark-Paginator-Placement
+
+          - id: PrintMark-Layout-Hyperlinks
+            title: >-
+              The Layout subsystem shall draw link text in the link style and give every line that a link occupies its
+              own clickable rectangle, all tied to the same link.
+            justification: |
+              A link that wraps over several lines must be clickable on every line, and must be recognizable as a link.
+            tests:
+              - LayoutSubsystem_Paginate_WrappedLink_ProducesRectanglePerLine
+            children:
+              - PrintMark-BlockLayouter-Links
+              - PrintMark-Paginator-Links
+
+          - id: PrintMark-Layout-Justification
+            title: >-
+              The Layout subsystem shall, when text is justified, widen the spaces of every line of a paragraph except
+              the last (and lines that end at an explicit break) so that the line fills the content width, and shall
+              record the widening so that it can be drawn.
+            justification: |
+              Justified text gives clean edges in print; leaving the last line and lines that end at an explicit break
+              alone avoids stretching sparse lines.
+            tests:
+              - LayoutSubsystem_Paginate_JustifiedParagraph_FillsLineWidth
+            children:
+              - PrintMark-LineBreaker-Justification
+              - PrintMark-BlockLayouter-Alignment
+              - PrintMark-Paginator-Placement
+              - PrintMark-PageLayout-TextContent
+
+          - id: PrintMark-Layout-LongContent
+            title: >-
+              The Layout subsystem shall wrap words and lines of code that are longer than a line, so that all text
+              stays inside the content area and no character is lost.
+            justification: |
+              Long web addresses, identifiers, and code lines are common in technical documents; they must be wrapped
+              rather than run off the page.
+            tests:
+              - LayoutSubsystem_Paginate_LongWordAndLongCodeLine_StayInsideContentArea
+            children:
+              - PrintMark-LineBreaker-LongWords
+              - PrintMark-LineBreaker-PreformattedWrap
+
+          - id: PrintMark-Layout-Pagination
+            title: >-
+              The Layout subsystem shall continue a document on as many pages as needed, in order and without losing
+              content, breaking a page only where it keeps a heading with its text and leaves at least two lines of a
+              paragraph on each side of the break.
+            justification: |
+              Documents are longer than a page; page breaks must not lose content and should not leave a lone heading
+              or a lone line of a paragraph (a widow or orphan) on a page.
+            tests:
+              - LayoutSubsystem_Paginate_LongDocument_BreaksPagesInOrderWithoutLoss
+              - LayoutSubsystem_Paginate_PageEnd_KeepsHeadingWithNextAndAvoidsWidowsAndOrphans
+            children:
+              - PrintMark-Paginator-PageBreaks
+              - PrintMark-Paginator-KeepWithNext
+              - PrintMark-Paginator-WidowOrphan
+
+          - id: PrintMark-Layout-HeaderFooter
+            title: >-
+              The Layout subsystem shall place the running header and footer of the theme on every page, inside the
+              margins, with the title, the page number, and the page count filled in.
+            justification: |
+              Page numbers and a title on every page keep loose pages identifiable and let readers refer to a page.
+            tests:
+              - LayoutSubsystem_Paginate_RunningText_ShowsTitleAndPageNumbersOnEveryPage
+            children:
+              - PrintMark-Paginator-RunningText
+
+          - id: PrintMark-Layout-Fonts
+            title: >-
+              The Layout subsystem shall measure and draw all text with the bundled font faces only, selecting the face
+              by family, weight, and slant.
+            justification: |
+              Measuring with the same faces that are drawn makes lines fit exactly, and using only the bundled faces
+              keeps the output independent of installed fonts.
+            tests:
+              - LayoutSubsystem_Paginate_AllText_UsesBundledFaces
+            children:
+              - PrintMark-FontLibrary-BundledFaces
+              - PrintMark-FontLibrary-Measurement
+              - PrintMark-FontLibrary-Coverage
+
+          - id: PrintMark-Layout-UnencodableCharacters
+            title: >-
+              The Layout subsystem shall replace each character that the bundled fonts cannot show by a question mark
+              before measuring and drawing it, and shall report each distinct such character once as a warning.
+            justification: |
+              A missing glyph is drawn as an empty box and makes the document inaccessible; replacing it and telling the
+              author lets the document be completed without hiding the loss.
+            tests:
+              - LayoutSubsystem_Paginate_UnshowableCharacters_ReplacedAndReportedOnce
+            children:
+              - PrintMark-FontLibrary-Substitution
+              - PrintMark-BlockLayouter-UnencodableCharacters
+              - PrintMark-Paginator-Diagnostics
+
+          - id: PrintMark-Layout-StructureInformation
+            title: >-
+              The Layout subsystem shall tell, for every piece of content it places, which element of the document
+              structure (heading with its level, paragraph, list with items, markers, and bodies, quotation, code block,
+              link) it belongs to, and shall distinguish page decoration from content.
+            justification: |
+              Rendering has to tag the content of the PDF file with its structure to make it accessible; only layout
+              knows what each placed box means.
+            tests:
+              - LayoutSubsystem_Paginate_Content_CarriesStructureNodes
+            children:
+              - PrintMark-BlockLayouter-Structure
+              - PrintMark-PageLayout-Structure
+
+          - id: PrintMark-Layout-NeverFails
+            title: >-
+              The Layout subsystem shall lay out every document without failing: it shall skip a block it does not
+              know with a warning and shall place every row even when a row is taller than a page.
+            justification: |
+              A compile must always produce a document; content that cannot be handled is reported rather than being
+              the reason for a failure or an endless loop.
+            tests:
+              - LayoutSubsystem_Paginate_OversizedAndUnknownContent_StillLaysOutEverything
+            children:
+              - PrintMark-BlockLayouter-UnknownBlocks
+              - PrintMark-Paginator-Overflow
+
+          - id: PrintMark-Layout-Determinism
+            title: >-
+              The Layout subsystem shall give the same pages, boxes, and text for the same document, theme, and title
+              every time.
+            justification: |
+              Reproducible output is a requirement of the library, and it begins with a layout that depends on nothing
+              but its inputs.
+            tests:
+              - LayoutSubsystem_Paginate_SameInputTwice_GivesSameLayout
+            children:
+              - PrintMark-Paginator-Deterministic

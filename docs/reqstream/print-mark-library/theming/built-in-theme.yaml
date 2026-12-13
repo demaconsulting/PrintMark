@@ -2,8 +2,8 @@
 # Software Unit Requirements for BuiltInTheme
 #
 # These requirements describe what the BuiltInTheme unit must provide: the default appearance for each supported page
-# size. Each is a child of the Theming subsystem requirement it helps satisfy; the bundled-font requirement links down
-# to the runtime OTS and Shared Package requirements that make the bundled fonts usable.
+# size. Each is a child of the Theming subsystem requirement it helps satisfy. The bundled fonts themselves (runtime
+# OTS) are used by the FontLibrary unit of the Layout subsystem, whose requirements link to the OTS requirements.
 
 sections:
   - title: PrintMarkLibrary Requirements
@@ -66,8 +66,3 @@ sections:
                   document, so that the output is the same everywhere.
                 tests:
                   - BuiltInTheme_Create_TextStyles_UseBundledFamilies
-                children:
-                  - PrintMark-OTS-LiberationFonts-Faces
-                  - PrintMark-OTS-LiberationFonts-Coverage
-                  - PrintMark-OTS-LiberationFonts-Metrics
-                  - PrintMark-OTS-LiberationFonts-Embedding

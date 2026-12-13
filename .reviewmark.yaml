@@ -178,6 +178,95 @@ reviews:
       - "src/DemaConsulting.PrintMark/Theming/BuiltInTheme.cs"              # unit source
       - "test/DemaConsulting.PrintMark.Tests/Theming/BuiltInThemeTests.cs"  # unit tests
 
+  # PrintMarkLibrary-Layout Review (one per subsystem)
+  - id: PrintMarkLibrary-Layout
+    title: Review that PrintMarkLibrary Layout Satisfies Subsystem Requirements
+    context:
+      - "docs/design/print-mark-library.md"
+      - "docs/reqstream/print-mark-library.yaml"
+    paths:
+      - "docs/reqstream/print-mark-library/layout.yaml"                     # subsystem requirements
+      - "docs/design/print-mark-library/layout.md"                          # subsystem design
+      - "docs/verification/print-mark-library/layout.md"                    # subsystem verification
+      - "test/DemaConsulting.PrintMark.Tests/Layout/LayoutSubsystemTests.cs"  # subsystem tests
+      - "test/DemaConsulting.PrintMark.Tests/Layout/LayoutTestSupport.cs"  # test helpers
+
+  # PrintMarkLibrary-Layout-FontLibrary Review (one per unit)
+  - id: PrintMarkLibrary-Layout-FontLibrary
+    title: Review that PrintMarkLibrary Layout FontLibrary Implementation is Correct
+    context:
+      - "docs/design/print-mark-library.md"
+      - "docs/reqstream/print-mark-library.yaml"
+      - "docs/design/print-mark-library/layout.md"
+      - "docs/reqstream/print-mark-library/layout.yaml"
+    paths:
+      - "docs/reqstream/print-mark-library/layout/font-library.yaml"        # unit requirements
+      - "docs/design/print-mark-library/layout/font-library.md"             # unit design
+      - "docs/verification/print-mark-library/layout/font-library.md"       # unit verification
+      - "src/DemaConsulting.PrintMark/Layout/FontLibrary.cs"                # unit source
+      - "test/DemaConsulting.PrintMark.Tests/Layout/FontLibraryTests.cs"    # unit tests
+
+  # PrintMarkLibrary-Layout-LineBreaker Review (one per unit)
+  - id: PrintMarkLibrary-Layout-LineBreaker
+    title: Review that PrintMarkLibrary Layout LineBreaker Implementation is Correct
+    context:
+      - "docs/design/print-mark-library.md"
+      - "docs/reqstream/print-mark-library.yaml"
+      - "docs/design/print-mark-library/layout.md"
+      - "docs/reqstream/print-mark-library/layout.yaml"
+    paths:
+      - "docs/reqstream/print-mark-library/layout/line-breaker.yaml"        # unit requirements
+      - "docs/design/print-mark-library/layout/line-breaker.md"             # unit design
+      - "docs/verification/print-mark-library/layout/line-breaker.md"       # unit verification
+      - "src/DemaConsulting.PrintMark/Layout/LineBreaker.cs"                # unit source
+      - "test/DemaConsulting.PrintMark.Tests/Layout/LineBreakerTests.cs"    # unit tests
+
+  # PrintMarkLibrary-Layout-BlockLayouter Review (one per unit)
+  - id: PrintMarkLibrary-Layout-BlockLayouter
+    title: Review that PrintMarkLibrary Layout BlockLayouter Implementation is Correct
+    context:
+      - "docs/design/print-mark-library.md"
+      - "docs/reqstream/print-mark-library.yaml"
+      - "docs/design/print-mark-library/layout.md"
+      - "docs/reqstream/print-mark-library/layout.yaml"
+    paths:
+      - "docs/reqstream/print-mark-library/layout/block-layouter.yaml"      # unit requirements
+      - "docs/design/print-mark-library/layout/block-layouter.md"           # unit design
+      - "docs/verification/print-mark-library/layout/block-layouter.md"     # unit verification
+      - "src/DemaConsulting.PrintMark/Layout/BlockLayouter.cs"              # unit source
+      - "src/DemaConsulting.PrintMark/Layout/FlowRow.cs"                    # unit source (row types)
+      - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterTests.cs"  # unit tests
+
+  # PrintMarkLibrary-Layout-Paginator Review (one per unit)
+  - id: PrintMarkLibrary-Layout-Paginator
+    title: Review that PrintMarkLibrary Layout Paginator Implementation is Correct
+    context:
+      - "docs/design/print-mark-library.md"
+      - "docs/reqstream/print-mark-library.yaml"
+      - "docs/design/print-mark-library/layout.md"
+      - "docs/reqstream/print-mark-library/layout.yaml"
+    paths:
+      - "docs/reqstream/print-mark-library/layout/paginator.yaml"           # unit requirements
+      - "docs/design/print-mark-library/layout/paginator.md"                # unit design
+      - "docs/verification/print-mark-library/layout/paginator.md"          # unit verification
+      - "src/DemaConsulting.PrintMark/Layout/Paginator.cs"                  # unit source
+      - "test/DemaConsulting.PrintMark.Tests/Layout/PaginatorTests.cs"      # unit tests
+
+  # PrintMarkLibrary-Layout-PageLayout Review (one per unit)
+  - id: PrintMarkLibrary-Layout-PageLayout
+    title: Review that PrintMarkLibrary Layout PageLayout Implementation is Correct
+    context:
+      - "docs/design/print-mark-library.md"
+      - "docs/reqstream/print-mark-library.yaml"
+      - "docs/design/print-mark-library/layout.md"
+      - "docs/reqstream/print-mark-library/layout.yaml"
+    paths:
+      - "docs/reqstream/print-mark-library/layout/page-layout.yaml"         # unit requirements
+      - "docs/design/print-mark-library/layout/page-layout.md"              # unit design
+      - "docs/verification/print-mark-library/layout/page-layout.md"        # unit verification
+      - "src/DemaConsulting.PrintMark/Layout/PageLayout.cs"                 # unit source
+      - "test/DemaConsulting.PrintMark.Tests/Layout/PageLayoutTests.cs"     # unit tests
+
   # OTS-Markdig Review (one per OTS item)
   - id: OTS-Markdig
     title: Review that Markdig Provides Required Functionality

@@ -16,6 +16,9 @@ that exist so far are:
   `Diagnostic` type that every stage uses to report problems.
 - **Theming (subsystem)**: the typed description of page geometry and appearance (`Theme`) and the default theme for
   each supported paper size (`BuiltInTheme`).
+- **Layout (subsystem)**: turns the document and a theme into pages of positioned content (`Paginator`), using the
+  bundled fonts (`FontLibrary`), line breaking (`LineBreaker`), and the arrangement of blocks (`BlockLayouter`); its
+  result, `PageLayout`, is the contract with the renderer.
 
 The public types of the system are `MarkdownSource` (a named Markdown text, the input of the pipeline), `Diagnostic`
 and `DiagnosticSeverity` (the report type), and `PageSize` (the supported paper sizes). Every other type is internal,
@@ -24,9 +27,9 @@ of the system is described by the design document of the unit that owns it; the 
 *DocumentModel Design* (`Diagnostic`, `DiagnosticSeverity`), *MarkdownParser Design* (`MarkdownSource`), and
 *Theming Design* (`PageSize`).
 
-The pipeline stages that turn the document model and a theme into pages and a tagged PDF file (layout, rendering, and
-the compiler that drives them) are added by later work and extend this design; they only read the document model and the
-theme, which is why both are plain immutable values.
+The pipeline stages that turn the pages into a tagged PDF file (rendering) and the compiler that drives all stages are
+added by later work and extend this design; layout only reads the document model and the theme, which is why both are
+plain immutable values, and rendering only reads the layout.
 
 ## External Interfaces
 
@@ -69,8 +72,12 @@ dropping unsupported content, and never emitting an active link to anything but 
    producing the blocks of all sources in order plus the diagnostics found.
 3. **Theme selection**: `BuiltInTheme` produces the `Theme` for the requested `PageSize`; options such as justification
    are applied by deriving a variant of the theme.
-4. **Output (so far)**: the `Document` and the list of `Diagnostic` values, which later stages consume to produce pages
-   and the PDF file.
+4. **Layout**: `Paginator` lays the document out with the theme and the document title: `BlockLayouter` turns the blocks
+   into rows of lines measured with the bundled fonts, and the rows are split over pages, positioned, and given the
+   running header and footer. The result is a `PageLayout` (pages of positioned boxes with their structure elements)
+   and the diagnostics of the layout, such as characters that the fonts cannot show.
+5. **Output (so far)**: the `PageLayout` and the list of `Diagnostic` values, which the rendering stage consumes to
+   produce the PDF file.
 
 ## Design Constraints
 

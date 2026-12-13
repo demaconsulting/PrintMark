@@ -37,9 +37,9 @@ Collections are read-only lists; a producer must not change a list after handing
 
 The report types are public: `Diagnostic` (`Severity`, `Code`, `Message`, `Source`, `Line`), `DiagnosticSeverity`
 (`Info`, `Warning`, `Error`, ordered by seriousness), and the internal `DiagnosticCodes` (the stable code constants,
-`PM0001` to `PM0007` for the parser). Invariants: a block's line is at least one; a heading's level is 1 to 6; a link's
-address is an absolute `http`, `https`, or `mailto` address in ASCII form; diagnostic codes have the shape `PM` followed
-by four digits and are never reused for another kind of problem.
+`PM0001` to `PM0007` for the parser and `PM0008` for layout). Invariants: a block's line is at least one; a heading's
+level is 1 to 6; a link's address is an absolute `http`, `https`, or `mailto` address in ASCII form; diagnostic codes
+have the shape `PM` followed by four digits and are never reused for another kind of problem.
 
 ### Key Methods
 

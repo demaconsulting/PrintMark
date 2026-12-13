@@ -15,6 +15,12 @@ includes:
   - docs/reqstream/print-mark-library/theming.yaml
   - docs/reqstream/print-mark-library/theming/theme.yaml
   - docs/reqstream/print-mark-library/theming/built-in-theme.yaml
+  - docs/reqstream/print-mark-library/layout.yaml
+  - docs/reqstream/print-mark-library/layout/font-library.yaml
+  - docs/reqstream/print-mark-library/layout/line-breaker.yaml
+  - docs/reqstream/print-mark-library/layout/block-layouter.yaml
+  - docs/reqstream/print-mark-library/layout/paginator.yaml
+  - docs/reqstream/print-mark-library/layout/page-layout.yaml
   - docs/reqstream/ots/markdig.yaml
   - docs/reqstream/ots/liberation-fonts.yaml
   - docs/reqstream/shared/pdf-kit.yaml

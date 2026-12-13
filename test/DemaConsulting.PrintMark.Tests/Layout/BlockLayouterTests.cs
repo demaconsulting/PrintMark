@@ -1,0 +1,661 @@
+using DemaConsulting.PrintMark.Layout;
+using DemaConsulting.PrintMark.Theming;
+using static DemaConsulting.PrintMark.Tests.Layout.LayoutTestSupport;
+
+namespace DemaConsulting.PrintMark.Tests.Layout;
+
+/// <summary>
+///     Unit tests for <see cref="BlockLayouter"/>: how each kind of block becomes rows (positions inside the content
+///     area, styles, spacing, structure elements, and the rules for page breaks). The line breaker, theme, and fonts
+///     are documented dependencies and are used for real.
+/// </summary>
+public class BlockLayouterTests
+{
+    /// <summary>
+    ///     A block kind that layout does not know, to prove that it is skipped and reported.
+    /// </summary>
+    /// <param name="SourceName">Name of the source.</param>
+    /// <param name="Line">Line of the block.</param>
+    private sealed record UnknownBlock(string SourceName, int Line) : Block(SourceName, Line);
+
+    /// <summary>
+    ///     Lays a document out with the default theme and returns the rows.
+    /// </summary>
+    /// <param name="document">The document.</param>
+    /// <param name="theme">The theme; the default theme when omitted.</param>
+    /// <returns>The rows.</returns>
+    private static IReadOnlyList<FlowRow> Rows(Document document, Theme? theme = null) =>
+        new BlockLayouter(theme ?? DefaultTheme(), FontLibrary.Default).Layout(document);
+
+    /// <summary>
+    ///     Lists all text lines of rows in order.
+    /// </summary>
+    /// <param name="rows">The rows.</param>
+    /// <returns>The text items.</returns>
+    private static List<RowText> TextsOf(IEnumerable<FlowRow> rows) => rows.SelectMany(row => row.Items).OfType<RowText>().ToList();
+
+    /// <summary>
+    ///     Proves that a paragraph becomes one row per line, each as wide as the line, in the body style, in the content
+    ///     area, with the line count recorded for widow and orphan control.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_Paragraph_BecomesRowsOfBodyLinesInsideContentWidth()
+    {
+        // Arrange
+        var theme = DefaultTheme();
+
+        // Act
+        var rows = Rows(Doc(Para(Words(80))), theme);
+
+        // Assert
+        var texts = TextsOf(rows);
+        Assert.True(rows.Count > 3);
+        Assert.Equal(rows.Count, texts.Count);
+        Assert.All(rows, row => Assert.Equal(theme.Body.Text.Size * theme.Body.Text.LineHeight, row.Height, 6));
+        Assert.All(texts, text => Assert.True(text.Line.Width <= theme.Page.ContentWidth + 0.001));
+        Assert.All(texts, text => Assert.Equal(0, text.X));
+        Assert.All(texts, text => Assert.Equal(StructureKind.Paragraph, text.Node.Kind));
+        Assert.All(texts, text => Assert.Equal("Liberation Sans", text.Line.Segments[0].Style.Face.Family));
+        Assert.All(rows, row => Assert.False(row.KeepWithNext));
+        Assert.Equal(Enumerable.Range(0, rows.Count), rows.Select(row => row.GroupLine));
+        Assert.All(rows, row => Assert.Equal(rows.Count, row.GroupLineCount));
+        Assert.Single(texts.Select(text => text.Node).Distinct());
+    }
+
+    /// <summary>
+    ///     Proves that the baseline of a line is inside its line box, below the middle (glyphs sit on the baseline).
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_Paragraph_BaselineLiesInsideLineBox()
+    {
+        // Act
+        var text = TextsOf(Rows(Doc(Para("Hello")))).Single();
+
+        // Assert
+        Assert.InRange(text.Baseline, text.Height / 2, text.Height);
+    }
+
+    /// <summary>
+    ///     Proves that centered, right-aligned, and justified body text is placed as the alignment says.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_Alignment_CenterRightAndJustifyPlaceLines()
+    {
+        // Arrange
+        var theme = DefaultTheme();
+        var width = theme.Page.ContentWidth;
+        var document = Doc(Para(Words(40)));
+
+        // Act
+        var centered = TextsOf(Rows(document, theme with { Body = theme.Body with { Alignment = TextAlignment.Center } }));
+        var right = TextsOf(Rows(document, theme with { Body = theme.Body with { Alignment = TextAlignment.Right } }));
+        var justified = TextsOf(Rows(document, theme with { Body = theme.Body with { Alignment = TextAlignment.Justify } }));
+
+        // Assert: the offsets follow the line widths; justified lines fill the width except the last
+        Assert.All(centered, text => Assert.Equal((width - text.Line.Width) / 2, text.X, 6));
+        Assert.All(right, text => Assert.Equal(width - text.Line.Width, text.X, 6));
+        Assert.All(justified.SkipLast(1), text => Assert.Equal(width, text.Line.JustifiedWidth, 3));
+        Assert.Equal(0, justified[^1].Line.ExtraSpace);
+    }
+
+    /// <summary>
+    ///     Proves that headings use the style of their level (size and bold face), are tagged with the written level,
+    ///     and keep with the next block.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_Headings_UseLevelStyleAndKeepWithNext()
+    {
+        // Arrange
+        var theme = DefaultTheme();
+
+        // Act
+        var rows = Rows(Doc(Head(1, "One"), Head(3, "Three"), Head(6, "Six")), theme);
+
+        // Assert
+        var texts = TextsOf(rows);
+        Assert.Equal([1, 3, 6], texts.Select(text => text.Node.HeadingLevel).ToArray());
+        Assert.Equal([1, 2, 3], texts.Select(text => text.Node.OutlineLevel).ToArray());
+        Assert.All(texts, text => Assert.Equal(StructureKind.Heading, text.Node.Kind));
+        Assert.Equal(
+            [theme.GetHeading(1).Text.Size, theme.GetHeading(3).Text.Size, theme.GetHeading(6).Text.Size],
+            texts.Select(text => text.Line.Segments[0].Style.Size).ToArray());
+        Assert.All(texts, text => Assert.True(text.Line.Segments[0].Style.Face.Bold));
+        Assert.All(rows, row => Assert.True(row.KeepWithNext));
+    }
+
+    /// <summary>
+    ///     Proves that a heading with several lines keeps all its lines together and with the next block.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_LongHeading_AllLinesKeepWithNext()
+    {
+        // Act
+        var rows = Rows(Doc(Head(1, Words(30)), Para("Text")));
+
+        // Assert: every heading row (all rows but the paragraph) asks to stay with the next one
+        Assert.True(rows.Count > 2);
+        Assert.All(rows.Take(rows.Count - 1), row => Assert.True(row.KeepWithNext));
+        Assert.False(rows[^1].KeepWithNext);
+    }
+
+    /// <summary>
+    ///     Proves that headings are numbered by the outline: levels count up, restart below a higher level, and a
+    ///     skipped level counts as the next level down.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_NumberedHeadings_PrefixSectionNumbers()
+    {
+        // Arrange: the second heading skips from level 1 to level 3; the first heading of the document is level 2
+        var theme = DefaultTheme() with { NumberHeadings = true };
+        var document = Doc(Head(2, "A"), Head(2, "B"), Head(4, "C"), Head(1, "D"), Head(2, "E"), Head(2, "F"), Head(3, "G"));
+
+        // Act
+        var lines = TextsOf(Rows(document, theme)).Select(text => text.Line.Text).ToArray();
+
+        // Assert: the first heading is depth 1 whatever its level; a skipped level is the next depth
+        Assert.Equal(["1 A", "2 B", "2.1 C", "3 D", "3.1 E", "3.2 F", "3.2.1 G"], lines);
+    }
+
+    /// <summary>
+    ///     Proves that the outline level of a heading never skips a level: the first heading is at the top whatever its
+    ///     written level, equal levels are siblings, and a deeper level is one level below.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_Headings_OutlineLevelsNeverSkipALevel()
+    {
+        // Arrange: the document starts at level 2 and later jumps from level 2 to level 5
+        var document = Doc(Head(2, "A"), Head(2, "B"), Head(5, "C"), Head(1, "D"), Head(6, "E"));
+
+        // Act
+        var levels = TextsOf(Rows(document)).Select(text => text.Node.OutlineLevel).ToArray();
+
+        // Assert
+        Assert.Equal([1, 1, 2, 1, 2], levels);
+    }
+
+    /// <summary>
+    ///     Proves that without the numbering option headings carry no number.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_HeadingsWithoutNumbering_HaveNoNumber()
+    {
+        // Act
+        var lines = TextsOf(Rows(Doc(Head(1, "Alpha"), Head(2, "Beta")))).Select(text => text.Line.Text).ToArray();
+
+        // Assert
+        Assert.Equal(["Alpha", "Beta"], lines);
+    }
+
+    /// <summary>
+    ///     Proves that inline formatting selects the matching faces, size, decorations, colors, and link element, and
+    ///     that the text of the paragraph is kept.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_InlineFormatting_SelectsMatchingStyles()
+    {
+        // Arrange
+        var theme = DefaultTheme();
+        var paragraph = ParaOf(
+            new TextRun("plain "),
+            new Emphasis([new TextRun("italic")]),
+            new TextRun(" "),
+            new Strong([new TextRun("bold")]),
+            new TextRun(" "),
+            new Strikethrough([new TextRun("struck")]),
+            new TextRun(" "),
+            new CodeSpan("code"),
+            new TextRun(" "),
+            new Link("https://example.com/", [new TextRun("link")]));
+
+        // Act
+        var text = TextsOf(Rows(Doc(paragraph), theme)).Single();
+
+        // Assert
+        RunStyle StyleOf(string word) => text.Line.Segments.Single(segment => segment.Text.Contains(word, StringComparison.Ordinal)).Style;
+        Assert.Equal("plain italic bold struck code link", text.Line.Text);
+        Assert.True(StyleOf("italic").Face.Italic);
+        Assert.False(StyleOf("italic").Face.Bold);
+        Assert.True(StyleOf("bold").Face.Bold);
+        Assert.True(StyleOf("struck").Strikethrough);
+        Assert.Equal("Liberation Mono", StyleOf("code").Face.Family);
+        Assert.Equal(theme.Body.Text.Size * theme.InlineCode.SizeScale, StyleOf("code").Size, 6);
+        Assert.Equal(theme.Link.Color, StyleOf("link").Color);
+        Assert.True(StyleOf("link").Underline);
+        Assert.Equal("https://example.com/", StyleOf("link").Link?.Uri);
+        Assert.Equal(StructureKind.Link, StyleOf("link").Link?.Kind);
+        Assert.Same(text.Node, StyleOf("link").Link?.Parent);
+        Assert.Null(StyleOf("plain").Link);
+    }
+
+    /// <summary>
+    ///     Proves that emphasis inside bold text gives the bold italic face, and emphasis inside emphasis turns back to
+    ///     upright.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_NestedEmphasis_CombinesAndTogglesSlant()
+    {
+        // Arrange
+        var paragraph = ParaOf(
+            new Strong([new Emphasis([new TextRun("both")])]),
+            new TextRun(" "),
+            new Emphasis([new TextRun("a"), new Emphasis([new TextRun("b")])]));
+
+        // Act
+        var segments = TextsOf(Rows(Doc(paragraph))).Single().Line.Segments;
+
+        // Assert
+        var both = segments.Single(segment => segment.Text == "both").Style.Face;
+        Assert.True(both.Bold && both.Italic);
+        Assert.True(segments.First(segment => segment.Text == "a").Style.Face.Italic);
+        Assert.False(segments.First(segment => segment.Text == "b").Style.Face.Italic);
+    }
+
+    /// <summary>
+    ///     Proves that a soft break is a space and a hard break ends the line.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_SoftAndHardBreaks_JoinOrSplitLines()
+    {
+        // Arrange
+        var paragraph = ParaOf(new TextRun("one"), new SoftBreak(), new TextRun("two"), new HardBreak(), new TextRun("three"));
+
+        // Act
+        var lines = TextsOf(Rows(Doc(paragraph))).Select(text => text.Line.Text).ToArray();
+
+        // Assert
+        Assert.Equal(["one two", "three"], lines);
+    }
+
+    /// <summary>
+    ///     Proves that a bulleted list has a bullet marker for each item, right-aligned next to the content, with the
+    ///     content indented by the list indent, and a structure of list, item, label, and body.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_BulletList_MarkersBesideIndentedContent()
+    {
+        // Arrange
+        var theme = DefaultTheme();
+
+        // Act
+        var rows = Rows(Doc(ListOf(false, true, "first", "second")), theme);
+
+        // Assert
+        var texts = TextsOf(rows);
+        var markers = texts.Where(text => text.Node.Kind == StructureKind.Label).ToList();
+        var contents = texts.Where(text => text.Node.Kind == StructureKind.Paragraph).ToList();
+        Assert.Equal(["\u2022", "\u2022"], markers.Select(marker => marker.Line.Text).ToArray());
+        Assert.Equal(["first", "second"], contents.Select(content => content.Line.Text).ToArray());
+        Assert.All(contents, content => Assert.Equal(theme.List.Indent, content.X, 6));
+        Assert.All(markers, marker => Assert.Equal(theme.List.Indent - 4, marker.X + marker.Line.Width, 6));
+        for (var i = 0; i < 2; i++)
+        {
+            // The marker shares the baseline of the first line of its item and is read before it
+            Assert.Equal(contents[i].Top + contents[i].Baseline, markers[i].Top + markers[i].Baseline, 6);
+            Assert.Same(markers[i].Node.Parent, contents[i].Node.Parent!.Parent);
+            Assert.Equal(StructureKind.ListItem, markers[i].Node.Parent!.Kind);
+            Assert.Equal(StructureKind.ListBody, contents[i].Node.Parent!.Kind);
+            Assert.Equal(StructureKind.List, markers[i].Node.Parent!.Parent!.Kind);
+        }
+
+        Assert.Same(markers[0].Node.Parent!.Parent, markers[1].Node.Parent!.Parent);
+        Assert.Equal(2, rows.Count);
+        Assert.Equal(markers[0], rows[0].Items[0]);
+    }
+
+    /// <summary>
+    ///     Proves that a numbered list counts from its start number and that a wide marker widens the indent so that
+    ///     the marker never touches the text.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_NumberedList_CountsFromStartAndWidensIndentForWideMarkers()
+    {
+        // Arrange: numbers 98 to 100 need wider markers than the default indent allows
+        var theme = DefaultTheme();
+        var list = new ListBlock(true, 98, true, [Item(Para("a")), Item(Para("b")), Item(Para("c"))], Source, 1);
+
+        // Act
+        var texts = TextsOf(Rows(Doc(list), theme));
+
+        // Assert
+        var markers = texts.Where(text => text.Node.Kind == StructureKind.Label).ToList();
+        var contents = texts.Where(text => text.Node.Kind == StructureKind.Paragraph).ToList();
+        Assert.Equal(["98.", "99.", "100."], markers.Select(marker => marker.Line.Text).ToArray());
+        Assert.All(contents, content => Assert.True(content.X > theme.List.Indent));
+        Assert.All(markers, marker => Assert.True(marker.X + marker.Line.Width < contents[0].X));
+        Assert.All(markers, marker => Assert.Equal(contents[0].X - 4, marker.X + marker.Line.Width, 6));
+        Assert.All(markers, marker => Assert.True(marker.X >= 0));
+    }
+
+    /// <summary>
+    ///     Proves that nested lists are indented one more level, use the next bullet, and that the nested items belong
+    ///     to the structure of the item that holds them.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_NestedList_IndentsAndUsesNextBullet()
+    {
+        // Arrange
+        var theme = DefaultTheme();
+        var nested = ListOf(false, true, "inner");
+        var outer = new ListBlock(false, 1, true, [Item(Para("outer"), nested)], Source, 1);
+
+        // Act
+        var texts = TextsOf(Rows(Doc(outer), theme));
+
+        // Assert
+        var inner = texts.Single(text => text.Line.Text == "inner");
+        var outerText = texts.Single(text => text.Line.Text == "outer");
+        var markers = texts.Where(text => text.Node.Kind == StructureKind.Label).Select(text => text.Line.Text).ToArray();
+        Assert.Equal(["\u2022", "\u25E6"], markers);
+        Assert.Equal(theme.List.Indent * 2, inner.X, 6);
+        Assert.Equal(theme.List.Indent, outerText.X, 6);
+        Assert.Equal(StructureKind.ListBody, inner.Node.Parent!.Parent!.Parent!.Parent!.Kind);
+    }
+
+    /// <summary>
+    ///     Proves that tight lists use the compact spacing between items and loose lists use the loose spacing.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_TightAndLooseLists_SpaceItemsDifferently()
+    {
+        // Arrange
+        var theme = DefaultTheme();
+
+        // Act
+        var tight = Rows(Doc(ListOf(false, true, "a", "b")), theme);
+        var loose = Rows(Doc(ListOf(false, false, "a", "b")), theme);
+
+        // Assert: the gap before the second item is the list's item spacing
+        Assert.Equal(theme.List.TightItemSpacing, tight[1].GapBefore, 6);
+        Assert.Equal(theme.List.LooseItemSpacing, loose[1].GapBefore, 6);
+    }
+
+    /// <summary>
+    ///     Proves that an item without content still shows its marker, on a row of its own.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_EmptyListItem_StillShowsMarker()
+    {
+        // Arrange
+        var list = new ListBlock(false, 1, true, [Item()], Source, 1);
+
+        // Act
+        var rows = Rows(Doc(list));
+
+        // Assert
+        var marker = Assert.Single(TextsOf(rows));
+        Assert.Equal("\u2022", marker.Line.Text);
+        Assert.Equal(StructureKind.Label, marker.Node.Kind);
+    }
+
+    /// <summary>
+    ///     Proves that a quotation is indented, has a bar on every row that joins the rows, and uses the quotation text
+    ///     color; and that nested quotations indent further with their own bars.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_BlockQuote_IndentsWithJoinedBarAndColor()
+    {
+        // Arrange
+        var theme = DefaultTheme();
+        var quote = Quote(Para(Words(60)), Para("second"), Quote(Para("nested")));
+
+        // Act
+        var rows = Rows(Doc(quote), theme);
+
+        // Assert: text is indented and colored
+        var texts = TextsOf(rows);
+        var first = texts.First(text => text.Line.Text != "nested" && text.Line.Text != "second");
+        Assert.Equal(theme.Quote.Indent, first.X, 6);
+        Assert.Equal(theme.Quote.TextColor, first.Line.Segments[0].Style.Color);
+        Assert.Equal(theme.Quote.Indent * 2, texts.Single(text => text.Line.Text == "nested").X, 6);
+
+        // Assert: every row has the outer bar; only the first row does not join the row above
+        var bars = rows.Select(row => row.Items.OfType<RowFill>().First()).ToList();
+        Assert.All(bars, bar => Assert.Equal(0, bar.X));
+        Assert.All(bars, bar => Assert.Equal(theme.Quote.BarWidth, bar.Width));
+        Assert.All(bars, bar => Assert.Equal(theme.Quote.BarColor, bar.Color));
+        Assert.False(bars[0].JoinsPrevious);
+        Assert.All(bars.Skip(1), bar => Assert.True(bar.JoinsPrevious));
+
+        // Assert: the nested quotation has a second bar, indented by one level
+        var nestedRow = rows.Single(row => row.Items.OfType<RowText>().Any(text => text.Line.Text == "nested"));
+        Assert.Equal([0, theme.Quote.Indent], nestedRow.Items.OfType<RowFill>().Select(bar => bar.X).ToArray());
+        Assert.Equal(StructureKind.BlockQuote, texts[0].Node.Parent!.Kind);
+    }
+
+    /// <summary>
+    ///     Proves that a code block keeps its lines verbatim (leading spaces, blank lines), in the code face, on a panel
+    ///     with padding, as one structure element.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_CodeBlock_KeepsLinesVerbatimOnPaddedPanel()
+    {
+        // Arrange
+        var theme = DefaultTheme();
+        var style = theme.Code;
+
+        // Act
+        var rows = Rows(Doc(Code("first\n    indented\n\nlast")), theme);
+
+        // Assert: four rows; the blank line is a row without text
+        Assert.Equal(4, rows.Count);
+        var lineHeight = style.Text.Size * style.Text.LineHeight;
+        Assert.Equal(["first", "    indented", string.Empty, "last"], TextsOf(rows).Select(text => text.Line.Text).ToArray());
+        Assert.Empty(rows[2].Items.OfType<RowText>().Single().Line.Segments);
+        Assert.All(TextsOf(rows).Where(text => text.Line.Segments.Count > 0), text => Assert.Equal("Liberation Mono", text.Line.Segments[0].Style.Face.Family));
+        Assert.All(TextsOf(rows), text => Assert.Equal(StructureKind.CodeBlock, text.Node.Kind));
+        Assert.Single(TextsOf(rows).Select(text => text.Node).Distinct());
+        Assert.All(TextsOf(rows), text => Assert.Equal(style.Padding, text.X, 6));
+
+        // Assert: the panel covers the full width on every row, joined below the first; padding is in the end rows
+        var fills = rows.Select(row => row.Items.OfType<RowFill>().Single()).ToList();
+        Assert.All(fills, fill => Assert.Equal(theme.Page.ContentWidth, fill.Width, 6));
+        Assert.All(fills, fill => Assert.Equal(style.Background, fill.Color));
+        Assert.False(fills[0].JoinsPrevious);
+        Assert.All(fills.Skip(1), fill => Assert.True(fill.JoinsPrevious));
+        Assert.Equal(lineHeight + style.Padding, rows[0].Height, 6);
+        Assert.Equal(lineHeight, rows[1].Height, 6);
+        Assert.Equal(lineHeight + style.Padding, rows[3].Height, 6);
+        Assert.Equal(style.Padding, rows[0].Items.OfType<RowText>().Single().Top, 6);
+    }
+
+    /// <summary>
+    ///     Proves that tabs in code expand to tab stops of four columns.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_CodeWithTabs_ExpandsToTabStops()
+    {
+        // Act
+        var lines = TextsOf(Rows(Doc(Code("\tx\nab\tc\nabcd\te")))).Select(text => text.Line.Text).ToArray();
+
+        // Assert
+        Assert.Equal(["    x", "ab  c", "abcd    e"], lines);
+    }
+
+    /// <summary>
+    ///     Proves that a code line that is too long wraps inside the panel, each wrapped line is a row of the same
+    ///     block, and the padding keeps the text inside the panel.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_LongCodeLine_WrapsInsidePanel()
+    {
+        // Arrange
+        var theme = DefaultTheme();
+        var longLine = new string('x', 300);
+
+        // Act
+        var rows = Rows(Doc(Code(longLine)), theme);
+
+        // Assert
+        var texts = TextsOf(rows);
+        Assert.True(rows.Count > 2);
+        Assert.Equal(longLine, string.Concat(texts.Select(text => text.Line.Text)));
+        Assert.All(texts, text => Assert.True(text.Line.Width <= theme.Page.ContentWidth - (2 * theme.Code.Padding) + 0.001));
+        Assert.All(rows, row => Assert.Equal(rows.Count, row.GroupLineCount));
+    }
+
+    /// <summary>
+    ///     Proves that a horizontal rule is one row as wide as the content with the theme thickness and color, spaced
+    ///     by the larger of the neighboring spaces.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_ThematicBreak_IsRuleRowWithThemeStyleAndSpacing()
+    {
+        // Arrange
+        var theme = DefaultTheme();
+
+        // Act
+        var rows = Rows(Doc(Para("above"), Rule(), Para("below")), theme);
+
+        // Assert
+        var rule = rows[1].Items.OfType<RowRule>().Single();
+        Assert.Equal(0, rule.X);
+        Assert.Equal(theme.Page.ContentWidth, rule.Width, 6);
+        Assert.Equal(theme.Rule.Color, rule.Color);
+        Assert.Equal(theme.Rule.Thickness, rows[1].Height, 6);
+        Assert.Equal(Math.Max(theme.Body.SpaceAfter, theme.Rule.SpaceBefore), rows[1].GapBefore, 6);
+        Assert.Equal(Math.Max(theme.Rule.SpaceAfter, theme.Body.SpaceBefore), rows[2].GapBefore, 6);
+    }
+
+    /// <summary>
+    ///     Proves that the space between blocks is the larger of the space below the first and above the second, not
+    ///     their sum, and that lines within a block have no space between them.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_BlockSpacing_UsesLargerOfAdjacentSpaces()
+    {
+        // Arrange
+        var theme = DefaultTheme();
+        var h1 = theme.GetHeading(1);
+
+        // Act
+        var rows = Rows(Doc(Para(Words(60)), Head(1, "Title"), Para("after")), theme);
+
+        // Assert
+        var headingIndex = rows.ToList().FindIndex(row => row.KeepWithNext);
+        Assert.Equal(Math.Max(theme.Body.SpaceAfter, h1.SpaceBefore), rows[headingIndex].GapBefore, 6);
+        Assert.Equal(Math.Max(h1.SpaceAfter, theme.Body.SpaceBefore), rows[headingIndex + 1].GapBefore, 6);
+        Assert.All(rows.Take(headingIndex).Skip(1), row => Assert.Equal(0, row.GapBefore));
+    }
+
+    /// <summary>
+    ///     Proves that characters the fonts cannot show are replaced by a question mark and reported as a warning once
+    ///     per distinct character, with the source and line of the first place they appear.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_UnshowableCharacters_AreReplacedAndReportedOncePerCharacter()
+    {
+        // Arrange
+        var layouter = new BlockLayouter(DefaultTheme(), FontLibrary.Default);
+        var document = Doc(Para("ok \u2713 and \u2713 and \U0001F600", 4), Para("again \u2713 and \U0001F600", 9));
+
+        // Act
+        var texts = TextsOf(layouter.Layout(document));
+
+        // Assert: the text is made showable, and each distinct character is reported once at its first place
+        Assert.Equal(["ok ? and ? and ?", "again ? and ?"], texts.Select(text => text.Line.Text).ToArray());
+        Assert.Equal(2, layouter.Diagnostics.Count);
+        Assert.All(layouter.Diagnostics, d => Assert.Equal(DiagnosticSeverity.Warning, d.Severity));
+        Assert.All(layouter.Diagnostics, d => Assert.Equal(DiagnosticCodes.UnencodableCharacter, d.Code));
+        Assert.All(layouter.Diagnostics, d => Assert.Equal(Source, d.Source));
+        Assert.All(layouter.Diagnostics, d => Assert.Equal(4, d.Line));
+        Assert.Contains("U+2713", layouter.Diagnostics[0].Message, StringComparison.Ordinal);
+        Assert.Contains("U+1F600", layouter.Diagnostics[1].Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that characters that cannot be shown in code and in list markers are handled too.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_UnshowableCharactersInCodeAndBullets_AreReplaced()
+    {
+        // Arrange: a theme whose bullet cannot be shown
+        var theme = DefaultTheme();
+        theme = theme with { List = theme.List with { Bullets = ["\u2713"] } };
+
+        // Act
+        var layouter = new BlockLayouter(theme, FontLibrary.Default);
+        var texts = TextsOf(layouter.Layout(Doc(Code("ok \u2713"), ListOf(false, true, "item"))));
+
+        // Assert
+        Assert.Equal("ok ?", texts[0].Line.Text);
+        Assert.Equal("?", texts.Single(text => text.Node.Kind == StructureKind.Label).Line.Text);
+        Assert.Single(layouter.Diagnostics);
+    }
+
+    /// <summary>
+    ///     Proves that a block of a kind that layout does not know is skipped with a warning and that the blocks around
+    ///     it are still laid out.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_UnknownBlock_IsSkippedWithWarning()
+    {
+        // Arrange
+        var layouter = new BlockLayouter(DefaultTheme(), FontLibrary.Default);
+
+        // Act
+        var rows = layouter.Layout(Doc(Para("before"), new UnknownBlock("other.md", 7), Para("after")));
+
+        // Assert
+        Assert.Equal(["before", "after"], TextsOf(rows).Select(text => text.Line.Text).ToArray());
+        var diagnostic = Assert.Single(layouter.Diagnostics);
+        Assert.Equal(DiagnosticCodes.UnsupportedConstruct, diagnostic.Code);
+        Assert.Equal("other.md", diagnostic.Source);
+        Assert.Equal(7, diagnostic.Line);
+    }
+
+    /// <summary>
+    ///     Proves that an empty document has no rows and that laying out twice with one instance gives the same rows
+    ///     and does not add up the diagnostics.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_EmptyDocumentAndRepeatedRuns_StartFromCleanState()
+    {
+        // Arrange
+        var layouter = new BlockLayouter(DefaultTheme(), FontLibrary.Default);
+        var document = Doc(Head(1, "Title"), Para("text \u2713"));
+
+        // Act
+        var empty = layouter.Layout(Doc());
+        var first = layouter.Layout(document);
+        var second = layouter.Layout(document);
+
+        // Assert
+        Assert.Empty(empty);
+        Assert.Equal(first.Count, second.Count);
+        Assert.Equal(TextsOf(first).Select(text => text.Line.Text), TextsOf(second).Select(text => text.Line.Text));
+        Assert.Single(layouter.Diagnostics);
+    }
+
+    /// <summary>
+    ///     Proves that deeply nested quotations never leave less than the minimum width, so layout always progresses.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_VeryDeepNesting_KeepsMinimumWidth()
+    {
+        // Arrange: far more nesting than the page is wide
+        Block block = Para("deep text that must still be broken into lines");
+        for (var i = 0; i < 40; i++)
+        {
+            block = Quote(block);
+        }
+
+        // Act
+        var texts = TextsOf(Rows(Doc(block)));
+
+        // Assert: text exists and is laid out in a column of at least the minimum width
+        Assert.NotEmpty(texts);
+        Assert.Equal("deep text that must still be broken into lines", string.Join(' ', texts.Select(text => text.Line.Text)));
+    }
+
+    /// <summary>
+    ///     Proves that null arguments are rejected.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Constructor_NullArguments_ThrowArgumentNullException()
+    {
+        // Act / Assert
+        Assert.Throws<ArgumentNullException>(() => new BlockLayouter(null!, FontLibrary.Default));
+        Assert.Throws<ArgumentNullException>(() => new BlockLayouter(DefaultTheme(), null!));
+        Assert.Throws<ArgumentNullException>(() => new BlockLayouter(DefaultTheme(), FontLibrary.Default).Layout(null!));
+    }
+}

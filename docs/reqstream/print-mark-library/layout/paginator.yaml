@@ -1,0 +1,138 @@
+---
+# Software Unit Requirements for Paginator
+#
+# These requirements describe what the Paginator unit must do: split the rows of a document over pages, keep headings
+# with their text and avoid widows and orphans, place everything at exact positions, add the running header and footer,
+# and never fail or loop. Each is a child of the Layout subsystem requirement it helps satisfy.
+
+sections:
+  - title: PrintMarkLibrary Requirements
+    sections:
+      - title: Layout Requirements
+        sections:
+          - title: Paginator Requirements
+            requirements:
+              - id: PrintMark-Paginator-ContentArea
+                title: >-
+                  The Paginator shall place content only inside the content area of the page (between the margins), and
+                  shall reduce the content area where the running header or footer would otherwise reach into it.
+                justification: |
+                  Content outside the margins is cut off by printers, and content that overlaps the header or footer is
+                  unreadable.
+                tests:
+                  - Paginator_Paginate_PageSizes_UseThemeGeometryAndKeepContentInsideMargins
+                  - Paginator_Paginate_FurnitureReachingIntoMargin_ReservesItsSpace
+
+              - id: PrintMark-Paginator-PageBreaks
+                title: >-
+                  The Paginator shall start a new page when the next row does not fit, keeping all rows in order and
+                  numbering the pages from 1, shall fill a page until the next row would not fit, shall drop the space
+                  above the first row of a page, and shall give a document without content one page.
+                justification: |
+                  Documents are longer than a page; breaking late avoids wasted space, and an empty document still
+                  needs a page to be a valid document.
+                tests:
+                  - Paginator_Paginate_EmptyDocument_HasOnePageWithOnlyHeaderAndFooter
+                  - Paginator_Paginate_LongText_ContinuesOnNumberedPagesWithoutLosingLines
+                  - Paginator_Paginate_Rows_FillPageBeforeBreaking
+
+              - id: PrintMark-Paginator-KeepWithNext
+                title: >-
+                  The Paginator shall not break a page between a row that asks to stay with the next one (a heading) and
+                  that next row, moving the heading to the next page instead.
+                justification: |
+                  A heading at the bottom of a page, separated from the text it introduces, is a layout defect.
+                tests:
+                  - Paginator_Paginate_HeadingAtPageEnd_MovesToNextPageWithFollowingText
+
+              - id: PrintMark-Paginator-WidowOrphan
+                title: >-
+                  The Paginator shall break a page inside a paragraph (or code block) only where at least two lines stay
+                  above and at least two lines move below the break, so that a paragraph of fewer than four lines is not
+                  split.
+                justification: |
+                  A single line of a paragraph alone at the bottom (orphan) or top (widow) of a page is a recognized
+                  typographic defect.
+                tests:
+                  - Paginator_Paginate_ParagraphSplit_LeavesAtLeastTwoLinesOnEachPage
+                  - Paginator_Paginate_RoomForOneLine_MovesWholeParagraphToNextPage
+                  - Paginator_Paginate_ThreeLineParagraph_IsNeverSplit
+
+              - id: PrintMark-Paginator-Overflow
+                title: >-
+                  The Paginator shall place every row even when no allowed break exists on a page or a row is taller
+                  than the content area, breaking where the content stops fitting, so that layout always ends and no
+                  content is dropped.
+                justification: |
+                  The typographic rules are preferences; breaking them is better than failing, looping, or losing
+                  content.
+                tests:
+                  - Paginator_Paginate_RowsTallerThanPage_AreAllPlacedOnePerPage
+                  - Paginator_Paginate_NoAllowedBreakOnPage_BreaksWhereContentStopsFitting
+
+              - id: PrintMark-Paginator-Decorations
+                title: >-
+                  The Paginator shall draw the panels of code blocks and the bars of quotations as rectangles that cover
+                  the rows they belong to without gaps (including the space between the paragraphs of a quotation), that
+                  start at the top of the content area on every page the block continues on, and that are drawn before
+                  the text on them.
+                justification: |
+                  A panel or bar that ends at a page break and does not continue, or that leaves gaps, makes the block
+                  look like several; drawing it first keeps the text visible.
+                tests:
+                  - Paginator_Paginate_CodeBlockAcrossPages_PanelContinuesOnEachPage
+                  - Paginator_Paginate_BlockQuote_BarCoversSpaceBetweenParagraphsAndIsDrawnBeforeText
+
+              - id: PrintMark-Paginator-Placement
+                title: >-
+                  The Paginator shall place the rows of a page one below the other with their spacing, place each line
+                  of text with its runs next to each other (after justification) so that justified lines span the
+                  content width, and place a horizontal rule as a thin rectangle of the content width.
+                justification: |
+                  Rendering draws exactly where layout says; the positions must follow from the row sizes, spacing, and
+                  justification.
+                tests:
+                  - Paginator_Paginate_ThematicBreak_PlacesRuleOfContentWidth
+                  - Paginator_Paginate_JustifiedParagraph_RunsSpanContentWidthWithRecordedExtraSpace
+
+              - id: PrintMark-Paginator-Links
+                title: >-
+                  The Paginator shall give every stretch of a line that belongs to one link a rectangle with the
+                  position and size of that text, tied to the link element of the text.
+                justification: |
+                  Clickable areas are rectangles on the page; one per line is needed for a link that wraps.
+                tests:
+                  - Paginator_Paginate_Links_GetOneRectanglePerLineWithSameElement
+
+              - id: PrintMark-Paginator-RunningText
+                title: >-
+                  The Paginator shall place the running header and footer of the theme on every page at the distance
+                  from the page edge and with the alignment that the theme gives, filling in the title, the page
+                  number, and the page count, shortening a text that is too wide with an ellipsis, omitting an empty
+                  text, and placing no header or footer when the theme has none.
+                justification: |
+                  Page numbers and the title belong on every page; a text wider than the page would run into the margin,
+                  and an empty header is noise.
+                tests:
+                  - Paginator_Paginate_RunningText_FillsFieldsOnEveryPageAndPlacesThem
+                  - Paginator_Paginate_RunningTextAlignmentAndAbsence_FollowsTheme
+                  - Paginator_Paginate_TitleTooWideOrEmpty_IsShortenedOrOmitted
+
+              - id: PrintMark-Paginator-Diagnostics
+                title: >-
+                  The Paginator shall return the diagnostics of the layout of the blocks together with those found in
+                  the header and footer text, reporting a character that cannot be shown once for the whole document.
+                justification: |
+                  The caller needs one list of what went wrong, without repeats for the same character.
+                tests:
+                  - Paginator_Paginate_UnshowableCharacterInTitleAndText_IsReplacedAndReportedOnce
+
+              - id: PrintMark-Paginator-Deterministic
+                title: >-
+                  The Paginator shall give the same pages and positions for the same document, theme, fonts, and title
+                  every time, and shall reject missing arguments.
+                justification: |
+                  Layout is the first part of reproducible output and must depend on nothing but its inputs.
+                tests:
+                  - Paginator_Paginate_SameInputTwice_GivesSameLayout
+                  - Paginator_Paginate_NullArguments_ThrowArgumentNullException

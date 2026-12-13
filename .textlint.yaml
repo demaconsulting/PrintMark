@@ -50,6 +50,7 @@ words:
   - demaconsulting
   - distinguishability
   - inlines
+  - layouter
   - lintmark
   - Markdig
   - ncipollo
@@ -60,13 +61,16 @@ words:
   - Sensmetry
   - Setext
   - shopt
+  - showable
   - snupkg
   - sonarscanner
   - subsettable
   - subsetting
   - Syside
   - thirdparty
+  - unencodable
   - unidirectionality
+  - unshowable
   - venv
   - yamlfix
 

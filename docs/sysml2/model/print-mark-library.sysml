@@ -2,6 +2,7 @@ package PrintMarkLibrary {
     public import PrintMarkLibrary_MarkdownParser::*;
     public import PrintMarkLibrary_DocumentModel::*;
     public import PrintMarkLibrary_ThemingSubsystem::*;
+    public import PrintMarkLibrary_LayoutSubsystem::*;
     private import SoftwareItemMetadata::*;
     private import OtsDependencies::*;
     private import SharedPackages::*;
@@ -25,6 +26,7 @@ package PrintMarkLibrary {
         part markdownParser : MarkdownParser;
         part documentModel : DocumentModel;
         part theming : ThemingSubsystem;
+        part layout : LayoutSubsystem;
 
         // Runtime OTS items and Shared Packages are parts of the system only
         part markdig : Markdig;

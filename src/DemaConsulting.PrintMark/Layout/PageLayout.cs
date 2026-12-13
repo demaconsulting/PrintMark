@@ -1,0 +1,315 @@
+using DemaConsulting.PrintMark.Theming;
+
+namespace DemaConsulting.PrintMark.Layout;
+
+/// <summary>
+///     A rectangle on a page in points, measured from the top-left corner of the page with the vertical axis pointing
+///     down (the way text flows), not the PDF convention of a bottom-left origin.
+/// </summary>
+/// <remarks>
+///     Layout works top-down, so this orientation keeps every computation free of sign flips; the renderer converts
+///     once, when it draws. The struct is immutable and safe to share between threads.
+/// </remarks>
+/// <param name="X">Distance of the left edge from the left edge of the page.</param>
+/// <param name="Y">Distance of the top edge from the top edge of the page.</param>
+/// <param name="Width">Width of the rectangle; never negative.</param>
+/// <param name="Height">Height of the rectangle; never negative.</param>
+internal readonly record struct Box(double X, double Y, double Width, double Height)
+{
+    /// <summary>
+    ///     Gets the distance of the right edge from the left edge of the page.
+    /// </summary>
+    public double Right => X + Width;
+
+    /// <summary>
+    ///     Gets the distance of the bottom edge from the top edge of the page.
+    /// </summary>
+    public double Bottom => Y + Height;
+}
+
+/// <summary>
+///     The role that a piece of content plays in the structure of the document, which the renderer turns into the
+///     matching tag of a tagged PDF file.
+/// </summary>
+internal enum StructureKind
+{
+    /// <summary>A heading; the node carries the level as written in the source.</summary>
+    Heading,
+
+    /// <summary>A paragraph of running text.</summary>
+    Paragraph,
+
+    /// <summary>A list.</summary>
+    List,
+
+    /// <summary>One item of a list.</summary>
+    ListItem,
+
+    /// <summary>The marker (bullet or number) of a list item.</summary>
+    Label,
+
+    /// <summary>The content of a list item.</summary>
+    ListBody,
+
+    /// <summary>A quotation.</summary>
+    BlockQuote,
+
+    /// <summary>A block of code.</summary>
+    CodeBlock,
+
+    /// <summary>A hyperlink; the node carries the target address.</summary>
+    Link
+}
+
+/// <summary>
+///     One element of the document structure (a paragraph, a list item, a link, and so on) that placed content belongs
+///     to, linked to its parent so the nesting is known.
+/// </summary>
+/// <remarks>
+///     <para>
+///         Nodes exist so that layout, which knows what each box means, can tell the renderer, which only draws, how to
+///         tag it. A node is identified by reference: all boxes of one paragraph, on any number of lines and pages,
+///         point to the same node object, which is how the renderer knows that they belong to one element.
+///     </para>
+///     <para>
+///         Content that belongs directly to the document (a top-level paragraph, list, or quotation) has a node whose
+///         <see cref="Parent"/> is <see langword="null"/>. A node is immutable and safe to share between threads.
+///     </para>
+/// </remarks>
+internal sealed class StructureNode
+{
+    /// <summary>
+    ///     Initializes a new instance of the <see cref="StructureNode"/> class.
+    /// </summary>
+    /// <param name="kind">The role of the element.</param>
+    /// <param name="parent">The enclosing element, or <see langword="null"/> for an element directly in the document.</param>
+    /// <param name="headingLevel">
+    ///     The heading level (1 through 6) as written in the source for a <see cref="StructureKind.Heading"/>; 0 for
+    ///     every other kind.
+    /// </param>
+    /// <param name="uri">The target address for a <see cref="StructureKind.Link"/>; <see langword="null"/> otherwise.</param>
+    /// <param name="outlineLevel">
+    ///     The depth of a heading in the outline of the document (1 for a top-level heading); 0 for every other kind.
+    /// </param>
+    public StructureNode(
+        StructureKind kind,
+        StructureNode? parent,
+        int headingLevel = 0,
+        string? uri = null,
+        int outlineLevel = 0)
+    {
+        Kind = kind;
+        Parent = parent;
+        HeadingLevel = headingLevel;
+        Uri = uri;
+        OutlineLevel = outlineLevel;
+    }
+
+    /// <summary>
+    ///     Gets the role of the element.
+    /// </summary>
+    public StructureKind Kind { get; }
+
+    /// <summary>
+    ///     Gets the enclosing element, or <see langword="null"/> for an element directly in the document.
+    /// </summary>
+    public StructureNode? Parent { get; }
+
+    /// <summary>
+    ///     Gets the heading level as written in the source (1 through 6) for a heading; 0 for other kinds. Adjusting
+    ///     levels for accessibility is the renderer's concern, so the level as written is kept.
+    /// </summary>
+    public int HeadingLevel { get; }
+
+    /// <summary>
+    ///     Gets the target address of a link; <see langword="null"/> for other kinds.
+    /// </summary>
+    public string? Uri { get; }
+
+    /// <summary>
+    ///     Gets the depth of a heading in the outline of the document (1 for a top-level heading); 0 for other kinds.
+    /// </summary>
+    /// <remarks>
+    ///     A heading is one level below the nearest earlier heading with a smaller written level, so the depth never
+    ///     skips a level and never exceeds the previous depth by more than 1. A renderer can use it as the level of the
+    ///     heading in the structure of the document.
+    /// </remarks>
+    public int OutlineLevel { get; }
+    /// <summary>
+    ///     Gets the number of ancestors of the element: 0 for an element directly in the document.
+    /// </summary>
+    public int Depth => Parent is null ? 0 : Parent.Depth + 1;
+
+    /// <summary>
+    ///     Lists the element and all its ancestors from the outermost to the element itself.
+    /// </summary>
+    /// <remarks>
+    ///     The renderer compares this path with the elements that are currently open to decide which to close and which
+    ///     to open before drawing a box, so the order (outermost first) is part of the contract.
+    /// </remarks>
+    /// <returns>The path, outermost element first and this element last.</returns>
+    public IReadOnlyList<StructureNode> PathFromRoot()
+    {
+        // Walk up to the root collecting ancestors, then reverse so that the outermost element comes first
+        var path = new List<StructureNode>();
+        for (var node = this; node is not null; node = node.Parent)
+        {
+            path.Add(node);
+        }
+
+        path.Reverse();
+        return path;
+    }
+}
+
+/// <summary>
+///     What a piece of placed text is for, which decides whether it is content of the document or page decoration.
+/// </summary>
+internal enum ItemRole
+{
+    /// <summary>Text of the document, which belongs to a structure element and is tagged.</summary>
+    Content,
+
+    /// <summary>Running header text, which is page decoration and is not part of the document structure.</summary>
+    Header,
+
+    /// <summary>Running footer text, which is page decoration and is not part of the document structure.</summary>
+    Footer
+}
+
+/// <summary>
+///     Something drawn on a page at a known position.
+/// </summary>
+/// <remarks>
+///     Items of a page are listed in drawing order, which for content is also reading order: the renderer draws them
+///     in sequence and derives the tagged structure from the same sequence.
+/// </remarks>
+/// <param name="Bounds">The rectangle the item occupies on the page.</param>
+internal abstract record PlacedItem(Box Bounds);
+
+/// <summary>
+///     A stretch of text of one style placed on a line.
+/// </summary>
+/// <param name="Text">The text to draw; every character can be shown by <paramref name="Face"/>.</param>
+/// <param name="Face">The font face to draw with.</param>
+/// <param name="Size">Font size in points.</param>
+/// <param name="Color">Text color.</param>
+/// <param name="X">Distance of the left edge of the run from the left edge of the page, after any justification.</param>
+/// <param name="Width">
+///     Width of the run in points, including the extra space added to its spaces when the line is justified.
+/// </param>
+/// <param name="Underline">Whether the run is underlined.</param>
+/// <param name="Strikethrough">Whether the run is struck through.</param>
+/// <param name="Background">Color of a panel behind the run, or <see langword="null"/> for none.</param>
+/// <param name="Link">The link element the run is part of, or <see langword="null"/> when it is not a link.</param>
+internal sealed record PlacedRun(
+    string Text,
+    FontFace Face,
+    double Size,
+    Rgb Color,
+    double X,
+    double Width,
+    bool Underline,
+    bool Strikethrough,
+    Rgb? Background,
+    StructureNode? Link);
+
+/// <summary>
+///     One line of text placed on a page.
+/// </summary>
+/// <remarks>
+///     <para>
+///         Justification is recorded rather than applied: the runs carry the text and the positions after
+///         justification, and <paramref name="ExtraSpace"/> says how much was added to each space, because a PDF
+///         file cannot widen spaces of embedded fonts with word spacing and the renderer must therefore draw the
+///         spaces with explicit adjustments.
+///     </para>
+///     <para>
+///         <paramref name="Node"/> is the structure element the line belongs to for <see cref="ItemRole.Content"/>
+///         text (a paragraph, a heading, a list marker) and <see langword="null"/> for header and footer text.
+///     </para>
+/// </remarks>
+/// <param name="Bounds">The line box: its left edge, top edge, width, and full line height.</param>
+/// <param name="Baseline">Distance of the baseline from the top edge of the page.</param>
+/// <param name="Runs">The runs of the line from left to right.</param>
+/// <param name="ExtraSpace">Points added to every space character of the line by justification; 0 when not justified.</param>
+/// <param name="Role">Whether the text is document content or page decoration.</param>
+/// <param name="Node">The structure element of content text; <see langword="null"/> for header and footer text.</param>
+internal sealed record PlacedText(
+    Box Bounds,
+    double Baseline,
+    IReadOnlyList<PlacedRun> Runs,
+    double ExtraSpace,
+    ItemRole Role,
+    StructureNode? Node) : PlacedItem(Bounds)
+{
+    /// <summary>
+    ///     Gets the text of the line: the text of all runs joined.
+    /// </summary>
+    public string Text => string.Concat(Runs.Select(run => run.Text));
+
+    /// <summary>
+    ///     Gets the number of space characters in the line, which is the number of places that justification widened.
+    /// </summary>
+    public int SpaceCount => Runs.Sum(run => run.Text.Count(c => c == ' '));
+}
+
+/// <summary>
+///     A horizontal rule: a thin filled rectangle that separates parts of the document and carries no content.
+/// </summary>
+/// <param name="Bounds">The rectangle of the rule.</param>
+/// <param name="Color">The color of the rule.</param>
+internal sealed record PlacedRule(Box Bounds, Rgb Color) : PlacedItem(Bounds);
+
+/// <summary>
+///     A filled rectangle behind or beside content (the panel behind code, the bar beside a quotation); decoration only.
+/// </summary>
+/// <param name="Bounds">The rectangle to fill.</param>
+/// <param name="Color">The fill color.</param>
+internal sealed record PlacedFill(Box Bounds, Rgb Color) : PlacedItem(Bounds);
+
+/// <summary>
+///     The clickable rectangle of a hyperlink on one line.
+/// </summary>
+/// <remarks>
+///     A link that wraps over several lines has one rectangle per line, all with the same link element. The target is
+///     the <see cref="StructureNode.Uri"/> of <paramref name="Node"/>.
+/// </remarks>
+/// <param name="Bounds">The rectangle covering the linked text of the line.</param>
+/// <param name="Node">The link element the rectangle belongs to.</param>
+internal sealed record PlacedLink(Box Bounds, StructureNode Node) : PlacedItem(Bounds);
+
+/// <summary>
+///     One page of a laid-out document: its number and the items to draw.
+/// </summary>
+/// <param name="Number">The one-based page number.</param>
+/// <param name="Items">The items in drawing order (content in reading order, then header and footer).</param>
+internal sealed record Page(int Number, IReadOnlyList<PlacedItem> Items);
+
+/// <summary>
+///     A whole document laid out as pages of positioned boxes: everything the renderer needs to draw it, and nothing
+///     about how it is drawn.
+/// </summary>
+/// <remarks>
+///     <para>
+///         The layout is the contract between the layout stage and the renderer: it is a complete description of the
+///         pages (positions in points from the top-left corner of each page, fonts, colors, and structure elements), so
+///         a renderer needs no knowledge of Markdown, themes, or line breaking, and layout needs no knowledge of PDF.
+///         Later features (tables, images, a table of contents that needs page numbers) add item kinds or run the
+///         layout a second time without changing the renderer's view of a page.
+///     </para>
+///     <para>
+///         The layout is immutable and safe to share between threads; two layouts of the same input hold the same
+///         values (the collections are compared by content, not by identity, by whoever needs to compare them).
+///     </para>
+/// </remarks>
+/// <param name="Setup">The page size and margins every page has.</param>
+/// <param name="Pages">The pages in order; at least one.</param>
+/// <param name="Diagnostics">Problems found while laying out (for example characters that could not be shown).</param>
+internal sealed record PageLayout(PageSetup Setup, IReadOnlyList<Page> Pages, IReadOnlyList<Diagnostic> Diagnostics)
+{
+    /// <summary>
+    ///     Gets the number of pages.
+    /// </summary>
+    public int PageCount => Pages.Count;
+}

@@ -1,0 +1,390 @@
+using DemaConsulting.PrintMark.Layout;
+using static DemaConsulting.PrintMark.Tests.Layout.LayoutTestSupport;
+
+namespace DemaConsulting.PrintMark.Tests.Layout;
+
+/// <summary>
+///     Unit tests for <see cref="LineBreaker"/>: greedy line breaking, inline styles, forced breaks, long words,
+///     justification, and the wrapping of preformatted text. Widths come from the same bundled font the breaker
+///     measures with, so the assertions state facts about widths, not magic numbers.
+/// </summary>
+public class LineBreakerTests
+{
+    /// <summary>
+    ///     Joins the text of lines for readable assertions.
+    /// </summary>
+    /// <param name="lines">The lines.</param>
+    /// <returns>The text of each line.</returns>
+    private static string[] Texts(IReadOnlyList<TextLine> lines) => lines.Select(line => line.Text).ToArray();
+
+    /// <summary>
+    ///     Proves that text that fits is returned as one line holding all of the text.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_Break_ShortText_ReturnsOneLineWithAllText()
+    {
+        // Arrange / Act
+        var lines = LineBreaker.Break([Run("Hello brave new world")], 500, false);
+
+        // Assert
+        Assert.Equal(["Hello brave new world"], Texts(lines));
+        Assert.Equal(Width("Hello brave new world"), lines[0].Width, 6);
+        Assert.Equal(0, lines[0].ExtraSpace);
+    }
+
+    /// <summary>
+    ///     Proves that long text is broken at spaces, that no line is wider than the width, that no words are lost or
+    ///     reordered, and that no line starts or ends with a space.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_Break_LongText_BreaksAtSpacesAndEveryLineFits()
+    {
+        // Arrange
+        var text = Words(60);
+
+        // Act
+        var lines = LineBreaker.Break([Run(text)], 200, false);
+
+        // Assert
+        Assert.True(lines.Count > 3);
+        Assert.All(lines, line => Assert.True(line.Width <= 200.001, line.Text));
+        Assert.All(lines, line => Assert.Equal(line.Text.Trim(), line.Text));
+        Assert.Equal(text, string.Join(' ', Texts(lines)));
+    }
+
+    /// <summary>
+    ///     Proves the greedy rule: each line holds as many words as fit, so the first word of the next line would not
+    ///     have fitted on the line before it.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_Break_LongText_FillsEachLineGreedily()
+    {
+        // Arrange
+        var lines = LineBreaker.Break([Run(Words(60))], 200, false);
+
+        // Act / Assert: adding the next word and a space to any line except the last would exceed the width
+        for (var i = 0; i < lines.Count - 1; i++)
+        {
+            var nextWord = lines[i + 1].Text.Split(' ')[0];
+            Assert.True(lines[i].Width + Width(" " + nextWord) > 200.001, $"line {i}");
+        }
+    }
+
+    /// <summary>
+    ///     Proves that runs of white space (spaces, tabs, line feeds, also across item boundaries) become one space and
+    ///     that white space at both ends is dropped.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_Break_WhitespaceRuns_CollapseToOneSpaceAndEndsAreTrimmed()
+    {
+        // Arrange: white space inside, at both ends, and split across two items
+        IInlineItem[] items = [Run("  one \t\n two "), Run("  three  ")];
+
+        // Act
+        var lines = LineBreaker.Break(items, 500, false);
+
+        // Assert
+        Assert.Equal(["one two three"], Texts(lines));
+    }
+
+    /// <summary>
+    ///     Proves that a non-breaking space keeps two words together: the pair moves to the next line as a unit.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_Break_NonBreakingSpace_KeepsWordsTogether()
+    {
+        // Arrange: a width that would hold the first word and the start of the pair if the pair could be split
+        const string pair = "aaaa\u00A0bbbb";
+        var width = Width("zzzzzzzz aaaa") + 1;
+
+        // Act
+        var lines = LineBreaker.Break([Run("zzzzzzzz " + pair)], width, false);
+
+        // Assert: the pair is on one line, not split at the non-breaking space
+        Assert.Equal(["zzzzzzzz", pair], Texts(lines));
+    }
+
+    /// <summary>
+    ///     Proves that a line may break after a hyphen that follows a letter, so that compound words can wrap.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_Break_HyphenInsideWord_AllowsBreakAfterHyphen()
+    {
+        // Arrange: a width that holds either part ("well-" and "known") but not "well-known"
+        var width = Width("known") + 1;
+
+        // Act
+        var lines = LineBreaker.Break([Run("well-known")], width, false);
+
+        // Assert
+        Assert.Equal(["well-", "known"], Texts(lines));
+    }
+
+    /// <summary>
+    ///     Proves that a hyphen that does not follow a letter or digit (a minus sign, a dash run) is not a break
+    ///     opportunity: the text is split only because it is too wide, between characters.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_Break_LeadingHyphen_DoesNotCreateBreakOpportunity()
+    {
+        // Arrange: "-5" fits on a line; the minus must stay with the digit
+        var lines = LineBreaker.Break([Run("a -5")], Width("a -5") + 1, false);
+
+        // Assert
+        Assert.Equal(["a -5"], Texts(lines));
+        Assert.Equal(["a", "-5"], Texts(LineBreaker.Break([Run("a -5")], Width("a -") + 0.5, false)));
+    }
+
+    /// <summary>
+    ///     Proves that styles are kept per segment, that neighbors with the same style merge into one segment, and that
+    ///     the segment widths add up to the line width.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_Break_StyledRuns_KeepStylesAndMergeNeighbors()
+    {
+        // Arrange
+        var plain = Style();
+        var bold = Style(bold: true);
+
+        // Act: "foo" and "bar" have the same style and merge; the bold word stays separate
+        var lines = LineBreaker.Break([Run("foo", plain), Run("bar ", plain), Run("bold", bold), Run(" end", plain)], 500, false);
+
+        // Assert
+        var segments = lines.Single().Segments;
+        Assert.Equal(["foobar ", "bold", " end"], segments.Select(segment => segment.Text).ToArray());
+        Assert.Equal([plain, bold, plain], segments.Select(segment => segment.Style).ToArray());
+        Assert.Equal(lines[0].Width, segments.Sum(segment => segment.Width), 6);
+    }
+
+    /// <summary>
+    ///     Proves that a word made of runs in different styles is not broken between them: it moves as a whole.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_Break_WordAcrossStyles_IsNotSplitBetweenStyles()
+    {
+        // Arrange: "foo" plain and "bar" bold form one word; the width fits "zzzzzzzz foo" but not the whole word
+        var width = Width("zzzzzzzz foo") + 1;
+
+        // Act
+        var lines = LineBreaker.Break([Run("zzzzzzzz foo"), Run("bar", Style(bold: true))], width, false);
+
+        // Assert: the word moved to the second line with both of its segments
+        Assert.Equal(["zzzzzzzz", "foobar"], Texts(lines));
+        Assert.Equal(2, lines[1].Segments.Count);
+    }
+
+    /// <summary>
+    ///     Proves that runs that belong to different links never merge, even when everything else about them is equal.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_Break_AdjacentDifferentLinks_StaySeparateSegments()
+    {
+        // Arrange
+        var first = new StructureNode(StructureKind.Link, null, 0, "https://a.example");
+        var second = new StructureNode(StructureKind.Link, null, 0, "https://b.example");
+
+        // Act
+        var lines = LineBreaker.Break([Run("a", Style(link: first)), Run("b", Style(link: second)), Run("c", Style(link: second))], 500, false);
+
+        // Assert: the third run merges with the second (same link), the first stays apart
+        var segments = lines.Single().Segments;
+        Assert.Equal(["a", "bc"], segments.Select(segment => segment.Text).ToArray());
+        Assert.Same(first, segments[0].Style.Link);
+        Assert.Same(second, segments[1].Style.Link);
+    }
+
+    /// <summary>
+    ///     Proves that a forced break ends the line, is never justified, and that the text after it starts a new line.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_Break_ForcedBreak_EndsLineAndIsNotJustified()
+    {
+        // Act: justification is on, but the first line ends at a forced break and the second is the last line
+        var lines = LineBreaker.Break([Run("one two"), new ForcedBreak(), Run("three four")], 400, true);
+
+        // Assert
+        Assert.Equal(["one two", "three four"], Texts(lines));
+        Assert.All(lines, line => Assert.Equal(0, line.ExtraSpace));
+    }
+
+    /// <summary>
+    ///     Proves that two forced breaks in a row leave a blank line, and that a forced break at the end of the text
+    ///     does not leave an empty line behind.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_Break_ConsecutiveAndTrailingForcedBreaks_KeepBlankLineButNoTrailingLine()
+    {
+        // Act
+        var blank = LineBreaker.Break([Run("a"), new ForcedBreak(), new ForcedBreak(), Run("b")], 400, false);
+        var trailing = LineBreaker.Break([Run("a"), new ForcedBreak()], 400, false);
+
+        // Assert
+        Assert.Equal(["a", string.Empty, "b"], Texts(blank));
+        Assert.Empty(blank[1].Segments);
+        Assert.Equal(["a"], Texts(trailing));
+    }
+
+    /// <summary>
+    ///     Proves that input without text (nothing, only white space, only forced breaks) gives no lines.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_Break_NoText_ReturnsNoLines()
+    {
+        // Act / Assert
+        Assert.Empty(LineBreaker.Break([], 400, false));
+        Assert.Empty(LineBreaker.Break([Run("  \t ")], 400, false));
+        Assert.Empty(LineBreaker.Break([new ForcedBreak()], 400, false));
+    }
+
+    /// <summary>
+    ///     Proves that a word wider than a line is split between characters so that every line fits and no
+    ///     characters are lost.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_Break_WordWiderThanLine_SplitsBetweenCharactersAndEveryLineFits()
+    {
+        // Arrange
+        var word = new string('w', 52);
+
+        // Act
+        var lines = LineBreaker.Break([Run(word)], 80, false);
+
+        // Assert
+        Assert.True(lines.Count > 2);
+        Assert.All(lines, line => Assert.True(line.Width <= 80.001, line.Text));
+        Assert.Equal(word, string.Concat(Texts(lines)));
+    }
+
+    /// <summary>
+    ///     Proves that a too-long word after short words starts on its own line instead of being cut off at the end of
+    ///     the line that holds the short words.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_Break_LongWordAfterShortWord_StartsOnNewLine()
+    {
+        // Act
+        var lines = LineBreaker.Break([Run("hi " + new string('w', 52))], 80, false);
+
+        // Assert
+        Assert.Equal("hi", lines[0].Text);
+        Assert.StartsWith("www", lines[1].Text, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that even a width smaller than one character leaves layout progressing: each character gets a line.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_Break_WidthSmallerThanCharacter_PlacesOneCharacterPerLine()
+    {
+        // Act
+        var lines = LineBreaker.Break([Run("abc")], 1, false);
+
+        // Assert
+        Assert.Equal(["a", "b", "c"], Texts(lines));
+    }
+
+    /// <summary>
+    ///     Proves that justification gives every line except the last the extra space that makes it exactly as wide as
+    ///     the available width, and leaves the last line alone.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_Break_Justify_FullLinesFillWidthAndLastLineIsNot()
+    {
+        // Act
+        var lines = LineBreaker.Break([Run(Words(60))], 250, true);
+
+        // Assert
+        Assert.True(lines.Count > 2);
+        for (var i = 0; i < lines.Count - 1; i++)
+        {
+            Assert.True(lines[i].ExtraSpace > 0, $"line {i}");
+            Assert.Equal(250, lines[i].JustifiedWidth, 3);
+        }
+
+        Assert.Equal(0, lines[^1].ExtraSpace);
+    }
+
+    /// <summary>
+    ///     Proves that without the justify option no extra space is added, and that a line without spaces cannot be
+    ///     justified.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_Break_NoJustifyOrNoSpaces_AddsNoExtraSpace()
+    {
+        // Act
+        var ragged = LineBreaker.Break([Run(Words(60))], 250, false);
+        var noSpaces = LineBreaker.Break([Run(new string('w', 52))], 80, true);
+
+        // Assert
+        Assert.All(ragged, line => Assert.Equal(0, line.ExtraSpace));
+        Assert.All(noSpaces, line => Assert.Equal(0, line.ExtraSpace));
+    }
+
+    /// <summary>
+    ///     Proves that a null item list is rejected.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_Break_NullItems_ThrowsArgumentNullException()
+    {
+        // Act / Assert
+        Assert.Throws<ArgumentNullException>(() => LineBreaker.Break(null!, 100, false));
+    }
+
+    /// <summary>
+    ///     Proves that preformatted text that fits is returned unchanged, including its leading and trailing spaces.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_WrapPreformatted_ShortText_KeepsSpacesExactly()
+    {
+        // Act
+        var lines = LineBreaker.WrapPreformatted("  indented  code  ", Style(), 500);
+
+        // Assert
+        Assert.Equal(["  indented  code  "], Texts(lines));
+    }
+
+    /// <summary>
+    ///     Proves that an empty line of code gives one empty line, so that blank lines of code are kept.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_WrapPreformatted_EmptyText_ReturnsOneEmptyLine()
+    {
+        // Act
+        var lines = LineBreaker.WrapPreformatted(string.Empty, Style(), 500);
+
+        // Assert
+        Assert.Single(lines);
+        Assert.Empty(lines[0].Segments);
+        Assert.Equal(0, lines[0].Width);
+    }
+
+    /// <summary>
+    ///     Proves that a long line of code is cut between characters into lines that fit, keeping every character
+    ///     and every space.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_WrapPreformatted_LongText_CutsBetweenCharactersAndKeepsEverything()
+    {
+        // Arrange
+        var text = string.Concat(Enumerable.Repeat("var x = compute(a, b);  ", 12));
+
+        // Act
+        var lines = LineBreaker.WrapPreformatted(text, Style(), 150);
+
+        // Assert
+        Assert.True(lines.Count > 3);
+        Assert.All(lines, line => Assert.True(line.Width <= 150.001));
+        Assert.Equal(text, string.Concat(Texts(lines)));
+    }
+
+    /// <summary>
+    ///     Proves that null arguments of the preformatted wrapping are rejected.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_WrapPreformatted_NullArguments_ThrowArgumentNullException()
+    {
+        // Act / Assert
+        Assert.Throws<ArgumentNullException>(() => LineBreaker.WrapPreformatted(null!, Style(), 100));
+        Assert.Throws<ArgumentNullException>(() => LineBreaker.WrapPreformatted("x", null!, 100));
+    }
+}

@@ -2,9 +2,9 @@
 # Liberation Fonts OTS Software Requirements
 #
 # Requirements for the Liberation Fonts (SIL Open Font License 1.1) that PrintMark bundles and embeds in its output.
-# Each requirement names a property that PrintMark relies on and is a child of the BuiltInTheme requirement that selects
-# the bundled fonts. The requirements are verified by tests in test/OtsSoftwareTests that load the font files that ship,
-# through the Shared Package PdfKit.
+# Each requirement names a property that PrintMark relies on and is a child of the FontLibrary requirement that loads,
+# measures, and checks the coverage of the bundled fonts (the unit that uses them). The requirements are verified by
+# tests in test/OtsSoftwareTests that load the font files that ship, through the Shared Package PdfKit.
 
 sections:
   - title: OTS Software Requirements

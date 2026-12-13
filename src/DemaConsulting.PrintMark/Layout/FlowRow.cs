@@ -1,0 +1,75 @@
+using DemaConsulting.PrintMark.Theming;
+
+namespace DemaConsulting.PrintMark.Layout;
+
+/// <summary>
+///     Marker for everything that can be placed inside a <see cref="FlowRow"/>, positioned relative to the left edge of the content area and
+///     the top edge of the row.
+/// </summary>
+internal interface IRowItem;
+
+/// <summary>
+///     One line of text inside a row.
+/// </summary>
+/// <param name="X">Distance of the line origin from the left edge of the content area, after alignment.</param>
+/// <param name="Top">Distance of the top of the line box from the top of the row.</param>
+/// <param name="Height">Height of the line box.</param>
+/// <param name="Baseline">Distance of the baseline from <paramref name="Top"/>.</param>
+/// <param name="Line">The line to draw.</param>
+/// <param name="Node">The structure element the line belongs to.</param>
+internal sealed record RowText(double X, double Top, double Height, double Baseline, TextLine Line, StructureNode Node) : IRowItem;
+
+/// <summary>
+///     A filled rectangle spanning the full height of its row (a code panel or a quotation bar).
+/// </summary>
+/// <param name="X">Distance of the left edge from the left edge of the content area.</param>
+/// <param name="Width">Width of the rectangle.</param>
+/// <param name="Color">Fill color.</param>
+/// <param name="JoinsPrevious">
+///     Whether the rectangle continues the one of the row above, so that it also covers the space between the two rows
+///     (unless a page break separates them).
+/// </param>
+internal sealed record RowFill(double X, double Width, Rgb Color, bool JoinsPrevious) : IRowItem;
+
+/// <summary>
+///     A horizontal rule filling its row.
+/// </summary>
+/// <param name="X">Distance of the left edge from the left edge of the content area.</param>
+/// <param name="Width">Width of the rule.</param>
+/// <param name="Color">Color of the rule.</param>
+internal sealed record RowRule(double X, double Width, Rgb Color) : IRowItem;
+
+/// <summary>
+///     The smallest piece of vertical flow: one line of a block, with the space above it and the rules for where a page
+///     may break around it.
+/// </summary>
+/// <remarks>
+///     <para>
+///         Rows are what the block layouter hands to the paginator: the layouter knows what a block looks like but not
+///         where the pages end, and the paginator knows where pages end but not what a block is. A row says how much
+///         space it needs and where it may be separated from its neighbors, nothing more.
+///     </para>
+///     <para>
+///         A row is immutable. The paginator may drop <see cref="GapBefore"/> (at the top of a page) but never
+///         changes anything else.
+///     </para>
+/// </remarks>
+/// <param name="GapBefore">
+///     Space between the previous row and this one in points, already combined from the spacing of both blocks; ignored
+///     at the top of a page.
+/// </param>
+/// <param name="Height">Height of the row in points.</param>
+/// <param name="Items">What the row draws, in drawing order.</param>
+/// <param name="KeepWithNext">Whether a page may not break between this row and the next one.</param>
+/// <param name="GroupLine">The zero-based index of this row within its group of lines (for example one paragraph).</param>
+/// <param name="GroupLineCount">
+///     The number of rows of the group; 1 for a row that is a block of its own. Widow and orphan control applies to
+///     groups of more than one row.
+/// </param>
+internal sealed record FlowRow(
+    double GapBefore,
+    double Height,
+    IReadOnlyList<IRowItem> Items,
+    bool KeepWithNext,
+    int GroupLine,
+    int GroupLineCount);

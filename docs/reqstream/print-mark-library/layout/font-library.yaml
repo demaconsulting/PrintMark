@@ -1,0 +1,77 @@
+---
+# Software Unit Requirements for FontLibrary
+#
+# These requirements describe what the FontLibrary unit must provide: the bundled font faces, measurement of text with
+# them, knowledge of which characters they can show, and substitution of the characters they cannot. Each is a child of
+# the Layout subsystem requirement it helps satisfy. The unit consumes the Liberation Fonts (runtime OTS) through the
+# PdfKit Shared Package, so the requirements of both link below the requirement of the unit that uses them.
+
+sections:
+  - title: PrintMarkLibrary Requirements
+    sections:
+      - title: Layout Requirements
+        sections:
+          - title: FontLibrary Requirements
+            requirements:
+              - id: PrintMark-FontLibrary-BundledFaces
+                title: >-
+                  The FontLibrary shall provide a face for each bundled family (sans-serif, serif, and fixed-pitch) in
+                  regular, bold, italic, and bold italic, matching the family name without regard to case, giving the
+                  same face for the same request every time, and shall reject a family that is not bundled.
+                justification: |
+                  Layout selects fonts by family, weight, and slant and must always get the bundled face; sharing one
+                  face per request keeps results the same, and refusing an unknown family surfaces a theme error
+                  instead of drawing with a wrong font.
+                tests:
+                  - FontLibrary_Resolve_EachFamilyWeightAndSlant_ReturnsMatchingFace
+                  - FontLibrary_Resolve_SameFaceTwice_ReturnsSameInstance
+                  - FontLibrary_Resolve_FamilyNameInOtherCase_ReturnsTheBundledFace
+                  - FontLibrary_Resolve_UnknownOrNullFamily_ThrowsArgumentException
+                  - FontLibrary_BundledFamilies_ListsTheThreeFamilies
+                children:
+                  - PrintMark-OTS-LiberationFonts-Faces
+                  - PrintMark-OTS-LiberationFonts-Embedding
+                  - PrintMark-Shared-PdfKit-EmbeddedFonts
+
+              - id: PrintMark-FontLibrary-Measurement
+                title: >-
+                  The FontLibrary shall measure the width of a text at a font size so that the width grows in
+                  proportion to the size, the width of a text is the sum of the widths of its parts, and the same text
+                  always gives the same width, and shall report the height of glyphs above and below the baseline and
+                  where the baseline lies in a line box.
+                justification: |
+                  Lines are broken by measured width, so measurement must be exact, additive, and repeatable; the line
+                  metrics place the text vertically in its line.
+                tests:
+                  - FontLibrary_Measure_Text_ScalesWithSizeAndIsAdditiveAndRepeatable
+                  - FontLibrary_Measure_BoldAndMono_DifferByStyleAndPitch
+                  - FontLibrary_LineMetrics_AscentDescentAndBaseline_ScaleAndCenter
+                children:
+                  - PrintMark-OTS-LiberationFonts-Metrics
+
+              - id: PrintMark-FontLibrary-Coverage
+                title: >-
+                  The FontLibrary shall report whether a face can show a given character.
+                justification: |
+                  Characters without a glyph must be found before drawing so that they can be replaced; the answer has
+                  to come from the font that will be used.
+                tests:
+                  - FontLibrary_CanShow_Characters_ReportsCoverage
+                children:
+                  - PrintMark-OTS-LiberationFonts-Coverage
+
+              - id: PrintMark-FontLibrary-Substitution
+                title: >-
+                  The FontLibrary shall replace every character that a face cannot show by a question mark, report each
+                  replaced character, leave text that the face can show unchanged, and leave white space that layout
+                  folds into spaces alone.
+                justification: |
+                  An unshowable character would be drawn as an empty box and make the document inaccessible; replacing
+                  it and reporting what was replaced lets the caller warn the author. White space is never drawn, so
+                  it needs no glyph.
+                tests:
+                  - FontLibrary_Substitute_ShowableText_ReturnsSameString
+                  - FontLibrary_Substitute_UnshowableCharacters_AreReplacedByQuestionMarkAndReported
+                  - FontLibrary_Substitute_BreakingWhitespaceAndNoCollection_LeavesWhitespaceAlone
+                  - FontLibrary_Substitute_NullArguments_ThrowArgumentNullException
+                  - FontLibrary_IsBreakingWhitespace_Characters_ClassifiesBreakingAndNonBreaking

@@ -92,3 +92,23 @@ with an independent reader. They are implemented together with the stages that p
   document compiled without configuration is styled.
 - `PrintMarkLibrary_EmbeddedFonts_CompiledDocument_EmbedsLiberationSubsets` (`PrintMark-Lib-EmbeddedFonts`): The output
   embeds the bundled fonts as subsets.
+- `PrintMarkLibrary_TextWrapping_LongParagraph_WrapsInsideMargins` (`PrintMark-Lib-TextWrapping`): A long paragraph
+  wraps so that every line lies between the margins and no word is lost.
+- `PrintMarkLibrary_HeadingNumbers_NumberedHeadings_PrefixSectionNumbers` (`PrintMark-Lib-HeadingNumbers`): With heading
+  numbers on, headings read "1", "1.1", "1.2", "2" and so on in the output text.
+- `PrintMarkLibrary_Justification_JustifiedText_FillsLines` (`PrintMark-Lib-Justification`): With justification on, the
+  full lines of a paragraph span the text width in the output and the last line does not.
+- `PrintMarkLibrary_LongContent_LongWordAndCodeLine_StayInsideMargins` (`PrintMark-Lib-LongContent`): A very long word
+  and a very long code line are wrapped inside the margins and keep all characters.
+- `PrintMarkLibrary_Pagination_LongDocument_KeepsHeadingsWithTextAndAvoidsWidowsAndOrphans`
+  (`PrintMark-Lib-Pagination`): A long document continues on several pages in order; no page ends with a heading and
+  paragraphs are not split to leave one line behind.
+- `PrintMarkLibrary_HeaderFooter_EveryPage_ShowsTitleAndPageNumbers` (`PrintMark-Lib-HeaderFooter`): Every page shows
+  the title and "Page N of M".
+- `PrintMarkLibrary_UnencodableCharacters_Text_ReplacedByQuestionMarkAndReported`
+  (`PrintMark-Lib-UnencodableCharacters`): A character that the fonts cannot show is replaced by a question mark and
+  reported once.
+- `PrintMarkLibrary_TaggedPdf_CompiledDocument_PassesAccessibilityChecker` (`PrintMark-Lib-TaggedPdf`): The structure of
+  a rich document is tagged and the accessibility checker reports no findings.
+- `PrintMarkLibrary_Deterministic_SameInputTwice_GivesIdenticalBytes` (`PrintMark-Lib-Deterministic`): Two compilations
+  of the same input give identical bytes.

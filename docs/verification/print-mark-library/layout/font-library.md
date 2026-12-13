@@ -1,0 +1,48 @@
+### FontLibrary Verification
+
+This document describes the unit-level verification strategy for the `FontLibrary` unit.
+
+#### Verification Approach
+
+The unit is verified by unit tests in `Layout/FontLibraryTests.cs`. The bundled Liberation Fonts and PdfKit are
+documented dependencies and are used for real, because the behavior under test (which face, which width, which glyphs)
+is the behavior of the real fonts; each test creates its own `FontLibrary` so that no state is shared. Nothing is
+mocked.
+
+#### Test Environment
+
+No setup beyond the standard test runner; the fonts are embedded in the library assembly.
+
+#### Acceptance Criteria
+
+All scenarios below pass on every target framework. A wrong family or style, a width that is not proportional to the
+size or not additive, a covered character reported as missing or an uncovered one reported as covered, a character
+replaced that can be shown, or a character left in the text that cannot be shown is a failure.
+
+#### Test Scenarios
+
+- `FontLibrary_Resolve_EachFamilyWeightAndSlant_ReturnsMatchingFace`: all twelve faces resolve to a face reporting the
+  requested family, weight, and slant; only the fixed-pitch family is fixed-pitch.
+- `FontLibrary_Resolve_SameFaceTwice_ReturnsSameInstance`: repeated requests give one instance, also through the default
+  library.
+- `FontLibrary_Resolve_FamilyNameInOtherCase_ReturnsTheBundledFace`: a family name in other case resolves to the
+  canonical face.
+- `FontLibrary_Resolve_UnknownOrNullFamily_ThrowsArgumentException`: an unknown family and a null family are rejected.
+- `FontLibrary_BundledFamilies_ListsTheThreeFamilies`: the three family names are listed.
+- `FontLibrary_Measure_Text_ScalesWithSizeAndIsAdditiveAndRepeatable`: width doubles with the size, equals the sum of
+  the widths of the parts, repeats, and is 0 for empty text.
+- `FontLibrary_Measure_BoldAndMono_DifferByStyleAndPitch`: bold text is wider and the fixed-pitch family gives equal
+  widths.
+- `FontLibrary_LineMetrics_AscentDescentAndBaseline_ScaleAndCenter`: ascent and descent are positive and scale with the
+  size, and the baseline offset centers the glyphs in a line box.
+- `FontLibrary_CanShow_Characters_ReportsCoverage`: Latin, punctuation, bullets, and euro are covered; an emoji, a check
+  mark, and the replacement character are not.
+- `FontLibrary_Substitute_ShowableText_ReturnsSameString`: showable text comes back as the same string with nothing
+  reported.
+- `FontLibrary_Substitute_UnshowableCharacters_AreReplacedByQuestionMarkAndReported`: unshowable characters, including
+  one outside the basic plane, become one question mark each and are reported in order.
+- `FontLibrary_Substitute_BreakingWhitespaceAndNoCollection_LeavesWhitespaceAlone`: tabs, line feeds, and wide spaces
+  survive and replacement works without a collection.
+- `FontLibrary_Substitute_NullArguments_ThrowArgumentNullException`: null face and null text are rejected.
+- `FontLibrary_IsBreakingWhitespace_Characters_ClassifiesBreakingAndNonBreaking`: spaces, tabs, and wide spaces are
+  breaking white space; the non-breaking space and letters are not.

@@ -1,0 +1,183 @@
+---
+# Software Unit Requirements for BlockLayouter
+#
+# These requirements describe what the BlockLayouter unit must do: turn each kind of block into rows of positioned text,
+# panels, bars, and rules with the spacing and the page-break rules that the paginator needs, and tell what each row
+# belongs to. Each is a child of the Layout subsystem requirement it helps satisfy.
+
+sections:
+  - title: PrintMarkLibrary Requirements
+    sections:
+      - title: Layout Requirements
+        sections:
+          - title: BlockLayouter Requirements
+            requirements:
+              - id: PrintMark-BlockLayouter-Paragraphs
+                title: >-
+                  The BlockLayouter shall lay out a paragraph as lines in the body style of the theme, each line within
+                  the content width, one row per line, with the baseline inside the line box.
+                justification: |
+                  Paragraphs are most of any document; their lines must fit the content width and sit properly in their
+                  line boxes so that text looks the same on every line.
+                tests:
+                  - BlockLayouter_Layout_Paragraph_BecomesRowsOfBodyLinesInsideContentWidth
+                  - BlockLayouter_Layout_Paragraph_BaselineLiesInsideLineBox
+                  - BlockLayouter_Layout_SoftAndHardBreaks_JoinOrSplitLines
+
+              - id: PrintMark-BlockLayouter-Alignment
+                title: >-
+                  The BlockLayouter shall place the lines of a text block as the theme says: at the left edge, centered,
+                  at the right edge, or justified to fill the content width except for the last line.
+                justification: |
+                  Alignment is part of the appearance a theme describes, including the justified text that print
+                  documents often use.
+                tests:
+                  - BlockLayouter_Layout_Alignment_CenterRightAndJustifyPlaceLines
+
+              - id: PrintMark-BlockLayouter-Headings
+                title: >-
+                  The BlockLayouter shall lay out a heading in the style of its level and keep all its lines with the
+                  block that follows.
+                justification: |
+                  The size and weight of a heading show its rank, and a heading is only useful next to the text it
+                  introduces.
+                tests:
+                  - BlockLayouter_Layout_Headings_UseLevelStyleAndKeepWithNext
+                  - BlockLayouter_Layout_LongHeading_AllLinesKeepWithNext
+
+              - id: PrintMark-BlockLayouter-HeadingNumbers
+                title: >-
+                  The BlockLayouter shall, when headings are numbered, prefix each heading with a section number that
+                  follows the outline (a heading is one level below the nearest earlier heading with a smaller level,
+                  and equal levels are siblings), shall give each heading the outline depth that results, and shall not
+                  number headings otherwise.
+                justification: |
+                  Numbers must match the structure a reader sees, whatever level the document starts at or skips, and
+                  the same depth serves as the heading level in the accessible structure, which must not skip levels.
+                tests:
+                  - BlockLayouter_Layout_NumberedHeadings_PrefixSectionNumbers
+                  - BlockLayouter_Layout_HeadingsWithoutNumbering_HaveNoNumber
+                  - BlockLayouter_Layout_Headings_OutlineLevelsNeverSkipALevel
+
+              - id: PrintMark-BlockLayouter-InlineFormatting
+                title: >-
+                  The BlockLayouter shall draw emphasis in the italic face (turning back to upright inside emphasis),
+                  strong emphasis in the bold face, strikethrough with a line through the text, and code spans in the
+                  code family at the scaled size, keeping the other styles in effect.
+                justification: |
+                  Inline formatting must combine (bold italic) and must not change the text it applies to.
+                tests:
+                  - BlockLayouter_Layout_InlineFormatting_SelectsMatchingStyles
+                  - BlockLayouter_Layout_NestedEmphasis_CombinesAndTogglesSlant
+
+              - id: PrintMark-BlockLayouter-Links
+                title: >-
+                  The BlockLayouter shall draw link text in the link color and underline of the theme and tie all
+                  pieces of one link to one link element that carries the target address.
+                justification: |
+                  A link must look like one and must stay one link when it wraps; the address travels with the element
+                  so that rendering can make it clickable.
+                tests:
+                  - BlockLayouter_Layout_InlineFormatting_SelectsMatchingStyles
+
+              - id: PrintMark-BlockLayouter-Lists
+                title: >-
+                  The BlockLayouter shall lay out each list item with its marker (a bullet that depends on the nesting
+                  level, or a number counting from the start number) right-aligned beside the first line of the item,
+                  the item content indented by the list indent or, for wide markers, by more, nested lists indented one
+                  level further, items spaced by the tight or loose item spacing, and an item without content still
+                  showing its marker.
+                justification: |
+                  Markers and indentation make a list readable; numbers of different width must not touch the text, and
+                  tight and loose lists differ in the author's intent for spacing.
+                tests:
+                  - BlockLayouter_Layout_BulletList_MarkersBesideIndentedContent
+                  - BlockLayouter_Layout_NumberedList_CountsFromStartAndWidensIndentForWideMarkers
+                  - BlockLayouter_Layout_NestedList_IndentsAndUsesNextBullet
+                  - BlockLayouter_Layout_TightAndLooseLists_SpaceItemsDifferently
+                  - BlockLayouter_Layout_EmptyListItem_StillShowsMarker
+
+              - id: PrintMark-BlockLayouter-BlockQuotes
+                title: >-
+                  The BlockLayouter shall lay out a block quotation indented by the quotation indent in the quotation
+                  text color, with a bar of the theme width and color along every row of the quotation that joins the
+                  bars of its neighbors, nested quotations indented and barred once more, and never leave less than a
+                  minimum width for the content.
+                justification: |
+                  The bar and indent set quoted text apart over its whole length, and a bounded minimum width keeps
+                  extreme nesting from leaving no room for text.
+                tests:
+                  - BlockLayouter_Layout_BlockQuote_IndentsWithJoinedBarAndColor
+                  - BlockLayouter_Layout_VeryDeepNesting_KeepsMinimumWidth
+
+              - id: PrintMark-BlockLayouter-CodeBlocks
+                title: >-
+                  The BlockLayouter shall lay out a code block as one row per line in the code style, keeping
+                  indentation and blank lines, expanding tabs to stops of four columns, wrapping lines that are too
+                  long inside the panel padding, on a panel of the theme color over the content width with the padding
+                  above the first line and below the last.
+                justification: |
+                  Code must be reproduced as written; the panel marks the extent of the code and must contain the text
+                  with some padding.
+                tests:
+                  - BlockLayouter_Layout_CodeBlock_KeepsLinesVerbatimOnPaddedPanel
+                  - BlockLayouter_Layout_CodeWithTabs_ExpandsToTabStops
+                  - BlockLayouter_Layout_LongCodeLine_WrapsInsidePanel
+
+              - id: PrintMark-BlockLayouter-ThematicBreaks
+                title: >-
+                  The BlockLayouter shall lay out a horizontal rule as a row of the content width with the thickness
+                  and color of the theme.
+                justification: |
+                  The look of a rule is a theme decision, and its space around it must follow the same spacing rule as
+                  other blocks.
+                tests:
+                  - BlockLayouter_Layout_ThematicBreak_IsRuleRowWithThemeStyleAndSpacing
+
+              - id: PrintMark-BlockLayouter-Spacing
+                title: >-
+                  The BlockLayouter shall leave between two blocks the larger of the space below the first and the space
+                  above the second, and no space between the lines of one block.
+                justification: |
+                  Adding the two spaces would make gaps depend on which blocks meet; taking the larger is the usual
+                  typographic rule and keeps spacing predictable.
+                tests:
+                  - BlockLayouter_Layout_BlockSpacing_UsesLargerOfAdjacentSpaces
+
+              - id: PrintMark-BlockLayouter-Structure
+                title: >-
+                  The BlockLayouter shall tie every line it lays out to the document structure element it belongs to
+                  (heading with its written level, paragraph, list, item, marker, item body, quotation, code block) with
+                  the nesting of the elements, so that all lines of one element share one element.
+                justification: |
+                  The renderer tags the output with the structure; the nesting must reflect that of the document and
+                  elements must be shared between lines so that a paragraph is one element, not one per line.
+                tests:
+                  - BlockLayouter_Layout_Paragraph_BecomesRowsOfBodyLinesInsideContentWidth
+                  - BlockLayouter_Layout_Headings_UseLevelStyleAndKeepWithNext
+                  - BlockLayouter_Layout_BulletList_MarkersBesideIndentedContent
+                  - BlockLayouter_Layout_NestedList_IndentsAndUsesNextBullet
+                  - BlockLayouter_Layout_BlockQuote_IndentsWithJoinedBarAndColor
+                  - BlockLayouter_Layout_CodeBlock_KeepsLinesVerbatimOnPaddedPanel
+
+              - id: PrintMark-BlockLayouter-UnencodableCharacters
+                title: >-
+                  The BlockLayouter shall replace characters that the font of the text cannot show (in text, code, and
+                  list markers) by a question mark and report each distinct character once as a warning with the source
+                  and line of the first place where it was found.
+                justification: |
+                  Text must be showable before it is measured; the first place helps the author find and fix the
+                  character, and one warning per character avoids flooding the author with repeats.
+                tests:
+                  - BlockLayouter_Layout_UnshowableCharacters_AreReplacedAndReportedOncePerCharacter
+                  - BlockLayouter_Layout_UnshowableCharactersInCodeAndBullets_AreReplaced
+
+              - id: PrintMark-BlockLayouter-UnknownBlocks
+                title: >-
+                  The BlockLayouter shall skip a block of a kind it does not know, report it as a warning with its
+                  source and line, and lay out all other blocks.
+                justification: |
+                  Later steps add block kinds; a document must still be completed when a stage does not know one yet,
+                  and the author must be told what is missing.
+                tests:
+                  - BlockLayouter_Layout_UnknownBlock_IsSkippedWithWarning

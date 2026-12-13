@@ -1,0 +1,275 @@
+using System.Text;
+using DemaConsulting.PdfKit;
+using DemaConsulting.PrintMark.Theming;
+
+namespace DemaConsulting.PrintMark.Layout;
+
+/// <summary>
+///     One face of a bundled font family (for example Liberation Sans bold italic), loaded and ready to measure text.
+/// </summary>
+/// <remarks>
+///     <para>
+///         The type exists so that layout code states what it needs (a family with a weight and slant) and measures
+///         with one call, while the PDF font object that the renderer draws with stays reachable through
+///         <see cref="Font"/>. Measuring and drawing both use the same font object and no kerning, so a measured width
+///         is exactly the width that is drawn.
+///     </para>
+///     <para>
+///         Instances are immutable and safe for concurrent use; <see cref="FontLibrary"/> hands out one shared
+///         instance per face.
+///     </para>
+/// </remarks>
+internal sealed class FontFace
+{
+    /// <summary>
+    ///     Initializes a new instance of the <see cref="FontFace"/> class.
+    /// </summary>
+    /// <param name="family">The family name, for example <c>Liberation Sans</c>. Must not be null.</param>
+    /// <param name="bold">Whether this is the bold face of the family.</param>
+    /// <param name="italic">Whether this is the italic face of the family.</param>
+    /// <param name="font">The loaded font. Must not be null.</param>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="family"/> or <paramref name="font"/> is null.</exception>
+    public FontFace(string family, bool bold, bool italic, PdfEmbeddedFont font)
+    {
+        ArgumentNullException.ThrowIfNull(family);
+        ArgumentNullException.ThrowIfNull(font);
+
+        Family = family;
+        Bold = bold;
+        Italic = italic;
+        Font = font;
+    }
+
+    /// <summary>
+    ///     Gets the family name, for example <c>Liberation Sans</c>.
+    /// </summary>
+    public string Family { get; }
+
+    /// <summary>
+    ///     Gets a value indicating whether this is the bold face of the family.
+    /// </summary>
+    public bool Bold { get; }
+
+    /// <summary>
+    ///     Gets a value indicating whether this is the italic face of the family.
+    /// </summary>
+    public bool Italic { get; }
+
+    /// <summary>
+    ///     Gets the loaded font that the renderer draws with.
+    /// </summary>
+    public PdfEmbeddedFont Font { get; }
+
+    /// <summary>
+    ///     Measures the width of a text at a font size.
+    /// </summary>
+    /// <remarks>
+    ///     Kerning is deliberately off: the renderer shows text without kerning, so measured and drawn widths agree, and
+    ///     the width of a text is the sum of the widths of its parts, which line breaking relies on.
+    /// </remarks>
+    /// <param name="text">The text to measure; every character should be showable (see <see cref="CanShow"/>).</param>
+    /// <param name="size">The font size in points.</param>
+    /// <returns>The advance width in points; 0 for an empty text.</returns>
+    public double Measure(string text, double size) => Font.MeasureWidth(text, size, kerning: false);
+
+    /// <summary>
+    ///     Gets the height of the tallest glyphs above the baseline at a font size.
+    /// </summary>
+    /// <param name="size">The font size in points.</param>
+    /// <returns>The ascent in points; positive.</returns>
+    public double Ascent(double size) => Font.Metrics.Ascent * size / 1000.0;
+
+    /// <summary>
+    ///     Gets the depth of the lowest glyphs below the baseline at a font size.
+    /// </summary>
+    /// <param name="size">The font size in points.</param>
+    /// <returns>The descent in points; positive (the distance below the baseline).</returns>
+    public double Descent(double size) => -Font.Metrics.Descent * size / 1000.0;
+
+    /// <summary>
+    ///     Computes the distance of the baseline from the top of a line box, centering the glyphs vertically in the box.
+    /// </summary>
+    /// <param name="size">The font size in points.</param>
+    /// <param name="lineHeight">The height of the line box in points.</param>
+    /// <returns>The distance of the baseline from the top of the line box; half the leading lies above the glyphs.</returns>
+    public double BaselineOffset(double size, double lineHeight) =>
+        ((lineHeight - (Ascent(size) + Descent(size))) / 2) + Ascent(size);
+
+    /// <summary>
+    ///     Determines whether the face has a glyph for a character.
+    /// </summary>
+    /// <param name="codePoint">The Unicode scalar value of the character.</param>
+    /// <returns><see langword="true"/> when the face can show the character; <see langword="false"/> otherwise.</returns>
+    public bool CanShow(int codePoint) => Font.TryGetGlyphId(codePoint, out var glyph) && glyph != 0;
+}
+
+/// <summary>
+///     The fonts PrintMark bundles: loads them from the assembly, hands out the face for a family and style, and makes
+///     text safe to draw with a face.
+/// </summary>
+/// <remarks>
+///     <para>
+///         The library exists so that the output never depends on fonts installed on the machine that compiles it and so
+///         that nothing but this class knows where the font files live. Faces load on first use and are then shared, so
+///         a document pays only for the faces it uses and repeated requests give the same instance.
+///     </para>
+///     <para>
+///         Characters that a face cannot show would be drawn as an empty box and make the PDF file inaccessible, so
+///         <see cref="Substitute"/> replaces them with a question mark before the text is measured or drawn, and reports
+///         what it replaced so that the caller can warn the author.
+///     </para>
+///     <para>
+///         Thread safety: all members are safe for concurrent use. <see cref="Default"/> is a process-wide instance;
+///         fonts are immutable, so sharing it between compilations is safe.
+///     </para>
+/// </remarks>
+internal sealed class FontLibrary
+{
+    /// <summary>
+    ///     The bundled family names, in the order sans-serif, serif, fixed-pitch.
+    /// </summary>
+    private static readonly string[] Families = [BuiltInTheme.SansFamily, BuiltInTheme.SerifFamily, BuiltInTheme.MonoFamily];
+
+    /// <summary>
+    ///     The lazily loaded faces by canonical family name, bold, and italic; fixed after construction.
+    /// </summary>
+    private readonly Dictionary<(string Family, bool Bold, bool Italic), Lazy<FontFace>> _faces = [];
+
+    /// <summary>
+    ///     Initializes a new instance of the <see cref="FontLibrary"/> class with all bundled faces registered but none
+    ///     loaded yet.
+    /// </summary>
+    public FontLibrary()
+    {
+        // Register one lazy loader per face so that loading is thread safe and happens at most once
+        foreach (var family in Families)
+        {
+            foreach (var bold in new[] { false, true })
+            {
+                foreach (var italic in new[] { false, true })
+                {
+                    var key = (family, bold, italic);
+                    _faces[key] = new Lazy<FontFace>(
+                        () => Load(family, bold, italic),
+                        LazyThreadSafetyMode.ExecutionAndPublication);
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Gets the process-wide library, which keeps the loaded faces for the life of the process.
+    /// </summary>
+    public static FontLibrary Default { get; } = new();
+
+    /// <summary>
+    ///     Gets the names of the bundled families.
+    /// </summary>
+    public static IReadOnlyList<string> BundledFamilies => Families;
+
+    /// <summary>
+    ///     Determines whether a character is white space that layout turns into an ordinary space, so that it needs no
+    ///     glyph of its own.
+    /// </summary>
+    /// <remarks>
+    ///     Non-breaking spaces are not included: they keep words together and are drawn with their own glyph.
+    /// </remarks>
+    /// <param name="rune">The character to test.</param>
+    /// <returns><see langword="true"/> for white space that line breaking folds into a space.</returns>
+    public static bool IsBreakingWhitespace(Rune rune) =>
+        Rune.IsWhiteSpace(rune) && rune.Value is not (0xA0 or 0x2007 or 0x202F);
+
+    /// <summary>
+    ///     Gets the face of a family in a weight and slant.
+    /// </summary>
+    /// <param name="family">
+    ///     The family name (<c>Liberation Sans</c>, <c>Liberation Serif</c>, or <c>Liberation Mono</c>); the comparison
+    ///     ignores case.
+    /// </param>
+    /// <param name="bold"><see langword="true"/> for the bold face.</param>
+    /// <param name="italic"><see langword="true"/> for the italic face.</param>
+    /// <returns>The shared face; the same instance for the same arguments.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="family"/> is null.</exception>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="family"/> is not a bundled family.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when a font file is missing from the assembly (a packaging defect).</exception>
+    public FontFace Resolve(string family, bool bold, bool italic)
+    {
+        ArgumentNullException.ThrowIfNull(family);
+
+        // Match the family ignoring case so a theme author's capitalization cannot cause a failure
+        var canonical = Array.Find(Families, name => string.Equals(name, family, StringComparison.OrdinalIgnoreCase))
+            ?? throw new ArgumentException($"'{family}' is not a bundled font family.", nameof(family));
+
+        return _faces[(canonical, bold, italic)].Value;
+    }
+
+    /// <summary>
+    ///     Replaces the characters that a face cannot show by a question mark.
+    /// </summary>
+    /// <remarks>
+    ///     White space that line breaking folds into spaces is left alone, because it is never drawn. Text that the face
+    ///     can show completely is returned unchanged (the same string instance).
+    /// </remarks>
+    /// <param name="face">The face the text will be measured and drawn with. Must not be null.</param>
+    /// <param name="text">The text to make showable. Must not be null.</param>
+    /// <param name="replaced">
+    ///     Optional collection that receives the Unicode scalar value of every character that was replaced, once per
+    ///     occurrence; pass <see langword="null"/> when the caller does not need them.
+    /// </param>
+    /// <returns>The text with every character that the face cannot show replaced by <c>?</c>.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="face"/> or <paramref name="text"/> is null.</exception>
+    public static string Substitute(FontFace face, string text, ICollection<int>? replaced = null)
+    {
+        ArgumentNullException.ThrowIfNull(face);
+        ArgumentNullException.ThrowIfNull(text);
+
+        // Copy-on-write: build a new string only when the first unshowable character is found
+        StringBuilder? result = null;
+        var index = 0;
+        foreach (var rune in text.EnumerateRunes())
+        {
+            if (IsBreakingWhitespace(rune) || face.CanShow(rune.Value))
+            {
+                result?.Append(rune);
+            }
+            else
+            {
+                result ??= new StringBuilder(text, 0, index, text.Length);
+                result.Append('?');
+                replaced?.Add(rune.Value);
+            }
+
+            index += rune.Utf16SequenceLength;
+        }
+
+        return result?.ToString() ?? text;
+    }
+
+    /// <summary>
+    ///     Loads one bundled face from the assembly.
+    /// </summary>
+    /// <param name="family">The canonical family name.</param>
+    /// <param name="bold">Whether to load the bold face.</param>
+    /// <param name="italic">Whether to load the italic face.</param>
+    /// <returns>The loaded face.</returns>
+    /// <exception cref="InvalidOperationException">Thrown when the font file is not embedded in the assembly.</exception>
+    private static FontFace Load(string family, bool bold, bool italic)
+    {
+        // The resource names follow the file names of the bundled fonts: LiberationSans-BoldItalic.ttf and so on
+        var style = (bold, italic) switch
+        {
+            (false, false) => "Regular",
+            (true, false) => "Bold",
+            (false, true) => "Italic",
+            _ => "BoldItalic"
+        };
+        var name = $"DemaConsulting.PrintMark.Fonts.{family.Replace(" ", string.Empty, StringComparison.Ordinal)}-{style}.ttf";
+
+        using var stream = typeof(FontLibrary).Assembly.GetManifestResourceStream(name)
+            ?? throw new InvalidOperationException($"The bundled font '{name}' is missing from the assembly.");
+        using var buffer = new MemoryStream();
+        stream.CopyTo(buffer);
+
+        return new FontFace(family, bold, italic, PdfEmbeddedFont.Load(buffer.ToArray()));
+    }
+}

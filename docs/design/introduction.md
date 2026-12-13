@@ -28,6 +28,8 @@ software items, specifically:
 - **MarkdownParser (Unit)** — Turns Markdown sources into the document model, with fallbacks and diagnostics
 - **DocumentModel (Unit)** — The format-independent document description and the diagnostics every stage reports
 - **Theming (Subsystem)** — Page geometry and appearance, with the **Theme** and **BuiltInTheme** units
+- **Layout (Subsystem)** — Document and theme to pages of positioned content, with the **FontLibrary**,
+  **LineBreaker**, **BlockLayouter**, **Paginator**, and **PageLayout** units
 
 The following runtime OTS items and Shared Packages are also covered; they ship with the library:
 
@@ -77,10 +79,11 @@ the OTS tools listed in Scope never ship, so they are the parts of the `Toolchai
 
 ![Software Structure](SoftwareStructureView.svg)
 
-The system consists of two units directly under it (`MarkdownParser` and `DocumentModel`) and the `Theming` subsystem
-with its two units (`Theme` and `BuiltInTheme`). The runtime OTS items (Markdig and the Liberation Fonts) and the Shared
-Package (PdfKit) are parts of the system in the model. The layout, rendering, and compiler stages that complete the
-pipeline are added by later work and appear here when they exist.
+The system consists of two units directly under it (`MarkdownParser` and `DocumentModel`), the `Theming` subsystem with
+its two units (`Theme` and `BuiltInTheme`), and the `Layout` subsystem with its five units (`FontLibrary`,
+`LineBreaker`, `BlockLayouter`, `Paginator`, and `PageLayout`). The runtime OTS items (Markdig and the Liberation Fonts)
+and the Shared Package (PdfKit) are parts of the system in the model. The rendering and compiler stages that complete
+the pipeline are added by later work and appear here when they exist.
 
 The diagram below complements the structure view by showing the library in its run-time context. It is a placeholder
 that the repository-level documentation update replaces: its boxes still show the template's example items.
@@ -106,11 +109,17 @@ src/DemaConsulting.PrintMark/
 │   ├── Theme.cs                — Typed page geometry and appearance values (Theme unit)
 │   └── BuiltInTheme.cs         — Default theme per paper size (BuiltInTheme unit)
 └── Layout/
+    ├── FontLibrary.cs         — Bundled font faces, measuring, and character substitution (FontLibrary unit)
+    ├── LineBreaker.cs         — Greedy line breaking, justification, and code wrapping (LineBreaker unit)
+    ├── BlockLayouter.cs       — Blocks to rows: lists, quotations, code, headings, spacing (BlockLayouter unit)
+    ├── FlowRow.cs             — Row types produced by the block layouter (BlockLayouter unit)
+    ├── Paginator.cs           — Rows to pages, header and footer, positions (Paginator unit)
+    ├── PageLayout.cs          — Positioned-box types and structure elements (PageLayout unit)
     └── Fonts/thirdparty/       — Bundled Liberation Fonts, license texts, and provenance note (Liberation Fonts OTS item)
 ```
 
-Folders mirror subsystems (`Theming/`); units directly under the system sit at the top of the project folder. The
-`Layout/Fonts/thirdparty/` folder is data of the Liberation Fonts OTS item, not a software unit.
+Folders mirror subsystems (`Theming/`, `Layout/`); units directly under the system sit at the top of the project folder.
+The `Layout/Fonts/thirdparty/` folder is data of the Liberation Fonts OTS item, not a software unit.
 
 ## Document Conventions
 

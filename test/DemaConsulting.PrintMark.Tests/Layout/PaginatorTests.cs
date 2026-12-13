@@ -1,0 +1,575 @@
+using DemaConsulting.PrintMark.Layout;
+using DemaConsulting.PrintMark.Theming;
+using static DemaConsulting.PrintMark.Tests.Layout.LayoutTestSupport;
+
+namespace DemaConsulting.PrintMark.Tests.Layout;
+
+/// <summary>
+///     Unit tests for <see cref="Paginator"/>: page breaks, keep-with-next, widow and orphan control, overflow, the
+///     placement of panels, rules, text, and links on the page, and the running header and footer. The block layouter,
+///     line breaker, theme, and fonts are documented dependencies and are used for real.
+/// </summary>
+public class PaginatorTests
+{
+    /// <summary>
+    ///     Creates a theme whose pages are only as tall as asked, so that page breaks can be provoked with a few
+    ///     paragraphs. The margins are 50 points at the top and bottom and 72 at the sides, so the content area is
+    ///     <c>height - 100</c> points tall.
+    /// </summary>
+    /// <param name="height">The page height in points.</param>
+    /// <returns>The theme.</returns>
+    private static Theme ShortPageTheme(double height)
+    {
+        var theme = DefaultTheme();
+        return theme with { Page = new PageSetup(612, height, new Margins(50, 72, 50, 72)) };
+    }
+
+    /// <summary>
+    ///     Lays out a document with a theme and the title "Test".
+    /// </summary>
+    /// <param name="document">The document.</param>
+    /// <param name="theme">The theme.</param>
+    /// <returns>The layout.</returns>
+    private static PageLayout Layout(Document document, Theme theme) =>
+        Paginator.Paginate(document, theme, FontLibrary.Default, "Test");
+
+    /// <summary>
+    ///     Creates single-line paragraphs "f1", "f2" and so on.
+    /// </summary>
+    /// <param name="count">The number of paragraphs.</param>
+    /// <returns>The paragraphs.</returns>
+    private static Block[] Fillers(int count) => Enumerable.Range(1, count).Select(i => (Block)Para($"f{i}")).ToArray();
+
+    /// <summary>
+    ///     Creates a paragraph of four lines separated by hard breaks.
+    /// </summary>
+    /// <param name="lines">The number of lines.</param>
+    /// <returns>The paragraph, whose lines read "l1", "l2" and so on.</returns>
+    private static Paragraph LinesParagraph(int lines)
+    {
+        var content = new List<IInline>();
+        for (var i = 1; i <= lines; i++)
+        {
+            if (i > 1)
+            {
+                content.Add(new HardBreak());
+            }
+
+            content.Add(new TextRun($"l{i}"));
+        }
+
+        return ParaOf(content.ToArray());
+    }
+
+    /// <summary>
+    ///     Proves that a document without content has one page that carries only the header and the footer.
+    /// </summary>
+    [Fact]
+    public void Paginator_Paginate_EmptyDocument_HasOnePageWithOnlyHeaderAndFooter()
+    {
+        // Act
+        var layout = Paginate(Doc());
+
+        // Assert
+        var page = Assert.Single(layout.Pages);
+        Assert.Equal(1, page.Number);
+        Assert.Equal([ItemRole.Header, ItemRole.Footer], page.Items.OfType<PlacedText>().Select(text => text.Role).ToArray());
+        Assert.Empty(ContentOf(page));
+        Assert.Equal(1, layout.PageCount);
+        Assert.Empty(layout.Diagnostics);
+    }
+
+    /// <summary>
+    ///     Proves that the layout carries the page geometry of the theme, for both paper sizes, and that content
+    ///     stays between the margins.
+    /// </summary>
+    [Fact]
+    public void Paginator_Paginate_PageSizes_UseThemeGeometryAndKeepContentInsideMargins()
+    {
+        foreach (var size in new[] { PageSize.Letter, PageSize.A4 })
+        {
+            // Arrange
+            var theme = BuiltInTheme.Create(size);
+
+            // Act
+            var layout = Layout(Doc(Head(1, "Title"), Para(Words(400)), Code(new string('x', 400))), theme);
+
+            // Assert: the setup is the theme's, and every content item lies inside the content area
+            Assert.Equal(theme.Page, layout.Setup);
+            var margins = theme.Page.Margins;
+            foreach (var item in layout.Pages.SelectMany(page => page.Items).Where(item => item is not PlacedText { Role: not ItemRole.Content }))
+            {
+                Assert.True(item.Bounds.X >= margins.Left - 0.001, $"{item}");
+                Assert.True(item.Bounds.Right <= theme.Page.Width - margins.Right + 0.001, $"{item}");
+                Assert.True(item.Bounds.Y >= margins.Top - 0.001, $"{item}");
+                Assert.True(item.Bounds.Bottom <= theme.Page.Height - margins.Bottom + 0.001, $"{item}");
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Proves that a long document continues on further pages, numbered from 1 in order, that no line is lost or
+    ///     reordered, that the first line of every page is at the top of the content area, and that lines on a page do
+    ///     not overlap.
+    /// </summary>
+    [Fact]
+    public void Paginator_Paginate_LongText_ContinuesOnNumberedPagesWithoutLosingLines()
+    {
+        // Arrange
+        var theme = DefaultTheme();
+        var text = Words(3000);
+
+        // Act
+        var layout = Layout(Doc(Para(text)), theme);
+
+        // Assert
+        Assert.True(layout.PageCount > 2);
+        Assert.Equal(Enumerable.Range(1, layout.PageCount), layout.Pages.Select(page => page.Number));
+        Assert.Equal(text, string.Join(' ', ContentLines(layout)));
+        foreach (var page in layout.Pages)
+        {
+            var lines = ContentOf(page);
+            Assert.Equal(theme.Page.Margins.Top, lines[0].Bounds.Y, 6);
+            for (var i = 1; i < lines.Count; i++)
+            {
+                Assert.True(lines[i].Bounds.Y >= lines[i - 1].Bounds.Bottom - 0.001);
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Proves that a page is filled until the next row would not fit: the space left at the bottom of a page is
+    ///     smaller than the next row together with its spacing.
+    /// </summary>
+    [Fact]
+    public void Paginator_Paginate_Rows_FillPageBeforeBreaking()
+    {
+        // Arrange: single-line paragraphs have no widow or orphan constraint; the content area is 100 points tall
+        var theme = ShortPageTheme(200);
+        var rowHeight = theme.Body.Text.Size * theme.Body.Text.LineHeight;
+
+        // Act
+        var layout = Layout(Doc(Fillers(30)), theme);
+
+        // Assert
+        var contentBottom = theme.Page.Height - theme.Page.Margins.Bottom;
+        foreach (var page in layout.Pages.Take(layout.PageCount - 1))
+        {
+            var last = ContentOf(page)[^1];
+            Assert.True(contentBottom - last.Bounds.Bottom < theme.Body.SpaceAfter + rowHeight, $"page {page.Number}");
+        }
+
+        Assert.Equal(4, ContentOf(layout.Pages[0]).Count);
+    }
+
+    /// <summary>
+    ///     Proves that a heading that would be the last line of a page moves to the next page together with the text
+    ///     that follows it.
+    /// </summary>
+    [Fact]
+    public void Paginator_Paginate_HeadingAtPageEnd_MovesToNextPageWithFollowingText()
+    {
+        // Arrange: three paragraphs fill the page so that the heading fits but the paragraph after it does not
+        var theme = ShortPageTheme(200);
+
+        // Act
+        var layout = Layout(Doc(Fillers(3).Append(Head(4, "Heading")).Append(Para("after")).ToArray()), theme);
+
+        // Assert
+        Assert.Equal(2, layout.PageCount);
+        Assert.Equal(["f1", "f2", "f3"], ContentOf(layout.Pages[0]).Select(text => text.Text).ToArray());
+        Assert.Equal(["Heading", "after"], ContentOf(layout.Pages[1]).Select(text => text.Text).ToArray());
+    }
+
+    /// <summary>
+    ///     Proves that a paragraph is split between pages only so that at least two lines stay on each side: with room
+    ///     for three of four lines, two lines stay.
+    /// </summary>
+    [Fact]
+    public void Paginator_Paginate_ParagraphSplit_LeavesAtLeastTwoLinesOnEachPage()
+    {
+        // Arrange: room for three of the four lines would leave a single line (a widow) on the next page
+        var theme = ShortPageTheme(200);
+
+        // Act
+        var layout = Layout(Doc(Fillers(2).Append(LinesParagraph(4)).ToArray()), theme);
+
+        // Assert
+        Assert.Equal(2, layout.PageCount);
+        Assert.Equal(["f1", "f2", "l1", "l2"], ContentOf(layout.Pages[0]).Select(text => text.Text).ToArray());
+        Assert.Equal(["l3", "l4"], ContentOf(layout.Pages[1]).Select(text => text.Text).ToArray());
+    }
+
+    /// <summary>
+    ///     Proves that a paragraph of which only one line fits at the bottom of a page moves to the next page as a
+    ///     whole instead of leaving an orphan.
+    /// </summary>
+    [Fact]
+    public void Paginator_Paginate_RoomForOneLine_MovesWholeParagraphToNextPage()
+    {
+        // Arrange
+        var theme = ShortPageTheme(200);
+
+        // Act
+        var layout = Layout(Doc(Fillers(3).Append(LinesParagraph(4)).ToArray()), theme);
+
+        // Assert
+        Assert.Equal(["f1", "f2", "f3"], ContentOf(layout.Pages[0]).Select(text => text.Text).ToArray());
+        Assert.Equal(["l1", "l2", "l3", "l4"], ContentOf(layout.Pages[1]).Select(text => text.Text).ToArray());
+    }
+
+    /// <summary>
+    ///     Proves that a paragraph of three lines (which cannot leave two on each side) is never split.
+    /// </summary>
+    [Fact]
+    public void Paginator_Paginate_ThreeLineParagraph_IsNeverSplit()
+    {
+        // Arrange: the content area is 90 points tall; two paragraphs and two lines of the third would fit
+        var theme = ShortPageTheme(190);
+
+        // Act
+        var layout = Layout(Doc(Fillers(2).Append(LinesParagraph(3)).ToArray()), theme);
+
+        // Assert
+        Assert.Equal(["f1", "f2"], ContentOf(layout.Pages[0]).Select(text => text.Text).ToArray());
+        Assert.Equal(["l1", "l2", "l3"], ContentOf(layout.Pages[1]).Select(text => text.Text).ToArray());
+    }
+
+    /// <summary>
+    ///     Proves that when a row is taller than the content area, or no allowed break exists, every row is still
+    ///     placed (one per page at worst) and layout ends.
+    /// </summary>
+    [Fact]
+    public void Paginator_Paginate_RowsTallerThanPage_AreAllPlacedOnePerPage()
+    {
+        // Arrange: a content area of 10 points is shorter than any line
+        var theme = ShortPageTheme(110);
+
+        // Act
+        var layout = Layout(Doc(LinesParagraph(3)), theme);
+
+        // Assert
+        Assert.Equal(3, layout.PageCount);
+        Assert.Equal(["l1", "l2", "l3"], ContentLines(layout).ToArray());
+    }
+
+    /// <summary>
+    ///     Proves that a heading followed by something that cannot be moved is placed where the content stops
+    ///     fitting, rather than looping or dropping content, when no allowed break exists on the page.
+    /// </summary>
+    [Fact]
+    public void Paginator_Paginate_NoAllowedBreakOnPage_BreaksWhereContentStopsFitting()
+    {
+        // Arrange: a single page-high chain of headings that all want to stay with the next block
+        var theme = ShortPageTheme(150);
+        var headings = Enumerable.Range(1, 12).Select(i => (Block)Head(2, $"h{i}")).ToArray();
+
+        // Act
+        var layout = Layout(Doc(headings), theme);
+
+        // Assert: all headings are present, in order, on more than one page
+        Assert.True(layout.PageCount > 1);
+        Assert.Equal(headings.Length, ContentLines(layout).Count);
+        Assert.Equal(Enumerable.Range(1, 12).Select(i => $"h{i}"), ContentLines(layout));
+    }
+
+    /// <summary>
+    ///     Proves that the panel of a code block continues on every page the block spans: the panels of the rows of a
+    ///     page form one connected stretch that starts at the top of the content area on every page after the first.
+    /// </summary>
+    [Fact]
+    public void Paginator_Paginate_CodeBlockAcrossPages_PanelContinuesOnEachPage()
+    {
+        // Arrange
+        var theme = ShortPageTheme(200);
+        var code = string.Join('\n', Enumerable.Range(1, 40).Select(i => $"line {i}"));
+
+        // Act
+        var layout = Layout(Doc(Code(code)), theme);
+
+        // Assert
+        Assert.True(layout.PageCount > 2);
+        foreach (var page in layout.Pages)
+        {
+            var fills = page.Items.OfType<PlacedFill>().ToList();
+            Assert.NotEmpty(fills);
+            for (var i = 1; i < fills.Count; i++)
+            {
+                Assert.Equal(fills[i - 1].Bounds.Bottom, fills[i].Bounds.Y, 6);
+            }
+
+            Assert.All(fills, fill => Assert.Equal(theme.Page.Margins.Left, fill.Bounds.X));
+            Assert.All(fills, fill => Assert.Equal(theme.Page.ContentWidth, fill.Bounds.Width, 6));
+        }
+
+        Assert.All(layout.Pages.Skip(1), page => Assert.Equal(theme.Page.Margins.Top, page.Items.OfType<PlacedFill>().First().Bounds.Y, 6));
+        Assert.Equal(40, ContentLines(layout).Count);
+    }
+
+    /// <summary>
+    ///     Proves that the bar of a quotation is one connected stretch on a page, covering the space between its
+    ///     paragraphs, and that a panel is drawn before the text on it.
+    /// </summary>
+    [Fact]
+    public void Paginator_Paginate_BlockQuote_BarCoversSpaceBetweenParagraphsAndIsDrawnBeforeText()
+    {
+        // Arrange
+        var theme = DefaultTheme();
+
+        // Act
+        var layout = Layout(Doc(Quote(Para("first paragraph"), Para("second paragraph"))), theme);
+
+        // Assert: two bars (one per row) with no gap between them
+        var items = layout.Pages[0].Items.ToList();
+        var bars = items.OfType<PlacedFill>().ToList();
+        Assert.Equal(2, bars.Count);
+        Assert.Equal(bars[0].Bounds.Bottom, bars[1].Bounds.Y, 6);
+        Assert.Equal(theme.Quote.BarWidth, bars[0].Bounds.Width);
+        Assert.Equal(theme.Page.Margins.Left, bars[0].Bounds.X);
+
+        // Assert: the first row's bar precedes its text in the drawing order
+        Assert.True(items.IndexOf(bars[0]) < items.IndexOf(items.OfType<PlacedText>().First(text => text.Role == ItemRole.Content)));
+    }
+
+    /// <summary>
+    ///     Proves that a horizontal rule is placed as a thin rectangle of the content width with the theme color.
+    /// </summary>
+    [Fact]
+    public void Paginator_Paginate_ThematicBreak_PlacesRuleOfContentWidth()
+    {
+        // Arrange
+        var theme = DefaultTheme();
+
+        // Act
+        var layout = Layout(Doc(Para("above"), Rule(), Para("below")), theme);
+
+        // Assert
+        var rule = layout.Pages[0].Items.OfType<PlacedRule>().Single();
+        var content = ContentOf(layout.Pages[0]);
+        Assert.Equal(theme.Page.Margins.Left, rule.Bounds.X);
+        Assert.Equal(theme.Page.ContentWidth, rule.Bounds.Width, 6);
+        Assert.Equal(theme.Rule.Thickness, rule.Bounds.Height, 6);
+        Assert.Equal(theme.Rule.Color, rule.Color);
+        Assert.True(rule.Bounds.Y > content[0].Bounds.Bottom);
+        Assert.True(content[1].Bounds.Y > rule.Bounds.Bottom);
+    }
+
+    /// <summary>
+    ///     Proves that a justified paragraph is placed so that every line but the last spans the whole content width
+    ///     with its runs placed contiguously, and that the extra space is recorded.
+    /// </summary>
+    [Fact]
+    public void Paginator_Paginate_JustifiedParagraph_RunsSpanContentWidthWithRecordedExtraSpace()
+    {
+        // Arrange
+        var theme = DefaultTheme() with { Body = DefaultTheme().Body with { Alignment = TextAlignment.Justify } };
+        var left = theme.Page.Margins.Left;
+
+        // Act
+        var layout = Layout(Doc(ParaOf(new TextRun(Words(30) + " "), new Strong([new TextRun(Words(20))]), new TextRun(" " + Words(30)))), theme);
+
+        // Assert
+        var lines = ContentOf(layout.Pages[0]);
+        Assert.True(lines.Count > 3);
+        foreach (var line in lines.Take(lines.Count - 1))
+        {
+            Assert.True(line.ExtraSpace > 0);
+            Assert.Equal(left, line.Runs[0].X, 6);
+            Assert.Equal(left + theme.Page.ContentWidth, line.Runs[^1].X + line.Runs[^1].Width, 3);
+            for (var i = 1; i < line.Runs.Count; i++)
+            {
+                Assert.Equal(line.Runs[i - 1].X + line.Runs[i - 1].Width, line.Runs[i].X, 6);
+            }
+
+            Assert.Equal(theme.Page.ContentWidth, line.Bounds.Width, 3);
+        }
+
+        Assert.Equal(0, lines[^1].ExtraSpace);
+    }
+
+    /// <summary>
+    ///     Proves that each line of a link that wraps gets its own rectangle, all of the same link element with the
+    ///     address, and that a link inside a line covers exactly its text.
+    /// </summary>
+    [Fact]
+    public void Paginator_Paginate_Links_GetOneRectanglePerLineWithSameElement()
+    {
+        // Arrange
+        var wrapped = ParaOf(new Link("https://example.com/a", [new TextRun(Words(60))]));
+        var inline = ParaOf(new TextRun("see "), new Link("https://example.com/b", [new TextRun("here")]), new TextRun(" now"));
+
+        // Act
+        var layout = Layout(Doc(wrapped, inline), DefaultTheme());
+
+        // Assert: the wrapped link has a rectangle on each of its lines
+        var items = layout.Pages[0].Items;
+        var links = items.OfType<PlacedLink>().ToList();
+        var wrappedLines = ContentOf(layout.Pages[0]).Where(text => text.Node!.Kind == StructureKind.Paragraph && text.Runs.Any(run => run.Link is { Uri: "https://example.com/a" })).ToList();
+        var wrappedLinks = links.Where(link => link.Node.Uri == "https://example.com/a").ToList();
+        Assert.True(wrappedLinks.Count > 1);
+        Assert.Equal(wrappedLines.Count, wrappedLinks.Count);
+        Assert.Single(wrappedLinks.Select(link => link.Node).Distinct());
+        for (var i = 0; i < wrappedLinks.Count; i++)
+        {
+            Assert.Equal(wrappedLines[i].Bounds.X, wrappedLinks[i].Bounds.X, 6);
+            Assert.Equal(wrappedLines[i].Bounds.Width, wrappedLinks[i].Bounds.Width, 6);
+            Assert.Equal(wrappedLines[i].Bounds.Y, wrappedLinks[i].Bounds.Y, 6);
+            Assert.Equal(wrappedLines[i].Bounds.Height, wrappedLinks[i].Bounds.Height, 6);
+        }
+
+        // Assert: the inline link covers only the word "here"
+        var here = links.Single(link => link.Node.Uri == "https://example.com/b");
+        var line = ContentOf(layout.Pages[0]).Single(text => text.Text == "see here now");
+        var hereRun = line.Runs.Single(run => run.Text == "here");
+        Assert.Equal(hereRun.X, here.Bounds.X, 6);
+        Assert.Equal(hereRun.Width, here.Bounds.Width, 6);
+    }
+
+    /// <summary>
+    ///     Proves that the title, page number, and page count are filled into the running text on every page, with the
+    ///     header at the left and the footer centered inside the margins.
+    /// </summary>
+    [Fact]
+    public void Paginator_Paginate_RunningText_FillsFieldsOnEveryPageAndPlacesThem()
+    {
+        // Arrange
+        var theme = DefaultTheme();
+
+        // Act
+        var layout = Paginator.Paginate(Doc(Para(Words(2000))), theme, FontLibrary.Default, "My Title");
+
+        // Assert
+        Assert.True(layout.PageCount > 1);
+        foreach (var page in layout.Pages)
+        {
+            var header = page.Items.OfType<PlacedText>().Single(text => text.Role == ItemRole.Header);
+            var footer = page.Items.OfType<PlacedText>().Single(text => text.Role == ItemRole.Footer);
+            Assert.Equal("My Title", header.Text);
+            Assert.Equal($"Page {page.Number} of {layout.PageCount}", footer.Text);
+            Assert.Null(header.Node);
+            Assert.Null(footer.Node);
+            Assert.Equal(theme.Page.Margins.Left, header.Bounds.X, 6);
+            Assert.Equal(theme.Furniture.HeaderDistance, header.Bounds.Y, 6);
+            Assert.Equal(theme.Page.Margins.Left + ((theme.Page.ContentWidth - footer.Bounds.Width) / 2), footer.Bounds.X, 6);
+            Assert.Equal(theme.Page.Height - theme.Furniture.FooterDistance, footer.Bounds.Bottom, 6);
+            Assert.InRange(header.Baseline, header.Bounds.Y, header.Bounds.Bottom);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that right-aligned running text ends at the right margin, and that a theme without header and
+    ///     footer places none.
+    /// </summary>
+    [Fact]
+    public void Paginator_Paginate_RunningTextAlignmentAndAbsence_FollowsTheme()
+    {
+        // Arrange
+        var theme = DefaultTheme();
+        var right = theme with { Furniture = theme.Furniture with { Footer = new RunningText("p. {page}", TextAlignment.Right), Header = null } };
+        var none = theme with { Furniture = theme.Furniture with { Footer = null, Header = null } };
+
+        // Act
+        var rightLayout = Layout(Doc(Para("x")), right);
+        var noneLayout = Layout(Doc(Para("x")), none);
+
+        // Assert
+        var footer = rightLayout.Pages[0].Items.OfType<PlacedText>().Single(text => text.Role != ItemRole.Content);
+        Assert.Equal(ItemRole.Footer, footer.Role);
+        Assert.Equal("p. 1", footer.Text);
+        Assert.Equal(theme.Page.Width - theme.Page.Margins.Right, footer.Bounds.Right, 6);
+        Assert.DoesNotContain(noneLayout.Pages[0].Items, item => item is PlacedText { Role: not ItemRole.Content });
+    }
+
+    /// <summary>
+    ///     Proves that a title too wide for the line is shortened with an ellipsis so that it fits, and that an empty
+    ///     title leaves no header.
+    /// </summary>
+    [Fact]
+    public void Paginator_Paginate_TitleTooWideOrEmpty_IsShortenedOrOmitted()
+    {
+        // Arrange
+        var theme = DefaultTheme();
+
+        // Act
+        var longTitle = Paginator.Paginate(Doc(Para("x")), theme, FontLibrary.Default, Words(80));
+        var emptyTitle = Paginator.Paginate(Doc(Para("x")), theme, FontLibrary.Default, string.Empty);
+
+        // Assert
+        var header = longTitle.Pages[0].Items.OfType<PlacedText>().Single(text => text.Role == ItemRole.Header);
+        Assert.EndsWith("\u2026", header.Text, StringComparison.Ordinal);
+        Assert.StartsWith("alpha", header.Text, StringComparison.Ordinal);
+        Assert.True(header.Bounds.Width <= theme.Page.ContentWidth + 0.001);
+        Assert.DoesNotContain(emptyTitle.Pages[0].Items, item => item is PlacedText { Role: ItemRole.Header });
+    }
+
+    /// <summary>
+    ///     Proves that a header or footer placed so near the content that the margin would not keep them apart reduces
+    ///     the content area instead of overlapping it.
+    /// </summary>
+    [Fact]
+    public void Paginator_Paginate_FurnitureReachingIntoMargin_ReservesItsSpace()
+    {
+        // Arrange: a header that ends below the top margin
+        var theme = DefaultTheme();
+        var low = theme with { Furniture = theme.Furniture with { HeaderDistance = 100 } };
+        var lineHeight = theme.Furniture.Text.Size * theme.Furniture.Text.LineHeight;
+
+        // Act
+        var layout = Layout(Doc(Para("x")), low);
+
+        // Assert: the first content line starts below the header
+        var first = ContentOf(layout.Pages[0])[0];
+        Assert.Equal(100 + lineHeight, first.Bounds.Y, 6);
+    }
+
+    /// <summary>
+    ///     Proves that a character that cannot be shown in the title is replaced and reported, and is reported once
+    ///     when the document text contains the same character.
+    /// </summary>
+    [Fact]
+    public void Paginator_Paginate_UnshowableCharacterInTitleAndText_IsReplacedAndReportedOnce()
+    {
+        // Act
+        var layout = Paginator.Paginate(Doc(Para("text \u2713")), DefaultTheme(), FontLibrary.Default, "Report \u2713");
+
+        // Assert
+        Assert.Equal("Report ?", layout.Pages[0].Items.OfType<PlacedText>().Single(text => text.Role == ItemRole.Header).Text);
+        var diagnostic = Assert.Single(layout.Diagnostics);
+        Assert.Equal(DiagnosticCodes.UnencodableCharacter, diagnostic.Code);
+    }
+
+    /// <summary>
+    ///     Proves that the same input gives the same layout: the same pages, items, positions, and text.
+    /// </summary>
+    [Fact]
+    public void Paginator_Paginate_SameInputTwice_GivesSameLayout()
+    {
+        // Arrange
+        var document = Doc(Head(1, "Title"), Para(Words(500)), ListOf(true, false, "a", "b"), Quote(Para("q")), Code("x\ny"), Rule());
+
+        // Act
+        string Describe(PageLayout layout) => string.Join(
+            "|",
+            layout.Pages.SelectMany(page => page.Items.Select(item => $"{page.Number}:{item.GetType().Name}:{item.Bounds}:{(item as PlacedText)?.Text}")));
+        var first = Describe(Paginate(document));
+        var second = Describe(Paginate(document));
+
+        // Assert
+        Assert.Equal(first, second);
+        Assert.NotEmpty(first);
+    }
+
+    /// <summary>
+    ///     Proves that null arguments are rejected.
+    /// </summary>
+    [Fact]
+    public void Paginator_Paginate_NullArguments_ThrowArgumentNullException()
+    {
+        // Act / Assert
+        var theme = DefaultTheme();
+        Assert.Throws<ArgumentNullException>(() => Paginator.Paginate(null!, theme, FontLibrary.Default, "t"));
+        Assert.Throws<ArgumentNullException>(() => Paginator.Paginate(Doc(), null!, FontLibrary.Default, "t"));
+        Assert.Throws<ArgumentNullException>(() => Paginator.Paginate(Doc(), theme, null!, "t"));
+        Assert.Throws<ArgumentNullException>(() => Paginator.Paginate(Doc(), theme, FontLibrary.Default, null!));
+    }
+}

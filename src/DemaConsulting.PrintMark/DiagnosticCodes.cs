@@ -6,7 +6,7 @@ namespace DemaConsulting.PrintMark;
 /// </summary>
 /// <remarks>
 ///     Codes are never reused or renumbered once released. This class lists the codes of the stages that exist so far
-///     (parsing); later stages add their codes at the end of the sequence.
+///     (parsing and layout); later stages add their codes at the end of the sequence.
 /// </remarks>
 internal static class DiagnosticCodes
 {
@@ -46,4 +46,9 @@ internal static class DiagnosticCodes
     ///     A construct that the parser does not know was found; its text content is written when it has any.
     /// </summary>
     public const string UnsupportedConstruct = "PM0007";
+
+    /// <summary>
+    ///     A character cannot be shown with the bundled fonts; it is replaced by a question mark.
+    /// </summary>
+    public const string UnencodableCharacter = "PM0008";
 }
