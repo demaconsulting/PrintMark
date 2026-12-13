@@ -217,11 +217,73 @@ public class LineBreakerTests
         // Act
         var blank = LineBreaker.Break([Run("a"), new ForcedBreak(), new ForcedBreak(), Run("b")], 400, false);
         var trailing = LineBreaker.Break([Run("a"), new ForcedBreak()], 400, false);
+        var trailingPair = LineBreaker.Break([Run("a"), new ForcedBreak(), new ForcedBreak()], 400, false);
+        var trailingTriple = LineBreaker.Break([Run("a"), new ForcedBreak(), new ForcedBreak(), new ForcedBreak()], 400, false);
 
-        // Assert
+        // Assert: n consecutive breaks after text leave n - 1 blank lines, whether or not more text follows
         Assert.Equal(["a", string.Empty, "b"], Texts(blank));
         Assert.Empty(blank[1].Segments);
         Assert.Equal(["a"], Texts(trailing));
+        Assert.Equal(["a", string.Empty], Texts(trailingPair));
+        Assert.Equal(["a", string.Empty, string.Empty], Texts(trailingTriple));
+        Assert.All(trailingTriple.Skip(1), line => Assert.Empty(line.Segments));
+    }
+
+    /// <summary>
+    ///     Proves that a hyphen at the start of a styled item still follows the letter that ended the previous item, so
+    ///     that the break opportunity after it is kept across the style change.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_Break_HyphenAtStartOfStyledItem_AllowsBreakAfterHyphen()
+    {
+        // Arrange: "well" is bold and "-known" is plain; the width holds either part but not the whole word
+        var width = Width("well-known") * 0.7;
+
+        // Act
+        var lines = LineBreaker.Break([Run("well", Style(bold: true)), Run("-known")], width, false);
+
+        // Assert: every item of the line is merged by style; the line breaks right after the hyphen
+        Assert.Equal(["well-", "known"], Texts(lines));
+        Assert.Equal(["well", "-"], lines[0].Segments.Select(segment => segment.Text).ToArray());
+    }
+
+    /// <summary>
+    ///     Proves that a hyphen that follows a space or a forced break (at the start of an item) is not a break
+    ///     opportunity: only a hyphen that follows a letter or digit is.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_Break_HyphenAfterSpaceOrForcedBreakAcrossItems_DoesNotCreateBreakOpportunity()
+    {
+        // Arrange: the width holds "-known" but not "well -known"
+        var width = Width("-known") + 1;
+
+        // Act: the hyphen follows a space, or a forced break, at the end of the previous item
+        var afterSpace = LineBreaker.Break([Run("well ", Style(bold: true)), Run("-known")], width, false);
+        var afterBreak = LineBreaker.Break([Run("well", Style(bold: true)), new ForcedBreak(), Run("-known")], width, false);
+
+        // Assert: "-known" stays in one piece on its own line
+        Assert.Equal(["well", "-known"], Texts(afterSpace));
+        Assert.Equal(["well", "-known"], Texts(afterBreak));
+    }
+
+    /// <summary>
+    ///     Proves that a word that contains a non-breaking space and is wider than a whole line is still split between
+    ///     characters: the width limit takes precedence over keeping the words together.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_Break_NonBreakingSpaceInOversizedWord_SplitsToFitWidth()
+    {
+        // Arrange: the joined pair is wider than the line
+        const string pair = "aaaaaaaa\u00A0bbbbbbbb";
+        var width = Width("aaaaaaaa") + 1;
+
+        // Act
+        var lines = LineBreaker.Break([Run(pair)], width, false);
+
+        // Assert: nothing is lost, and every line fits
+        Assert.True(lines.Count > 1);
+        Assert.Equal(pair, string.Concat(Texts(lines)));
+        Assert.All(lines, line => Assert.True(line.Width <= width + 0.001, line.Text));
     }
 
     /// <summary>

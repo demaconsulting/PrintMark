@@ -17,7 +17,8 @@ No setup beyond the standard test runner.
 
 All scenarios below pass on every target framework. A line wider than the width (other than a single character), a lost,
 reordered, or duplicated character, a line that could have taken the next word, a wrong merge of styles, a justified
-line that does not fill the width, or a justified line that should not be stretched is a failure.
+line that does not fill the width, a justified line that should not be stretched, a lost break opportunity at a hyphen
+across styled pieces, or a lost blank line between trailing forced breaks is a failure.
 
 #### Test Scenarios
 
@@ -29,7 +30,13 @@ line that does not fill the width, or a justified line that should not be stretc
   boundaries, give single spaces and trimmed ends.
 - `LineBreaker_Break_NonBreakingSpace_KeepsWordsTogether`: a pair joined by a non-breaking space moves to the next line
   as a unit.
+- `LineBreaker_Break_NonBreakingSpaceInOversizedWord_SplitsToFitWidth`: a joined group wider than a line is split to
+  fit, losing nothing (the width limit takes precedence).
 - `LineBreaker_Break_HyphenInsideWord_AllowsBreakAfterHyphen`: a compound word breaks after its hyphen.
+- `LineBreaker_Break_HyphenAtStartOfStyledItem_AllowsBreakAfterHyphen`: a hyphen that starts an item of another style
+  still follows the letter before it and is a break opportunity.
+- `LineBreaker_Break_HyphenAfterSpaceOrForcedBreakAcrossItems_DoesNotCreateBreakOpportunity`: a hyphen that follows a
+  space or a forced break at an item boundary stays with the next character.
 - `LineBreaker_Break_LeadingHyphen_DoesNotCreateBreakOpportunity`: a hyphen after a space stays with the next character.
 - `LineBreaker_Break_StyledRuns_KeepStylesAndMergeNeighbors`: styles are kept per segment and equal neighbors merge.
 - `LineBreaker_Break_WordAcrossStyles_IsNotSplitBetweenStyles`: a word of two styles moves as a whole.
@@ -37,8 +44,8 @@ line that does not fill the width, or a justified line that should not be stretc
   do.
 - `LineBreaker_Break_ForcedBreak_EndsLineAndIsNotJustified`: a forced break ends the line, and neither line is
   justified.
-- `LineBreaker_Break_ConsecutiveAndTrailingForcedBreaks_KeepBlankLineButNoTrailingLine`: two breaks leave a blank line;
-  a trailing break leaves none.
+- `LineBreaker_Break_ConsecutiveAndTrailingForcedBreaks_KeepBlankLineButNoTrailingLine`: two breaks between texts leave
+  a blank line; a trailing break leaves none, and n trailing breaks leave n - 1 blank lines.
 - `LineBreaker_Break_NoText_ReturnsNoLines`: nothing, only white space, and only a forced break give no lines.
 - `LineBreaker_Break_WordWiderThanLine_SplitsBetweenCharactersAndEveryLineFits`: a very long word is split, fits, and
   loses nothing.
@@ -52,5 +59,5 @@ line that does not fill the width, or a justified line that should not be stretc
 - `LineBreaker_WrapPreformatted_ShortText_KeepsSpacesExactly`: leading, inner, and trailing spaces survive.
 - `LineBreaker_WrapPreformatted_EmptyText_ReturnsOneEmptyLine`: empty text is one empty line.
 - `LineBreaker_WrapPreformatted_LongText_CutsBetweenCharactersAndKeepsEverything`: a long line is cut into lines that
-  fit and all characters are kept.
+  fit (never clipped) and all characters are kept.
 - `LineBreaker_WrapPreformatted_NullArguments_ThrowArgumentNullException`: null text and null style are rejected.

@@ -197,11 +197,12 @@ internal static class LineBreaker
 
         builder.EndLine(forced: false, onlyIfNotEmpty: true);
 
-        // Step 3: a trailing forced break must not leave an empty line behind
+        // Step 3: a break at the end of the text starts no line after it (the builder never emits one), but the blank
+        // lines between consecutive breaks stay; input without any text gives no lines at all
         var lines = builder.Lines;
-        while (lines.Count > 0 && lines[^1].Line.Segments.Count == 0)
+        if (lines.All(entry => entry.Line.Segments.Count == 0))
         {
-            lines.RemoveAt(lines.Count - 1);
+            lines.Clear();
         }
 
         // Step 4: distribute the leftover width over the spaces of the full lines when justifying
@@ -288,16 +289,21 @@ internal static class LineBreaker
 
         // A space is only emitted after a word; starting in the "after space" state drops leading white space
         var afterSpace = true;
+
+        // The last character of the current word, carried across items so that a dash at the start of a styled item
+        // still follows the letter or digit that ended the previous item
+        Rune? previous = null;
         foreach (var item in items)
         {
             if (item is ForcedBreak)
             {
                 pieces.Add(new Piece(PieceKind.Forced, string.Empty, null, 0, true));
                 afterSpace = true;
+                previous = null;
             }
             else if (item is TextItem text)
             {
-                TokenizeText(text, pieces, ref afterSpace);
+                TokenizeText(text, pieces, ref afterSpace, ref previous);
             }
         }
 
@@ -313,12 +319,15 @@ internal static class LineBreaker
     ///     Whether the previous character (possibly of an earlier item) was a space, so that runs of white space across
     ///     item boundaries collapse into one space.
     /// </param>
-    private static void TokenizeText(TextItem item, List<Piece> pieces, ref bool afterSpace)
+    /// <param name="previous">
+    ///     The previous character of the current word (possibly of an earlier item), or <see langword="null"/> at the
+    ///     start of a word and after a break opportunity, so that a dash after a letter or digit is recognized across
+    ///     item boundaries.
+    /// </param>
+    private static void TokenizeText(TextItem item, List<Piece> pieces, ref bool afterSpace, ref Rune? previous)
     {
         var style = item.Style;
         var word = new StringBuilder();
-        var previous = default(Rune);
-        var hasPrevious = false;
 
         foreach (var rune in item.Text.EnumerateRunes())
         {
@@ -332,7 +341,7 @@ internal static class LineBreaker
                     afterSpace = true;
                 }
 
-                hasPrevious = false;
+                previous = null;
                 continue;
             }
 
@@ -340,15 +349,14 @@ internal static class LineBreaker
             afterSpace = false;
 
             // A hyphen or dash inside a word, after a letter or digit, is a place where a line may break
-            if (hasPrevious && IsBreakableDash(rune) && Rune.IsLetterOrDigit(previous))
+            if (previous is { } before && IsBreakableDash(rune) && Rune.IsLetterOrDigit(before))
             {
                 FlushWord(word, style, pieces, breakAfter: true);
-                hasPrevious = false;
+                previous = null;
                 continue;
             }
 
             previous = rune;
-            hasPrevious = true;
         }
 
         FlushWord(word, style, pieces, breakAfter: false);
