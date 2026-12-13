@@ -52,6 +52,7 @@ words:
   - ncipollo
   - nestings
   - netstandard
+  - printmark
   - SARIF
   - Sensmetry
   - Setext
@@ -59,7 +60,6 @@ words:
   - snupkg
   - sonarscanner
   - Syside
-  - templatedotnetlibrary
   - thirdparty
   - unidirectionality
   - venv

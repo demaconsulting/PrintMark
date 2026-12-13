@@ -1,13 +1,13 @@
 # System Design
 
-This document provides the system-level design for the Template DotNet Library.
+This document provides the system-level design for PrintMark.
 
-![Template DotNet Library Structure](TemplateDotNetLibraryView.svg)
+![PrintMark Library Structure](PrintMarkLibraryView.svg)
 
 ## Architecture
 
-The Template DotNet Library is a minimal .NET library template demonstrating DEMA Consulting
-best practices. The system consists of:
+PrintMark is currently a minimal .NET library carrying only the template's demonstration unit
+(replaced as the PrintMark pipeline is built). The system consists of:
 
 - **Demo Unit**: Simple greeting functionality demonstrating library patterns
 
@@ -37,9 +37,9 @@ The system exposes the following public API to external consumers:
 
 ## Dependencies
 
-The Template DotNet Library has no runtime OTS items and no Shared Packages: it is implemented
+PrintMark has no runtime OTS items and no Shared Packages: it is implemented
 exclusively against the .NET Base Class Library, and its package references (analyzers, SourceLink,
-SBOM generation, Polyfill, and ApiMark) are private build-time assets that do not flow to consumers.
+SBOM generation, and ApiMark) are private build-time assets that do not flow to consumers.
 ApiMark generates the Markdown API reference shipped in the package's `api/` folder from the XML
 documentation comments; the namespace page comes from the internal `NamespaceDoc` class in
 `NamespaceDoc.cs`. The OTS
@@ -48,7 +48,7 @@ described in *OTS Integration Design* (`docs/design/ots.md`).
 
 ## Risk Control Measures
 
-N/A - Template DotNet Library is a demonstration template with no safety-critical functionality
+N/A - PrintMark is a demonstration library with no safety-critical functionality
 requiring risk control measures (IEC 62304 §5.3.3).
 
 ## Data Flow
@@ -77,14 +77,10 @@ requiring risk control measures (IEC 62304 §5.3.3).
 
 ### Platform Support
 
-The library targets the following frameworks, enabling broad compatibility across modern .NET
-runtimes and legacy environments:
+The library targets the following frameworks, covering the supported modern .NET runtimes:
 
 | Target Framework | Runtime / Environment |
 | --- | --- |
-| `netstandard2.0` | .NET Standard 2.0 (implemented by .NET FX 4.8.1+) |
-| `net8.0` | .NET 8 LTS |
-| `net9.0` | .NET 9 |
 | `net10.0` | .NET 10 LTS |
 | `net11.0` | .NET 11 |
 

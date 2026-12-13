@@ -11,15 +11,14 @@
 - **description**: TODO — full project description, may be multiple sentences
 - **languages**: TODO — programming languages used (e.g., `C#`, `C++`)
 - **technologies**: TODO — key technologies and frameworks (e.g., `.NET`, `CMake`)
-- **packages**: NuGet package `DemaConsulting.TemplateDotNetLibrary` (a library; no tool command)
-- **dotnet**: targets `netstandard2.0`, `net8.0`, `net9.0`, `net10.0` and `net11.0`; users need a .NET Standard 2.0
-  runtime (tested on .NET Framework 4.8.1 and .NET 8 to 11)
-- **tests**: xUnit v3 on Microsoft.Testing.Platform (`global.json` `test.runner`), multi-targeted `net481` (Windows
-  only), `net8.0`, `net9.0`, `net10.0` and `net11.0`, in `test/DemaConsulting.TemplateDotNetLibrary.Tests/`; main
-  files `TemplateDotNetLibraryTests.cs` (system tests) and `DemoTests.cs` (unit tests)
-- **naming**: requirement IDs `Template-{Item}-{Feature}` (e.g., `Template-Lib-Greeting`, `Template-Demo-Prefix`,
-  `Template-OTS-xUnit-Execute`); test names `{Prefix}_{Functionality}_{Scenario}_{ExpectedBehavior}` with prefix
-  `TemplateDotNetLibrary` (system) or the class name (unit, e.g., `Demo`)
+- **packages**: NuGet package `DemaConsulting.PrintMark` (a library; no tool command)
+- **dotnet**: targets `net10.0` and `net11.0`; users need .NET 10 or later
+- **tests**: xUnit v3 on Microsoft.Testing.Platform (`global.json` `test.runner`), multi-targeted `net10.0` and
+  `net11.0`, in `test/DemaConsulting.PrintMark.Tests/`; main files `PrintMarkLibraryTests.cs` (system tests) and
+  `DemoTests.cs` (unit tests)
+- **naming**: requirement IDs `PrintMark-{Item}-{Feature}` (e.g., `PrintMark-Lib-Greeting`, `PrintMark-Demo-Prefix`,
+  `PrintMark-OTS-xUnit-Execute`); test names `{Prefix}_{Functionality}_{Scenario}_{ExpectedBehavior}` with prefix
+  `PrintMarkLibrary` (system) or the class name (unit, e.g., `Demo`)
 
 # Project Structure
 

@@ -1,6 +1,6 @@
-using TemplateDotNetLibrary;
+using DemaConsulting.PrintMark;
 
-namespace DemaConsulting.TemplateDotNetLibrary.Tests;
+namespace DemaConsulting.PrintMark.Tests;
 
 /// <summary>
 ///     Unit tests for the Demo class.

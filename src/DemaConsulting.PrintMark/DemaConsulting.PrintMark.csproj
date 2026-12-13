@@ -1,26 +1,26 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFrameworks>netstandard2.0;net8.0;net9.0;net10.0;net11.0</TargetFrameworks>
+    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
     <LangVersion>latest</LangVersion>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
 
     <!-- NuGet Package Configuration -->
-    <PackageId>DemaConsulting.TemplateDotNetLibrary</PackageId>
+    <PackageId>DemaConsulting.PrintMark</PackageId>
     <Version>0.0.0</Version>
     <Authors>DEMA Consulting</Authors>
     <Company>DEMA Consulting</Company>
-    <Description>Template project for DEMA Consulting DotNet Libraries</Description>
+    <Description>PrintMark compiles Markdown files into print-ready, tagged PDF documents in pure C#</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <PackageProjectUrl>https://github.com/demaconsulting/TemplateDotNetLibrary</PackageProjectUrl>
-    <RepositoryUrl>https://github.com/demaconsulting/TemplateDotNetLibrary</RepositoryUrl>
+    <PackageProjectUrl>https://github.com/demaconsulting/PrintMark</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/demaconsulting/PrintMark</RepositoryUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageIcon>Icon.png</PackageIcon>
-    <PackageTags>template;dotnet-library</PackageTags>
+    <PackageTags>markdown;pdf;pdf-ua;tagged-pdf;publishing;dotnet-library</PackageTags>
     <Copyright>Copyright DEMA Consulting</Copyright>
-    <Title>Template DotNet Library</Title>
-    <Product>TemplateDotNetLibrary</Product>
+    <Title>PrintMark</Title>
+    <Product>PrintMark</Product>
 
     <!-- Symbol Package Configuration -->
     <IncludeSymbols>true</IncludeSymbols>
@@ -35,9 +35,6 @@
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <EnableNETAnalyzers>true</EnableNETAnalyzers>
     <AnalysisLevel>latest</AnalysisLevel>
-
-    <!-- Polyfill Configuration -->
-    <PolyArgumentExceptions>true</PolyArgumentExceptions>
 
     <!-- SBOM Configuration -->
     <GenerateSBOM>true</GenerateSBOM>
@@ -58,13 +55,13 @@
          - ApiMarkEnforceDocs fails the build on any public API member lacking an XML doc summary,
            so the shipped reference cannot silently develop gaps. -->
     <ApiMarkPackDocs>true</ApiMarkPackDocs>
-    <ApiMarkLibraryDescription>Template project for DEMA Consulting DotNet Libraries, demonstrating a small greeting API with a default and a custom prefix.
+    <ApiMarkLibraryDescription>PrintMark compiles Markdown files into print-ready, tagged PDF documents in pure C#, currently demonstrated by a small greeting API with a default and a custom prefix.
 
-Install: `dotnet add package DemaConsulting.TemplateDotNetLibrary` (targets .NET Standard 2.0, .NET 8, .NET 9, .NET 10 and .NET 11).
+Install: `dotnet add package DemaConsulting.PrintMark` (targets .NET 10 and .NET 11).
 
 ```csharp
 using System;
-using TemplateDotNetLibrary;
+using DemaConsulting.PrintMark;
 
 // Greet with the default "Hello" prefix
 var demo = new Demo();
@@ -85,13 +82,7 @@ Where to start: `Demo` (the greeting class: `DemoMethod` returns the greeting an
   <ItemGroup>
     <PackageReference Include="DemaConsulting.ApiMark.MSBuild" Version="0.6.2" PrivateAssets="All" />
     <PackageReference Include="Microsoft.Sbom.Targets" Version="4.1.13" PrivateAssets="All" />
-    <PackageReference Include="Polyfill" Version="11.4.5" PrivateAssets="All" />
     <PackageReference Include="Microsoft.SourceLink.GitHub" Version="10.0.403" PrivateAssets="All" />
-  </ItemGroup>
-
-  <!-- Implicit Usings -->
-  <ItemGroup>
-    <Using Include="Polyfills" />
   </ItemGroup>
 
   <!-- Code Analysis Dependencies -->
@@ -112,7 +103,7 @@ Where to start: `Demo` (the greeting class: `DemoMethod` returns the greeting an
   </ItemGroup>
 
   <ItemGroup>
-    <InternalsVisibleTo Include="DemaConsulting.TemplateDotNetLibrary.Tests" />
+    <InternalsVisibleTo Include="DemaConsulting.PrintMark.Tests" />
   </ItemGroup>
 
   <ItemGroup>

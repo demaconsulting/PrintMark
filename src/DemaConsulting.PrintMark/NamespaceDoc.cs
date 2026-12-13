@@ -1,7 +1,7 @@
-namespace TemplateDotNetLibrary;
+namespace DemaConsulting.PrintMark;
 
 /// <summary>
-///     Template greeting library: <c>Demo</c> produces greetings such as <c>Hello, World!</c> from a default or a
+///     PrintMark greeting library: <c>Demo</c> produces greetings such as <c>Hello, World!</c> from a default or a
 ///     custom prefix. Start at <c>Demo</c>; <c>Demo.DemoMethod</c> builds a greeting for a name and
 ///     <c>Demo.Prefix</c> reports the prefix an instance uses.
 /// </summary>
@@ -19,7 +19,7 @@ namespace TemplateDotNetLibrary;
 ///     Greet with the default prefix and with a custom prefix.
 ///     <code language="csharp">
 /// using System;
-/// using TemplateDotNetLibrary;
+/// using DemaConsulting.PrintMark;
 ///
 /// var demo = new Demo();
 /// Console.WriteLine(demo.DemoMethod("World")); // Hello, World!

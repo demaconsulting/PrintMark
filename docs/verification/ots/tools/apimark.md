@@ -12,9 +12,10 @@ package.
 ### Verification Approach
 
 ApiMark is verified through artifact content validation using FileAssert. After the NuGet package is built, FileAssert
-asserts that the `.nupkg` zip archive contains `api/api.md` (which names the `TemplateDotNetLibrary` namespace and
+asserts that the `.nupkg` zip archive contains `api/api.md` (which names the `DemaConsulting.PrintMark` namespace and
 carries the library description: the `dotnet add package` install line and the "Where to start" guidance),
-`api/TemplateDotNetLibrary.md` (which links the `Demo` type page), `api/TemplateDotNetLibrary/Demo.md` (which declares
+`api/DemaConsulting.PrintMark.md` (which links the `Demo` type page),
+`api/DemaConsulting.PrintMark/Demo.md` (which declares
 the `Demo` class), and at least five documentation files under `api/**/*.md`. Passing this assertion proves ApiMark
 executed correctly and produced meaningful output that was bundled into the package. The test is named in the OTS
 requirements and tracked by ReqStream.
@@ -27,14 +28,14 @@ documentation file, and NuGet package. No network access or external services ar
 ### Acceptance Criteria
 
 - The FileAssert NuGet package assertion passes without error.
-- The `.nupkg` archive contains `api/api.md` (exactly one match) that mentions `TemplateDotNetLibrary`, the
-  `dotnet add package DemaConsulting.TemplateDotNetLibrary` install line, and the `Where to start:` guidance.
-- The `.nupkg` archive contains `api/TemplateDotNetLibrary.md` (exactly one match) that links the `Demo`
-  type page `TemplateDotNetLibrary/Demo.md`.
-- The `.nupkg` archive contains `api/TemplateDotNetLibrary/Demo.md` (exactly one match) that declares
+- The `.nupkg` archive contains `api/api.md` (exactly one match) that mentions `DemaConsulting.PrintMark`, the
+  `dotnet add package DemaConsulting.PrintMark` install line, and the `Where to start:` guidance.
+- The `.nupkg` archive contains `api/DemaConsulting.PrintMark.md` (exactly one match) that links the `Demo`
+  type page `DemaConsulting.PrintMark/Demo.md`.
+- The `.nupkg` archive contains `api/DemaConsulting.PrintMark/Demo.md` (exactly one match) that declares
   `public class Demo`.
 - The `.nupkg` archive contains at least five files matching `api/**/*.md`.
-- The requirement `Template-OTS-ApiMark` is linked to the named test identifier in the
+- The requirement `PrintMark-OTS-ApiMark` is linked to the named test identifier in the
   ReqStream trace matrix.
 
 ### Test Scenarios
@@ -44,12 +45,13 @@ documentation file, and NuGet package. No network access or external services ar
 **Scenario**: The NuGet package is built in Release configuration and FileAssert inspects the
 resulting `.nupkg` archive for the generated API documentation.
 
-**Expected**: The archive contains exactly one `api/api.md` naming the `TemplateDotNetLibrary` namespace and carrying
-the install line and the "Where to start" guidance, exactly one `api/TemplateDotNetLibrary.md` linking the `Demo` type
-page, exactly one `api/TemplateDotNetLibrary/Demo.md` declaring the `Demo` class, and at least five `api/**/*.md` files.
+**Expected**: The archive contains exactly one `api/api.md` naming the `DemaConsulting.PrintMark` namespace and
+carrying the install line and the "Where to start" guidance, exactly one `api/DemaConsulting.PrintMark.md` linking the
+`Demo` type page, exactly one `api/DemaConsulting.PrintMark/Demo.md` declaring the `Demo` class, and at least five
+`api/**/*.md` files.
 
-**Requirement coverage**: `Template-OTS-ApiMark`.
+**Requirement coverage**: `PrintMark-OTS-ApiMark`.
 
 ### Requirements Coverage
 
-- **`Template-OTS-ApiMark`**: ApiMark_NuGetPackageContainsDocs
+- **`PrintMark-OTS-ApiMark`**: ApiMark_NuGetPackageContainsDocs

@@ -1,6 +1,6 @@
-# Contributing to Template DotNet Library
+# Contributing to PrintMark
 
-Thank you for your interest in contributing to Template DotNet Library! We welcome contributions from the community and
+Thank you for your interest in contributing to PrintMark! We welcome contributions from the community and
 appreciate your help in making this project better.
 
 ## Code of Conduct
@@ -18,7 +18,7 @@ If you find a bug, please create an issue on GitHub with the following informati
 - **Steps to Reproduce**: Detailed steps to reproduce the issue
 - **Expected Behavior**: What you expected to happen
 - **Actual Behavior**: What actually happened
-- **Environment**: Operating system, .NET version, Template DotNet Library version
+- **Environment**: Operating system, .NET version, PrintMark version
 - **Logs**: Any relevant error messages or logs
 
 ### Suggesting Features
@@ -48,8 +48,7 @@ We follow a standard GitHub workflow for contributions:
 ### Prerequisites
 
 - [.NET SDK][dotnet-download] 11.0 (required to build every target framework)
-- .NET 8.0, 9.0, and 10.0 runtimes (or SDKs) to run the tests on every .NET target
-- .NET Framework 4.8.1 Developer Pack on Windows to build and run the `net481` tests
+- .NET 10.0 runtime (or SDK) to run the tests on every .NET target
 - Git
 - A code editor (Visual Studio, VS Code, or Rider recommended)
 
@@ -58,8 +57,8 @@ We follow a standard GitHub workflow for contributions:
 1. Clone the repository:
 
    ```bash
-   git clone https://github.com/demaconsulting/TemplateDotNetLibrary.git
-   cd TemplateDotNetLibrary
+   git clone https://github.com/demaconsulting/PrintMark.git
+   cd PrintMark
    ```
 
 2. Restore dependencies:
@@ -272,7 +271,7 @@ When creating a pull request, include:
 
 ## Requirements Management
 
-Template DotNet Library uses [DemaConsulting.ReqStream][reqstream] for requirements traceability:
+PrintMark uses [DemaConsulting.ReqStream][reqstream] for requirements traceability:
 
 - All requirements are defined in `requirements.yaml`
 - Each requirement should be linked to test cases
@@ -297,14 +296,14 @@ Releases are managed by project maintainers. The process includes:
 
 ## License
 
-By contributing to Template DotNet Library, you agree that your contributions will be licensed under the MIT License.
+By contributing to PrintMark, you agree that your contributions will be licensed under the MIT License.
 
-Thank you for contributing to Template DotNet Library!
+Thank you for contributing to PrintMark!
 
-[code-of-conduct]: https://github.com/demaconsulting/TemplateDotNetLibrary/blob/main/CODE_OF_CONDUCT.md
+[code-of-conduct]: https://github.com/demaconsulting/PrintMark/blob/main/CODE_OF_CONDUCT.md
 [dotnet-download]: https://dotnet.microsoft.com/download
 [csharp-conventions]: https://learn.microsoft.com/en-us/dotnet/csharp/fundamentals/coding-style/coding-conventions
 [reqstream]: https://github.com/demaconsulting/ReqStream
-[discussions]: https://github.com/demaconsulting/TemplateDotNetLibrary/discussions
-[issues]: https://github.com/demaconsulting/TemplateDotNetLibrary/issues
-[security]: https://github.com/demaconsulting/TemplateDotNetLibrary/blob/main/SECURITY.md
+[discussions]: https://github.com/demaconsulting/PrintMark/discussions
+[issues]: https://github.com/demaconsulting/PrintMark/issues
+[security]: https://github.com/demaconsulting/PrintMark/blob/main/SECURITY.md

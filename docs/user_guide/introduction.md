@@ -7,7 +7,7 @@ library's subsystems, which inputs it takes, and which outputs it produces.
 
 ## Purpose
 
-This document is the user guide for the Template DotNet Library, a demonstration project that
+This document is the user guide for the PrintMark, a demonstration project that
 showcases best practices for DEMA Consulting DotNet Libraries.
 
 ## Scope
@@ -40,18 +40,17 @@ compliance evidence is generated automatically on every CI run.
 Install the library using the .NET CLI:
 
 ```bash
-dotnet add package DemaConsulting.TemplateDotNetLibrary
+dotnet add package DemaConsulting.PrintMark
 ```
 
-The package targets .NET Standard 2.0, .NET 8, 9, 10, and 11, so it runs on .NET Framework 4.8.1 and on
-.NET 8 or later. It is tested on .NET Framework 4.8.1 (Windows) and on .NET 8 to 11 on Windows, Linux, and macOS.
+The package targets .NET 10 and .NET 11. It is tested on .NET 10 and 11 on Windows, Linux, and macOS.
 
 # Usage
 
 ## Basic Usage
 
 ```csharp
-using TemplateDotNetLibrary;
+using DemaConsulting.PrintMark;
 
 var demo = new Demo();
 var result = demo.DemoMethod("World");
@@ -147,7 +146,7 @@ var greeting = demo.DemoMethod("World");
 ## Example 1: Basic Greeting
 
 ```csharp
-using TemplateDotNetLibrary;
+using DemaConsulting.PrintMark;
 
 var demo = new Demo();
 var result = demo.DemoMethod("Alice");
@@ -158,7 +157,7 @@ Console.WriteLine(result);
 ## Example 2: Custom Prefix
 
 ```csharp
-using TemplateDotNetLibrary;
+using DemaConsulting.PrintMark;
 
 var demo = new Demo("Hi");
 var result = demo.DemoMethod("Alice");
@@ -169,7 +168,7 @@ Console.WriteLine(result);
 ## Example 3: Error Handling
 
 ```csharp
-using TemplateDotNetLibrary;
+using DemaConsulting.PrintMark;
 
 var demo = new Demo();
 try

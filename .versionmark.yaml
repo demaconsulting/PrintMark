@@ -21,7 +21,7 @@ tools:
   # ApiMark.MSBuild (DemaConsulting.ApiMark.MSBuild from the project package references).
   # 'dotnet list package' restores the project implicitly, so this works before the workflow's restore step.
   apimark-msbuild:
-    command: dotnet list src/DemaConsulting.TemplateDotNetLibrary/DemaConsulting.TemplateDotNetLibrary.csproj package
+    command: dotnet list src/DemaConsulting.PrintMark/DemaConsulting.PrintMark.csproj package
     regex: '(?i)DemaConsulting\.ApiMark\.MSBuild\s+(?<version>\d+\.\d+\.\d+(?:-[a-zA-Z0-9.]+)?)'
 
   # Pandoc (DemaConsulting.PandocTool from dotnet tool list)

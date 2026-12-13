@@ -1,15 +1,14 @@
 # OTS Integration Design
 
-This document describes the overall Off-The-Shelf (OTS) integration strategy for the Template
-DotNet Library repository.
+This document describes the overall Off-The-Shelf (OTS) integration strategy for the PrintMark repository.
 
 ## Overview
 
 OTS items fall into two categories:
 
-- **Runtime OTS items** are linked into the library and ship with it. The Template DotNet Library
+- **Runtime OTS items** are linked into the library and ship with it. The PrintMark library
   has none: the `Demo` unit is implemented exclusively against the .NET Base Class Library, and its
-  package references (analyzers, SourceLink, SBOM generation, Polyfill, and ApiMark) are all
+  package references (analyzers, SourceLink, SBOM generation, and ApiMark) are all
   private build-time assets that do not flow to consumers.
 - **OTS tools** build, test, document, and check the library but never ship. Each one provides a
   stage of the documentation, requirements-traceability, testing, linting, and quality-reporting
