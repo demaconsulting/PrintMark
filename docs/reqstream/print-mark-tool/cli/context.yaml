@@ -37,13 +37,22 @@ sections:
               - id: PrintMark-Context-DocumentOptions
                 title: >-
                   The Context class shall take the title, author, subject, and language from the `--title`,
-                  `--author`, `--subject`, and `--language` options, and the keywords from the `--keywords` option
-                  as a list in which every comma-separated entry is trimmed and every repeated option adds entries.
+                  `--author`, `--subject`, and `--language` options.
                 justification: |
-                  These values describe the document and are written to the PDF file. Keywords are written as a
-                  comma-separated list on the command line but are a list of words in the document.
+                  These values describe the document and are written to the PDF file. A value that is not given
+                  stays unset so that the compiler chooses its default.
                 tests:
                   - Context_Create_TitleAuthorSubjectLanguageFlags_SetValues
+
+              - id: PrintMark-Context-Keywords
+                title: >-
+                  The Context class shall take the keywords from the `--keywords` option as a list in which every
+                  comma-separated entry is trimmed, empty entries are dropped, and every repeated option adds
+                  entries.
+                justification: |
+                  Keywords are written as a comma-separated list on the command line but are a list of words in the
+                  document.
+                tests:
                   - Context_Create_KeywordsFlag_SplitsAndTrimsEntries
                   - Context_Create_KeywordsFlag_Repeated_AddsEntries
 
@@ -82,12 +91,17 @@ sections:
                   - Context_WriteWarning_WritesToLogFile
 
               - id: PrintMark-Context-ArgumentParsing
-                title: The Context class shall parse command-line arguments into structured properties.
+                title: >-
+                  The Context class shall recognize the options `-v`/`--version`, `-?`/`-h`/`--help`, `--silent`,
+                  `--validate`, `--results`/`--result`, and `--log`, set the matching property of each, and keep the
+                  default values when an option is absent.
                 justification: |
                   Provides a standardized approach to command-line argument parsing and output
-                  handling across all DEMA Consulting DotNet Tools.
+                  handling across all DEMA Consulting DotNet Tools. The properties are the one place from which the
+                  rest of the tool reads the command line.
                 tests:
                   - Context_Create_NoArguments_ReturnsDefaultContext
+                  - Context_Create_NullArguments_ThrowsArgumentNullException
                   - Context_Create_VersionFlag_SetsVersionTrue
                   - Context_Create_ShortVersionFlag_SetsVersionTrue
                   - Context_Create_HelpFlag_SetsHelpTrue
@@ -99,8 +113,22 @@ sections:
                   - Context_Create_LogFlag_OpensLogFile
                   - Context_Create_ResultAliasFlag_SetsResultsFile
                   - Context_Create_ResultsFlag_DashPrefixedValue_SetsResultsFile
+
+              - id: PrintMark-Context-Depth
+                title: >-
+                  The Context class shall take the heading depth from the `--depth` option as a whole number from 1
+                  to 6, default to 1, and reject a missing, non-numeric, or out-of-range value.
+                justification: |
+                  The depth is the heading level of the validation report when it is embedded in a larger Markdown
+                  document, and Markdown has six heading levels.
+                tests:
                   - Context_Create_DepthFlag_SetsHeadingDepth
                   - Context_Create_NoDepthFlag_ReturnsDefaultHeadingDepth
+                  - Context_Create_DepthFlag_RangeBoundaries_AreAccepted
+                  - Context_Create_DepthFlag_WithoutValue_ThrowsArgumentException
+                  - Context_Create_DepthFlag_NonIntegerValue_ThrowsArgumentException
+                  - Context_Create_DepthFlag_ZeroValue_ThrowsArgumentException
+                  - Context_Create_DepthFlag_ExceedsMaxValue_ThrowsArgumentException
 
               - id: PrintMark-Context-InvalidArgs
                 title: >-
@@ -117,10 +145,6 @@ sections:
                   - Context_Create_LogFlag_WithoutValue_ThrowsArgumentException
                   - Context_Create_ResultsFlag_WithoutValue_ThrowsArgumentException
                   - Context_Create_ResultAliasFlag_WithoutValue_ThrowsArgumentException
-                  - Context_Create_DepthFlag_WithoutValue_ThrowsArgumentException
-                  - Context_Create_DepthFlag_NonIntegerValue_ThrowsArgumentException
-                  - Context_Create_DepthFlag_ZeroValue_ThrowsArgumentException
-                  - Context_Create_DepthFlag_ExceedsMaxValue_ThrowsArgumentException
                   - Context_Create_OutputFlag_WithoutValue_ThrowsArgumentException
                   - Context_Create_PageSizeFlag_UnknownValue_ThrowsArgumentException
 
@@ -162,12 +186,26 @@ sections:
                   - Context_WriteError_NotSilent_WritesToConsole
 
               - id: PrintMark-Context-ExitCode
-                title: The Context class shall track errors and expose a non-zero exit code when errors have occurred.
+                title: >-
+                  The Context class shall expose exit code 1 once an error was written and exit code 0 otherwise,
+                  whatever the silent flag says.
                 justification: |
                   Callers (scripts, CI/CD pipelines) must be able to detect failure conditions
-                  programmatically via the process exit code.
+                  programmatically via the process exit code. The tool has one failure code, 1.
                 tests:
                   - Context_WriteError_SetsErrorExitCode
+                  - Context_WriteError_Silent_DoesNotWriteToConsole
+
+              - id: PrintMark-Context-Dispose
+                title: >-
+                  The Context class shall close the log file when it is disposed, never throw from the disposal, and
+                  allow the disposal to be repeated.
+                justification: |
+                  Every log entry is flushed when it is written, so closing the file loses nothing; a failure to
+                  close must not hide the real result of the run.
+                tests:
+                  - Context_Dispose_CalledTwice_DoesNotThrow
+                  - Context_WriteLine_AfterDispose_DoesNotThrowAndKeepsNoLateEntry
 
               - id: PrintMark-Context-LogFailure
                 title: The Context class shall report an error when the specified log file cannot be opened.

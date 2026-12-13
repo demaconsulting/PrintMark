@@ -49,19 +49,25 @@ Delegates to `HelpCli.TryRun`, which builds the catalog only after the verb was 
 
 **CreateOptions**: Creates the options of the command-line helper.
 
-- *Parameters*: optional `TextWriter` output and error writers (`null` for the console).
-- *Returns*: `HelpCliOptions` — the tool name, the version from `Program.Version`, the catalog configuration (the
-  embedded cards, `PurposeTags`, and `RootCardIds`), the usage lines, the index preamble, and the writers.
+- *Parameters*: optional `TextWriter` output and error writers (`null` for the console) and an optional version.
+- *Returns*: `HelpCliOptions` — the tool name, the version (`Program.Version` unless given), the catalog configuration
+  (the embedded cards, `PurposeTags`, and `RootCardIds`), the usage lines, the index preamble, the exit codes (0 and
+  1), and the writers.
 - *Preconditions*: None.
 - *Postconditions*: `GetCatalogConfiguration` of the options gives the tests the composition that the tool ships.
 
-**Create**: Creates a help command that writes to the given writers; used by tests.
+**Create**: Creates a help command that writes to the given writers, with an optional version to show instead of
+`Program.Version`; used by tests, which fix the version so that the measured width of a card does not depend on how the
+build stamps the tool.
 
 #### Error Handling
 
-`TryRun` does not throw for user input; the library writes errors to the error writer and sets the exit code (see
-*Help Command* in the system design). The validation test reports every card defect at build time, so a defective
-catalog is not shipped.
+`TryRun` does not throw for user input; the library writes errors to the error writer and returns the exit code. The
+exit codes follow the one rule of the tool (see *Help Command* in the system design): `CreateOptions` sets
+`HelpCliOptions.ExitCodes` to 0 for success and 1 for both a usage error (a wrong argument, an unknown option, an
+option without its value, an unknown or ambiguous topic) and an internal error (a defective catalog), instead of the
+defaults 0, 2, and 70 of HelpCards. Answers go to the output writer and errors to the error writer. The validation test
+reports every card defect at build time, so a defective catalog is not shipped.
 
 The command is answered before the options are parsed, so no `Context` exists and the output and error providers of
 HelpCards are not used: routing the answers through a `Context` would mean parsing the options a second time just for

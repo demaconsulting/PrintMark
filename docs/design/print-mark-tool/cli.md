@@ -19,9 +19,10 @@ flags and write output. The `Cli` subsystem contains three units: `Context`, `He
   options, the page size, the layout flags, and the general flags) and opens the log file if `--log` is present,
   creating the folder of the log file when it does not exist. Returns a fully initialized `Context`. Accepts
   `--result` as a legacy alias for `--results`.
-- *Constraints*: Throws `ArgumentException` for unknown or malformed arguments (an option without its value, a page
-  size other than `letter` and `a4`); throws `InvalidOperationException` when the folder of the log file cannot be
-  created or the log file cannot be opened.
+- *Constraints*: Throws `ArgumentNullException` when `args` is null; throws `ArgumentException` for unknown or
+  malformed arguments (an option without its value, a `--depth` outside 1 to 6, a page size other than `letter` and
+  `a4`); throws `InvalidOperationException` when the folder of the log file cannot be created or the log file cannot
+  be opened.
 
 **Context.WriteLine**: Writes a message to stdout and to the log file.
 
@@ -58,18 +59,19 @@ flags and write output. The `Cli` subsystem contains three units: `Context`, `He
 
 - *Type*: In-process .NET method (`IDisposable`).
 - *Role*: Provider.
-- *Contract*: Disposes `_logWriter` and sets it to null; flushes any buffered content. Callers must use a `using`
-  statement to guarantee disposal.
-- *Constraints*: Safe to call multiple times (idempotent after first call).
+- *Contract*: Disposes `_logWriter` and sets it to null. Every log entry was flushed when it was written, so nothing
+  is lost; a failure while closing is ignored. Callers must use a `using` statement to guarantee disposal.
+- *Constraints*: Never throws; safe to call multiple times (idempotent after first call).
 
 **CompileCommand.Run**: Compiles the input files of a context into its output file.
 
 - *Type*: In-process .NET static method.
 - *Role*: Provider.
 - *Contract*: Accepts a `Context`. Checks the input and output files and the `SOURCE_DATE_EPOCH` variable, compiles
-  the files with the PrintMark library, reports the diagnostics, and, when there is no error, writes the PDF file and
-  reports it. Every problem that the user can fix is reported through the context, so `--silent` and `--log` apply to
-  it and the exit code is 1.
+  the files with the PrintMark library, reports the diagnostics, and, when there is no error, writes the PDF file
+  (to a temporary file that replaces the output file only when the whole file was written) and reports it. Every
+  problem that the user can fix is reported through the context, so `--silent` and `--log` apply to it and the exit
+  code is 1.
 - *Constraints*: Throws `ArgumentNullException` for a null context; file-system exceptions propagate to
   `Program.Main`.
 
@@ -78,7 +80,8 @@ flags and write output. The `Cli` subsystem contains three units: `Context`, `He
 - *Type*: In-process .NET instance method (on the shared `HelpCommand.Default` instance).
 - *Role*: Provider.
 - *Contract*: Returns `false`, writing nothing, when the first argument is not `help`. Otherwise writes the answer to
-  the console, returns `true`, and sets the exit code (see *Help Command* in the system design).
+  the console, returns `true`, and sets the exit code: 0 for an answer and 1 for every failure (see *Help Command*
+  in the system design).
 - *Constraints*: Does not throw for user input; does not use `Context`.
 
 **HelpCommand.Footer**: The sentence that points a reader of the usage text to the help command.

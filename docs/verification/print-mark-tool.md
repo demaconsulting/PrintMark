@@ -11,16 +11,21 @@ stack (argument parsing, dispatch, compilation, and output) and validates both t
 tests treat the tool as a black box and assert only on observable results; no internal implementation details are
 assumed. The tests of the subsystems and units sit beside them in the same project.
 
-`Runner.Run` merges standard output and standard error into one combined output string. Per-stream assertions (for
-example "standard error is empty") are therefore not possible at this level; they are made by the unit and subsystem
-tests, and all assertions here are made against the combined output.
+`Runner.Run` merges standard output and standard error into one combined output string, which suits most scenarios.
+Where the stream matters, the scenarios use `Runner.RunSeparately`, which captures the two streams apart: the warning,
+error, and diagnostic scenarios, the `help` failure scenario, and the diagnostic-location scenario assert that a
+message appears on standard error and not on standard output. Per-stream assertions about `--silent` and the log file
+are also made by the unit and subsystem tests.
 
 The compile scenarios write Markdown files into a fresh scratch folder, run `printmark` on them, and verify the PDF file
-by reading the written file back with PdfKit: the page count, the media box (paper size), the title and the other
-metadata, the creation date, and the order of the text, which proves that several input files are joined in
-command-line order. Determinism is verified by compiling the same inputs twice and comparing the two files byte for
-byte. A scenario that sets `SOURCE_DATE_EPOCH` sets it for the child process only, so the test process and parallel
-tests are not affected.
+by reading the written file back with PdfKit: the page count, the media box (paper size, including the US Letter
+default), the title and the other metadata, the creation date, and the order of the text, which proves that several
+input files are joined in command-line order. Determinism is verified by compiling the same inputs twice, with and
+without `SOURCE_DATE_EPOCH`, in two processes of one runtime, and comparing the two files byte for byte; the scenarios
+make no claim across runtimes, because another .NET runtime may compress the same content to other bytes. The scenarios
+for a failed run set up an output file that already exists and assert that it is unchanged and that no temporary file
+is left in the folder. A scenario that sets `SOURCE_DATE_EPOCH` sets it for the child process only, so the test process
+and parallel tests are not affected.
 
 The help examples are verified with the example runner of HelpCards. It saves the source examples of each help card to a
 fresh scratch folder and calls a delegate for each command example; the delegate runs the built tool in that folder with
@@ -37,21 +42,29 @@ example.
   and deletes it afterwards
 - **Isolation**: each test method creates its own data; there is no shared state between tests
 
-All scenarios are expected to produce identical results on all supported runtime and platform combinations.
+All scenarios are expected to produce identical results on all supported runtime and platform combinations, except the
+byte-for-byte comparisons, which are made within one runtime.
 
 ## Acceptance Criteria
 
 - All integration tests pass with zero failures across all supported runtimes and platforms.
 - Exit code 0 is returned for all valid invocations, including a compilation that reports only warnings.
 - Exit code 1 is returned for all invalid invocations: no input file, a missing input file, a bad `SOURCE_DATE_EPOCH`,
-  an unknown argument, and an error that is found while `--silent` is given.
-- The PDF file written by a compilation has the page count, paper size, metadata, and text order that the arguments
-  call for, and it is written only when the compilation has no error.
-- Compiling the same inputs twice gives identical files, and `SOURCE_DATE_EPOCH` sets the creation date of the file.
+  an unknown argument, a `--depth` outside 1 to 6, an unknown `help` topic, an output that is an input file, an output
+  that cannot be replaced, and an error that is found while `--silent` is given. There is no other failure code.
+- Warnings are on standard error, errors are on standard error, and neither is on standard output.
+- The PDF file written by a compilation has the page count, paper size (US Letter by default), metadata, and text order
+  that the arguments call for; `--justify` and `--number-headings` each act on their own; and the file is written only
+  when the compilation has no error.
+- A failed run leaves an output file that already exists unchanged and leaves no temporary file; the output is never
+  written over an input file.
+- Compiling the same inputs twice on one runtime gives identical files, with and without `SOURCE_DATE_EPOCH`, and
+  `SOURCE_DATE_EPOCH` sets the creation date of the file.
 - Results files are created at the specified paths when `--results` is used with `--validate`.
 - Missing folders of the output, `--log`, and `--results` files are created.
 - Silent mode (`--silent`) produces empty combined output.
-- The `help` command lists the topics with exit code 0, and exits with code 2 for an unknown topic.
+- The `help` command lists the topics with exit code 0, `--search`, `--example`, and `--json` answer, and an unknown
+  topic exits with code 1.
 - Every command example in the help cards gives the exit code and output that its card states.
 - The platform requirements are proven by the same scenarios passing on Windows, Linux, and macOS and on each target
   framework (source-filtered links in the requirements).
@@ -73,38 +86,76 @@ PDF file carries the given title. This scenario is tested by `PrintMarkTool_Titl
 the pages of the PDF file have the A4 media box. This scenario is tested by
 `PrintMarkTool_PageSizeOption_A4_WritesA4Pages`.
 
+**PrintMarkTool_PageSizeOption_Default_WritesLetterPages**: No page size is passed; the tool exits with code 0 and the
+pages of the PDF file have the US Letter media box, 612 by 792 points. This scenario is tested by
+`PrintMarkTool_PageSizeOption_Default_WritesLetterPages`.
+
 **PrintMarkTool_MetadataOptions_Provided_WrittenToPdf**: The `--author`, `--subject`, `--keywords`, and `--language`
 options are passed; the tool exits with code 0 and the PDF file carries the author, subject, keywords, and language.
 This scenario is tested by `PrintMarkTool_MetadataOptions_Provided_WrittenToPdf`.
 
-**PrintMarkTool_LayoutOptions_Provided_AppliedToPdf**: The `--justify` and `--number-headings` options are passed; the
-tool exits with code 0 and the PDF file differs from the one compiled without them, with the numbered headings in its
-text. This scenario is tested by `PrintMarkTool_LayoutOptions_Provided_AppliedToPdf`.
+**PrintMarkTool_JustifyOption_Provided_ChangesLinesOnly**: The `--justify` option alone is passed for a document with a
+long paragraph; the tool exits with code 0, the PDF file differs from the one compiled without it, and its headings are
+still not numbered. This scenario is tested by `PrintMarkTool_JustifyOption_Provided_ChangesLinesOnly`.
+
+**PrintMarkTool_NumberHeadingsOption_Provided_NumbersHeadings**: The `--number-headings` option alone is passed; the
+tool exits with code 0 and the text of the PDF file has the numbered headings, which the file compiled without the
+option does not. This scenario is tested by `PrintMarkTool_NumberHeadingsOption_Provided_NumbersHeadings`.
 
 **PrintMarkTool_UnsupportedMarkdown_Warns_ExitsZeroAndWritesPdf**: A Markdown file with a construct that the library
-cannot render is compiled; the combined output has a `Warning:` line with the file name, the line, and the code of
-the diagnostic, the tool exits with code 0, and the PDF file is written. This scenario is tested by
-`PrintMarkTool_UnsupportedMarkdown_Warns_ExitsZeroAndWritesPdf`.
+cannot render is compiled with the two streams captured apart; standard error has a `Warning:` line with the file name,
+the line, and the code of the diagnostic, standard output has none, the tool exits with code 0, and the PDF file is
+written. This scenario is tested by `PrintMarkTool_UnsupportedMarkdown_Warns_ExitsZeroAndWritesPdf`.
 
-**PrintMarkTool_MissingInputFile_Provided_ReportsErrorAndReturnsOne**: An input file that does not exist is passed; the
-combined output has the line `Error: Input file '<name>' was not found`, the tool exits with code 1, and no PDF file is
-written. This scenario is tested by `PrintMarkTool_MissingInputFile_Provided_ReportsErrorAndReturnsOne`.
+**PrintMarkTool_Diagnostics_WithAndWithoutLocation_PrintsLocationWhenKnown**: A document with a table and an empty
+Markdown file are compiled; the first gives `Warning: <file>:3: PM0001: <message>` and the second, whose diagnostic
+belongs to the whole document, gives `Info: PM0009: <message>` with no file or line. This scenario is tested by
+`PrintMarkTool_Diagnostics_WithAndWithoutLocation_PrintsLocationWhenKnown`.
+
+**PrintMarkTool_MissingInputFile_Provided_ReportsErrorAndReturnsOne**: An input file that does not exist is passed with
+the two streams captured apart; standard error has the line `Error: Input file '<name>' was not found`, standard output
+has no `Error:` line, the tool exits with code 1, and no PDF file is written. This scenario is tested by
+`PrintMarkTool_MissingInputFile_Provided_ReportsErrorAndReturnsOne`.
+
+**PrintMarkTool_FailedCompile_ExistingOutput_LeavesOutputUntouched**: The output file already exists, and an option
+value that the compiler rejects after the input was read (`--language "not a tag"`) is passed; the tool exits with code
+1, the existing file holds exactly what it held before, and the folder holds only the input and the output file. This
+scenario is tested by `PrintMarkTool_FailedCompile_ExistingOutput_LeavesOutputUntouched`.
+
+**PrintMarkTool_OutputCannotBeReplaced_Failure_ReportsErrorAndLeavesNoTemporaryFile**: The output path is an existing
+folder, which no file can replace, so the failure happens while the file is being written; the tool exits with code 1
+with an `Error:` line and not a crash, the folder is untouched, and no temporary file is left. This scenario is tested
+by `PrintMarkTool_OutputCannotBeReplaced_Failure_ReportsErrorAndLeavesNoTemporaryFile`.
+
+**PrintMarkTool_OutputIsInput_Provided_ReportsErrorAndKeepsInput**: The output path is the input file; the tool exits
+with code 1 with the error that the output file is also an input file, and the input still holds its Markdown. Names
+that differ only in letter case, and links, are verified by the `CompileCommand` unit tests, because whether they are
+the same file depends on the volume. This scenario is tested by
+`PrintMarkTool_OutputIsInput_Provided_ReportsErrorAndKeepsInput`.
 
 **PrintMarkTool_ErrorDiagnostics_Silent_StillReturnsOne**: A missing input file is passed together with `--silent`; the
 combined output is empty, yet the tool exits with code 1, confirming that `--silent` hides the console output but not
 the exit code. This scenario is tested by `PrintMarkTool_ErrorDiagnostics_Silent_StillReturnsOne`.
 
 **PrintMarkTool_SourceDateEpoch_Set_WritesCreationDate**: `SOURCE_DATE_EPOCH` is set for the tool process to a whole
-number of seconds; the tool exits with code 0 and the PDF file carries the creation date that the number stands for.
-This scenario is tested by `PrintMarkTool_SourceDateEpoch_Set_WritesCreationDate`.
+number of seconds; the tool exits with code 0 and the PDF file carries the creation date that the number stands for;
+without the variable the file has no creation date. This scenario is tested by
+`PrintMarkTool_SourceDateEpoch_Set_WritesCreationDate`.
 
 **PrintMarkTool_SourceDateEpoch_Invalid_ReportsErrorAndReturnsOne**: `SOURCE_DATE_EPOCH` is set to a value that is not a
-whole number; the combined output names the variable in an `Error:` line, the tool exits with code 1, and no PDF file is
-written. This scenario is tested by `PrintMarkTool_SourceDateEpoch_Invalid_ReportsErrorAndReturnsOne`.
+whole number of seconds from 0 to 253402300799; the combined output names the variable in an `Error:` line that gives
+the range, the tool exits with code 1, and no PDF file is written. The grammar and the boundaries are verified by the
+`CompileCommand` unit tests. This scenario is tested by
+`PrintMarkTool_SourceDateEpoch_Invalid_ReportsErrorAndReturnsOne`.
 
-**PrintMarkTool_CompileTwice_SameInputs_ProducesIdenticalFiles**: The same inputs and options are compiled twice to two
-output files; both runs exit with code 0 and the two files are identical byte for byte. This scenario is tested by
+**PrintMarkTool_CompileTwice_SameInputs_ProducesIdenticalFiles**: The same inputs and options are compiled twice, with
+`SOURCE_DATE_EPOCH` removed, to two output files in two processes of one runtime; both runs exit with code 0 and the
+two files are identical byte for byte. This scenario is tested by
 `PrintMarkTool_CompileTwice_SameInputs_ProducesIdenticalFiles`.
+
+**PrintMarkTool_CompileTwice_SourceDateEpochSet_ProducesIdenticalFiles**: The same inputs and options are compiled twice
+with the same `SOURCE_DATE_EPOCH`, in two processes of one runtime; both files are identical byte for byte and carry the
+creation date. This scenario is tested by `PrintMarkTool_CompileTwice_SourceDateEpochSet_ProducesIdenticalFiles`.
 
 **PrintMarkTool_OutputFolder_Missing_CreatesFolder**: The `--output` path lies below a folder that does not exist; the
 tool exits with code 0, the folder is created, and the PDF file is written into it. This scenario is tested by
@@ -144,7 +195,7 @@ the tool exits with code 0 and the log file is created containing output that al
 output. This scenario is tested by `PrintMarkTool_LogFlag_Provided_WritesOutputToFile`.
 
 **PrintMarkTool_UnknownArgument_Provided_ReturnsError**: An unrecognized argument (`--unknown`) is passed; the tool
-exits with a non-zero code and the combined output contains an error message identifying the unknown argument. This
+exits with code 1 and the combined output contains an error message identifying the unknown argument. This
 scenario is tested by `PrintMarkTool_UnknownArgument_Provided_ReturnsError`.
 
 **PrintMarkTool_OutputFiles_MissingFolder_CreatesFolders**: The `--validate` flag is combined with `--log` and
@@ -170,12 +221,16 @@ working folder; the tool exits with code 1, the combined output is exactly `Erro
 `--depth 3`; the combined output contains `###` (heading at depth 3) and the tool exits with code 0. This scenario is
 tested by `PrintMarkTool_ValidateWithDepth_DepthThree_OutputsCorrectHeadingLevel`.
 
+**PrintMarkTool_DepthOption_OutOfRange_ReportsErrorAndReturnsOne**: `--validate` is combined with `--depth 7` and with
+`--depth 0`; each exits with code 1 and an `Error: --depth requires an integer between 1 and 6` line, and no
+self-test runs. This scenario is tested by `PrintMarkTool_DepthOption_OutOfRange_ReportsErrorAndReturnsOne`.
+
 **PrintMarkTool_ResultAlias_LegacyFlag_WritesResultsFile**: The `--validate` flag is combined with `--result <path>.trx`
 (the legacy alias); a TRX file is created at the specified path and the tool exits with code 0. This scenario is tested
 by `PrintMarkTool_ResultAlias_LegacyFlag_WritesResultsFile`.
 
 **PrintMarkTool_ValidateWithBadExtension_ExtensionInvalid_ReturnsNonZero**: The `--validate` flag is combined with
-`--results <path>.bad` (unsupported extension); the tool exits with a non-zero code and no file is created at the
+`--results <path>.bad` (unsupported extension); the tool exits with code 1 and no file is created at the
 specified path. This scenario is tested by `PrintMarkTool_ValidateWithBadExtension_ExtensionInvalid_ReturnsNonZero`.
 
 **PrintMarkTool_HelpTopics_HelpVerb_ListsTopics**: The `help` command is passed as the sole argument; the combined
@@ -183,9 +238,22 @@ output has the `Help topics (printmark help <topic>):` header and an `id  descri
 contains no banner, and the tool exits with code 0. This scenario is tested by
 `PrintMarkTool_HelpTopics_HelpVerb_ListsTopics`.
 
-**PrintMarkTool_HelpTopics_UnknownTopic_ReturnsUsageError**: The arguments `help no-such-topic` name a topic that does
-not exist; the tool exits with code 2 and the combined output names the topic. This scenario is tested by
-`PrintMarkTool_HelpTopics_UnknownTopic_ReturnsUsageError`.
+**PrintMarkTool_HelpTopics_UnknownTopic_ReturnsOne**: The arguments `help no-such-topic` name a topic that does not
+exist, with the two streams captured apart; the tool exits with code 1, the failure code of the whole tool (not the 2
+that HelpCards would use), and standard error, not standard output, names the topic. This scenario is tested by
+`PrintMarkTool_HelpTopics_UnknownTopic_ReturnsOne`.
+
+**PrintMarkTool_HelpSearch_Words_ListsMatchingTopics**: The arguments `help --search silent` are passed; the tool exits
+with code 0, the output lists the `command-line` topic, and there is no banner. This scenario is tested by
+`PrintMarkTool_HelpSearch_Words_ListsMatchingTopics`.
+
+**PrintMarkTool_HelpExample_NamedExample_PrintsTheExample**: The arguments `help command-line --example compile` are
+passed; the tool exits with code 0 and prints the command of that example. This scenario is tested by
+`PrintMarkTool_HelpExample_NamedExample_PrintsTheExample`.
+
+**PrintMarkTool_HelpJson_Index_PrintsJsonDocument**: The arguments `help --json` are passed; the tool exits with code 0
+and the output is one JSON document that names the tool and lists exactly the root topics. This scenario is tested by
+`PrintMarkTool_HelpJson_Index_PrintsJsonDocument`.
 
 **PrintMarkTool_HelpExamples_AllCommandExamples_GiveStatedResults**: The catalog that the tool ships is built, and every
 command example of every card is run against the built tool in a scratch folder; each run gives the exit code and output

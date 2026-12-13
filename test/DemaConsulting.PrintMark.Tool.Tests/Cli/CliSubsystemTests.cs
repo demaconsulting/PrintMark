@@ -535,4 +535,107 @@ public class CliSubsystemTests
             Console.SetError(originalError);
         }
     }
+
+    /// <summary>
+    ///     Test that Context and CompileCommand work together: every document, page size, and layout option of the
+    ///     command line reaches the PDF file.
+    /// </summary>
+    [Fact]
+    public void CliSubsystem_CompileFlow_AllOptions_ReachPdf()
+    {
+        // Arrange: a Markdown file with headings and a long paragraph, and a command line with every compile option
+        using var folder = new TestFolder();
+        var words = string.Join(' ', Enumerable.Range(0, 150).Select(i => $"word{i}"));
+        var input = folder.Write("guide.md", $"# Intro\n\n## Scope\n\n{words}\n");
+        var plain = folder.Combine("plain.pdf");
+        var output = folder.Combine("all.pdf");
+
+        // Act: compile the file plainly and with every option through context creation and the compile command
+        using var plainContext = Context.Create(["--silent", input, "-o", plain]);
+        CompileCommand.Run(plainContext);
+        using var context = Context.Create(
+        [
+            "--silent", input, "-o", output,
+            "--title", "Manual", "--author", "Jane Doe", "--subject", "A subject", "--keywords", "one, two",
+            "--language", "fr-FR", "--page-size", "a4", "--justify", "--number-headings"
+        ]);
+        CompileCommand.Run(context);
+
+        // Assert: success, and every option is visible in the file a reader opens
+        Assert.Equal(0, plainContext.ExitCode);
+        Assert.Equal(0, context.ExitCode);
+        using var document = PdfFile.Open(output);
+        Assert.Equal("Manual", document.Info.Title);
+        Assert.Equal("Jane Doe", document.Info.Author);
+        Assert.Equal("A subject", document.Info.Subject);
+        Assert.Equal("one, two", document.Info.Keywords);
+        Assert.Equal("fr-FR", document.Language);
+        Assert.Equal(595.28, document.Pages[0].MediaBox.Width, 0.01);
+        Assert.Contains("1.1 Scope", PdfFile.AllText(document));
+        Assert.NotEqual(File.ReadAllBytes(plain), File.ReadAllBytes(output));
+    }
+
+    /// <summary>
+    ///     Runs the entry point with arguments and captures what it writes to standard error.
+    /// </summary>
+    /// <param name="args">The command-line arguments.</param>
+    /// <param name="exitCode">Receives the exit code.</param>
+    /// <returns>The text written to standard error.</returns>
+    private static string RunMainCapturingError(string[] args, out int exitCode)
+    {
+        var originalOut = Console.Out;
+        var originalError = Console.Error;
+        try
+        {
+            using var output = new StringWriter();
+            using var error = new StringWriter();
+            Console.SetOut(output);
+            Console.SetError(error);
+            exitCode = Program.Main(args);
+            return error.ToString();
+        }
+        finally
+        {
+            Console.SetOut(originalOut);
+            Console.SetError(originalError);
+        }
+    }
+
+    /// <summary>
+    ///     Test that a missing input file, a rejected option value, and a bad SOURCE_DATE_EPOCH are each reported
+    ///     on standard error with exit code 1, and that none of them writes a PDF file.
+    /// </summary>
+    [Fact]
+    public void CliSubsystem_CompileErrors_Main_ReportOnStderrExitOneAndWriteNoPdf()
+    {
+        // Arrange: an input file, and three command lines that each fail in a different place
+        using var folder = new TestFolder();
+        var input = folder.Write("guide.md", "# Guide\n\nHello world.\n");
+        var missingOutput = folder.Combine("missing.pdf");
+        var languageOutput = folder.Combine("language.pdf");
+        var dateOutput = folder.Combine("date.pdf");
+        var original = Environment.GetEnvironmentVariable(CompileCommand.SourceDateEpochVariable);
+
+        try
+        {
+            // Act: run the entry point on each
+            var missingError = RunMainCapturingError([folder.Combine("nope.md"), "-o", missingOutput], out var missingExit);
+            var languageError = RunMainCapturingError([input, "-o", languageOutput, "--language", "not a tag"], out var languageExit);
+            Environment.SetEnvironmentVariable(CompileCommand.SourceDateEpochVariable, "yesterday");
+            var dateError = RunMainCapturingError([input, "-o", dateOutput], out var dateExit);
+
+            // Assert: each is an error on standard error with exit code 1, and no file was written
+            Assert.Equal([1, 1, 1], [missingExit, languageExit, dateExit]);
+            Assert.Contains("Error: Input file", missingError);
+            Assert.Contains("Error: 'not a tag' is not a language tag", languageError);
+            Assert.Contains("Error: SOURCE_DATE_EPOCH must be", dateError);
+            Assert.False(File.Exists(missingOutput));
+            Assert.False(File.Exists(languageOutput));
+            Assert.False(File.Exists(dateOutput));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(CompileCommand.SourceDateEpochVariable, original);
+        }
+    }
 }

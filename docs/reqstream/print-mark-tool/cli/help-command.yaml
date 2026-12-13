@@ -24,18 +24,51 @@ sections:
                 tests:
                   - HelpCommand_TryRun_HelpVerb_PrintsTopicIndexAndReturnsZero
 
+              - id: PrintMark-HelpCommand-OtherArguments
+                title: >-
+                  The HelpCommand class shall leave an argument list that does not start with the `help` verb to
+                  the option parser of the tool, without writing anything.
+                justification: |
+                  A normal run of the tool must pay nothing for the help, and `help` is a command only as the
+                  first argument.
+                tests:
+                  - HelpCommand_TryRun_NotHelpVerb_ReturnsFalseAndWritesNothing
+
+              - id: PrintMark-HelpCommand-Options
+                title: >-
+                  The HelpCommand class shall answer the `--search <words>`, `--example <name>`, and `--json`
+                  options of the help command with exit code 0.
+                justification: |
+                  Users and AI agents find a topic by a word, copy one worked example, and read the answer as JSON.
+                tests:
+                  - HelpCommand_TryRun_SearchExampleAndJsonOptions_AnswerWithExitCodeZero
+
+              - id: PrintMark-HelpCommand-Errors
+                title: >-
+                  The HelpCommand class shall write an error for an unknown topic, an unknown option, or an option
+                  without its value to the error writer, nothing to the output writer, and return exit code 1, the
+                  one failure code of the tool.
+                justification: |
+                  Scripts must tell a mistyped topic from a successful answer. The tool has one failure code, so
+                  the codes of HelpCards for usage errors (2) and a defective catalog (70) are mapped to 1.
+                tests:
+                  - HelpCommand_TryRun_UnknownTopic_ReturnsOneAndWritesError
+                  - HelpCommand_TryRun_UnknownOption_ReturnsOneAndWritesError
+                  - HelpCommand_CreateOptions_ExitCodes_UseZeroForSuccessAndOneForEveryFailure
+
               - id: PrintMark-HelpCommand-ValidCards
                 title: >-
-                  The HelpCommand class shall serve only help cards that pass validation with the expected
-                  set of topics and purpose tags.
+                  The HelpCommand class shall serve only help cards that pass validation with warnings treated as
+                  errors, with exactly the root topics `getting-started`, `command-line`, and `self-validation`, and
+                  with every card tagged with one of the purpose tags `tutorial`, `reference`, or `troubleshooting`.
                 justification: |
                   A defective card, a missing topic, or a card without a purpose would give users wrong
-                  or hard-to-find guidance. Validating the shipped catalog, with warnings treated as
-                  errors, keeps the help correct before release.
+                  or hard-to-find guidance. Validating the shipped catalog keeps the help correct before release.
                 children:
                   - PrintMark-OTS-HelpCards-Testing
                 tests:
                   - HelpCommand_CreateOptions_ShippedCatalog_PassesValidation
+                  - HelpCommand_CreateOptions_ShippedCatalog_HasExpectedTopicsAndPurposeTags
 
               - id: PrintMark-HelpCommand-LineWidth
                 title: The HelpCommand class shall print every help card in lines of at most 120 characters.

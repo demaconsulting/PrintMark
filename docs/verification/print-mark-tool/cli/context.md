@@ -21,9 +21,11 @@ N/A - standard test environment.
 - The compile options set the output file, the document metadata, the paper size, and the layout switches, and the
   keywords are split at commas, trimmed, and collected over repeated options.
 - `ArgumentException` is thrown for all unknown or malformed arguments, including an option of the tool given in place
-  of a required value and an unknown page size, and its message has no parameter-name suffix.
+  of a required value, a `--depth` outside 1 to 6 (both ends of the range are accepted), and an unknown page size, and
+  its message has no parameter-name suffix; `ArgumentNullException` is thrown for a null argument array.
 - `ExitCode` is 1 after `WriteError` is called and 0 otherwise; `WriteWarning` never changes it.
 - Silent mode suppresses console output but does not affect the log file.
+- `Dispose` never throws and may be repeated.
 
 #### Test Scenarios
 
@@ -120,6 +122,24 @@ missing); an `ArgumentException` is thrown. This scenario is tested by
 **Context_Create_DepthFlag_ExceedsMaxValue_ThrowsArgumentException**: `Context.Create` is called with
 `["--depth", "7"]` (above the maximum of 6); an `ArgumentException` is thrown. This scenario is tested by
 `Context_Create_DepthFlag_ExceedsMaxValue_ThrowsArgumentException`.
+
+**Context_Create_DepthFlag_RangeBoundaries_AreAccepted**: `Context.Create` is called with `["--depth", "1"]` and with
+`["--depth", "6"]`; `HeadingDepth` equals 1 and 6, the two ends of the range. This scenario is tested by
+`Context_Create_DepthFlag_RangeBoundaries_AreAccepted`.
+
+**Context_Create_NullArguments_ThrowsArgumentNullException**: `Context.Create` is called with a null array; an
+`ArgumentNullException` is thrown, confirming the null guard at the unit boundary. This scenario is tested by
+`Context_Create_NullArguments_ThrowsArgumentNullException`.
+
+**Context_Dispose_CalledTwice_DoesNotThrow**: A context without a log file and a context with one (after a `WriteLine`)
+are each disposed twice; nothing is thrown and the entry is in the log file. This scenario is tested by
+`Context_Dispose_CalledTwice_DoesNotThrow`.
+
+**Context_WriteLine_AfterDispose_DoesNotThrowAndKeepsNoLateEntry**: A silent context with a log file is disposed and
+then `WriteLine` is called; nothing is thrown and the closed log file holds no late entry. A failure to write a log
+entry or to close the file cannot be provoked portably, so those two behaviors of the design (`IOException` from the
+writing method; failures of the close ignored) are verified by inspection of the design and the code only. This
+scenario is tested by `Context_WriteLine_AfterDispose_DoesNotThrowAndKeepsNoLateEntry`.
 
 **Context_Create_PositionalArguments_AreInputFilesInOrder**: `Context.Create` is called with several arguments that do
 not start with a dash, mixed with options; `InputFiles` holds exactly those arguments in command-line order. This

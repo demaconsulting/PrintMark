@@ -18,13 +18,15 @@ N/A - standard test environment.
 
 - All unit tests pass with zero failures.
 - Exit code 0 is returned for all valid flag combinations.
-- Exit code 1 is returned when invalid arguments are supplied to `Program.Main`, and when no input file is given.
-- Exit code 1 and one `Error:` line on stderr are returned by `Program.Main` for an invalid argument and for a log file
-  that cannot be opened.
-- Argument, operation, file-system, and bad-data exceptions are classed as expected errors; other exceptions are not.
+- Exit code 1 is returned when invalid arguments are supplied to `Program.Main`, when no input file is given, and for a
+  `help` command that fails (an unknown topic): the tool has one failure code.
+- Exit code 1 and one `Error:` line on stderr are returned for an invalid argument, for a log file that cannot be
+  opened, and for every kind of expected failure (argument, operation, file-system, path-format, and bad-data
+  exceptions) that is raised through the action seam of `Program.Execute`.
+- Any other exception is written as one `Unexpected error:` line and re-thrown.
 - `Program.Version` returns a non-empty, non-null string.
-- `Program.Main` answers the `help` command before the options are parsed, and the usage information ends with the
-  pointer to the help command.
+- `Program.Main` answers the `help` command before the options are parsed, and the usage information lists the legacy
+  `--result` alias and the `--depth` range and ends with the pointer to the help command.
 
 ### Test Scenarios
 
@@ -43,7 +45,8 @@ output contains "Total Tests:" and exit code is 0, confirming the self-validatio
 successfully. This scenario is tested by `Program_Run_WithValidateFlag_RunsValidation`.
 
 **Program_Run_NoArguments_ReportsMissingInput**: `Program.Run` is called with a context from an empty argument
-array; the output contains the tool name and copyright notice, standard error is exactly the line
+array; the output contains the tool name and copyright notice (the banner, which the version action does not print),
+standard error is exactly the line
 `Error: No input files. Usage: printmark <input.md>... --output <file.pdf>`, and exit code is 1, confirming that the
 compilation is the default action and that it needs input files. This scenario is tested by
 `Program_Run_NoArguments_ReportsMissingInput`.
@@ -52,20 +55,30 @@ compilation is the default action and that it needs input files. This scenario i
 non-empty and non-null, confirming the version is resolvable from the assembly attributes. This scenario is tested by
 `Program_Version_ReturnsNonEmptyString`.
 
-**Program_Main_WithInvalidArgs_ReturnsNonZeroExitCode**: `Program.Main` is invoked with `["--invalid-argument"]`; the
+**Program_Main_WithInvalidArgs_ReturnsOne**: `Program.Main` is invoked with `["--invalid-argument"]`; the
 exit code is 1, confirming that invalid arguments are caught and handled without re-throwing. This scenario is tested by
-`Program_Main_WithInvalidArgs_ReturnsNonZeroExitCode`.
+`Program_Main_WithInvalidArgs_ReturnsOne`.
 
-**Program_IsExpectedError_ExpectedFailure_ReturnsTrue**: `Program.IsExpectedError` is called with an
-`ArgumentException`, `InvalidOperationException`, `IOException`, `FileNotFoundException`, `DirectoryNotFoundException`,
-`UnauthorizedAccessException`, `NotSupportedException`, `FormatException`, and `InvalidDataException`; it returns true
-for each. This verifies only the classification: these types take the expected-error catch of `Program.Main`, whose
-report and exit code are verified end to end by the `Program_Main_*` error scenarios, because the tool has no real input
-that raises the other types. This scenario is tested by `Program_IsExpectedError_ExpectedFailure_ReturnsTrue`.
+**Program_Main_WithUnknownHelpTopic_ReturnsOne**: `Program.Main` is invoked with `["help", "no-such-topic"]`; the exit
+code is 1, the single failure code of the tool and not the usage-error code 2 that HelpCards uses by default, and
+standard error names the topic. This scenario is tested by `Program_Main_WithUnknownHelpTopic_ReturnsOne`.
 
-**Program_IsExpectedError_UnexpectedFailure_ReturnsFalse**: `Program.IsExpectedError` is called with a
-`NullReferenceException`; it returns false, so the failure is not classed as expected and stays on the unexpected-error
-path. This scenario is tested by `Program_IsExpectedError_UnexpectedFailure_ReturnsFalse`.
+**Program_Execute_ExpectedFailure_ReportsErrorAndReturnsOne**: `Program.Execute` is run with an action that throws, in
+turn, an `ArgumentException`, `InvalidOperationException`, `IOException`, `FileNotFoundException`,
+`DirectoryNotFoundException`, `UnauthorizedAccessException`, `NotSupportedException`, `FormatException`, and
+`InvalidDataException`; for each, standard error is exactly one `Error: message` line and the exit code is 1. The
+action seam is the only way to raise the types that no real input of the tool provokes; the observable stderr format
+and exit code are what is asserted, not the classification method. This scenario is tested by
+`Program_Execute_ExpectedFailure_ReportsErrorAndReturnsOne`.
+
+**Program_Execute_UnexpectedFailure_ReportsUnexpectedErrorAndRethrows**: `Program.Execute` is run with an action that
+throws a `NullReferenceException`; the same exception is re-thrown to the caller after standard error received exactly
+one `Unexpected error: defect` line, so the runtime can record it and the failure is not mistaken for a user error.
+This scenario is tested by `Program_Execute_UnexpectedFailure_ReportsUnexpectedErrorAndRethrows`.
+
+**Program_Run_WithHelpFlag_ListsResultAliasAndDepthRange**: `Program.Run` is called with a context from `["--help"]`;
+the usage lists `--result <file>` as the legacy alias for `--results` and gives the range `1 to 6` of `--depth`. This
+scenario is tested by `Program_Run_WithHelpFlag_ListsResultAliasAndDepthRange`.
 
 **Program_Main_WithBlockedLogFolder_ReportsErrorAndReturnsOne**: `Program.Main` is invoked with a `--log` path whose
 folder name is taken by an existing file; standard error holds one line that starts with

@@ -14,52 +14,109 @@ sections:
         requirements:
           - id: PrintMark-Cli-CompileFiles
             title: >-
-              The Cli subsystem shall take the Markdown files and the output file from the command line and write
-              the PDF file that the compilation of those files gives.
+              The Cli subsystem shall take the Markdown files from the command line and compile them, in the order
+              given, into one PDF file.
             justification: |
-              The command line is the whole interface of the tool: the files to compile, in order, and the file to
-              write. The subsystem carries them from the arguments, through the compilation, to the written file,
-              so that the rest of the tool never reads the command line.
+              The command line is the whole interface of the tool: the files to compile, in order. The subsystem
+              carries them from the arguments through the compilation, so that the rest of the tool never reads the
+              command line.
             children:
               - PrintMark-Context-InputFiles
-              - PrintMark-Context-Output
               - PrintMark-CompileCommand-WritesOutput
+            tests:
+              - CliSubsystem_CompileFlow_ContextAndCompileCommand_WritesPdf
+
+          - id: PrintMark-Cli-OutputFile
+            title: >-
+              The Cli subsystem shall write the PDF file to the output file named with `-o` or `--output`, create
+              its folder when it does not exist, and replace an existing file only when the compilation succeeds.
+            justification: |
+              The user names the file to write. Replacing it only on success keeps the last good document when a
+              rebuild fails.
+            children:
+              - PrintMark-Context-Output
+              - PrintMark-CompileCommand-OutputFolder
+              - PrintMark-CompileCommand-OutputCommit
             tests:
               - CliSubsystem_CompileFlow_ContextAndCompileCommand_WritesPdf
 
           - id: PrintMark-Cli-CompileOptions
             title: >-
-              The Cli subsystem shall apply the document, page size, and layout options of the command line to the
-              compilation.
+              The Cli subsystem shall apply the title, author, subject, keywords, and language of the command line
+              to the compilation.
             justification: |
-              Title, metadata, paper size, justification, and heading numbers are the choices that an author makes
-              for a document. They must reach the compiler exactly as given, with a clear error for a value that
-              cannot be used.
+              The document metadata is the choice that an author makes for a document. It must reach the compiler
+              exactly as given, with a clear error for a value that cannot be used.
             children:
               - PrintMark-Context-DocumentOptions
-              - PrintMark-Context-PageSize
-              - PrintMark-Context-LayoutFlags
+              - PrintMark-Context-Keywords
               - PrintMark-CompileCommand-Options
+              - PrintMark-CompileCommand-OptionRejected
+            tests:
+              - CliSubsystem_CompileFlow_AllOptions_ReachPdf
+
+          - id: PrintMark-Cli-PageSize
+            title: >-
+              The Cli subsystem shall apply the page size of the command line to the compilation, US Letter by
+              default and A4 for `--page-size a4`.
+            justification: |
+              Paper size is the choice of the region of the reader, and must reach the compiler as given.
+            children:
+              - PrintMark-Context-PageSize
+              - PrintMark-CompileCommand-PageSize
             tests:
               - CliSubsystem_CompileFlow_ContextAndCompileCommand_WritesPdf
+              - CliSubsystem_CompileFlow_AllOptions_ReachPdf
+
+          - id: PrintMark-Cli-LayoutOptions
+            title: >-
+              The Cli subsystem shall apply the `--justify` and `--number-headings` flags of the command line to the
+              compilation.
+            justification: |
+              Justification and heading numbers are the layout choices that an author turns on for a document.
+            children:
+              - PrintMark-Context-LayoutFlags
+              - PrintMark-CompileCommand-LayoutOptions
+            tests:
+              - CliSubsystem_CompileFlow_AllOptions_ReachPdf
 
           - id: PrintMark-Cli-Diagnostics
             title: >-
-              The Cli subsystem shall report the problems of a compilation on the error channel, a warning without
-              changing the exit code and an error with exit code 1, and shall write no file after an error.
+              The Cli subsystem shall report the warnings of a compilation on the error channel without changing
+              the exit code, and the notes on the output channel.
             justification: |
-              A build must not fail for a warning and must fail for an error. Both go to standard error so that
-              they never mix with data on standard output, and both reach the log file.
+              A build must not fail for a warning. Warnings go to standard error so that they never mix with data
+              on standard output, and both reach the log file.
             children:
               - PrintMark-Context-WriteWarning
-              - PrintMark-CompileCommand-InputChecks
               - PrintMark-CompileCommand-Diagnostics
-              - PrintMark-CompileCommand-Errors
+              - PrintMark-CompileCommand-DiagnosticChannels
             tests:
               - CliSubsystem_CompileDiagnostics_WarningsAndErrors_UseStderrAndExitCodes
 
+          - id: PrintMark-Cli-CompileErrors
+            title: >-
+              The Cli subsystem shall report an error of a compilation (a missing, repeated, or overwritten input,
+              a bad option value or `SOURCE_DATE_EPOCH`, or an error diagnostic) on the error channel with exit
+              code 1, and shall write no file.
+            justification: |
+              A build must fail for an error, and a document with an error must not be mistaken for a good one.
+            children:
+              - PrintMark-CompileCommand-InputChecks
+              - PrintMark-CompileCommand-OutputRequired
+              - PrintMark-CompileCommand-MissingInputs
+              - PrintMark-CompileCommand-DuplicateInputs
+              - PrintMark-CompileCommand-OutputNotInput
+              - PrintMark-CompileCommand-CreationDateInvalid
+              - PrintMark-CompileCommand-Errors
+            tests:
+              - CliSubsystem_CompileDiagnostics_WarningsAndErrors_UseStderrAndExitCodes
+              - CliSubsystem_CompileErrors_Main_ReportOnStderrExitOneAndWriteNoPdf
+
           - id: PrintMark-Cli-ArgumentParsing
-            title: The Cli subsystem shall accept command-line arguments and expose the parsed state to callers.
+            title: >-
+              The Cli subsystem shall recognize every documented option of the command line, take the next
+              argument as the value of an option that has one, and make the parsed values available to callers.
             justification: |
               Provides a standardized approach to command-line argument parsing across all
               DEMA Consulting DotNet Tools. The Context class encapsulates all parsed flags
@@ -134,11 +191,15 @@ sections:
               - CliSubsystem_ResultsFlow_ContextAndProgram_WritesResultsFile
 
           - id: PrintMark-Cli-Depth
-            title: The Cli subsystem shall support --depth flag to control the heading depth of markdown output.
+            title: >-
+              The Cli subsystem shall support the --depth flag with a whole number from 1 to 6, default 1, to control
+              the heading depth of markdown output, and reject any other value.
             justification: |
               Enables validation output to be embedded within larger markdown documents at
               the appropriate heading level, supporting documentation workflows that combine
-              multiple reports.
+              multiple reports. Markdown has six heading levels.
+            children:
+              - PrintMark-Context-Depth
             tests:
               - CliSubsystem_DepthFlow_ContextAndProgram_AdjustsHeadingDepth
 
@@ -149,6 +210,7 @@ sections:
             children:
               - PrintMark-Context-LogOutput
               - PrintMark-Context-LogFailure
+              - PrintMark-Context-Dispose
             tests:
               - CliSubsystem_LogFlow_ContextAndProgram_WritesLogFile
 
@@ -173,10 +235,10 @@ sections:
               - CliSubsystem_InvalidArgs_ContextAndProgram_RejectsUnknownArgumentsAndExitsNonZero
 
           - id: PrintMark-Cli-ExitCode
-            title: The Cli subsystem shall return a non-zero exit code on failure.
+            title: The Cli subsystem shall derive the exit code 0 when no error was reported and 1 when one was.
             justification: |
               Callers (scripts, CI/CD pipelines) must be able to detect failure conditions
-              programmatically via the process exit code.
+              programmatically via the process exit code. The tool has one failure code, 1.
             children:
               - PrintMark-Context-ExitCode
             tests:
@@ -198,5 +260,8 @@ sections:
               - PrintMark-HelpCommand-HelpVerb
               - PrintMark-HelpCommand-ValidCards
               - PrintMark-HelpCommand-LineWidth
+              - PrintMark-HelpCommand-Options
+              - PrintMark-HelpCommand-Errors
+              - PrintMark-HelpCommand-OtherArguments
             tests:
               - CliSubsystem_HelpCommand_TopicRequested_PrintsTopic

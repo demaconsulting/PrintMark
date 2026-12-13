@@ -51,7 +51,7 @@ entries dropped; empty by default.
 
 - *Parameters*: `string[] args` — raw command-line argument array.
 - *Returns*: `Context` — a new instance with all properties set.
-- *Preconditions*: `args` is not null.
+- *Preconditions*: `args` is not null (`ArgumentNullException` otherwise).
 - *Postconditions*: All properties reflect the parsed argument state; the log file is open if `--log` was supplied.
 
 Delegates to the private `ArgumentParser` helper to parse the arguments, then opens the log file by calling
@@ -90,22 +90,28 @@ created or the log file cannot be opened.
 - *Parameters*: None.
 - *Returns*: `void`.
 - *Preconditions*: None.
-- *Postconditions*: `_logWriter` is disposed and set to null; any buffered log content is flushed.
+- *Postconditions*: `_logWriter` is disposed and set to null. Every log entry was flushed when it was written
+  (`AutoFlush`), so closing the file loses nothing. May be called more than once.
 
 #### Error Handling
 
-`Create` throws `ArgumentException` for any unrecognized option ("Unsupported argument '{arg}'"), missing required
-value ("{option} requires {description}"), or page size that is not `letter` or `a4` ("--page-size requires 'letter'
-or 'a4', not '{value}'"; the comparison ignores case). A token that is one of the tool's own option names (an exact
-match against the parser's list of known options) is treated as a missing value, so `--log --silent` is an error
-rather than a log file named `--silent`; any other value, including one that starts with `-`, is accepted. The
-exception is created without a parameter name, so its message is exactly the text above with no `(Parameter 'args')`
-suffix. It throws `InvalidOperationException` ("Failed to open log file '{path}': {detail}") when the folder of the
-`--log` file cannot be created or the file cannot be opened. Both exceptions propagate to `Program.Main`.
+`Create` throws `ArgumentNullException` when `args` is null, `ArgumentException` for any unrecognized option
+("Unsupported argument '{arg}'"), missing required value ("{option} requires {description}"), a `--depth` that is
+not a whole number from 1 to 6 ("--depth requires an integer between 1 and 6 for ..."), or page size that is not
+`letter` or `a4` ("--page-size requires 'letter' or 'a4', not '{value}'"; the comparison ignores case). A token that
+is one of the tool's own option names (an exact match against the parser's list of known options) is treated as a
+missing value, so `--log --silent` is an error rather than a log file named `--silent`; any other value, including one
+that starts with `-`, is accepted. The exception is created without a parameter name, so its message is exactly the
+text above with no `(Parameter 'args')` suffix. It throws `InvalidOperationException` ("Failed to open log file
+'{path}': {detail}") when the folder of the `--log` file cannot be created or the file cannot be opened. These
+exceptions propagate to `Program.Main`.
 
-`WriteLine`, `WriteWarning`, and `WriteError` do not throw; they write to whichever output channels are available.
+`WriteLine`, `WriteWarning`, and `WriteError` do not throw for the console channels. A failure to write the log file
+(for example a full disk) is not hidden: it surfaces as an `IOException` from the method that wrote the entry, because
+the log is audit evidence and losing it silently would be worse than failing; `WriteError` has set the error state
+before it writes, so the exit code stays 1. `Program.Main` reports the exception as an expected failure.
 
-`Dispose` does not throw; any disposal errors are silently ignored.
+`Dispose` never throws: a failure while closing the log file is ignored, since every entry was already flushed.
 
 #### Dependencies
 

@@ -43,7 +43,10 @@ messages.
   `--subject <text>`, `--keywords <list>`, `--language <tag>`, `--page-size letter|a4`, `--justify`, and
   `--number-headings`; and the general options `-v`/`--version`, `-?`/`-h`/`--help`, `--silent`, `--validate`,
   `--results <file>`, `--result <file>` (legacy alias for `--results`), `--depth <n>`, and `--log <file>`. An
-  argument that does not start with a dash is an input file. Returns exit code 0 for success and 1 for failures.
+  argument that does not start with a dash is an input file. *Exit codes*: 0 for success and 1 for every failure (an
+  argument error, a failed compilation, a failed self-validation, a file that cannot be written, and a `help` command
+  that fails); this is the one statement of the rule, which every other document refers to. The one exception is an
+  unexpected defect, which is re-thrown and ends the process with the crash code of the runtime.
 - *Constraints*: Unknown arguments cause exit code 1 and an error message on stderr. A run without input files, or
   without an output file, is an error. *Error reporting and `--silent`/`--log`*: argument errors, and a log file that
   cannot be opened, are found while the `Context` is being created, before `--silent` and `--log` take effect, so they
@@ -56,9 +59,11 @@ messages.
 - *Type*: Files.
 - *Role*: Consumer.
 - *Contract*: UTF-8 Markdown text, joined in the order of the command line into one document.
-- *Constraints*: Every file must exist; a file listed twice, or equal to the output file, is an error. Markdown has no
-  syntax errors, so a file is never rejected for its content: constructs that cannot be rendered are replaced by
-  readable text and reported as warnings.
+- *Constraints*: Every file must exist; a file listed twice, or equal to the output file, is an error. Two names are
+  the same file when their full paths are equal, when a link leads from one to the other, or when they differ only in
+  letter case on a file system that ignores case (Windows and the default macOS volumes), which the tool asks the file
+  system instead of assuming from the platform. Markdown has no syntax errors, so a file is never rejected for its
+  content: constructs that cannot be rendered are replaced by readable text and reported as warnings.
 
 **PDF File** (outbound): the output file named with `--output`.
 
@@ -66,28 +71,38 @@ messages.
 - *Role*: Provider.
 - *Contract*: A tagged PDF file written by PrintMarkLibrary. The folder of the file is created when it does not
   exist. The file is written only when the compilation has no error, so a failed run leaves no new file and never
-  replaces an input file.
-- *Constraints*: The path must be writable; a folder that cannot be created, or a file that cannot be written, is
-  reported as an `Error:` with exit code 1.
+  replaces an input file. The bytes are written to a temporary file in the folder of the output file, and that file
+  replaces the output file only after the last byte was written; when the compilation or the write fails, an output
+  file that existed before is left untouched and the temporary file is removed. A reader of the folder therefore
+  never sees a half-written file.
+- *Constraints*: The path must be writable; a folder that cannot be created, or a file that cannot be written or
+  replaced (for example a path that is an existing folder), is reported as an `Error:` with exit code 1.
 
 **SOURCE_DATE_EPOCH** (inbound): the environment variable of the Reproducible Builds project.
 
 - *Type*: Environment variable.
 - *Role*: Consumer.
-- *Contract*: A whole number of seconds since 1970-01-01T00:00:00Z. When it is set, the creation date of the PDF
-  file is that instant. When it is not set or empty, the file carries no creation date, so compiling the same
-  files with the same options always gives the same bytes.
-- *Constraints*: Any other value is an error (exit code 1) and nothing is written.
+- *Contract*: A whole number of seconds since 1970-01-01T00:00:00Z, written as decimal digits only (no sign,
+  fraction, exponent, or separator; leading zeros and surrounding white space are accepted), from 0 to
+  253402300799 (9999-12-31T23:59:59Z, the last second that `DateTimeOffset` can represent). When it is set, the
+  creation date of the PDF file is that instant. When it is not set, empty, or only white space, the file carries no
+  creation date. The tool adds no clock, machine, or random value of its own, so compiling the same files with the
+  same options and the same variable twice on the same .NET runtime gives byte-identical files. Another runtime may
+  compress the same content to other bytes, so across runtimes the files hold the same decoded content but are not
+  necessarily byte-identical.
+- *Constraints*: Any other value is an error (exit code 1) that names the variable, the range, and the value, and
+  nothing is written.
 
 **Help Command**: Built-in help, answered from help cards embedded in the tool assembly.
 
 - *Type*: CLI.
 - *Role*: Provider.
 - *Contract*: `printmark help` prints the topic index and `printmark help <topic>` prints a topic card with its
-  examples; HelpCards adds `--example`, `--search`, and `--json`. Returns exit code 0 for success, 2 for a wrong
-  help argument or an unknown topic, and 70 for a defective card catalog.
+  examples; HelpCards adds `--search <words>`, `--example <name>`, and `--json`. Follows the exit code rule above:
+  0 for success and 1 for a wrong help argument, an unknown topic, or a defective card catalog (the tool maps the
+  defaults of HelpCards, 2 and 70, to 1 with `HelpCliOptions.ExitCodes`).
 - *Constraints*: `help` must be the first argument. It is answered before the options are parsed, so `--silent` and
-  `--log` do not apply and no banner is printed.
+  `--log` do not apply and no banner is printed. Errors of the help command are written to standard error.
 
 **Standard Output**: Normal program output written to `Console.Out`.
 
@@ -118,7 +133,10 @@ messages.
   `Context.WriteError` output is written to the file regardless of `--silent`. The file is truncated at open, and its
   folder is created when it does not exist.
 - *Constraints*: The path must be writable; failure to create the folder or open the file raises an
-  `InvalidOperationException` and causes exit code 1.
+  `InvalidOperationException` and causes exit code 1. A failure to write an entry later (for example a full disk)
+  surfaces as an `IOException` from the `Context` method that wrote it, which `Program.Main` reports as an `Error:`
+  line with exit code 1: the log is audit evidence, so a lost entry is never ignored silently. Every entry is flushed
+  when it is written, so closing the file at the end loses nothing, and a failure while closing is ignored.
 
 **Results File**: Optional self-validation results file.
 
@@ -128,8 +146,8 @@ messages.
   the file. Extension `.trx` selects MSTest TRX format; `.xml` selects JUnit XML format. The folder of the file is
   created when it does not exist.
 - *Constraints*: Any other extension causes an error message and exit code 1; no file is written. A folder that
-  cannot be created, or a file that cannot be written, is reported through `Context.WriteError` and causes exit code
-  1.
+  cannot be created, or a file that cannot be written, is reported through `Context.WriteError` as
+  `Failed to write results file: ...` after the self-tests ran, and causes exit code 1.
 
 ## Dependencies
 
@@ -150,7 +168,7 @@ The OTS tools that build, test, and document the tool never ship; they are descr
 
 N/A - PrintMarkTool is a document-publishing tool with no safety-critical functionality that requires risk control
 measures (IEC 62304 §5.3.3). Its quality measures are that it never overwrites an input file, writes no output after
-an error, and produces the same bytes for the same inputs.
+an error, and produces the same bytes for the same inputs on the same runtime.
 
 ## Data Flow
 
@@ -170,7 +188,8 @@ an error, and produces the same bytes for the same inputs.
      - No such flag → `CompileCommand.Run(context)`.
 5. `CompileCommand.Run` checks the input and output files, reads `SOURCE_DATE_EPOCH`, reads every input file as UTF-8
    text, compiles the texts with the library, reports each diagnostic through the context, and, when there is no
-   error, creates the folder of the output file and writes the PDF bytes.
+   error, creates the folder of the output file, writes the PDF bytes to a temporary file in that folder, and moves
+   the temporary file over the output file.
 6. `Program.Main` returns `context.ExitCode` (0 if no errors were reported, 1 otherwise). An expected failure that
    escapes to `Program.Main` (an argument, operation, file-system, or bad-data exception) is written to stderr as
    `Error: {message}` and causes exit code 1; any other exception is written as `Unexpected error: {message}` and
@@ -181,16 +200,21 @@ an error, and produces the same bytes for the same inputs.
 - Platform: multi-targets net10.0 and net11.0 framework compatibility specifications on Windows, Linux, and macOS.
 - Threading: single-threaded console application; no shared mutable state between invocations.
 - Determinism: the output file depends on the input files and the options only. The tool adds no clock, machine, or
-  user information; the only date is the one in `SOURCE_DATE_EPOCH`.
-- Immutability: `Context` properties are set once at construction via `init` accessors and are read-only thereafter.
-- Resource lifecycle: `Context` implements `IDisposable`; callers must dispose it to flush and close any open log file
-  handle.
+  user information; the only date is the one in `SOURCE_DATE_EPOCH`. The guarantee of identical bytes is for one .NET
+  runtime; see *SOURCE_DATE_EPOCH* above for the meaning across runtimes.
+- Immutability: `Context` properties are set once at construction via `init` accessors and are read-only thereafter;
+  the lists of input files and keywords are copies of the parsed lists, exposed as read-only lists.
+- Resource lifecycle: `Context` implements `IDisposable`; callers must dispose it to close any open log file handle.
 - Path safety: fixed, known-relative path pieces are joined with `Path.Join` (never `Path.Combine`), and a
   caller-supplied path component joined under a base directory is validated by `PathHelpers.SafePathCombine`. The
-  output file is compared with every input file by full path, so the tool never overwrites an input.
+  output file is compared with every input file by full path, following links, and ignoring letter case where the
+  file system does, so the tool never overwrites an input. The comparison is private to `CompileCommand`.
 - Output folders: every output file path is passed to `PathHelpers.CreateParentDirectory` before the file is written,
   so a missing folder is created the same way for every output. Each caller reports the failures of that call and of
   the write (`IOException`, `UnauthorizedAccessException`, `NotSupportedException`, and `ArgumentException` for a
   malformed path, such as one with a NUL character) as an expected `Error:` with exit code 1.
+- Output commit: the PDF file is written to a temporary file in the folder of the output file and moved over the
+  output file only when the write succeeded, so that a failure never leaves a partial file and never destroys an
+  earlier good file.
 - Packaging: the tool is a .NET tool package whose command is `printmark`; it needs the .NET runtime of one of the
   supported target frameworks and no other program.

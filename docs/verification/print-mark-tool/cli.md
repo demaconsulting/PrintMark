@@ -24,8 +24,12 @@ temporary folder of the operating system and delete it afterwards.
 - Invalid arguments produce exit code 1 and an error message.
 - Log files and results files are created at the specified paths when the corresponding flags are used.
 - The `help` command prints a requested topic from the built-in help cards.
-- A compilation that is started from the command-line arguments writes the PDF file, warnings go to standard error
-  without changing the exit code of 0, and errors go to standard error with exit code 1.
+- A compilation that is started from the command-line arguments writes the PDF file, with every document, page size,
+  and layout option of the command line applied; warnings go to standard error without changing the exit code of 0,
+  and errors (a missing input, a rejected option value, a bad `SOURCE_DATE_EPOCH`) go to standard error with exit code
+  1 and no PDF file.
+- Failures of the `help` command are covered by the `HelpCommand` unit tests and by the system tests, which run the
+  tool as a process.
 
 ### Test Scenarios
 
@@ -90,6 +94,19 @@ confirming the `--depth` flag is correctly parsed and propagated through `Contex
 `--output <file>.pdf` are passed through `Context.Create` and `Program.Run`; the PDF file is written, standard output
 reports it, and exit code is 0, confirming that the input files and the output file parsed by `Context` reach
 `CompileCommand`. This scenario is tested by `CliSubsystem_CompileFlow_ContextAndCompileCommand_WritesPdf`.
+
+**CliSubsystem_CompileFlow_AllOptions_ReachPdf**: A Markdown file is compiled plainly and with every compile option of
+the command line (`--title`, `--author`, `--subject`, `--keywords`, `--language`, `--page-size a4`, `--justify`, and
+`--number-headings`) through `Context.Create` and `CompileCommand.Run`; both runs succeed, and the second file carries
+the title, author, subject, keywords, and language, has A4 pages, has numbered headings, and differs from the plain
+file, confirming that every option parsed by `Context` reaches the compilation. This scenario is tested by
+`CliSubsystem_CompileFlow_AllOptions_ReachPdf`.
+
+**CliSubsystem_CompileErrors_Main_ReportOnStderrExitOneAndWriteNoPdf**: `Program.Main` is run for a missing input
+file, for a language tag that the library rejects, and for a bad `SOURCE_DATE_EPOCH`; each writes an `Error:` line on
+standard error, the exit code is 1 each time, and no PDF file exists, confirming the error path across `Context`,
+`CompileCommand`, and `Program`. This scenario is tested by
+`CliSubsystem_CompileErrors_Main_ReportOnStderrExitOneAndWriteNoPdf`.
 
 **CliSubsystem_CompileDiagnostics_WarningsAndErrors_UseStderrAndExitCodes**: A Markdown file with a construct that the
 library cannot render is compiled, and then a missing input file is named; the warning is written to standard error

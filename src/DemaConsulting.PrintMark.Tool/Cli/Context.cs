@@ -137,6 +137,7 @@ internal sealed class Context : IDisposable
     /// </summary>
     /// <param name="args">Command-line arguments.</param>
     /// <returns>A new Context instance.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="args"/> is null.</exception>
     /// <exception cref="ArgumentException">Thrown when arguments are invalid.</exception>
     /// <exception cref="InvalidOperationException">Thrown when the specified log file cannot be opened.</exception>
     public static Context Create(string[] args)
@@ -509,7 +510,10 @@ internal sealed class Context : IDisposable
     /// <param name="message">The message to write.</param>
     /// <remarks>
     ///     Output is written to stdout. When <see cref="Silent"/> is <c>true</c>, stdout output is
-    ///     suppressed, but the message is still written to the log file when one is open.
+    ///     suppressed, but the message is still written to the log file when one is open. A failure to write
+    ///     the log file propagates as an <see cref="IOException"/> (also from <see cref="WriteError"/> and
+    ///     <see cref="WriteWarning"/>), so that log evidence is never lost silently; <c>Program.Main</c>
+    ///     reports it as an expected error.
     /// </remarks>
     public void WriteLine(string message)
     {
@@ -578,10 +582,27 @@ internal sealed class Context : IDisposable
     /// <summary>
     ///     Disposes resources used by the Context.
     /// </summary>
+    /// <remarks>
+    ///     Never throws and may be called more than once. Every log entry is flushed when it is written
+    ///     (<c>AutoFlush</c>), so nothing is pending when the log file is closed, and a failure while closing
+    ///     it loses no entry; such a failure is ignored.
+    /// </remarks>
     public void Dispose()
     {
         // Close and dispose the log file writer if it exists
-        _logWriter?.Dispose();
+        var writer = _logWriter;
         _logWriter = null;
+        try
+        {
+            writer?.Dispose();
+        }
+        catch (IOException)
+        {
+            // Every entry was flushed when it was written, so a failure to close the file loses nothing
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // Every entry was flushed when it was written, so a failure to close the file loses nothing
+        }
     }
 }

@@ -17,6 +17,10 @@ library's work.
 **SourceDateEpochVariable**: `string` constant — `SOURCE_DATE_EPOCH`, the name of the environment variable that fixes
 the creation date of the PDF file, as defined by the Reproducible Builds project.
 
+**CompileFunction**: `delegate byte[] (IReadOnlyList<MarkdownSource>, CompileOptions, out CompileResult)` — the seam
+through which `Run(Context, CompileFunction)` compiles; tests replace the library with it to verify the handling of an
+error diagnostic, which the library reports for no Markdown today.
+
 The unit reads these values of the `Context`: `InputFiles`, `OutputFile`, `Title`, `Author`, `Subject`, `Keywords`,
 `Language`, `PageSize`, `Justify`, and `NumberHeadings`. It writes only through `WriteLine`, `WriteWarning`, and
 `WriteError`.
@@ -37,13 +41,14 @@ Steps:
    stop after the first of the two that reports an error.
 2. Read every input file, in command-line order, with `MarkdownSource.FromFile` (UTF-8). The name of a source is the
    path as typed, so diagnostics name the file the way the user wrote it.
-3. Create a `PrintMarkCompiler` with the options from `CreateOptions` and compile the sources. An
-   `ArgumentException` of the library (for example an invalid language tag) is reported as an error, with the
-   `(Parameter '...')` suffix removed from its message, and the run ends.
+3. Create a `PrintMarkCompiler` with the options from `CreateOptions` and compile the sources. The compile call goes
+   through the `CompileFunction` seam: `Run(Context)` passes the library, and tests pass a function that reports
+   diagnostics the library never reports today (an error diagnostic). An `ArgumentException` of the library (for
+   example an invalid language tag) is reported as an error, with the `(Parameter '...')` suffix removed from its
+   message, and the run ends.
 4. Report every diagnostic with `ReportDiagnostics`. When the result is not a success (it has an error diagnostic),
    report that the output file was not written and end the run.
-5. Create the folder of the output file with `PathHelpers.CreateParentDirectory`, write the bytes with
-   `File.WriteAllBytes`, and report `Wrote {file} ({n} page|pages)`.
+5. Write the bytes with `WriteAtomically` (see below) and report `Wrote {file} ({n} page|pages)`.
 
 **CheckArguments**: Checks the input files and the output file of the context.
 
@@ -52,10 +57,21 @@ Steps:
 
 Reports an error when there are no input files (the message names the usage `printmark <input.md>... --output
 <file.pdf>`) or no output file. Then reports one error for every input file that does not exist, so that one run shows
-all of them. For the files that exist, it compares full paths: a file listed a second time is an error (it would
-repeat its content), and an input that is the same file as the output is an error (the output would replace the
-source). The comparison is ordinal on the full path, which is the same on every platform; a path that differs from
-the output path only in letter case on a case-insensitive volume is not recognized.
+all of them. For the files that exist, it asks whether two names are the same file with `IsSameFile` on the canonical
+paths from `GetCanonicalPath`: a file listed a second time is an error (it would repeat its content), and an input
+that is the same file as the output is an error (the output would replace the source).
+
+**GetCanonicalPath**: Gets the full path of a file, following a symbolic link to its final target (a link that cannot
+be resolved is compared by its own full path).
+
+**IsSameFile**: Decides whether two full paths name the same file on this file system. Equal paths are the same file.
+Paths that differ in more than letter case are different files. Paths that differ only in letter case are the same
+file when the file system treats them as one: both exist and have the same size, creation time, and last write time.
+Whether case matters is a property of the volume (Windows and the default macOS volumes ignore it, Linux does not),
+so the unit asks the file system and does not branch on the platform. On a case-sensitive volume a case-variant name
+that exists is a different file; two such files with the same size and both time stamps would be taken for one, which
+is the safe side because the tool then refuses to write instead of overwriting. The comparison is
+private to this unit; the library implements its own for its file-path API.
 
 **TryGetCreationDate**: Reads the creation date from `SOURCE_DATE_EPOCH`.
 
@@ -63,9 +79,25 @@ the output path only in letter case on a case-insensitive volume is not recogniz
 - *Returns*: `bool` — `false` when the variable is set to something that is not a date; an error was reported.
 
 An unset, empty, or white-space variable asks for nothing: the result is `true` and the date is `null`, so the file
-carries no date. Otherwise the trimmed value must be digits only (no sign), a whole number of seconds that
-`DateTimeOffset` can represent; the date is that Unix time in UTC. Any other value reports `SOURCE_DATE_EPOCH must be
-a whole number of seconds since 1970-01-01, not '{value}'`.
+carries no date. Otherwise the trimmed value must be decimal digits only (`NumberStyles.None`: no sign, fraction,
+exponent, or inner space; leading zeros are fine) and not greater than 253402300799, the Unix time of
+9999-12-31T23:59:59Z, which is the last second that `DateTimeOffset` can represent; the date is that Unix time in UTC.
+Any other value reports `SOURCE_DATE_EPOCH must be a whole number of seconds since 1970-01-01, from 0 to 253402300799,
+not '{value}'`.
+
+**WriteAtomically**: Writes the PDF file without ever exposing a partial file.
+
+- *Parameters*: `string outputFile`, `byte[] pdf`.
+- *Postconditions*: Either the output file holds exactly `pdf` or, when an exception propagated, the output file is
+  as it was before and no temporary file remains.
+
+Creates the folder of the output file with `PathHelpers.CreateParentDirectory`, writes the bytes to a uniquely named
+temporary file in the same folder (`.{name}.{guid}.tmp`, so that the move stays on one volume), and moves it over the
+output file with `File.Move(..., overwrite: true)`, which replaces the file in one step. If the write or the move
+throws (a full disk, no permission, an output path that is an existing folder), the temporary file is deleted, a
+failure of that delete is ignored so that the original exception is the one reported, and the exception propagates.
+The output file is reached only by the final move, so a failed compilation or a failed write never touches an
+existing file.
 
 **CreateOptions**: Builds the `CompileOptions` from the context.
 
@@ -94,10 +126,14 @@ writing the output file: a missing input or output, a missing, repeated, or over
 `SOURCE_DATE_EPOCH`, an option value that the library rejects, and a compilation with an error diagnostic. The exit
 code of the program is then 1, whether or not `--silent` hides the message, and the message is in the log file when
 `--log` is given. Warnings are written with `Context.WriteWarning` and do not change the exit code. File-system
-exceptions while reading an input file, creating the folder, or writing the output (`IOException`,
+exceptions while reading an input file, creating the folder, or writing or replacing the output (`IOException`,
 `UnauthorizedAccessException`, `NotSupportedException`, or `ArgumentException` for a malformed path) propagate to
-`Program.Main`, which reports them as one `Error:` line with exit code 1. An unexpected exception of the library is not
-caught.
+`Program.Main`, which reports them as one `Error:` line with exit code 1; `WriteAtomically` has removed its temporary
+file and left an existing output file untouched by then. An unexpected exception of the library is not caught.
+
+**Determinism**: the unit adds no clock, machine, or random value (the temporary file name is random but never part of
+the output), so the same inputs, options, and `SOURCE_DATE_EPOCH` give byte-identical files on the same .NET runtime;
+the compressed streams of another runtime may differ while the decoded content is the same.
 
 #### Dependencies
 

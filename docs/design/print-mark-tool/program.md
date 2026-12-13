@@ -19,18 +19,27 @@ once should store it locally.
 **Main**: Entry point for the tool process.
 
 - *Parameters*: `string[] args` — command-line arguments from the host environment.
-- *Returns*: `int` — exit code; 0 for success, 1 for expected errors; for the `help` command, the exit code of
-  `HelpCommand` (see *Help Command* in the system design).
+- *Returns*: `int` — exit code; 0 for success, 1 for any failure that the tool reports (including a failed `help`
+  command, whose exit code `HelpCommand` already maps to 1); see *Command-Line Interface* in the system design for the
+  one statement of the rule.
 - *Preconditions*: None.
 - *Postconditions*: Exit code reflects whether any errors were reported during execution.
 
+Calls `Execute(args, Run)`.
+
+**Execute**: Runs the tool with a given action in place of `Run`, and reports failures; the seam that lets tests raise
+every kind of failure through the entry point.
+
+- *Parameters*: `string[] args`; `Action<Context> run` — the action that runs the program logic on the context.
+- *Returns*: `int` — as `Main`.
+
 First calls `HelpCommand.Default.TryRun(args, out exitCode)`. The `help` command is not an option, so `Context.Create`
-would reject it; when the help command answers, `Main` returns its exit code. Otherwise creates a `Context` using
-`Context.Create(args)`, calls `Run(context)`, and returns `context.ExitCode`. Catches any exception for which
+would reject it; when the help command answers, `Execute` returns its exit code. Otherwise creates a `Context` using
+`Context.Create(args)`, calls `run(context)`, and returns `context.ExitCode`. Catches any exception for which
 `IsExpectedError` returns true — writes `"Error: {message}"` to stderr and returns 1. Catches any other `Exception` —
 writes `"Unexpected error: {message}"` to stderr and re-throws so the runtime can record it.
 
-**IsExpectedError**: Classifies an exception that reached `Main`.
+**IsExpectedError**: Classifies an exception that reached `Execute`; private.
 
 - *Parameters*: `Exception ex` — the exception; not null.
 - *Returns*: `bool` — true for `ArgumentException`, `InvalidOperationException`, `IOException` (and its subclasses, such
@@ -60,20 +69,21 @@ true, calls `Validation.Run(context)`; (5) otherwise calls `CompileCommand.Run(c
 - *Returns*: `void`.
 
 **PrintHelp**: Writes the usage synopsis (the compile usage and `printmark help [topic]`), the table of the compile
-options, and the table of the general options to `context`, and ends with `HelpCommand.Default.Footer`, the pointer to
-the help command.
+options, and the table of the general options (including the legacy `--result` alias and the `--depth` range 1 to 6)
+to `context`, and ends with `HelpCommand.Default.Footer`, the pointer to the help command.
 
 - *Parameters*: `Context context` — output target.
 - *Returns*: `void`.
 
 ### Error Handling
 
-`Main` handles errors at two levels. Expected errors (those for which `IsExpectedError` returns true: argument,
-operation, file-system, and bad-data exceptions) are written to stderr as `"Error: {message}"` and cause exit code 1
-without a stack trace. Unexpected errors (`Exception`) are written to stderr as `"Unexpected error: {message}"` and
-re-thrown so the runtime can record them in event logs. `Run`, `PrintBanner`, and `PrintHelp` do not catch
-exceptions; all errors propagate to `Main`. Problems that `CompileCommand` finds in the command line or in the
-compilation are reported through the context and do not reach `Main`.
+`Execute` handles errors at two levels. Expected errors (those for which `IsExpectedError` returns true: argument,
+operation, file-system, path-format, and bad-data exceptions) are written to stderr as `"Error: {message}"` and cause
+exit code 1 without a stack trace. Unexpected errors (`Exception`) are written to stderr as
+`"Unexpected error: {message}"` and re-thrown so the runtime can record them in event logs; the process then ends with
+the crash code of the runtime, the one case outside the 0/1 rule. `Run`, `PrintBanner`, and `PrintHelp` do not catch
+exceptions; all errors propagate to `Execute`. Problems that `CompileCommand` finds in the command line or in the
+compilation are reported through the context and do not reach `Execute`.
 
 ### Dependencies
 

@@ -15,9 +15,15 @@ N/A - standard test environment.
 #### Acceptance Criteria
 
 - All unit tests pass with zero failures.
-- The help verb prints the topic index.
-- The shipped catalog passes validation with warnings treated as errors.
-- Every card prints in lines of at most 120 characters.
+- The help verb prints the topic index, and an argument list that does not start with it is not answered and writes
+  nothing.
+- The options `--search`, `--example`, and `--json` answer with exit code 0.
+- An unknown topic, an unknown option, and an option without its value are written to the error writer, nothing goes
+  to the output writer, and the exit code is 1 (the mapping of HelpCards' codes 2 and 70 to 1 is part of the shipped
+  options).
+- The shipped catalog passes validation with warnings treated as errors, has exactly the three root topics, and tags
+  every card with one of the three purpose tags.
+- Every card prints in lines of at most 120 characters, through `HelpCommand.TryRun`.
 
 #### Test Scenarios
 
@@ -25,11 +31,41 @@ N/A - standard test environment.
 code 0 and the output has the `Help topics (printmark help <topic>):` header followed by an `id  description` row for
 every root topic. This scenario is tested by `HelpCommand_TryRun_HelpVerb_PrintsTopicIndexAndReturnsZero`.
 
+**HelpCommand_TryRun_NotHelpVerb_ReturnsFalseAndWritesNothing**: `TryRun` is called with a normal command line and with
+`["--silent", "help"]` (the verb in the wrong place); it returns `false` for both and neither writer received any text.
+This scenario is tested by `HelpCommand_TryRun_NotHelpVerb_ReturnsFalseAndWritesNothing`.
+
+**HelpCommand_TryRun_SearchExampleAndJsonOptions_AnswerWithExitCodeZero**: `TryRun` is called with
+`help --search silent`, `help command-line --example compile`, and `help --json`; each answers with exit code 0, the
+search lists the `command-line` topic, the example prints the command `printmark guide.md --output guide.pdf`, the JSON
+answer starts a JSON document, and the error writer stays empty. This scenario is tested by
+`HelpCommand_TryRun_SearchExampleAndJsonOptions_AnswerWithExitCodeZero`.
+
+**HelpCommand_TryRun_UnknownTopic_ReturnsOneAndWritesError**: `TryRun` is called with `help no-such-topic`; it answers
+with exit code 1, the output writer is empty, and the error writer names the topic and lists the known topics. This
+scenario is tested by `HelpCommand_TryRun_UnknownTopic_ReturnsOneAndWritesError`.
+
+**HelpCommand_TryRun_UnknownOption_ReturnsOneAndWritesError**: `TryRun` is called with an option that does not exist and
+with `--example` that lacks its value; both answer with exit code 1, the output writer is empty, and the error writer
+names the option. This scenario is tested by `HelpCommand_TryRun_UnknownOption_ReturnsOneAndWritesError`.
+
+**HelpCommand_CreateOptions_ExitCodes_UseZeroForSuccessAndOneForEveryFailure**: The shipped options are created; the
+exit code of success is 0 and the exit codes of a usage error and of an internal error (a defective catalog) are both
+
+1. A defective catalog cannot be provoked from the shipped cards, so its code is verified through this mapping. This
+scenario is tested by `HelpCommand_CreateOptions_ExitCodes_UseZeroForSuccessAndOneForEveryFailure`.
+
 **HelpCommand_CreateOptions_ShippedCatalog_PassesValidation**: The catalog configuration from `CreateOptions` is
 validated with warnings treated as errors; no defect is reported, which proves that the root cards are exactly
 `RootCardIds`, that every card carries one purpose tag, and that every command example parses as a command line of the
 tool. This scenario is tested by `HelpCommand_CreateOptions_ShippedCatalog_PassesValidation`.
 
-**HelpCommand_TryRun_EveryCard_FitsMaximumLineWidth**: Every card of the shipped catalog is printed with its links and
-tokens expanded and a fixed, long prerelease version in place of the build's version; each exits with code 0 and has no
-line longer than 120 characters. This scenario is tested by `HelpCommand_TryRun_EveryCard_FitsMaximumLineWidth`.
+**HelpCommand_CreateOptions_ShippedCatalog_HasExpectedTopicsAndPurposeTags**: The shipped catalog is built; its root
+topics are exactly `getting-started`, `command-line`, and `self-validation`, and every card has a tag and only the tags
+`tutorial`, `reference`, and `troubleshooting`. This scenario is tested by
+`HelpCommand_CreateOptions_ShippedCatalog_HasExpectedTopicsAndPurposeTags`.
+
+**HelpCommand_TryRun_EveryCard_FitsMaximumLineWidth**: Every card of the shipped catalog is printed through
+`HelpCommand.TryRun`, created with a fixed, long prerelease version in place of the build's version, with its links and
+tokens expanded; each exits with code 0 and has no line longer than 120 characters. This scenario is tested by
+`HelpCommand_TryRun_EveryCard_FitsMaximumLineWidth`.

@@ -390,6 +390,76 @@ public class ContextTests
     }
 
     /// <summary>
+    ///     Test that --depth accepts the two ends of its range, 1 and 6.
+    /// </summary>
+    [Fact]
+    public void Context_Create_DepthFlag_RangeBoundaries_AreAccepted()
+    {
+        // Act: create contexts with the lowest and the highest depth
+        using var lowest = Context.Create(["--depth", "1"]);
+        using var highest = Context.Create(["--depth", "6"]);
+
+        // Assert: both values are taken as given
+        Assert.Equal(1, lowest.HeadingDepth);
+        Assert.Equal(6, highest.HeadingDepth);
+    }
+
+    /// <summary>
+    ///     Test that the argument list of a null array is rejected with an ArgumentNullException.
+    /// </summary>
+    [Fact]
+    public void Context_Create_NullArguments_ThrowsArgumentNullException()
+    {
+        // Act & Assert: a null argument array is a programming error
+        Assert.Throws<ArgumentNullException>(() => Context.Create(null!));
+    }
+
+    /// <summary>
+    ///     Test that Dispose never throws and can be called more than once, with and without a log file.
+    /// </summary>
+    [Fact]
+    public void Context_Dispose_CalledTwice_DoesNotThrow()
+    {
+        // Arrange: one context without a log file and one with
+        using var folder = new TestFolder();
+        var withoutLog = Context.Create([]);
+        var withLog = Context.Create(["--log", folder.Combine("run.log")]);
+        withLog.WriteLine("entry");
+
+        // Act: dispose each twice
+        var exception = Record.Exception(() =>
+        {
+            withoutLog.Dispose();
+            withoutLog.Dispose();
+            withLog.Dispose();
+            withLog.Dispose();
+        });
+
+        // Assert: nothing was thrown, and the entry was kept in the log file
+        Assert.Null(exception);
+        Assert.Contains("entry", File.ReadAllText(folder.Combine("run.log")));
+    }
+
+    /// <summary>
+    ///     Test that a write after Dispose is harmless and adds nothing to the closed log file.
+    /// </summary>
+    [Fact]
+    public void Context_WriteLine_AfterDispose_DoesNotThrowAndKeepsNoLateEntry()
+    {
+        // Arrange: a context whose log file is closed by disposing it
+        using var folder = new TestFolder();
+        var context = Context.Create(["--silent", "--log", folder.Combine("run.log")]);
+        context.Dispose();
+
+        // Act: write after the dispose
+        var exception = Record.Exception(() => context.WriteLine("late entry"));
+
+        // Assert: nothing is thrown, and the closed log keeps no late entry
+        Assert.Null(exception);
+        Assert.DoesNotContain("late entry", File.ReadAllText(folder.Combine("run.log")));
+    }
+
+    /// <summary>
     ///     Test WriteLine writes to console output when not silent.
     /// </summary>
     [Fact]

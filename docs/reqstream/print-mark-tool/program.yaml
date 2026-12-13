@@ -10,14 +10,24 @@ sections:
         requirements:
           - id: PrintMark-Program-Compile
             title: >-
-              The Program class shall print the banner and, when no version, help, or validation action is
-              requested, hand the command line to the compile command.
+              The Program class shall hand the command line to the compile command when no version, help, or
+              validation action is requested.
             justification: |
               Compiling Markdown is the default action of the tool: a user types the file names and the output
-              and nothing else. A run without any file shows the banner so that the message that follows is
-              identified with the tool.
+              and nothing else.
             tests:
               - Program_Run_NoArguments_ReportsMissingInput
+
+          - id: PrintMark-Program-Banner
+            title: >-
+              The Program class shall print the banner before it runs the help, validation, or compile action, and
+              shall not print it for the version action.
+            justification: |
+              A run without any file shows the banner so that the message that follows is identified with the
+              tool, while `--version` prints the bare version for scripts.
+            tests:
+              - Program_Run_NoArguments_ReportsMissingInput
+              - Program_Run_WithVersionFlag_DisplaysVersionOnly
 
           - id: PrintMark-Program-Version
             title: The Program class shall support -v and --version flags to display version information.
@@ -30,14 +40,17 @@ sections:
               - Program_Version_ReturnsNonEmptyString
 
           - id: PrintMark-Program-Help
-            title: The Program class shall support -?, -h, and --help flags to display usage information.
+            title: >-
+              The Program class shall support -?, -h, and --help flags to display usage information that lists
+              every option of the tool, including the legacy `--result` alias and the range of `--depth`.
             justification: |
               Users need access to command-line usage documentation without requiring
-              external resources.
+              external resources, and the usage must match the options the tool accepts.
             tests:
               - Program_Run_WithHelpFlag_DisplaysUsageInformation
               - Program_Run_WithShortHelpFlag_DisplaysUsage
               - Program_Run_WithQuestionMarkFlag_DisplaysUsage
+              - Program_Run_WithHelpFlag_ListsResultAliasAndDepthRange
 
           - id: PrintMark-Program-Validate
             title: The Program class shall support --validate flag to invoke the self-validation framework.
@@ -57,6 +70,7 @@ sections:
               other run continues to the option parser unchanged.
             tests:
               - Program_Main_WithHelpVerb_PrintsHelpIndex
+              - Program_Main_WithUnknownHelpTopic_ReturnsOne
 
           - id: PrintMark-Program-HelpFooter
             title: The Program class shall end its usage information with a pointer to the help command.
@@ -67,29 +81,40 @@ sections:
               - Program_Run_WithHelpFlag_DisplaysUsageInformation
 
           - id: PrintMark-Program-ExitCode
-            title: The Program class shall return a non-zero exit code on failure.
+            title: >-
+              The Program class shall return exit code 0 on success and exit code 1 on every failure that it
+              reports.
             justification: |
               Callers (scripts, CI/CD pipelines) must be able to detect failure conditions
-              programmatically via the process exit code.
+              programmatically via the process exit code. The tool has one failure code.
             tests:
-              - Program_Main_WithInvalidArgs_ReturnsNonZeroExitCode
+              - Program_Main_WithInvalidArgs_ReturnsOne
+              - Program_Main_WithUnknownHelpTopic_ReturnsOne
 
           - id: PrintMark-Program-ExpectedErrors
             title: >-
-              The Program class shall report a failure caused by arguments, files, or input data as
-              a single `Error:` line on standard error and return exit code 1.
+              The Program class shall report a failure caused by arguments, files, or input data (an argument,
+              operation, file-system, path-format, or bad-data exception) as a single `Error:` line on standard
+              error and return exit code 1.
             justification: |
               These failures come from what the user supplied, so they are reported as a plain
-              message rather than as an unexpected error with a stack trace. Any other failure is
-              still reported as an unexpected error and re-thrown so the runtime records it.
-              The `Program_Main_*` tests verify the report and exit code end to end with an argument
-              failure, a file failure, and malformed (NUL character) log and results paths; the
-              `Program_IsExpectedError_*` tests verify which failure types take that same path, since
-              the tool has no real input that raises the others.
+              message rather than as an unexpected error with a stack trace. The `Program_Main_*` tests
+              verify the report and exit code with an argument failure, a file failure, and malformed (NUL
+              character) log and results paths; the `Program_Execute_*` test raises every other kind through
+              the action seam of the entry point, since the tool has no real input that raises them.
             tests:
               - Program_Main_WithInvalidArgs_ReportsErrorWithoutParameterName
               - Program_Main_WithBlockedLogFolder_ReportsErrorAndReturnsOne
               - Program_Main_LogPathWithNulCharacter_ReportsErrorAndReturnsOne
               - Program_Main_ResultsPathWithNulCharacter_ReportsErrorAndReturnsOne
-              - Program_IsExpectedError_ExpectedFailure_ReturnsTrue
-              - Program_IsExpectedError_UnexpectedFailure_ReturnsFalse
+              - Program_Execute_ExpectedFailure_ReportsErrorAndReturnsOne
+
+          - id: PrintMark-Program-UnexpectedErrors
+            title: >-
+              The Program class shall report any other failure as a single `Unexpected error:` line on standard
+              error and re-throw it, so that the runtime records it.
+            justification: |
+              A failure that is not caused by the user's input is a defect of the tool. Hiding it behind exit code
+              1 would hide the stack trace that the runtime records in the event log.
+            tests:
+              - Program_Execute_UnexpectedFailure_ReportsUnexpectedErrorAndRethrows
