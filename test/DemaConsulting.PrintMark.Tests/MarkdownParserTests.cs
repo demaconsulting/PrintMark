@@ -282,6 +282,23 @@ public class MarkdownParserTests
     }
 
     /// <summary>
+    ///     Proves that only the first word of the info string of a fence is the language: attributes after it are not.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_FencedCodeWithAttributes_KeepsOnlyFirstWordAsLanguage()
+    {
+        // Act: fences with attributes after the language, and with spaces before it
+        var attributes = Parse("```csharp title=\"Program.cs\" {1,3}\nx\n```\n");
+        var spaced = Parse("```   python   extra words\ny\n```\n");
+
+        // Assert: the language is a single word and the code is untouched
+        var first = Assert.IsType<CodeBlock>(Assert.Single(attributes.Document.Blocks));
+        Assert.Equal("csharp", first.Language);
+        Assert.Equal("x", first.Text);
+        Assert.Equal("python", Assert.IsType<CodeBlock>(Assert.Single(spaced.Document.Blocks)).Language);
+    }
+
+    /// <summary>
     ///     Proves that an indented code block has no language and that a fence without a language has none either.
     /// </summary>
     [Fact]
@@ -360,6 +377,23 @@ public class MarkdownParserTests
         // Assert: the link text is the address
         var link = Assert.IsType<Link>(Assert.Single(content));
         Assert.Equal("https://example.com/x", InlineText.ToPlainText(link.Content));
+    }
+
+    /// <summary>
+    ///     Proves that a link without text whose target is not an absolute web or mail address keeps the target as
+    ///     visible text and is reported, so that nothing is lost.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_UnsupportedLinkWithoutText_ShowsTargetAsText()
+    {
+        // Act: a relative link and an anchor link, both with empty text
+        var result = Parse("see [](other.md) and [](#top)");
+
+        // Assert: the targets are written as text, no link remains, and each link is reported
+        var content = ParagraphContent(result);
+        Assert.DoesNotContain(content, i => i is Link);
+        Assert.Equal("see other.md and #top", InlineText.ToPlainText(content));
+        Assert.Equal(2, result.Diagnostics.Count(d => d.Code == DiagnosticCodes.UnsupportedLinkTarget));
     }
 
     /// <summary>
@@ -492,6 +526,47 @@ public class MarkdownParserTests
     }
 
     /// <summary>
+    ///     Proves that an inline HTML comment is dropped silently, like a comment block, while other inline tags next to
+    ///     it are still reported.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_InlineHtmlComment_IsDroppedWithoutWarning()
+    {
+        // Act: a comment between words, and a comment next to a real tag
+        var comment = Parse("before <!-- hidden --> after");
+        var mixed = Parse("a <!-- note --> <b>b</b>");
+
+        // Assert: the words remain and only the real tags are reported
+        Assert.Empty(comment.Diagnostics);
+        Assert.Equal("before  after", InlineText.ToPlainText(ParagraphContent(comment)));
+        Assert.Equal(2, mixed.Diagnostics.Count);
+        Assert.All(mixed.Diagnostics, d => Assert.Equal(DiagnosticCodes.UnsupportedInlineHtml, d.Code));
+    }
+
+    /// <summary>
+    ///     Proves that diagnostics found inside inline content name the line of the construct, not the line where its
+    ///     paragraph starts, also inside quotations and list items.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_InlineDiagnostics_NameTheLineOfTheConstruct()
+    {
+        // Arrange: constructs on the second and third lines of one paragraph, then in a quotation and in a list item
+        const string text = "first line\nsecond ![alt](a.png)\nthird <b>x</b> and [rel](x.md)\n\n> quoted\n> more[^n]\n\n- item\n  continued ![b](b.png)\n\n[^n]: Note.\n";
+
+        // Act
+        var result = Parse(text);
+
+        // Assert: each diagnostic points at its own line
+        var found = result.Diagnostics.Select(d => (d.Code, d.Line)).ToList();
+        Assert.Contains((DiagnosticCodes.UnsupportedImage, (int?)2), found);
+        Assert.Contains((DiagnosticCodes.UnsupportedInlineHtml, (int?)3), found);
+        Assert.Contains((DiagnosticCodes.UnsupportedLinkTarget, (int?)3), found);
+        Assert.Contains((DiagnosticCodes.UnsupportedFootnote, (int?)6), found);
+        Assert.Contains((DiagnosticCodes.UnsupportedImage, (int?)9), found);
+        Assert.DoesNotContain(found, d => d.Code == DiagnosticCodes.UnsupportedImage && d.Line == 1);
+    }
+
+    /// <summary>
     ///     Proves that a footnote reference and its definition are written as text and reported.
     /// </summary>
     [Fact]
@@ -532,10 +607,32 @@ public class MarkdownParserTests
         // Act: punctuation, repeats, and a heading without letters or digits
         var result = Parse("# Hello, World! 2\n\n# Intro\n\n# Intro\n\n# Intro\n\n# !!!\n\n# A  --  B\n");
 
-        // Assert: slugs follow the rules and duplicates are numbered
+        // Assert: slugs follow the rules, duplicates are numbered, and the punctuation-only heading still has an identifier
         Assert.Equal(
-            ["hello-world-2", "intro", "intro-1", "intro-2", string.Empty, "a-b"],
+            ["hello-world-2", "intro", "intro-1", "intro-2", "heading", "a-b"],
             result.Document.Blocks.Cast<Heading>().Select(h => h.Id));
+    }
+
+    /// <summary>
+    ///     Proves that headings without letters or digits (and headings whose text is a real "Heading") all get
+    ///     distinct, non-empty identifiers, across sources too.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_HeadingIds_PunctuationOnlyHeadingsAreUnique()
+    {
+        // Arrange: several headings made only of punctuation, one named Heading, and one empty heading in a second source
+        MarkdownSource[] sources =
+        [
+            new("a.md", "# !!!\n\n# ???\n\n# Heading\n\n# ***\n"),
+            new("b.md", "#\n\n# ...\n")
+        ];
+
+        // Act
+        var result = MarkdownParser.Parse(sources);
+
+        // Assert: every identifier is non-empty and no two are equal
+        var ids = result.Document.Blocks.Cast<Heading>().Select(h => h.Id).ToList();
+        Assert.Equal(["heading", "heading-1", "heading-2", "heading-3", "heading-4", "heading-5"], ids);
     }
 
     /// <summary>

@@ -48,6 +48,11 @@ internal static class MarkdownParser
     private const int MaxNestingDepth = 64;
 
     /// <summary>
+    ///     The identifier base of a heading whose text has no letters, digits, or underscores.
+    /// </summary>
+    private const string EmptyHeadingId = "heading";
+
+    /// <summary>
     ///     The shared Markdig configuration; built once because building is costly and the result is immutable.
     /// </summary>
     private static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder()
@@ -302,11 +307,12 @@ internal static class MarkdownParser
             // Normalize line endings and drop the trailing blank lines the parser keeps, so the text is stable
             var text = code.Lines.ToString().Replace("\r\n", "\n", StringComparison.Ordinal).TrimEnd('\n');
 
-            // The language is the first word of the info string after the opening fence
+            // The language is the first word of the info string after the opening fence; the rest (attributes such as
+            // a title) is not part of the language
             string? language = null;
             if (code is Md.FencedCodeBlock fenced && !string.IsNullOrWhiteSpace(fenced.Info))
             {
-                language = fenced.Info.Trim();
+                language = fenced.Info.Split((char[]?)null, 2, StringSplitOptions.RemoveEmptyEntries)[0];
             }
 
             return new CodeBlock(text, language, _source, line);
@@ -427,6 +433,13 @@ internal static class MarkdownParser
         /// <param name="output">Receives the converted inlines.</param>
         private void ConvertInline(MdInlines.Inline inline, List<IInline> output)
         {
+            // Diagnostics found here name the line the inline is on, which for a paragraph that spans several lines is
+            // more precise than the line where the block starts
+            if (inline.Line >= 0)
+            {
+                _line = inline.Line + 1;
+            }
+
             switch (inline)
             {
                 case MdInlines.LiteralInline literal:
@@ -460,6 +473,10 @@ internal static class MarkdownParser
 
                 case MdInlines.LinkInline link:
                     AddLink(output, link.Url ?? string.Empty, ConvertInlines(link));
+                    break;
+
+                case MdInlines.HtmlInline html when html.Tag.StartsWith("<!--", StringComparison.Ordinal):
+                    // An inline comment is invisible by definition, like a comment block: dropping it loses nothing
                     break;
 
                 case MdInlines.HtmlInline html:
@@ -559,6 +576,14 @@ internal static class MarkdownParser
                 DiagnosticCodes.UnsupportedLinkTarget,
                 $"The link target '{address}' is not an absolute http, https, or mailto address; the link text was written without a link.",
                 _line);
+
+            // A link without text would vanish, so show the address as the text instead of losing it
+            if (content.Count == 0)
+            {
+                AddText(output, address);
+                return;
+            }
+
             foreach (var inline in content)
             {
                 if (inline is TextRun run)
@@ -606,10 +631,11 @@ internal static class MarkdownParser
         /// </summary>
         /// <remarks>
         ///     Letters, digits, and underscores are kept (lower case), runs of spaces and hyphens become one hyphen,
-        ///     and other punctuation is dropped; a repeated identifier gets a numeric suffix.
+        ///     and other punctuation is dropped; a heading without any of those gets the base identifier
+        ///     <c>heading</c>. A repeated identifier gets a numeric suffix.
         /// </remarks>
         /// <param name="content">The heading content.</param>
-        /// <returns>The identifier; empty when the text has no letters or digits.</returns>
+        /// <returns>The identifier; never empty.</returns>
         private string MakeId(IReadOnlyList<IInline> content)
         {
             var builder = new StringBuilder();
@@ -625,10 +651,11 @@ internal static class MarkdownParser
                 }
             }
 
+            // Every heading needs an identifier, also one made only of punctuation or without text
             var slug = builder.ToString().TrimEnd('-');
             if (slug.Length == 0)
             {
-                return slug;
+                slug = EmptyHeadingId;
             }
 
             // Make the identifier unique by appending the first free counter
