@@ -1,0 +1,101 @@
+---
+title: Command-line options
+summary: Every option, the diagnostics the tool prints, and how a run proceeds.
+aliases:
+  - options
+  - flags
+tags:
+  - reference
+order: 2
+see-also:
+  - getting-started
+  - self-validation
+examples:
+  - name: compile
+    kind: command
+    language: shell
+    description: Compile one Markdown file into a PDF file.
+    content: '{{tool}} guide.md --output guide.pdf'
+  - name: many
+    kind: command
+    language: shell
+    description: Join several files, in this order, into one A4 document with a title and numbered headings.
+    content: '{{tool}} intro.md usage.md --output manual.pdf --title "User Manual" --page-size a4 --number-headings'
+  - name: reproducible
+    kind: snippet
+    language: shell
+    save-as: reproducible.sh
+    description: Give the PDF file a fixed creation date, so that a rebuild gives the same bytes (POSIX shell).
+    content: 'SOURCE_DATE_EPOCH=1700000000 {{tool}} guide.md --output guide.pdf'
+  - name: usage
+    kind: command
+    language: shell
+    description: Print the short usage text. It ends with a pointer to this help.
+    content: '{{tool}} --help'
+    expect: "Run '{{tool}} help' for topics and examples."
+  - name: silent-log
+    kind: command
+    language: shell
+    description: Hide the console output and keep it in a log file.
+    content: '{{tool}} --silent --log output.log --version'
+  - name: unknown-option
+    kind: command
+    language: shell
+    description: An unknown argument is an error, printed even with --silent. Exits 1.
+    content: '{{tool}} --silent --unknown'
+    exit: 1
+    expect: "Error: Unsupported argument '--unknown'"
+---
+Options start with `--` (or a single letter after `-`) and may be given in any order. An argument that
+does not start with a dash is a Markdown input file.
+
+**Compiling.**
+
+| Option | Meaning |
+| --- | --- |
+| `<input.md>...` | One or more Markdown files, joined in the order given. |
+| `-o`, `--output <file>` | The PDF file to write; its folder is created. Required. |
+| `--title <text>` | The document title. Default: the first level-1 heading, else the first file name. |
+| `--author <text>` | The document author. |
+| `--subject <text>` | The document subject. |
+| `--keywords <list>` | Comma-separated keywords. Repeating the option adds more. |
+| `--language <tag>` | The document language, such as `de-DE`. Default `en-US`. |
+| `--page-size <size>` | `letter` (the default) or `a4`. |
+| `--justify` | Justify the body text. |
+| `--number-headings` | Number the headings 1, 1.1, 1.1.1, and so on. |
+
+The command that [[#compile]] prints writes one file, and the one that [[#many]] prints sets several
+options. The PDF file is written only when the compilation has no error. It never replaces an input file.
+
+**General options.**
+
+| Option | Meaning |
+| --- | --- |
+| `-v`, `--version` | Print only the version. |
+| `-?`, `-h`, `--help` | Print the short usage text. |
+| `--silent` | Hide console output. Errors still set exit code 1. |
+| `--log <file>` | Also write the output to a file. A missing folder is created. |
+| `--validate` | Run the self-tests; see [[self-validation]]. |
+| `--results <file>` | Write the self-test results as `.trx` or `.xml`. `--result` also works. |
+| `--depth <n>` | First heading level of the self-test report, 1 to 6; default 1. |
+
+**Diagnostics.** Markdown that the tool cannot render yet (tables, images, HTML, footnotes, links to other
+files) is replaced by readable text and reported as `Warning: file:line: PM0001: message` on stderr. A warning
+does not change the exit code. Notes are printed as `Info:` on stdout. An `Error:` line, such as a missing
+input file, an unusable option value, or a bad `SOURCE_DATE_EPOCH`, exits 1 and writes no PDF file.
+
+**Reproducible output.** The environment variable `SOURCE_DATE_EPOCH`, whole seconds since 1970-01-01 UTC, sets
+the creation date of the PDF file, as [[#reproducible]] shows. Without it the file has no date, so the same
+input always gives the same file on one .NET runtime.
+
+**Order.** `--version`, when all arguments are valid, prints only the version and skips everything else.
+Without it, the tool prints a banner, then handles the first of `--help`, `--validate`, or the compilation.
+The command that [[#silent-log]] prints writes the version to the log file only.
+
+**Errors.** An unknown argument, or an option without its value, prints `Error: ...` and exits 1
+([[#unknown-option]]). These errors are found before `--silent` and `--log` take effect, so they are always
+printed and never logged. Errors found later, such as a missing input file, follow `--silent` and `--log`,
+and also exit 1.
+
+**Help.** `help` is a command, not an option, and must be the first argument. `--silent` and `--log` do not
+apply to it, and an unknown topic exits 2.
