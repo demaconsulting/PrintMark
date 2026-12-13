@@ -52,6 +52,8 @@
   <ItemGroup>
     <PackageReference Include="Markdig" Version="1.6.0" />
     <PackageReference Include="DemaConsulting.PdfKit.Core" Version="0.1.0-beta.3" />
+    <!-- Used by the tool to write its self-validation results; the version must match src/DemaConsulting.PrintMark.Tool. -->
+    <PackageReference Include="DemaConsulting.TestResults" Version="1.10.0" />
   </ItemGroup>
 
   <!-- The bundled Liberation Fonts files, embedded unmodified from the library sources so the tests read exactly the

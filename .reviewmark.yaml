@@ -534,6 +534,7 @@ reviews:
       - "docs/reqstream/ots/test-results.yaml"                      # OTS requirements
       - "docs/design/ots/test-results.md"                           # OTS integration design
       - "docs/verification/ots/test-results.md"                     # OTS verification
+      - "test/OtsSoftwareTests/TestResultsTests.cs"                 # OTS integration tests
 
   # Shared-PdfKit Review (one per Shared Package)
   - id: Shared-PdfKit

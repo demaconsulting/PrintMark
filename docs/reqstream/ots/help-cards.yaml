@@ -24,13 +24,22 @@ sections:
 
           - id: PrintMark-OTS-HelpCards-Testing
             title: >-
-              HelpCards shall report defects in help cards, and differences between the stated and the
-              actual results of their command examples, to the tests of a tool.
+              HelpCards shall report defects in help cards (such as invalid structure, tags, or links) to the tests
+              of a tool.
             justification: |
-              Help that disagrees with the tool is worse than no help. The validator and the example
-              runner of the package let the test suite fail on a defective card or an example that
-              no longer gives the result its card states.
+              Help that disagrees with the tool is worse than no help. The validator of the package lets the test
+              suite fail on a defective card instead of shipping it.
             tags: [ots]
             tests:
               - HelpCommand_CreateOptions_ShippedCatalog_PassesValidation
+
+          - id: PrintMark-OTS-HelpCards-Examples
+            title: >-
+              HelpCards shall run the command examples of help cards against a tool and report differences between
+              the stated and the actual results (exit code and output) to the tests of the tool.
+            justification: |
+              An example whose result no longer matches what its card states misleads the reader; the example
+              runner of the package lets the test suite fail on such an example.
+            tags: [ots]
+            tests:
               - PrintMarkTool_HelpExamples_AllCommandExamples_GiveStatedResults

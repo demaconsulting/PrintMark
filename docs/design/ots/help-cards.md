@@ -18,8 +18,9 @@ repository uses, it is produced by another repository and is treated as an OTS i
   ships.
 - **`HelpCatalogBuilder`** — `AddSource`, `TagVocabulary`, and `ExpectedRoots` fix the cards, the allowed tags, and the
   set of topics.
-- **`HelpCardValidator`** and **`HelpExampleRunner`** — test helpers that validate the cards and run every command
-  example against the built tool.
+- **`HelpCardValidator`** and **`HelpExampleRunner`** — test helpers: the validator reports defects in the cards, and
+  the runner runs every command example against the built tool and reports differences between the stated and the actual
+  exit code and output.
 - **MSBuild targets** shipped in the package — embed `Help/**` as resources of the tool assembly.
 
 ### Integration Pattern

@@ -331,7 +331,7 @@ sections:
           example against the built tool, and comparing the exit code and output with what
           the example states, keeps the help in step with the tool.
         children:
-          - PrintMark-OTS-HelpCards-Testing
+          - PrintMark-OTS-HelpCards-Examples
         tests:
           - PrintMarkTool_HelpExamples_AllCommandExamples_GiveStatedResults
 

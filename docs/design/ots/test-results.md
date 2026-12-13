@@ -23,3 +23,12 @@ is treated as an OTS item.
 tests run, serializes it in the format selected by the extension of the results path, and writes the text to that
 path. No TestResults type appears in any public signature. The package version is pinned in the project file;
 upgrading it requires re-running the tests and a review of this design.
+
+The package serializes a collection that it is given; it does not choose the format and does not touch the file
+system. Both are the job of `Validation`: a `.trx` path selects the TRX serializer and a `.xml` path selects the JUnit
+serializer (the extension is compared without regard to case), and any other extension is reported as an error without
+writing a file. A failure to create the folder or to write the file is reported by `Validation` as an error as well;
+the serializers cannot raise it. Those behaviors belong to the Validation unit and are specified and verified there.
+
+The serializers preserve the name, the outcome, and the duration of every test, which the verification tests of the
+package assert by parsing the documents they write.

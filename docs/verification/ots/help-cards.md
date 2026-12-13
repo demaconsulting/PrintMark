@@ -5,8 +5,9 @@ item are defined in the HelpCards OTS Software Requirements document (`docs/reqs
 
 ### Required Functionality
 
-HelpCards (`PrintMark-OTS-HelpCards-Cli` and `PrintMark-OTS-HelpCards-Testing`) shall answer the help command of the
-tool from the cards embedded in the tool assembly, and report card defects and example results to the tests of the tool.
+HelpCards (`PrintMark-OTS-HelpCards-Cli`, `PrintMark-OTS-HelpCards-Testing`, and `PrintMark-OTS-HelpCards-Examples`)
+shall answer the help command of the tool from the cards embedded in the tool assembly, report card defects to the tests
+of the tool, and report differences between the stated and the actual results of command examples.
 
 ### Verification Approach
 
@@ -32,6 +33,10 @@ index prints the `Help topics (printmark help <topic>):` header with an `id  des
 scenario is tested by `HelpCommand_TryRun_HelpVerb_PrintsTopicIndexAndReturnsZero` and
 `PrintMarkTool_HelpTopics_HelpVerb_ListsTopics`.
 
-**Test Helpers**: The validator accepts the shipped cards, and the example runner runs every command example against the
-built tool. This scenario is tested by `HelpCommand_CreateOptions_ShippedCatalog_PassesValidation` and
+**Card Validation** (`PrintMark-OTS-HelpCards-Testing`): The validator accepts the shipped cards, with warnings treated
+as errors and the expected set of topics and purpose tags. This scenario is tested by
+`HelpCommand_CreateOptions_ShippedCatalog_PassesValidation`.
+
+**Example Results** (`PrintMark-OTS-HelpCards-Examples`): The example runner runs every command example of the cards
+against the built tool, and the exit code and output of each equal what its card states. This scenario is tested by
 `PrintMarkTool_HelpExamples_AllCommandExamples_GiveStatedResults`.

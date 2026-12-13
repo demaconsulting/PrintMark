@@ -9,12 +9,15 @@ sections:
       - title: CanvasNet Requirements
         requirements:
           - id: PrintMark-OTS-CanvasNet-PandocFilter
-            title: CanvasNet shall render the diagrams of the Markdown documents through its Pandoc filter.
+            title: >-
+              CanvasNet shall render the diagram blocks (code blocks with a diagram class, such as Mermaid) and the
+              pictures that are not common raster images (such as SVG) of the Markdown documents through its Pandoc
+              filter.
             justification: |
               Every document definition runs docs/filters/canvasnet.lua, which starts
-              'canvasnet pandoc-filter' to draw diagram blocks and pictures into the HTML that
-              WeasyPrint turns into PDF. A broken filter would break or silently degrade every
-              release document.
+              'canvasnet pandoc-filter' for each document that contains a diagram block or such a picture, to draw
+              them into the HTML that WeasyPrint turns into PDF. A broken filter would break or silently degrade
+              every release document that has a figure.
             tags: [ots]
             tests:
               - CanvasNetTool_PandocFilter
