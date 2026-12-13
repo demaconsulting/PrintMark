@@ -392,7 +392,8 @@ internal static class Validation
     /// <param name="testResults">The test results collection.</param>
     /// <remarks>
     ///     The two files must be identical byte for byte: the output of the tool depends on its input and options
-    ///     only, never on the clock or the machine.
+    ///     only, never on the clock or the machine. Both runs happen in one process on one runtime; the compressed
+    ///     bytes of equivalent output can differ between runtimes, so no comparison across runtimes is made.
     /// </remarks>
     private static void RunDeterministicOutputTest(Context context, DemaConsulting.TestResults.TestResults testResults)
     {

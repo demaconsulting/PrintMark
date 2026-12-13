@@ -17,8 +17,6 @@ sections:
                 justification: |
                   Provides a built-in mechanism to verify the tool is functioning correctly
                   in the deployment environment. A summary is printed for human review.
-                children:
-                  - PrintMark-Utilities-SafePaths
                 tests:
                   - Validation_Run_WithSilentContext_PrintsSummary
                   - Validation_Run_InformationTable_AllRowsHaveSameWidth
@@ -39,10 +37,13 @@ sections:
               - id: PrintMark-Validation-DeterministicOutput
                 title: >-
                   The Validation class shall run a self-validation test that compiles the built-in Markdown sample
-                  twice and passes only when the two PDF files are identical byte for byte.
+                  twice with identical inputs and options on the same runtime and passes only when the two PDF
+                  files are identical byte for byte.
                 justification: |
-                  The tool promises that the same input gives the same file. A deployment environment whose fonts,
-                  clock, or runtime leaked into the output would break that promise, and the test shows it.
+                  The tool promises that identical inputs and options give an identical file on the same runtime.
+                  A deployment environment whose fonts, clock, or runtime leaked into the output would break that
+                  promise, and the test shows it. Both runs happen in one process on one runtime, because the
+                  compressed bytes of equivalent output can differ between runtimes.
                 tests:
                   - Validation_Run_DeterministicOutputTest_PassesAndIsReported
 
@@ -81,3 +82,14 @@ sections:
                   surface output configuration errors automatically.
                 tests:
                   - Validation_Run_WithUnsupportedResultsFormat_DoesNotWriteFile
+
+              - id: PrintMark-Validation-ResultsWriteFailure
+                title: >-
+                  The Validation class shall report an error and set exit code 1 when the results file cannot
+                  be written, such as when a file stands where its folder must be.
+                justification: |
+                  A results file that is requested but cannot be written means the qualification evidence is
+                  lost, so the failure must surface as an error with a non-zero exit code rather than as an
+                  unhandled exception or a silent pass.
+                tests:
+                  - Validation_Run_WithResultsFolderBlockedByFile_ReportsError

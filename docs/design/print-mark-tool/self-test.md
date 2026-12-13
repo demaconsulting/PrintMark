@@ -19,7 +19,8 @@ a TRX or JUnit XML file for CI/CD integration. The `SelfTest` subsystem contains
   `context.HeadingDepth`) and a table of environment metadata, executes each test runner (`RunVersionTest`,
   `RunHelpTest`, `RunCompileSampleTest`, `RunDeterministicOutputTest`), prints aggregate totals (`Total Tests:`,
   `Passed:`, `Failed:`), and writes a results file if `context.ResultsFile` is set. Calls `context.WriteError` for each
-  failed test and for unsupported results file extensions, causing `context.ExitCode` to return 1.
+  failed test and for unsupported results file extensions or a results file that cannot be written, causing
+  `context.ExitCode` to return 1.
 - *Constraints*: Throws `ArgumentNullException` if `context` is null. Each test runner wraps its execution in a broad
   `catch (Exception)` handler so that one test failure does not prevent remaining tests from running.
 
@@ -38,7 +39,15 @@ calls `Validation.Run(context)`. The flow within `Validation.Run` is:
    and recorded via `HandleTestException` so execution continues with the next test.
 4. Totals are printed; `WriteError` is used for the failed count if any tests failed.
 5. If `context.ResultsFile` is set, `WriteResultsFile` serializes the results. An unsupported file extension causes
-   `WriteError` to be called and no file is written.
+   `WriteError` to be called and no file is written. A failure to create the folder of the results file or to write
+   the file (for example, a file stands where the folder must be) is caught and reported through `WriteError` as
+   `Error: Failed to write results file: {reason}`, so `context.ExitCode` becomes 1 and the exception does not escape.
+
+The determinism test (`RunDeterministicOutputTest`) compiles the sample twice in the same process, so both runs use the
+same runtime, with identical inputs and options, and passes only when the two PDF files are identical byte for byte.
+The tool promises byte-identical output only for identical inputs and options on the same runtime (no wall-clock time
+or random identifiers, and `SOURCE_DATE_EPOCH` honored); output produced by different runtimes is equivalent but its
+compressed bytes may differ, so the test never compares files across runtimes.
 
 The `TemporaryDirectory` nested class manages temporary directory creation and deletion. Its constructor wraps
 `IOException`, `UnauthorizedAccessException`, and `ArgumentException` in `InvalidOperationException`. Its `Dispose`

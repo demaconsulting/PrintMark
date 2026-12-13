@@ -18,17 +18,23 @@ N/A - standard test environment.
 ### Acceptance Criteria
 
 - All integration tests pass with zero failures.
-- `Validation.Run` completes successfully with exit code 0 when no result file is requested.
+- `Validation.Run` completes successfully with exit code 0 when no result file is requested, and the output shows that
+  the suite executed: four tests reported as passed, with totals `Total Tests: 4`, `Passed: 4`, and `Failed: 0`.
 - TRX and JUnit XML result files are generated with the correct XML root elements when valid file paths are supplied.
 - The result files report the compilation tests of the suite, `PrintMark_CompileSample` and
-  `PrintMark_DeterministicOutput`, together with the other tests of the suite.
+  `PrintMark_DeterministicOutput`, together with the other tests of the suite; each is verified by a scenario of its
+  own.
+- The determinism test compares two compilations made on the same runtime; no comparison across runtimes is made.
 - An unsupported result file extension produces exit code 1 and no file is created.
+- A results file whose folder cannot be created produces an error, exit code 1, and no file.
 
 ### Test Scenarios
 
 **SelfTestSubsystem_ValidationWorkflow_NoResultFiles_CompletesSuccessfully**: `Validation.Run` is called with a context
-that does not specify any results file; validation completes without error, exit code is 0, and the validate flag is
-set. This scenario is tested by `SelfTestSubsystem_ValidationWorkflow_NoResultFiles_CompletesSuccessfully`.
+that does not specify any results file and writes its output to a log file; validation completes without error, exit
+code is 0, and the log contains the pass line of each of the four tests and the totals `Total Tests: 4`, `Passed: 4`,
+and `Failed: 0`, which shows that the suite was executed. This scenario is tested by
+`SelfTestSubsystem_ValidationWorkflow_NoResultFiles_CompletesSuccessfully`.
 
 **SelfTestSubsystem_ValidationWorkflow_WithTrxFile_GeneratesResults**: `Validation.Run` is called with a context whose
 `ResultsFile` points to a temporary `.trx` path; a TRX file containing the `<TestRun` XML element is created and exit
@@ -48,8 +54,18 @@ context whose `ResultsFile` has a `.bad` extension; no file is created at the sp
 and an error message identifying the unsupported format is written via `context.WriteError`. This scenario is tested by
 `SelfTestSubsystem_ValidationWorkflow_WithUnsupportedExtension_EmitsErrorAndNoFile`.
 
-**SelfTestSubsystem_ValidationWorkflow_CompileTests_ReportedInResults**: `Validation.Run` is called with a context whose
-`ResultsFile` points to a temporary `.trx` path; the results file names the `PrintMark_CompileSample` and
-`PrintMark_DeterministicOutput` tests as passed, and exit code is 0, confirming that the compilation tests run as part
-of the suite and are reported. This scenario is tested by
-`SelfTestSubsystem_ValidationWorkflow_CompileTests_ReportedInResults`.
+**SelfTestSubsystem_ValidationWorkflow_CompileSampleTest_ReportedInResults**: `Validation.Run` is called with a context
+whose `ResultsFile` points to a temporary `.trx` path; the results file names the `PrintMark_CompileSample` test, no
+test is reported as failed, and exit code is 0, confirming that the sample compilation runs as part of the suite and is
+reported. This scenario is tested by `SelfTestSubsystem_ValidationWorkflow_CompileSampleTest_ReportedInResults`.
+
+**SelfTestSubsystem_ValidationWorkflow_DeterministicOutputTest_ReportedInResults**: `Validation.Run` is called with a
+context whose `ResultsFile` points to a temporary `.trx` path; the results file names the
+`PrintMark_DeterministicOutput` test, no test is reported as failed, and exit code is 0, confirming that the comparison
+of two compilations on the same runtime runs as part of the suite and is reported. This scenario is tested by
+`SelfTestSubsystem_ValidationWorkflow_DeterministicOutputTest_ReportedInResults`.
+
+**SelfTestSubsystem_ValidationWorkflow_ResultsFolderBlockedByFile_EmitsErrorAndNoFile**: `Validation.Run` is called with
+a context whose `ResultsFile` is a `.trx` path below an existing file, and a log file; `context.ExitCode` is 1, the log
+contains `Error: Failed to write results file:`, no results file exists, and the blocking file is unchanged. This
+scenario is tested by `SelfTestSubsystem_ValidationWorkflow_ResultsFolderBlockedByFile_EmitsErrorAndNoFile`.

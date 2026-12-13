@@ -225,10 +225,10 @@ public class ValidationTests
             // Act: run validation with TRX results output
             Validation.Run(context);
 
-            // Assert: verify TRX file is created with expected content
+            // Assert: verify TRX file is created and its XML root element is TestRun
             Assert.True(File.Exists(trxFile));
-            var content = File.ReadAllText(trxFile);
-            Assert.Contains("<TestRun", content);
+            var document = System.Xml.Linq.XDocument.Load(trxFile);
+            Assert.Equal("TestRun", document.Root?.Name.LocalName);
         }
         finally
         {
@@ -255,8 +255,8 @@ public class ValidationTests
             // Act: run validation with the results file in the missing folder
             Validation.Run(context);
 
-            // Assert: the folder and the TRX file were created, and no error was reported
-            Assert.Contains("<TestRun", File.ReadAllText(trxFile));
+            // Assert: the folder and the TRX file were created with a TestRun root, and no error was reported
+            Assert.Equal("TestRun", System.Xml.Linq.XDocument.Load(trxFile).Root?.Name.LocalName);
             Assert.Equal(0, context.ExitCode);
         }
         finally
@@ -318,10 +318,10 @@ public class ValidationTests
             // Act: run validation with XML results output  
             Validation.Run(context);
 
-            // Assert: verify XML file is created with JUnit format content
+            // Assert: verify XML file is created and its XML root element is testsuites (JUnit format)
             Assert.True(File.Exists(xmlFile));
-            var content = File.ReadAllText(xmlFile);
-            Assert.Contains("<testsuites", content);
+            var document = System.Xml.Linq.XDocument.Load(xmlFile);
+            Assert.Equal("testsuites", document.Root?.Name.LocalName);
         }
         finally
         {

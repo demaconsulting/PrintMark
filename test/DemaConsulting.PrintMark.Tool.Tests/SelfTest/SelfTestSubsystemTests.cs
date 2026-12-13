@@ -35,16 +35,29 @@ public class SelfTestSubsystemTests
     [Fact]
     public void SelfTestSubsystem_ValidationWorkflow_NoResultFiles_CompletesSuccessfully()
     {
-        // Arrange: command line arguments for validation in silent mode
-        var args = new[] { "--validate", "--silent" };
+        // Arrange: command line arguments for validation in silent mode, with a log file that captures the report
+        using var folder = new TestFolder();
+        var logFile = folder.Combine("validation.log");
+        var args = new[] { "--validate", "--silent", "--log", logFile };
 
         // Act: create context and run validation
-        using var context = Context.Create(args);
-        Validation.Run(context);
+        int exitCode;
+        using (var context = Context.Create(args))
+        {
+            Validation.Run(context);
+            exitCode = context.ExitCode;
+        }
 
-        // Assert: validation completes successfully with correct flags set
-        Assert.True(context.Validate, "Context should have validate flag set");
-        Assert.Equal(0, context.ExitCode);
+        // Assert: the suite executed (all four tests reported as passed, with totals) and the run succeeded
+        Assert.Equal(0, exitCode);
+        var logContent = File.ReadAllText(logFile);
+        Assert.Contains("Total Tests: 4", logContent);
+        Assert.Contains("Passed: 4", logContent);
+        Assert.Contains("Failed: 0", logContent);
+        Assert.Contains("✓ PrintMark_VersionDisplay - Passed", logContent);
+        Assert.Contains("✓ PrintMark_HelpDisplay - Passed", logContent);
+        Assert.Contains("✓ PrintMark_CompileSample - Passed", logContent);
+        Assert.Contains("✓ PrintMark_DeterministicOutput - Passed", logContent);
     }
 
     /// <summary>
@@ -210,10 +223,10 @@ public class SelfTestSubsystemTests
     }
 
     /// <summary>
-    ///     Test that the validation workflow runs the compile tests and writes them to the results file.
+    ///     Test that the validation workflow runs the compile-sample test and writes it to the results file.
     /// </summary>
     [Fact]
-    public void SelfTestSubsystem_ValidationWorkflow_CompileTests_ReportedInResults()
+    public void SelfTestSubsystem_ValidationWorkflow_CompileSampleTest_ReportedInResults()
     {
         // Arrange: a results file in a folder of its own
         using var folder = new TestFolder();
@@ -224,11 +237,61 @@ public class SelfTestSubsystemTests
         using var context = Context.Create(args);
         Validation.Run(context);
 
-        // Assert: both compile tests ran, passed, and are in the results file under their names
+        // Assert: the compile-sample test ran, passed, and is in the results file under its name
         Assert.Equal(0, context.ExitCode);
         var trxContent = File.ReadAllText(trxFile);
         Assert.Contains("PrintMark_CompileSample", trxContent);
+        Assert.DoesNotContain("outcome=\"Failed\"", trxContent);
+    }
+
+    /// <summary>
+    ///     Test that the validation workflow runs the deterministic-output test and writes it to the results file.
+    /// </summary>
+    [Fact]
+    public void SelfTestSubsystem_ValidationWorkflow_DeterministicOutputTest_ReportedInResults()
+    {
+        // Arrange: a results file in a folder of its own
+        using var folder = new TestFolder();
+        var trxFile = folder.Combine("results.trx");
+        var args = new[] { "--validate", "--silent", "--results", trxFile };
+
+        // Act: create context and run validation with TRX output
+        using var context = Context.Create(args);
+        Validation.Run(context);
+
+        // Assert: the determinism test ran, passed, and is in the results file under its name
+        Assert.Equal(0, context.ExitCode);
+        var trxContent = File.ReadAllText(trxFile);
         Assert.Contains("PrintMark_DeterministicOutput", trxContent);
         Assert.DoesNotContain("outcome=\"Failed\"", trxContent);
+    }
+
+    /// <summary>
+    ///     Test that the validation workflow reports an error and exit code 1 when the results folder cannot be
+    ///     created, and writes no results file.
+    /// </summary>
+    [Fact]
+    public void SelfTestSubsystem_ValidationWorkflow_ResultsFolderBlockedByFile_EmitsErrorAndNoFile()
+    {
+        // Arrange: a file that stands where the folder of the results file must be, and a log to capture errors
+        using var folder = new TestFolder();
+        var blockingFile = folder.Write("blocker.txt", "not a folder");
+        var trxFile = Path.Join(blockingFile, "results.trx");
+        var logFile = folder.Combine("validation.log");
+        var args = new[] { "--validate", "--silent", "--log", logFile, "--results", trxFile };
+
+        // Act: create context and run validation with the results file below the blocking file
+        int exitCode;
+        using (var context = Context.Create(args))
+        {
+            Validation.Run(context);
+            exitCode = context.ExitCode;
+        }
+
+        // Assert: exit code 1, the error is reported, no results file exists, and the blocking file is untouched
+        Assert.Equal(1, exitCode);
+        Assert.Contains("Error: Failed to write results file:", File.ReadAllText(logFile));
+        Assert.False(File.Exists(trxFile), "No results file should be written");
+        Assert.Equal("not a folder", File.ReadAllText(blockingFile));
     }
 }

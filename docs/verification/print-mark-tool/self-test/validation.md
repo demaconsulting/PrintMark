@@ -24,8 +24,10 @@ N/A - standard test environment.
 - Every line of the validation information table (header, separator, and rows) has the same width, including when a name
   or value is longer than its column minimum.
 - `context.ExitCode` is 0 when all sub-tests pass.
-- TRX and JUnit XML result files are created with the correct XML root elements.
+- TRX and JUnit XML result files are created, and their parsed XML root elements are `TestRun` and `testsuites`.
 - An unsupported result file extension produces no file and an error message on the context.
+- A results file whose folder cannot be created produces an error with exit code 1.
+- The determinism test compares two compilations made in one process on one runtime.
 
 #### Test Scenarios
 
@@ -57,17 +59,17 @@ tool on a sample document and finds a PDF file with pages and no warning. This s
 `Validation_Run_CompileSampleTest_PassesAndIsReported`.
 
 **Validation_Run_DeterministicOutputTest_PassesAndIsReported**: `Validation.Run` is called with a silent context and a
-log file; the log contains `PrintMark_DeterministicOutput - Passed`, confirming the suite compiles the sample twice
-and finds the two files identical. This scenario is tested by
-`Validation_Run_DeterministicOutputTest_PassesAndIsReported`.
+log file; the log contains `PrintMark_DeterministicOutput - Passed`, confirming the suite compiles the sample twice on
+the same runtime, with identical inputs and options, and finds the two files identical byte for byte. This scenario is
+tested by `Validation_Run_DeterministicOutputTest_PassesAndIsReported`.
 
 **Validation_Run_WithTrxResultsFile_WritesTrxFile**: `Validation.Run` is called with a context whose `ResultsFile`
-points to a temporary `.trx` path; a file is created at the specified path and it contains a `<TestRun` XML element.
-This scenario is tested by `Validation_Run_WithTrxResultsFile_WritesTrxFile`.
+points to a temporary `.trx` path; a file is created at the specified path and its parsed XML root element is
+`TestRun`. This scenario is tested by `Validation_Run_WithTrxResultsFile_WritesTrxFile`.
 
 **Validation_Run_WithResultsFileInMissingFolder_WritesFile**: `Validation.Run` is called with a context whose
-`ResultsFile` is a `.trx` path below a folder that does not exist; the folder is created, the file contains a
-`<TestRun` XML element, and `context.ExitCode` is 0. This scenario is tested by
+`ResultsFile` is a `.trx` path below a folder that does not exist; the folder is created, the parsed XML root element
+of the file is `TestRun`, and `context.ExitCode` is 0. This scenario is tested by
 `Validation_Run_WithResultsFileInMissingFolder_WritesFile`.
 
 **Validation_Run_WithResultsFolderBlockedByFile_ReportsError**: `Validation.Run` is called with a silent context, a log
@@ -76,7 +78,8 @@ contains `Error: Failed to write results file:`. This scenario is tested by
 `Validation_Run_WithResultsFolderBlockedByFile_ReportsError`.
 
 **Validation_Run_WithXmlResultsFile_WritesXmlFile**: `Validation.Run` is called with a context whose `ResultsFile`
-points to a temporary `.xml` path; a file is created at the specified path and it contains a `<testsuites` XML element.
+points to a temporary `.xml` path; a file is created at the specified path and its parsed XML root element is
+`testsuites`.
 This scenario is tested by `Validation_Run_WithXmlResultsFile_WritesXmlFile`.
 
 **Validation_Run_WithUnsupportedResultsFormat_DoesNotWriteFile**: `Validation.Run` is called with a context whose
