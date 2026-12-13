@@ -82,6 +82,48 @@ public class PrintMarkLibraryTests
     private static bool IsHeadingElement(ReadElement element) => element.Type.Length == 2 && element.Type[0] == 'H' && char.IsDigit(element.Type[1]);
 
     /// <summary>
+    ///     A writable stream that fails every write, to prove that the compiler reports a failing output.
+    /// </summary>
+    private sealed class FailingStream : Stream
+    {
+        /// <inheritdoc />
+        public override bool CanRead => false;
+
+        /// <inheritdoc />
+        public override bool CanSeek => false;
+
+        /// <inheritdoc />
+        public override bool CanWrite => true;
+
+        /// <inheritdoc />
+        public override long Length => throw new NotSupportedException();
+
+        /// <inheritdoc />
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        /// <inheritdoc />
+        public override void Flush()
+        {
+        }
+
+        /// <inheritdoc />
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        /// <inheritdoc />
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        /// <inheritdoc />
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        /// <inheritdoc />
+        public override void Write(byte[] buffer, int offset, int count) => throw new IOException("The stream failed.");
+    }
+
+    /// <summary>
     ///     Proves that a consumer can read a Markdown file as a named source: the text is read as UTF-8 and the name
     ///     is the path as supplied.
     /// </summary>
@@ -179,6 +221,7 @@ public class PrintMarkLibraryTests
             // Assert: all three give a PDF file with the page count from the result, and identical content
             Assert.StartsWith("%PDF-", System.Text.Encoding.Latin1.GetString(bytes, 0, 5), StringComparison.Ordinal);
             Assert.Equal(bytes, stream.ToArray());
+            Assert.True(stream.CanWrite, "The stream must be left open");
             Assert.Equal(bytes, File.ReadAllBytes(path));
             Assert.Equal(1, streamResult.PageCount);
             Assert.Equal(1, fileResult.PageCount);
@@ -192,6 +235,45 @@ public class PrintMarkLibraryTests
         finally
         {
             File.Delete(path);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that a failing output is reported with the standard .NET exceptions and does not damage what is
+    ///     already there: a stream that fails to accept the bytes surfaces its <see cref="IOException"/> and is left
+    ///     open, and a file that cannot be written leaves an existing destination untouched and no temporary file
+    ///     behind.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Compile_FailingOutput_ReportsIoErrorAndKeepsExistingOutput()
+    {
+        // Arrange: a stream that fails on write, a missing folder, and a destination that is an existing folder
+        var compiler = new PrintMarkCompiler();
+        MarkdownSource[] sources = [new("doc.md", "# Title\n\nSome text.\n")];
+        using var failing = new FailingStream();
+        var root = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), $"printmark-{Guid.NewGuid():N}")).FullName;
+        var missing = Path.Combine(root, "missing", "out.pdf");
+        var destination = Directory.CreateDirectory(Path.Combine(root, "out.pdf")).FullName;
+        File.WriteAllText(Path.Combine(destination, "keep.txt"), "keep");
+
+        try
+        {
+            // Act
+            var streamFailure = Assert.Throws<IOException>(() => compiler.Compile(sources, failing));
+            var missingFailure = Record.Exception(() => compiler.Compile(sources, missing));
+            var destinationFailure = Record.Exception(() => compiler.Compile(sources, destination));
+
+            // Assert: the stream stays open, the I/O problems reach the caller, and nothing was damaged or left behind
+            Assert.Equal("The stream failed.", streamFailure.Message);
+            Assert.True(failing.CanWrite);
+            Assert.IsType<DirectoryNotFoundException>(missingFailure);
+            Assert.True(destinationFailure is IOException or UnauthorizedAccessException, $"Unexpected: {destinationFailure}");
+            Assert.Equal("keep", File.ReadAllText(Path.Combine(destination, "keep.txt")));
+            Assert.Equal([destination], Directory.GetFileSystemEntries(root));
+        }
+        finally
+        {
+            Directory.Delete(root, true);
         }
     }
 
@@ -363,6 +445,110 @@ public class PrintMarkLibraryTests
     }
 
     /// <summary>
+    ///     Proves that an indented code block is printed in the fixed-pitch face with every character kept: leading
+    ///     indentation beyond the code marker, runs of spaces inside a line (no reflow), and the blank line between two
+    ///     parts of the block.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_CodeBlocks_IndentedCode_PreservedVerbatimInFixedPitch()
+    {
+        // Arrange: a paragraph, then an indented block with a deeper line, spaced words, and a blank line
+        const string markdown = "Intro text.\n\n    first   line  with    gaps\n      deeper line\n\n    after blank\n";
+
+        // Act
+        using var pdf = Compile(markdown);
+
+        // Assert: the code lines keep their spaces, and the blank line stays as vertical space
+        var code = ContentLines(pdf, 0).Where(l => l.FontName.Contains("Mono", StringComparison.Ordinal)).ToList();
+        Assert.Equal(["first   line  with    gaps", "  deeper line", "after blank"], code.Select(l => l.Text));
+        var pitch = code[1].Top - code[0].Top;
+        Assert.Equal(2 * pitch, code[2].Top - code[1].Top, 0.5);
+        Assert.Contains(pdf.Elements, e => e.Type == "Code" && e.Text.Contains("after blank", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Proves that lines of code longer than the content width are wrapped at the content edge instead of being
+    ///     clipped, with no character lost, and that blank lines (single and repeated) stay as vertical space between
+    ///     the lines around them.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_CodeBlocks_LongLinesAndBlankLines_WrapAtContentEdgeAndKeepEveryLine()
+    {
+        // Arrange: a short line, a blank line, a line much wider than the page, two blank lines, and a last line
+        var longLine = "long = " + string.Concat(Enumerable.Range(0, 40).Select(i => $"item{i:00}, "));
+        var markdown = $"```\nshort\n\n{longLine}\n\n\nlast\n```\n";
+
+        // Act
+        using var pdf = Compile(markdown);
+
+        // Assert: every row lies inside the margins, and the rows hold the characters of each source line in order
+        var rows = ContentLines(pdf, 0);
+        Assert.All(rows, row =>
+        {
+            Assert.True(row.Left >= Margin - Slack, $"left {row.Left}");
+            Assert.True(row.Right <= LetterWidth - Margin + Slack, $"right {row.Right}");
+        });
+        Assert.Equal("short", rows[0].Text);
+        Assert.Equal("last", rows[^1].Text);
+        var wrapped = rows.Skip(1).Take(rows.Count - 2).ToList();
+        Assert.True(wrapped.Count > 1, "The long line must wrap onto several rows");
+        Assert.Equal(longLine.TrimEnd(), string.Concat(wrapped.Select(row => row.Text)));
+
+        // Assert: one row pitch everywhere, one blank row before and two blank rows after the long line
+        var pitch = wrapped[1].Top - wrapped[0].Top;
+        Assert.Equal(2 * pitch, wrapped[0].Top - rows[0].Top, 0.5);
+        Assert.All(wrapped.Zip(wrapped.Skip(1)), pair => Assert.Equal(pitch, pair.Second.Top - pair.First.Top, 0.5));
+        Assert.Equal(3 * pitch, rows[^1].Top - wrapped[^1].Top, 0.5);
+    }
+
+    /// <summary>
+    ///     Proves that a code block that does not fit on one page continues on the next page without losing, repeating,
+    ///     or reordering a line, and keeps its blank lines wherever the page break does not fall.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_CodeBlocks_LongBlockOverSeveralPages_ContinuesWithoutLossAndKeepsBlankLines()
+    {
+        // Arrange: 150 numbered lines with a blank line after every tenth, in one fenced block
+        var lines = new List<string>();
+        for (var number = 1; number <= 150; number++)
+        {
+            lines.Add($"row {number:000}");
+            if (number % 10 == 0)
+            {
+                lines.Add(string.Empty);
+            }
+        }
+
+        var markdown = "```\n" + string.Join('\n', lines) + "\n```\n";
+
+        // Act
+        using var pdf = Compile(markdown);
+
+        // Assert: several pages, and the rows of all pages in order are exactly the numbered lines
+        Assert.True(pdf.PageCount > 1);
+        var pages = Enumerable.Range(0, pdf.PageCount).Select(page => ContentLines(pdf, page)).ToList();
+        Assert.All(pages, page => Assert.NotEmpty(page));
+        Assert.Equal(
+            Enumerable.Range(1, 150).Select(number => $"row {number:000}"),
+            pages.SelectMany(page => page).Select(row => row.Text));
+
+        // Assert: on each page, a blank line after a tenth row is one extra row pitch and no other gap is
+        var pitch = pages[0][1].Top - pages[0][0].Top;
+        foreach (var page in pages)
+        {
+            foreach (var (current, next) in page.Zip(page.Skip(1)))
+            {
+                var currentNumber = int.Parse(current.Text.AsSpan(4), CultureInfo.InvariantCulture);
+                var expected = currentNumber % 10 == 0 ? 2 * pitch : pitch;
+                Assert.Equal(expected, next.Top - current.Top, 0.5);
+            }
+        }
+
+        Assert.Contains(pdf.Elements, e => e.Type == "Code");
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
     ///     Proves that a horizontal rule is drawn across the text width between the paragraphs it separates.
     /// </summary>
     [Fact]
@@ -412,6 +598,29 @@ public class PrintMarkLibraryTests
     }
 
     /// <summary>
+    ///     Proves that http links, angle-bracket autolinks (web and mail), and bare web addresses are all clickable, with
+    ///     the address as the text where the author gave none, and that unsafe schemes are printed as text only.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Hyperlinks_HttpAutolinksAndBareAddresses_AreClickableAndUnsafeSchemesAreText()
+    {
+        // Arrange: an http link, a web autolink, a mail autolink, a bare www address, and two unsafe schemes
+        const string markdown = "[plain](http://example.com/a) <https://example.org/auto> <me@example.com> www.example.net and [x](javascript:alert(1)) [y](file:///etc/hosts)";
+
+        // Act
+        using var pdf = Compile(markdown, null, out var result);
+
+        // Assert: four annotations with normalized targets, in order; the unsafe schemes are text and are reported
+        var targets = Regex.Matches(pdf.Raw, @"/URI \(([^)]*)\)", RegexOptions.None, TimeSpan.FromSeconds(5)).Select(m => m.Groups[1].Value);
+        Assert.Equal(["http://example.com/a", "https://example.org/auto", "mailto:me@example.com", "http://www.example.net/"], targets);
+        Assert.Equal(4, pdf.Links(0).Count);
+        Assert.Equal(["plain", "https://example.org/auto", "me@example.com", "www.example.net"], pdf.Elements.Where(e => e.Type == "Link").Select(e => e.Text));
+        Assert.Equal(2, result.Diagnostics.Count(d => d.Code == "PM0006"));
+        Assert.Contains("x y", pdf.FoldedAllText, StringComparison.Ordinal);
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
     ///     Proves that a front matter block is consumed and not printed.
     /// </summary>
     [Fact]
@@ -438,7 +647,7 @@ public class PrintMarkLibraryTests
     public void PrintMarkLibrary_UnsupportedConstructs_TableImageHtml_WarnAndStillProducePdf()
     {
         // Arrange
-        const string markdown = "| Name | Value |\n| --- | --- |\n| a | 1 |\n\n![Alternative text](pic.png)\n\n<div>Raw html</div>\n\nNote[^1].\n\n[^1]: Footnote text.\n";
+        const string markdown = "| Name | Value |\n| --- | --- |\n| a | 1 |\n\n![Alternative text](pic.png)\n\n<div>Raw html</div>\n\nInline <span>spanned</span> text and <!-- hidden --> comment.\n\nNote[^1].\n\n[^1]: Footnote text.\n";
 
         // Act
         using var pdf = Compile(markdown, null, out var result);
@@ -450,15 +659,46 @@ public class PrintMarkLibraryTests
         Assert.Contains("PM0001", codes);
         Assert.Contains("PM0002", codes);
         Assert.Contains("PM0003", codes);
+        Assert.Equal(2, codes.Count(code => code == "PM0004"));
         Assert.Contains("PM0005", codes);
         Assert.Equal("doc.md", result.Diagnostics.First(d => d.Code == "PM0001").Source);
         var text = pdf.FoldedAllText;
-        foreach (var expected in new[] { "Name | Value", "a | 1", "Alternative text", "Raw html", "Footnote text." })
+        foreach (var expected in new[] { "Name | Value", "a | 1", "Alternative text", "Raw html", "Inline spanned text and comment.", "Note[1].", "[1] Footnote text." })
         {
             Assert.Contains(expected, text, StringComparison.Ordinal);
         }
 
+        Assert.DoesNotContain("hidden", text, StringComparison.Ordinal);
         Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves that diagnostics found in a document made of several sources name the source and the line of the text
+    ///     that caused them, through the whole pipeline.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Diagnostics_SeveralSources_NameSourceAndLineOfEachConstruct()
+    {
+        // Arrange: a clean first source, and a second source with a table, an image, and an inline tag on known lines
+        MarkdownSource[] sources =
+        [
+            new("one.md", "# One\n\nClean text.\n"),
+            new("two.md", "# Two\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\nsee ![alt](x.png)\nand <b>bold</b>\n")
+        ];
+
+        // Act
+        new PrintMarkCompiler().Compile(sources, out var result);
+
+        // Assert: every diagnostic names two.md and the line of its construct
+        var found = result.Diagnostics.Select(d => (d.Code, d.Source, d.Line)).ToList();
+        Assert.Equal(
+            [
+                ("PM0001", "two.md", (int?)3),
+                ("PM0002", "two.md", 7),
+                ("PM0004", "two.md", 8),
+                ("PM0004", "two.md", 8)
+            ],
+            found);
     }
 
     /// <summary>
@@ -562,6 +802,36 @@ public class PrintMarkLibraryTests
         });
         Assert.Equal("after the break", content[^1].Text);
         Assert.Equal(text, string.Join(' ', content.Take(content.Count - 1).Select(l => l.Text)));
+    }
+
+    /// <summary>
+    ///     Proves that a line may break after a hyphen inside a word, that no character is lost or added at such a
+    ///     break, and that an explicit backslash break starts a new line.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_TextWrapping_HyphenatedWords_BreakAfterHyphenWithoutLosingCharacters()
+    {
+        // Arrange: long hyphenated compounds separated by spaces, and a backslash line break after them
+        const string compound = "alpha-bravo-charlie-delta-echo-foxtrot-golf-hotel-india-kilo-lima-mike-november";
+        var paragraph = string.Join(' ', Enumerable.Repeat(compound, 8));
+        var markdown = paragraph + "\\\nnext line";
+
+        // Act
+        using var pdf = Compile(markdown);
+
+        // Assert: at least one line ends with a hyphen, every line is inside the margins, and joining the lines (without a
+        // space after a hyphen at the end of a line, with a space elsewhere) gives the paragraph back
+        var content = ContentLines(pdf, 0);
+        Assert.Contains(content, line => line.Text.EndsWith('-'));
+        Assert.All(content, line =>
+        {
+            Assert.True(line.Left >= Margin - Slack, $"left {line.Left}");
+            Assert.True(line.Right <= LetterWidth - Margin + Slack, $"right {line.Right}");
+        });
+        var broken = content.Take(content.Count - 1).ToList();
+        var rebuilt = string.Concat(broken.Select((line, index) => line.Text + (index < broken.Count - 1 && !line.Text.EndsWith('-') ? " " : string.Empty)));
+        Assert.Equal(paragraph, rebuilt);
+        Assert.Equal("next line", content[^1].Text);
     }
 
     /// <summary>

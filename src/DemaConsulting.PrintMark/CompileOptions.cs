@@ -14,9 +14,10 @@ namespace DemaConsulting.PrintMark;
 ///     </para>
 ///     <para>
 ///         <b>Reproducible output.</b> PrintMark never reads the clock. The PDF file records a creation date only when
-///         <see cref="CreationDate"/> is set, so the same input and options give the same bytes on every run. The bytes
-///         are identical on the same .NET runtime; two runtimes can compress the streams of the file differently, so
-///         set <see cref="CompressStreams"/> to <see langword="false"/> when the file must be identical across runtimes.
+///         <see cref="CreationDate"/> is set, so the same input and options give the same bytes on every run on the
+///         same .NET runtime. Two runtimes can compress the streams of the file differently: the output is then
+///         equivalent (the same decoded content) but not necessarily byte-identical, so set
+///         <see cref="CompressStreams"/> to <see langword="false"/> when the file must be identical across runtimes.
 ///     </para>
 /// </remarks>
 public sealed class CompileOptions
@@ -43,10 +44,23 @@ public sealed class CompileOptions
     public string? Subject { get; init; }
 
     /// <summary>
+    ///     The copied keywords.
+    /// </summary>
+    private IReadOnlyList<string> _keywords = [];
+
+    /// <summary>
     ///     Gets the keywords of the document, written to the metadata.
     /// </summary>
-    /// <value>The keywords; empty by default. The list must not contain null entries.</value>
-    public IReadOnlyList<string> Keywords { get; init; } = [];
+    /// <value>
+    ///     A read-only copy of the list that was set, so changing that list afterwards has no effect; empty by default.
+    ///     The list must not be null and must not contain null entries; a compiler rejects null entries.
+    /// </value>
+    /// <exception cref="ArgumentNullException">Thrown when the list that is set is null.</exception>
+    public IReadOnlyList<string> Keywords
+    {
+        get => _keywords;
+        init => _keywords = ReadOnlyCopy.Of(value);
+    }
 
     /// <summary>
     ///     Gets the natural language of the document as a language tag, written to the file so that screen readers

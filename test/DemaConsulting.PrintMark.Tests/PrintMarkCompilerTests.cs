@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
 using DemaConsulting.PdfKit;
@@ -112,9 +111,102 @@ public class PrintMarkCompilerTests
     {
         // Arrange: a path whose folder does not exist
         var path = Path.Combine(Path.GetTempPath(), $"printmark-missing-{Guid.NewGuid():N}", "out.pdf");
+        var compiler = new PrintMarkCompiler();
+        MarkdownSource[] sources = [new("a.md", "text")];
 
         // Act / Assert: the I/O problem surfaces to the caller
-        Assert.Throws<DirectoryNotFoundException>(() => new PrintMarkCompiler().Compile([new("a.md", "text")], path));
+        Assert.Throws<DirectoryNotFoundException>(() => compiler.Compile(sources, path));
+    }
+
+    /// <summary>
+    ///     Proves that a successful write leaves only the destination file in its folder: the temporary file that the
+    ///     write goes through is gone, and an existing file is replaced.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_Compile_FilePath_Success_LeavesOnlyTheDestinationFile()
+    {
+        // Arrange: a private folder with an existing destination file
+        var folder = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), $"printmark-{Guid.NewGuid():N}")).FullName;
+        var path = Path.Combine(folder, "out.pdf");
+        File.WriteAllText(path, "old");
+        var compiler = new PrintMarkCompiler();
+        MarkdownSource[] sources = [new("a.md", "text")];
+
+        try
+        {
+            // Act
+            var result = compiler.Compile(sources, path);
+
+            // Assert: the destination holds the PDF file that the bytes overload gives, and nothing else is in the folder
+            Assert.Equal(compiler.Compile(sources, out _), File.ReadAllBytes(path));
+            Assert.Equal(1, result.PageCount);
+            Assert.Equal([path], Directory.GetFileSystemEntries(folder));
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that a write that fails (here: the destination is an existing folder, which cannot be replaced by a
+    ///     file) reports the I/O problem, leaves the destination untouched, and removes the temporary file.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_Compile_FilePath_FailedWrite_LeavesDestinationUntouchedAndNoTemporaryFile()
+    {
+        // Arrange: a private folder whose destination path is an existing folder with a file in it
+        var folder = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), $"printmark-{Guid.NewGuid():N}")).FullName;
+        var destination = Directory.CreateDirectory(Path.Combine(folder, "out.pdf")).FullName;
+        var marker = Path.Combine(destination, "marker.txt");
+        File.WriteAllText(marker, "keep");
+        var compiler = new PrintMarkCompiler();
+        MarkdownSource[] sources = [new("a.md", "text")];
+
+        try
+        {
+            // Act
+            var failure = Record.Exception(() => compiler.Compile(sources, destination));
+
+            // Assert: the I/O problem reached the caller, the destination and its content are intact, and no temporary
+            // file was left in the folder
+            Assert.True(failure is IOException or UnauthorizedAccessException, $"Unexpected: {failure}");
+            Assert.True(Directory.Exists(destination));
+            Assert.Equal("keep", File.ReadAllText(marker));
+            Assert.Equal([destination], Directory.GetFileSystemEntries(folder));
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that a missing or unusable output argument is rejected with an argument exception that names the
+    ///     argument, before anything is written.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_Compile_MissingOutput_ThrowsArgumentExceptionsAndWritesNothing()
+    {
+        // Arrange: valid sources and a read-only stream
+        var compiler = new PrintMarkCompiler();
+        MarkdownSource[] sources = [new("a.md", "text")];
+        using var readOnly = new MemoryStream([1, 2, 3], false);
+
+        // Act: each unusable output
+        var nullStream = Assert.Throws<ArgumentNullException>(() => compiler.Compile(sources, (Stream)null!));
+        var nullPath = Assert.Throws<ArgumentNullException>(() => compiler.Compile(sources, (string)null!));
+        var emptyPath = Assert.Throws<ArgumentException>(() => compiler.Compile(sources, string.Empty));
+        var blankPath = Assert.Throws<ArgumentException>(() => compiler.Compile(sources, "   "));
+        var readOnlyStream = Assert.Throws<ArgumentException>(() => compiler.Compile(sources, readOnly));
+
+        // Assert: the exceptions name the argument, and the stream was not written
+        Assert.Equal("output", nullStream.ParamName);
+        Assert.Equal("outputPath", nullPath.ParamName);
+        Assert.Equal("outputPath", emptyPath.ParamName);
+        Assert.Equal("outputPath", blankPath.ParamName);
+        Assert.Equal("output", readOnlyStream.ParamName);
+        Assert.Equal([1, 2, 3], readOnly.ToArray());
     }
 
     /// <summary>
@@ -213,11 +305,17 @@ public class PrintMarkCompilerTests
     [Fact]
     public void PrintMarkCompiler_Constructor_ValidOptions_AreAccepted()
     {
-        // Act / Assert: no options, and a range of tags, all create a compiler that compiles
-        _ = new PrintMarkCompiler();
-        foreach (var tag in new[] { "en", "en-US", "de", "zh-Hans-CN", "es-419", "fil", " fr-FR " })
+        // Arrange: no options, and a range of plausible language tags
+        string[] tags = ["en", "en-US", "de", "zh-Hans-CN", "es-419", "fil", " fr-FR "];
+
+        // Act: create a compiler without options, and compile with each tag
+        var withoutOptions = new PrintMarkCompiler();
+        var compiled = tags.Select(tag => (Tag: tag, Bytes: Compile("text", new CompileOptions { Language = tag }, out var result), Result: result)).ToList();
+
+        // Assert: all compile, and the file records each tag trimmed
+        Assert.NotNull(withoutOptions);
+        foreach (var (tag, bytes, result) in compiled)
         {
-            var bytes = Compile("text", new CompileOptions { Language = tag }, out var result);
             Assert.True(result.Success);
             using var document = PdfDocument.Open(bytes);
             Assert.Equal(tag.Trim(), document.Language);
@@ -294,17 +392,42 @@ public class PrintMarkCompilerTests
     }
 
     /// <summary>
+    ///     Proves that the options object copies the keyword list when it is set, so that it stays immutable, and
+    ///     rejects a missing list.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_CompileOptions_Keywords_AreCopiedWhenSet()
+    {
+        // Arrange: a list that the caller owns
+        var keywords = new List<string> { "one" };
+        var options = new CompileOptions { Keywords = keywords };
+
+        // Act: the caller changes the list after the options were created
+        keywords.Add("two");
+        keywords[0] = "changed";
+
+        // Assert: the options keep the original list, and a null list is rejected
+        Assert.Equal(["one"], options.Keywords);
+        Assert.Throws<ArgumentNullException>(() => new CompileOptions { Keywords = null! });
+    }
+
+    /// <summary>
     ///     Proves the order in which the title is chosen: the option, then the first level-1 heading (with white space
     ///     folded), then the name of the first source without folder and extension, then a placeholder.
     /// </summary>
     [Fact]
     public void PrintMarkCompiler_Compile_Title_IsChosenInDocumentedOrder()
     {
+        // Arrange: four documents, each of which reaches a different step of the title rule
+        var compiler = new PrintMarkCompiler();
+        MarkdownSource[] byNameSources = [new(Path.Combine("docs", "chapter one.md"), "## Only level two")];
+        MarkdownSource[] placeholderSources = [new(".md", "text")];
+
         // Act
         var byOption = Compile("# Heading", new CompileOptions { Title = "  Given  " }, out _);
         var byHeading = Compile("## Lower\n\nMain\n  with *style*\n====\n", null, out _);
-        var byName = new PrintMarkCompiler().Compile([new MarkdownSource(Path.Combine("docs", "chapter one.md"), "## Only level two")], out _);
-        var byPlaceholder = new PrintMarkCompiler().Compile([new MarkdownSource(".md", "text")], out _);
+        var byName = compiler.Compile(byNameSources, out _);
+        var byPlaceholder = compiler.Compile(placeholderSources, out _);
 
         // Assert
         Assert.Equal("Given", TitleOf(byOption));
@@ -359,11 +482,41 @@ public class PrintMarkCompilerTests
         Diagnostic[] mild = [new(DiagnosticSeverity.Info, "PM0009", "note", null, null), new(DiagnosticSeverity.Warning, "PM0001", "warn", "a.md", 1)];
         Diagnostic[] bad = [.. mild, new(DiagnosticSeverity.Error, "PM9999", "error", null, null)];
 
+        // Act
+        var clean = new CompileResult(none, 3);
+        var mildResult = new CompileResult(mild, 1);
+        var failed = new CompileResult(bad, 1);
+
         // Assert
-        Assert.True(new CompileResult(none, 1).Success);
-        Assert.True(new CompileResult(mild, 1).Success);
-        Assert.False(new CompileResult(bad, 1).Success);
-        Assert.Equal(3, new CompileResult(none, 3).PageCount);
+        Assert.True(clean.Success);
+        Assert.True(mildResult.Success);
+        Assert.False(failed.Success);
+        Assert.Equal(3, clean.PageCount);
+    }
+
+    /// <summary>
+    ///     Proves that a result validates its arguments and keeps its own read-only copy of the diagnostics, so that
+    ///     changing the caller's list afterwards does not change the result.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_CompileResult_Construction_ValidatesAndCopiesDiagnostics()
+    {
+        // Arrange: a list that the caller owns
+        var list = new List<Diagnostic> { new(DiagnosticSeverity.Warning, "PM0001", "warn", "a.md", 1) };
+
+        // Act: create the result, then change the caller's list
+        var result = new CompileResult(list, 2);
+        list.Add(new Diagnostic(DiagnosticSeverity.Error, "PM9999", "error", null, null));
+        list.Clear();
+
+        // Assert: the result is unaffected, and invalid arguments are rejected
+        var kept = Assert.Single(result.Diagnostics);
+        Assert.Equal("PM0001", kept.Code);
+        Assert.True(result.Success);
+        Assert.Throws<ArgumentNullException>(() => new CompileResult(null!, 1));
+        Assert.Throws<ArgumentException>(() => new CompileResult([null!], 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new CompileResult([], 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => result with { PageCount = -1 });
     }
 
     /// <summary>
@@ -388,22 +541,44 @@ public class PrintMarkCompilerTests
     }
 
     /// <summary>
-    ///     Proves that the diagnostic codes are well formed (PM and four digits) and that no two kinds share a code.
+    ///     Proves that each kind of problem that the library can report is reported with its own well-formed code (PM and
+    ///     four digits), by compiling a document that causes each kind and reading the diagnostics from the result.
     /// </summary>
     [Fact]
     public void PrintMarkCompiler_DiagnosticCodes_AllCodes_AreWellFormedAndUnique()
     {
-        // Arrange: collect every constant code by reflection so a newly added code is checked automatically
-        var codes = typeof(DiagnosticCodes)
-            .GetFields(BindingFlags.Public | BindingFlags.Static)
-            .Where(field => field.IsLiteral)
-            .Select(field => (string)field.GetRawConstantValue()!)
+        // Arrange: one document for each kind of problem that a caller can cause, with the code it must give
+        (string Markdown, string Code)[] scenarios =
+        [
+            ("| a |\n|---|\n| 1 |\n", "PM0001"),
+            ("![alt](image.png)", "PM0002"),
+            ("<div>block</div>", "PM0003"),
+            ("text <b>inline</b>", "PM0004"),
+            ("text[^1]\n\n[^1]: note\n", "PM0005"),
+            ("[text](relative.md)", "PM0006"),
+            (new string('>', 100) + " deep", "PM0007"),
+            ("check \u2713", "PM0008"),
+            (string.Empty, "PM0009")
+        ];
+
+        // Act: compile each and collect the distinct codes that it reported
+        var reported = scenarios
+            .Select(scenario =>
+            {
+                Compile(scenario.Markdown, null, out var result);
+                return result.Diagnostics.Select(d => d.Code).Distinct().ToList();
+            })
             .ToList();
 
-        // Assert: there are codes, each has the PM0000 form, and all differ
-        Assert.NotEmpty(codes);
-        Assert.All(codes, code => Assert.Matches(new Regex("^PM[0-9]{4}$"), code));
-        Assert.Equal(codes.Count, codes.Distinct().Count());
+        // Assert: each document reports exactly its own code, every code is well formed, and no two kinds share one
+        for (var index = 0; index < scenarios.Length; index++)
+        {
+            Assert.Equal([scenarios[index].Code], reported[index]);
+        }
+
+        var codes = reported.SelectMany(list => list).ToList();
+        Assert.All(codes, code => Assert.Matches(new Regex("^PM[0-9]{4}$", RegexOptions.None, TimeSpan.FromSeconds(5)), code));
+        Assert.Equal(scenarios.Length, codes.Distinct().Count());
     }
 
     /// <summary>

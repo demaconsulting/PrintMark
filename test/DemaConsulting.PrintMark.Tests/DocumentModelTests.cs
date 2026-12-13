@@ -52,22 +52,97 @@ public class DocumentModelTests
     [Fact]
     public void DocumentModel_Block_AllKinds_ExposeTheirContent()
     {
-        // Arrange: a heading, a numbered list with one item, and a fenced code block
+        // Arrange: a heading, a paragraph, a numbered list with one item, a quotation, and a fenced code block
         var heading = new Heading(3, [new TextRun("Title")], "title", "s.md", 1);
-        var item = new ListItem([new Paragraph([new TextRun("x")], "s.md", 2)], "s.md", 2);
+        var paragraph = new Paragraph([new TextRun("Some "), new Emphasis([new TextRun("text")])], "s.md", 2);
+        var item = new ListItem([paragraph], "s.md", 2);
         var list = new ListBlock(true, 5, false, [item], "s.md", 2);
+        var quote = new BlockQuote([list, heading], "s.md", 3);
         var code = new CodeBlock("a\nb", "csharp", "s.md", 4);
+
+        // Act: read the content back
+        var paragraphText = InlineText.ToPlainText(paragraph.Content);
 
         // Assert: every property carries the constructed value
         Assert.Equal(3, heading.Level);
         Assert.Equal("title", heading.Id);
         Assert.Equal("Title", InlineText.ToPlainText(heading.Content));
+        Assert.Equal("Some text", paragraphText);
+        Assert.IsType<Emphasis>(paragraph.Content[1]);
         Assert.True(list.Ordered);
         Assert.Equal(5, list.StartNumber);
         Assert.False(list.Tight);
         Assert.Same(item, Assert.Single(list.Items));
+        Assert.Same(paragraph, Assert.Single(item.Blocks));
+        Assert.Collection(quote.Blocks, b => Assert.Same(list, b), b => Assert.Same(heading, b));
         Assert.Equal("a\nb", code.Text);
         Assert.Equal("csharp", code.Language);
+    }
+
+    /// <summary>
+    ///     Proves that a link exposes its normalized address and its link text.
+    /// </summary>
+    [Fact]
+    public void DocumentModel_Inline_Link_ExposesUriAndContent()
+    {
+        // Arrange / Act: a link with formatted text
+        var link = new Link("https://example.com/a", [new TextRun("see "), new Strong([new TextRun("this")])]);
+
+        // Assert: the address and the text content are readable
+        Assert.Equal("https://example.com/a", link.Uri);
+        Assert.Equal(2, link.Content.Count);
+        Assert.Equal("see this", link.PlainText);
+    }
+
+    /// <summary>
+    ///     Proves that the model copies the collections it is given: changing the producer's lists afterwards does not
+    ///     change the model, and a derived copy copies the list that is set.
+    /// </summary>
+    [Fact]
+    public void DocumentModel_Collections_AreCopiedWhenCreatedOrDerived()
+    {
+        // Arrange: producer lists that the model is built from
+        var names = new List<string> { "a.md" };
+        var inlines = new List<IInline> { new TextRun("one") };
+        var blocks = new List<Block> { new Paragraph(inlines, "a.md", 1) };
+        var document = new Document(names, blocks);
+        var emphasis = new Emphasis(inlines);
+
+        // Act: the producer changes its lists, and a variant is derived from a new list
+        names.Add("b.md");
+        blocks.Add(new ThematicBreak("a.md", 2));
+        inlines.Add(new TextRun("two"));
+        var derivedList = new List<IInline> { new TextRun("derived") };
+        var derived = (Paragraph)document.Blocks[0] with { Content = derivedList };
+        derivedList.Clear();
+
+        // Assert: the model still holds what it was given
+        Assert.Equal(["a.md"], document.SourceNames);
+        Assert.Single(document.Blocks);
+        Assert.Equal("one", InlineText.ToPlainText(((Paragraph)document.Blocks[0]).Content));
+        Assert.Equal("one", emphasis.PlainText);
+        Assert.Equal("derived", InlineText.ToPlainText(derived.Content));
+        Assert.Throws<ArgumentNullException>(() => new Document(null!, []));
+    }
+
+    /// <summary>
+    ///     Proves that a block copies the attribute bag it is given.
+    /// </summary>
+    [Fact]
+    public void DocumentModel_Block_Attributes_AreCopiedWhenSet()
+    {
+        // Arrange: a producer dictionary
+        var attributes = new Dictionary<string, string> { ["class"] = "note" };
+        var block = new ThematicBreak("s.md", 1) { Attributes = attributes };
+
+        // Act: the producer changes its dictionary afterwards
+        attributes["class"] = "changed";
+        attributes["id"] = "x";
+
+        // Assert: the block keeps the original values
+        var kept = Assert.Single(block.Attributes);
+        Assert.Equal("class", kept.Key);
+        Assert.Equal("note", kept.Value);
     }
 
     /// <summary>

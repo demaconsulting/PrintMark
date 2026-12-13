@@ -13,13 +13,43 @@ namespace DemaConsulting.PrintMark;
 ///         kinds that do not concern it.
 ///     </para>
 ///     <para>
-///         All model types are immutable and safe to share between threads. Collections are exposed as read-only
-///         lists; the producer must not modify a list after handing it to a model type.
+///         All model types are immutable and safe to share between threads. Every collection is exposed as a read-only
+///         list that the type copied when it was created (or when a variant was derived with <c>with</c>), so a
+///         producer that changes its own list afterwards cannot change the model.
 ///     </para>
 /// </remarks>
 /// <param name="SourceNames">Names of the sources the document was built from, in the order supplied.</param>
 /// <param name="Blocks">The top-level blocks of all sources, in reading order.</param>
-internal sealed record Document(IReadOnlyList<string> SourceNames, IReadOnlyList<Block> Blocks);
+internal sealed record Document(IReadOnlyList<string> SourceNames, IReadOnlyList<Block> Blocks)
+{
+    /// <summary>
+    ///     The copied names of the sources.
+    /// </summary>
+    private readonly IReadOnlyList<string> _sourceNames = ReadOnlyCopy.Of(SourceNames);
+
+    /// <summary>
+    ///     The copied top-level blocks.
+    /// </summary>
+    private readonly IReadOnlyList<Block> _blocks = ReadOnlyCopy.Of(Blocks);
+
+    /// <summary>
+    ///     Gets the names of the sources the document was built from, in the order supplied.
+    /// </summary>
+    public IReadOnlyList<string> SourceNames
+    {
+        get => _sourceNames;
+        init => _sourceNames = ReadOnlyCopy.Of(value);
+    }
+
+    /// <summary>
+    ///     Gets the top-level blocks of all sources, in reading order.
+    /// </summary>
+    public IReadOnlyList<Block> Blocks
+    {
+        get => _blocks;
+        init => _blocks = ReadOnlyCopy.Of(value);
+    }
+}
 
 /// <summary>
 ///     A block-level element of a document (a heading, paragraph, list, and so on).
@@ -39,9 +69,23 @@ internal abstract record Block(string SourceName, int Line)
     private static readonly FrozenDictionary<string, string> NoAttributes = FrozenDictionary<string, string>.Empty;
 
     /// <summary>
-    ///     Gets the extension attributes of the block; empty unless a producer sets them.
+    ///     The attributes of the block, copied into a frozen bag.
     /// </summary>
-    public IReadOnlyDictionary<string, string> Attributes { get; init; } = NoAttributes;
+    private readonly IReadOnlyDictionary<string, string> _attributes = NoAttributes;
+
+    /// <summary>
+    ///     Gets the extension attributes of the block; empty unless a producer sets them. The bag that is set is
+    ///     copied, so changing the producer's dictionary afterwards has no effect.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> Attributes
+    {
+        get => _attributes;
+        init
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            _attributes = value.ToFrozenDictionary(StringComparer.Ordinal);
+        }
+    }
 }
 
 /// <summary>
@@ -50,7 +94,8 @@ internal abstract record Block(string SourceName, int Line)
 /// <param name="Level">Heading level, 1 through 6, as written in the source (the visual level).</param>
 /// <param name="Content">The inline content of the heading.</param>
 /// <param name="Id">
-///     Identifier derived from the heading text, unique within the document, so that the heading can be linked to; may be empty when the text contains no letters or digits.
+///     Identifier derived from the heading text, unique within the document, so that the heading can be linked to; a
+///     heading whose text has no letters or digits gets the identifier <c>heading</c> (made unique like any other).
 /// </param>
 /// <param name="SourceName">Name of the source the heading came from.</param>
 /// <param name="Line">One-based line number of the heading.</param>
@@ -59,7 +104,22 @@ internal sealed record Heading(
     IReadOnlyList<IInline> Content,
     string Id,
     string SourceName,
-    int Line) : Block(SourceName, Line);
+    int Line) : Block(SourceName, Line)
+{
+    /// <summary>
+    ///     The copied inline content.
+    /// </summary>
+    private readonly IReadOnlyList<IInline> _content = ReadOnlyCopy.Of(Content);
+
+    /// <summary>
+    ///     Gets the inline content of the heading.
+    /// </summary>
+    public IReadOnlyList<IInline> Content
+    {
+        get => _content;
+        init => _content = ReadOnlyCopy.Of(value);
+    }
+}
 
 /// <summary>
 ///     A paragraph of running text.
@@ -70,7 +130,22 @@ internal sealed record Heading(
 internal sealed record Paragraph(
     IReadOnlyList<IInline> Content,
     string SourceName,
-    int Line) : Block(SourceName, Line);
+    int Line) : Block(SourceName, Line)
+{
+    /// <summary>
+    ///     The copied inline content.
+    /// </summary>
+    private readonly IReadOnlyList<IInline> _content = ReadOnlyCopy.Of(Content);
+
+    /// <summary>
+    ///     Gets the inline content of the paragraph.
+    /// </summary>
+    public IReadOnlyList<IInline> Content
+    {
+        get => _content;
+        init => _content = ReadOnlyCopy.Of(value);
+    }
+}
 
 /// <summary>
 ///     A bulleted or numbered list.
@@ -90,7 +165,22 @@ internal sealed record ListBlock(
     bool Tight,
     IReadOnlyList<ListItem> Items,
     string SourceName,
-    int Line) : Block(SourceName, Line);
+    int Line) : Block(SourceName, Line)
+{
+    /// <summary>
+    ///     The copied items.
+    /// </summary>
+    private readonly IReadOnlyList<ListItem> _items = ReadOnlyCopy.Of(Items);
+
+    /// <summary>
+    ///     Gets the items of the list, in order.
+    /// </summary>
+    public IReadOnlyList<ListItem> Items
+    {
+        get => _items;
+        init => _items = ReadOnlyCopy.Of(value);
+    }
+}
 
 /// <summary>
 ///     One item of a <see cref="ListBlock"/>, holding blocks of its own (so items may contain paragraphs, nested lists,
@@ -102,7 +192,22 @@ internal sealed record ListBlock(
 internal sealed record ListItem(
     IReadOnlyList<Block> Blocks,
     string SourceName,
-    int Line) : Block(SourceName, Line);
+    int Line) : Block(SourceName, Line)
+{
+    /// <summary>
+    ///     The copied blocks.
+    /// </summary>
+    private readonly IReadOnlyList<Block> _blocks = ReadOnlyCopy.Of(Blocks);
+
+    /// <summary>
+    ///     Gets the blocks of the item, in order.
+    /// </summary>
+    public IReadOnlyList<Block> Blocks
+    {
+        get => _blocks;
+        init => _blocks = ReadOnlyCopy.Of(value);
+    }
+}
 
 /// <summary>
 ///     A quotation set apart from the surrounding text; may contain any blocks.
@@ -113,7 +218,22 @@ internal sealed record ListItem(
 internal sealed record BlockQuote(
     IReadOnlyList<Block> Blocks,
     string SourceName,
-    int Line) : Block(SourceName, Line);
+    int Line) : Block(SourceName, Line)
+{
+    /// <summary>
+    ///     The copied blocks.
+    /// </summary>
+    private readonly IReadOnlyList<Block> _blocks = ReadOnlyCopy.Of(Blocks);
+
+    /// <summary>
+    ///     Gets the blocks of the quotation, in order.
+    /// </summary>
+    public IReadOnlyList<Block> Blocks
+    {
+        get => _blocks;
+        init => _blocks = ReadOnlyCopy.Of(value);
+    }
+}
 
 /// <summary>
 ///     A block of preformatted code (fenced or indented).
@@ -167,6 +287,20 @@ internal sealed record TextRun(string Text) : IInline
 /// <param name="Content">The emphasized inline content.</param>
 internal sealed record Emphasis(IReadOnlyList<IInline> Content) : IInline
 {
+    /// <summary>
+    ///     The copied inline content.
+    /// </summary>
+    private readonly IReadOnlyList<IInline> _content = ReadOnlyCopy.Of(Content);
+
+    /// <summary>
+    ///     Gets the emphasized inline content.
+    /// </summary>
+    public IReadOnlyList<IInline> Content
+    {
+        get => _content;
+        init => _content = ReadOnlyCopy.Of(value);
+    }
+
     /// <inheritdoc/>
     public string PlainText => InlineText.ToPlainText(Content);
 }
@@ -177,6 +311,20 @@ internal sealed record Emphasis(IReadOnlyList<IInline> Content) : IInline
 /// <param name="Content">The strongly emphasized inline content.</param>
 internal sealed record Strong(IReadOnlyList<IInline> Content) : IInline
 {
+    /// <summary>
+    ///     The copied inline content.
+    /// </summary>
+    private readonly IReadOnlyList<IInline> _content = ReadOnlyCopy.Of(Content);
+
+    /// <summary>
+    ///     Gets the strongly emphasized inline content.
+    /// </summary>
+    public IReadOnlyList<IInline> Content
+    {
+        get => _content;
+        init => _content = ReadOnlyCopy.Of(value);
+    }
+
     /// <inheritdoc/>
     public string PlainText => InlineText.ToPlainText(Content);
 }
@@ -187,6 +335,20 @@ internal sealed record Strong(IReadOnlyList<IInline> Content) : IInline
 /// <param name="Content">The struck-through inline content.</param>
 internal sealed record Strikethrough(IReadOnlyList<IInline> Content) : IInline
 {
+    /// <summary>
+    ///     The copied inline content.
+    /// </summary>
+    private readonly IReadOnlyList<IInline> _content = ReadOnlyCopy.Of(Content);
+
+    /// <summary>
+    ///     Gets the struck-through inline content.
+    /// </summary>
+    public IReadOnlyList<IInline> Content
+    {
+        get => _content;
+        init => _content = ReadOnlyCopy.Of(value);
+    }
+
     /// <inheritdoc/>
     public string PlainText => InlineText.ToPlainText(Content);
 }
@@ -208,6 +370,20 @@ internal sealed record CodeSpan(string Text) : IInline
 /// <param name="Content">The inline content shown as the link text.</param>
 internal sealed record Link(string Uri, IReadOnlyList<IInline> Content) : IInline
 {
+    /// <summary>
+    ///     The copied inline content.
+    /// </summary>
+    private readonly IReadOnlyList<IInline> _content = ReadOnlyCopy.Of(Content);
+
+    /// <summary>
+    ///     Gets the inline content shown as the link text.
+    /// </summary>
+    public IReadOnlyList<IInline> Content
+    {
+        get => _content;
+        init => _content = ReadOnlyCopy.Of(value);
+    }
+
     /// <inheritdoc/>
     public string PlainText => InlineText.ToPlainText(Content);
 }
@@ -228,6 +404,32 @@ internal sealed record HardBreak : IInline
 {
     /// <inheritdoc/>
     public string PlainText => " ";
+}
+
+/// <summary>
+///     Copies a list into a read-only snapshot, so that a model type never shares a list that its producer can change.
+/// </summary>
+internal static class ReadOnlyCopy
+{
+    /// <summary>
+    ///     Copies a list.
+    /// </summary>
+    /// <typeparam name="T">The element type.</typeparam>
+    /// <param name="source">The list to copy. Must not be null.</param>
+    /// <returns>A read-only list with the same elements in the same order; later changes to <paramref name="source"/> do not show in it.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="source"/> is null.</exception>
+    public static IReadOnlyList<T> Of<T>(IReadOnlyList<T> source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+
+        var copy = new T[source.Count];
+        for (var index = 0; index < copy.Length; index++)
+        {
+            copy[index] = source[index];
+        }
+
+        return Array.AsReadOnly(copy);
+    }
 }
 
 /// <summary>

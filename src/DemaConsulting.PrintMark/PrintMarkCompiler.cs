@@ -27,8 +27,11 @@ namespace DemaConsulting.PrintMark;
 ///         .NET exceptions of the operation (<see cref="IOException"/> and its subclasses).
 ///     </para>
 ///     <para>
-///         <b>Reproducible output.</b> The same sources and options always give the same bytes (on the same .NET runtime;
-///         see <see cref="CompileOptions.CompressStreams"/>): nothing depends on the clock, the machine, or the user.
+///         <b>Reproducible output.</b> The same sources and options always give the same bytes on the same .NET runtime:
+///         nothing depends on the clock, the machine, the user, or random values, and a creation date is recorded only
+///         when the options supply one. Two runtimes can compress the streams of the file differently, so the output of
+///         two runtimes is equivalent (the same decoded content) but not necessarily byte-identical; see
+///         <see cref="CompileOptions.CompressStreams"/>.
 ///     </para>
 ///     <para>
 ///         A compiler is immutable and safe to use from several threads at once; every compilation works on its own data.
@@ -59,14 +62,10 @@ public sealed class PrintMarkCompiler
     private const int MaximumSubtagLength = 8;
 
     /// <summary>
-    ///     The options of this compiler, with the keyword list copied so that the caller cannot change it later.
+    ///     The options of this compiler; the options object keeps its own read-only copy of the keyword list, so the
+    ///     caller cannot change them later.
     /// </summary>
     private readonly CompileOptions _options;
-
-    /// <summary>
-    ///     The keywords of the options, copied.
-    /// </summary>
-    private readonly string[] _keywords;
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="PrintMarkCompiler"/> class.
@@ -100,12 +99,10 @@ public sealed class PrintMarkCompiler
             throw new ArgumentOutOfRangeException(nameof(options), _options.PageSize, "Unknown page size.");
         }
 
-        if (_options.Keywords is null || _options.Keywords.Any(keyword => keyword is null))
+        if (_options.Keywords.Any(keyword => keyword is null))
         {
             throw new ArgumentException("The keywords must be a list without null entries.", nameof(options));
         }
-
-        _keywords = [.. _options.Keywords];
     }
 
     /// <summary>
@@ -140,25 +137,29 @@ public sealed class PrintMarkCompiler
     /// <summary>
     ///     Compiles Markdown sources into a PDF file and writes it to a file path.
     /// </summary>
+    /// <remarks>
+    ///     The file is written to a temporary file in the folder of <paramref name="outputPath"/> and then moved over
+    ///     the destination, so the destination is only ever replaced by a complete file: a failed compilation, a failed
+    ///     write, or a failed move leaves an existing file untouched and removes the temporary file.
+    /// </remarks>
     /// <param name="sources">The Markdown sources, in document order. Must not be null or empty or contain null.</param>
     /// <param name="outputPath">
-    ///     The path of the PDF file to write; an existing file is replaced. The folder must exist. The file is only
-    ///     written after the compilation succeeded.
+    ///     The path of the PDF file to write; an existing file is replaced. The folder must exist.
     /// </param>
     /// <returns>The diagnostics and the page count.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="sources"/> or <paramref name="outputPath"/> is null.</exception>
     /// <exception cref="ArgumentException">
     ///     Thrown when <paramref name="sources"/> is empty, contains null, or contains two sources with the same name, or
-    ///     when <paramref name="outputPath"/> is empty.
+    ///     when <paramref name="outputPath"/> is empty or white space.
     /// </exception>
     /// <exception cref="IOException">Thrown when the file cannot be written (including <see cref="DirectoryNotFoundException"/>).</exception>
     /// <exception cref="UnauthorizedAccessException">Thrown when the caller may not write the file.</exception>
     public CompileResult Compile(IReadOnlyList<MarkdownSource> sources, string outputPath)
     {
-        ArgumentException.ThrowIfNullOrEmpty(outputPath);
+        ArgumentException.ThrowIfNullOrWhiteSpace(outputPath);
 
         var bytes = Compile(sources, out var result);
-        File.WriteAllBytes(outputPath, bytes);
+        WriteReplacing(outputPath, bytes);
         return result;
     }
 
@@ -199,7 +200,7 @@ public sealed class PrintMarkCompiler
             title,
             _options.Author,
             _options.Subject,
-            _keywords,
+            _options.Keywords,
             _options.Language,
             _options.CreationDate,
             _options.CompressStreams);
@@ -211,6 +212,49 @@ public sealed class PrintMarkCompiler
 
         result = new CompileResult(diagnostics, layout.PageCount);
         return rendered.Bytes;
+    }
+
+    /// <summary>
+    ///     Writes bytes to a file by writing a temporary file next to it and moving that over the destination.
+    /// </summary>
+    /// <param name="outputPath">The destination path; an existing file is replaced.</param>
+    /// <param name="bytes">The content to write.</param>
+    /// <exception cref="IOException">Thrown when the temporary file cannot be written or moved.</exception>
+    /// <exception cref="UnauthorizedAccessException">Thrown when the caller may not write the file.</exception>
+    private static void WriteReplacing(string outputPath, byte[] bytes)
+    {
+        // The temporary file lives in the folder of the destination so that the move stays on one volume and is atomic
+        var fullPath = Path.GetFullPath(outputPath);
+        var folder = Path.GetDirectoryName(fullPath) ?? throw new ArgumentException("The output path has no folder.", nameof(outputPath));
+        var temporaryPath = Path.Combine(folder, $".{Path.GetFileName(fullPath)}.{Guid.NewGuid():N}.tmp");
+
+        var committed = false;
+        try
+        {
+            using (var stream = new FileStream(temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                stream.Write(bytes, 0, bytes.Length);
+                stream.Flush(true);
+            }
+
+            File.Move(temporaryPath, fullPath, overwrite: true);
+            committed = true;
+        }
+        finally
+        {
+            // A failure must not leave the temporary file behind; the destination was not touched before the move
+            if (!committed)
+            {
+                try
+                {
+                    File.Delete(temporaryPath);
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                {
+                    // Best effort: the original failure is the one the caller needs to see
+                }
+            }
+        }
     }
 
     /// <summary>
