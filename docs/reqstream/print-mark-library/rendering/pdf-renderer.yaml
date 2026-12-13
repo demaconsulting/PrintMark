@@ -205,3 +205,4 @@ sections:
                   - PdfRenderer_Render_SameLayout_GivesIdenticalBytes
                 children:
                   - PrintMark-Shared-PdfKit-DeterministicOutput
+                  - PrintMark-Shared-PdfKit-StreamCompression

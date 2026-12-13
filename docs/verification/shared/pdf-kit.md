@@ -6,25 +6,45 @@ defined in the PdfKit Shared Package Requirements document (`docs/reqstream/shar
 ### Verification Approach
 
 PdfKit is verified by its own repository. Here, each advertised feature that PrintMark relies on is proven through tests
-of this repository that use the real package, never a mock or test double. The font features are proven by the tests in
-`test/OtsSoftwareTests/LiberationFontsTests.cs`, which load the bundled fonts, check their coverage, measure text, and
-save a PDF document and read it back with the text extractor of PdfKit. The features used for drawing, tagging, links,
-metadata, the accessibility check, and reproducibility are proven by the tests of the Rendering units
-(`PdfRendererTests`, `StructureTaggerTests`), of the Compiler unit, and of the system (`PrintMarkLibraryTests`), which
-render documents and read the files back with PdfKit's own readers (text extraction, logical structure, annotations, and
-the accessibility checker). The tests prove that PrintMark gets what it needs from the package; they do not re-verify
-the internals of the package.
+of this repository that use the real package, never a mock or test double. The tests are of two kinds:
+
+- **Direct tests of the package** in `test/OtsSoftwareTests/`: `LiberationFontsTests.cs` loads the bundled fonts, checks
+  their coverage, measures text, and saves a PDF document and reads it back with the text extractor of PdfKit;
+  `PdfKitTests.cs` builds small documents with PdfKit directly, introduces one defect at a time, and reads the saved
+  files back with PdfKit's own readers (the accessibility checker, the logical structure, the text extractor, and the
+  document information).
+- **Tests of the features through PrintMark**: the features used for drawing, links, metadata, and reproducibility are
+  proven by the tests of the Rendering units (`PdfRendererTests`, `StructureTaggerTests`), of the Compiler unit, and of
+  the system (`PrintMarkLibraryTests`), which render documents and read the files back with the same readers.
+
+The tests prove that PrintMark gets what it needs from the package; they do not re-verify the internals of the package.
+
+### Test Environment
+
+No setup beyond the standard test runner; the tests use only embedded font data and in-memory documents, and run on
+every target framework. Equal bytes are asserted only between two files that are produced by the same runtime in the
+same test run.
+
+### Acceptance Criteria
+
+All scenarios below pass on every target framework. A feature that does not read back as written, a defect that the
+accessibility checker does not report, a document with an open element that is saved, a file with compression off that
+is not larger or whose content differs, or two files that should be identical and are not, is a failure.
 
 ### Test Scenarios
 
 **Embedded Fonts** (`PrintMark-Shared-PdfKit-EmbeddedFonts`): fonts load (and PdfKit would refuse a font whose license
-forbids embedding), coverage is reported per character, text widths are measured, and a saved document holds embedded
-subsets from which the text is extracted again. Tested by
+forbids embedding), coverage is reported per character, and text widths are measured and scale with the size. Tested by
 `LiberationFonts_Load_EachFace_LoadsAsEmbeddableSubsettableFont`,
 `LiberationFonts_Coverage_EachFace_CoversLatinPunctuationAndBullets`,
-`LiberationFonts_Coverage_UncoveredCharacters_AreReportedUnmapped`,
-`LiberationFonts_Metrics_Widths_ScaleWithSizeAndDifferByStyle`, and
-`LiberationFonts_Embed_AllFaces_SavedDocumentKeepsSubsetFontsAndExtractableText`.
+`LiberationFonts_Coverage_UncoveredCharacters_AreReportedUnmapped`, and
+`LiberationFonts_Metrics_Widths_ScaleWithSize`.
+
+**Font Subsets** (`PrintMark-Shared-PdfKit-FontSubsets`): a saved document holds an embedded subset of each font that it
+uses (one tagged font program per face, much smaller than the font file), and the text is extracted again. Tested by
+`LiberationFonts_Embed_EachFace_IsSavedAsSubsetOfTheFace`,
+`LiberationFonts_Embed_AllFaces_SavedDocumentHoldsOneSubsetPerFace`, and
+`LiberationFonts_Embed_AllFaces_TextIsExtractableFromSavedDocument`.
 
 **Page Content** (`PrintMark-Shared-PdfKit-PageContent`): pages have the requested media box, text appears at the
 positions drawn (the letters read back have the expected positions), position adjustments move the following words by
@@ -33,13 +53,25 @@ the adjustment, and filled rectangles appear where they were drawn. Tested by
 `PdfRenderer_Render_FillAndRule_AreDrawnAsArtifactRectangles`, and
 `PrintMarkLibrary_PageSize_A4AndLetter_ProduceMatchingMediaBoxes`.
 
+**Stream Compression** (`PrintMark-Shared-PdfKit-StreamCompression`): one document with many lines of text is saved
+with compression on and off; both files open and give the same extracted text, and the file without compression is the
+larger one. Tested by `PdfKit_Save_CompressionOnAndOff_GivesSameContentAndLargerFileWhenOff` and
+`PrintMarkCompiler_Compile_CompressStreamsOff_GivesLargerFileWithSameContent`.
+
 **Tagged Structure** (`PrintMark-Shared-PdfKit-TaggedStructure`): nested elements of standard types appear in the
-logical structure read back, in the order of the content, an element that is open across pages is one element, drawn
-content is either tagged or an artifact, and a document with open elements is refused until they are ended. Tested by
+logical structure read back, in the order of the content, and drawn content is either tagged or an artifact (an
+accessible document passes the checker, which reports content that is neither). Tested by
 `StructureTagger_Enter_NestedNode_OpensPathOutermostFirst`,
-`StructureTagger_Finish_OpenElements_AreEndedAndDocumentCanBeSaved`,
+`PrintMarkLibrary_TaggedPdf_CompiledDocument_PassesAccessibilityChecker`, and
+`PdfKit_AccessibilityChecker_AccessibleDocument_ReportsNothing`.
+
+**Open Structure Elements** (`PrintMark-Shared-PdfKit-OpenStructureElements`): a paragraph element that is tagged on two
+pages is one element in the structure read back, with content on both pages; saving a document that still has an open
+element fails, and saving succeeds once every element is ended. Tested by
+`PdfKit_Structure_ElementOpenAcrossPages_IsOneElementWithContentOnBothPages`,
+`PdfKit_Save_OpenStructureElement_IsRefusedUntilItIsEnded`,
 `PdfRenderer_Render_ParagraphOverPageBreak_IsOneElementOnTwoPages`, and
-`PrintMarkLibrary_TaggedPdf_CompiledDocument_PassesAccessibilityChecker`.
+`StructureTagger_Finish_OpenElements_AreEndedAndDocumentCanBeSaved`.
 
 **Link Annotations** (`PrintMark-Shared-PdfKit-LinkAnnotations`): the annotation opens the address, carries its
 description, lies where it was placed, and is part of the link element. Tested by
@@ -53,12 +85,40 @@ and extended by the PDF/UA identification, with the title added), and the langua
 `PdfRenderer_Render_NoOptionalMetadata_WritesNoDatesAndNoOptionalFields`, and
 `PrintMarkLibrary_Metadata_Options_AreWrittenToInfoAndXmp`.
 
-**Accessibility Checker** (`PrintMark-Shared-PdfKit-AccessibilityChecker`): the checker finds nothing in a compiled
-document and reports issues for a file without tags, title, and language. Tested by
-`PrintMarkCompiler_CheckAccessibility_Findings_AreWarnings` and
-`PrintMarkLibrary_TaggedPdf_CompiledDocument_PassesAccessibilityChecker`.
+**Accessibility Checker** (`PrintMark-Shared-PdfKit-AccessibilityChecker`): the issue set that the checker must report
+is the following, each with the kind that PdfKit gives it, and each proven by a document that has exactly that defect
+(`PdfKitTests.cs`):
 
-**Deterministic Output** (`PrintMark-Shared-PdfKit-DeterministicOutput`): two renderings of one layout, and two
-compilations of one input, give identical bytes, and no date is in the file unless one is set. Tested by
-`PdfRenderer_Render_SameLayout_GivesIdenticalBytes` and
+- No structure tree: kind `NotTagged`, tested by
+  `PdfKit_AccessibilityChecker_UntaggedDocumentWithoutTitleAndLanguage_ReportsEachProblem`.
+- Content outside every tag and artifact: kind `UntaggedContent`, tested by
+  `PdfKit_AccessibilityChecker_ContentOutsideTagsAndArtifacts_ReportsUntaggedContent`.
+- No title: kind `MissingTitle`, tested by
+  `PdfKit_AccessibilityChecker_UntaggedDocumentWithoutTitleAndLanguage_ReportsEachProblem` and
+  `PdfKit_AccessibilityChecker_TaggedDocumentWithoutLanguageOrTitle_ReportsEach`.
+- No document language: kind `MissingLanguage`, tested by the same two tests.
+- First heading is not level 1, or a heading skips a level: kind `HeadingStructure`, tested by
+  `PdfKit_AccessibilityChecker_FirstHeadingNotLevelOne_ReportsHeadingStructure` and
+  `PdfKit_AccessibilityChecker_SkippedHeadingLevel_ReportsHeadingStructure`.
+- Text drawn with a font that is not embedded: kind `FontNotEmbedded`, tested by
+  `PdfKit_AccessibilityChecker_FontWithoutEmbedding_ReportsFontNotEmbedded`.
+- Link annotation that is not part of the structure: kind `UnreferencedAnnotation`, tested by
+  `PdfKit_AccessibilityChecker_AnnotationOutsideStructure_ReportsUnreferencedAnnotation`.
+
+A document that is tagged, titled, in a language, has headings that start at level 1, embeds its fonts, and keeps its
+annotations in the structure gives no issue (`PdfKit_AccessibilityChecker_AccessibleDocument_ReportsNothing`), and a
+document compiled by PrintMark passes the checker
+(`PrintMarkLibrary_TaggedPdf_CompiledDocument_PassesAccessibilityChecker`). Every issue has a message, and the Compiler
+turns each issue into one warning (`PrintMarkCompiler_CheckAccessibility_Findings_AreWarnings`).
+
+**Deterministic Output** (`PrintMark-Shared-PdfKit-DeterministicOutput`): on one runtime, saving one document twice
+(with compression on and off), and building the same document twice from scratch and saving each, give identical bytes;
+a document has no creation or modification date unless one is set, and a date that is set is read back and does not make
+the output vary. The two independent builds are the evidence that nothing random or dependent on the clock is written;
+that no value depends on the machine is not tested separately, because nothing machine-specific is part of the documents
+that PrintMark writes (the producer is a fixed name, and the creation date is supplied by the caller). Bytes are not
+compared across runtimes, because the compression of different .NET runtimes may differ; both files decode to the same
+content (the stream-compression scenario above). Tested by `PdfKit_Save_SameDocumentTwice_GivesIdenticalBytes`,
+`PdfKit_Save_IndependentBuildsOfSameContent_GiveIdenticalBytes`, `PdfKit_Save_DatesOnlyWhenSet_AndStillReproducible`,
+`PdfRenderer_Render_SameLayout_GivesIdenticalBytes`, and
 `PrintMarkLibrary_Deterministic_SameInputTwice_GivesIdenticalBytes`.

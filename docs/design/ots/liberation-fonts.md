@@ -13,14 +13,19 @@ tagged PDF output and for reproducible results.
 
 - **Twelve faces**: the Sans, Serif, and Mono families, each in regular, bold, italic, and bold italic. The default
   theme uses Sans for text and headings and Mono for code; Serif is available to themes.
-- **Character coverage**: printable ASCII and Latin-1, typographic quotes and dashes, the ellipsis, the bullet
-  characters of the default list style, an arrow, the euro sign, and basic Greek and Cyrillic.
-- **Glyph metrics**: advance widths from which layout measures text, and a fixed-pitch family for code.
+- **Character coverage**: the printable ASCII characters (U+0020 to U+007E), the Latin-1 characters (U+00A0 to U+00FF),
+  the typographic quotes and dashes (U+2018, U+2019, U+201C, U+201D, U+2013, U+2014), the ellipsis (U+2026), the bullet
+  characters of the default list style (U+2022, U+25E6, U+25AA), the arrow U+2192, the euro sign (U+20AC), and the
+  basic Greek letters (capitals U+0391 to U+03A9, small letters U+03B1 to U+03C9) and Cyrillic letters (U+0410 to
+  U+044F), in every face. This is the exact set that the verification tests assert; other characters that a face
+  happens to cover are not relied on.
+- **Glyph metrics**: advance widths from which layout measures text, and a fixed-pitch family for code in which every
+  character has the same width.
 - **Embedding**: the fonts' permission bits allow embedding and subsetting, so each saved document contains only the
-  glyphs it shows.
+  glyphs it shows, as one subset per face used.
 
-The fonts have no glyphs for emoji, check marks, or the replacement character; the layout stage substitutes such
-characters before drawing and reports them.
+The fonts have no glyphs for emoji, check marks, or the replacement character in any face; the layout stage substitutes
+such characters before drawing and reports them.
 
 ### Integration Pattern
 

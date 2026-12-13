@@ -4,7 +4,9 @@
 # Requirements for the DemaConsulting.PdfKit.Core package, which PrintMark uses to write PDF documents. PdfKit is
 # produced by another repository of the same program, so these requirements name only the advertised features that
 # PrintMark relies on, never the internal design of the package. Each one is a child of the PrintMarkLibrary requirement
-# that uses the feature, and is verified by tests of this repository that exercise the feature end to end.
+# that uses the feature, and is verified by tests of this repository that exercise the feature end to end (the font
+# features, the accessibility checker, and the structure, compression, and reproducibility features by the tests in
+# test/OtsSoftwareTests, the others by the tests of the Rendering units and of the system).
 
 sections:
   - title: Shared Package Requirements
@@ -13,26 +15,37 @@ sections:
         requirements:
           - id: PrintMark-Shared-PdfKit-EmbeddedFonts
             title: >-
-              PdfKit shall load TrueType font files, shall report which characters a font covers and how wide text
-              is at a given size, and shall write the glyphs that a document uses as embedded subsets from which the
-              text can be extracted again.
+              PdfKit shall load TrueType font files, shall report which characters a font covers, and shall report
+              how wide text is at a given size.
             justification: |
-              PrintMark measures text to break lines, checks coverage before drawing, and embeds the fonts so that
-              the output does not depend on installed fonts. All of this is PdfKit functionality that PrintMark does
-              not reimplement.
+              PrintMark measures text to break lines and checks coverage before drawing. Both are PdfKit
+              functionality that PrintMark does not reimplement.
             tags: [shared]
             tests:
               - LiberationFonts_Load_EachFace_LoadsAsEmbeddableSubsettableFont
               - LiberationFonts_Coverage_EachFace_CoversLatinPunctuationAndBullets
               - LiberationFonts_Coverage_UncoveredCharacters_AreReportedUnmapped
-              - LiberationFonts_Metrics_Widths_ScaleWithSizeAndDifferByStyle
-              - LiberationFonts_Embed_AllFaces_SavedDocumentKeepsSubsetFontsAndExtractableText
+              - LiberationFonts_Metrics_Widths_ScaleWithSize
+
+          - id: PrintMark-Shared-PdfKit-FontSubsets
+            title: >-
+              PdfKit shall write the glyphs that a document uses as an embedded subset of each font, from which
+              the text can be extracted again.
+            justification: |
+              Embedded fonts make the output independent of installed fonts, subsets keep it small, and extractable
+              text is part of an accessible document. All of this is PdfKit functionality that PrintMark does not
+              reimplement.
+            tags: [shared]
+            tests:
+              - LiberationFonts_Embed_EachFace_IsSavedAsSubsetOfTheFace
+              - LiberationFonts_Embed_AllFaces_SavedDocumentHoldsOneSubsetPerFace
+              - LiberationFonts_Embed_AllFaces_TextIsExtractableFromSavedDocument
 
           - id: PrintMark-Shared-PdfKit-PageContent
             title: >-
-              PdfKit shall create documents with pages of a given size, draw text at exact positions with embedded fonts
-              (including text with explicit position adjustments between its parts) and filled rectangles in colors, and
-              save the document with the compression of its streams on or off.
+              PdfKit shall create documents with pages of a given size and draw text at exact positions with
+              embedded fonts (including text with explicit position adjustments between its parts) and filled
+              rectangles in colors.
             justification: |
               Drawing the laid-out pages is PdfKit functionality: PrintMark computes where everything goes and PdfKit
               writes the PDF content, including the adjustments with which justified text is spaced.
@@ -43,20 +56,45 @@ sections:
               - PdfRenderer_Render_FillAndRule_AreDrawnAsArtifactRectangles
               - PrintMarkLibrary_PageSize_A4AndLetter_ProduceMatchingMediaBoxes
 
+          - id: PrintMark-Shared-PdfKit-StreamCompression
+            title: >-
+              PdfKit shall save a document with the compression of its streams on or off, such that both files hold
+              the same content and the file without compression is the larger one.
+            justification: |
+              Compression keeps the output small, and leaving it off gives a file that is easy to inspect and does not
+              depend on the compression of the runtime; PrintMark offers both as an option and relies on the content
+              being the same.
+            tags: [shared]
+            tests:
+              - PdfKit_Save_CompressionOnAndOff_GivesSameContentAndLargerFileWhenOff
+              - PrintMarkCompiler_Compile_CompressStreamsOff_GivesLargerFileWithSameContent
+
           - id: PrintMark-Shared-PdfKit-TaggedStructure
             title: >-
               PdfKit shall write the logical structure of a tagged PDF file from nested elements of standard structure
-              types, tag drawn content as content of an element or as an artifact, and keep an element open across pages
-              until it is ended.
+              types, and shall tag drawn content as content of an element or as an artifact.
             justification: |
               The accessibility of the output rests on the structure tree and the marked content that PdfKit writes; the
               rendering stage decides what the structure is and PdfKit records it.
             tags: [shared]
             tests:
               - StructureTagger_Enter_NestedNode_OpensPathOutermostFirst
-              - StructureTagger_Finish_OpenElements_AreEndedAndDocumentCanBeSaved
-              - PdfRenderer_Render_ParagraphOverPageBreak_IsOneElementOnTwoPages
               - PrintMarkLibrary_TaggedPdf_CompiledDocument_PassesAccessibilityChecker
+              - PdfKit_AccessibilityChecker_AccessibleDocument_ReportsNothing
+
+          - id: PrintMark-Shared-PdfKit-OpenStructureElements
+            title: >-
+              PdfKit shall keep a structure element open across pages until it is ended, so that content on several
+              pages belongs to one element, and shall refuse to save a document that still has an open element.
+            justification: |
+              A paragraph that runs over a page break must stay one element, and a file with an unfinished structure
+              tree must never be written; the rendering stage ends every element before it saves.
+            tags: [shared]
+            tests:
+              - PdfKit_Structure_ElementOpenAcrossPages_IsOneElementWithContentOnBothPages
+              - PdfKit_Save_OpenStructureElement_IsRefusedUntilItIsEnded
+              - PdfRenderer_Render_ParagraphOverPageBreak_IsOneElementOnTwoPages
+              - StructureTagger_Finish_OpenElements_AreEndedAndDocumentCanBeSaved
 
           - id: PrintMark-Shared-PdfKit-LinkAnnotations
             title: >-
@@ -87,24 +125,41 @@ sections:
 
           - id: PrintMark-Shared-PdfKit-AccessibilityChecker
             title: >-
-              PdfKit shall check a PDF document for common accessibility problems (untagged content, missing title or
-              language, heading structure, fonts that are not embedded, and annotations outside the structure) and
-              report each as an issue with a message.
+              PdfKit shall check a PDF document for accessibility problems and report each as an issue with a kind and
+              a message, namely at least a document without a structure tree, content drawn outside every tag and
+              artifact, a missing title, a missing document language, headings that do not start at level 1 or that
+              skip a level, text drawn with a font that is not embedded, and an annotation that is not part of the
+              structure, and shall report no issue for a document that has none of these problems.
             justification: |
               PrintMark reports accessibility regressions of its output as warnings instead of implementing the checks
-              itself, and its tests rely on the same checker to prove the output is clean.
+              itself, and its tests rely on the same checker to prove the output is clean. The listed problems are the
+              ones that the output of PrintMark can have and that the checker must therefore find.
             tags: [shared]
             tests:
+              - PdfKit_AccessibilityChecker_AccessibleDocument_ReportsNothing
+              - PdfKit_AccessibilityChecker_UntaggedDocumentWithoutTitleAndLanguage_ReportsEachProblem
+              - PdfKit_AccessibilityChecker_TaggedDocumentWithoutLanguageOrTitle_ReportsEach
+              - PdfKit_AccessibilityChecker_ContentOutsideTagsAndArtifacts_ReportsUntaggedContent
+              - PdfKit_AccessibilityChecker_FirstHeadingNotLevelOne_ReportsHeadingStructure
+              - PdfKit_AccessibilityChecker_SkippedHeadingLevel_ReportsHeadingStructure
+              - PdfKit_AccessibilityChecker_FontWithoutEmbedding_ReportsFontNotEmbedded
+              - PdfKit_AccessibilityChecker_AnnotationOutsideStructure_ReportsUnreferencedAnnotation
               - PrintMarkCompiler_CheckAccessibility_Findings_AreWarnings
               - PrintMarkLibrary_TaggedPdf_CompiledDocument_PassesAccessibilityChecker
 
           - id: PrintMark-Shared-PdfKit-DeterministicOutput
             title: >-
-              PdfKit shall save the same document twice with the same bytes within one process and shall write no date,
-              random value, or machine-specific value unless one is set.
+              On one runtime, PdfKit shall save the same document twice with the same bytes, shall save two documents
+              built independently from the same content with the same bytes, and shall write no date unless one is
+              set and no random or clock-dependent value.
             justification: |
-              Reproducible output of PrintMark relies on PdfKit not adding anything of its own that varies between runs.
+              Reproducible output of PrintMark relies on PdfKit not adding anything of its own that varies between
+              runs. Different .NET runtimes may compress streams to different bytes, so equal bytes are required only
+              on one runtime; the content that the files decode to is the same on every runtime.
             tags: [shared]
             tests:
+              - PdfKit_Save_SameDocumentTwice_GivesIdenticalBytes
+              - PdfKit_Save_IndependentBuildsOfSameContent_GiveIdenticalBytes
+              - PdfKit_Save_DatesOnlyWhenSet_AndStillReproducible
               - PdfRenderer_Render_SameLayout_GivesIdenticalBytes
               - PrintMarkLibrary_Deterministic_SameInputTwice_GivesIdenticalBytes

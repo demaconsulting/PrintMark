@@ -27,6 +27,7 @@ sections:
                   - StructureTagger_Arguments_UnknownKindAndNull_AreRejected
                 children:
                   - PrintMark-Shared-PdfKit-TaggedStructure
+                  - PrintMark-Shared-PdfKit-OpenStructureElements
 
               - id: PrintMark-StructureTagger-HeadingLevels
                 title: >-

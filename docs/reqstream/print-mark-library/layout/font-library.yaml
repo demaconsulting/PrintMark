@@ -31,7 +31,11 @@ sections:
                 children:
                   - PrintMark-OTS-LiberationFonts-Faces
                   - PrintMark-OTS-LiberationFonts-Embedding
+                  - PrintMark-OTS-LiberationFonts-Weights
+                  - PrintMark-OTS-LiberationFonts-FixedPitch
+                  - PrintMark-OTS-LiberationFonts-TextExtraction
                   - PrintMark-Shared-PdfKit-EmbeddedFonts
+                  - PrintMark-Shared-PdfKit-FontSubsets
 
               - id: PrintMark-FontLibrary-Measurement
                 title: >-
@@ -48,6 +52,8 @@ sections:
                   - FontLibrary_LineMetrics_AscentDescentAndBaseline_ScaleAndCenter
                 children:
                   - PrintMark-OTS-LiberationFonts-Metrics
+                  - PrintMark-OTS-LiberationFonts-MonoWidths
+                  - PrintMark-OTS-LiberationFonts-MetricsRepeatable
 
               - id: PrintMark-FontLibrary-Coverage
                 title: >-
@@ -59,6 +65,8 @@ sections:
                   - FontLibrary_CanShow_Characters_ReportsCoverage
                 children:
                   - PrintMark-OTS-LiberationFonts-Coverage
+                  - PrintMark-OTS-LiberationFonts-GreekCyrillic
+                  - PrintMark-OTS-LiberationFonts-Unmapped
 
               - id: PrintMark-FontLibrary-Substitution
                 title: >-

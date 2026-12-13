@@ -542,6 +542,7 @@ reviews:
       - "docs/reqstream/shared/pdf-kit.yaml"                        # Shared Package requirements
       - "docs/design/shared/pdf-kit.md"                             # Shared Package integration design
       - "docs/verification/shared/pdf-kit.md"                       # Shared Package verification
+      - "test/OtsSoftwareTests/PdfKitTests.cs"                      # Shared Package integration tests
 
   # OTS-ApiMark Review (one per OTS item)
   - id: OTS-ApiMark

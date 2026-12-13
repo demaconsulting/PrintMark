@@ -14,51 +14,123 @@ sections:
           - id: PrintMark-OTS-LiberationFonts-Faces
             title: >-
               The Liberation Fonts shall provide Sans, Serif, and Mono families, each in regular, bold, italic, and
-              bold italic faces, as TrueType fonts whose license permits embedding and subsetting, with the weight
-              of each face matching its style and only the Mono family fixed-pitch.
+              bold italic faces (twelve faces), as TrueType fonts whose license permits embedding and subsetting.
             justification: |
-              Layout selects a face by family, weight, and slant; a missing or mislabeled face would silently
-              draw with the wrong one. Embedding permission is a precondition for putting the fonts in a PDF file.
+              Layout selects a face by family, weight, and slant; a missing face would silently draw with the wrong
+              one. Embedding permission is a precondition for putting the fonts in a PDF file.
             tags: [ots]
             tests:
               - LiberationFonts_Load_EachFace_LoadsAsEmbeddableSubsettableFont
+
+          - id: PrintMark-OTS-LiberationFonts-Weights
+            title: >-
+              Each Liberation Fonts face shall report the weight that matches its style: bold for the bold and bold
+              italic faces and regular for the others.
+            justification: |
+              Layout and PDF readers choose faces by the reported weight; a mislabeled face would draw bold text in
+              a regular face or the reverse.
+            tags: [ots]
+            tests:
               - LiberationFonts_Load_EachFace_ReportsWeightMatchingItsStyle
+
+          - id: PrintMark-OTS-LiberationFonts-FixedPitch
+            title: >-
+              The Liberation Fonts Mono faces shall report that they are fixed-pitch, and no Sans or Serif face shall.
+            justification: |
+              Code is set in the fixed-pitch family so that its columns line up; a proportional face reported as
+              fixed-pitch, or the reverse, would throw the columns of code out of line or space ordinary text wrongly.
+            tags: [ots]
+            tests:
               - LiberationFonts_Load_EachFace_PitchMatchesFamily
 
           - id: PrintMark-OTS-LiberationFonts-Coverage
             title: >-
-              The Liberation Fonts shall have glyphs for the printable ASCII and Latin-1 characters, typographic
-              quotes and dashes, the ellipsis, the bullet characters used for lists, an arrow, the euro sign, and
-              basic Greek and Cyrillic letters in every face, and shall report characters outside that coverage as
-              unmapped.
+              Every Liberation Fonts face shall have a glyph for each printable ASCII character (U+0020 to U+007E),
+              each Latin-1 character (U+00A0 to U+00FF), the typographic quotes and dashes (U+2018, U+2019, U+201C,
+              U+201D, U+2013, U+2014), the ellipsis (U+2026), the list bullets (U+2022, U+25E6, U+25AA), the arrow
+              U+2192, and the euro sign (U+20AC).
             justification: |
-              Ordinary documents must print without missing glyphs; accurate reporting of what is unmapped lets
-              PrintMark substitute those characters before drawing instead of emitting an invalid glyph.
+              Ordinary documents must print without missing glyphs, including the characters that the built-in theme
+              and the typographic conventions of Markdown text produce.
             tags: [ots]
             tests:
               - LiberationFonts_Coverage_EachFace_CoversLatinPunctuationAndBullets
+
+          - id: PrintMark-OTS-LiberationFonts-GreekCyrillic
+            title: >-
+              Every Liberation Fonts face shall have a glyph for each basic Greek letter (the capitals U+0391 to
+              U+03A9 and the small letters U+03B1 to U+03C9) and each basic Cyrillic letter (U+0410 to U+044F).
+            justification: |
+              Documents in Greek and Cyrillic, and mathematical text that uses Greek letters, must print without
+              missing glyphs.
+            tags: [ots]
+            tests:
+              - LiberationFonts_Coverage_EachFace_CoversBasicGreekAndCyrillic
+
+          - id: PrintMark-OTS-LiberationFonts-Unmapped
+            title: >-
+              Every Liberation Fonts face shall report a character that it has no glyph for (such as an emoji, a
+              check mark, or the replacement character) as unmapped, and shall report text made only of covered
+              characters as encodable.
+            justification: |
+              Accurate reporting of what is unmapped lets PrintMark substitute those characters before drawing
+              instead of emitting an invalid glyph.
+            tags: [ots]
+            tests:
               - LiberationFonts_Coverage_UncoveredCharacters_AreReportedUnmapped
 
           - id: PrintMark-OTS-LiberationFonts-Metrics
             title: >-
-              The Liberation Fonts shall provide glyph widths from which text widths scale with the font size, bold
-              text is wider than regular text, and a fixed-pitch face gives every character the same width, with the
-              same result on every measurement.
+              Every Liberation Fonts face shall provide glyph widths from which the width of a text is positive and
+              grows in proportion to the font size, and bold text shall be wider than regular text of the same
+              family.
             justification: |
-              Layout breaks lines by measured width; reproducible, size-proportional widths are what make the
-              output deterministic and the columns of code line up.
+              Layout breaks lines by measured width; size-proportional widths are what make the line breaking
+              exact, and the bold faces must be measured with their own, wider glyphs.
             tags: [ots]
             tests:
-              - LiberationFonts_Metrics_Widths_ScaleWithSizeAndDifferByStyle
+              - LiberationFonts_Metrics_Widths_ScaleWithSize
+              - LiberationFonts_Metrics_BoldFaces_AreWiderThanRegularFaces
+
+          - id: PrintMark-OTS-LiberationFonts-MonoWidths
+            title: >-
+              Every Liberation Fonts Mono face shall give every character the same width.
+            justification: |
+              The columns of code line up only when every character, narrow or wide, advances by the same width.
+            tags: [ots]
+            tests:
+              - LiberationFonts_Metrics_MonoFaces_GiveEveryCharacterTheSameWidth
+
+          - id: PrintMark-OTS-LiberationFonts-MetricsRepeatable
+            title: >-
+              The Liberation Fonts shall give the same width for the same text, size, and face on every measurement,
+              also after the face is loaded again.
+            justification: |
+              Reproducible widths are what make the pages, and so the output, the same every time.
+            tags: [ots]
+            tests:
               - LiberationFonts_Metrics_Widths_AreDeterministic
 
           - id: PrintMark-OTS-LiberationFonts-Embedding
             title: >-
-              The Liberation Fonts shall be embeddable as subsets in a saved PDF document such that the text drawn
-              with them can be extracted from the document again.
+              Each of the twelve Liberation Fonts faces shall be embeddable in a saved PDF document as a subset
+              (a font program with a tagged name of the face that holds only the glyphs of the document), so that a
+              document that uses all faces embeds twelve different subsets.
             justification: |
-              Embedded fonts make the output independent of installed fonts; extractable text is part of an
-              accessible document and proves that the glyph mapping survives embedding.
+              Embedded fonts make the output independent of installed fonts; subsetting keeps the document small,
+              and a face that could not be embedded would be replaced by another font in a viewer.
             tags: [ots]
             tests:
-              - LiberationFonts_Embed_AllFaces_SavedDocumentKeepsSubsetFontsAndExtractableText
+              - LiberationFonts_Embed_EachFace_IsSavedAsSubsetOfTheFace
+              - LiberationFonts_Embed_AllFaces_SavedDocumentHoldsOneSubsetPerFace
+
+          - id: PrintMark-OTS-LiberationFonts-TextExtraction
+            title: >-
+              The text drawn with each Liberation Fonts face shall be extractable from a saved PDF document again,
+              with the same characters.
+            justification: |
+              Extractable text is part of an accessible document (search, copy and paste, assistive technology) and
+              proves that the glyph mapping of the face survives embedding.
+            tags: [ots]
+            tests:
+              - LiberationFonts_Embed_AllFaces_TextIsExtractableFromSavedDocument
