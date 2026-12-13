@@ -19,14 +19,17 @@ N/A - standard test environment.
 
 - All unit tests pass with zero failures.
 - Valid relative paths are combined correctly and the returned path equals the expected result.
-- Path traversal patterns cause `ArgumentException` with message containing "Invalid path
-  component".
-- Absolute paths supplied as the relative argument cause `ArgumentException`.
+- Path traversal patterns that resolve outside the base directory cause `ArgumentException` with message containing
+  "Invalid path component".
+- A `..` segment that resolves back inside the base directory (`sub/../file.txt`) is accepted and returned as
+  supplied, without normalization.
+- Absolute and root-relative paths supplied as the relative argument cause `ArgumentException`.
 - Null inputs cause `ArgumentNullException`.
 - A filename beginning with `".."` that is not a traversal sequence is accepted correctly.
 - `CreateParentDirectory` creates every missing folder of an output file path, keeps an existing
   folder's contents, throws an `IOException` when a file has the folder's name, throws
-  `ArgumentNullException` for a null path, and throws `ArgumentException` for an empty or blank path.
+  `ArgumentNullException` for a null path, and throws `ArgumentException` for an empty, blank, or malformed
+  (NUL character) path.
 
 #### Test Scenarios
 
@@ -44,6 +47,17 @@ component" is thrown, rejecting the leading traversal attempt. This scenario is 
 containing `"subfolder/../../../etc/passwd"` is passed; an `ArgumentException` is thrown,
 rejecting the embedded traversal sequence. This scenario is tested by
 `PathHelpers_SafePathCombine_DoubleDotsInMiddle_ThrowsArgumentException`.
+
+**PathHelpers_SafePathCombine_DoubleDotsStayingInBase_ReturnsJoinedPathUnnormalized**: The relative path
+`"sub/../file.txt"` is combined with a base path; the returned path equals the plain join of the two (the components
+are not normalized) and resolves to `file.txt` directly in the base directory, confirming that a `..` segment is
+rejected only when the resolved path lies outside the base. This scenario is tested by
+`PathHelpers_SafePathCombine_DoubleDotsStayingInBase_ReturnsJoinedPathUnnormalized`.
+
+**PathHelpers_SafePathCombine_RootRelativePath_ThrowsArgumentException**: A relative path that starts with a directory
+separator is passed; an `ArgumentException` containing "Invalid path component" is thrown on every platform,
+confirming that a root-relative path is rejected by its rooted shape. This scenario is tested by
+`PathHelpers_SafePathCombine_RootRelativePath_ThrowsArgumentException`.
 
 **PathHelpers_SafePathCombine_SiblingWithSharedPrefix_ThrowsArgumentException**: A relative path
 `"../project2/file.txt"` is passed with base `"/home/user/project"`; the result names a sibling
@@ -116,3 +130,7 @@ the file path; an `ArgumentNullException` is thrown. This scenario is tested by
 **PathHelpers_CreateParentDirectory_EmptyPath_ThrowsArgumentException**: An empty string and a
 blank string are passed as the file path; an `ArgumentException` is thrown for each. This
 scenario is tested by `PathHelpers_CreateParentDirectory_EmptyPath_ThrowsArgumentException`.
+
+**PathHelpers_CreateParentDirectory_InvalidCharacter_ThrowsArgumentException**: A file path that contains a NUL
+character is passed; an `ArgumentException` is thrown, so the caller can report the malformed path. This scenario is
+tested by `PathHelpers_CreateParentDirectory_InvalidCharacter_ThrowsArgumentException`.

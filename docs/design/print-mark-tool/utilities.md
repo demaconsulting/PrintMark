@@ -18,10 +18,13 @@ directory.
 - *Role*: Provider.
 - *Contract*: Accepts `string basePath` and `string relativePath`. Returns the combined path produced by
   `Path.Join(basePath, relativePath)` after verifying that the resolved result remains within `basePath`. Preserves
-  the caller's relative/absolute style in the return value.
+  the caller's relative/absolute style and the relative components exactly as supplied (no normalization): a `..`
+  segment is accepted when the resolved path stays inside `basePath` (for example `sub/../file.txt`), and rejected
+  when it resolves outside (for example `../x` or `a/../../x`); a name that only begins with dots (`..data`) is an
+  ordinary name.
 - *Constraints*: Throws `ArgumentNullException` for null inputs; throws `ArgumentException` when `relativePath` is
-  rooted or the combined path escapes the base directory; may propagate `NotSupportedException` or
-  `PathTooLongException` from underlying BCL path operations.
+  rooted (absolute, drive-relative, or root-relative) or the combined path escapes the base directory; may propagate
+  `NotSupportedException` or `PathTooLongException` from underlying BCL path operations.
 
 **PathHelpers.CreateParentDirectory**: Creates the folder that will hold an output file.
 
@@ -41,7 +44,7 @@ subsystems; it uses only .NET BCL types (`Path`, `Directory`, `ArgumentNullExcep
 `PathHelpers.SafePathCombine` is a pure utility method: it performs no file-system I/O, holds no state, and throws
 immediately on invalid input. It is the helper for joining a caller-supplied path component under a base directory;
 code that joins fixed, known-relative names (such as the `SelfTest` subsystem's log and temporary directory paths)
-uses `Path.Join` directly.
+uses `Path.Join` directly. No other unit of the tool calls `SafePathCombine`; it is a tested helper of the subsystem.
 
 `PathHelpers.CreateParentDirectory` is the one place that prepares an output file path: every output file the tool
 writes (the `--log` file opened by `Context`, the `--results` file written by `Validation`, and the PDF file written

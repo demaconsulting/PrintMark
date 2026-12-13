@@ -110,6 +110,41 @@ public class PathHelpersTests
     }
 
     /// <summary>
+    ///     Test that SafePathCombine accepts a double-dot segment that resolves back inside the base directory and
+    ///     returns the joined path without normalizing it.
+    /// </summary>
+    [Fact]
+    public void PathHelpers_SafePathCombine_DoubleDotsStayingInBase_ReturnsJoinedPathUnnormalized()
+    {
+        // Arrange: a relative path that descends into a folder and returns to the base before naming the file
+        var basePath = "/home/user/project";
+        var relativePath = "sub/../file.txt";
+
+        // Act: combine the paths
+        var result = PathHelpers.SafePathCombine(basePath, relativePath);
+
+        // Assert: the path is accepted and the components are kept exactly as supplied
+        Assert.Equal(Path.Join(basePath, relativePath), result);
+        Assert.Equal(Path.GetFullPath(Path.Join(basePath, "file.txt")), Path.GetFullPath(result));
+    }
+
+    /// <summary>
+    ///     Test that SafePathCombine throws ArgumentException for a path that names the root of the current volume.
+    /// </summary>
+    [Fact]
+    public void PathHelpers_SafePathCombine_RootRelativePath_ThrowsArgumentException()
+    {
+        // Arrange: a relative path that starts with a directory separator, so it is rooted on every platform
+        var basePath = "/home/user/project";
+        var relativePath = Path.DirectorySeparatorChar + "etc";
+
+        // Act & Assert: the rooted path is rejected before any joining
+        var exception = Assert.Throws<ArgumentException>(() =>
+            PathHelpers.SafePathCombine(basePath, relativePath));
+        Assert.Contains("Invalid path component", exception.Message);
+    }
+
+    /// <summary>
     ///     Test that SafePathCombine throws ArgumentException for absolute paths.
     /// </summary>
     [Fact]
@@ -315,6 +350,19 @@ public class PathHelpersTests
         // Arrange & Act & Assert: an empty or blank path names no file and is rejected
         Assert.Throws<ArgumentException>(() => PathHelpers.CreateParentDirectory(""));
         Assert.Throws<ArgumentException>(() => PathHelpers.CreateParentDirectory("   "));
+    }
+
+    /// <summary>
+    ///     Test that CreateParentDirectory throws ArgumentException when the path contains a NUL character.
+    /// </summary>
+    [Fact]
+    public void PathHelpers_CreateParentDirectory_InvalidCharacter_ThrowsArgumentException()
+    {
+        // Arrange: a path that contains a NUL character, which no file system accepts
+        var filePath = Path.Join(Path.GetTempPath(), "bad\0folder", "output.log");
+
+        // Act & Assert: the malformed path is rejected and no folder is created
+        Assert.ThrowsAny<ArgumentException>(() => PathHelpers.CreateParentDirectory(filePath));
     }
 }
 

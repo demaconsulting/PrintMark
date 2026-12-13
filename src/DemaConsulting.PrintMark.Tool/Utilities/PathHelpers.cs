@@ -33,6 +33,8 @@ internal static class PathHelpers
     /// <returns>The combined path.</returns>
     /// <remarks>
     ///     Provides a security boundary for caller-supplied path components. Stateless and thread-safe.
+    ///     A <c>..</c> segment is rejected only when the resolved combined path lies outside the base directory;
+    ///     one that resolves back inside the base is accepted, and the returned path is not normalized.
     ///     Performs no file-system I/O; only string-level path normalization is applied. The paths are
     ///     joined with <see cref="Path.Join(string, string)"/> rather than <c>Path.Combine</c>, because
     ///     <c>Path.Combine</c> silently discards the base when the second path is rooted; rooted

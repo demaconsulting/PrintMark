@@ -51,6 +51,9 @@ public class UtilitiesSubsystemTests
             var fullCombinedPath = Path.GetFullPath(combinedPath);
             var relativePath = Path.GetRelativePath(fullBasePath, fullCombinedPath);
 
+            // The requested relative components are present in the returned path, below the base
+            Assert.Equal(Path.Join(basePath, testPath), combinedPath);
+            Assert.EndsWith(testPath.Replace('/', Path.DirectorySeparatorChar), fullCombinedPath, StringComparison.Ordinal);
             Assert.True(Path.IsPathFullyQualified(combinedPath),
                 $"SafePathCombine should return absolute path for {testPath}");
             Assert.False(
@@ -60,6 +63,41 @@ public class UtilitiesSubsystemTests
                 relativePath.StartsWith(".." + Path.AltDirectorySeparatorChar, StringComparison.Ordinal),
                 $"Combined path should be within base directory for {testPath}");
         }
+    }
+
+    /// <summary>
+    ///     Test that utilities subsystem accepts a double-dot segment that resolves inside the base directory and
+    ///     keeps the relative components as supplied.
+    /// </summary>
+    [Fact]
+    public void UtilitiesSubsystem_PathResolutionWorkflow_DoubleDotsStayingInBase_KeepsComponents()
+    {
+        // Arrange: a base path and relative paths whose double-dot segments never leave the base
+        var basePath = Path.GetTempPath();
+        var testPaths = new[] { "sub/../file.txt", "a/b/../../file.txt", "..data/file.txt" };
+
+        // Act & Assert: each path is accepted, returned unnormalized, and resolves below the base
+        foreach (var testPath in testPaths)
+        {
+            var combinedPath = PathHelpers.SafePathCombine(basePath, testPath);
+
+            Assert.Equal(Path.Join(basePath, testPath), combinedPath);
+            Assert.StartsWith(Path.GetFullPath(basePath), Path.GetFullPath(combinedPath), StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>
+    ///     Test that utilities subsystem rejects null inputs to the path combination.
+    /// </summary>
+    [Fact]
+    public void UtilitiesSubsystem_PathResolutionWorkflow_NullInputs_ThrowsArgumentNullException()
+    {
+        // Arrange: a valid base path and a valid relative path to pair with the null input
+        var basePath = Path.GetTempPath();
+
+        // Act & Assert: a null base path and a null relative path are each rejected
+        Assert.Throws<ArgumentNullException>(() => PathHelpers.SafePathCombine(null!, "file.txt"));
+        Assert.Throws<ArgumentNullException>(() => PathHelpers.SafePathCombine(basePath, null!));
     }
 
     /// <summary>
@@ -172,6 +210,38 @@ public class UtilitiesSubsystemTests
                 Directory.Delete(rootDir, true);
             }
         }
+    }
+
+    /// <summary>
+    ///     Test that utilities subsystem reports an IOException when a file stands where the output folder must be.
+    /// </summary>
+    [Fact]
+    public void UtilitiesSubsystem_OutputFileWorkflow_FolderBlockedByFile_ThrowsIOException()
+    {
+        // Arrange: a file that stands where the folder of the output file must be
+        using var folder = new TestFolder();
+        var blockingFile = folder.Write("blocker.txt", "not a folder");
+        var outputFile = PathHelpers.SafePathCombine(blockingFile, "reports/result.txt");
+
+        // Act & Assert: the folder cannot be created, so the caller receives an IOException, and the file is intact
+        Assert.ThrowsAny<IOException>(() => PathHelpers.CreateParentDirectory(outputFile));
+        Assert.Equal("not a folder", File.ReadAllText(blockingFile));
+    }
+
+    /// <summary>
+    ///     Test that utilities subsystem rejects output paths that cannot name a folder.
+    /// </summary>
+    [Fact]
+    public void UtilitiesSubsystem_OutputFileWorkflow_InvalidPaths_ThrowsException()
+    {
+        // Arrange: a path that contains a NUL character, which no file system accepts
+        var malformedPath = Path.Join(Path.GetTempPath(), "bad\0folder", "result.txt");
+
+        // Act & Assert: null, empty, blank, and malformed paths are each rejected
+        Assert.Throws<ArgumentNullException>(() => PathHelpers.CreateParentDirectory(null!));
+        Assert.Throws<ArgumentException>(() => PathHelpers.CreateParentDirectory(string.Empty));
+        Assert.Throws<ArgumentException>(() => PathHelpers.CreateParentDirectory("  "));
+        Assert.ThrowsAny<ArgumentException>(() => PathHelpers.CreateParentDirectory(malformedPath));
     }
 }
 

@@ -350,6 +350,7 @@ sections:
           - PrintMark-Cli-Validate
           - PrintMark-SelfTest-Qualification
           - PrintMark-SelfTest-CompileChecks
+          - PrintMark-SelfTest-DeterministicOutput
         tests:
           - PrintMarkTool_ValidateFlag_Provided_RunsValidation
 
@@ -442,6 +443,8 @@ sections:
           command-line tools; failing with an unhandled exception would lose the run's evidence.
         children:
           - PrintMark-Utilities-OutputFolder
+          - PrintMark-Utilities-SafePaths
+          - PrintMark-Utilities-RootedPathRejection
         tests:
           - PrintMarkTool_OutputFiles_MissingFolder_CreatesFolders
           - PrintMarkTool_LogFlag_FolderCannotBeCreated_ReportsError
@@ -489,6 +492,7 @@ sections:
           compliance-critical workflows.
         children:
           - PrintMark-SelfTest-InvalidExtension
+          - PrintMark-SelfTest-ResultsWriteFailure
         tests:
           - PrintMarkTool_ValidateWithBadExtension_ExtensionInvalid_ReturnsNonZero
 
