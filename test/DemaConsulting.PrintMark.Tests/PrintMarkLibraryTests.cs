@@ -1090,6 +1090,16 @@ public class PrintMarkLibraryTests
         Assert.DoesNotContain("/CreationDate", raw, StringComparison.Ordinal);
         Assert.DoesNotContain("/ModDate", raw, StringComparison.Ordinal);
         Assert.Contains("/CreationDate", System.Text.Encoding.Latin1.GetString(withDate), StringComparison.Ordinal);
+
+        // Assert: the uncompressed form is also identical run to run, and decodes to the same text as the compressed
+        // form, which is what equivalence across runtimes means
+        var plainOptions = new CompileOptions { Author = "A. Author", Subject = "Subject", Keywords = ["one", "two"], Justify = true, CompressStreams = false };
+        var plain = new PrintMarkCompiler(plainOptions).Compile(sources, out _);
+        Assert.Equal(plain, new PrintMarkCompiler(plainOptions).Compile(sources, out _));
+        using var compressedReadback = PdfReadback.Open(first);
+        using var plainReadback = PdfReadback.Open(plain);
+        Assert.Equal(compressedReadback.AllText, plainReadback.AllText);
+        Assert.Equal(compressedReadback.PageCount, plainReadback.PageCount);
     }
 
     /// <summary>

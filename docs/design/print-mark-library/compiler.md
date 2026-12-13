@@ -22,18 +22,20 @@ All public types are immutable and safe to share between threads.
 
 - `PrintMarkCompiler` (sealed class): the constructor (options or none) and three `Compile` overloads that deliver the
   file as bytes, to a stream, or to a file.
-- `CompileOptions` (sealed class with `init` properties): `Title`, `Author`, `Subject`, `Keywords`, `Language` (default
-  `en-US`), `PageSize` (default Letter), `Justify`, `NumberHeadings`, `CreationDate` (default none), and
-  `CompressStreams` (default on).
-- `CompileResult` (record): `Diagnostics`, `PageCount`, and `Success` (no diagnostic of severity error).
-- `MarkdownSource` (record): `Name` (not empty, unique within one compilation) and `Text`; `FromFile(path)` reads UTF-8.
+- `CompileOptions` (sealed class with `init` properties): `Title`, `Author`, `Subject`, `Keywords` (a read-only copy of
+  the list that is set), `Language` (default `en-US`), `PageSize` (default Letter), `Justify`, `NumberHeadings`,
+  `CreationDate` (default none), and `CompressStreams` (default on).
+- `CompileResult` (record): `Diagnostics` (a read-only copy of the list given; the list and its entries must not be
+  null), `PageCount` (at least 1), and `Success` (no diagnostic of severity error).
+- `MarkdownSource` (record): `Name` (not null or empty, unique within one compilation) and `Text` (not null, may be
+  empty); `FromFile(path)` reads UTF-8 and honors a byte order mark.
 - `Diagnostic` (record): `Severity`, `Code`, `Message`, and the optional `Source` and `Line`.
 - `DiagnosticSeverity` (enumeration): `Info`, `Warning`, `Error`, ordered by seriousness.
 - `PageSize` (enumeration): `Letter` and `A4`.
 - `DiagnosticCodes` (internal static class): the stable code constants `PM0001` to `PM0011`.
 
-The compiler keeps a reference to its options and its own copy of the keyword list; it has no other state, which is what
-makes one compiler safe to use from several threads.
+The compiler keeps a reference to its options, whose keyword list is already a copy; it has no other state, which is
+what makes one compiler safe to use from several threads.
 
 Diagnostic codes, by stage: parsing `PM0001` (table), `PM0002` (image), `PM0003` (HTML block), `PM0004` (inline HTML),
 `PM0005` (footnote), `PM0006` (link target that is not an absolute web or mail address), `PM0007` (unknown construct or
@@ -61,20 +63,49 @@ The core overload; the stream and file overloads call it and then write the byte
 8. Return the bytes and the `CompileResult` with the page count of the layout.
 
 Preconditions are those of step 1. Postconditions: a valid PDF file is always produced for valid arguments, whatever the
-Markdown says; the result lists the diagnostics in the order of the stages.
+Markdown says; the result lists the diagnostics in the order of the stages. The bytes depend only on the sources and the
+options (no clock, machine, user, or random value is read), so one runtime gives identical bytes for identical input;
+two runtimes can compress the streams differently and give equivalent but not byte-identical files.
 
 #### PrintMarkCompiler.Compile(sources, stream) and Compile(sources, path)
 
-The stream overload requires a writable stream, compiles into memory first, and then writes all bytes in one call, so a
-failure never leaves partial output; the stream is not closed. The file overload requires a non-empty path, compiles
-first, and only then replaces the file, so a failed compilation leaves an existing file untouched.
+The stream overload requires a non-null, writable stream (`ArgumentNullException` and `ArgumentException` naming
+`output`), compiles into memory first, and then writes all bytes in one call, so a failed compilation never leaves
+partial output; the stream is not closed, and an exception of the stream itself reaches the caller unchanged.
+
+The file overload requires a path that is not null, empty, or white space (`ArgumentNullException` and
+`ArgumentException` naming `outputPath`), compiles first, and then commits the bytes atomically:
+
+1. Resolve the full path and create a temporary file in the same folder (a hidden name with a random suffix, opened with
+   `FileMode.CreateNew`), so the move stays on one volume. A missing folder fails here with
+   `DirectoryNotFoundException`.
+2. Write all bytes and flush them to the disk.
+3. Move the temporary file over the destination with overwrite (`File.Move`), which replaces an existing file in one
+   operation.
+4. If any step fails, delete the temporary file (a failure to delete is ignored so that the original exception is the
+   one the caller sees) and let the exception propagate. The destination is touched only by step 3, so an existing file
+   stays as it was after a failed compilation, a failed write, or a failed move (for example when the destination is an
+   existing folder).
+
+A file that was replaced is complete: a reader never sees a partial document.
 
 #### PrintMarkCompiler constructor
 
-Validates the options: a title that is not null must not be empty or white space; the language must be a plausible tag
-(a language of two or three letters followed by parts of one to eight letters or digits separated by hyphens); the paper
-size must be a defined value; the keywords must be a list without null entries. A problem raises an `ArgumentException`
-(or `ArgumentOutOfRangeException` for the paper size) that names the options parameter.
+Validates the options and keeps a reference to them (the keyword list was copied when it was set, so a caller that
+changes its own list later cannot change the compiler). The invalid conditions are exactly these: a title that is not
+null but empty or white space; a language that is not a plausible tag (a language of two or three ASCII letters
+followed by parts of one to eight ASCII letters or digits separated by hyphens, surrounding white space ignored); a
+paper size that is not a defined value; a keyword that is null. A problem raises an `ArgumentException` (or
+`ArgumentOutOfRangeException` for the paper size) that names the options parameter. The defaults are no title, author,
+subject, or creation date, no keywords, language `en-US`, Letter, no justification, no heading numbers, and compressed
+streams.
+
+#### Source validation
+
+`Compile` rejects, before it does anything else: a null list (`ArgumentNullException`), an empty list, a list with a
+null entry, and a list in which two entries have the same `Name` (`ArgumentException`). Names are compared exactly, so
+`A.md` and `a.md` are different sources. `MarkdownSource` itself rejects a null name (`ArgumentNullException`), an
+empty name (`ArgumentException`), and a null text (`ArgumentNullException`); an empty text is valid.
 
 #### PrintMarkCompiler.CheckAccessibility(pdf)
 

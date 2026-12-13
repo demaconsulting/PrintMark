@@ -22,7 +22,8 @@ The static class holds one shared `MarkdownPipeline`: CommonMark plus strikethro
 footnotes, and YAML front matter. The pipeline is immutable once built, so the class is stateless and thread-safe. A
 private converter object holds the state of one call: the diagnostics list, the heading identifiers already used (so
 identifiers are unique across all sources), and the source and line being converted (so that diagnostics found in
-inline content can name a line).
+inline content can name a line). Document-model collections are copied by the model types themselves, so the converter's
+working lists are never shared.
 
 Constructs and their treatment:
 
@@ -33,8 +34,8 @@ Constructs and their treatment:
 | Lists, items, nested lists | `ListBlock` and `ListItem` | none |
 | Block quotations, fenced and indented code, rules | `BlockQuote`, `CodeBlock`, `ThematicBreak` | none |
 | Link with absolute `http`, `https`, or `mailto` target | `Link` with normalized address | none |
-| Any other link target | its text only | `PM0006` |
-| Front matter, link reference definitions, HTML comments | dropped | none |
+| Any other link target | its text (the target when there is no text) | `PM0006` |
+| Front matter, link reference definitions, HTML comments (block and inline) | dropped | none |
 | Table | one `Paragraph` per row (cells joined by a vertical bar, header in bold) | `PM0001` |
 | Image | its alternative text, or `[image]` | `PM0002` |
 | HTML block | a paragraph with the text content | `PM0003` |
@@ -55,16 +56,24 @@ Postcondition: a document is always returned, whatever the text.
 
 Converts blocks recursively and inlines by a flat switch on the Markdig type. Notable rules:
 
-- Line numbers: Markdig lines are zero-based and are converted to one-based; the line of an inline diagnostic is the
-  line of the block that contains it.
+- Line numbers: Markdig lines are zero-based and are converted to one-based. A block records the line where it starts;
+  a diagnostic found in inline content (an image, inline HTML, a footnote reference, a link target) records the line of
+  the inline construct itself, taken from the position that Markdig records for the inline, so a long paragraph points
+  at the right line. A table row uses the line of the row.
 - Text runs: adjacent text is merged, so layout sees whole runs and an escape or entity does not split a word.
 - Heading identifiers: lower-case letters, digits, and underscores are kept, runs of whitespace and hyphens become one
   hyphen, other punctuation is dropped, and a repeated identifier gets the first free numeric suffix (`intro`,
-  `intro-1`, `intro-2`); a heading without letters or digits has an empty identifier.
+  `intro-1`, `intro-2`); a heading without letters or digits (for example `# !!!`) gets the base identifier `heading`
+  (then `heading-1`, and so on), so every identifier is non-empty and unique across all sources.
 - Links: the address must parse as an absolute URI with scheme `http`, `https`, or `mailto`; the normalized form
-  (`Uri.AbsoluteUri`, ASCII) is stored. A link without text shows its address.
-- Code: line endings are normalized to line feeds and trailing blank lines are removed; the language is the first word
-  of the info string.
+  (`Uri.AbsoluteUri`, ASCII) is stored. A link without text shows its address. A link with any other target is replaced
+  by its text, or by the target as written when it has no text, so that nothing disappears.
+- Code: line endings are normalized to line feeds and trailing blank lines at the end of the block are removed; every
+  other character, space, and blank line is kept as written, because the layout wraps long lines but never reflows
+  them (see *Layout Design*). The language is the first word of the info string; any further words (attributes such as a
+  title) are ignored.
+- Comments: an HTML comment is dropped silently, both as a block and inside a line of text, because it is invisible by
+  definition; every other HTML construct is reported.
 - Emphasis: one delimiter is emphasis, two are strong, more are strong around emphasis, and a tilde is strikethrough.
 - Nesting limit: blocks nested deeper than 64 levels are cut off with a diagnostic so that hostile input cannot exhaust
   the stack.

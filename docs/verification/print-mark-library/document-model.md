@@ -24,14 +24,20 @@ copy, is a failure.
 - `DocumentModel_Document_Construction_ExposesSourceNamesAndBlocksInOrder`: a document returns its source names and
   blocks in the order supplied.
 - `DocumentModel_Block_AllKinds_CarrySourceNameAndLine`: every block kind reports its source name and line.
-- `DocumentModel_Block_AllKinds_ExposeTheirContent`: heading level, identifier, and content; list order, start number,
-  looseness, and items; code text and language.
+- `DocumentModel_Block_AllKinds_ExposeTheirContent`: heading level, identifier, and content; paragraph inline content;
+  list order, start number, looseness, and items; the blocks of a list item and of a quotation; code text and language.
 - `DocumentModel_Block_Attributes_DefaultIsEmpty`: a block starts with an empty attribute bag.
 - `DocumentModel_Block_WithExpression_LeavesOriginalUnchanged`: a derived copy changes, the original does not.
+- `DocumentModel_Collections_AreCopiedWhenCreatedOrDerived`: after the producer adds to or clears its own lists, the
+  document, a paragraph, and an emphasis still hold what they were given, a derived copy holds the list that was set
+  (also after that list is cleared), and a null list is rejected.
+- `DocumentModel_Block_Attributes_AreCopiedWhenSet`: changing the producer's dictionary afterwards does not change the
+  block's attributes.
 
 #### Inlines
 
 - `DocumentModel_Inline_TextAndCode_PlainTextIsOwnText`: text and code spans return their text.
 - `DocumentModel_Inline_FormattingAndLinks_PlainTextIgnoresFormatting`: nested formatting and a link flatten to words.
+- `DocumentModel_Inline_Link_ExposesUriAndContent`: a link exposes its address and its text content.
 - `DocumentModel_Inline_Breaks_PlainTextIsSingleSpace`: soft and hard breaks flatten to one space.
 - `DocumentModel_InlineText_ToPlainText_Null_ThrowsArgumentNullException`: null content is rejected.

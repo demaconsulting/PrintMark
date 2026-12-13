@@ -56,14 +56,17 @@ sections:
 
           - id: PrintMark-MarkdownParser-HeadingIds
             title: >-
-              The MarkdownParser shall give every heading an identifier derived from its text that is unique within
-              the document, including across sources.
+              The MarkdownParser shall give every heading a non-empty identifier derived from its text (lower-case
+              letters, digits, and underscores, with runs of white space and hyphens as one hyphen; a heading without
+              any of those gets the identifier "heading") that is unique within the document, including across sources,
+              by appending the first free numeric suffix to a repeated identifier.
             justification: |
               Headings can be linked to (cross-references and a table of contents). Chapters in different
-              files often repeat a heading such as "Introduction", so uniqueness must hold across the whole
-              document.
+              files often repeat a heading such as "Introduction", and a heading made only of punctuation still needs
+              an address, so uniqueness must hold across the whole document for every heading.
             tests:
               - MarkdownParser_Parse_HeadingIds_AreSlugsMadeUnique
+              - MarkdownParser_Parse_HeadingIds_PunctuationOnlyHeadingsAreUnique
               - MarkdownParser_Parse_MultipleSources_ConcatenatesInOrder
 
           - id: PrintMark-MarkdownParser-InlineFormatting
@@ -108,13 +111,16 @@ sections:
 
           - id: PrintMark-MarkdownParser-CodeBlocks
             title: >-
-              The MarkdownParser shall parse fenced and indented code blocks into code blocks that hold the code
-              verbatim (with normalized line endings and no trailing blank lines) and the language named by a
-              fence.
+              The MarkdownParser shall parse fenced and indented code blocks into code blocks that hold the code text
+              as written (with line endings normalized to line feeds, trailing blank lines at the end of the block
+              removed, and all other characters, spaces, and blank lines kept) and the language, which is the first word
+              of the info string after the opening fence (none for an indented block or a fence without one).
             justification: |
-              Code is reproduced exactly; the language is kept so that the code can be identified.
+              Code is reproduced as written; the language is kept so that the code can be identified, and only its first
+              word is the language because the rest of an info string holds attributes.
             tests:
               - MarkdownParser_Parse_FencedCode_KeepsTextAndLanguage
+              - MarkdownParser_Parse_FencedCodeWithAttributes_KeepsOnlyFirstWordAsLanguage
               - MarkdownParser_Parse_IndentedAndPlainFencedCode_HaveNoLanguage
               - MarkdownParser_Parse_CodeWithWindowsLineEndings_NormalizesToLineFeeds
             children:
@@ -134,14 +140,15 @@ sections:
               The MarkdownParser shall turn links, reference links, autolinks, and bare web addresses with an
               absolute http, https, or mailto target into links with a normalized address and a link text (the
               address itself when there is no text), and shall turn every other link into its plain text with a
-              diagnostic.
+              diagnostic, showing the target as the text when the link has none.
             justification: |
               Only absolute web and mail addresses can be followed from a stand-alone PDF file; relative links,
               anchors, and other schemes (such as script or file addresses) must never become active links, but
-              their text must not be lost.
+              their text, or the target when there is no text, must not be lost.
             tests:
               - MarkdownParser_Parse_AbsoluteLinks_BecomeLinksWithNormalizedAddresses
               - MarkdownParser_Parse_LinkWithoutText_ShowsAddress
+              - MarkdownParser_Parse_UnsupportedLinkWithoutText_ShowsTargetAsText
               - MarkdownParser_Parse_ReferenceLink_ResolvesDefinitionAndHidesIt
               - MarkdownParser_Parse_RelativeAndAnchorLinks_BecomeTextWithWarnings
               - MarkdownParser_Parse_UnsafeScheme_BecomesTextWithWarning
@@ -188,14 +195,16 @@ sections:
 
           - id: PrintMark-MarkdownParser-UnsupportedHtml
             title: >-
-              The MarkdownParser shall drop HTML comments silently, shall keep only the text of other HTML blocks
-              and of text surrounded by inline HTML tags, and shall report each such construct with a diagnostic.
+              The MarkdownParser shall drop HTML comments (block and inline) silently, shall keep only the text of other
+              HTML blocks and of text surrounded by inline HTML tags, and shall report each such construct with a
+              diagnostic.
             justification: |
               HTML is not interpreted. Comments are invisible by definition, so dropping them loses nothing;
               everything else is reported because the author may have expected it to be rendered.
             tests:
               - MarkdownParser_Parse_HtmlBlock_KeepsTextWithWarning
               - MarkdownParser_Parse_HtmlComment_IsDroppedWithoutWarning
+              - MarkdownParser_Parse_InlineHtmlComment_IsDroppedWithoutWarning
               - MarkdownParser_Parse_InlineHtml_DropsTagsKeepsTextWithWarnings
             children:
               - PrintMark-OTS-Markdig-HtmlBlocks
@@ -216,14 +225,16 @@ sections:
           - id: PrintMark-MarkdownParser-DiagnosticLocations
             title: >-
               The MarkdownParser shall report each diagnostic with the name of the source and the one-based line
-              of the construct it concerns.
+              of the construct it concerns; for a construct inside the text of a block (an inline) that is the line on
+              which the construct itself is written, not the line on which the block starts.
             justification: |
               The author must be able to go straight to the text behind a warning, also when many files are
-              compiled together.
+              compiled together and when a paragraph spans many lines.
             tests:
               - MarkdownParser_Parse_MultipleSources_DiagnosticsNameTheirSource
               - MarkdownParser_Parse_RelativeAndAnchorLinks_BecomeTextWithWarnings
               - MarkdownParser_Parse_Table_BecomesRowParagraphsWithWarning
+              - MarkdownParser_Parse_InlineDiagnostics_NameTheLineOfTheConstruct
 
           - id: PrintMark-MarkdownParser-NeverFails
             title: >-

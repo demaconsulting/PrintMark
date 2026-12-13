@@ -26,6 +26,7 @@ sections:
         tests:
           # Tests link to "windows" to ensure results come from Windows platform
           - "windows@PrintMarkLibrary_Compile_Markdown_WritesPdfToStreamFileAndBytes"
+          - "windows@PrintMarkLibrary_Compile_FailingOutput_ReportsIoErrorAndKeepsExistingOutput"
 
       - id: PrintMark-LibPlatform-Linux
         title: The library shall build and run on Linux platforms.
@@ -35,6 +36,7 @@ sections:
         tests:
           # Tests link to "ubuntu" to ensure results come from Linux platform
           - "ubuntu@PrintMarkLibrary_Compile_Markdown_WritesPdfToStreamFileAndBytes"
+          - "ubuntu@PrintMarkLibrary_Compile_FailingOutput_ReportsIoErrorAndKeepsExistingOutput"
 
       - id: PrintMark-LibPlatform-MacOS
         title: The library shall build and run on macOS platforms.
@@ -44,6 +46,7 @@ sections:
         tests:
           # Tests link to "macos" to ensure results come from macOS platform
           - "macos@PrintMarkLibrary_Compile_Markdown_WritesPdfToStreamFileAndBytes"
+          - "macos@PrintMarkLibrary_Compile_FailingOutput_ReportsIoErrorAndKeepsExistingOutput"
 
       - id: PrintMark-LibPlatform-Net10
         title: The library shall support .NET 10 runtime.

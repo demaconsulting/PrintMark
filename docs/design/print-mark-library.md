@@ -36,8 +36,10 @@ reads the layout, which is why those are plain immutable values.
   given, is not empty; the language is a language tag; the paper size and the keywords are valid.
 - **`Compile(sources, out result)`**, **`Compile(sources, stream)`**, and **`Compile(sources, path)`** (inbound, method
   calls): `sources` is a non-empty list without null entries and without repeated names; the result gives the
-  diagnostics and the page count, the bytes are the PDF file, a stream is written and left open, a file is written only
-  after success.
+  diagnostics and the page count, the bytes are the PDF file, a stream is written and left open, and a file is written
+  through a temporary file in its folder that replaces the destination only after success (a failure leaves an
+  existing destination untouched and removes the temporary file). The stream must not be null and must be writable, and
+  the path must not be null, empty, or white space.
 - **`MarkdownSource(name, text)`** (inbound, constructor call): `name` non-null and non-empty; `text` non-null.
 - **`MarkdownSource.FromFile(path)`** (inbound, method call reading a UTF-8 file): `path` non-null and non-empty; I/O
   errors surface as the standard .NET exceptions.
@@ -90,16 +92,24 @@ dropping unsupported content, and never emitting an active link to anything but 
 6. **Rendering**: `PdfRenderer` draws the pages with PdfKit and the `StructureTagger` records the structure; the
    metadata is written; the result is the bytes of the PDF file and the diagnostics of rendering.
 7. **Accessibility check**: the finished bytes are opened and checked; each finding becomes a warning.
-8. **Output**: the bytes are returned, written to the stream, or written to the file, together with the `CompileResult`
-   (the diagnostics in the order of the stages, and the page count).
+8. **Output**: the bytes are returned, written to the stream, or written to the file (through a temporary file that is
+   moved over the destination only on success), together with the `CompileResult` (the diagnostics in the order of the
+   stages, and the page count).
 
 ## Design Constraints
 
-- **Determinism**: every stage is a pure function of its inputs: no clock, random values, machine names, or locale
-  influence the result, so the same inputs give the same output. A creation date is recorded only when the caller
-  supplies one. The bytes are identical on the same .NET runtime; the compression of two runtimes can differ, which is
-  why the option to leave the streams uncompressed exists.
+- **Determinism**: every stage is a pure function of its inputs: no clock, random values, machine names, user names, or
+  locale influence the result. Identical sources and options on the same .NET runtime give byte-identical output. A
+  creation date is recorded only when the caller supplies one (the command-line tool takes it from
+  `SOURCE_DATE_EPOCH`). Across runtimes the output is equivalent but not necessarily byte-identical: .NET 10 and .NET 11
+  can compress the streams of the file differently (both results are valid and decode to the same content), so only
+  the decoded content is promised across runtimes, and the option to leave the streams uncompressed exists for callers
+  that need the same bytes everywhere. The library does not work around this with its own compression encoder.
 - **Never fail on Markdown**: Markdown has no syntax errors; unsupported constructs degrade to text and are reported.
+- **Code is reproduced, not reflowed**: the characters, spaces, and blank lines of a code block are kept (tabs expand to
+  four-column tab stops, and trailing blank lines at the end of the block are dropped) and no word is moved from one
+  line to another; a line wider than the content area is wrapped at the content edge between characters instead of being
+  clipped, and a code block continues over page breaks without losing a line.
 - **Accessibility**: everything drawn is tagged content or an artifact, headings follow the outline, and the title and
   language are always set; the result is checked with the accessibility checker of PdfKit, which finds common problems
   and is not a conformance validator.

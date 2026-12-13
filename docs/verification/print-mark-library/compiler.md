@@ -8,7 +8,9 @@ The unit is verified by unit tests in `PrintMarkCompilerTests.cs` that use the p
 `CompileOptions`, `CompileResult`, `MarkdownSource`, `Diagnostic`) and the internal accessibility check, and read the
 compiled PDF files back with PdfKit (page count, title, language, dates, media box, text). The stages behind the
 compiler (parser, theme, layout, renderer) are documented dependencies and are used for real; nothing is mocked. Tests
-that touch the file system use unique names in the temporary folder of the operating system and delete what they create.
+that touch the file system use unique names (and, where they inspect a folder, a private folder) in the temporary folder
+of the operating system and delete what they create. Failures of the destination are provoked with real conditions, not
+mocks: a missing folder, a destination that is an existing folder, and a stream whose write throws.
 
 ### Test Environment
 
@@ -17,8 +19,9 @@ No setup beyond the standard test runner. The tests need no network and no insta
 ### Acceptance Criteria
 
 All scenarios below pass on every target framework. Misuse that is not rejected with the documented exception, output
-that differs between two runs, a date in the file that nobody asked for, a file that is replaced after a failed
-compilation, a closed stream, or a diagnostic out of the order of the stages is a failure.
+that differs between two runs on the same runtime, a date in the file that nobody asked for, a file that is replaced or
+damaged after a failed compilation or write, a temporary file left behind, a closed stream, or a diagnostic out of the
+order of the stages is a failure.
 
 ### Test Scenarios
 
@@ -30,10 +33,20 @@ compilation, a closed stream, or a diagnostic out of the order of the stages is 
   the output, and A4 gives the A4 media box.
 - `PrintMarkCompiler_Compile_Stream_WritesFileAndLeavesStreamOpen`: the stream overload writes the same bytes as the
   byte array overload and leaves the stream open.
-- `PrintMarkCompiler_Compile_FilePath_WritesOnlyAfterSuccess`: a failed call leaves an existing file untouched and a
-  successful call replaces it with a PDF file.
+- `PrintMarkCompiler_Compile_FailingStream_ThrowsIoExceptionAndLeavesStreamOpen`: a stream whose write fails surfaces
+  its own `IOException` and is not closed.
+- `PrintMarkCompiler_Compile_FilePath_WritesOnlyAfterSuccess`: a failed call (duplicate names) leaves an existing file
+  untouched and a successful call replaces it with a PDF file.
+- `PrintMarkCompiler_Compile_FilePath_Success_LeavesOnlyTheDestinationFile`: after a successful write the folder holds
+  only the destination, which equals the byte array overload (the temporary file is gone).
+- `PrintMarkCompiler_Compile_FilePath_FailedWrite_LeavesDestinationUntouchedAndNoTemporaryFile`: the destination is an
+  existing folder, which cannot be replaced by a file; the `IOException` or `UnauthorizedAccessException` reaches the
+  caller, the folder and its content are intact, and no temporary file is left in the parent folder.
 - `PrintMarkCompiler_Compile_FilePath_MissingFolder_ThrowsDirectoryNotFoundException`: the .NET exception reaches the
   caller.
+- `PrintMarkCompiler_Compile_MissingOutput_ThrowsArgumentExceptionsAndWritesNothing`: a null stream, a null path, an
+  empty path, a white-space path, and a read-only stream are rejected with the documented exception types naming
+  `output` or `outputPath`, and the read-only stream is untouched.
 
 #### Sources and options
 
@@ -46,6 +59,8 @@ compilation, a closed stream, or a diagnostic out of the order of the stages is 
   keyword, and an undefined paper size are rejected, naming the options parameter.
 - `PrintMarkCompiler_Constructor_ValidOptions_AreAccepted`: no options, and a range of language tags, including one with
   surrounding spaces, which the file records trimmed.
+- `PrintMarkCompiler_CompileOptions_Keywords_AreCopiedWhenSet`: the options keep their own copy of the keyword list, and
+  a null list is rejected.
 - `PrintMarkCompiler_Constructor_Keywords_AreCopied`: changing the list afterwards does not change the output.
 - `PrintMarkCompiler_Compile_CompressStreamsOff_GivesLargerFileWithSameContent`: a larger file with the same text.
 - `PrintMarkCompiler_Compile_Title_IsChosenInDocumentedOrder`: option, first level-1 heading (white space folded,
@@ -55,10 +70,15 @@ compilation, a closed stream, or a diagnostic out of the order of the stages is 
 
 - `PrintMarkCompiler_Diagnostic_Construction_CarriesFieldsAndHasValueEquality`: fields are readable; equal values are
   equal and a different line is not.
-- `PrintMarkCompiler_DiagnosticCodes_AllCodes_AreWellFormedAndUnique`: every code constant has the shape `PM` and four
-  digits and no two kinds share a code (found by reflection, so a code added later is checked automatically).
+- `PrintMarkCompiler_DiagnosticCodes_AllCodes_AreWellFormedAndUnique`: one document for each kind of problem that a
+  caller can cause (table, image, HTML block, inline HTML, footnote, unsupported link, nesting beyond the limit, an
+  unencodable character, and no content) is compiled; each reports exactly its own code, every code has the shape `PM`
+  and four digits, and no two kinds share a code. (The codes `PM0010` and `PM0011` cannot be caused through the public
+  API; the renderer's and the accessibility check's own tests cover them.)
 - `PrintMarkCompiler_CompileResult_Success_IsFalseOnlyForErrors`: notes and warnings do not fail a compilation, an error
   does.
+- `PrintMarkCompiler_CompileResult_Construction_ValidatesAndCopiesDiagnostics`: a result keeps its own copy of the
+  diagnostics when the caller's list changes, and rejects a null list, a null entry, and a page count below one.
 - `PrintMarkCompiler_Compile_Diagnostics_AreInStageOrder`: a parser diagnostic (with its source name and line) comes
   before a layout diagnostic.
 - `PrintMarkCompiler_Compile_NoContent_ReportsNoteAndWritesOnePage`: an empty source gives one page and the note
@@ -71,4 +91,6 @@ compilation, a closed stream, or a diagnostic out of the order of the stages is 
 - `PrintMarkCompiler_Compile_ConcurrentCalls_GiveIdenticalOutput`: eight parallel compilations with one compiler give
   the same bytes.
 - `PrintMarkCompiler_Compile_CreationDate_IsOnlyWrittenWhenGiven`: no dates without the option; the given date in the
-  file when given.
+  file when given. Identical bytes are promised per runtime only: the scenarios run on each target framework, so each
+  runtime proves its own identity, and equivalence across runtimes is shown through the uncompressed form (see the
+  system verification).

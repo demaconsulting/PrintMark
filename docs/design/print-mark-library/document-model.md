@@ -15,18 +15,22 @@ concern it.
 ### Data Model
 
 All model types are immutable records in the `DemaConsulting.PrintMark` namespace and internal to the assembly.
-Collections are read-only lists; a producer must not change a list after handing it over.
+Collections are exposed as read-only lists, and each type takes its own copy of every collection it is given: in the
+constructor and when a variant is derived with `with` (a record's `init` accessor copies the list that is set), and an
+attribute bag is copied into a frozen dictionary. A producer that changes its own list after handing it over therefore
+cannot change the model, so a model that one stage hands to the next cannot change underneath it. The copies are made by
+the internal helper `ReadOnlyCopy` in the same file.
 
 | Type | Kind | Fields |
 | --- | --- | --- |
 | `Document` | Root | `SourceNames` (in order), `Blocks` (all top-level blocks, in reading order) |
 | `Block` | Abstract base | `SourceName`, `Line` (one-based), `Attributes` (optional extension attributes, empty) |
-| `Heading` | Block | `Level` (1 to 6, as written), `Content` (inlines), `Id` (unique, derived from the text) |
+| `Heading` | Block | `Level` (1 to 6, as written), `Content` (inlines), `Id` (unique, non-empty, from the text) |
 | `Paragraph` | Block | `Content` (inlines) |
 | `ListBlock` | Block | `Ordered`, `StartNumber`, `Tight`, `Items` |
 | `ListItem` | Block | `Blocks` (so items can hold paragraphs, nested lists, and code) |
 | `BlockQuote` | Block | `Blocks` |
-| `CodeBlock` | Block | `Text` (lines joined by line feeds), `Language` (or null) |
+| `CodeBlock` | Block | `Text` (lines joined by line feeds), `Language` (first word of the info string, or null) |
 | `ThematicBreak` | Block | none |
 | `IInline` | Interface | `PlainText` |
 | `TextRun`, `CodeSpan` | Inline | `Text` |
@@ -56,7 +60,8 @@ This is the mechanism by which later stages derive variants without affecting da
 ### Error Handling
 
 The model types hold no logic that can fail except `ToPlainText`, which rejects a null argument with
-`ArgumentNullException`. Invariants such as the range of a heading level are guaranteed by the producer (the parser)
+`ArgumentNullException`, and the copying of collections, which rejects a null collection with `ArgumentNullException`.
+Invariants such as the range of a heading level are guaranteed by the producer (the parser)
 rather than re-checked in every constructor, because the types are internal and only the parser creates them.
 
 ### Dependencies

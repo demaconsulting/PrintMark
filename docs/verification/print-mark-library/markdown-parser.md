@@ -34,20 +34,27 @@ or a missing or extra diagnostic is a failure.
 - `MarkdownParser_Parse_FrontMatter_IsSkippedAndLinesStayCorrect`: front matter is skipped silently and the following
   heading keeps its source line.
 - `MarkdownParser_Parse_MultipleSources_DiagnosticsNameTheirSource`: a warning names the source and line that caused it.
+- `MarkdownParser_Parse_InlineDiagnostics_NameTheLineOfTheConstruct`: constructs on the second and third line of one
+  paragraph, in a quotation, and in a list item are reported at their own lines (image, inline HTML, link target, and
+  footnote reference), not at the line where the block starts.
 
 #### Blocks
 
 - `MarkdownParser_Parse_AtxHeadings_ReturnsLevelsOneToSix` and
   `MarkdownParser_Parse_SetextHeadings_ReturnsLevelsOneAndTwo`: both heading styles with their levels and text.
-- `MarkdownParser_Parse_HeadingIds_AreSlugsMadeUnique`: punctuation, repeated headings, a heading without letters, and
-  repeated hyphens.
+- `MarkdownParser_Parse_HeadingIds_AreSlugsMadeUnique` and
+  `MarkdownParser_Parse_HeadingIds_PunctuationOnlyHeadingsAreUnique`: punctuation, repeated headings, repeated hyphens,
+  and headings without letters or digits (including an empty heading and a heading named `Heading`, across two sources),
+  all with distinct, non-empty identifiers.
 - `MarkdownParser_Parse_BulletList_ReturnsTightBulletedList`,
   `MarkdownParser_Parse_OrderedList_KeepsStartNumberAndLooseness`, and
   `MarkdownParser_Parse_NestedList_IsContainedInItem`: lists, start numbers, looseness, and nesting.
 - `MarkdownParser_Parse_BlockQuote_ContainsNestedBlocks`: a quotation holding a paragraph and a list.
 - `MarkdownParser_Parse_FencedCode_KeepsTextAndLanguage`,
+  `MarkdownParser_Parse_FencedCodeWithAttributes_KeepsOnlyFirstWordAsLanguage`,
   `MarkdownParser_Parse_IndentedAndPlainFencedCode_HaveNoLanguage`, and
-  `MarkdownParser_Parse_CodeWithWindowsLineEndings_NormalizesToLineFeeds`: code text, language, and line endings.
+  `MarkdownParser_Parse_CodeWithWindowsLineEndings_NormalizesToLineFeeds`: code text, the language as the first word of
+  the info string (attributes ignored), and line endings.
 - `MarkdownParser_Parse_ThematicBreak_ReturnsBreakBetweenParagraphs`: a rule between two paragraphs.
 
 #### Inlines and Links
@@ -60,17 +67,20 @@ or a missing or extra diagnostic is a failure.
   `MarkdownParser_Parse_LinkWithoutText_ShowsAddress`, and
   `MarkdownParser_Parse_ReferenceLink_ResolvesDefinitionAndHidesIt`: links, autolinks, bare addresses, mail addresses,
   empty link text, and reference definitions.
-- `MarkdownParser_Parse_RelativeAndAnchorLinks_BecomeTextWithWarnings` and
-  `MarkdownParser_Parse_UnsafeScheme_BecomesTextWithWarning`: other targets become text with `PM0006` on the right line.
+- `MarkdownParser_Parse_RelativeAndAnchorLinks_BecomeTextWithWarnings`,
+  `MarkdownParser_Parse_UnsafeScheme_BecomesTextWithWarning`, and
+  `MarkdownParser_Parse_UnsupportedLinkWithoutText_ShowsTargetAsText`: other targets become text with `PM0006` on the
+  right line, and the target itself when the link has no text.
 
 #### Unsupported Constructs and Robustness
 
 - `MarkdownParser_Parse_Table_BecomesRowParagraphsWithWarning`: row paragraphs, bold header, one `PM0001` on the table
   line.
 - `MarkdownParser_Parse_Image_BecomesAltTextWithWarning`: alternative text or placeholder, `PM0002`.
-- `MarkdownParser_Parse_HtmlBlock_KeepsTextWithWarning`, `MarkdownParser_Parse_HtmlComment_IsDroppedWithoutWarning`, and
-  `MarkdownParser_Parse_InlineHtml_DropsTagsKeepsTextWithWarnings`: HTML text kept, comments silent, `PM0003` and
-  `PM0004`.
+- `MarkdownParser_Parse_HtmlBlock_KeepsTextWithWarning`, `MarkdownParser_Parse_HtmlComment_IsDroppedWithoutWarning`,
+  `MarkdownParser_Parse_InlineHtmlComment_IsDroppedWithoutWarning`, and
+  `MarkdownParser_Parse_InlineHtml_DropsTagsKeepsTextWithWarnings`: HTML text kept, block and inline comments silent,
+  `PM0003` and `PM0004` (two for a tag pair, none for a comment next to a tag).
 - `MarkdownParser_Parse_Footnote_BecomesTextWithWarnings`: reference and definition as text, `PM0005`.
 - `MarkdownParser_Parse_ExcessiveNesting_IsCutOffWithWarning`: nesting below and beyond the limit of Markdig is cut off
   with `PM0007` and still returns a document.

@@ -13,13 +13,19 @@ sections:
             title: >-
               The DocumentModel shall represent a document as an ordered list of headings (with level and
               identifier), paragraphs, bulleted and numbered lists with items, block quotations, code blocks (with
-              language), and thematic breaks.
+              language), and thematic breaks, and shall hold its own read-only copy of every collection it is given
+              (lists, and the attribute bag of a block), so that the producer cannot change a model afterwards.
             justification: |
               Layout needs one description of the document that is independent of Markdown syntax and of PDF
-              output, so that every supported construct has exactly one representation.
+              output, so that every supported construct has exactly one representation. Stages communicate only
+              through immutable data, which holds only if a producer cannot change a list it handed over.
             tests:
               - DocumentModel_Document_Construction_ExposesSourceNamesAndBlocksInOrder
               - DocumentModel_Block_AllKinds_ExposeTheirContent
+              - DocumentModel_Block_Attributes_DefaultIsEmpty
+              - DocumentModel_Block_WithExpression_LeavesOriginalUnchanged
+              - DocumentModel_Collections_AreCopiedWhenCreatedOrDerived
+              - DocumentModel_Block_Attributes_AreCopiedWhenSet
 
           - id: PrintMark-DocumentModel-Inlines
             title: >-
@@ -32,6 +38,7 @@ sections:
             tests:
               - DocumentModel_Inline_TextAndCode_PlainTextIsOwnText
               - DocumentModel_Inline_FormattingAndLinks_PlainTextIgnoresFormatting
+              - DocumentModel_Inline_Link_ExposesUriAndContent
               - DocumentModel_Inline_Breaks_PlainTextIsSingleSpace
               - DocumentModel_InlineText_ToPlainText_Null_ThrowsArgumentNullException
 

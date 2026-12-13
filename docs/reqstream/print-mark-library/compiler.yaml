@@ -2,9 +2,10 @@
 # Software Unit Requirements for Compiler
 #
 # These requirements describe what the Compiler unit must do: be the single public entry point that turns Markdown
-# sources into a PDF file by running the stages of the pipeline, take its input and options in validated form, report
-# problems as diagnostics, and give reproducible output. The unit also owns the public supporting types that the entry
-# point accepts and returns (MarkdownSource, CompileOptions, PageSize, CompileResult, Diagnostic, DiagnosticSeverity).
+# sources into a PDF file by running the stages of the pipeline, take its input, output, and options in validated form,
+# report problems as diagnostics, and give reproducible output. The unit also owns the public supporting types that
+# the entry point accepts and returns (MarkdownSource, CompileOptions, PageSize, CompileResult, Diagnostic,
+# DiagnosticSeverity).
 # Each requirement is a child of the system requirement it helps satisfy.
 
 sections:
@@ -26,45 +27,97 @@ sections:
 
           - id: PrintMark-Compiler-Outputs
             title: >-
-              The Compiler shall deliver the PDF file as bytes, to a stream that it leaves open, or to a file that it
-              writes only after the compilation succeeded, and shall report problems with the stream or the file with
-              the standard .NET exceptions.
+              The Compiler shall deliver the PDF file as bytes, or to a writable stream that it leaves open and into
+              which it writes nothing when the compilation throws, and shall report problems with the stream with the
+              standard .NET exceptions.
             justification: |
-              Callers differ in where the document goes (memory, a response stream, a file). Writing a file only after
-              success means that a failed compilation never leaves a partial or replaced document behind.
+              Callers differ in where the document goes (memory, a response stream). The caller owns the stream, so
+              the Compiler must not close it, and a failed compilation must not leave partial output in it.
             tests:
               - PrintMarkCompiler_Compile_Stream_WritesFileAndLeavesStreamOpen
+              - PrintMarkCompiler_Compile_FailingStream_ThrowsIoExceptionAndLeavesStreamOpen
+
+          - id: PrintMark-Compiler-FileOutput
+            title: >-
+              The Compiler shall write a PDF file to a path by writing a temporary file in the folder of the path and
+              moving it over the destination only when the compilation and the write succeeded; on any failure it shall
+              leave an existing destination untouched, remove the temporary file, and report the problem with the
+              standard .NET exceptions.
+            justification: |
+              A failed compilation or a failed write (full disk, missing folder, a destination that cannot be replaced)
+              must never leave a partial or replaced document behind: a reader that opens the destination sees either
+              the old document or the complete new one.
+            tests:
               - PrintMarkCompiler_Compile_FilePath_WritesOnlyAfterSuccess
+              - PrintMarkCompiler_Compile_FilePath_Success_LeavesOnlyTheDestinationFile
+              - PrintMarkCompiler_Compile_FilePath_FailedWrite_LeavesDestinationUntouchedAndNoTemporaryFile
               - PrintMarkCompiler_Compile_FilePath_MissingFolder_ThrowsDirectoryNotFoundException
+
+          - id: PrintMark-Compiler-OutputArgument
+            title: >-
+              The Compiler shall reject a missing output with an argument exception that names the argument: a null
+              stream (ArgumentNullException for "output"), a stream that cannot be written (ArgumentException for
+              "output"), and a null (ArgumentNullException), empty, or white-space path (ArgumentException) for
+              "outputPath", before it writes anything.
+            justification: |
+              A missing or unusable destination is a programming error of the caller that must surface where it is made,
+              named precisely, and must not be mistaken for a problem of the Markdown or the file system.
+            tests:
+              - PrintMarkCompiler_Compile_MissingOutput_ThrowsArgumentExceptionsAndWritesNothing
 
           - id: PrintMark-Compiler-Sources
             title: >-
-              The Compiler shall accept Markdown as named sources that validate their name and text and can be read
-              from a UTF-8 file, and shall reject a null or empty list of sources, a null source, and two sources with
-              the same name with an argument exception.
+              The Compiler shall accept Markdown as named sources whose name is not null or empty and whose text is not
+              null (empty text is allowed), that compare by value, and that can be read from a file as UTF-8 text
+              (honoring a byte order mark) with the path as name.
             justification: |
-              A name identifies the source in diagnostics, so it must exist and be unique; null or empty input is a
-              programming error that must surface to the caller instead of producing an empty document by accident.
+              A name identifies the source in diagnostics and as the fallback title, so it must exist; a missing text is
+              a programming error that must surface to the caller. Markdown files are UTF-8 in practice.
+            tests:
+              - PrintMarkCompiler_MarkdownSource_Construction_ValidatesAndComparesByValue
+
+          - id: PrintMark-Compiler-SourceList
+            title: >-
+              The Compiler shall reject a null list of sources with an ArgumentNullException and an empty list, a list
+              with a null entry, or a list in which two sources have the same name (compared exactly, so case matters)
+              with an ArgumentException, before it compiles anything.
+            justification: |
+              Names identify sources in diagnostics, so they must be unique; null or empty input is a programming error
+              that must surface to the caller instead of producing an empty document by accident.
             tests:
               - PrintMarkCompiler_Compile_InvalidSources_ThrowArgumentExceptions
-              - PrintMarkCompiler_MarkdownSource_Construction_ValidatesAndComparesByValue
 
           - id: PrintMark-Compiler-Options
             title: >-
               The Compiler shall take its options (title, author, subject, keywords, language, paper size,
-              justification, heading numbers, creation date, and stream compression) as an immutable object with
-              documented defaults, shall reject invalid options when the compiler is created, and shall keep its own
-              copy of the keyword list.
+              justification, heading numbers, creation date, and stream compression) as an immutable object whose
+              defaults are no title, author, subject, keywords, or creation date, the language en-US, US Letter, no
+              justification, no heading numbers, and compressed streams, shall keep its own read-only copy of the
+              keyword list, and shall apply the paper size, justification, heading number, and compression options to
+              the output.
             justification: |
-              A caller must be able to rely on documented defaults and on a mistake in the options being reported where
-              it is made. A caller that changes its own list afterwards must not change the output of a compiler that
-              is in use.
+              A caller must be able to rely on documented defaults. A caller that changes its own list afterwards must
+              not change the output of a compiler that is in use.
             tests:
               - PrintMarkCompiler_CompileOptions_Defaults_AreDocumented
+              - PrintMarkCompiler_CompileOptions_Keywords_AreCopiedWhenSet
+              - PrintMarkCompiler_Constructor_Keywords_AreCopied
+              - PrintMarkCompiler_Compile_LayoutOptions_ChangeTheOutput
+              - PrintMarkCompiler_Compile_CompressStreamsOff_GivesLargerFileWithSameContent
+
+          - id: PrintMark-Compiler-OptionValidation
+            title: >-
+              The Compiler shall reject invalid options when the compiler is created, with an argument exception that
+              names the options: a title that is empty or white space, a language that is not a language tag (two or
+              three letters followed by hyphen-separated parts of one to eight letters or digits), a paper size that
+              is not defined, and a keyword that is null; and shall accept no options at all and surrounding white space
+              around the language tag.
+            justification: |
+              A mistake in the options must be reported where it is made, before a compilation is attempted, rather than
+              as a failure in the middle of the pipeline.
+            tests:
               - PrintMarkCompiler_Constructor_InvalidOptions_ThrowsArgumentException
               - PrintMarkCompiler_Constructor_ValidOptions_AreAccepted
-              - PrintMarkCompiler_Constructor_Keywords_AreCopied
-              - PrintMarkCompiler_Compile_CompressStreamsOff_GivesLargerFileWithSameContent
 
           - id: PrintMark-Compiler-Title
             title: >-
@@ -81,8 +134,8 @@ sections:
             title: >-
               The Compiler shall report problems as diagnostics with a severity, a stable code of the form PM and four
               digits that is never shared by two kinds of problem, a message, and an optional source name and line, in
-              the order of the stages that found them, and shall report a compilation as successful unless there is a
-              diagnostic of severity error.
+              the order of the stages that found them, shall keep its own read-only copy of the diagnostics of a
+              result, and shall report a compilation as successful unless there is a diagnostic of severity error.
             justification: |
               Callers and tools decide programmatically whether a result is acceptable and show the author where to
               look; a stable code lets them match a kind of problem without parsing message text.
@@ -90,6 +143,7 @@ sections:
               - PrintMarkCompiler_Diagnostic_Construction_CarriesFieldsAndHasValueEquality
               - PrintMarkCompiler_DiagnosticCodes_AllCodes_AreWellFormedAndUnique
               - PrintMarkCompiler_CompileResult_Success_IsFalseOnlyForErrors
+              - PrintMarkCompiler_CompileResult_Construction_ValidatesAndCopiesDiagnostics
               - PrintMarkCompiler_Compile_Diagnostics_AreInStageOrder
 
           - id: PrintMark-Compiler-EmptyDocument
@@ -116,11 +170,14 @@ sections:
 
           - id: PrintMark-Compiler-Deterministic
             title: >-
-              The Compiler shall give the same bytes for the same sources and options, also when it is used from several
-              threads at once, and shall record a creation date only when the options give one.
+              The Compiler shall give the same bytes for the same sources and options on the same .NET runtime, also
+              when it is used from several threads at once, shall read no clock, machine, user, or random value, and
+              shall record a creation date only when the options give one; the output of different runtimes has the
+              same decoded content but not necessarily the same bytes.
             justification: |
               Reproducible output lets documents be rebuilt and compared. A clock reading in the file, or state shared
-              between compilations, would make the same input give different files.
+              between compilations, would make the same input give different files. Runtimes can compress streams
+              differently, so only the content, not the compressed bytes, can be promised across runtimes.
             tests:
               - PrintMarkCompiler_Compile_ConcurrentCalls_GiveIdenticalOutput
               - PrintMarkCompiler_Compile_CreationDate_IsOnlyWrittenWhenGiven

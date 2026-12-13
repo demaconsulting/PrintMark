@@ -16,13 +16,16 @@ sections:
         tags: [system]
         justification: |
           This is the purpose of the library: callers hand over Markdown and get a print-ready document, in whichever
-          form suits them, without any other program.
+          form suits them, without any other program. A failing destination must be reported to the caller and must
+          never leave a damaged or half-written document behind.
         children:
           - PrintMark-Compiler-Pipeline
           - PrintMark-Compiler-Outputs
+          - PrintMark-Compiler-FileOutput
           - PrintMark-Rendering-Pages
         tests:
           - PrintMarkLibrary_Compile_Markdown_WritesPdfToStreamFileAndBytes
+          - PrintMarkLibrary_Compile_FailingOutput_ReportsIoErrorAndKeepsExistingOutput
 
       - id: PrintMark-Lib-MultipleSources
         title: >-
@@ -104,18 +107,25 @@ sections:
 
       - id: PrintMark-Lib-CodeBlocks
         title: >-
-          The library shall render fenced and indented code blocks verbatim, in a fixed-pitch typeface, without
-          reflowing their lines.
+          The library shall render fenced and indented code blocks in a fixed-pitch typeface with every character of
+          every source line kept in order (tabs are expanded to four-column tab stops and trailing blank lines at the
+          end of the block are dropped), every blank line kept as vertical space, and no reflow of words: a new line
+          starts only where the source has one or where a line is longer than the content width, which is wrapped at the
+          content edge instead of being clipped.
         tags: [system]
         justification: |
           Technical documentation is full of code and commands. Whitespace and line structure are part of the
-          content, so code must be reproduced exactly as written.
+          content, so code must be reproduced as written; a line wider than the page must neither run off the page
+          nor lose its end, so it is wrapped at the edge of the content area, never re-flowed at word boundaries.
         children:
           - PrintMark-MarkdownParser-CodeBlocks
           - PrintMark-Layout-CodeBlocks
           - PrintMark-Rendering-Decorations
         tests:
           - PrintMarkLibrary_CodeBlocks_FencedCode_PreservedVerbatim
+          - PrintMarkLibrary_CodeBlocks_IndentedCode_PreservedVerbatimInFixedPitch
+          - PrintMarkLibrary_CodeBlocks_LongLinesAndBlankLines_WrapAtContentEdgeAndKeepEveryLine
+          - PrintMarkLibrary_CodeBlocks_LongBlockOverSeveralPages_ContinuesWithoutLossAndKeepsBlankLines
 
       - id: PrintMark-Lib-ThematicBreaks
         title: The library shall render horizontal rules as a visible separation between the parts they divide.
@@ -144,6 +154,7 @@ sections:
           - PrintMark-Rendering-Links
         tests:
           - PrintMarkLibrary_Hyperlinks_AbsoluteLink_ProducesLinkAnnotation
+          - PrintMarkLibrary_Hyperlinks_HttpAutolinksAndBareAddresses_AreClickableAndUnsafeSchemesAreText
 
       - id: PrintMark-Lib-FrontMatter
         title: The library shall not print a YAML front matter block at the start of a Markdown source.
@@ -159,12 +170,14 @@ sections:
       - id: PrintMark-Lib-UnsupportedConstructs
         title: >-
           The library shall never fail because of Markdown it cannot render: it shall replace an unsupported
-          construct (table, image, HTML, footnote) by readable text and report it.
+          construct (table, image, HTML, footnote) by readable text and report it, except HTML comments, which it
+          drops silently.
         tags: [system]
         justification: |
           Authors reuse Markdown written for other renderers. Failing on the first unsupported construct would
           make the tool unusable on such files, and silently dropping content would hide data loss, so the
-          document is completed with a fallback and every fallback is reported.
+          document is completed with a fallback and every fallback is reported. A comment is invisible by definition,
+          so dropping it loses nothing.
         children:
           - PrintMark-MarkdownParser-UnsupportedTables
           - PrintMark-MarkdownParser-UnsupportedImages
@@ -188,6 +201,7 @@ sections:
           - PrintMark-MarkdownParser-DiagnosticLocations
         tests:
           - PrintMarkLibrary_Diagnostics_Construction_ExposesAllFields
+          - PrintMarkLibrary_Diagnostics_SeveralSources_NameSourceAndLineOfEachConstruct
 
       - id: PrintMark-Lib-PageSize
         title: The library shall lay a document out on US Letter or ISO A4 pages.
@@ -243,6 +257,7 @@ sections:
           - PrintMark-Layout-TextFlow
         tests:
           - PrintMarkLibrary_TextWrapping_LongParagraph_WrapsInsideMargins
+          - PrintMarkLibrary_TextWrapping_HyphenatedWords_BreakAfterHyphenWithoutLosingCharacters
 
       - id: PrintMark-Lib-HeadingNumbers
         title: >-
@@ -273,8 +288,9 @@ sections:
 
       - id: PrintMark-Lib-LongContent
         title: >-
-          The library shall keep all text inside the page margins, wrapping words and lines of code that are longer than
-          a line, without losing any character.
+          The library shall keep all text inside the page margins, wrapping words that are longer than a line and
+          lines of code that are longer than the content width (at the content edge, not by clipping), without losing
+          any character.
         tags: [system]
         justification: |
           Long addresses, identifiers, and lines of code are common in technical documents and must not run off the
@@ -283,6 +299,7 @@ sections:
           - PrintMark-Layout-LongContent
         tests:
           - PrintMarkLibrary_LongContent_LongWordAndCodeLine_StayInsideMargins
+          - PrintMarkLibrary_CodeBlocks_LongLinesAndBlankLines_WrapAtContentEdgeAndKeepEveryLine
 
       - id: PrintMark-Lib-Pagination
         title: >-
@@ -343,11 +360,17 @@ sections:
 
       - id: PrintMark-Lib-Deterministic
         title: >-
-          The library shall produce identical output for identical input and options.
+          The library shall produce byte-identical output for identical sources and options on the same .NET runtime,
+          without reading the clock, the machine, the user, or random values (a creation date is recorded only when
+          the options supply one), and shall produce equivalent output, with the same decoded content, but not
+          necessarily the same bytes, on different .NET runtimes.
         tags: [system]
         justification: |
           Reproducible output lets documents be rebuilt and compared, which compliance workflows depend on. The output
           records a creation date only when the caller supplies one, so no clock reading can make two runs differ.
+          Two .NET runtimes can compress the streams of a file differently while both results are valid and decode to
+          the same content, so the library promises identical bytes per runtime and identical content across runtimes;
+          callers that need identical bytes across runtimes can turn compression off.
         children:
           - PrintMark-Layout-Determinism
           - PrintMark-Rendering-Determinism
@@ -390,7 +413,8 @@ sections:
           Mistakes of the caller are programming errors that must surface where they are made, before anything is
           written, and must not be mistaken for problems of the Markdown.
         children:
-          - PrintMark-Compiler-Sources
-          - PrintMark-Compiler-Options
+          - PrintMark-Compiler-SourceList
+          - PrintMark-Compiler-OutputArgument
+          - PrintMark-Compiler-OptionValidation
         tests:
           - PrintMarkLibrary_InvalidArguments_NullEmptyDuplicateAndBadOptions_ThrowArgumentExceptions

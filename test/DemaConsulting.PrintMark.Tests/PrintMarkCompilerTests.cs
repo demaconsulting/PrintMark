@@ -76,6 +76,67 @@ public class PrintMarkCompilerTests
     }
 
     /// <summary>
+    ///     Proves that a stream that fails to accept the file is reported with its own exception and is not closed.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_Compile_FailingStream_ThrowsIoExceptionAndLeavesStreamOpen()
+    {
+        // Arrange: a writable stream that fails every write
+        var compiler = new PrintMarkCompiler();
+        MarkdownSource[] sources = [new("doc.md", "text")];
+        using var stream = new FailingStream();
+
+        // Act
+        var failure = Assert.Throws<IOException>(() => compiler.Compile(sources, stream));
+
+        // Assert: the caller's exception reaches the caller and the stream is not closed by the compiler
+        Assert.Equal("The stream failed.", failure.Message);
+        Assert.True(stream.CanWrite);
+    }
+
+    /// <summary>
+    ///     A writable stream that fails every write.
+    /// </summary>
+    private sealed class FailingStream : Stream
+    {
+        /// <inheritdoc />
+        public override bool CanRead => false;
+
+        /// <inheritdoc />
+        public override bool CanSeek => false;
+
+        /// <inheritdoc />
+        public override bool CanWrite => true;
+
+        /// <inheritdoc />
+        public override long Length => throw new NotSupportedException();
+
+        /// <inheritdoc />
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        /// <inheritdoc />
+        public override void Flush()
+        {
+        }
+
+        /// <inheritdoc />
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        /// <inheritdoc />
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        /// <inheritdoc />
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        /// <inheritdoc />
+        public override void Write(byte[] buffer, int offset, int count) => throw new IOException("The stream failed.");
+    }
+
+    /// <summary>
     ///     Proves that the file overload replaces an existing file with the compiled output, and that a failed compilation
     ///     leaves an existing file untouched.
     /// </summary>
