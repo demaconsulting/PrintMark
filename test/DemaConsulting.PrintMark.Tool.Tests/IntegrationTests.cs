@@ -225,8 +225,8 @@ public class IntegrationTests
                 "--results",
                 resultsFile);
 
-            // Assert: non-zero exit code indicates the error path was triggered
-            Assert.NotEqual(0, exitCode);
+            // Assert: exit code 1 indicates the error path was triggered
+            Assert.Equal(1, exitCode);
             Assert.False(File.Exists(resultsFile), "No file should be created for unsupported extension");
         }
         finally
@@ -347,8 +347,8 @@ public class IntegrationTests
             _dllPath,
             "--unknown");
 
-        // Assert: non-zero exit code and error message naming the unrecognized flag
-        Assert.NotEqual(0, exitCode);
+        // Assert: exit code 1 and error message naming the unrecognized flag
+        Assert.Equal(1, exitCode);
         Assert.Contains("Error", output);
         Assert.Contains("--unknown", output);
     }
@@ -510,6 +510,26 @@ public class IntegrationTests
     }
 
     /// <summary>
+    ///     Test that a --depth outside 1 to 6 is an error with exit code 1.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_DepthOption_OutOfRange_ReportsErrorAndReturnsOne()
+    {
+        // Arrange: (none — constructor initializes _dllPath)
+
+        // Act: run validation with a depth of 7, and with a depth of 0
+        var highExit = Runner.Run(out var highOutput, "dotnet", _dllPath, "--validate", "--depth", "7");
+        var lowExit = Runner.Run(out var lowOutput, "dotnet", _dllPath, "--validate", "--depth", "0");
+
+        // Assert: both are errors that name the option and the range, before any test runs
+        Assert.Equal(1, highExit);
+        Assert.Equal(1, lowExit);
+        Assert.Contains("Error: --depth requires an integer between 1 and 6", highOutput);
+        Assert.Contains("Error: --depth requires an integer between 1 and 6", lowOutput);
+        Assert.DoesNotContain("Total Tests:", highOutput + lowOutput);
+    }
+
+    /// <summary>
     ///     Test that the help verb lists the help topics.
     /// </summary>
     [Fact]
@@ -532,24 +552,79 @@ public class IntegrationTests
     }
 
     /// <summary>
-    ///     Test that an unknown help topic returns the usage-error exit code.
+    ///     Test that an unknown help topic returns the failure exit code of the tool.
     /// </summary>
     [Fact]
-    public void PrintMarkTool_HelpTopics_UnknownTopic_ReturnsUsageError()
+    public void PrintMarkTool_HelpTopics_UnknownTopic_ReturnsOne()
     {
         // Arrange: (none — constructor initializes _dllPath)
 
         // Act: ask for a topic that does not exist
-        var exitCode = Runner.Run(
-            out var output,
+        var exitCode = Runner.RunSeparately(
+            out var stdout,
+            out var stderr,
+            null,
             "dotnet",
             _dllPath,
             "help",
             "no-such-topic");
 
-        // Assert: exit code 2 and a message that names the topic
-        Assert.Equal(2, exitCode);
-        Assert.Contains("no-such-topic", output);
+        // Assert: exit code 1, like every other failure, and a message on standard error that names the topic
+        Assert.Equal(1, exitCode);
+        Assert.Contains("no-such-topic", stderr);
+        Assert.DoesNotContain("no-such-topic", stdout);
+    }
+
+    /// <summary>
+    ///     Test that <c>help --search</c> finds the cards that match the words.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_HelpSearch_Words_ListsMatchingTopics()
+    {
+        // Arrange: (none — constructor initializes _dllPath)
+
+        // Act: search for a word that only the command-line card holds
+        var exitCode = Runner.Run(out var output, "dotnet", _dllPath, "help", "--search", "silent");
+
+        // Assert: the card is listed, and there is no banner
+        Assert.Equal(0, exitCode);
+        Assert.Contains("command-line", output);
+        Assert.DoesNotContain("Copyright", output);
+    }
+
+    /// <summary>
+    ///     Test that <c>help &lt;topic&gt; --example</c> prints one worked example of the topic.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_HelpExample_NamedExample_PrintsTheExample()
+    {
+        // Arrange: (none — constructor initializes _dllPath)
+
+        // Act: ask for the 'compile' example of the command-line card
+        var exitCode = Runner.Run(out var output, "dotnet", _dllPath, "help", "command-line", "--example", "compile");
+
+        // Assert: the command of the example is printed
+        Assert.Equal(0, exitCode);
+        Assert.Contains("printmark guide.md --output guide.pdf", output);
+    }
+
+    /// <summary>
+    ///     Test that <c>help --json</c> prints the topic index as one JSON document.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_HelpJson_Index_PrintsJsonDocument()
+    {
+        // Arrange: (none — constructor initializes _dllPath)
+
+        // Act: ask for the index as JSON
+        var exitCode = Runner.Run(out var output, "dotnet", _dllPath, "help", "--json");
+
+        // Assert: one JSON document that names the tool and lists the topics
+        Assert.Equal(0, exitCode);
+        using var document = System.Text.Json.JsonDocument.Parse(output);
+        Assert.Equal("printmark", document.RootElement.GetProperty("tool").GetString());
+        var ids = document.RootElement.GetProperty("cards").EnumerateArray().Select(card => card.GetProperty("id").GetString());
+        Assert.Equal(HelpCommand.RootCardIds, ids);
     }
 
     /// <summary>
@@ -703,6 +778,27 @@ public class IntegrationTests
     }
 
     /// <summary>
+    ///     Test that the default page size is US Letter.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_PageSizeOption_Default_WritesLetterPages()
+    {
+        // Arrange: a Markdown file
+        using var folder = new TestFolder();
+        var input = folder.Write("guide.md", "Text.\n");
+        var output = folder.Combine("letter.pdf");
+
+        // Act: run the tool without a page size
+        var exitCode = Runner.Run(out _, "dotnet", _dllPath, input, "-o", output);
+
+        // Assert: the page is US Letter, 612 x 792 points
+        Assert.Equal(0, exitCode);
+        using var document = PdfFile.Open(output);
+        Assert.Equal(612, document.Pages[0].MediaBox.Width, 0.01);
+        Assert.Equal(792, document.Pages[0].MediaBox.Height, 0.01);
+    }
+
+    /// <summary>
     ///     Test that --author, --subject, --keywords, and --language are written to the PDF file.
     /// </summary>
     [Fact]
@@ -735,34 +831,59 @@ public class IntegrationTests
     }
 
     /// <summary>
-    ///     Test that --justify and --number-headings change the PDF file.
+    ///     Test that --justify changes the lines of the PDF file and does not number the headings.
     /// </summary>
     [Fact]
-    public void PrintMarkTool_LayoutOptions_Provided_AppliedToPdf()
+    public void PrintMarkTool_JustifyOption_Provided_ChangesLinesOnly()
     {
         // Arrange: a document with headings and a paragraph that wraps over several lines
         using var folder = new TestFolder();
         var words = string.Join(' ', Enumerable.Range(0, 150).Select(i => $"word{i}"));
         var input = folder.Write("guide.md", $"# Intro\n\n## Scope\n\n{words}\n");
         var plain = folder.Combine("plain.pdf");
-        var styled = folder.Combine("styled.pdf");
+        var justified = folder.Combine("justified.pdf");
 
-        // Act: run the tool without and with the layout options
+        // Act: run the tool without and with --justify only
         var plainExit = Runner.Run(out _, "dotnet", _dllPath, input, "-o", plain);
-        var styledExit = Runner.Run(out _, "dotnet", _dllPath, input, "-o", styled, "--justify", "--number-headings");
+        var justifiedExit = Runner.Run(out _, "dotnet", _dllPath, input, "-o", justified, "--justify");
 
-        // Assert: the headings are numbered only in the styled file, and the justification changed its lines
+        // Assert: the justification changed the file, and the headings are still not numbered
         Assert.Equal(0, plainExit);
-        Assert.Equal(0, styledExit);
-        using var plainDocument = PdfFile.Open(plain);
-        using var styledDocument = PdfFile.Open(styled);
-        Assert.DoesNotContain("1.1 Scope", PdfFile.AllText(plainDocument));
-        Assert.Contains("1.1 Scope", PdfFile.AllText(styledDocument));
-        Assert.NotEqual(File.ReadAllBytes(plain), File.ReadAllBytes(styled));
+        Assert.Equal(0, justifiedExit);
+        Assert.NotEqual(File.ReadAllBytes(plain), File.ReadAllBytes(justified));
+        using var justifiedDocument = PdfFile.Open(justified);
+        Assert.DoesNotContain("1.1 Scope", PdfFile.AllText(justifiedDocument));
     }
 
     /// <summary>
-    ///     Test that Markdown the compiler cannot render is reported as a warning, with exit code 0 and a PDF file.
+    ///     Test that --number-headings numbers the headings.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_NumberHeadingsOption_Provided_NumbersHeadings()
+    {
+        // Arrange: a document with headings of two levels
+        using var folder = new TestFolder();
+        var input = folder.Write("guide.md", "# Intro\n\n## Scope\n\nText.\n");
+        var plain = folder.Combine("plain.pdf");
+        var numbered = folder.Combine("numbered.pdf");
+
+        // Act: run the tool without and with --number-headings only
+        var plainExit = Runner.Run(out _, "dotnet", _dllPath, input, "-o", plain);
+        var numberedExit = Runner.Run(out _, "dotnet", _dllPath, input, "-o", numbered, "--number-headings");
+
+        // Assert: the headings are numbered only in the second file
+        Assert.Equal(0, plainExit);
+        Assert.Equal(0, numberedExit);
+        using var plainDocument = PdfFile.Open(plain);
+        using var numberedDocument = PdfFile.Open(numbered);
+        Assert.DoesNotContain("1.1 Scope", PdfFile.AllText(plainDocument));
+        Assert.Contains("1 Intro", PdfFile.AllText(numberedDocument));
+        Assert.Contains("1.1 Scope", PdfFile.AllText(numberedDocument));
+    }
+
+    /// <summary>
+    ///     Test that Markdown the compiler cannot render is reported as a warning on standard error, with exit
+    ///     code 0 and a PDF file.
     /// </summary>
     [Fact]
     public void PrintMarkTool_UnsupportedMarkdown_Warns_ExitsZeroAndWritesPdf()
@@ -772,17 +893,41 @@ public class IntegrationTests
         var input = folder.Write("table.md", "# Table\n\n| a | b |\n|---|---|\n| 1 | 2 |\n");
         var output = folder.Combine("table.pdf");
 
-        // Act: run the tool
-        var exitCode = Runner.Run(out var console, "dotnet", _dllPath, input, "-o", output);
+        // Act: run the tool, capturing the two streams apart
+        var exitCode = Runner.RunSeparately(out var stdout, out var stderr, null, "dotnet", _dllPath, input, "-o", output);
 
-        // Assert: the warning names file, line, and code; the exit code is 0; the file is a PDF file
+        // Assert: the warning names file, line, and code on standard error only; the exit code is 0; the file is a PDF file
         Assert.Equal(0, exitCode);
-        Assert.Matches(@"Warning: .*table\.md:3: PM0001: ", console);
+        Assert.Matches(@"Warning: .*table\.md:3: PM0001: ", stderr);
+        Assert.DoesNotContain("Warning", stdout);
         Assert.True(PdfFile.HasPdfSignature(output));
     }
 
     /// <summary>
-    ///     Test that a missing input file is an error with exit code 1 and no PDF file.
+    ///     Test that a diagnostic prints its severity, file, line, code, and message, and leaves out the file and
+    ///     line when it has none.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_Diagnostics_WithAndWithoutLocation_PrintsLocationWhenKnown()
+    {
+        // Arrange: a document with a table (a diagnostic with file and line) and an empty file (one with neither)
+        using var folder = new TestFolder();
+        var table = folder.Write("table.md", "# Table\n\n| a | b |\n|---|---|\n| 1 | 2 |\n");
+        var empty = folder.Write("empty.md", string.Empty);
+
+        // Act: run the tool on each, capturing the two streams apart
+        var tableExit = Runner.RunSeparately(out _, out var tableError, null, "dotnet", _dllPath, table, "-o", folder.Combine("table.pdf"));
+        var emptyExit = Runner.RunSeparately(out var emptyOutput, out _, null, "dotnet", _dllPath, empty, "-o", folder.Combine("empty.pdf"));
+
+        // Assert: the first has 'Severity: file:line: CODE: message'; the second has 'Severity: CODE: message'
+        Assert.Equal(0, tableExit);
+        Assert.Equal(0, emptyExit);
+        Assert.Matches(@"(?m)^Warning: .*table\.md:3: PM0001: .+$", tableError);
+        Assert.Matches(@"(?m)^Info: PM0009: .+$", emptyOutput);
+    }
+
+    /// <summary>
+    ///     Test that a missing input file is an error on standard error with exit code 1 and no PDF file.
     /// </summary>
     [Fact]
     public void PrintMarkTool_MissingInputFile_Provided_ReportsErrorAndReturnsOne()
@@ -792,13 +937,78 @@ public class IntegrationTests
         var missing = folder.Combine("missing.md");
         var output = folder.Combine("out.pdf");
 
-        // Act: run the tool
-        var exitCode = Runner.Run(out var console, "dotnet", _dllPath, missing, "-o", output);
+        // Act: run the tool, capturing the two streams apart
+        var exitCode = Runner.RunSeparately(out var stdout, out var stderr, null, "dotnet", _dllPath, missing, "-o", output);
 
-        // Assert: the error names the file; no PDF file was written
+        // Assert: the error names the file on standard error only; no PDF file was written
         Assert.Equal(1, exitCode);
-        Assert.Contains($"Error: Input file '{missing}' was not found", console);
+        Assert.Contains($"Error: Input file '{missing}' was not found", stderr);
+        Assert.DoesNotContain("Error:", stdout);
         Assert.False(File.Exists(output));
+    }
+
+    /// <summary>
+    ///     Test that a compilation that fails after the inputs were read keeps an output file that already exists.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_FailedCompile_ExistingOutput_LeavesOutputUntouched()
+    {
+        // Arrange: an existing output file and an option value that the compiler rejects after reading the input
+        using var folder = new TestFolder();
+        var input = folder.Write("guide.md", "Text.\n");
+        var output = folder.Combine("out.pdf");
+        File.WriteAllText(output, "previous content");
+
+        // Act: run the tool with a language that is not a language tag
+        var exitCode = Runner.Run(out var console, "dotnet", _dllPath, input, "-o", output, "--language", "not a tag");
+
+        // Assert: exit code 1, the previous file is exactly as it was, and no temporary file is left behind
+        Assert.Equal(1, exitCode);
+        Assert.Contains("Error:", console);
+        Assert.Equal("previous content", File.ReadAllText(output));
+        Assert.Equal(["guide.md", "out.pdf"], Directory.GetFileSystemEntries(folder.Path).Select(Path.GetFileName).Order().ToArray());
+    }
+
+    /// <summary>
+    ///     Test that a failure while writing the output reports an error and leaves no temporary file.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_OutputCannotBeReplaced_Failure_ReportsErrorAndLeavesNoTemporaryFile()
+    {
+        // Arrange: an output path that is an existing folder, which no file can replace
+        using var folder = new TestFolder();
+        var input = folder.Write("guide.md", "Text.\n");
+        var output = folder.Combine("out.pdf");
+        Directory.CreateDirectory(output);
+
+        // Act: run the tool
+        var exitCode = Runner.Run(out var console, "dotnet", _dllPath, input, "-o", output);
+
+        // Assert: one error line and exit code 1, not a crash; the folder is untouched and no temporary file remains
+        Assert.Equal(1, exitCode);
+        Assert.Matches(@"(?m)^Error: .+$", console);
+        Assert.DoesNotContain("Unexpected error", console);
+        Assert.Equal(["guide.md", "out.pdf"], Directory.GetFileSystemEntries(folder.Path).Select(Path.GetFileName).Order().ToArray());
+        Assert.Empty(Directory.GetFileSystemEntries(output));
+    }
+
+    /// <summary>
+    ///     Test that an output file that is also an input file is refused and the input is kept.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_OutputIsInput_Provided_ReportsErrorAndKeepsInput()
+    {
+        // Arrange: a Markdown file that is also named as the output
+        using var folder = new TestFolder();
+        var input = folder.Write("guide.md", "Text.\n");
+
+        // Act: run the tool
+        var exitCode = Runner.Run(out var console, "dotnet", _dllPath, input, "-o", input);
+
+        // Assert: refused with exit code 1, and the input still holds its Markdown
+        Assert.Equal(1, exitCode);
+        Assert.Contains("is also an input file", console);
+        Assert.Equal("Text.\n", File.ReadAllText(input));
     }
 
     /// <summary>
@@ -866,7 +1076,7 @@ public class IntegrationTests
 
         // Assert: the error names the variable and the value; no file was written
         Assert.Equal(1, exitCode);
-        Assert.Contains("Error: SOURCE_DATE_EPOCH must be a whole number of seconds since 1970-01-01, not 'yesterday'", console);
+        Assert.Contains("Error: SOURCE_DATE_EPOCH must be a whole number of seconds since 1970-01-01, from 0 to 253402300799, not 'yesterday'", console);
         Assert.False(File.Exists(output));
     }
 
@@ -876,20 +1086,48 @@ public class IntegrationTests
     [Fact]
     public void PrintMarkTool_CompileTwice_SameInputs_ProducesIdenticalFiles()
     {
-        // Arrange: a document with several kinds of content
+        // Arrange: a document with several kinds of content, and no creation date
         using var folder = new TestFolder();
         var input = folder.Write("guide.md", "# Guide\n\nText with **bold** and a [link](https://example.com/).\n\n- one\n- two\n");
         var first = folder.Combine("first.pdf");
         var second = folder.Combine("second.pdf");
+        int firstExit = -1;
+        int secondExit = -1;
 
-        // Act: run the tool twice, in two processes
-        var firstExit = Runner.Run(out _, "dotnet", _dllPath, input, "-o", first);
-        var secondExit = Runner.Run(out _, "dotnet", _dllPath, input, "-o", second);
+        // Act: run the tool twice, in two processes of the same runtime, without SOURCE_DATE_EPOCH
+        WithSourceDateEpoch(null, () => firstExit = Runner.Run(out _, "dotnet", _dllPath, input, "-o", first));
+        WithSourceDateEpoch(null, () => secondExit = Runner.Run(out _, "dotnet", _dllPath, input, "-o", second));
 
         // Assert: the files are the same, byte for byte
         Assert.Equal(0, firstExit);
         Assert.Equal(0, secondExit);
         Assert.Equal(File.ReadAllBytes(first), File.ReadAllBytes(second));
+    }
+
+    /// <summary>
+    ///     Test that compiling the same input twice with SOURCE_DATE_EPOCH set gives two identical files.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_CompileTwice_SourceDateEpochSet_ProducesIdenticalFiles()
+    {
+        // Arrange: a document with several kinds of content
+        using var folder = new TestFolder();
+        var input = folder.Write("guide.md", "# Guide\n\nText with **bold** and a [link](https://example.com/).\n\n- one\n- two\n");
+        var first = folder.Combine("first.pdf");
+        var second = folder.Combine("second.pdf");
+        int firstExit = -1;
+        int secondExit = -1;
+
+        // Act: run the tool twice, in two processes of the same runtime, with the same creation date
+        WithSourceDateEpoch("1700000000", () => firstExit = Runner.Run(out _, "dotnet", _dllPath, input, "-o", first));
+        WithSourceDateEpoch("1700000000", () => secondExit = Runner.Run(out _, "dotnet", _dllPath, input, "-o", second));
+
+        // Assert: the files are the same, byte for byte, and carry the date
+        Assert.Equal(0, firstExit);
+        Assert.Equal(0, secondExit);
+        Assert.Equal(File.ReadAllBytes(first), File.ReadAllBytes(second));
+        using var document = PdfFile.Open(first);
+        Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1700000000), document.Info.CreationDate);
     }
 
     /// <summary>

@@ -49,10 +49,49 @@ internal static class CompileCommand
     ///     A missing input file, a missing option, a bad <c>SOURCE_DATE_EPOCH</c>, an option value the library
     ///     rejects, and a compilation with an error diagnostic are written with
     ///     <see cref="Context.WriteError"/>; warnings are written with <see cref="Context.WriteWarning"/> and
-    ///     notes with <see cref="Context.WriteLine"/>. No output file is written after an error. File-system
-    ///     exceptions while reading or writing propagate to <see cref="Program.Main"/>, which reports them.
+    ///     notes with <see cref="Context.WriteLine"/>. No output file is written after an error, and a failure while
+    ///     writing leaves an output file that existed before untouched (the file is written to a temporary file in
+    ///     the folder of the output file, which then replaces it). File-system exceptions while reading or writing
+    ///     propagate to <see cref="Program.Main"/>, which reports them.
     /// </remarks>
-    public static void Run(Context context)
+    public static void Run(Context context) => Run(context, CompileWithLibrary);
+
+    /// <summary>
+    ///     Compiles the Markdown sources into the bytes of a PDF file; the seam through which tests replace the library.
+    /// </summary>
+    /// <param name="sources">The Markdown sources, in command-line order.</param>
+    /// <param name="options">The compile options.</param>
+    /// <param name="result">Receives the diagnostics and the page count.</param>
+    /// <returns>The bytes of the PDF file.</returns>
+    internal delegate byte[] CompileFunction(
+        IReadOnlyList<MarkdownSource> sources,
+        CompileOptions options,
+        out CompileResult result);
+
+    /// <summary>
+    ///     Compiles the sources with the PrintMark library.
+    /// </summary>
+    /// <param name="sources">The Markdown sources, in command-line order.</param>
+    /// <param name="options">The compile options.</param>
+    /// <param name="result">Receives the diagnostics and the page count.</param>
+    /// <returns>The bytes of the PDF file.</returns>
+    private static byte[] CompileWithLibrary(
+        IReadOnlyList<MarkdownSource> sources,
+        CompileOptions options,
+        out CompileResult result) =>
+        new PrintMarkCompiler(options).Compile(sources, out result);
+
+    /// <summary>
+    ///     Compiles the input files of the context into the output file of the context with a given compile function.
+    /// </summary>
+    /// <param name="context">The context with the command-line arguments and the output channels. Must not be null.</param>
+    /// <param name="compile">The function that compiles the sources; <see cref="Run(Context)"/> passes the library.</param>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="context"/> is null.</exception>
+    /// <remarks>
+    ///     The library reports no error diagnostic for any Markdown today, so a test passes a function that does,
+    ///     to verify the handling of an error diagnostic.
+    /// </remarks>
+    internal static void Run(Context context, CompileFunction compile)
     {
         // Validate input
         ArgumentNullException.ThrowIfNull(context);
@@ -71,8 +110,7 @@ internal static class CompileCommand
         CompileResult result;
         try
         {
-            var compiler = new PrintMarkCompiler(CreateOptions(context, creationDate));
-            pdf = compiler.Compile(sources, out result);
+            pdf = compile(sources, CreateOptions(context, creationDate), out result);
         }
         catch (ArgumentException ex)
         {
@@ -88,8 +126,7 @@ internal static class CompileCommand
             return;
         }
 
-        PathHelpers.CreateParentDirectory(context.OutputFile!);
-        File.WriteAllBytes(context.OutputFile!, pdf);
+        WriteAtomically(context.OutputFile!, pdf);
         context.WriteLine($"Wrote {context.OutputFile} ({result.PageCount} {(result.PageCount == 1 ? "page" : "pages")})");
     }
 
@@ -120,25 +157,143 @@ internal static class CompileCommand
             valid = false;
         }
 
-        // Two entries for one file would repeat its content, and the output must never replace an input
-        var outputPath = Path.GetFullPath(context.OutputFile);
-        var seen = new HashSet<string>(StringComparer.Ordinal);
+        // Two entries for one file would repeat its content, and the output must never replace an input; the
+        // comparison asks whether two names reach the same file on this file system, not whether the text is equal
+        var outputPath = GetCanonicalPath(context.OutputFile);
+        var seen = new List<string>();
         foreach (var input in context.InputFiles.Where(File.Exists))
         {
-            var inputPath = Path.GetFullPath(input);
-            if (!seen.Add(inputPath))
+            var inputPath = GetCanonicalPath(input);
+            if (seen.Exists(other => IsSameFile(other, inputPath)))
             {
                 context.WriteError($"Error: Input file '{input}' is listed more than once");
                 valid = false;
             }
-            else if (string.Equals(inputPath, outputPath, StringComparison.Ordinal))
+            else
             {
-                context.WriteError($"Error: The output file '{context.OutputFile}' is also an input file");
-                valid = false;
+                seen.Add(inputPath);
+                if (IsSameFile(inputPath, outputPath))
+                {
+                    context.WriteError($"Error: The output file '{context.OutputFile}' is also an input file");
+                    valid = false;
+                }
             }
         }
 
         return valid;
+    }
+
+    /// <summary>
+    ///     Gets the full path of a file, following a symbolic link to its target.
+    /// </summary>
+    /// <param name="path">The path as typed.</param>
+    /// <returns>The full path of the file, or of the file that the link points to.</returns>
+    private static string GetCanonicalPath(string path)
+    {
+        var fullPath = Path.GetFullPath(path);
+        try
+        {
+            // A link that cannot be resolved (for example a broken one) is compared by its own path
+            return new FileInfo(fullPath).ResolveLinkTarget(returnFinalTarget: true)?.FullName ?? fullPath;
+        }
+        catch (IOException)
+        {
+            return fullPath;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return fullPath;
+        }
+    }
+
+    /// <summary>
+    ///     Determines whether two full paths name the same file on this file system.
+    /// </summary>
+    /// <param name="first">The full path of the first file.</param>
+    /// <param name="second">The full path of the second file; need not exist.</param>
+    /// <returns>
+    ///     <see langword="true"/> when the paths are equal, or differ only in letter case and the file system
+    ///     treats them as one file; otherwise <see langword="false"/>.
+    /// </returns>
+    /// <remarks>
+    ///     Whether letter case matters is a property of the volume (Windows and the default macOS volumes ignore
+    ///     it; Linux does not), so it is asked of the file system instead of the platform: when the two paths
+    ///     differ only in case, they are the same file when both exist and carry the same size and time stamps.
+    ///     On a case-sensitive volume a second file with a case-variant name does not exist, or is another file.
+    /// </remarks>
+    private static bool IsSameFile(string first, string second)
+    {
+        if (string.Equals(first, second, StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        if (!string.Equals(first, second, StringComparison.OrdinalIgnoreCase)
+            || !File.Exists(first)
+            || !File.Exists(second))
+        {
+            return false;
+        }
+
+        var a = new FileInfo(first);
+        var b = new FileInfo(second);
+        return a.Length == b.Length
+               && a.LastWriteTimeUtc == b.LastWriteTimeUtc
+               && a.CreationTimeUtc == b.CreationTimeUtc;
+    }
+
+    /// <summary>
+    ///     Writes the PDF file by writing a temporary file next to it and moving that over the output file.
+    /// </summary>
+    /// <param name="outputFile">The path of the output file; its folder is created when it does not exist.</param>
+    /// <param name="pdf">The bytes of the PDF file.</param>
+    /// <remarks>
+    ///     The output file is replaced only when the whole content was written, so a failure leaves any output
+    ///     file that existed before untouched, and a reader never sees a half-written file. The temporary file is
+    ///     removed when the write or the move fails; the exception then propagates.
+    /// </remarks>
+    private static void WriteAtomically(string outputFile, byte[] pdf)
+    {
+        PathHelpers.CreateParentDirectory(outputFile);
+
+        // The temporary file lies in the folder of the output file so that the move stays on one volume
+        var fullPath = Path.GetFullPath(outputFile);
+        var directory = Path.GetDirectoryName(fullPath) ?? Path.GetPathRoot(fullPath)!;
+        var temporary = Path.Join(directory, $".{Path.GetFileName(fullPath)}.{Guid.NewGuid():N}.tmp");
+        var moved = false;
+        try
+        {
+            File.WriteAllBytes(temporary, pdf);
+            File.Move(temporary, fullPath, overwrite: true);
+            moved = true;
+        }
+        finally
+        {
+            if (!moved)
+            {
+                DeleteQuietly(temporary);
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Deletes a file and ignores a failure, so that the original exception of the caller is the one reported.
+    /// </summary>
+    /// <param name="path">The path of the file.</param>
+    private static void DeleteQuietly(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (IOException)
+        {
+            // Nothing more can be done; the exception that made the write fail is the one to report
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // Nothing more can be done; the exception that made the write fail is the one to report
+        }
     }
 
     /// <summary>
@@ -158,14 +313,18 @@ internal static class CompileCommand
             return true;
         }
 
+        // Digits only (NumberStyles.None allows no sign, fraction, or inner space), from 0 to the last second that
+        // DateTimeOffset can represent
+        const long maxSeconds = 253402300799; // 9999-12-31T23:59:59Z, DateTimeOffset.MaxValue
         if (long.TryParse(value.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var seconds)
-            && seconds <= DateTimeOffset.MaxValue.ToUnixTimeSeconds())
+            && seconds <= maxSeconds)
         {
             creationDate = DateTimeOffset.FromUnixTimeSeconds(seconds);
             return true;
         }
 
-        context.WriteError($"Error: {SourceDateEpochVariable} must be a whole number of seconds since 1970-01-01, not '{value}'");
+        context.WriteError(
+            $"Error: {SourceDateEpochVariable} must be a whole number of seconds since 1970-01-01, from 0 to {maxSeconds}, not '{value}'");
         return false;
     }
 

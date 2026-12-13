@@ -53,6 +53,30 @@ internal static class Runner
         string program,
         params string[] arguments)
     {
+        // Combine stdout and stderr: standard output first, then standard error
+        var exitCode = RunSeparately(out var stdout, out var stderr, workingDirectory, program, arguments);
+        output = stdout + stderr;
+        return exitCode;
+    }
+
+    /// <summary>
+    ///     Runs the specified program in a working directory and captures standard output and standard error
+    ///     separately.
+    /// </summary>
+    /// <param name="stdout">Program standard output.</param>
+    /// <param name="stderr">Program standard error.</param>
+    /// <param name="workingDirectory">Working directory for the process, or null for the current directory.</param>
+    /// <param name="program">Program name or path.</param>
+    /// <param name="arguments">Program arguments.</param>
+    /// <returns>Program exit code.</returns>
+    /// <exception cref="InvalidOperationException">Thrown when process fails to start.</exception>
+    public static int RunSeparately(
+        out string stdout,
+        out string stderr,
+        string? workingDirectory,
+        string program,
+        params string[] arguments)
+    {
         // Construct the start information
         var startInfo = new ProcessStartInfo(program)
         {
@@ -85,10 +109,9 @@ internal static class Runner
         // Wait for the process to exit
         process.WaitForExit();
 
-        // Combine stdout and stderr, save the output and return the exit code
-        var stdout = outputTask.GetAwaiter().GetResult();
-        var stderr = errorTask.GetAwaiter().GetResult();
-        output = stdout + stderr;
+        // Save both outputs and return the exit code
+        stdout = outputTask.GetAwaiter().GetResult();
+        stderr = errorTask.GetAwaiter().GetResult();
         return process.ExitCode;
     }
 }

@@ -55,7 +55,15 @@ public class CompileCommandTests
     /// </summary>
     /// <param name="args">The command-line arguments.</param>
     /// <returns>The exit code and the captured output.</returns>
-    private static RunResult Run(params string[] args)
+    private static RunResult Run(params string[] args) => RunWith(null, args);
+
+    /// <summary>
+    ///     Runs the command with a given compile function on a context created from arguments, capturing the console.
+    /// </summary>
+    /// <param name="compile">The compile function, or <see langword="null"/> for the library.</param>
+    /// <param name="args">The command-line arguments.</param>
+    /// <returns>The exit code and the captured output.</returns>
+    private static RunResult RunWith(CompileCommand.CompileFunction? compile, params string[] args)
     {
         var originalOut = Console.Out;
         var originalError = Console.Error;
@@ -67,7 +75,15 @@ public class CompileCommandTests
             Console.SetError(error);
 
             using var context = Context.Create(args);
-            CompileCommand.Run(context);
+            if (compile is null)
+            {
+                CompileCommand.Run(context);
+            }
+            else
+            {
+                CompileCommand.Run(context, compile);
+            }
+
             return new RunResult(context.ExitCode, output.ToString(), error.ToString());
         }
         finally
@@ -75,6 +91,74 @@ public class CompileCommandTests
             Console.SetOut(originalOut);
             Console.SetError(originalError);
         }
+    }
+
+    /// <summary>
+    ///     A compile function that reports an error, a warning, and a note, as the library does for no Markdown today.
+    /// </summary>
+    /// <param name="sources">The Markdown sources.</param>
+    /// <param name="options">The compile options.</param>
+    /// <param name="result">Receives the three diagnostics.</param>
+    /// <returns>Some bytes that must never be written.</returns>
+    private static byte[] CompileWithError(
+        IReadOnlyList<MarkdownSource> sources,
+        CompileOptions options,
+        out CompileResult result)
+    {
+        result = new CompileResult(
+            [
+                new Diagnostic(DiagnosticSeverity.Error, "PM9999", "Something failed", sources[0].Name, 3),
+                new Diagnostic(DiagnosticSeverity.Warning, "PM9998", "Something is doubtful", null, null),
+                new Diagnostic(DiagnosticSeverity.Info, "PM9997", "Something is noted", sources[0].Name, null)
+            ],
+            1);
+        return [1, 2, 3];
+    }
+
+    /// <summary>
+    ///     Test that a compilation with an error diagnostic reports every diagnostic on its channel, exits with 1,
+    ///     and writes no output file.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_ErrorDiagnostic_ReportsOnStderrExitsOneAndWritesNothing()
+    {
+        // Arrange: an input file and a compile function that reports an error, a warning, and a note
+        using var folder = new TestFolder();
+        var input = folder.Write("guide.md", Guide);
+        var output = folder.Combine("guide.pdf");
+
+        // Act: compile it
+        var result = RunWith(CompileWithError, input, "-o", output);
+
+        // Assert: the error and the warning are on standard error, the note is on standard output, the exit code
+        // is 1, and no file was written
+        Assert.Equal(1, result.ExitCode);
+        Assert.Contains($"Error: {input}:3: PM9999: Something failed", result.Error);
+        Assert.Contains("Warning: PM9998: Something is doubtful", result.Error);
+        Assert.Contains($"Error: '{output}' was not written because the compilation failed", result.Error);
+        Assert.Contains($"Info: {input}: PM9997: Something is noted", result.Output);
+        Assert.DoesNotContain("Wrote", result.Output);
+        Assert.False(File.Exists(output));
+    }
+
+    /// <summary>
+    ///     Test that a compilation with an error diagnostic leaves an output file that already exists untouched.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_ErrorDiagnostic_ExistingOutputUntouched()
+    {
+        // Arrange: an input file, an output file with other content, and a compile function that reports an error
+        using var folder = new TestFolder();
+        var input = folder.Write("guide.md", Guide);
+        var output = folder.Write("guide.pdf", "previous content");
+
+        // Act: compile it
+        var result = RunWith(CompileWithError, input, "-o", output);
+
+        // Assert: exit code 1, the output is exactly as it was, and no temporary file remains
+        Assert.Equal(1, result.ExitCode);
+        Assert.Equal("previous content", File.ReadAllText(output));
+        Assert.Equal(["guide.md", "guide.pdf"], EntryNames(folder));
     }
 
     /// <summary>
@@ -433,15 +517,73 @@ public class CompileCommandTests
         var input = folder.Write("guide.md", Guide);
         var output = folder.Combine("guide.pdf");
 
-        foreach (var value in new[] { "abc", "-5", "1.5", "99999999999999999999", "999999999999" })
+        foreach (var value in new[] { "abc", "-5", "+5", "1.5", "1e3", "0x10", "99999999999999999999", "253402300800", "999999999999" })
         {
             // Act: compile it with a value that is not a date
             var result = WithSourceDateEpoch(value, () => Run(input, "-o", output));
 
-            // Assert: the error names the variable and the value, and no file is written
+            // Assert: the error names the variable, the range, and the value, and no file is written
             Assert.Equal(1, result.ExitCode);
-            Assert.Contains($"Error: SOURCE_DATE_EPOCH must be a whole number of seconds since 1970-01-01, not '{value}'", result.Error);
+            Assert.Contains(
+                $"Error: SOURCE_DATE_EPOCH must be a whole number of seconds since 1970-01-01, from 0 to 253402300799, not '{value}'",
+                result.Error);
             Assert.False(File.Exists(output));
+        }
+    }
+
+    /// <summary>
+    ///     Test that the two ends of the accepted SOURCE_DATE_EPOCH range, and a value with surrounding blanks,
+    ///     are dates.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_SourceDateEpochBoundaries_AreAccepted()
+    {
+        // Arrange: one Markdown file, and the values at the ends of the range
+        using var folder = new TestFolder();
+        var input = folder.Write("guide.md", Guide);
+        var cases = new (string Value, long Seconds)[]
+        {
+            ("0", 0),
+            ("253402300799", 253402300799),
+            ("  1700000000  ", 1700000000),
+            ("0001700000000", 1700000000)
+        };
+
+        foreach (var (value, seconds) in cases)
+        {
+            var output = folder.Combine($"out-{seconds}.pdf");
+
+            // Act: compile it with the value
+            var result = WithSourceDateEpoch(value, () => Run(input, "-o", output));
+
+            // Assert: success, and the creation date is that instant
+            Assert.True(result.ExitCode == 0, $"'{value}': {result.Error}");
+            using var document = PdfFile.Open(output);
+            Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(seconds), document.Info.CreationDate);
+        }
+    }
+
+    /// <summary>
+    ///     Test that an empty or blank SOURCE_DATE_EPOCH asks for nothing: the file carries no date.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_EmptySourceDateEpoch_WritesNoCreationDate()
+    {
+        // Arrange: one Markdown file
+        using var folder = new TestFolder();
+        var input = folder.Write("guide.md", Guide);
+
+        foreach (var value in new[] { string.Empty, "   " })
+        {
+            var output = folder.Combine($"out-{value.Length}.pdf");
+
+            // Act: compile it with the empty variable
+            var result = WithSourceDateEpoch(value, () => Run(input, "-o", output));
+
+            // Assert: success and no creation date
+            Assert.Equal(0, result.ExitCode);
+            using var document = PdfFile.Open(output);
+            Assert.Null(document.Info.CreationDate);
         }
     }
 
@@ -465,6 +607,175 @@ public class CompileCommandTests
         Assert.Equal(0, firstResult.ExitCode);
         Assert.Equal(0, secondResult.ExitCode);
         Assert.Equal(File.ReadAllBytes(first), File.ReadAllBytes(second));
+    }
+
+    /// <summary>
+    ///     Counts the entries of a folder, which shows that no temporary file is left behind.
+    /// </summary>
+    /// <param name="folder">The folder.</param>
+    /// <returns>The sorted names of the entries.</returns>
+    private static string[] EntryNames(TestFolder folder) =>
+        Directory.GetFileSystemEntries(folder.Path).Select(Path.GetFileName).OfType<string>().Order(StringComparer.Ordinal).ToArray();
+
+    /// <summary>
+    ///     Test that an output file that exists is replaced by the new PDF file, and that no temporary file remains.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_ExistingOutput_ReplacedOnSuccess()
+    {
+        // Arrange: an input file and an output file that already holds other content
+        using var folder = new TestFolder();
+        var input = folder.Write("guide.md", Guide);
+        var output = folder.Write("guide.pdf", "previous content");
+
+        // Act: compile it
+        var result = Run(input, "-o", output);
+
+        // Assert: the file is now a PDF file, and the folder holds only the two files
+        Assert.Equal(0, result.ExitCode);
+        Assert.True(PdfFile.HasPdfSignature(output));
+        Assert.Equal(["guide.md", "guide.pdf"], EntryNames(folder));
+    }
+
+    /// <summary>
+    ///     Test that a compilation that fails after the files were read leaves an existing output file untouched.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_CompileFails_ExistingOutputUntouched()
+    {
+        // Arrange: an input file, an output file with other content, and a language that the compiler rejects
+        using var folder = new TestFolder();
+        var input = folder.Write("guide.md", Guide);
+        var output = folder.Write("guide.pdf", "previous content");
+
+        // Act: compile it
+        var result = Run(input, "-o", output, "--language", "not a tag");
+
+        // Assert: the error is reported, the output is exactly as it was, and no temporary file remains
+        Assert.Equal(1, result.ExitCode);
+        Assert.Equal("previous content", File.ReadAllText(output));
+        Assert.Equal(["guide.md", "guide.pdf"], EntryNames(folder));
+    }
+
+    /// <summary>
+    ///     Test that a failure while replacing the output file propagates and leaves no temporary file.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_OutputIsFolder_ThrowsAndLeavesNoTemporaryFile()
+    {
+        // Arrange: an input file and an output path that is a folder, which no file can replace
+        using var folder = new TestFolder();
+        var input = folder.Write("guide.md", Guide);
+        var output = folder.Combine("guide.pdf");
+        Directory.CreateDirectory(output);
+
+        // Act: compile it
+        var exception = Record.Exception(() => Run(input, "-o", output));
+
+        // Assert: a file-system exception reaches the caller, the folder is untouched, and no temporary file remains
+        Assert.True(exception is IOException or UnauthorizedAccessException, exception?.GetType().Name ?? "no exception");
+        Assert.Equal(["guide.md", "guide.pdf"], EntryNames(folder));
+        Assert.Empty(Directory.GetFileSystemEntries(output));
+    }
+
+    /// <summary>
+    ///     Test that an output file whose name differs from an input file only in letter case is refused exactly
+    ///     when the file system treats the two names as one file.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_OutputDiffersInCaseFromInput_RefusedOnlyOnCaseInsensitiveVolume()
+    {
+        // Arrange: a Markdown file, and the same name in upper case as the output; the volume decides whether
+        // that is the same file, which the existence of the upper-case name shows
+        using var folder = new TestFolder();
+        var input = folder.Write("guide.md", Guide);
+        var alias = folder.Combine("GUIDE.MD");
+        var sameFile = File.Exists(alias);
+
+        // Act: compile it
+        var result = Run(input, "-o", alias);
+
+        // Assert: when the names reach one file, the run is refused and the input is intact; otherwise it is a
+        // different file that may be written
+        if (sameFile)
+        {
+            Assert.Equal(1, result.ExitCode);
+            Assert.Contains("is also an input file", result.Error);
+            Assert.Equal(Guide, File.ReadAllText(input));
+        }
+        else
+        {
+            Assert.Equal(0, result.ExitCode);
+            Assert.Equal(Guide, File.ReadAllText(input));
+            Assert.True(PdfFile.HasPdfSignature(alias));
+        }
+    }
+
+    /// <summary>
+    ///     Test that two input names that differ only in letter case are one repeated input exactly when the file
+    ///     system treats them as one file, and two inputs otherwise.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_InputsDifferInCase_RepeatedOnlyOnCaseInsensitiveVolume()
+    {
+        // Arrange: a Markdown file, and the same name in upper case; the volume decides whether that is the same
+        // file, which the existence of the upper-case name shows
+        using var folder = new TestFolder();
+        var input = folder.Write("guide.md", Guide);
+        var alias = folder.Combine("GUIDE.MD");
+        var sameFile = File.Exists(alias);
+        if (!sameFile)
+        {
+            File.WriteAllText(alias, "Second file.\n");
+        }
+
+        var output = folder.Combine("out.pdf");
+
+        // Act: compile both names
+        var result = Run(input, alias, "-o", output);
+
+        // Assert: one file named twice is refused and nothing is written; two files are both compiled
+        if (sameFile)
+        {
+            Assert.Equal(1, result.ExitCode);
+            Assert.Contains("is listed more than once", result.Error);
+            Assert.False(File.Exists(output));
+        }
+        else
+        {
+            Assert.Equal(0, result.ExitCode);
+            using var document = PdfFile.Open(output);
+            Assert.Contains("Second file.", PdfFile.AllText(document));
+        }
+    }
+
+    /// <summary>
+    ///     Test that an output path that is a symbolic link to an input file is refused and the input is kept.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_OutputIsLinkToInput_ReportsError()
+    {
+        // Arrange: a Markdown file and a symbolic link to it, named as the output
+        using var folder = new TestFolder();
+        var input = folder.Write("guide.md", Guide);
+        var link = folder.Combine("link.pdf");
+        try
+        {
+            File.CreateSymbolicLink(link, input);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
+        {
+            Assert.Skip("The file system or the user does not allow symbolic links.");
+            return;
+        }
+
+        // Act: compile it onto the link
+        var result = Run(input, "-o", link);
+
+        // Assert: refused, and the input still holds its Markdown
+        Assert.Equal(1, result.ExitCode);
+        Assert.Contains("is also an input file", result.Error);
+        Assert.Equal(Guide, File.ReadAllText(input));
     }
 
     /// <summary>
