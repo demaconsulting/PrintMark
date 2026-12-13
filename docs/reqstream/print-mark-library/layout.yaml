@@ -14,18 +14,35 @@ sections:
           - id: PrintMark-Layout-Pages
             title: >-
               The Layout subsystem shall arrange a document on pages of the size and margins of the theme as boxes with
-              a position and a size and with the spacing of the theme between blocks, such that all content lies inside
-              the content area, which excludes the space that the running header and footer need.
+              a position and a size, such that all content lies inside the content area, which excludes the space that
+              the running header and footer need; the only content that may extend beyond the content area is a single
+              row that is taller than the content area itself.
             justification: |
               Rendering needs exact positions, and the output must respect the page and margins the theme describes
               for the chosen paper size; content outside the margins would be cut off by printers or overlap the
-              header and footer. Consistent spacing is what makes the blocks read as one document.
+              header and footer.
             tests:
               - LayoutSubsystem_Paginate_MixedDocument_PlacesEveryBoxInsideContentArea
               - LayoutSubsystem_Paginate_PageSizes_UseThemePageGeometry
+              - LayoutSubsystem_Paginate_DeeplyNestedContent_StaysInsideContentArea
             children:
               - PrintMark-Paginator-ContentArea
+              - PrintMark-Paginator-FurnitureClearance
               - PrintMark-PageLayout-Geometry
+              - PrintMark-PageLayout-Pages
+              - PrintMark-BlockLayouter-NestingLimit
+
+          - id: PrintMark-Layout-BlockSpacing
+            title: >-
+              The Layout subsystem shall separate the blocks of a document by the spacing of the theme: the larger of
+              the space below the first block and the space above the second, and no extra space between the lines of
+              one block.
+            justification: |
+              Consistent spacing is what makes the blocks read as one document, and taking the larger of two adjacent
+              spaces keeps the gaps predictable whichever blocks meet.
+            tests:
+              - LayoutSubsystem_Paginate_Blocks_AreSeparatedByThemeSpacing
+            children:
               - PrintMark-BlockLayouter-Spacing
 
           - id: PrintMark-Layout-TextFlow
@@ -40,6 +57,8 @@ sections:
               - LayoutSubsystem_Paginate_LongParagraph_WrapsInsideContentWidthKeepingAllWords
             children:
               - PrintMark-LineBreaker-GreedyWrap
+              - PrintMark-LineBreaker-WhiteSpace
+              - PrintMark-LineBreaker-NonBreakingSpace
               - PrintMark-LineBreaker-HyphenBreaks
               - PrintMark-LineBreaker-LineBreaks
               - PrintMark-BlockLayouter-Paragraphs
@@ -81,6 +100,7 @@ sections:
             children:
               - PrintMark-BlockLayouter-InlineFormatting
               - PrintMark-LineBreaker-InlineStyles
+              - PrintMark-LineBreaker-StyledWords
 
           - id: PrintMark-Layout-Lists
             title: >-
@@ -93,6 +113,7 @@ sections:
               - LayoutSubsystem_Paginate_NestedLists_MarkersAndIndentation
             children:
               - PrintMark-BlockLayouter-Lists
+              - PrintMark-BlockLayouter-ListSpacing
 
           - id: PrintMark-Layout-BlockQuotes
             title: >-
@@ -103,23 +124,31 @@ sections:
               runs across a page.
             tests:
               - LayoutSubsystem_Paginate_BlockQuote_IndentedWithBar
+              - LayoutSubsystem_Paginate_BlockQuoteAcrossPages_BarContinuesOnEachPage
             children:
               - PrintMark-BlockLayouter-BlockQuotes
               - PrintMark-Paginator-Decorations
+              - PrintMark-Paginator-DecorationOrder
 
           - id: PrintMark-Layout-CodeBlocks
             title: >-
-              The Layout subsystem shall draw a code block verbatim in the fixed-pitch face on a shaded panel that stays
-              continuous over its lines and over page breaks, keeping indentation and blank lines.
+              The Layout subsystem shall draw a code block in the fixed-pitch face on a shaded panel that stays
+              continuous over its lines and over page breaks, keeping every character, indentation, and blank line as
+              written (tabs are expanded to tab stops of four columns and nothing is reflowed or trimmed), and shall
+              wrap a line that is longer than the content width at the content edge between characters instead of
+              clipping it.
             justification: |
               Whitespace and line structure are part of code, and the panel marks where code starts and ends, also
-              when a long listing runs across pages.
+              when a long listing runs across pages; a line that does not fit must stay readable in full instead of
+              being cut off at the margin.
             tests:
               - LayoutSubsystem_Paginate_CodeBlock_VerbatimMonospaceOnPanel
+              - LayoutSubsystem_Paginate_CodeBlockAcrossPages_KeepsTextAndPanelContinuous
             children:
               - PrintMark-BlockLayouter-CodeBlocks
               - PrintMark-LineBreaker-PreformattedWrap
               - PrintMark-Paginator-Decorations
+              - PrintMark-Paginator-DecorationOrder
 
           - id: PrintMark-Layout-ThematicBreaks
             title: >-
@@ -154,11 +183,13 @@ sections:
               alone avoids stretching sparse lines.
             tests:
               - LayoutSubsystem_Paginate_JustifiedParagraph_FillsLineWidth
+              - LayoutSubsystem_Paginate_JustifiedParagraphWithExplicitBreak_LeavesBreakLinesAlone
             children:
               - PrintMark-LineBreaker-Justification
               - PrintMark-BlockLayouter-Alignment
-              - PrintMark-Paginator-Placement
+              - PrintMark-Paginator-JustifiedText
               - PrintMark-PageLayout-TextContent
+              - PrintMark-PageLayout-JustificationRecord
 
           - id: PrintMark-Layout-LongContent
             title: >-
@@ -169,6 +200,7 @@ sections:
               rather than run off the page.
             tests:
               - LayoutSubsystem_Paginate_LongWordAndLongCodeLine_StayInsideContentArea
+              - LayoutSubsystem_Paginate_CodeBlockAcrossPages_KeepsTextAndPanelContinuous
             children:
               - PrintMark-LineBreaker-LongWords
               - PrintMark-LineBreaker-PreformattedWrap
@@ -176,16 +208,21 @@ sections:
           - id: PrintMark-Layout-Pagination
             title: >-
               The Layout subsystem shall continue a document on as many pages as needed, in order and without losing
-              content, breaking a page only where it keeps a heading with its text and leaves at least two lines of a
-              paragraph on each side of the break.
+              content, starting each page at the top of the content area, breaking a page only where it keeps a heading
+              with its text and leaves at least two lines of a paragraph on each side of the break, and giving a
+              document without content one page.
             justification: |
               Documents are longer than a page; page breaks must not lose content and should not leave a lone heading
-              or a lone line of a paragraph (a widow or orphan) on a page.
+              or a lone line of a paragraph (a widow or orphan) on a page, and even an empty document needs a page to
+              be a valid document.
             tests:
               - LayoutSubsystem_Paginate_LongDocument_BreaksPagesInOrderWithoutLoss
               - LayoutSubsystem_Paginate_PageEnd_KeepsHeadingWithNextAndAvoidsWidowsAndOrphans
+              - LayoutSubsystem_Paginate_EmptyDocument_HasOnePage
             children:
               - PrintMark-Paginator-PageBreaks
+              - PrintMark-Paginator-PageTop
+              - PrintMark-Paginator-EmptyDocument
               - PrintMark-Paginator-KeepWithNext
               - PrintMark-Paginator-WidowOrphan
 
@@ -199,6 +236,7 @@ sections:
               - LayoutSubsystem_Paginate_RunningText_ShowsTitleAndPageNumbersOnEveryPage
             children:
               - PrintMark-Paginator-RunningText
+              - PrintMark-Paginator-RunningTextFit
 
           - id: PrintMark-Layout-Fonts
             title: >-
@@ -241,11 +279,14 @@ sections:
             children:
               - PrintMark-BlockLayouter-Structure
               - PrintMark-PageLayout-Structure
+              - PrintMark-PageLayout-StructurePath
 
           - id: PrintMark-Layout-NeverFails
             title: >-
               The Layout subsystem shall lay out every document without failing: it shall skip a block it does not
-              know with a warning and shall place every row even when a row is taller than a page.
+              know with a warning and shall place every row even when a row is taller than a page (such a row stands
+              alone on a page and extends beyond the content area, which is the only exception to keeping content
+              inside it).
             justification: |
               A compile must always produce a document; content that cannot be handled is reported rather than being
               the reason for a failure or an endless loop.
@@ -258,11 +299,13 @@ sections:
           - id: PrintMark-Layout-Determinism
             title: >-
               The Layout subsystem shall give the same pages, boxes, and text for the same document, theme, and title
-              every time.
+              every time, and shall hand over a layout that does not change after it was produced.
             justification: |
               Reproducible output is a requirement of the library, and it begins with a layout that depends on nothing
-              but its inputs.
+              but its inputs and that cannot be altered through the collections it was built from.
             tests:
               - LayoutSubsystem_Paginate_SameInputTwice_GivesSameLayout
+              - LayoutSubsystem_Paginate_Layout_CannotBeChangedThroughItsCollections
             children:
               - PrintMark-Paginator-Deterministic
+              - PrintMark-PageLayout-Immutability

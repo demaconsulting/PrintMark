@@ -226,6 +226,7 @@ sections:
           colors with enough contrast against the paper, make the output usable by readers with low vision.
         children:
           - PrintMark-Theming-DefaultAppearance
+          - PrintMark-Layout-BlockSpacing
         tests:
           - PrintMarkLibrary_DefaultAppearance_NoConfiguration_ProducesStyledDocument
 

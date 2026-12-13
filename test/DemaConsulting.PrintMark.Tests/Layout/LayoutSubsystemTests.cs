@@ -58,6 +58,35 @@ public class LayoutSubsystemTests
             Assert.True(item.Bounds.Y >= margins.Top - 0.001);
             Assert.True(item.Bounds.Bottom <= theme.Page.Height - margins.Bottom + 0.001);
         });
+
+        // Assert: the content area also excludes the running header and footer of every page
+        foreach (var page in layout.Pages)
+        {
+            var header = page.Items.OfType<PlacedText>().Single(text => text.Role == ItemRole.Header);
+            var footer = page.Items.OfType<PlacedText>().Single(text => text.Role == ItemRole.Footer);
+            var pageContent = page.Items.Where(item => item is not PlacedText { Role: not ItemRole.Content }).ToList();
+            Assert.All(pageContent, item => Assert.True(item.Bounds.Y >= header.Bounds.Bottom - 0.001, $"page {page.Number}"));
+            Assert.All(pageContent, item => Assert.True(item.Bounds.Bottom <= footer.Bounds.Y + 0.001, $"page {page.Number}"));
+        }
+    }
+
+    /// <summary>
+    ///     Proves that the blocks of a document are separated by the spacing of the theme: the space between two
+    ///     paragraphs is the larger of the space below the first and the space above the second.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_Paginate_Blocks_AreSeparatedByThemeSpacing()
+    {
+        // Arrange: a theme with distinct spacing around paragraphs, so that the rule (the larger value) is visible
+        var theme = DefaultTheme();
+        theme = theme with { Body = theme.Body with { SpaceBefore = 3, SpaceAfter = 11 } };
+
+        // Act
+        var page = Paginator.Paginate(Doc(Para("one"), Para("two")), theme, FontLibrary.Default, "t").Pages[0];
+
+        // Assert
+        var lines = ContentOf(page);
+        Assert.Equal(11, lines[1].Bounds.Y - lines[0].Bounds.Bottom, 6);
     }
 
     /// <summary>
@@ -129,6 +158,57 @@ public class LayoutSubsystemTests
         Assert.Equal("unknown.md", diagnostic.Source);
         Assert.Equal(5, diagnostic.Line);
     }
+
+    /// <summary>
+    ///     Proves that a document without content still has one page, with the running header and footer.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_Paginate_EmptyDocument_HasOnePage()
+    {
+        // Act
+        var layout = Paginate(Doc());
+
+        // Assert
+        var page = Assert.Single(layout.Pages);
+        Assert.Equal(1, page.Number);
+        Assert.Empty(ContentOf(page));
+        Assert.Equal(2, page.Items.OfType<PlacedText>().Count(text => text.Role != ItemRole.Content));
+    }
+
+    /// <summary>
+    ///     Proves that very deeply nested lists and quotations stay inside the content area: whatever the nesting, no
+    ///     box reaches past the margins and no text is lost.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_Paginate_DeeplyNestedContent_StaysInsideContentArea()
+    {
+        // Arrange: thirty levels of nested lists and of nested quotations around a paragraph and some code
+        Block list = Para("list core");
+        Block quote = Code("quote core");
+        for (var i = 0; i < 30; i++)
+        {
+            list = new ListBlock(false, 1, true, [Item(Para("level " + i), list)], Source, 1);
+            quote = Quote(quote);
+        }
+
+        var theme = DefaultTheme();
+        var margins = theme.Page.Margins;
+
+        // Act
+        var layout = Paginator.Paginate(Doc(list, quote), theme, FontLibrary.Default, "t");
+
+        // Assert: every content box is between the margins, and the innermost text is all there
+        var content = layout.Pages.SelectMany(page => page.Items).Where(item => item is not PlacedText { Role: not ItemRole.Content }).ToList();
+        Assert.All(content, item =>
+        {
+            Assert.True(item.Bounds.X >= margins.Left - 0.001, $"{item}");
+            Assert.True(item.Bounds.Right <= theme.Page.Width - margins.Right + 0.001, $"{item}");
+        });
+        var text = string.Concat(layout.Pages.SelectMany(ContentOf).Select(line => line.Text)).Replace(" ", string.Empty, StringComparison.Ordinal);
+        Assert.Contains("list core".Replace(" ", string.Empty, StringComparison.Ordinal), text, StringComparison.Ordinal);
+        Assert.Contains("quote core".Replace(" ", string.Empty, StringComparison.Ordinal), text, StringComparison.Ordinal);
+    }
+
     /// <summary>
     ///     Proves that headings are drawn in sizes that fall with the level, in the document order, and that no page of
     ///     a long document ends with a heading.
@@ -157,6 +237,20 @@ public class LayoutSubsystemTests
         // Assert: the last line of a page is never a heading
         Assert.True(layout.PageCount > 3);
         Assert.All(layout.Pages, page => Assert.NotEqual(StructureKind.Heading, ContentOf(page)[^1].Node!.Kind));
+
+        // Assert: the headings come in document order, and each is on the same page as the paragraph that follows it
+        Assert.Equal(Enumerable.Range(0, 40).Select(i => $"Heading {i}"), headings.Select(text => text.Text));
+        foreach (var page in layout.Pages)
+        {
+            var lines = ContentOf(page);
+            for (var i = 0; i < lines.Count; i++)
+            {
+                if (lines[i].Node!.Kind == StructureKind.Heading)
+                {
+                    Assert.Equal(StructureKind.Paragraph, lines[i + 1].Node!.Kind);
+                }
+            }
+        }
     }
 
     /// <summary>
@@ -270,11 +364,96 @@ public class LayoutSubsystemTests
         // Act
         var page = Paginator.Paginate(Doc(Code("if (x)\n    return;\n\nend")), theme, FontLibrary.Default, "t").Pages[0];
 
-        // Assert
-        Assert.Equal(["if (x)", "    return;", "end"], ContentOf(page).Select(text => text.Text).ToArray());
-        Assert.All(ContentOf(page), text => Assert.Equal("Liberation Mono", text.Runs[0].Face.Family));
+        // Assert: the blank line is kept as an empty row inside the panel, so the lines after it are one row lower
+        var lines = ContentOf(page);
+        var lineHeight = theme.Code.Text.Size * theme.Code.Text.LineHeight;
+        Assert.Equal(["if (x)", "    return;", "end"], lines.Select(text => text.Text).ToArray());
+        Assert.Equal(lineHeight, lines[1].Bounds.Y - lines[0].Bounds.Y, 6);
+        Assert.Equal(2 * lineHeight, lines[2].Bounds.Y - lines[1].Bounds.Y, 6);
+        Assert.All(lines, text => Assert.Equal("Liberation Mono", text.Runs[0].Face.Family));
         Assert.All(page.Items.OfType<PlacedFill>(), fill => Assert.Equal(theme.Code.Background, fill.Color));
         Assert.Equal(4, page.Items.OfType<PlacedFill>().Count());
+    }
+
+    /// <summary>
+    ///     Proves that a long code block that runs over several pages keeps every character, blank line, and indent,
+    ///     wraps a line that is longer than the content width at the content edge instead of cutting it off, and has a
+    ///     panel that is continuous on every page.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_Paginate_CodeBlockAcrossPages_KeepsTextAndPanelContinuous()
+    {
+        // Arrange: 60 lines on short pages; line 10 is blank, line 11 is indented, line 20 is far longer than a line
+        var theme = DefaultTheme() with { Page = new PageSetup(612, 300, new Margins(50, 72, 50, 72)) };
+        var source = Enumerable.Range(1, 60).Select(i => i switch
+        {
+            10 => string.Empty,
+            11 => "    indented 11",
+            20 => string.Concat(Enumerable.Repeat("abcdefghij", 40)),
+            _ => $"line {i}"
+        }).ToArray();
+
+        // Act
+        var layout = Paginator.Paginate(Doc(Code(string.Join('\n', source))), theme, FontLibrary.Default, "t");
+
+        // Assert: every character of every non-blank line is kept in order, and nothing is wider than the content area
+        var lines = layout.Pages.SelectMany(ContentOf).ToList();
+        Assert.True(layout.PageCount > 2);
+        Assert.Equal(string.Concat(source), string.Concat(lines.Select(text => text.Text)));
+        Assert.All(lines, text => Assert.True(text.Bounds.Right <= theme.Page.Width - theme.Page.Margins.Right + 0.001));
+        Assert.True(lines.Count(text => text.Text.Length > 0) > source.Count(line => line.Length > 0));
+
+        // Assert: the blank line is an empty row on the first page, so that the line after it is two rows lower
+        var lineHeight = theme.Code.Text.Size * theme.Code.Text.LineHeight;
+        var firstPage = ContentOf(layout.Pages[0]);
+        var line9 = firstPage.Single(text => text.Text == "line 9");
+        Assert.Equal(2 * lineHeight, firstPage.Single(text => text.Text == "    indented 11").Bounds.Y - line9.Bounds.Y, 6);
+
+        // Assert: on every page the panel is one connected stretch from the top of the content area, wide as the content
+        foreach (var page in layout.Pages)
+        {
+            var fills = page.Items.OfType<PlacedFill>().ToList();
+            Assert.NotEmpty(fills);
+            Assert.Equal(theme.Page.Margins.Top, fills[0].Bounds.Y, 6);
+            for (var i = 1; i < fills.Count; i++)
+            {
+                Assert.Equal(fills[i - 1].Bounds.Bottom, fills[i].Bounds.Y, 6);
+            }
+
+            Assert.All(fills, fill => Assert.Equal(theme.Page.ContentWidth, fill.Bounds.Width, 6));
+        }
+    }
+
+    /// <summary>
+    ///     Proves that the bar of a block quotation that runs over several pages is continuous on every page: one
+    ///     connected stretch from the top of the content area, along the whole quoted text.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_Paginate_BlockQuoteAcrossPages_BarContinuesOnEachPage()
+    {
+        // Arrange
+        var theme = DefaultTheme() with { Page = new PageSetup(612, 300, new Margins(50, 72, 50, 72)) };
+        var quote = Quote(Para(Words(300)), Para(Words(300)));
+
+        // Act
+        var layout = Paginator.Paginate(Doc(quote), theme, FontLibrary.Default, "t");
+
+        // Assert: every page of the quotation has bars that join from the top of the content area to the last line
+        Assert.True(layout.PageCount > 2);
+        foreach (var page in layout.Pages)
+        {
+            var bars = page.Items.OfType<PlacedFill>().ToList();
+            var lines = ContentOf(page);
+            Assert.NotEmpty(bars);
+            Assert.Equal(lines.Count, bars.Count);
+            Assert.Equal(theme.Page.Margins.Top, bars[0].Bounds.Y, 6);
+            for (var i = 1; i < bars.Count; i++)
+            {
+                Assert.Equal(bars[i - 1].Bounds.Bottom, bars[i].Bounds.Y, 6);
+            }
+
+            Assert.Equal(lines[^1].Bounds.Bottom, bars[^1].Bounds.Bottom, 6);
+        }
     }
 
     /// <summary>
@@ -339,6 +518,37 @@ public class LayoutSubsystemTests
     }
 
     /// <summary>
+    ///     Proves that justification leaves a line alone that ends at an explicit line break, and the last line of the
+    ///     paragraph, while the other lines of the paragraph are widened to the content width.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_Paginate_JustifiedParagraphWithExplicitBreak_LeavesBreakLinesAlone()
+    {
+        // Arrange: two stretches of text separated by an explicit break; the last word of the first stretch is distinct
+        var theme = DefaultTheme() with { Body = DefaultTheme().Body with { Alignment = TextAlignment.Justify } };
+        var paragraph = ParaOf(new TextRun(Words(60) + " finale"), new HardBreak(), new TextRun("start of two " + Words(60)));
+
+        // Act
+        var lines = ContentOf(Paginator.Paginate(Doc(paragraph), theme, FontLibrary.Default, "t").Pages[0]);
+
+        // Assert: the line that ends at the break and the last line have no extra space; all others fill the width
+        var breakLine = lines.Single(line => line.Text.EndsWith("finale", StringComparison.Ordinal));
+        var breakIndex = lines.IndexOf(breakLine);
+        Assert.True(breakIndex > 2 && breakIndex < lines.Count - 3);
+        Assert.Equal(0, breakLine.ExtraSpace);
+        Assert.Equal(0, lines[^1].ExtraSpace);
+        Assert.StartsWith("start of two", lines[breakIndex + 1].Text, StringComparison.Ordinal);
+        for (var i = 0; i < lines.Count - 1; i++)
+        {
+            if (i != breakIndex)
+            {
+                Assert.True(lines[i].ExtraSpace > 0, $"line {i}");
+                Assert.Equal(theme.Page.ContentWidth, lines[i].Bounds.Width, 3);
+            }
+        }
+    }
+
+    /// <summary>
     ///     Proves that a word and a line of code that are longer than the line are wrapped so that all text stays inside
     ///     the content area, and that no characters are lost.
     /// </summary>
@@ -377,6 +587,10 @@ public class LayoutSubsystemTests
         Assert.Equal(Enumerable.Range(1, layout.PageCount), layout.Pages.Select(page => page.Number));
         var markers = ContentLines(layout).Where(line => line.StartsWith("marker", StringComparison.Ordinal)).Select(line => line.Split(' ')[0]).ToArray();
         Assert.Equal(Enumerable.Range(1, 60).Select(i => $"marker{i}"), markers);
+
+        // Assert: the complete text of every paragraph is present, in order, across the page breaks
+        var paragraphs = layout.Pages.SelectMany(ContentOf).GroupBy(text => text.Node).Select(group => string.Join(' ', group.Select(text => text.Text)));
+        Assert.Equal(Enumerable.Range(1, 60).Select(i => $"marker{i} " + Words(50)), paragraphs);
     }
 
     /// <summary>
@@ -430,6 +644,12 @@ public class LayoutSubsystemTests
             Assert.Equal(["Annual Report", $"Page {page.Number} of {layout.PageCount}"], running.Select(text => text.Text).ToArray());
             Assert.All(running, text => Assert.True(text.Bounds.X >= theme.Page.Margins.Left - 0.001));
             Assert.All(running, text => Assert.True(text.Bounds.Right <= theme.Page.Width - theme.Page.Margins.Right + 0.001));
+
+            // Assert: vertically, both lines lie on the page and outside the content, header above and footer below
+            var contentLines = ContentOf(page);
+            Assert.All(running, text => Assert.True(text.Bounds.Y >= 0 && text.Bounds.Bottom <= theme.Page.Height + 0.001));
+            Assert.True(running[0].Bounds.Bottom <= contentLines[0].Bounds.Y + 0.001);
+            Assert.True(running[1].Bounds.Y >= contentLines[^1].Bounds.Bottom - 0.001);
         }
     }
 
@@ -494,6 +714,24 @@ public class LayoutSubsystemTests
         Assert.Equal(StructureKind.BlockQuote, ContentOf(page)[4].Node!.Parent!.Kind);
         Assert.Equal(StructureKind.Link, page.Items.OfType<PlacedLink>().Single().Node.Kind);
         Assert.Same(ContentOf(page)[1].Node, page.Items.OfType<PlacedLink>().Single().Node.Parent);
+    }
+
+    /// <summary>
+    ///     Proves that the layout a caller receives cannot be changed through its collections: they are read-only
+    ///     snapshots, so mutating them is impossible and the layout stays as produced.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_Paginate_Layout_CannotBeChangedThroughItsCollections()
+    {
+        // Act
+        var layout = Paginate(Doc(Para("text \u2713")));
+
+        // Assert: none of the collections of the layout can be modified through its interface
+        Assert.False(layout.Pages is IList<Page> { IsReadOnly: false });
+        Assert.False(layout.Diagnostics is IList<Diagnostic> { IsReadOnly: false });
+        Assert.False(layout.Pages[0].Items is IList<PlacedItem> { IsReadOnly: false });
+        var text = Assert.IsType<PlacedText>(layout.Pages[0].Items.First(item => item is PlacedText { Role: ItemRole.Content }));
+        Assert.False(text.Runs is IList<PlacedRun> { IsReadOnly: false });
     }
 
     /// <summary>

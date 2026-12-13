@@ -19,21 +19,28 @@ in the library assembly.
 
 ### Acceptance Criteria
 
-All scenarios below pass on every target framework. Content outside the content area, a lost or reordered line, a
-heading at the end of a page, a paragraph split so that one line is left alone, a missing link rectangle, a missing
-structure element, a character that is not replaced and reported, or two different layouts for the same input is a
-failure.
+All scenarios below pass on every target framework. Content outside the content area (other than a single row taller
+than the area), a lost or reordered line, a lost blank line or character of code, a code line that is clipped instead of
+wrapped, a panel or bar with a gap or one that does not continue on a following page, a heading at the end of a page, a
+paragraph split so that one line is left alone, a justified line that should not be stretched or one that is not, a
+missing link rectangle, a missing structure element, a character that is not replaced and reported, a layout that can be
+changed through its collections, or two different layouts for the same input is a failure.
 
 ### Test Scenarios
 
 - `LayoutSubsystem_Paginate_MixedDocument_PlacesEveryBoxInsideContentArea`: a document with every kind of block spans
-  several pages and every content box lies inside the content area.
+  several pages, every content box lies inside the margins, and below the header and above the footer of its page.
+- `LayoutSubsystem_Paginate_Blocks_AreSeparatedByThemeSpacing`: the space between two paragraphs is the larger of the
+  space below the first and above the second.
+- `LayoutSubsystem_Paginate_DeeplyNestedContent_StaysInsideContentArea`: thirty nested lists and quotations stay between
+  the margins and keep their text.
+- `LayoutSubsystem_Paginate_EmptyDocument_HasOnePage`: a document without content has one page with header and footer.
 - `LayoutSubsystem_Paginate_PageSizes_UseThemePageGeometry`: Letter and A4 give pages of the theme's size and lines that
   fit the content width of each.
 - `LayoutSubsystem_Paginate_LongParagraph_WrapsInsideContentWidthKeepingAllWords`: a long paragraph with a hard break
   wraps inside the margins and keeps all words in order.
-- `LayoutSubsystem_Paginate_Headings_SizedByLevelAndKeptWithText`: heading sizes fall with the level and no page of a
-  long document ends with a heading.
+- `LayoutSubsystem_Paginate_Headings_SizedByLevelAndKeptWithText`: heading sizes fall with the level, headings come in
+  document order, and each heading is on the same page as the paragraph after it (no page ends with a heading).
 - `LayoutSubsystem_Paginate_NumberedHeadings_PrefixSectionNumbers`: numbered headings read "1", "1.1", "1.2", "2".
 - `LayoutSubsystem_Paginate_InlineFormatting_UsesMatchingFacesAndKeepsText`: italic, bold, struck-through, and code runs
   use the matching faces and decorations and the text is complete.
@@ -41,21 +48,30 @@ failure.
   content is indented further, and every marker ends before its text.
 - `LayoutSubsystem_Paginate_BlockQuote_IndentedWithBar`: quoted text is indented by the quotation indent, has a bar, and
   a quoted code block is included.
-- `LayoutSubsystem_Paginate_CodeBlock_VerbatimMonospaceOnPanel`: code lines keep indentation, blank lines are kept as
-  panel rows, text is in the fixed-pitch face on a panel of the theme color.
+- `LayoutSubsystem_Paginate_BlockQuoteAcrossPages_BarContinuesOnEachPage`: on every page of a quotation that spans
+  several pages the bar is one connected stretch from the top of the content area to the last quoted line.
+- `LayoutSubsystem_Paginate_CodeBlock_VerbatimMonospaceOnPanel`: code lines keep indentation, a blank line is kept as an
+  empty panel row (the next line lies two rows lower), and the text is in the fixed-pitch face on a panel of the theme
+  color.
+- `LayoutSubsystem_Paginate_CodeBlockAcrossPages_KeepsTextAndPanelContinuous`: a code block of sixty lines with a blank
+  line, an indented line, and a line far wider than the page spans several pages, keeps every character in order, wraps
+  the long line inside the margins, and has a panel that is one connected stretch from the top of the content area on
+  every page.
 - `LayoutSubsystem_Paginate_ThematicBreak_PlacesRuleBetweenParagraphs`: a rule rectangle lies between the paragraphs.
 - `LayoutSubsystem_Paginate_WrappedLink_ProducesRectanglePerLine`: a link over several lines has one rectangle per line,
   all for one link element, and its runs are underlined in the link color.
 - `LayoutSubsystem_Paginate_JustifiedParagraph_FillsLineWidth`: the lines of a justified paragraph span the content
   width except the last one.
+- `LayoutSubsystem_Paginate_JustifiedParagraphWithExplicitBreak_LeavesBreakLinesAlone`: the line that ends at an
+  explicit break and the last line have no extra space; all other lines span the content width.
 - `LayoutSubsystem_Paginate_LongWordAndLongCodeLine_StayInsideContentArea`: a very long word and code line stay inside
   the margins and keep all characters.
-- `LayoutSubsystem_Paginate_LongDocument_BreaksPagesInOrderWithoutLoss`: pages are numbered and the paragraphs appear
-  once each in order.
+- `LayoutSubsystem_Paginate_LongDocument_BreaksPagesInOrderWithoutLoss`: pages are numbered and the complete text of
+  every paragraph appears once, in order.
 - `LayoutSubsystem_Paginate_PageEnd_KeepsHeadingWithNextAndAvoidsWidowsAndOrphans`: on a short page, no page ends with a
   heading and no split paragraph leaves a single line on a page.
 - `LayoutSubsystem_Paginate_RunningText_ShowsTitleAndPageNumbersOnEveryPage`: every page has the title and "Page N of M"
-  inside the margins.
+  inside the margins, the header above the content and the footer below it.
 - `LayoutSubsystem_Paginate_AllText_UsesBundledFaces`: every run, content and running text, uses a bundled face and has
   a positive width.
 - `LayoutSubsystem_Paginate_UnshowableCharacters_ReplacedAndReportedOnce`: unshowable characters in text, code, and a
@@ -65,3 +81,5 @@ failure.
 - `LayoutSubsystem_Paginate_OversizedAndUnknownContent_StillLaysOutEverything`: a page shorter than a line and a block
   of an unknown kind give a complete layout and a warning.
 - `LayoutSubsystem_Paginate_SameInputTwice_GivesSameLayout`: two layouts of one document describe the same boxes.
+- `LayoutSubsystem_Paginate_Layout_CannotBeChangedThroughItsCollections`: the pages, diagnostics, items, and runs of a
+  layout are read-only.

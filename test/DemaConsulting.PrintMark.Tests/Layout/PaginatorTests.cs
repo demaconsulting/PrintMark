@@ -248,9 +248,11 @@ public class PaginatorTests
         // Act
         var layout = Layout(Doc(LinesParagraph(3)), theme);
 
-        // Assert
+        // Assert: each row stands alone at the top of its own page, extending beyond the content area
         Assert.Equal(3, layout.PageCount);
         Assert.Equal(["l1", "l2", "l3"], ContentLines(layout).ToArray());
+        Assert.All(layout.Pages, page => Assert.Equal(theme.Page.Margins.Top, ContentOf(page).Single().Bounds.Y, 6));
+        Assert.All(layout.Pages, page => Assert.True(ContentOf(page).Single().Bounds.Bottom > theme.Page.Height - theme.Page.Margins.Bottom));
     }
 
     /// <summary>
@@ -503,6 +505,63 @@ public class PaginatorTests
     }
 
     /// <summary>
+    ///     Proves that the space above the first row of a page is dropped, so that a page starts at the top of the
+    ///     content area however large the spacing of the row is.
+    /// </summary>
+    [Fact]
+    public void Paginator_Paginate_FirstRowOfPage_DropsSpaceAbove()
+    {
+        // Arrange: generous spacing around paragraphs on a short page, so that several pages result
+        var theme = ShortPageTheme(200);
+        theme = theme with { Body = theme.Body with { SpaceBefore = 20, SpaceAfter = 20 } };
+
+        // Act
+        var layout = Layout(Doc(Fillers(10)), theme);
+
+        // Assert
+        Assert.True(layout.PageCount > 2);
+        Assert.All(layout.Pages, page => Assert.Equal(theme.Page.Margins.Top, ContentOf(page)[0].Bounds.Y, 6));
+    }
+
+    /// <summary>
+    ///     Proves that rows are placed one below the other with the spacing between them: the gap between two
+    ///     paragraphs is the larger of the space below the first and above the second.
+    /// </summary>
+    [Fact]
+    public void Paginator_Paginate_Rows_AreStackedWithSpacing()
+    {
+        // Arrange
+        var theme = DefaultTheme();
+        theme = theme with { Body = theme.Body with { SpaceBefore = 3, SpaceAfter = 11 } };
+
+        // Act
+        var lines = ContentOf(Layout(Doc(Para("one"), Para("two"), Para("three")), theme).Pages[0]);
+
+        // Assert
+        Assert.Equal(theme.Page.Margins.Top, lines[0].Bounds.Y, 6);
+        Assert.Equal(11, lines[1].Bounds.Y - lines[0].Bounds.Bottom, 6);
+        Assert.Equal(11, lines[2].Bounds.Y - lines[1].Bounds.Bottom, 6);
+    }
+
+    /// <summary>
+    ///     Proves that the panel of a code block comes before the text on it in the drawing order of the page.
+    /// </summary>
+    [Fact]
+    public void Paginator_Paginate_CodeBlock_PanelIsDrawnBeforeItsText()
+    {
+        // Act
+        var page = Layout(Doc(Code("one\ntwo")), DefaultTheme()).Pages[0];
+
+        // Assert: each panel row comes before the text line on it, which comes before the next panel row's text
+        var items = page.Items.ToList();
+        var fills = items.OfType<PlacedFill>().ToList();
+        Assert.Equal(2, fills.Count);
+        Assert.Equal(2, ContentOf(page).Count);
+        Assert.True(items.IndexOf(fills[0]) < items.FindIndex(item => item is PlacedText { Role: ItemRole.Content }));
+        Assert.True(items.IndexOf(fills[1]) < items.FindLastIndex(item => item is PlacedText { Role: ItemRole.Content }));
+    }
+
+    /// <summary>
     ///     Proves that a header or footer placed so near the content that the margin would not keep them apart reduces
     ///     the content area instead of overlapping it.
     /// </summary>
@@ -520,6 +579,34 @@ public class PaginatorTests
         // Assert: the first content line starts below the header
         var first = ContentOf(layout.Pages[0])[0];
         Assert.Equal(100 + lineHeight, first.Bounds.Y, 6);
+    }
+
+    /// <summary>
+    ///     Proves that a footer placed so near the content that the margin would not keep them apart reduces the
+    ///     content area at the bottom: no content line reaches into the footer, and the page breaks earlier.
+    /// </summary>
+    [Fact]
+    public void Paginator_Paginate_FooterReachingIntoMargin_ReservesItsSpace()
+    {
+        // Arrange: the footer line box starts 100 points above the page bottom, higher than the 50-point margin
+        var theme = ShortPageTheme(400);
+        var raised = theme with { Furniture = theme.Furniture with { FooterDistance = 100 - (theme.Furniture.Text.Size * theme.Furniture.Text.LineHeight) } };
+        var footerTop = 400 - 100 + 0.001;
+
+        // Act
+        var normal = Layout(Doc(Fillers(30)), theme);
+        var reserved = Layout(Doc(Fillers(30)), raised);
+
+        // Assert: nothing but the footer lies below the footer top, and fewer lines fit on each page
+        foreach (var page in reserved.Pages)
+        {
+            var footer = page.Items.OfType<PlacedText>().Single(text => text.Role == ItemRole.Footer);
+            Assert.Equal(400 - 100, footer.Bounds.Y, 6);
+            Assert.All(ContentOf(page), text => Assert.True(text.Bounds.Bottom <= footerTop, text.Text));
+        }
+
+        Assert.True(ContentOf(reserved.Pages[0]).Count < ContentOf(normal.Pages[0]).Count);
+        Assert.Equal(ContentLines(normal), ContentLines(reserved));
     }
 
     /// <summary>

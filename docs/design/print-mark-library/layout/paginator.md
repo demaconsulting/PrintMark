@@ -29,9 +29,12 @@ row placed exactly once in order; the result depends on the arguments only.
 ##### Content area
 
 The area lies between the margins. Where a header or footer is placed so that its line box reaches into the margin area
-(its distance from the page edge plus its line height exceeds the margin), the content area is reduced so that content
-never overlaps it. The distance of the header is measured from the top edge to the top of its line, the distance of the
-footer from the bottom edge to the bottom of its line.
+(its distance from the page edge plus its line height exceeds the margin), the content area is reduced at that edge so
+that content never overlaps it. The distance of the header is measured from the top edge to the top of its line, the
+distance of the footer from the bottom edge to the bottom of its line. Every row lies inside the content area, with one
+exception: a row taller than the whole content area cannot fit anywhere, so it is placed alone at the top of a page and
+extends beyond the bottom of the content area (the first row of a page is always placed, which also guarantees that
+layout progresses). Such a row is the only content that may leave the content area.
 
 ##### Splitting rows over pages
 
@@ -62,7 +65,8 @@ are placed as `PlacedText` items with the role header or footer and no structure
 #### Error Handling
 
 Null arguments raise `ArgumentNullException`. No document and theme can make the unit fail or loop: a first row that is
-too tall is placed anyway and, when no allowed break exists, the break is forced. Problems found in the content
+too tall is placed anyway (alone on its page, extending beyond the content area) and, when no allowed break exists, the
+break is forced. Problems found in the content
 (characters that cannot be shown, unknown blocks) are returned as diagnostics, not as exceptions.
 
 #### Dependencies

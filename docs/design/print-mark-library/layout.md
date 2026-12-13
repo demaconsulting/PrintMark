@@ -51,9 +51,17 @@ of the diagram.
 Second it splits the rows over pages: a page takes rows until the next one does not fit, and the break is then moved
 back to the latest position that the rules allow (a row that asks to stay with the next one, such as a heading line, is
 never separated from it, and a paragraph is only split where at least two lines stay on each side). If no allowed
-position exists the page breaks where the content stops fitting, so that layout always ends and no row is dropped. Third
+position exists the page breaks where the content stops fitting, so that layout always ends and no row is dropped. A
+row that is taller than the whole content area is placed alone at the top of a page and extends beyond the bottom of the
+content area; it is the only content that may leave the area. Third
 it places the rows of each page one below the other and turns them into placed items, adds the link rectangles, and adds
 the header and footer with their fields filled in.
+
+Nested content (lists and quotations) is moved in from the left by an indent that is reduced when the nesting has used
+up the width, so that content stays between the margins however deeply it is nested. Code blocks keep every character,
+space, and blank line as written (tabs are expanded to stops of four columns), and a line longer than the panel is
+wrapped between characters at the content edge instead of being clipped; the panel stays continuous over the wrapped
+lines and over page breaks.
 
 `BlockLayouter` flattens inline content into text items (applying emphasis, strong, strikethrough, code, and link
 styles), asks `LineBreaker` for lines, and measures through `FontFace`. Characters that a face cannot show are replaced

@@ -34,7 +34,8 @@ a loop or exception on oversized content is a failure.
 - `Paginator_Paginate_ParagraphSplit_LeavesAtLeastTwoLinesOnEachPage`: room for three of four lines gives two and two.
 - `Paginator_Paginate_RoomForOneLine_MovesWholeParagraphToNextPage`: room for one line moves the paragraph.
 - `Paginator_Paginate_ThreeLineParagraph_IsNeverSplit`: a three-line paragraph moves as a whole although two lines fit.
-- `Paginator_Paginate_RowsTallerThanPage_AreAllPlacedOnePerPage`: rows taller than the content area are all placed.
+- `Paginator_Paginate_RowsTallerThanPage_AreAllPlacedOnePerPage`: rows taller than the content area are all placed, each
+  alone at the top of its page and extending beyond the content area.
 - `Paginator_Paginate_NoAllowedBreakOnPage_BreaksWhereContentStopsFitting`: a chain of headings with no allowed break is
   placed completely.
 - `Paginator_Paginate_CodeBlockAcrossPages_PanelContinuesOnEachPage`: the panel is connected on each page and starts at
@@ -55,6 +56,12 @@ a loop or exception on oversized content is a failure.
   title has no header.
 - `Paginator_Paginate_FurnitureReachingIntoMargin_ReservesItsSpace`: content starts below a header that reaches into the
   margin.
+- `Paginator_Paginate_FooterReachingIntoMargin_ReservesItsSpace`: no content reaches into a footer that lies above the
+  bottom margin, and fewer rows fit on the page than without the raised footer.
+- `Paginator_Paginate_FirstRowOfPage_DropsSpaceAbove`: with large spacing around paragraphs every page still starts at
+  the top of the content area.
+- `Paginator_Paginate_Rows_AreStackedWithSpacing`: rows follow each other with the larger of the two adjacent spaces.
+- `Paginator_Paginate_CodeBlock_PanelIsDrawnBeforeItsText`: each panel row precedes the text on it in the drawing order.
 - `Paginator_Paginate_UnshowableCharacterInTitleAndText_IsReplacedAndReportedOnce`: a character in the title and text is
   replaced and reported once.
 - `Paginator_Paginate_SameInputTwice_GivesSameLayout`: two runs give the same items.

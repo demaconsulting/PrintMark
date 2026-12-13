@@ -14,27 +14,55 @@ sections:
             requirements:
               - id: PrintMark-Paginator-ContentArea
                 title: >-
-                  The Paginator shall place content only inside the content area of the page (between the margins), and
-                  shall reduce the content area where the running header or footer would otherwise reach into it.
+                  The Paginator shall place content only inside the content area of the page (between the margins),
+                  except for a row that is taller than the content area itself, which is placed alone at the top of a
+                  page and extends beyond the bottom of the content area.
                 justification: |
-                  Content outside the margins is cut off by printers, and content that overlaps the header or footer is
-                  unreadable.
+                  Content outside the margins is cut off by printers; a row that cannot fit on any page must still be
+                  placed rather than dropped, and it is the only content that may leave the area.
                 tests:
                   - Paginator_Paginate_PageSizes_UseThemeGeometryAndKeepContentInsideMargins
+                  - Paginator_Paginate_RowsTallerThanPage_AreAllPlacedOnePerPage
+
+              - id: PrintMark-Paginator-FurnitureClearance
+                title: >-
+                  The Paginator shall reduce the content area at the top and at the bottom where the running header or
+                  footer would otherwise reach into it, so that content never overlaps the header or the footer.
+                justification: |
+                  Content that overlaps the header or footer is unreadable, and a theme may place them closer to the
+                  content than its margins would keep them.
+                tests:
                   - Paginator_Paginate_FurnitureReachingIntoMargin_ReservesItsSpace
+                  - Paginator_Paginate_FooterReachingIntoMargin_ReservesItsSpace
 
               - id: PrintMark-Paginator-PageBreaks
                 title: >-
                   The Paginator shall start a new page when the next row does not fit, keeping all rows in order and
-                  numbering the pages from 1, shall fill a page until the next row would not fit, shall drop the space
-                  above the first row of a page, and shall give a document without content one page.
+                  numbering the pages from 1, and shall fill a page until the next row would not fit.
                 justification: |
-                  Documents are longer than a page; breaking late avoids wasted space, and an empty document still
-                  needs a page to be a valid document.
+                  Documents are longer than a page; breaking late avoids wasted space.
                 tests:
-                  - Paginator_Paginate_EmptyDocument_HasOnePageWithOnlyHeaderAndFooter
                   - Paginator_Paginate_LongText_ContinuesOnNumberedPagesWithoutLosingLines
                   - Paginator_Paginate_Rows_FillPageBeforeBreaking
+
+              - id: PrintMark-Paginator-PageTop
+                title: >-
+                  The Paginator shall drop the space above the first row of a page, so that every page starts at the
+                  top of the content area.
+                justification: |
+                  Space between two blocks has no purpose at the top of a page, where it would only waste room and make
+                  pages start at different heights.
+                tests:
+                  - Paginator_Paginate_FirstRowOfPage_DropsSpaceAbove
+
+              - id: PrintMark-Paginator-EmptyDocument
+                title: >-
+                  The Paginator shall give a document without content one page, which carries the running header and
+                  footer.
+                justification: |
+                  An empty document still needs a page to be a valid document.
+                tests:
+                  - Paginator_Paginate_EmptyDocument_HasOnePageWithOnlyHeaderAndFooter
 
               - id: PrintMark-Paginator-KeepWithNext
                 title: >-
@@ -61,8 +89,9 @@ sections:
               - id: PrintMark-Paginator-Overflow
                 title: >-
                   The Paginator shall place every row even when no allowed break exists on a page or a row is taller
-                  than the content area, breaking where the content stops fitting, so that layout always ends and no
-                  content is dropped.
+                  than the content area, breaking where the content stops fitting and placing a row that is taller
+                  than the content area alone at the top of a page, so that layout always ends and no content is
+                  dropped.
                 justification: |
                   The typographic rules are preferences; breaking them is better than failing, looping, or losing
                   content.
@@ -73,26 +102,42 @@ sections:
               - id: PrintMark-Paginator-Decorations
                 title: >-
                   The Paginator shall draw the panels of code blocks and the bars of quotations as rectangles that cover
-                  the rows they belong to without gaps (including the space between the paragraphs of a quotation), that
-                  start at the top of the content area on every page the block continues on, and that are drawn before
-                  the text on them.
+                  the rows they belong to without gaps (including the space between the paragraphs of a quotation) and
+                  that start at the top of the content area on every page the block continues on.
                 justification: |
                   A panel or bar that ends at a page break and does not continue, or that leaves gaps, makes the block
-                  look like several; drawing it first keeps the text visible.
+                  look like several.
                 tests:
                   - Paginator_Paginate_CodeBlockAcrossPages_PanelContinuesOnEachPage
                   - Paginator_Paginate_BlockQuote_BarCoversSpaceBetweenParagraphsAndIsDrawnBeforeText
 
+              - id: PrintMark-Paginator-DecorationOrder
+                title: >-
+                  The Paginator shall draw the panels and bars of a row before the text on them.
+                justification: |
+                  A panel drawn after the text would hide it.
+                tests:
+                  - Paginator_Paginate_CodeBlock_PanelIsDrawnBeforeItsText
+                  - Paginator_Paginate_BlockQuote_BarCoversSpaceBetweenParagraphsAndIsDrawnBeforeText
+
               - id: PrintMark-Paginator-Placement
                 title: >-
-                  The Paginator shall place the rows of a page one below the other with their spacing, place each line
-                  of text with its runs next to each other (after justification) so that justified lines span the
-                  content width, and place a horizontal rule as a thin rectangle of the content width.
+                  The Paginator shall place the rows of a page one below the other with their spacing, and place a
+                  horizontal rule as a thin rectangle of the content width.
                 justification: |
-                  Rendering draws exactly where layout says; the positions must follow from the row sizes, spacing, and
-                  justification.
+                  Rendering draws exactly where layout says; the positions must follow from the row sizes and spacing.
                 tests:
+                  - Paginator_Paginate_Rows_AreStackedWithSpacing
                   - Paginator_Paginate_ThematicBreak_PlacesRuleOfContentWidth
+
+              - id: PrintMark-Paginator-JustifiedText
+                title: >-
+                  The Paginator shall place the runs of a line of text next to each other after justification, so that
+                  a justified line spans the content width, and shall record the extra space of each space.
+                justification: |
+                  Justification is drawn from the positions that layout gives; runs that do not touch or a line that
+                  falls short of the margin would show.
+                tests:
                   - Paginator_Paginate_JustifiedParagraph_RunsSpanContentWidthWithRecordedExtraSpace
 
               - id: PrintMark-Paginator-Links
@@ -108,14 +153,20 @@ sections:
                 title: >-
                   The Paginator shall place the running header and footer of the theme on every page at the distance
                   from the page edge and with the alignment that the theme gives, filling in the title, the page
-                  number, and the page count, shortening a text that is too wide with an ellipsis, omitting an empty
-                  text, and placing no header or footer when the theme has none.
+                  number, and the page count, and placing no header or footer when the theme has none.
                 justification: |
-                  Page numbers and the title belong on every page; a text wider than the page would run into the margin,
-                  and an empty header is noise.
+                  Page numbers and the title belong on every page, where the theme says.
                 tests:
                   - Paginator_Paginate_RunningText_FillsFieldsOnEveryPageAndPlacesThem
                   - Paginator_Paginate_RunningTextAlignmentAndAbsence_FollowsTheme
+
+              - id: PrintMark-Paginator-RunningTextFit
+                title: >-
+                  The Paginator shall shorten a running header or footer text that is wider than the content width with
+                  an ellipsis so that it fits, and shall omit a running text that is empty.
+                justification: |
+                  A text wider than the page would run into the margin, and an empty header is noise.
+                tests:
                   - Paginator_Paginate_TitleTooWideOrEmpty_IsShortenedOrOmitted
 
               - id: PrintMark-Paginator-Diagnostics
