@@ -73,52 +73,74 @@ sections:
               - id: PrintMark-BlockLayouter-Links
                 title: >-
                   The BlockLayouter shall draw link text in the link color and underline of the theme and tie all
-                  pieces of one link to one link element that carries the target address.
+                  pieces of one link (also pieces of different style and pieces on different lines) to one link
+                  element that carries the target address.
                 justification: |
                   A link must look like one and must stay one link when it wraps; the address travels with the element
                   so that rendering can make it clickable.
                 tests:
                   - BlockLayouter_Layout_InlineFormatting_SelectsMatchingStyles
+                  - BlockLayouter_Layout_WrappedLinkOfSeveralPieces_IsOneStructureElement
 
               - id: PrintMark-BlockLayouter-Lists
                 title: >-
                   The BlockLayouter shall lay out each list item with its marker (a bullet that depends on the nesting
                   level, or a number counting from the start number) right-aligned beside the first line of the item,
                   the item content indented by the list indent or, for wide markers, by more, nested lists indented one
-                  level further, items spaced by the tight or loose item spacing, and an item without content still
-                  showing its marker.
+                  level further, and an item without content still showing its marker.
                 justification: |
-                  Markers and indentation make a list readable; numbers of different width must not touch the text, and
-                  tight and loose lists differ in the author's intent for spacing.
+                  Markers and indentation make a list readable; numbers of different width must not touch the text,
+                  and the nesting must be visible.
                 tests:
                   - BlockLayouter_Layout_BulletList_MarkersBesideIndentedContent
                   - BlockLayouter_Layout_NumberedList_CountsFromStartAndWidensIndentForWideMarkers
                   - BlockLayouter_Layout_NestedList_IndentsAndUsesNextBullet
-                  - BlockLayouter_Layout_TightAndLooseLists_SpaceItemsDifferently
                   - BlockLayouter_Layout_EmptyListItem_StillShowsMarker
+
+              - id: PrintMark-BlockLayouter-ListSpacing
+                title: >-
+                  The BlockLayouter shall separate the items of a list by the tight item spacing of the theme for a
+                  tight list and by the loose item spacing for a loose list.
+                justification: |
+                  Tight and loose lists differ in the author's intent for spacing.
+                tests:
+                  - BlockLayouter_Layout_TightAndLooseLists_SpaceItemsDifferently
 
               - id: PrintMark-BlockLayouter-BlockQuotes
                 title: >-
-                  The BlockLayouter shall lay out a block quotation indented by the quotation indent in the quotation
-                  text color, with a bar of the theme width and color along every row of the quotation that joins the
-                  bars of its neighbors, nested quotations indented and barred once more, and never leave less than a
-                  minimum width for the content.
+                  The BlockLayouter shall lay out a block quotation indented by the quotation indent, with all its text
+                  (paragraphs, headings, list markers, and code) in the quotation text color, and with a bar of the
+                  theme width and color along every row of the quotation that joins the bars of its neighbors, nested
+                  quotations indented and barred once more.
                 justification: |
-                  The bar and indent set quoted text apart over its whole length, and a bounded minimum width keeps
-                  extreme nesting from leaving no room for text.
+                  The bar, the indent, and the color set quoted text apart over its whole length, whatever kind of
+                  block is quoted.
                 tests:
                   - BlockLayouter_Layout_BlockQuote_IndentsWithJoinedBarAndColor
+                  - BlockLayouter_Layout_QuotedHeadingAndCode_UseQuoteTextColor
+
+              - id: PrintMark-BlockLayouter-NestingLimit
+                title: >-
+                  The BlockLayouter shall keep nested content (lists and quotations, however deeply nested) inside the
+                  content area, never leaving less than a minimum width for it, by reducing the indent when the nesting
+                  has used up the width.
+                justification: |
+                  Extreme nesting must not leave no room for text, and must not push markers, text, bars, or panels past
+                  the margin where they would be cut off.
+                tests:
                   - BlockLayouter_Layout_VeryDeepNesting_KeepsMinimumWidth
+                  - BlockLayouter_Layout_VeryDeepNestedLists_StayInsideContentArea
 
               - id: PrintMark-BlockLayouter-CodeBlocks
                 title: >-
-                  The BlockLayouter shall lay out a code block as one row per line in the code style, keeping
-                  indentation and blank lines, expanding tabs to stops of four columns, wrapping lines that are too
-                  long inside the panel padding, on a panel of the theme color over the content width with the padding
-                  above the first line and below the last.
+                  The BlockLayouter shall lay out a code block as one row per line in the code style, keeping every
+                  character, indentation, and blank line as written (tabs are expanded to stops of four columns and
+                  nothing is reflowed), wrapping a line that is longer than the space inside the panel padding between
+                  characters instead of clipping it, on a panel of the theme color over the content width with the
+                  padding above the first line and below the last.
                 justification: |
                   Code must be reproduced as written; the panel marks the extent of the code and must contain the text
-                  with some padding.
+                  with some padding, and a line that does not fit must stay readable in full.
                 tests:
                   - BlockLayouter_Layout_CodeBlock_KeepsLinesVerbatimOnPaddedPanel
                   - BlockLayouter_Layout_CodeWithTabs_ExpandsToTabStops

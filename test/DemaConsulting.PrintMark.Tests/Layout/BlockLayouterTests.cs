@@ -640,11 +640,122 @@ public class BlockLayouterTests
         }
 
         // Act
-        var texts = TextsOf(Rows(Doc(block)));
+        var rows = Rows(Doc(block));
+        var texts = TextsOf(rows);
 
-        // Assert: text exists and is laid out in a column of at least the minimum width
+        // Assert: text exists, is laid out in a column of at least the minimum width, and stays inside the content area
         Assert.NotEmpty(texts);
         Assert.Equal("deep text that must still be broken into lines", string.Join(' ', texts.Select(text => text.Line.Text)));
+        AssertInsideContentArea(rows, DefaultTheme().Page.ContentWidth);
+    }
+
+    /// <summary>
+    ///     Proves that very deeply nested lists (markers, paragraphs, and code) never leave the content area, even when
+    ///     the indents add up to more than the page is wide.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_VeryDeepNestedLists_StayInsideContentArea()
+    {
+        // Arrange: forty levels of list, each indenting content, with text and code at the innermost level
+        Block block = ListOf(false, true, "innermost item");
+        for (var i = 0; i < 40; i++)
+        {
+            block = new ListBlock(false, 1, true, [Item(Para("level " + i), block)], Source, 1);
+        }
+
+        var deepest = new ListBlock(false, 1, true, [Item(Para("code follows"), Code("code line one\ncode line two"), block)], Source, 1);
+
+        // Act
+        var rows = Rows(Doc(deepest));
+
+        // Assert: every text line, marker, and panel lies inside the content area and no text was lost
+        var texts = TextsOf(rows);
+        var all = string.Concat(texts.Select(text => text.Line.Text)).Replace(" ", string.Empty, StringComparison.Ordinal);
+        Assert.Contains("innermost item".Replace(" ", string.Empty, StringComparison.Ordinal), all, StringComparison.Ordinal);
+        Assert.Contains("code line two".Replace(" ", string.Empty, StringComparison.Ordinal), all, StringComparison.Ordinal);
+        AssertInsideContentArea(rows, DefaultTheme().Page.ContentWidth);
+    }
+
+    /// <summary>
+    ///     Proves that headings and code inside a quotation take the quotation text color, as paragraphs do, and that
+    ///     text outside the quotation keeps its own color.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_QuotedHeadingAndCode_UseQuoteTextColor()
+    {
+        // Arrange: a quotation color that differs from every theme text color
+        var quoteColor = new Rgb(1, 2, 3);
+        var theme = DefaultTheme();
+        theme = theme with { Quote = theme.Quote with { TextColor = quoteColor } };
+        var document = Doc(Quote(Head(2, "Quoted heading"), Para("quoted text"), Code("quoted code")), Head(2, "Plain heading"), Code("plain code"));
+
+        // Act
+        var texts = TextsOf(Rows(document, theme));
+
+        // Assert
+        Rgb ColorOf(string text) => texts.Single(candidate => candidate.Line.Text == text).Line.Segments[0].Style.Color;
+        Assert.Equal(quoteColor, ColorOf("Quoted heading"));
+        Assert.Equal(quoteColor, ColorOf("quoted text"));
+        Assert.Equal(quoteColor, ColorOf("quoted code"));
+        Assert.Equal(theme.GetHeading(2).Text.Color, ColorOf("Plain heading"));
+        Assert.Equal(theme.Code.Text.Color, ColorOf("plain code"));
+    }
+
+    /// <summary>
+    ///     Proves that a link made of several inline pieces that wraps over several lines is one structure element
+    ///     shared by all its pieces on all lines.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_WrappedLinkOfSeveralPieces_IsOneStructureElement()
+    {
+        // Arrange: a link of plain, bold, and code pieces that is much longer than a line
+        var link = new Link(
+            "https://example.com/target",
+            [new TextRun(Words(30) + " "), new Strong([new TextRun(Words(10))]), new TextRun(" "), new CodeSpan("code-piece")]);
+
+        // Act
+        var rows = Rows(Doc(ParaOf(new TextRun("before "), link, new TextRun(" after"))));
+
+        // Assert
+        var linkSegments = TextsOf(rows)
+            .SelectMany(text => text.Line.Segments)
+            .Where(segment => segment.Style.Link is not null)
+            .ToList();
+        var linesWithLink = TextsOf(rows).Count(text => text.Line.Segments.Any(segment => segment.Style.Link is not null));
+        Assert.True(linesWithLink > 1);
+        Assert.True(linkSegments.Select(segment => segment.Style.Face).Distinct().Count() > 1);
+        Assert.Single(linkSegments.Select(segment => segment.Style.Link).Distinct());
+        Assert.Equal("https://example.com/target", linkSegments[0].Style.Link!.Uri);
+        Assert.Equal(StructureKind.Link, linkSegments[0].Style.Link!.Kind);
+    }
+
+    /// <summary>
+    ///     Asserts that every text line, bar, panel, and rule of the rows lies between the left and right edges of the
+    ///     content area.
+    /// </summary>
+    /// <param name="rows">The rows.</param>
+    /// <param name="contentWidth">The width of the content area.</param>
+    private static void AssertInsideContentArea(IReadOnlyList<FlowRow> rows, double contentWidth)
+    {
+        const double tolerance = 0.001;
+        foreach (var item in rows.SelectMany(row => row.Items))
+        {
+            switch (item)
+            {
+                case RowText text:
+                    Assert.True(text.X >= -tolerance, $"text '{text.Line.Text}' starts left of the content area");
+                    Assert.True(text.X + text.Line.JustifiedWidth <= contentWidth + tolerance, $"text '{text.Line.Text}' ends right of the content area");
+                    break;
+                case RowFill fill:
+                    Assert.True(fill.X >= -tolerance);
+                    Assert.True(fill.X + fill.Width <= contentWidth + tolerance);
+                    break;
+                case RowRule rule:
+                    Assert.True(rule.X >= -tolerance);
+                    Assert.True(rule.X + rule.Width <= contentWidth + tolerance);
+                    break;
+            }
+        }
     }
 
     /// <summary>

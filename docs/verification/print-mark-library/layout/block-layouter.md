@@ -17,8 +17,9 @@ No setup beyond the standard test runner.
 
 #### Acceptance Criteria
 
-All scenarios below pass on every target framework. A line wider than its frame, a wrong style, wrong indentation or
-marker, a bar or panel with a gap, wrong spacing between blocks, a missing or wrongly nested structure element, a
+All scenarios below pass on every target framework. A line, marker, bar, or panel outside the content area (also at
+extreme nesting), a wrong style or text color, wrong indentation or marker, a bar or panel with a gap, wrong spacing
+between blocks, a missing or wrongly nested structure element (including a link split into several elements), a
 character that is not replaced or reported once, or a failure on an unknown block is a failure.
 
 #### Test Scenarios
@@ -50,7 +51,14 @@ character that is not replaced or reported once, or a failure on an unknown bloc
 - `BlockLayouter_Layout_EmptyListItem_StillShowsMarker`: an item without content still has a marker.
 - `BlockLayouter_Layout_BlockQuote_IndentsWithJoinedBarAndColor`: quoted text is indented and colored, every row has a
   bar, bars join, and a nested quotation has a second bar.
-- `BlockLayouter_Layout_VeryDeepNesting_KeepsMinimumWidth`: forty nested quotations still lay out all text.
+- `BlockLayouter_Layout_QuotedHeadingAndCode_UseQuoteTextColor`: a heading and code inside a quotation take the
+  quotation text color, while a heading and code outside it keep their own colors.
+- `BlockLayouter_Layout_VeryDeepNesting_KeepsMinimumWidth`: forty nested quotations still lay out all text, inside the
+  content area.
+- `BlockLayouter_Layout_VeryDeepNestedLists_StayInsideContentArea`: forty nested lists with text and code keep every
+  marker, text line, and panel between the left and right edges of the content area and lose no text.
+- `BlockLayouter_Layout_WrappedLinkOfSeveralPieces_IsOneStructureElement`: a link made of plain, bold, and code pieces
+  that wraps over several lines is one link element shared by all its pieces.
 - `BlockLayouter_Layout_CodeBlock_KeepsLinesVerbatimOnPaddedPanel`: code lines, blank lines, face, panel, joins,
   padding, and the single code element.
 - `BlockLayouter_Layout_CodeWithTabs_ExpandsToTabStops`: tabs expand to stops of four columns.

@@ -37,7 +37,11 @@ An instance holds the state of one run and is not thread safe; one is created pe
 Resets the state and lays out the top-level blocks in a frame as wide as the content area. Postcondition: rows in
 reading order; the diagnostics are available from `Diagnostics`. Between two blocks the space is the larger of the space
 below the first and above the second (`GapBefore` of the first row of the second block); lines within a block have no
-space between them. Deeply nested content keeps at least 36 points of width.
+space between them. Nested content (lists and quotations) is laid out in a frame moved in from the left by the indent
+and keeping the right edge of the enclosing frame; when the indent would leave less than 36 points of width, the indent
+is reduced to what leaves 36 points (to nothing when the enclosing frame is already narrower), so that however deep the
+nesting, no marker, text, bar, or panel lies outside the content area. A list marker that would then start left of its
+frame is placed at the left edge of the frame.
 
 ##### Text blocks (paragraph, heading)
 
@@ -62,24 +66,30 @@ the current depth joined by dots; deeper counters restart) and a space are prefi
 
 Markers are prepared first (bullets by nesting depth, cycling through the bullets of the theme; numbers counting from
 the start number, followed by a dot). The indent is the larger of the list indent and the widest marker plus 4 points.
-Each item is laid out in a frame shifted by the indent; its marker is right-aligned in the indent (ending 4 points
-before the content) on the baseline of the first line of the item and added as the first item of the item's first row,
-so it is read before the content. An item without content gets a row of its own for its marker. Items are separated by
-the tight or loose item spacing. The structure is a list element, with an item element per item holding a label element
-(the marker) and a body element (the content).
+Each item is laid out in a frame moved in by the indent (see `Layout` for the limit at extreme nesting); its marker is
+right-aligned in the indent (ending 4 points before the content) on the baseline of the first line of the item and added
+as the first item of the item's first row, so it is read before the content. An item without content gets a row of its
+own for its marker. Items are separated by the tight or loose item spacing. The structure is a list element, with an
+item element per item holding a label element (the marker) and a body element (the content).
 
 ##### Quotations
 
-The content is laid out in a frame shifted by the quotation indent with the quotation text color. A bar of the theme
+The content is laid out in a frame moved in by the quotation indent (reduced at extreme nesting, see `Layout`) with the
+quotation text color, which the frame carries to every block inside it: paragraphs, headings, list markers and text,
+and code take that color instead of their own. A bar of the theme
 width and color is added at the left edge of every row of the quotation, joined to the bar of the row above, so that it
 is one continuous line (nested quotations add their bars at their own indent).
 
 ##### Code blocks
 
 Lines are split at line feeds; tabs are expanded to stops of four columns and other white space becomes spaces;
-characters that cannot be shown are replaced. Each line is wrapped with `LineBreaker.WrapPreformatted` at the content
-width minus the padding on both sides. One row is created per wrapped line (blank lines included) with a shaded panel
-across the frame width; the first row includes the padding above and the last the padding below.
+characters that cannot be shown are replaced. Apart from that every character, space, and blank line is kept as
+written and nothing is reflowed or trimmed. Each line is wrapped with `LineBreaker.WrapPreformatted` at the frame width
+minus the padding on both sides, so that a line longer than that is wrapped between characters at the edge of the panel
+instead of being clipped (the wrap width never falls below one point, so wrapping always ends). One row is created per
+wrapped line (blank lines included) with a shaded panel
+across the frame width; the first row includes the padding above and the last the padding below. The group of rows is
+the whole block, which the paginator keeps continuous over page breaks.
 
 ##### Horizontal rules
 

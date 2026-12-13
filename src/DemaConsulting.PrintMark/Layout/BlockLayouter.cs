@@ -169,6 +169,34 @@ internal sealed class BlockLayouter
     }
 
     /// <summary>
+    ///     Creates the frame of nested content: the given frame moved in from the left by an indent, as far as that
+    ///     leaves the minimum width.
+    /// </summary>
+    /// <remarks>
+    ///     The right edge of the new frame is always the right edge of the given frame, so that however deep content is
+    ///     nested it stays inside the content area; when the indent would leave less than the minimum width, the indent
+    ///     is reduced instead of moving the frame past the edge.
+    /// </remarks>
+    /// <param name="frame">The enclosing frame.</param>
+    /// <param name="indent">The wanted indent in points.</param>
+    /// <param name="tight">Whether the nested content is in an item of a tight list.</param>
+    /// <param name="textColor">The text color of the nested content, or <see langword="null"/>.</param>
+    /// <param name="listDepth">The number of enclosing lists of the nested content.</param>
+    /// <param name="appliedIndent">The indent that was applied, which is less than wanted at extreme nesting depth.</param>
+    /// <returns>The frame of the nested content.</returns>
+    private static Frame Indent(
+        Frame frame,
+        double indent,
+        bool tight,
+        Rgb? textColor,
+        int listDepth,
+        out double appliedIndent)
+    {
+        appliedIndent = Math.Clamp(indent, 0, Math.Max(frame.Width - MinimumWidth, 0));
+        return new Frame(frame.X + appliedIndent, frame.Width - appliedIndent, tight, textColor, listDepth);
+    }
+
+    /// <summary>
     ///     Lays out a sequence of sibling blocks.
     /// </summary>
     /// <param name="blocks">The blocks in order.</param>
@@ -229,7 +257,7 @@ internal sealed class BlockLayouter
         var style = _theme.GetHeading(level);
         var depth = NextOutlineDepth(level);
         var node = new StructureNode(StructureKind.Heading, parent, heading.Level, outlineLevel: depth);
-        var run = CreateRunStyle(style.Text, null);
+        var run = CreateRunStyle(style.Text, frame.TextColor);
 
         var items = new List<IInlineItem>();
 
@@ -336,12 +364,7 @@ internal sealed class BlockLayouter
         var itemNode = new StructureNode(StructureKind.ListItem, listNode);
         var labelNode = new StructureNode(StructureKind.Label, itemNode);
         var bodyNode = new StructureNode(StructureKind.ListBody, itemNode);
-        var itemFrame = new Frame(
-            frame.X + indent,
-            Math.Max(frame.Width - indent, MinimumWidth),
-            tight,
-            frame.TextColor,
-            frame.ListDepth + 1);
+        var itemFrame = Indent(frame, indent, tight, frame.TextColor, frame.ListDepth + 1, out var appliedIndent);
 
         var start = _rows.Count;
         LayoutBlocks(item.Blocks, itemFrame, bodyNode);
@@ -363,7 +386,9 @@ internal sealed class BlockLayouter
 
         var width = markerStyle.Face.Measure(marker, markerStyle.Size);
         var line = new TextLine([new LineSegment(marker, markerStyle, width)], width, 0);
-        var markerItem = new RowText(frame.X + indent - MarkerGap - width, top, height, baseline, line, labelNode);
+        // When deep nesting has used up the indent, the marker stays at the left edge of the frame instead of leaving it
+        var markerX = Math.Max(frame.X + appliedIndent - MarkerGap - width, frame.X);
+        var markerItem = new RowText(markerX, top, height, baseline, line, labelNode);
         _rows[start] = first with { Items = [markerItem, .. first.Items] };
     }
 
@@ -379,12 +404,7 @@ internal sealed class BlockLayouter
         var node = new StructureNode(StructureKind.BlockQuote, parent);
         _pending = Math.Max(_pending, style.SpaceBefore);
 
-        var inner = new Frame(
-            frame.X + style.Indent,
-            Math.Max(frame.Width - style.Indent, MinimumWidth),
-            false,
-            style.TextColor,
-            frame.ListDepth);
+        var inner = Indent(frame, style.Indent, false, style.TextColor, frame.ListDepth, out _);
         var start = _rows.Count;
         LayoutBlocks(quote.Blocks, inner, node);
 
@@ -409,8 +429,10 @@ internal sealed class BlockLayouter
         var style = _theme.Code;
         var node = new StructureNode(StructureKind.CodeBlock, parent);
         var face = _fonts.Resolve(style.Text.Family, style.Text.Bold, style.Text.Italic);
-        var run = new RunStyle(face, style.Text.Size, style.Text.Color, false, false, null, null);
-        var wrapWidth = Math.Max(frame.Width - (2 * style.Padding), MinimumWidth);
+        var run = new RunStyle(face, style.Text.Size, frame.TextColor ?? style.Text.Color, false, false, null, null);
+
+        // The text stays inside the panel padding; one character per line is the floor so that wrapping always ends
+        var wrapWidth = Math.Max(frame.Width - (2 * style.Padding), 1);
 
         // Wrap every source line separately; blank lines are kept because they are part of the code
         var lines = new List<TextLine>();
