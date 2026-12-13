@@ -1,0 +1,73 @@
+---
+# Software Unit Requirements for BuiltInTheme
+#
+# These requirements describe what the BuiltInTheme unit must provide: the default appearance for each supported page
+# size. Each is a child of the Theming subsystem requirement it helps satisfy; the bundled-font requirement links down
+# to the runtime OTS and Shared Package requirements that make the bundled fonts usable.
+
+sections:
+  - title: PrintMarkLibrary Requirements
+    sections:
+      - title: Theming Requirements
+        sections:
+          - title: BuiltInTheme Requirements
+            requirements:
+              - id: PrintMark-BuiltInTheme-PageSizes
+                title: >-
+                  The BuiltInTheme shall provide a theme for US Letter (612 by 792 points) and ISO A4 (595.28 by
+                  841.89 points) with margins of one inch on every side, and shall reject any other page size.
+                justification: |
+                  These are the dimensions of the two supported paper sizes; one-inch margins suit print and
+                  binding. An undefined size must be refused rather than given a guessed page.
+                tests:
+                  - BuiltInTheme_Create_PageSize_HasPaperDimensionsAndOneInchMargins
+                  - BuiltInTheme_Create_UndefinedPageSize_ThrowsArgumentOutOfRangeException
+
+              - id: PrintMark-BuiltInTheme-Typography
+                title: >-
+                  The BuiltInTheme shall style body text and fixed-pitch code, six bold heading levels whose sizes
+                  decrease with the level and never fall below body size, and list bullets for nested levels, shall
+                  leave headings unnumbered and body text left-aligned by default, and shall give the same values
+                  every time for the same page size.
+                justification: |
+                  A visible hierarchy makes the structure of the document readable, a fixed-pitch typeface keeps the
+                  columns of code, and identical values for identical inputs are needed for reproducible output.
+                tests:
+                  - BuiltInTheme_Create_Headings_AreBoldAndShrinkWithLevel
+                  - BuiltInTheme_Create_Defaults_HaveBulletsAndUnnumberedHeadings
+                  - BuiltInTheme_Create_SamePageSizeTwice_GivesEqualValues
+
+              - id: PrintMark-BuiltInTheme-Contrast
+                title: >-
+                  The BuiltInTheme shall choose text colors (body, headings, code, quotations, links, and running
+                  text) that have a contrast ratio of at least 4.5 to 1 against their background.
+                justification: |
+                  A contrast ratio of 4.5 to 1 is the accessibility threshold for normal text; meeting it makes
+                  the default output readable for readers with low vision.
+                tests:
+                  - BuiltInTheme_Create_TextColors_MeetAccessibleContrast
+
+              - id: PrintMark-BuiltInTheme-RunningText
+                title: >-
+                  The BuiltInTheme shall provide the document title as running header and "Page N of M" as running
+                  footer, both placed inside the page margins.
+                justification: |
+                  Page numbers and a title on every page are expected in print-ready documents and keep loose
+                  pages identifiable.
+                tests:
+                  - BuiltInTheme_Create_Furniture_HasTitleHeaderAndPageFooterInsideMargins
+
+              - id: PrintMark-BuiltInTheme-BundledFonts
+                title: >-
+                  The BuiltInTheme shall use only the typefaces that the library bundles (a sans-serif family for
+                  text and headings and a fixed-pitch family for code).
+                justification: |
+                  The default appearance must not depend on fonts installed on the machine that compiles the
+                  document, so that the output is the same everywhere.
+                tests:
+                  - BuiltInTheme_Create_TextStyles_UseBundledFamilies
+                children:
+                  - PrintMark-OTS-LiberationFonts-Faces
+                  - PrintMark-OTS-LiberationFonts-Coverage
+                  - PrintMark-OTS-LiberationFonts-Metrics
+                  - PrintMark-OTS-LiberationFonts-Embedding

@@ -1,93 +1,94 @@
 # System Verification Design
 
-This document describes the system-level verification strategy for PrintMark.
+This document describes the system-level verification strategy for PrintMarkLibrary.
 
 ## Verification Approach
 
-The PrintMark library system is verified through system-level integration tests that
-exercise the library as a whole from the perspective of a consumer. Tests instantiate the library
-using its public API and assert on observable outputs, without relying on knowledge of internal
-implementation details. No mocking or stubbing is required at the system level — the entire
-integrated system is exercised as it would be used by a real caller.
+The PrintMarkLibrary system is verified through system-level tests that exercise the library as a whole from the
+perspective of a consumer, using only its public API and asserting on observable results, without knowledge of the
+internal stages. No mocking or stubbing is used at the system level: the integrated system is exercised as a caller
+would use it. System tests reside in `PrintMarkLibraryTests.cs` within the `DemaConsulting.PrintMark.Tests` project; the
+tests of the subsystem and units sit beside them in the same project, and the runtime OTS items are verified in the
+separate `OtsSoftwareTests` project (see *OTS Verification Evidence*).
 
-System tests reside in `PrintMarkLibraryTests.cs` within the
-`DemaConsulting.PrintMark.Tests` project.
+The system requirements that concern the compiled PDF output (headings, formatting, lists, quotations, code, rules,
+links, front matter, unsupported constructs, page size, default appearance, and embedded fonts) are verified by
+system-level scenarios that compile Markdown and read the resulting document back; they are added together with the
+stages that produce that output. The scenarios that exist today exercise the public input and report types.
 
 ## Test Environment
 
-- **Framework**: xUnit v3 running under the .NET SDK
-- **Execution**: `dotnet test` invoked by `build.ps1` and the CI pipeline
-- **Dependencies**: No external services, databases, or network access required
-- **Isolation**: Each test method constructs its own `Demo` instance; no shared state between tests
-
-## External Interface Simulation
-
-The system has no external interfaces requiring simulation. It is a pure in-process .NET library
-with no I/O, network calls, or platform services. System tests call the public API directly
-with controlled inputs and verify returned values and thrown exceptions.
-
-## System-Level Test Scenarios
-
-### Integration: Provides Expected Functionality
-
-**Test**: `PrintMarkLibrary_SystemIntegration_DefaultConstruction_ReturnsExpectedGreeting`
-
-Exercises end-to-end system behavior: constructs a `Demo` instance using the default constructor
-and calls `DemoMethod` with a valid name. Asserts that the system produces the expected greeting
-string `"Hello, System!"`, confirming that all components integrate correctly under default
-configuration.
-
-### Customization: Handles Configuration Properly
-
-**Test**: `PrintMarkLibrary_SystemCustomization_CustomPrefix_ReturnsExpectedGreeting`
-
-Verifies that the system correctly propagates a custom prefix supplied at construction time.
-Constructs a `Demo` instance with prefix `"Welcome"`, calls `DemoMethod` with a valid name, and
-asserts the result is `"Welcome, Integration!"`. Confirms that the configuration path through all
-integrated components functions as expected.
-
-### Validation: DemoMethod Null Input Throws ArgumentNullException
-
-**Test**: `PrintMarkLibrary_SystemValidation_DemoMethodNullInput_ThrowsArgumentNullException`
-
-Verifies that the system rejects a `null` argument to `DemoMethod` with `ArgumentNullException`.
-Constructs a `Demo` instance with the default constructor and passes `null` to `DemoMethod`.
-Confirms that the system boundary enforces the null-rejection contract.
-
-### Validation: DemoMethod Empty Input Throws ArgumentException
-
-**Test**: `PrintMarkLibrary_SystemValidation_DemoMethodEmptyInput_ThrowsArgumentException`
-
-Verifies that the system rejects an empty-string argument to `DemoMethod` with `ArgumentException`.
-Constructs a `Demo` instance with the default constructor and passes `string.Empty` to `DemoMethod`.
-Confirms that the system boundary enforces the empty-string rejection contract.
-
-### Validation: Constructor Null Prefix Throws ArgumentNullException
-
-**Test**: `PrintMarkLibrary_SystemValidation_ConstructorNullPrefix_ThrowsArgumentNullException`
-
-Verifies that the system rejects a `null` prefix argument at construction time with
-`ArgumentNullException`. Attempts to construct a `Demo` instance with `null` as the prefix.
-Confirms that the system boundary prevents invalid configuration from being established.
-
-### Validation: Constructor Empty Prefix Throws ArgumentException
-
-**Test**: `PrintMarkLibrary_SystemValidation_ConstructorEmptyPrefix_ThrowsArgumentException`
-
-Verifies that the system rejects an empty-string prefix argument at construction time with
-`ArgumentException`. Attempts to construct a `Demo` instance with `string.Empty` as the prefix.
-Confirms that the system boundary prevents empty-string configuration from being established.
-
-### Integration: Exposes Configured Prefix
-
-**Test**: `PrintMarkLibrary_SystemIntegration_CustomPrefix_ExposesPrefix`
-
-Verifies that the `Prefix` property exposes the prefix supplied at construction time. Constructs
-a `Demo` instance with a custom prefix and reads the `Prefix` property. Confirms the system's
-public API correctly surfaces the configured prefix to callers.
+- **Framework**: xUnit v3 running under the .NET SDK on the Microsoft Testing Platform
+- **Execution**: `dotnet test` invoked by `build.ps1` and the CI pipeline, for `net10.0` and `net11.0`
+- **Dependencies**: no external services, databases, or network access
+- **Files**: the file tests create files with unique names in the temporary folder of the operating system and delete
+  them afterwards
+- **Isolation**: each test method creates its own data; there is no shared state between tests
 
 ## Acceptance Criteria
 
-A system-level test run passes when all seven scenarios above pass without error or exception beyond
-those explicitly asserted. Any unexpected exception, wrong exception type, or wrong return value
-constitutes a failure.
+A system-level test run passes when every scenario below passes on every target framework without error or exception
+beyond those explicitly asserted. Any unexpected exception, wrong exception type, or wrong value is a failure. The
+platform requirements are proven by the same scenario passing on Windows, Linux, and macOS and on each target framework
+(source-filtered links in the requirements).
+
+## Test Scenarios
+
+### Source: File Is Read As UTF-8 With Its Path As Name
+
+**Test**: `PrintMarkLibrary_MarkdownSource_FromFile_ReadsUtf8TextAndKeepsPath`
+
+Writes a UTF-8 file containing non-ASCII text, reads it with `MarkdownSource.FromFile`, and asserts that the text
+round-trips and that the source name is the path as supplied.
+
+### Source: Missing File Is Reported
+
+**Test**: `PrintMarkLibrary_MarkdownSource_FromFile_MissingFile_ThrowsFileNotFoundException`
+
+Reads a file that does not exist and asserts that `FileNotFoundException` reaches the caller.
+
+### Source: Invalid Arguments Are Rejected
+
+**Test**: `PrintMarkLibrary_MarkdownSource_InvalidArguments_ThrowArgumentExceptions`
+
+Constructs sources with a null name, an empty name, and a null text and asserts the documented exceptions.
+
+### Diagnostics: Fields Are Exposed
+
+**Test**: `PrintMarkLibrary_Diagnostics_Construction_ExposesAllFields`
+
+Creates a located diagnostic and one that applies to the whole document and asserts that severity, code, message, source
+name, and line are readable, that location is optional, and that the severities are ordered from `Info` to `Error`.
+
+### Compiled Output Scenarios
+
+The following scenarios verify the system requirements that concern the compiled PDF document. Each compiles a small
+Markdown text through the public API and reads the resulting PDF document back (text, structure, annotations, and fonts)
+with an independent reader. They are implemented together with the stages that produce the output.
+
+- `PrintMarkLibrary_MultipleSources_TwoSources_ContentAppearsInSuppliedOrder` (`PrintMark-Lib-MultipleSources`): Two
+  sources compile to one document whose text follows the supplied order.
+- `PrintMarkLibrary_Headings_AllSixLevels_AppearInDocumentOrder` (`PrintMark-Lib-Headings`): Six headings appear as
+  headings, in order.
+- `PrintMarkLibrary_InlineFormatting_EmphasisStrongStrikeCode_TextPreserved` (`PrintMark-Lib-InlineFormatting`):
+  Formatted text keeps every word.
+- `PrintMarkLibrary_Lists_NestedBulletAndNumbered_MarkersAndTextPresent` (`PrintMark-Lib-Lists`): Nested lists show a
+  marker and the text of every item.
+- `PrintMarkLibrary_BlockQuotes_QuotedText_PresentInOutput` (`PrintMark-Lib-BlockQuotes`): Quoted text is present and
+  set apart.
+- `PrintMarkLibrary_CodeBlocks_FencedCode_PreservedVerbatim` (`PrintMark-Lib-CodeBlocks`): Code lines and indentation
+  are reproduced exactly.
+- `PrintMarkLibrary_ThematicBreaks_Rule_SeparatesParagraphs` (`PrintMark-Lib-ThematicBreaks`): A rule separates two
+  paragraphs.
+- `PrintMarkLibrary_Hyperlinks_AbsoluteLink_ProducesLinkAnnotation` (`PrintMark-Lib-Hyperlinks`): An absolute link
+  becomes a link annotation; a relative link stays text.
+- `PrintMarkLibrary_FrontMatter_Block_NotPrinted` (`PrintMark-Lib-FrontMatter`): Front matter text is absent from the
+  output.
+- `PrintMarkLibrary_UnsupportedConstructs_TableImageHtml_WarnAndStillProducePdf`
+  (`PrintMark-Lib-UnsupportedConstructs`): Unsupported constructs yield warnings and a complete document.
+- `PrintMarkLibrary_PageSize_A4AndLetter_ProduceMatchingMediaBoxes` (`PrintMark-Lib-PageSize`): Page dimensions match
+  the chosen paper size.
+- `PrintMarkLibrary_DefaultAppearance_NoConfiguration_ProducesStyledDocument` (`PrintMark-Lib-DefaultAppearance`): A
+  document compiled without configuration is styled.
+- `PrintMarkLibrary_EmbeddedFonts_CompiledDocument_EmbedsLiberationSubsets` (`PrintMark-Lib-EmbeddedFonts`): The output
+  embeds the bundled fonts as subsets.

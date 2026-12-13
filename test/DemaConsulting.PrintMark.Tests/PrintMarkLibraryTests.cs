@@ -3,111 +3,82 @@ using DemaConsulting.PrintMark;
 namespace DemaConsulting.PrintMark.Tests;
 
 /// <summary>
-///     System-level integration tests for the PrintMarkLibrary system.
+///     System-level tests for the PrintMarkLibrary system, exercising only its public API the way a consumer would.
 /// </summary>
 public class PrintMarkLibraryTests
 {
     /// <summary>
-    ///     Proves that the system can be instantiated and provides expected functionality
-    ///     when integrated with all components.
+    ///     Proves that a consumer can read a Markdown file as a named source: the text is read as UTF-8 and the name
+    ///     is the path as supplied.
     /// </summary>
     [Fact]
-    public void PrintMarkLibrary_SystemIntegration_DefaultConstruction_ReturnsExpectedGreeting()
+    public void PrintMarkLibrary_MarkdownSource_FromFile_ReadsUtf8TextAndKeepsPath()
     {
-        // Arrange: set up system-level integration test
-        var demo = new Demo();
-        const string testName = "System";
+        // Arrange: write a UTF-8 file containing non-ASCII text to a unique temporary path
+        var path = Path.Combine(Path.GetTempPath(), $"printmark-{Guid.NewGuid():N}.md");
+        const string text = "# Caf\u00E9 \u2014 Example\n";
+        File.WriteAllText(path, text, new System.Text.UTF8Encoding(false));
 
-        // Act: exercise system functionality end-to-end
-        var result = demo.DemoMethod(testName);
+        try
+        {
+            // Act: read the file through the public API
+            var source = MarkdownSource.FromFile(path);
 
-        // Assert: system produces expected integrated behavior
-        Assert.Equal("Hello, System!", result);
+            // Assert: the text round-trips and the name is the path the caller supplied
+            Assert.Equal(text, source.Text);
+            Assert.Equal(path, source.Name);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 
     /// <summary>
-    ///     Proves that the system handles configuration and customization properly
-    ///     across all integrated components.
+    ///     Proves that a missing file is reported with the standard .NET exception rather than hidden.
     /// </summary>
     [Fact]
-    public void PrintMarkLibrary_SystemCustomization_CustomPrefix_ReturnsExpectedGreeting()
+    public void PrintMarkLibrary_MarkdownSource_FromFile_MissingFile_ThrowsFileNotFoundException()
     {
-        // Arrange: set up system with custom configuration
-        const string customPrefix = "Welcome";
-        var demo = new Demo(customPrefix);
-        const string testName = "Integration";
+        // Arrange: a path in a unique temporary name that does not exist
+        var path = Path.Combine(Path.GetTempPath(), $"printmark-missing-{Guid.NewGuid():N}.md");
 
-        // Act: exercise system with custom configuration
-        var result = demo.DemoMethod(testName);
-
-        // Assert: system respects configuration across components
-        Assert.Equal("Welcome, Integration!", result);
+        // Act / Assert: the I/O problem surfaces to the caller
+        Assert.Throws<FileNotFoundException>(() => MarkdownSource.FromFile(path));
     }
 
     /// <summary>
-    ///     Proves that the system rejects null input passed to DemoMethod
-    ///     with the expected exception at the system level.
+    ///     Proves that invalid arguments to the source constructor are rejected with the documented exceptions.
     /// </summary>
     [Fact]
-    public void PrintMarkLibrary_SystemValidation_DemoMethodNullInput_ThrowsArgumentNullException()
+    public void PrintMarkLibrary_MarkdownSource_InvalidArguments_ThrowArgumentExceptions()
     {
-        // Arrange: set up system components
-        var demo = new Demo();
-
-        // Act & Assert: system validates DemoMethod null input properly
-        Assert.Throws<ArgumentNullException>(() => demo.DemoMethod(null!));
+        // Act / Assert: a null name, an empty name, and a null text are all rejected
+        Assert.Throws<ArgumentNullException>(() => new MarkdownSource(null!, "text"));
+        Assert.Throws<ArgumentException>(() => new MarkdownSource(string.Empty, "text"));
+        Assert.Throws<ArgumentNullException>(() => new MarkdownSource("name.md", null!));
     }
 
     /// <summary>
-    ///     Proves that the system rejects empty input passed to DemoMethod
-    ///     with the expected exception at the system level.
+    ///     Proves that a diagnostic exposes the severity, code, message, source name, and line it was created with, and
+    ///     that location is optional.
     /// </summary>
     [Fact]
-    public void PrintMarkLibrary_SystemValidation_DemoMethodEmptyInput_ThrowsArgumentException()
+    public void PrintMarkLibrary_Diagnostics_Construction_ExposesAllFields()
     {
-        // Arrange: set up system components
-        var demo = new Demo();
+        // Arrange / Act: create one located diagnostic and one that applies to the whole document
+        var located = new Diagnostic(DiagnosticSeverity.Warning, "PM0001", "A table was converted to text.", "a.md", 12);
+        var global = new Diagnostic(DiagnosticSeverity.Error, "PM9999", "Something failed.", null, null);
 
-        // Act & Assert: system validates DemoMethod empty input properly
-        Assert.Throws<ArgumentException>(() => demo.DemoMethod(string.Empty));
-    }
-
-    /// <summary>
-    ///     Proves that the system rejects a null constructor prefix
-    ///     with the expected exception at the system level.
-    /// </summary>
-    [Fact]
-    public void PrintMarkLibrary_SystemValidation_ConstructorNullPrefix_ThrowsArgumentNullException()
-    {
-        // Act & Assert: system validates constructor null prefix properly
-        Assert.Throws<ArgumentNullException>(() => new Demo(null!));
-    }
-
-    /// <summary>
-    ///     Proves that the system rejects an empty constructor prefix
-    ///     with the expected exception at the system level.
-    /// </summary>
-    [Fact]
-    public void PrintMarkLibrary_SystemValidation_ConstructorEmptyPrefix_ThrowsArgumentException()
-    {
-        // Act & Assert: system validates constructor empty prefix properly
-        Assert.Throws<ArgumentException>(() => new Demo(string.Empty));
-    }
-
-    /// <summary>
-    ///     Proves that the Prefix property exposes the configured prefix at the system level.
-    /// </summary>
-    [Fact]
-    public void PrintMarkLibrary_SystemIntegration_CustomPrefix_ExposesPrefix()
-    {
-        // Arrange: construct system with a custom prefix
-        const string customPrefix = "Greetings";
-        var demo = new Demo(customPrefix);
-
-        // Act: read the Prefix property through the public API
-        var prefix = demo.Prefix;
-
-        // Assert: the system exposes the configured prefix correctly
-        Assert.Equal(customPrefix, prefix);
+        // Assert: every field is observable, and the location can be absent
+        Assert.Equal(DiagnosticSeverity.Warning, located.Severity);
+        Assert.Equal("PM0001", located.Code);
+        Assert.Equal("A table was converted to text.", located.Message);
+        Assert.Equal("a.md", located.Source);
+        Assert.Equal(12, located.Line);
+        Assert.Null(global.Source);
+        Assert.Null(global.Line);
+        Assert.True(DiagnosticSeverity.Info < DiagnosticSeverity.Warning);
+        Assert.True(DiagnosticSeverity.Warning < DiagnosticSeverity.Error);
     }
 }

@@ -1,0 +1,64 @@
+---
+# Liberation Fonts OTS Software Requirements
+#
+# Requirements for the Liberation Fonts (SIL Open Font License 1.1) that PrintMark bundles and embeds in its output.
+# Each requirement names a property that PrintMark relies on and is a child of the BuiltInTheme requirement that selects
+# the bundled fonts. The requirements are verified by tests in test/OtsSoftwareTests that load the font files that ship,
+# through the Shared Package PdfKit.
+
+sections:
+  - title: OTS Software Requirements
+    sections:
+      - title: LiberationFonts Requirements
+        requirements:
+          - id: PrintMark-OTS-LiberationFonts-Faces
+            title: >-
+              The Liberation Fonts shall provide Sans, Serif, and Mono families, each in regular, bold, italic, and
+              bold italic faces, as TrueType fonts whose license permits embedding and subsetting, with the weight
+              of each face matching its style and only the Mono family fixed-pitch.
+            justification: |
+              Layout selects a face by family, weight, and slant; a missing or mislabeled face would silently
+              draw with the wrong one. Embedding permission is a precondition for putting the fonts in a PDF file.
+            tags: [ots]
+            tests:
+              - LiberationFonts_Load_EachFace_LoadsAsEmbeddableSubsettableFont
+              - LiberationFonts_Load_EachFace_ReportsWeightMatchingItsStyle
+              - LiberationFonts_Load_EachFace_PitchMatchesFamily
+
+          - id: PrintMark-OTS-LiberationFonts-Coverage
+            title: >-
+              The Liberation Fonts shall have glyphs for the printable ASCII and Latin-1 characters, typographic
+              quotes and dashes, the ellipsis, the bullet characters used for lists, an arrow, the euro sign, and
+              basic Greek and Cyrillic letters in every face, and shall report characters outside that coverage as
+              unmapped.
+            justification: |
+              Ordinary documents must print without missing glyphs; accurate reporting of what is unmapped lets
+              PrintMark substitute those characters before drawing instead of emitting an invalid glyph.
+            tags: [ots]
+            tests:
+              - LiberationFonts_Coverage_EachFace_CoversLatinPunctuationAndBullets
+              - LiberationFonts_Coverage_UncoveredCharacters_AreReportedUnmapped
+
+          - id: PrintMark-OTS-LiberationFonts-Metrics
+            title: >-
+              The Liberation Fonts shall provide glyph widths from which text widths scale with the font size, bold
+              text is wider than regular text, and a fixed-pitch face gives every character the same width, with the
+              same result on every measurement.
+            justification: |
+              Layout breaks lines by measured width; reproducible, size-proportional widths are what make the
+              output deterministic and the columns of code line up.
+            tags: [ots]
+            tests:
+              - LiberationFonts_Metrics_Widths_ScaleWithSizeAndDifferByStyle
+              - LiberationFonts_Metrics_Widths_AreDeterministic
+
+          - id: PrintMark-OTS-LiberationFonts-Embedding
+            title: >-
+              The Liberation Fonts shall be embeddable as subsets in a saved PDF document such that the text drawn
+              with them can be extracted from the document again.
+            justification: |
+              Embedded fonts make the output independent of installed fonts; extractable text is part of an
+              accessible document and proves that the glyph mapping survives embedding.
+            tags: [ots]
+            tests:
+              - LiberationFonts_Embed_AllFaces_SavedDocumentKeepsSubsetFontsAndExtractableText

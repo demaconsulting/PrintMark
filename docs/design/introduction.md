@@ -1,7 +1,7 @@
 # Introduction
 
-This document provides the detailed design for the PrintMark, a .NET library
-demonstrating best practices for DEMA Consulting DotNet Libraries.
+This document provides the detailed design for PrintMark, a .NET library that compiles Markdown into print-ready,
+tagged PDF documents.
 
 ## Purpose
 
@@ -24,11 +24,19 @@ This document is intended for:
 This document covers the detailed design of the PrintMark system and its constituent
 software items, specifically:
 
-- **PrintMarkLibrary (System)** — The complete .NET library template system
-- **Demo (Unit)** — Demonstration greeting class providing example functionality
+- **PrintMarkLibrary (System)** — The .NET library that compiles Markdown into print-ready, tagged PDF documents
+- **MarkdownParser (Unit)** — Turns Markdown sources into the document model, with fallbacks and diagnostics
+- **DocumentModel (Unit)** — The format-independent document description and the diagnostics every stage reports
+- **Theming (Subsystem)** — Page geometry and appearance, with the **Theme** and **BuiltInTheme** units
+
+The following runtime OTS items and Shared Packages are also covered; they ship with the library:
+
+- **Markdig** — Markdown parser
+- **Liberation Fonts** — bundled typefaces, embedded in the output
+- **PdfKit** (Shared Package) — PDF writing and font embedding
 
 The following OTS items are also covered. All of them are OTS tools that build, test, and
-document the library but never ship with it (the library has no runtime OTS items):
+document the library but never ship with it:
 
 - **ApiMark** — Markdown API reference generation tool
 - **BuildMark** — build-notes documentation tool
@@ -69,15 +77,13 @@ the OTS tools listed in Scope never ship, so they are the parts of the `Toolchai
 
 ![Software Structure](SoftwareStructureView.svg)
 
-This template demonstrates a minimal system structure with no subsystems — it contains only the
-`Demo` unit directly under the system level. In more complex implementations, subsystems would
-organize related units and provide architectural boundaries with well-defined interfaces and
-responsibilities.
+The system consists of two units directly under it (`MarkdownParser` and `DocumentModel`) and the `Theming` subsystem
+with its two units (`Theme` and `BuiltInTheme`). The runtime OTS items (Markdig and the Liberation Fonts) and the Shared
+Package (PdfKit) are parts of the system in the model. The layout, rendering, and compiler stages that complete the
+pipeline are added by later work and appear here when they exist.
 
-The diagram below complements the structure view by showing the library in its run-time context:
-how the calling application uses the library's subsystems and units, and which inputs, outputs,
-and dependencies they involve. It is a placeholder: replace its TODO boxes with the real
-application, subsystems, units, dependencies, inputs, and outputs of your library.
+The diagram below complements the structure view by showing the library in its run-time context. It is a placeholder
+that the repository-level documentation update replaces: its boxes still show the template's example items.
 
 ![Placeholder architecture diagram: replace the TODO boxes for your application, library subsystems, support units, dependencies, inputs, and outputs with the real ones](architecture.svg)
 
@@ -88,13 +94,23 @@ and descriptions as follows:
 
 ```text
 src/DemaConsulting.PrintMark/
-├── Demo.cs                     — Demonstration greeting class implementing template functionality
-└── NamespaceDoc.cs             — Namespace documentation that ApiMark turns into the API reference landing page
+├── DocumentModel.cs            — Document, block, and inline model types (DocumentModel unit)
+├── Diagnostic.cs               — Public report type (DocumentModel unit)
+├── DiagnosticSeverity.cs       — Public severity enumeration (DocumentModel unit)
+├── DiagnosticCodes.cs          — Stable diagnostic code constants (DocumentModel unit)
+├── MarkdownParser.cs           — Markdig tree to document model conversion (MarkdownParser unit)
+├── MarkdownSource.cs           — Public named Markdown input (MarkdownParser unit)
+├── PageSize.cs                 — Public paper size enumeration (Theming subsystem)
+├── NamespaceDoc.cs             — Namespace documentation that ApiMark turns into the API reference landing page
+├── Theming/
+│   ├── Theme.cs                — Typed page geometry and appearance values (Theme unit)
+│   └── BuiltInTheme.cs         — Default theme per paper size (BuiltInTheme unit)
+└── Layout/
+    └── Fonts/thirdparty/       — Bundled Liberation Fonts, license texts, and provenance note (Liberation Fonts OTS item)
 ```
 
-This flat folder structure reflects the single-unit nature of this template system. As the system
-grows with additional subsystems and units, the folder structure will expand to mirror the
-software architecture with subsystem-specific folders containing their respective units.
+Folders mirror subsystems (`Theming/`); units directly under the system sit at the top of the project folder. The
+`Layout/Fonts/thirdparty/` folder is data of the Liberation Fonts OTS item, not a software unit.
 
 ## Document Conventions
 
@@ -117,6 +133,15 @@ Each software item has corresponding artifacts in parallel directory trees:
 - Tests: `test/{System}.Tests/.../{Item}Tests.cs` (PascalCase for C#)
 - SysML2 model: `docs/sysml2/model/{system}/.../{item}.sysml` (kebab-case)
 - Review-sets: defined in `.reviewmark.yaml`
+
+Runtime OTS items and Shared Packages have parallel artifacts that sit beside the system folders:
+
+- Requirements: `docs/reqstream/ots/{ots-name}.yaml` and `docs/reqstream/shared/{package-name}.yaml`
+- Design (integration and usage): `docs/design/ots/{ots-name}.md` and `docs/design/shared/{package-name}.md`
+- Verification: `docs/verification/ots/{ots-name}.md` and `docs/verification/shared/{package-name}.md`
+- Tests of runtime OTS items: `test/OtsSoftwareTests/{OtsName}Tests.cs` (never prefixed with a system name); Shared
+  Packages are verified through tests of the system that uses them
+- SysML2 model: `docs/sysml2/model/ots.sysml` and `docs/sysml2/model/shared.sysml`
 
 ## References
 

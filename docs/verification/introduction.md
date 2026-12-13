@@ -1,7 +1,7 @@
 # Introduction
 
-This document provides the verification design for the PrintMark, a .NET library
-demonstrating best practices for DEMA Consulting DotNet Libraries.
+This document provides the verification design for PrintMark, a .NET library that compiles Markdown into print-ready,
+tagged PDF documents.
 
 ## Purpose
 
@@ -23,11 +23,19 @@ This document is intended for:
 This document covers the verification design for the PrintMark system and its
 constituent software items, specifically:
 
-- **PrintMarkLibrary (System)** — The complete .NET library template system
-- **Demo (Unit)** — Demonstration greeting class providing example functionality
+- **PrintMarkLibrary (System)** — The .NET library that compiles Markdown into print-ready, tagged PDF documents
+- **MarkdownParser (Unit)** — Turns Markdown sources into the document model, with fallbacks and diagnostics
+- **DocumentModel (Unit)** — The format-independent document description and the diagnostics every stage reports
+- **Theming (Subsystem)** — Page geometry and appearance, with the **Theme** and **BuiltInTheme** units
+
+The following runtime OTS items and Shared Packages are also covered; they ship with the library:
+
+- **Markdig** — Markdown parser
+- **Liberation Fonts** — bundled typefaces, embedded in the output
+- **PdfKit** (Shared Package) — PDF writing and font embedding
 
 The following OTS items are also covered. All of them are OTS tools that build, test, and
-document the library but never ship with it (the library has no runtime OTS items):
+document the library but never ship with it:
 
 - **ApiMark** — Markdown API reference generation tool
 - **BuildMark** — build-notes documentation tool
@@ -72,6 +80,13 @@ OTS tools have parallel artifacts in:
 - Requirements: `docs/reqstream/ots/tools/{tool-name}.yaml` (kebab-case)
 - Verification: `docs/verification/ots/tools/{tool-name}.md` (kebab-case)
 - SysML2 model: `docs/sysml2/model/tools.sysml` (one `part` of the `Toolchain` per tool)
+
+Runtime OTS items and Shared Packages have parallel artifacts in:
+
+- Requirements: `docs/reqstream/ots/{ots-name}.yaml` and `docs/reqstream/shared/{package-name}.yaml` (kebab-case)
+- Verification: `docs/verification/ots/{ots-name}.md` and `docs/verification/shared/{package-name}.md` (kebab-case)
+- Tests of runtime OTS items: `test/OtsSoftwareTests/{OtsName}Tests.cs`
+- SysML2 model: `docs/sysml2/model/ots.sysml` and `docs/sysml2/model/shared.sysml`
 
 Review-sets: defined in `.reviewmark.yaml`
 

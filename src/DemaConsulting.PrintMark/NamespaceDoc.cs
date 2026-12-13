@@ -1,31 +1,30 @@
 namespace DemaConsulting.PrintMark;
 
 /// <summary>
-///     PrintMark greeting library: <c>Demo</c> produces greetings such as <c>Hello, World!</c> from a default or a
-///     custom prefix. Start at <c>Demo</c>; <c>Demo.DemoMethod</c> builds a greeting for a name and
-///     <c>Demo.Prefix</c> reports the prefix an instance uses.
+///     PrintMark compiles Markdown files into print-ready, tagged PDF documents in pure C#. The compile pipeline is
+///     under construction: this namespace currently offers the input and report types of the pipeline.
 /// </summary>
 /// <remarks>
 ///     <para>
-///         Key rules: a <c>Demo</c> instance is immutable after construction and therefore thread-safe. A null or
-///         empty prefix or name is rejected with a standard argument exception.
+///         Start at <c>MarkdownSource</c>, a named piece of Markdown text that can be read from a file. Problems
+///         found while compiling are reported as <c>Diagnostic</c> values with a <c>DiagnosticSeverity</c>, a stable
+///         code, and the source name and line; PrintMark degrades unsupported Markdown to readable text and reports
+///         it instead of failing. <c>PageSize</c> names the supported paper sizes.
 ///     </para>
 ///     <para>
-///         This namespace documentation is a template placeholder; replace it with the overview of the real library
-///         namespace, one <c>NamespaceDoc</c> class per public namespace.
+///         All types are immutable and safe to share between threads. This namespace documentation is read by
+///         ApiMark when it generates the API reference; there is one <c>NamespaceDoc</c> class per public namespace.
 ///     </para>
 /// </remarks>
 /// <example>
-///     Greet with the default prefix and with a custom prefix.
+///     Read a file as a source and describe a problem found in it.
 ///     <code language="csharp">
 /// using System;
 /// using DemaConsulting.PrintMark;
 ///
-/// var demo = new Demo();
-/// Console.WriteLine(demo.DemoMethod("World")); // Hello, World!
-///
-/// var custom = new Demo("Hi");
-/// Console.WriteLine(custom.DemoMethod("Alice")); // Hi, Alice!
+/// var source = MarkdownSource.FromFile("chapter1.md");
+/// var diagnostic = new Diagnostic(DiagnosticSeverity.Warning, "PM0001", "A table was converted to text.", source.Name, 12);
+/// Console.WriteLine($"{diagnostic.Source}:{diagnostic.Line}: {diagnostic.Message}");
 /// </code>
 /// </example>
 internal static class NamespaceDoc

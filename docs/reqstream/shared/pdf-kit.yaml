@@ -1,0 +1,29 @@
+---
+# PdfKit Shared Package Requirements
+#
+# Requirements for the DemaConsulting.PdfKit.Core package, which PrintMark uses to write PDF documents. PdfKit is
+# produced by another repository of the same program, so these requirements name only the advertised features that
+# PrintMark relies on, never the internal design of the package. Each one is a child of the PrintMarkLibrary requirement
+# that uses the feature, and is verified by tests of this repository that exercise the feature end to end.
+
+sections:
+  - title: Shared Package Requirements
+    sections:
+      - title: PdfKit Requirements
+        requirements:
+          - id: PrintMark-Shared-PdfKit-EmbeddedFonts
+            title: >-
+              PdfKit shall load TrueType font files, shall report which characters a font covers and how wide text
+              is at a given size, and shall write the glyphs that a document uses as embedded subsets from which the
+              text can be extracted again.
+            justification: |
+              PrintMark measures text to break lines, checks coverage before drawing, and embeds the fonts so that
+              the output does not depend on installed fonts. All of this is PdfKit functionality that PrintMark does
+              not reimplement.
+            tags: [shared]
+            tests:
+              - LiberationFonts_Load_EachFace_LoadsAsEmbeddableSubsettableFont
+              - LiberationFonts_Coverage_EachFace_CoversLatinPunctuationAndBullets
+              - LiberationFonts_Coverage_UncoveredCharacters_AreReportedUnmapped
+              - LiberationFonts_Metrics_Widths_ScaleWithSizeAndDifferByStyle
+              - LiberationFonts_Embed_AllFaces_SavedDocumentKeepsSubsetFontsAndExtractableText

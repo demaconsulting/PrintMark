@@ -1,79 +1,85 @@
 # System Design
 
-This document provides the system-level design for PrintMark.
+This document provides the system-level design for PrintMarkLibrary, the `DemaConsulting.PrintMark` library that
+compiles Markdown into print-ready, tagged PDF documents.
 
-![PrintMark Library Structure](PrintMarkLibraryView.svg)
+![PrintMarkLibrary Structure](PrintMarkLibraryView.svg)
 
 ## Architecture
 
-PrintMark is currently a minimal .NET library carrying only the template's demonstration unit
-(replaced as the PrintMark pipeline is built). The system consists of:
+PrintMarkLibrary is a pipeline of independent stages that communicate only through plain, immutable data. The stages
+that exist so far are:
 
-- **Demo Unit**: Simple greeting functionality demonstrating library patterns
+- **MarkdownParser (unit)**: reads Markdown sources and builds the document model, replacing every construct that
+  cannot be rendered yet by readable text and a diagnostic.
+- **DocumentModel (unit)**: the format-independent description of a document (blocks and inlines) together with the
+  `Diagnostic` type that every stage uses to report problems.
+- **Theming (subsystem)**: the typed description of page geometry and appearance (`Theme`) and the default theme for
+  each supported paper size (`BuiltInTheme`).
 
-There are no subsystems and no relationships between software items beyond the system exposing
-the `Demo` unit directly through its public API; see *Demo Unit Design* for the unit's internal
-collaboration (none — `Demo` is a self-contained leaf class).
+The public types of the system are `MarkdownSource` (a named Markdown text, the input of the pipeline), `Diagnostic`
+and `DiagnosticSeverity` (the report type), and `PageSize` (the supported paper sizes). Every other type is internal,
+so that the model, theme, and later layout and rendering stages can evolve without an API commitment. Each source file
+of the system is described by the design document of the unit that owns it; the supporting public types are described in
+*DocumentModel Design* (`Diagnostic`, `DiagnosticSeverity`), *MarkdownParser Design* (`MarkdownSource`), and
+*Theming Design* (`PageSize`).
+
+The pipeline stages that turn the document model and a theme into pages and a tagged PDF file (layout, rendering, and
+the compiler that drives them) are added by later work and extend this design; they only read the document model and the
+theme, which is why both are plain immutable values.
 
 ## External Interfaces
 
-The system exposes the following public API to external consumers:
+- **`MarkdownSource(name, text)`** (inbound, constructor call): `name` non-null and non-empty; `text` non-null.
+- **`MarkdownSource.FromFile(path)`** (inbound, method call reading a UTF-8 file): `path` non-null and non-empty; I/O
+  errors surface as the standard .NET exceptions.
+- **`Diagnostic`** (outbound, immutable record with severity, code, message, source name, and line): codes are stable
+  (`PM` and four digits); the message text may change.
+- **`DiagnosticSeverity`** (outbound, enumeration `Info`, `Warning`, `Error`): ordered from least to most serious.
+- **`PageSize`** (inbound, enumeration `Letter`, `A4`): only the listed values are supported.
 
-- **Demo()**: Default constructor; initializes the instance with the default prefix `"Hello"`
-- **Demo(string prefix)**: Custom-prefix constructor; initializes the instance with the specified
-  prefix. Throws `ArgumentNullException` if `prefix` is null; throws `ArgumentException` if
-  `prefix` is an empty string.
-- **Demo.Prefix**: Read-only property that returns the greeting prefix configured at construction
-- **Demo.DemoMethod(string name)**: Returns a greeting string in the format `{prefix}, {name}!`.
-  Throws `ArgumentNullException` if `name` is null; throws `ArgumentException` if `name` is an
-  empty string.
-
-| Interface | Direction | Format | Constraints |
-| ------------------------------- | ----------------- | ------------------------------ | ----------------------------- |
-| `Demo()` | Inbound | Constructor call | None; always succeeds |
-| `Demo(string prefix)` | Inbound | Constructor call | `prefix` non-null, non-empty |
-| `Demo.Prefix` | Outbound | `string` property read | None; always succeeds |
-| `Demo.DemoMethod(string name)` | Inbound/Outbound | Method call / `string` return | `name` non-null, non-empty |
+All public types are immutable and safe to share between threads.
 
 ## Dependencies
 
-PrintMark has no runtime OTS items and no Shared Packages: it is implemented
-exclusively against the .NET Base Class Library, and its package references (analyzers, SourceLink,
-SBOM generation, and ApiMark) are private build-time assets that do not flow to consumers.
-ApiMark generates the Markdown API reference shipped in the package's `api/` folder from the XML
-documentation comments; the namespace page comes from the internal `NamespaceDoc` class in
-`NamespaceDoc.cs`. The OTS
-tools that build, test, and document the library never ship; they are the parts of the `Toolchain`
-described in *OTS Integration Design* (`docs/design/ots.md`).
+PrintMarkLibrary has two runtime dependencies and one bundled data set, each described in its own document:
+
+- **Markdig** (runtime OTS): parses Markdown; see *Markdig Integration Design* (`docs/design/ots/markdig.md`).
+- **Liberation Fonts** (runtime OTS): the bundled typefaces that the default theme names, shipped unmodified inside the
+  assembly with their license; see *Liberation Fonts Integration Design* (`docs/design/ots/liberation-fonts.md`).
+- **PdfKit** (Shared Package): writes the PDF output and loads the bundled fonts; see *PdfKit Integration Design*
+  (`docs/design/shared/pdf-kit.md`).
+
+The package references for analyzers, SourceLink, SBOM generation, and ApiMark are private build-time assets that do
+not flow to consumers. ApiMark generates the Markdown API reference that ships in the `api/` folder of the package from
+the XML documentation comments; the namespace page comes from the internal `NamespaceDoc` class. The OTS tools that
+build, test, and document the library never ship; they are the parts of the `Toolchain` described in *OTS Integration
+Design* (`docs/design/ots.md`).
 
 ## Risk Control Measures
 
-N/A - PrintMark is a demonstration library with no safety-critical functionality
-requiring risk control measures (IEC 62304 §5.3.3).
+N/A - PrintMarkLibrary is a document-publishing library with no safety-critical functionality that requires risk
+control measures (IEC 62304 §5.3.3). Its quality measures are reproducible output, reporting instead of silently
+dropping unsupported content, and never emitting an active link to anything but an absolute web or mail address.
 
 ## Data Flow
 
-**Construction path:**
-
-1. **Input**: Constructor parameter `prefix` (optional; defaults to `"Hello"` when using `Demo()`)
-2. **Validation**: `Demo(string prefix)` rejects null with `ArgumentNullException`; rejects empty
-   string with `ArgumentException`
-3. **Storage**: Valid prefix stored for use in subsequent greeting calls
-
-**Method-call path:**
-
-1. **Input**: Method parameter `name` (required, non-empty string)
-2. **Validation**: `DemoMethod` rejects null with `ArgumentNullException`; rejects empty string
-   with `ArgumentException`
-3. **Processing**: Simple string formatting combining stored prefix and supplied name
-4. **Output**: Formatted greeting string in the format `{prefix}, {name}!`
+1. **Input**: one or more `MarkdownSource` values (name and Markdown text), in document order.
+2. **Parsing**: `MarkdownParser` parses each source with Markdig and converts the syntax tree to the document model,
+   producing the blocks of all sources in order plus the diagnostics found.
+3. **Theme selection**: `BuiltInTheme` produces the `Theme` for the requested `PageSize`; options such as justification
+   are applied by deriving a variant of the theme.
+4. **Output (so far)**: the `Document` and the list of `Diagnostic` values, which later stages consume to produce pages
+   and the PDF file.
 
 ## Design Constraints
 
-- **Simplicity**: Minimal functionality to serve as template
-- **Compliance**: All functionality must be traceable to requirements
-- **Quality**: Zero warnings, full test coverage, complete documentation
-- **Portability**: Compatible across supported .NET platforms
+- **Determinism**: every stage is a pure function of its inputs: no clock, random values, machine names, or locale
+  influence the result, so the same inputs give the same output.
+- **Never fail on Markdown**: Markdown has no syntax errors; unsupported constructs degrade to text and are reported.
+- **Quality**: zero compiler warnings, documentation on every member, and every behavior linked to a requirement.
+- **Portability**: only the .NET base class library and the runtime dependencies listed above are used; there is no
+  native interop and no operating-system-specific API.
 
 ### Platform Support
 
@@ -86,17 +92,14 @@ The library targets the following frameworks, covering the supported modern .NET
 
 The library is supported on the following operating systems:
 
-- **Windows** — primary developer and CI platform
-- **Linux** — CI/CD and containerized environments
-- **macOS** — developer workstations using Apple platforms
-
-Portability is achieved by restricting the implementation exclusively to Base Class Library (BCL)
-APIs available across all target frameworks. No platform-specific native interop, OS-specific
-APIs, or framework-version-specific features are used.
+- **Windows** - primary developer and CI platform
+- **Linux** - CI/CD and containerized environments
+- **macOS** - developer workstations using Apple platforms
 
 ### Integration Patterns
 
-- **NuGet Packaging**: Standard .NET library packaging and distribution
-- **CI/CD Integration**: Automated build, test, and quality validation
-- **Requirements Traceability**: All features linked to passing tests
-- **Review Management**: Systematic file review using ReviewMark patterns
+- **NuGet Packaging**: standard .NET library packaging with the bundled font licenses packed under
+  `licenses/thirdparty/`
+- **CI/CD Integration**: automated build, test, and quality validation
+- **Requirements Traceability**: all features linked to passing tests
+- **Review Management**: systematic file review using ReviewMark patterns

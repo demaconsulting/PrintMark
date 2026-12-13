@@ -1,0 +1,30 @@
+## Markdig
+
+### Purpose
+
+Markdig is the Markdown parser that PrintMark ships and uses to read Markdown. It was chosen because it is a mature,
+CommonMark-compliant parser written in .NET with the extensions PrintMark needs, a typed syntax tree that records the
+source line of every block, and no dependencies of its own on the supported target frameworks. The alternative, a
+hand-written parser, would have to reproduce the CommonMark rules, which are long and subtle.
+
+### Features Used
+
+- **CommonMark parsing** into a typed tree of blocks (headings in both styles, paragraphs, lists, quotations, fenced and
+  indented code, thematic breaks, HTML blocks) and inlines (emphasis, code spans, links, images, line breaks, entities,
+  inline HTML), including whether a list is loose and the start number of a numbered list.
+- **Emphasis extras** for strikethrough, **auto links** for bare web addresses, **pipe tables**, **footnotes**, and
+  **YAML front matter**, each enabled on the shared pipeline so that the construct is recognized (and, where PrintMark
+  does not render it yet, reported) instead of being misread as text.
+- **Source positions**: the zero-based line of each block.
+- **Depth limit**: input nested beyond Markdig's limit is refused with an `ArgumentException`.
+
+Features that PrintMark does not use are not enabled: Markdig is used only to parse, never to render HTML.
+
+### Integration Pattern
+
+Markdig is a runtime dependency referenced by the package reference of the library project and shipped as a dependency
+of the NuGet package. The `MarkdownParser` unit builds one `MarkdownPipeline` with the extensions above when the type is
+first used and reuses it for every parse; the pipeline is immutable and needs no disposal. `Markdown.Parse` is called
+once per source and the resulting tree is converted at once to the document model, so no Markdig type is exposed outside
+the unit. The only exception handled is the depth-limit `ArgumentException`. The pipeline configuration is mirrored in
+the verification tests (`test/OtsSoftwareTests/MarkdigTests.cs`), which call Markdig directly.

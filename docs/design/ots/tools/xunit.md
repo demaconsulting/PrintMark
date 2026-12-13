@@ -10,7 +10,7 @@ by downstream tooling.
 ### Features Used
 
 - Test discovery and execution of `[Fact]`-annotated test methods in
-  `DemaConsulting.PrintMark.Tests`
+  `DemaConsulting.PrintMark.Tests` and `OtsSoftwareTests`
 - TRX result-file generation, consumed by ReqStream for requirements-to-test traceability
 
 ### Integration Pattern

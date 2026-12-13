@@ -1,0 +1,686 @@
+using System.Globalization;
+using System.Net;
+using System.Text;
+using Markdig;
+using Markdig.Extensions.EmphasisExtras;
+using Markdig.Extensions.Footnotes;
+using Markdig.Extensions.Tables;
+using Markdig.Extensions.Yaml;
+using Md = Markdig.Syntax;
+using MdInlines = Markdig.Syntax.Inlines;
+
+namespace DemaConsulting.PrintMark;
+
+/// <summary>
+///     The outcome of parsing: the document model and everything noteworthy that happened while building it.
+/// </summary>
+/// <param name="Document">The parsed document; always present, empty when there was nothing to parse.</param>
+/// <param name="Diagnostics">The diagnostics in the order the parser found them; empty when the input was fully supported.</param>
+internal sealed record ParseResult(Document Document, IReadOnlyList<Diagnostic> Diagnostics);
+
+/// <summary>
+///     Turns Markdown source text into the <see cref="Document"/> model, degrading anything PrintMark cannot render
+///     yet to a readable fallback and reporting it as a <see cref="Diagnostic"/>.
+/// </summary>
+/// <remarks>
+///     <para>
+///         Parsing is delegated to Markdig (CommonMark plus strikethrough, bare-URL links, pipe tables, footnotes,
+///         and YAML front matter, the last so that it can be skipped rather than printed). Markdig's syntax tree is
+///         converted at once, so no Markdig type leaves this unit and later stages stay independent of the
+///         parser library.
+///     </para>
+///     <para>
+///         The parser never fails on Markdown text: CommonMark has no syntax errors, and constructs outside the
+///         supported subset (tables, images, HTML, footnotes, links to anything but an absolute address) are
+///         replaced by text and reported, so the author sees what was not rendered as written. Every source is parsed
+///         on its own and the blocks are concatenated in the order supplied.
+///     </para>
+///     <para>
+///         The class is stateless (the Markdig pipeline is immutable once built) and therefore thread-safe.
+///     </para>
+/// </remarks>
+internal static class MarkdownParser
+{
+    /// <summary>
+    ///     Deepest block nesting that is converted; deeper content is dropped with a diagnostic so that hostile
+    ///     input cannot exhaust the stack.
+    /// </summary>
+    private const int MaxNestingDepth = 64;
+
+    /// <summary>
+    ///     The shared Markdig configuration; built once because building is costly and the result is immutable.
+    /// </summary>
+    private static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder()
+        .UseEmphasisExtras(EmphasisExtraOptions.Strikethrough)
+        .UseAutoLinks()
+        .UsePipeTables()
+        .UseFootnotes()
+        .UseYamlFrontMatter()
+        .Build();
+
+    /// <summary>
+    ///     Parses several Markdown sources into one document.
+    /// </summary>
+    /// <remarks>
+    ///     Sources are parsed independently so that a front matter block or link reference definition stays with the
+    ///     source that contains it, then their blocks are concatenated in the order given. Heading identifiers are
+    ///     made unique across all sources.
+    /// </remarks>
+    /// <param name="sources">The sources to parse, in document order. May be empty. Must not be null or contain null.</param>
+    /// <returns>The document and the diagnostics found; never null.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="sources"/> is null.</exception>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="sources"/> contains a null element.</exception>
+    public static ParseResult Parse(IReadOnlyList<MarkdownSource> sources)
+    {
+        ArgumentNullException.ThrowIfNull(sources);
+
+        // One converter spans all sources: it owns the diagnostics list and the document-wide heading identifiers
+        var converter = new Converter();
+        var blocks = new List<Block>();
+        var names = new List<string>(sources.Count);
+
+        foreach (var source in sources)
+        {
+            if (source is null)
+            {
+                throw new ArgumentException("Sources must not contain null.", nameof(sources));
+            }
+
+            // Parse with the shared pipeline, then convert the syntax tree to the format-independent model
+            names.Add(source.Name);
+            converter.ConvertSource(source, blocks);
+        }
+
+        return new ParseResult(new Document(names, blocks), converter.Diagnostics);
+    }
+
+    /// <summary>
+    ///     Converts one Markdig syntax tree at a time into model blocks, collecting diagnostics along the way.
+    /// </summary>
+    /// <remarks>
+    ///     Instances hold the per-parse state (diagnostics, used heading identifiers, and the source and line being
+    ///     converted) and are therefore not thread-safe; <see cref="Parse"/> creates one per call.
+    /// </remarks>
+    private sealed class Converter
+    {
+        /// <summary>
+        ///     The identifiers already given to headings, so that later headings can be made unique.
+        /// </summary>
+        private readonly HashSet<string> _usedIds = new(StringComparer.Ordinal);
+
+        /// <summary>
+        ///     The diagnostics collected so far, in discovery order.
+        /// </summary>
+        private readonly List<Diagnostic> _diagnostics = [];
+
+        /// <summary>
+        ///     The name of the source being converted.
+        /// </summary>
+        private string _source = string.Empty;
+
+        /// <summary>
+        ///     The one-based line of the block being converted, used to locate diagnostics found inside inline content.
+        /// </summary>
+        private int _line = 1;
+
+        /// <summary>
+        ///     Gets the diagnostics collected so far.
+        /// </summary>
+        public IReadOnlyList<Diagnostic> Diagnostics => _diagnostics;
+
+        /// <summary>
+        ///     Parses one source with Markdig and appends its converted top-level blocks to <paramref name="output"/>.
+        /// </summary>
+        /// <remarks>
+        ///     Markdig refuses text whose elements nest beyond its own depth limit by throwing an
+        ///     <see cref="ArgumentException"/>. That is the only failure Markdown text can cause, and it must not stop
+        ///     the document, so the source is kept verbatim as a code block and the problem is reported.
+        /// </remarks>
+        /// <param name="source">The source to parse.</param>
+        /// <param name="output">Receives the converted blocks.</param>
+        public void ConvertSource(MarkdownSource source, List<Block> output)
+        {
+            _source = source.Name;
+            _line = 1;
+
+            Md.MarkdownDocument syntax;
+            try
+            {
+                syntax = Markdown.Parse(source.Text, Pipeline);
+            }
+            catch (ArgumentException)
+            {
+                Report(DiagnosticCodes.UnsupportedConstruct, "The source is nested too deeply to parse as Markdown; its text was kept as a code block.", 1);
+                output.Add(new CodeBlock(source.Text.Replace("\r\n", "\n", StringComparison.Ordinal).TrimEnd('\n'), null, _source, 1));
+                return;
+            }
+
+            ConvertChildren(syntax, output, 0);
+        }
+
+        /// <summary>
+        ///     Converts every child of a container block, preserving order.
+        /// </summary>
+        /// <param name="container">The container whose children are converted.</param>
+        /// <param name="output">Receives the converted blocks.</param>
+        /// <param name="depth">Nesting depth of <paramref name="container"/>; limits recursion.</param>
+        private void ConvertChildren(Md.ContainerBlock container, List<Block> output, int depth)
+        {
+            // Stop descending at the nesting limit rather than risk the stack; report it once per cut-off
+            if (depth > MaxNestingDepth)
+            {
+                Report(DiagnosticCodes.UnsupportedConstruct, "Blocks are nested too deeply; the content was dropped.", container.Line + 1);
+                return;
+            }
+
+            foreach (var child in container)
+            {
+                ConvertBlock(child, output, depth);
+            }
+        }
+
+        /// <summary>
+        ///     Converts one Markdig block, appending zero or more model blocks.
+        /// </summary>
+        /// <param name="block">The block to convert.</param>
+        /// <param name="output">Receives the converted blocks.</param>
+        /// <param name="depth">Nesting depth of <paramref name="block"/>.</param>
+        private void ConvertBlock(Md.Block block, List<Block> output, int depth)
+        {
+            var line = block.Line + 1;
+            _line = line;
+
+            switch (block)
+            {
+                case YamlFrontMatterBlock:
+                case Md.LinkReferenceDefinitionGroup:
+                case Md.LinkReferenceDefinition:
+                    // Front matter is metadata and reference definitions only feed link resolution: neither is text
+                    break;
+
+                case Md.HeadingBlock heading:
+                    var content = ConvertInlines(heading.Inline);
+                    output.Add(new Heading(heading.Level, content, MakeId(content), _source, line));
+                    break;
+
+                case Md.ParagraphBlock paragraph:
+                    output.Add(new Paragraph(ConvertInlines(paragraph.Inline), _source, line));
+                    break;
+
+                case Md.ListBlock list:
+                    output.Add(ConvertList(list, depth));
+                    break;
+
+                case Md.QuoteBlock quote:
+                    output.Add(new BlockQuote(ConvertContainer(quote, depth), _source, line));
+                    break;
+
+                case Md.CodeBlock code:
+                    output.Add(ConvertCode(code, line));
+                    break;
+
+                case Md.ThematicBreakBlock:
+                    output.Add(new ThematicBreak(_source, line));
+                    break;
+
+                case Md.HtmlBlock html:
+                    ConvertHtmlBlock(html, output, line);
+                    break;
+
+                case Table table:
+                    ConvertTable(table, output, line);
+                    break;
+
+                case FootnoteGroup group:
+                    foreach (var footnote in group.OfType<Footnote>())
+                    {
+                        ConvertFootnote(footnote, output, depth);
+                    }
+
+                    break;
+
+                case Md.ContainerBlock container:
+                    // A container the parser does not know: keep its children's text so nothing silently vanishes
+                    Report(DiagnosticCodes.UnsupportedConstruct, $"The construct '{block.GetType().Name}' is not supported; its text was kept.", line);
+                    ConvertChildren(container, output, depth + 1);
+                    break;
+
+                case Md.LeafBlock leaf:
+                    Report(DiagnosticCodes.UnsupportedConstruct, $"The construct '{block.GetType().Name}' is not supported; its text was kept.", line);
+                    var text = ConvertInlines(leaf.Inline);
+                    if (text.Count > 0)
+                    {
+                        output.Add(new Paragraph(text, _source, line));
+                    }
+
+                    break;
+            }
+        }
+
+        /// <summary>
+        ///     Converts the children of a container block into a new list of model blocks.
+        /// </summary>
+        /// <param name="container">The container whose children are converted.</param>
+        /// <param name="depth">Nesting depth of <paramref name="container"/>.</param>
+        /// <returns>The converted child blocks.</returns>
+        private List<Block> ConvertContainer(Md.ContainerBlock container, int depth)
+        {
+            var blocks = new List<Block>();
+            ConvertChildren(container, blocks, depth + 1);
+            return blocks;
+        }
+
+        /// <summary>
+        ///     Converts a Markdig list into a model list with its items.
+        /// </summary>
+        /// <param name="list">The Markdig list.</param>
+        /// <param name="depth">Nesting depth of the list.</param>
+        /// <returns>The model list.</returns>
+        private ListBlock ConvertList(Md.ListBlock list, int depth)
+        {
+            var items = new List<ListItem>();
+            foreach (var child in list.OfType<Md.ListItemBlock>())
+            {
+                items.Add(new ListItem(ConvertContainer(child, depth), _source, child.Line + 1));
+            }
+
+            // A numbered list may start anywhere; an unparsable start falls back to 1
+            var start = list.IsOrdered && int.TryParse(list.OrderedStart, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed)
+                ? parsed
+                : 1;
+            return new ListBlock(list.IsOrdered, start, !list.IsLoose, items, _source, list.Line + 1);
+        }
+
+        /// <summary>
+        ///     Converts a fenced or indented code block.
+        /// </summary>
+        /// <param name="code">The Markdig code block.</param>
+        /// <param name="line">One-based line where the block starts.</param>
+        /// <returns>The model code block.</returns>
+        private CodeBlock ConvertCode(Md.CodeBlock code, int line)
+        {
+            // Normalize line endings and drop the trailing blank lines the parser keeps, so the text is stable
+            var text = code.Lines.ToString().Replace("\r\n", "\n", StringComparison.Ordinal).TrimEnd('\n');
+
+            // The language is the first word of the info string after the opening fence
+            string? language = null;
+            if (code is Md.FencedCodeBlock fenced && !string.IsNullOrWhiteSpace(fenced.Info))
+            {
+                language = fenced.Info.Trim();
+            }
+
+            return new CodeBlock(text, language, _source, line);
+        }
+
+        /// <summary>
+        ///     Converts an HTML block to its text content, or drops it when it is only a comment.
+        /// </summary>
+        /// <param name="html">The Markdig HTML block.</param>
+        /// <param name="output">Receives the fallback paragraph, if any.</param>
+        /// <param name="line">One-based line where the block starts.</param>
+        private void ConvertHtmlBlock(Md.HtmlBlock html, List<Block> output, int line)
+        {
+            // Comments are invisible by definition, so dropping them loses nothing and needs no report
+            if (html.Type == Md.HtmlBlockType.Comment)
+            {
+                return;
+            }
+
+            Report(DiagnosticCodes.UnsupportedHtmlBlock, "HTML blocks are not rendered; only their text content was kept.", line);
+
+            var text = StripTags(html.Lines.ToString());
+            if (text.Length > 0)
+            {
+                output.Add(new Paragraph([new TextRun(text)], _source, line));
+            }
+        }
+
+        /// <summary>
+        ///     Converts a table to one paragraph per row, with the cells separated by a vertical bar.
+        /// </summary>
+        /// <param name="table">The Markdig table.</param>
+        /// <param name="output">Receives the fallback paragraphs.</param>
+        /// <param name="line">One-based line where the table starts.</param>
+        private void ConvertTable(Table table, List<Block> output, int line)
+        {
+            Report(DiagnosticCodes.UnsupportedTable, "Tables are not rendered yet; each row was written as one line of text.", line);
+
+            foreach (var row in table.OfType<TableRow>())
+            {
+                _line = row.Line + 1;
+
+                // Join the cells with a visible separator; the header row is made bold so it stays distinguishable
+                var content = new List<IInline>();
+                foreach (var cell in row.OfType<TableCell>())
+                {
+                    if (content.Count > 0)
+                    {
+                        AddText(content, " | ");
+                    }
+
+                    foreach (var paragraph in cell.OfType<Md.ParagraphBlock>())
+                    {
+                        content.AddRange(ConvertInlines(paragraph.Inline));
+                    }
+                }
+
+                if (content.Count > 0)
+                {
+                    output.Add(new Paragraph(row.IsHeader ? [new Strong(content)] : content, _source, row.Line + 1));
+                }
+            }
+        }
+
+        /// <summary>
+        ///     Converts a footnote definition to ordinary blocks led by its bracketed label.
+        /// </summary>
+        /// <param name="footnote">The Markdig footnote definition.</param>
+        /// <param name="output">Receives the converted blocks.</param>
+        /// <param name="depth">Nesting depth of the footnote group.</param>
+        private void ConvertFootnote(Footnote footnote, List<Block> output, int depth)
+        {
+            var line = footnote.Line + 1;
+            _line = line;
+            Report(DiagnosticCodes.UnsupportedFootnote, $"Footnotes are not rendered yet; the definition of [{LabelOf(footnote.Label)}] was written as a paragraph.", line);
+
+            var blocks = ConvertContainer(footnote, depth);
+
+            // Lead the first paragraph with the label so the reference can still be matched by the reader
+            var label = new TextRun($"[{LabelOf(footnote.Label)}] ");
+            if (blocks.Count > 0 && blocks[0] is Paragraph first)
+            {
+                blocks[0] = first with { Content = [label, .. first.Content] };
+            }
+            else
+            {
+                blocks.Insert(0, new Paragraph([label], _source, line));
+            }
+
+            output.AddRange(blocks);
+        }
+
+        /// <summary>
+        ///     Converts the inline content of a leaf block.
+        /// </summary>
+        /// <param name="container">The inline container, or null for a block without inline content.</param>
+        /// <returns>The converted inlines with adjacent text merged; empty when there is no content.</returns>
+        private List<IInline> ConvertInlines(MdInlines.ContainerInline? container)
+        {
+            var result = new List<IInline>();
+            if (container is null)
+            {
+                return result;
+            }
+
+            foreach (var inline in container)
+            {
+                ConvertInline(inline, result);
+            }
+
+            return result;
+        }
+
+        /// <summary>
+        ///     Converts one Markdig inline, appending zero or more model inlines.
+        /// </summary>
+        /// <param name="inline">The inline to convert.</param>
+        /// <param name="output">Receives the converted inlines.</param>
+        private void ConvertInline(MdInlines.Inline inline, List<IInline> output)
+        {
+            switch (inline)
+            {
+                case MdInlines.LiteralInline literal:
+                    AddText(output, literal.Content.ToString());
+                    break;
+
+                case MdInlines.HtmlEntityInline entity:
+                    AddText(output, entity.Transcoded.ToString());
+                    break;
+
+                case MdInlines.LineBreakInline lineBreak:
+                    output.Add(lineBreak.IsHard ? new HardBreak() : new SoftBreak());
+                    break;
+
+                case MdInlines.CodeInline code:
+                    output.Add(new CodeSpan(code.Content));
+                    break;
+
+                case MdInlines.EmphasisInline emphasis:
+                    output.Add(ConvertEmphasis(emphasis));
+                    break;
+
+                case MdInlines.AutolinkInline auto:
+                    var address = auto.IsEmail ? "mailto:" + auto.Url : auto.Url;
+                    AddLink(output, address, [new TextRun(auto.Url)]);
+                    break;
+
+                case MdInlines.LinkInline link when link.IsImage:
+                    ConvertImage(link, output);
+                    break;
+
+                case MdInlines.LinkInline link:
+                    AddLink(output, link.Url ?? string.Empty, ConvertInlines(link));
+                    break;
+
+                case MdInlines.HtmlInline html:
+                    Report(DiagnosticCodes.UnsupportedInlineHtml, $"The inline HTML '{html.Tag}' is not rendered; the tag was dropped.", _line);
+                    break;
+
+                case FootnoteLink { IsBackLink: true }:
+                    // The return arrow Markdig appends to a footnote definition is not part of the author's text
+                    break;
+
+                case FootnoteLink footnoteLink:
+                    Report(DiagnosticCodes.UnsupportedFootnote, $"Footnotes are not rendered yet; the reference to [{LabelOf(footnoteLink.Footnote.Label)}] was written as text.", _line);
+                    AddText(output, $"[{LabelOf(footnoteLink.Footnote.Label)}]");
+                    break;
+
+                case MdInlines.ContainerInline container:
+                    // An unknown wrapper: keep what is inside it
+                    Report(DiagnosticCodes.UnsupportedConstruct, $"The inline construct '{inline.GetType().Name}' is not supported; its text was kept.", _line);
+                    foreach (var child in container)
+                    {
+                        ConvertInline(child, output);
+                    }
+
+                    break;
+
+                default:
+                    Report(DiagnosticCodes.UnsupportedConstruct, $"The inline construct '{inline.GetType().Name}' is not supported and was dropped.", _line);
+                    break;
+            }
+        }
+
+        /// <summary>
+        ///     Maps a Markdig emphasis run to italic, bold, or strikethrough content.
+        /// </summary>
+        /// <param name="emphasis">The Markdig emphasis run.</param>
+        /// <returns>The model inline for the run.</returns>
+        private IInline ConvertEmphasis(MdInlines.EmphasisInline emphasis)
+        {
+            var content = ConvertInlines(emphasis);
+
+            // The tilde marks deleted text; star and underscore choose the weight by how many were written
+            if (emphasis.DelimiterChar == '~')
+            {
+                return new Strikethrough(content);
+            }
+
+            return emphasis.DelimiterCount switch
+            {
+                1 => new Emphasis(content),
+                2 => new Strong(content),
+                _ => new Strong([new Emphasis(content)])
+            };
+        }
+
+        /// <summary>
+        ///     Replaces an image by its alternative text and reports it.
+        /// </summary>
+        /// <param name="image">The Markdig image.</param>
+        /// <param name="output">Receives the fallback text.</param>
+        private void ConvertImage(MdInlines.LinkInline image, List<IInline> output)
+        {
+            Report(DiagnosticCodes.UnsupportedImage, $"Images are not rendered yet; the image '{image.Url}' was replaced by its alternative text.", _line);
+
+            // Keep the alternative text so the sentence still reads; without one, mark where the image was
+            var alt = ConvertInlines(image);
+            if (alt.Count == 0)
+            {
+                alt.Add(new TextRun("[image]"));
+            }
+
+            output.AddRange(alt);
+        }
+
+        /// <summary>
+        ///     Adds a link when the address is absolute and safe, or its text alone (with a diagnostic) when it is not.
+        /// </summary>
+        /// <param name="output">Receives the link or the fallback text.</param>
+        /// <param name="address">The link target as written.</param>
+        /// <param name="content">The link text.</param>
+        private void AddLink(List<IInline> output, string address, List<IInline> content)
+        {
+            // Only absolute web and mail addresses can be followed from a printed or archived PDF
+            if (Uri.TryCreate(address, UriKind.Absolute, out var uri)
+                && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeMailto))
+            {
+                // A link with no text would be unreadable and inaccessible, so show the address itself
+                if (content.Count == 0)
+                {
+                    content.Add(new TextRun(address));
+                }
+
+                output.Add(new Link(uri.AbsoluteUri, content));
+                return;
+            }
+
+            Report(
+                DiagnosticCodes.UnsupportedLinkTarget,
+                $"The link target '{address}' is not an absolute http, https, or mailto address; the link text was written without a link.",
+                _line);
+            foreach (var inline in content)
+            {
+                if (inline is TextRun run)
+                {
+                    AddText(output, run.Text);
+                }
+                else
+                {
+                    output.Add(inline);
+                }
+            }
+        }
+
+        /// <summary>
+        ///     Returns the label of a footnote as the author wrote it, without the caret that Markdig keeps.
+        /// </summary>
+        /// <param name="label">The label as stored by Markdig (for example <c>^1</c>), or null when it has none.</param>
+        /// <returns>The label without a leading caret (for example <c>1</c>); empty when there is no label.</returns>
+        private static string LabelOf(string? label) => label?.TrimStart('^') ?? string.Empty;
+
+        /// <summary>
+        ///     Appends text to an inline list, merging it into a preceding text run so layout sees whole runs.
+        /// </summary>
+        /// <param name="output">The list to append to.</param>
+        /// <param name="text">The text to append; ignored when empty.</param>
+        private static void AddText(List<IInline> output, string text)
+        {
+            if (text.Length == 0)
+            {
+                return;
+            }
+
+            if (output.Count > 0 && output[^1] is TextRun previous)
+            {
+                output[^1] = new TextRun(previous.Text + text);
+            }
+            else
+            {
+                output.Add(new TextRun(text));
+            }
+        }
+
+        /// <summary>
+        ///     Derives a document-unique heading identifier from the heading text.
+        /// </summary>
+        /// <remarks>
+        ///     Letters, digits, and underscores are kept (lower case), runs of spaces and hyphens become one hyphen,
+        ///     and other punctuation is dropped; a repeated identifier gets a numeric suffix.
+        /// </remarks>
+        /// <param name="content">The heading content.</param>
+        /// <returns>The identifier; empty when the text has no letters or digits.</returns>
+        private string MakeId(IReadOnlyList<IInline> content)
+        {
+            var builder = new StringBuilder();
+            foreach (var character in InlineText.ToPlainText(content).ToLowerInvariant())
+            {
+                if (char.IsLetterOrDigit(character) || character == '_')
+                {
+                    builder.Append(character);
+                }
+                else if ((char.IsWhiteSpace(character) || character == '-') && builder.Length > 0 && builder[^1] != '-')
+                {
+                    builder.Append('-');
+                }
+            }
+
+            var slug = builder.ToString().TrimEnd('-');
+            if (slug.Length == 0)
+            {
+                return slug;
+            }
+
+            // Make the identifier unique by appending the first free counter
+            var candidate = slug;
+            var counter = 0;
+            while (!_usedIds.Add(candidate))
+            {
+                counter++;
+                candidate = slug + "-" + counter.ToString(CultureInfo.InvariantCulture);
+            }
+
+            return candidate;
+        }
+
+        /// <summary>
+        ///     Records a diagnostic of severity <see cref="DiagnosticSeverity.Warning"/> against the current source.
+        /// </summary>
+        /// <param name="code">The stable diagnostic code.</param>
+        /// <param name="message">The human-readable message.</param>
+        /// <param name="line">The one-based line the diagnostic refers to.</param>
+        private void Report(string code, string message, int line) =>
+            _diagnostics.Add(new Diagnostic(DiagnosticSeverity.Warning, code, message, _source, line));
+
+        /// <summary>
+        ///     Reduces HTML source to its text: tags are removed, entities decoded, and whitespace collapsed.
+        /// </summary>
+        /// <param name="html">The HTML source.</param>
+        /// <returns>The visible text; empty when the markup holds none.</returns>
+        private static string StripTags(string html)
+        {
+            // Remove everything between angle brackets, replacing each tag by a space so adjacent words stay apart
+            var builder = new StringBuilder(html.Length);
+            var inTag = false;
+            foreach (var character in html)
+            {
+                if (character == '<')
+                {
+                    inTag = true;
+                    builder.Append(' ');
+                }
+                else if (character == '>' && inTag)
+                {
+                    inTag = false;
+                }
+                else if (!inTag)
+                {
+                    builder.Append(character);
+                }
+            }
+
+            var decoded = WebUtility.HtmlDecode(builder.ToString());
+            return string.Join(' ', decoded.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        }
+    }
+}

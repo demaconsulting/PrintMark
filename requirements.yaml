@@ -9,8 +9,15 @@ root-tags: [system, quality]
 includes:
   - docs/reqstream/quality.yaml
   - docs/reqstream/print-mark-library.yaml
-  - docs/reqstream/print-mark-library/demo.yaml
   - docs/reqstream/print-mark-library/platform-requirements.yaml
+  - docs/reqstream/print-mark-library/markdown-parser.yaml
+  - docs/reqstream/print-mark-library/document-model.yaml
+  - docs/reqstream/print-mark-library/theming.yaml
+  - docs/reqstream/print-mark-library/theming/theme.yaml
+  - docs/reqstream/print-mark-library/theming/built-in-theme.yaml
+  - docs/reqstream/ots/markdig.yaml
+  - docs/reqstream/ots/liberation-fonts.yaml
+  - docs/reqstream/shared/pdf-kit.yaml
   - docs/reqstream/ots/tools/xunit.yaml
   - docs/reqstream/ots/tools/reqstream.yaml
   - docs/reqstream/ots/tools/apimark.yaml

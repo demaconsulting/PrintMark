@@ -1,0 +1,57 @@
+---
+# Software Unit Requirements for DocumentModel
+#
+# These requirements describe what the DocumentModel unit must provide: the format-independent description of a
+# document and the diagnostics that every stage reports. Each is a child of the system requirement it helps satisfy.
+
+sections:
+  - title: PrintMarkLibrary Requirements
+    sections:
+      - title: DocumentModel Requirements
+        requirements:
+          - id: PrintMark-DocumentModel-Blocks
+            title: >-
+              The DocumentModel shall represent a document as an ordered list of headings (with level and
+              identifier), paragraphs, bulleted and numbered lists with items, block quotations, code blocks (with
+              language), and thematic breaks.
+            justification: |
+              Layout needs one description of the document that is independent of Markdown syntax and of PDF
+              output, so that every supported construct has exactly one representation.
+            tests:
+              - DocumentModel_Document_Construction_ExposesSourceNamesAndBlocksInOrder
+              - DocumentModel_Block_AllKinds_ExposeTheirContent
+
+          - id: PrintMark-DocumentModel-Inlines
+            title: >-
+              The DocumentModel shall represent text inside a block as text, emphasis, strong emphasis,
+              strikethrough, code spans, links with an absolute address, and soft and hard line breaks, and shall
+              provide the plain text of any inline content.
+            justification: |
+              Layout and later steps (titles, identifiers, fallbacks) need the formatting for presentation and the
+              plain words for everything else.
+            tests:
+              - DocumentModel_Inline_TextAndCode_PlainTextIsOwnText
+              - DocumentModel_Inline_FormattingAndLinks_PlainTextIgnoresFormatting
+              - DocumentModel_Inline_Breaks_PlainTextIsSingleSpace
+              - DocumentModel_InlineText_ToPlainText_Null_ThrowsArgumentNullException
+
+          - id: PrintMark-DocumentModel-SourceLocations
+            title: >-
+              The DocumentModel shall let every block carry the name of the source and the line it came from, and
+              shall let a document list the names of its sources.
+            justification: |
+              Problems found in later stages must be reported at the Markdown text that caused them.
+            tests:
+              - DocumentModel_Block_AllKinds_CarrySourceNameAndLine
+              - DocumentModel_Document_Construction_ExposesSourceNamesAndBlocksInOrder
+
+          - id: PrintMark-DocumentModel-Diagnostics
+            title: >-
+              The DocumentModel shall provide a diagnostic that carries a severity, a stable code, a message, and an
+              optional source name and line, and shall keep the stable codes well formed and unique.
+            justification: |
+              All stages report problems in one form; callers match on the stable code, so two kinds of problem
+              must never share one and a code must always have the same shape.
+            tests:
+              - DocumentModel_Diagnostic_Construction_CarriesFieldsAndHasValueEquality
+              - DocumentModel_DiagnosticCodes_AllCodes_AreWellFormedAndUnique

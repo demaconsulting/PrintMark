@@ -44,12 +44,12 @@ tests:
               min: 1
               max: 1
               text:
-                - contains: "[Demo](DemaConsulting.PrintMark/Demo.md)"
-            - pattern: "api/DemaConsulting.PrintMark/Demo.md"
+                - contains: "[MarkdownSource](DemaConsulting.PrintMark/MarkdownSource.md)"
+            - pattern: "api/DemaConsulting.PrintMark/MarkdownSource.md"
               min: 1
               max: 1
               text:
-                - contains: "public class Demo"
+                - contains: "public sealed record MarkdownSource"
             - pattern: "api/**/*.md"
               min: 5
 

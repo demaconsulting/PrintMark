@@ -1,0 +1,48 @@
+---
+# Software Unit Requirements for Theme
+#
+# These requirements describe what the Theme unit must provide: the typed values that describe page geometry, the
+# appearance of content, and color. Each is a child of the Theming subsystem requirement it helps satisfy.
+
+sections:
+  - title: PrintMarkLibrary Requirements
+    sections:
+      - title: Theming Requirements
+        sections:
+          - title: Theme Requirements
+            requirements:
+              - id: PrintMark-Theme-PageGeometry
+                title: >-
+                  The Theme shall describe a page by its width, height, and four margins, and shall report the width
+                  and height of the content area that the margins leave.
+                justification: |
+                  Layout breaks lines at the content width and pages at the content height; deriving both from one
+                  description keeps them consistent with the margins.
+                tests:
+                  - Theme_PageSetup_ContentArea_IsPageMinusMargins
+
+              - id: PrintMark-Theme-StyleValues
+                title: >-
+                  The Theme shall describe the appearance of body text, of each of six heading levels (rejecting any
+                  other level), of code, inline code, links, quotations, lists, rules, and the running header and
+                  footer, as values that can be read without changing them.
+                justification: |
+                  Layout and rendering read every presentation choice from one place. Rejecting an unknown heading
+                  level surfaces a programming error instead of drawing with a wrong style.
+                tests:
+                  - Theme_GetHeading_ValidLevel_ReturnsStyleOfThatLevel
+                  - Theme_GetHeading_LevelOutOfRange_ThrowsArgumentOutOfRangeException
+
+              - id: PrintMark-Theme-Colors
+                title: >-
+                  The Theme shall express colors as typed values, shall parse a color written as number sign and six
+                  hexadecimal digits (rejecting any other text), and shall compute the contrast ratio between two
+                  colors.
+                justification: |
+                  Typed colors keep text parsing out of layout and rendering, and a contrast measure lets themes be
+                  checked for readability instead of judged by eye.
+                tests:
+                  - Theme_Rgb_FromHex_ValidText_ReturnsComponents
+                  - Theme_Rgb_FromHex_InvalidText_ThrowsFormatException
+                  - Theme_Rgb_FromHex_Null_ThrowsArgumentNullException
+                  - Theme_Rgb_ContrastRatio_ExtremesAndSymmetry

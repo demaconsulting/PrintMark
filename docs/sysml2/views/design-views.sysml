@@ -14,6 +14,10 @@ package PrintMarkLibraryDesignViews {
         expose PrintMarkLibrarySystem;
     }
 
+    view ThemingView {
+        expose ThemingSubsystem;
+    }
+
     view ToolchainView : InterconnectionView {
         expose OtsTools::Toolchain;
         filter not (@SysML::Documentation);

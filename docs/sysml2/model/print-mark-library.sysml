@@ -1,6 +1,10 @@
 package PrintMarkLibrary {
-    public import PrintMarkLibrary_Demo::*;
+    public import PrintMarkLibrary_MarkdownParser::*;
+    public import PrintMarkLibrary_DocumentModel::*;
+    public import PrintMarkLibrary_ThemingSubsystem::*;
     private import SoftwareItemMetadata::*;
+    private import OtsDependencies::*;
+    private import SharedPackages::*;
 
     doc
     /*
@@ -15,9 +19,16 @@ package PrintMarkLibrary {
             testFiles = ("test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryTests.cs");
             designFiles = ("docs/design/print-mark-library.md");
             verificationFiles = ("docs/verification/print-mark-library.md");
-            requirementFiles = ("docs/reqstream/print-mark-library.yaml");
+            requirementFiles = ("docs/reqstream/print-mark-library.yaml", "docs/reqstream/print-mark-library/platform-requirements.yaml");
         }
 
-        part demo : Demo;
+        part markdownParser : MarkdownParser;
+        part documentModel : DocumentModel;
+        part theming : ThemingSubsystem;
+
+        // Runtime OTS items and Shared Packages are parts of the system only
+        part markdig : Markdig;
+        part liberationFonts : LiberationFonts;
+        part pdfKit : PdfKit;
     }
 }

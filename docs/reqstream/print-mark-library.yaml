@@ -1,112 +1,200 @@
 ---
-# Software System Requirements for PrintMark
+# Software System Requirements for PrintMarkLibrary
 #
-# These requirements describe the externally visible behavior of the library
-# from the perspective of its consumers, without specifying implementation details.
+# These requirements describe the externally visible behavior of the library (the DemaConsulting.PrintMark package)
+# from the perspective of its consumers, without specifying implementation details. Each requirement is a root of the
+# traceability tree (tag `system`) and links downward to the subsystem, unit, OTS, and Shared Package requirements
+# that satisfy it.
 
 sections:
-  - title: Library API
+  - title: PrintMarkLibrary Requirements
     requirements:
-      - id: PrintMark-Lib-Greeting
-        title: The library shall generate a greeting string when given a name.
+      - id: PrintMark-Lib-MultipleSources
+        title: >-
+          The library shall treat several Markdown sources as one document, in the order supplied, and shall
+          remember which source and line each part of the document came from.
         tags: [system]
         justification: |
-          Provides a simple demonstration of library functionality following
-          .NET library best practices for DEMA Consulting libraries.
+          Documentation is usually written as several files (chapters). Compiling them as one document in the
+          order the author lists them, while keeping each part tied to its file and line, lets the author
+          assemble a book and find the text behind any problem that is reported.
         children:
-          - PrintMark-Demo-Greeting
+          - PrintMark-MarkdownParser-Sources
+          - PrintMark-MarkdownParser-SourceLocations
+          - PrintMark-DocumentModel-SourceLocations
         tests:
-          - PrintMarkLibrary_SystemIntegration_DefaultConstruction_ReturnsExpectedGreeting
-          - PrintMarkLibrary_SystemCustomization_CustomPrefix_ReturnsExpectedGreeting
+          - PrintMarkLibrary_MarkdownSource_FromFile_ReadsUtf8TextAndKeepsPath
+          - PrintMarkLibrary_MarkdownSource_FromFile_MissingFile_ThrowsFileNotFoundException
+          - PrintMarkLibrary_MarkdownSource_InvalidArguments_ThrowArgumentExceptions
+          - PrintMarkLibrary_MultipleSources_TwoSources_ContentAppearsInSuppliedOrder
 
-      - id: PrintMark-Lib-GreetingFormat
-        title: The library shall return a greeting string in the format "{prefix}, {name}!".
+      - id: PrintMark-Lib-Headings
+        title: >-
+          The library shall render the six levels of Markdown headings (written with number signs or with
+          underlines) as headings, in document order.
         tags: [system]
         justification: |
-          The format is the core observable contract of the library: callers depend on this
-          specific structure in documentation examples and integration code.
+          Headings carry the structure of a document. A reader, and an assistive technology that navigates by
+          heading, depends on every heading being present, in order, at the level the author wrote.
         children:
-          - PrintMark-Demo-Greeting
+          - PrintMark-MarkdownParser-Headings
+          - PrintMark-MarkdownParser-HeadingIds
+          - PrintMark-DocumentModel-Blocks
         tests:
-          - PrintMarkLibrary_SystemIntegration_DefaultConstruction_ReturnsExpectedGreeting
-          - PrintMarkLibrary_SystemCustomization_CustomPrefix_ReturnsExpectedGreeting
+          - PrintMarkLibrary_Headings_AllSixLevels_AppearInDocumentOrder
 
-      - id: PrintMark-Lib-DefaultPrefix
-        title: The library shall use "Hello" as the default greeting prefix.
+      - id: PrintMark-Lib-InlineFormatting
+        title: >-
+          The library shall render emphasis, strong emphasis, strikethrough, code spans, and line breaks inside
+          paragraphs and keep the text of the paragraph intact.
         tags: [system]
         justification: |
-          Callers constructing the library without a prefix argument need a predictable default
-          greeting to rely on in documentation and examples.
+          Inline formatting is the most common Markdown the authors write. It must change only how the text looks,
+          never which words are printed, so the printed document says what the source says.
         children:
-          - PrintMark-Demo-DefaultPrefix
+          - PrintMark-MarkdownParser-InlineFormatting
+          - PrintMark-DocumentModel-Inlines
         tests:
-          - PrintMarkLibrary_SystemIntegration_DefaultConstruction_ReturnsExpectedGreeting
+          - PrintMarkLibrary_InlineFormatting_EmphasisStrongStrikeCode_TextPreserved
 
-      - id: PrintMark-Lib-CustomPrefix
-        title: The library shall support a customizable greeting prefix.
+      - id: PrintMark-Lib-Lists
+        title: >-
+          The library shall render bulleted and numbered lists, nested to any depth, with a marker for every item.
         tags: [system]
         justification: |
-          Consumers may need to produce greetings with a prefix other than the
-          default, so the library must allow the prefix to be specified at
-          construction time.
+          Lists are how authors present steps and sets of items. Nesting and numbering must survive the
+          conversion, otherwise the document changes meaning.
         children:
-          - PrintMark-Demo-AcceptCustomPrefix
-          - PrintMark-Demo-Prefix
+          - PrintMark-MarkdownParser-Lists
         tests:
-          - PrintMarkLibrary_SystemCustomization_CustomPrefix_ReturnsExpectedGreeting
+          - PrintMarkLibrary_Lists_NestedBulletAndNumbered_MarkersAndTextPresent
 
-      - id: PrintMark-Lib-Prefix
-        title: The library shall expose the configured greeting prefix via a read-only property.
+      - id: PrintMark-Lib-BlockQuotes
+        title: The library shall render block quotations, including quotations that contain other blocks.
         tags: [system]
         justification: |
-          Callers may need to inspect the prefix configured at construction time without
-          re-specifying it or relying on the greeting output format to infer it.
+          Quotations mark text that is not the author's own voice. They must be present and set apart from the
+          surrounding text.
         children:
-          - PrintMark-Demo-Prefix
+          - PrintMark-MarkdownParser-BlockQuotes
         tests:
-          - PrintMarkLibrary_SystemIntegration_CustomPrefix_ExposesPrefix
+          - PrintMarkLibrary_BlockQuotes_QuotedText_PresentInOutput
 
-      - id: PrintMark-Lib-ValidationNull-DemoMethod
-        title: The library shall reject a null name argument to DemoMethod with ArgumentNullException.
+      - id: PrintMark-Lib-CodeBlocks
+        title: >-
+          The library shall render fenced and indented code blocks verbatim, in a fixed-pitch typeface, without
+          reflowing their lines.
         tags: [system]
         justification: |
-          Passing null to DemoMethod is a programming error. Throwing ArgumentNullException
-          immediately surfaces the mistake to callers and prevents obscure failures deeper in
-          the call stack.
+          Technical documentation is full of code and commands. Whitespace and line structure are part of the
+          content, so code must be reproduced exactly as written.
         children:
-          - PrintMark-Demo-ValidationNull-DemoMethod
+          - PrintMark-MarkdownParser-CodeBlocks
         tests:
-          - PrintMarkLibrary_SystemValidation_DemoMethodNullInput_ThrowsArgumentNullException
+          - PrintMarkLibrary_CodeBlocks_FencedCode_PreservedVerbatim
 
-      - id: PrintMark-Lib-ValidationNull-Constructor
-        title: The library shall reject a null prefix argument to the constructor with ArgumentNullException.
+      - id: PrintMark-Lib-ThematicBreaks
+        title: The library shall render horizontal rules as a visible separation between the parts they divide.
         tags: [system]
         justification: |
-          Passing null to the constructor is a programming error. Throwing ArgumentNullException
-          immediately surfaces the mistake and prevents invalid instances from being created.
+          A horizontal rule is the author's explicit request for a visible break between two parts of the text.
         children:
-          - PrintMark-Demo-ValidationNull-Constructor
+          - PrintMark-MarkdownParser-ThematicBreaks
         tests:
-          - PrintMarkLibrary_SystemValidation_ConstructorNullPrefix_ThrowsArgumentNullException
+          - PrintMarkLibrary_ThematicBreaks_Rule_SeparatesParagraphs
 
-      - id: PrintMark-Lib-ValidationEmpty-DemoMethod
-        title: The library shall reject an empty-string name argument to DemoMethod with ArgumentException.
+      - id: PrintMark-Lib-Hyperlinks
+        title: >-
+          The library shall render links to absolute http, https, and mailto addresses (written as links,
+          autolinks, or bare addresses) as clickable links, and shall render other links as plain text.
         tags: [system]
         justification: |
-          Passing an empty string to DemoMethod is a programming error. Throwing ArgumentException
-          immediately surfaces the mistake and prevents malformed output such as "Hello, !".
+          Links to web and mail addresses stay useful in a PDF file. Links to relative files or anchors cannot be
+          followed from a stand-alone PDF file, and other schemes could be unsafe, so they are shown as text rather
+          than as links that do nothing or do harm.
         children:
-          - PrintMark-Demo-ValidationEmpty-DemoMethod
+          - PrintMark-MarkdownParser-Links
         tests:
-          - PrintMarkLibrary_SystemValidation_DemoMethodEmptyInput_ThrowsArgumentException
+          - PrintMarkLibrary_Hyperlinks_AbsoluteLink_ProducesLinkAnnotation
 
-      - id: PrintMark-Lib-ValidationEmpty-Constructor
-        title: The library shall reject an empty-string prefix argument to the constructor with ArgumentException.
+      - id: PrintMark-Lib-FrontMatter
+        title: The library shall not print a YAML front matter block at the start of a Markdown source.
         tags: [system]
         justification: |
-          Passing an empty string to the constructor is a programming error. Throwing ArgumentException
-          immediately surfaces the mistake and prevents malformed output such as ", World!".
+          Many Markdown files start with metadata between lines of three dashes. That block is configuration for
+          other tools, not text for the reader, so printing it would be a defect in every such file.
         children:
-          - PrintMark-Demo-ValidationEmpty-Constructor
+          - PrintMark-MarkdownParser-FrontMatter
         tests:
-          - PrintMarkLibrary_SystemValidation_ConstructorEmptyPrefix_ThrowsArgumentException
+          - PrintMarkLibrary_FrontMatter_Block_NotPrinted
+
+      - id: PrintMark-Lib-UnsupportedConstructs
+        title: >-
+          The library shall never fail because of Markdown it cannot render: it shall replace an unsupported
+          construct (table, image, HTML, footnote) by readable text and report it.
+        tags: [system]
+        justification: |
+          Authors reuse Markdown written for other renderers. Failing on the first unsupported construct would
+          make the tool unusable on such files, and silently dropping content would hide data loss, so the
+          document is completed with a fallback and every fallback is reported.
+        children:
+          - PrintMark-MarkdownParser-UnsupportedTables
+          - PrintMark-MarkdownParser-UnsupportedImages
+          - PrintMark-MarkdownParser-UnsupportedHtml
+          - PrintMark-MarkdownParser-UnsupportedFootnotes
+          - PrintMark-MarkdownParser-NeverFails
+        tests:
+          - PrintMarkLibrary_UnsupportedConstructs_TableImageHtml_WarnAndStillProducePdf
+
+      - id: PrintMark-Lib-Diagnostics
+        title: >-
+          The library shall report every problem as a diagnostic that has a severity, a stable code, a message, and,
+          where it applies, the source name and line of the text that caused it.
+        tags: [system]
+        justification: |
+          Callers and tools must decide programmatically whether a result is acceptable and must show the author
+          where to look. A stable code lets them match on a kind of problem without parsing message text.
+        children:
+          - PrintMark-DocumentModel-Diagnostics
+          - PrintMark-MarkdownParser-DiagnosticLocations
+        tests:
+          - PrintMarkLibrary_Diagnostics_Construction_ExposesAllFields
+
+      - id: PrintMark-Lib-PageSize
+        title: The library shall lay a document out on US Letter or ISO A4 pages.
+        tags: [system]
+        justification: |
+          Print-ready output must fit the paper of the reader: Letter in North America and A4 in most of the
+          rest of the world.
+        children:
+          - PrintMark-Theming-PageSizes
+        tests:
+          - PrintMarkLibrary_PageSize_A4AndLetter_ProduceMatchingMediaBoxes
+
+      - id: PrintMark-Lib-DefaultAppearance
+        title: >-
+          The library shall give a document a complete, readable appearance (typefaces, sizes, spacing, and
+          colors) without any configuration.
+        tags: [system]
+        justification: |
+          The first document an author compiles must already look finished. Readable defaults, including text
+          colors with enough contrast against the paper, make the output usable by readers with low vision.
+        children:
+          - PrintMark-Theming-DefaultAppearance
+        tests:
+          - PrintMarkLibrary_DefaultAppearance_NoConfiguration_ProducesStyledDocument
+
+      - id: PrintMark-Lib-EmbeddedFonts
+        title: >-
+          The library shall embed the fonts used by a document in the PDF output and shall not depend on fonts
+          installed on the machine that compiles it.
+        tags: [system]
+        justification: |
+          A PDF file that relies on installed fonts looks different, or cannot meet accessibility rules, on another
+          machine. Bundling and embedding the fonts makes the output the same everywhere and independent of the
+          build machine.
+        children:
+          - PrintMark-Theming-BundledFonts
+          - PrintMark-Shared-PdfKit-EmbeddedFonts
+        tests:
+          - PrintMarkLibrary_EmbeddedFonts_CompiledDocument_EmbedsLiberationSubsets

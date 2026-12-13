@@ -4,14 +4,25 @@ This document describes the overall Off-The-Shelf (OTS) verification strategy fo
 
 ## Overview
 
-Every OTS item used to build and verify this repository is verified through a combination of
+Every OTS tool used to build and verify this repository is verified through a combination of
 self-validation CLI flags (where the tool provides a `--validate` or equivalent self-test mode)
 and pipeline-evidence-based verification (where a passing CI pipeline run, having produced and
 validated the expected output at each stage, constitutes proof that the tool executed correctly).
-The library has no runtime OTS items; every OTS item is an OTS tool that never ships, verified by
-the evidence it produces in CI. Each tool's individual verification document
+Each tool's individual verification document
 (`docs/verification/ots/tools/{tool-name}.md`) records the detailed approach and named test
 scenarios.
+
+The runtime OTS items, which ship with the library, are verified differently: by integration tests in the fixed
+repository-level project `test/OtsSoftwareTests/`, one test file per item, that use the item directly (not through the
+library) and prove the functionality the library relies on. Each item's verification document
+(`docs/verification/ots/{ots-name}.md`) maps its requirements to those tests.
+
+## Runtime OTS Items
+
+| OTS Item | Verification Approach |
+| --- | --- |
+| Markdig | Integration tests that parse Markdown with Markdig directly (`MarkdigTests.cs`) |
+| Liberation Fonts | Integration tests that load, measure, and embed the shipped fonts (`LiberationFontsTests.cs`) |
 
 ## OTS Tools
 

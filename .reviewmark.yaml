@@ -68,6 +68,7 @@ reviews:
       - "docs/verification/introduction.md"                                     # verification introduction
       - "docs/verification/print-mark-library.md"                               # system verification
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryTests.cs"          # integration tests
+      - "src/DemaConsulting.PrintMark/NamespaceDoc.cs"                          # namespace documentation (ApiMark)
 
   # PrintMarkLibrary-Design Review (one per system)
   - id: PrintMarkLibrary-Design
@@ -80,6 +81,7 @@ reviews:
       - "docs/design/print-mark-library.md"                                 # system design
       - "docs/design/print-mark-library/**/*.md"                            # all system design documents
       - "docs/design/ots.md"                                                # OTS overview
+      - "docs/design/shared.md"                                             # Shared Package overview
 
   # PrintMarkLibrary-Verification Review (one per system)
   - id: PrintMarkLibrary-Verification
@@ -91,6 +93,7 @@ reviews:
       - "docs/verification/print-mark-library.md"                           # system verification
       - "docs/verification/print-mark-library/**/*.md"                      # all verification documents
       - "docs/verification/ots.md"                                          # OTS overview
+      - "docs/verification/shared.md"                                       # Shared Package overview
 
   # PrintMarkLibrary-AllRequirements Review (one per system)
   - id: PrintMarkLibrary-AllRequirements
@@ -102,19 +105,104 @@ reviews:
       - "requirements.yaml"                                                 # root requirements file
       - "docs/reqstream/**/*.yaml"                                          # all requirements files
 
-  # PrintMarkLibrary-Demo Review (one per unit)
-  - id: PrintMarkLibrary-Demo
-    title: Review that PrintMarkLibrary Demo Implementation is Correct
+  # PrintMarkLibrary-MarkdownParser Review (one per unit)
+  - id: PrintMarkLibrary-MarkdownParser
+    title: Review that PrintMarkLibrary MarkdownParser Implementation is Correct
     context:
       - "docs/design/print-mark-library.md"
       - "docs/reqstream/print-mark-library.yaml"
     paths:
-      - "docs/reqstream/print-mark-library/demo.yaml"                       # unit requirements
-      - "docs/design/print-mark-library/demo.md"                            # unit design
-      - "docs/verification/print-mark-library/demo.md"                      # unit verification
-      - "src/DemaConsulting.PrintMark/Demo.cs"                              # unit source
-      - "src/DemaConsulting.PrintMark/NamespaceDoc.cs"                      # namespace documentation (ApiMark)
-      - "test/DemaConsulting.PrintMark.Tests/DemoTests.cs"                  # unit tests
+      - "docs/reqstream/print-mark-library/markdown-parser.yaml"            # unit requirements
+      - "docs/design/print-mark-library/markdown-parser.md"                 # unit design
+      - "docs/verification/print-mark-library/markdown-parser.md"           # unit verification
+      - "src/DemaConsulting.PrintMark/MarkdownParser.cs"                    # unit source
+      - "src/DemaConsulting.PrintMark/MarkdownSource.cs"                    # unit source (public input type)
+      - "test/DemaConsulting.PrintMark.Tests/MarkdownParserTests.cs"        # unit tests
+
+  # PrintMarkLibrary-DocumentModel Review (one per unit)
+  - id: PrintMarkLibrary-DocumentModel
+    title: Review that PrintMarkLibrary DocumentModel Implementation is Correct
+    context:
+      - "docs/design/print-mark-library.md"
+      - "docs/reqstream/print-mark-library.yaml"
+    paths:
+      - "docs/reqstream/print-mark-library/document-model.yaml"             # unit requirements
+      - "docs/design/print-mark-library/document-model.md"                  # unit design
+      - "docs/verification/print-mark-library/document-model.md"            # unit verification
+      - "src/DemaConsulting.PrintMark/DocumentModel.cs"                     # unit source
+      - "src/DemaConsulting.PrintMark/Diagnostic.cs"                        # unit source (public report type)
+      - "src/DemaConsulting.PrintMark/DiagnosticSeverity.cs"                # unit source (public report type)
+      - "src/DemaConsulting.PrintMark/DiagnosticCodes.cs"                   # unit source (stable codes)
+      - "test/DemaConsulting.PrintMark.Tests/DocumentModelTests.cs"         # unit tests
+
+  # PrintMarkLibrary-Theming Review (one per subsystem)
+  - id: PrintMarkLibrary-Theming
+    title: Review that PrintMarkLibrary Theming Satisfies Subsystem Requirements
+    context:
+      - "docs/design/print-mark-library.md"
+      - "docs/reqstream/print-mark-library.yaml"
+    paths:
+      - "docs/reqstream/print-mark-library/theming.yaml"                    # subsystem requirements
+      - "docs/design/print-mark-library/theming.md"                         # subsystem design
+      - "docs/verification/print-mark-library/theming.md"                   # subsystem verification
+      - "src/DemaConsulting.PrintMark/PageSize.cs"                          # public paper size enumeration
+      - "test/DemaConsulting.PrintMark.Tests/Theming/ThemingSubsystemTests.cs"  # subsystem tests
+
+  # PrintMarkLibrary-Theming-Theme Review (one per unit)
+  - id: PrintMarkLibrary-Theming-Theme
+    title: Review that PrintMarkLibrary Theming Theme Implementation is Correct
+    context:
+      - "docs/design/print-mark-library.md"
+      - "docs/reqstream/print-mark-library.yaml"
+      - "docs/design/print-mark-library/theming.md"
+      - "docs/reqstream/print-mark-library/theming.yaml"
+    paths:
+      - "docs/reqstream/print-mark-library/theming/theme.yaml"              # unit requirements
+      - "docs/design/print-mark-library/theming/theme.md"                   # unit design
+      - "docs/verification/print-mark-library/theming/theme.md"             # unit verification
+      - "src/DemaConsulting.PrintMark/Theming/Theme.cs"                     # unit source
+      - "test/DemaConsulting.PrintMark.Tests/Theming/ThemeTests.cs"         # unit tests
+
+  # PrintMarkLibrary-Theming-BuiltInTheme Review (one per unit)
+  - id: PrintMarkLibrary-Theming-BuiltInTheme
+    title: Review that PrintMarkLibrary Theming BuiltInTheme Implementation is Correct
+    context:
+      - "docs/design/print-mark-library.md"
+      - "docs/reqstream/print-mark-library.yaml"
+      - "docs/design/print-mark-library/theming.md"
+      - "docs/reqstream/print-mark-library/theming.yaml"
+    paths:
+      - "docs/reqstream/print-mark-library/theming/built-in-theme.yaml"     # unit requirements
+      - "docs/design/print-mark-library/theming/built-in-theme.md"          # unit design
+      - "docs/verification/print-mark-library/theming/built-in-theme.md"    # unit verification
+      - "src/DemaConsulting.PrintMark/Theming/BuiltInTheme.cs"              # unit source
+      - "test/DemaConsulting.PrintMark.Tests/Theming/BuiltInThemeTests.cs"  # unit tests
+
+  # OTS-Markdig Review (one per OTS item)
+  - id: OTS-Markdig
+    title: Review that Markdig Provides Required Functionality
+    paths:
+      - "docs/reqstream/ots/markdig.yaml"                           # OTS requirements
+      - "docs/design/ots/markdig.md"                                # OTS integration design
+      - "docs/verification/ots/markdig.md"                          # OTS verification
+      - "test/OtsSoftwareTests/MarkdigTests.cs"                     # OTS integration tests
+
+  # OTS-LiberationFonts Review (one per OTS item)
+  - id: OTS-LiberationFonts
+    title: Review that LiberationFonts Provides Required Functionality
+    paths:
+      - "docs/reqstream/ots/liberation-fonts.yaml"                  # OTS requirements
+      - "docs/design/ots/liberation-fonts.md"                       # OTS integration design
+      - "docs/verification/ots/liberation-fonts.md"                 # OTS verification
+      - "test/OtsSoftwareTests/LiberationFontsTests.cs"             # OTS integration tests
+
+  # Shared-PdfKit Review (one per Shared Package)
+  - id: Shared-PdfKit
+    title: Review that PdfKit Provides Required Features
+    paths:
+      - "docs/reqstream/shared/pdf-kit.yaml"                        # Shared Package requirements
+      - "docs/design/shared/pdf-kit.md"                             # Shared Package integration design
+      - "docs/verification/shared/pdf-kit.md"                       # Shared Package verification
 
   # OTS-ApiMark Review (one per OTS item)
   - id: OTS-ApiMark

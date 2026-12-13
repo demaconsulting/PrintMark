@@ -6,8 +6,14 @@ input-files:
   - docs/verification/title.txt
   - docs/verification/introduction.md
   - docs/verification/print-mark-library.md
-  - docs/verification/print-mark-library/demo.md
+  - docs/verification/print-mark-library/markdown-parser.md
+  - docs/verification/print-mark-library/document-model.md
+  - docs/verification/print-mark-library/theming.md
+  - docs/verification/print-mark-library/theming/theme.md
+  - docs/verification/print-mark-library/theming/built-in-theme.md
   - docs/verification/ots.md
+  - docs/verification/ots/markdig.md
+  - docs/verification/ots/liberation-fonts.md
   - docs/verification/ots/tools/apimark.md
   - docs/verification/ots/tools/buildmark.md
   - docs/verification/ots/tools/canvasnet.md
@@ -25,6 +31,8 @@ input-files:
   - docs/verification/ots/tools/weasyprint.md
   - docs/verification/ots/tools/xunit.md
   - docs/verification/ots/tools/yamllint.md
+  - docs/verification/shared.md
+  - docs/verification/shared/pdf-kit.md
 template: template.html
 table-of-contents: true
 number-sections: true

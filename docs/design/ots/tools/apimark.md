@@ -31,4 +31,4 @@ project, which is excluded from source control by the `.gitignore` rule `src/**/
 of `api.md` comes from `ApiMarkLibraryDescription`, and the namespace page from the documentation
 comments of the internal `NamespaceDoc` class. During `dotnet pack`, ApiMark packs those files into the
 package under `api/` when `ApiMarkPackDocs=true`. FileAssert validates the resulting `.nupkg` archive to
-confirm that `api/api.md`, `api/DemaConsulting.PrintMark.md`, and the `Demo` type page are present.
+confirm that `api/api.md`, `api/DemaConsulting.PrintMark.md`, and the `MarkdownSource` type page are present.

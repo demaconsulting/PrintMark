@@ -1,0 +1,115 @@
+---
+# Markdig OTS Software Requirements
+#
+# Requirements for the Markdig Markdown parser library, which PrintMark ships and uses to read Markdown. Each
+# requirement names a capability that PrintMark relies on and is a child of the MarkdownParser requirement that uses it.
+# The requirements are verified by tests in test/OtsSoftwareTests that call Markdig directly with the pipeline
+# configuration that the library uses.
+
+sections:
+  - title: OTS Software Requirements
+    sections:
+      - title: Markdig Requirements
+        requirements:
+          - id: PrintMark-OTS-Markdig-CommonMark
+            title: >-
+              Markdig shall parse CommonMark block structure (headings in both styles, paragraphs, bulleted and
+              numbered lists that nest, quotations, fenced and indented code, and thematic breaks) into typed
+              blocks, and shall report whether a list is loose and the start number of a numbered list.
+            justification: |
+              These are the block constructs that PrintMark renders. A typed syntax tree is what lets the parser
+              convert each construct without interpreting Markdown text itself.
+            tags: [ots]
+            tests:
+              - Markdig_Parse_CommonMarkBlocks_ProducesTypedSyntaxTree
+              - Markdig_Parse_Lists_ReportLooseAndStartNumber
+
+          - id: PrintMark-OTS-Markdig-Inlines
+            title: >-
+              Markdig shall parse CommonMark inline content (emphasis and strong emphasis, code spans, links with
+              their address, images, hard and soft line breaks, character entities, and inline HTML) into typed
+              inlines.
+            justification: |
+              Inline formatting, links, and the unsupported inline constructs that PrintMark reports (images and
+              inline HTML) all depend on being told apart in the syntax tree.
+            tags: [ots]
+            tests:
+              - Markdig_Parse_CommonMarkInlines_ProducesTypedInlines
+              - Markdig_Parse_WrappedLine_ProducesSoftBreak
+
+          - id: PrintMark-OTS-Markdig-Strikethrough
+            title: Markdig shall parse text between double tildes as strikethrough when that extension is enabled.
+            justification: |
+              Strikethrough is a common extension that authors expect to render as deleted text.
+            tags: [ots]
+            tests:
+              - Markdig_Parse_Strikethrough_ProducesTildeEmphasis
+
+          - id: PrintMark-OTS-Markdig-AutoLinks
+            title: >-
+              Markdig shall recognize bare web addresses when the auto-link extension is enabled, and shall
+              recognize angle-bracket autolinks, including mail addresses.
+            justification: |
+              Authors paste addresses without link syntax; recognizing them makes them clickable.
+            tags: [ots]
+            tests:
+              - Markdig_Parse_AutoLinks_RecognizesBareAngleAndMailAddresses
+
+          - id: PrintMark-OTS-Markdig-PipeTables
+            title: >-
+              Markdig shall parse pipe tables into a table of rows and cells, with the header row marked, when that
+              extension is enabled.
+            justification: |
+              Tables are recognized so that they can be reported and written as text instead of being misread as
+              ordinary paragraphs.
+            tags: [ots]
+            tests:
+              - Markdig_Parse_PipeTables_ProducesRowsAndCells
+
+          - id: PrintMark-OTS-Markdig-Footnotes
+            title: >-
+              Markdig shall parse footnote references and definitions into footnote links and a footnote group with
+              labeled definitions when that extension is enabled.
+            justification: |
+              Footnotes are recognized so that they can be reported and written as text instead of appearing as
+              stray brackets.
+            tags: [ots]
+            tests:
+              - Markdig_Parse_Footnotes_ProducesReferenceAndDefinition
+
+          - id: PrintMark-OTS-Markdig-FrontMatter
+            title: >-
+              Markdig shall recognize a YAML front matter block at the start of the text as a block of its own when
+              that extension is enabled.
+            justification: |
+              Recognizing front matter as its own block lets it be skipped instead of printed.
+            tags: [ots]
+            tests:
+              - Markdig_Parse_YamlFrontMatter_ProducesFrontMatterBlock
+
+          - id: PrintMark-OTS-Markdig-SourcePositions
+            title: Markdig shall report the zero-based source line on which each block starts.
+            justification: |
+              Diagnostics must point at the line of the Markdown source that caused them.
+            tags: [ots]
+            tests:
+              - Markdig_Parse_SourcePositions_ReportZeroBasedLines
+
+          - id: PrintMark-OTS-Markdig-HtmlBlocks
+            title: Markdig shall parse raw HTML into HTML blocks and shall tell HTML comments from other HTML.
+            justification: |
+              Comments are dropped silently while other HTML is reported, so the two must be distinguishable.
+            tags: [ots]
+            tests:
+              - Markdig_Parse_HtmlBlocks_ReportKindIncludingComments
+
+          - id: PrintMark-OTS-Markdig-NestingLimit
+            title: >-
+              Markdig shall refuse input nested beyond its limit with a catchable argument exception instead of
+              exhausting the stack.
+            justification: |
+              PrintMark must complete a document for any text; relying on a catchable exception (rather than a
+              process crash) lets it cut off pathological input and report it.
+            tags: [ots]
+            tests:
+              - Markdig_Parse_ExcessiveNesting_ThrowsArgumentException

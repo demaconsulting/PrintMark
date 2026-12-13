@@ -9,8 +9,14 @@ input-files:
   - docs/design/title.txt
   - docs/design/introduction.md
   - docs/design/print-mark-library.md
-  - docs/design/print-mark-library/demo.md
+  - docs/design/print-mark-library/markdown-parser.md
+  - docs/design/print-mark-library/document-model.md
+  - docs/design/print-mark-library/theming.md
+  - docs/design/print-mark-library/theming/theme.md
+  - docs/design/print-mark-library/theming/built-in-theme.md
   - docs/design/ots.md
+  - docs/design/ots/markdig.md
+  - docs/design/ots/liberation-fonts.md
   - docs/design/ots/tools/apimark.md
   - docs/design/ots/tools/buildmark.md
   - docs/design/ots/tools/canvasnet.md
@@ -28,6 +34,8 @@ input-files:
   - docs/design/ots/tools/weasyprint.md
   - docs/design/ots/tools/xunit.md
   - docs/design/ots/tools/yamllint.md
+  - docs/design/shared.md
+  - docs/design/shared/pdf-kit.md
 template: template.html
 table-of-contents: true
 number-sections: true

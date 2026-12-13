@@ -55,7 +55,7 @@
          - ApiMarkEnforceDocs fails the build on any public API member lacking an XML doc summary,
            so the shipped reference cannot silently develop gaps. -->
     <ApiMarkPackDocs>true</ApiMarkPackDocs>
-    <ApiMarkLibraryDescription>PrintMark compiles Markdown files into print-ready, tagged PDF documents in pure C#, currently demonstrated by a small greeting API with a default and a custom prefix.
+    <ApiMarkLibraryDescription>PrintMark compiles Markdown files into print-ready, tagged PDF documents in pure C#. The compile pipeline is under construction: the public API currently offers the input and report types of the pipeline.
 
 Install: `dotnet add package DemaConsulting.PrintMark` (targets .NET 10 and .NET 11).
 
@@ -63,20 +63,37 @@ Install: `dotnet add package DemaConsulting.PrintMark` (targets .NET 10 and .NET
 using System;
 using DemaConsulting.PrintMark;
 
-// Greet with the default "Hello" prefix
-var demo = new Demo();
-Console.WriteLine(demo.DemoMethod("World")); // Hello, World!
+// Read a Markdown file as one named source of a document
+var source = MarkdownSource.FromFile("chapter1.md");
+Console.WriteLine(source.Name);
 
-// Greet with a custom prefix
-var custom = new Demo("Hi");
-Console.WriteLine(custom.DemoMethod("Alice")); // Hi, Alice!
-Console.WriteLine(custom.Prefix);              // Hi
+// Describe a problem found while compiling
+var diagnostic = new Diagnostic(DiagnosticSeverity.Warning, "PM0001", "A table was converted to text.", source.Name, 12);
+Console.WriteLine($"{diagnostic.Source}:{diagnostic.Line}: {diagnostic.Message}");
 ```
 
-Where to start: `Demo` (the greeting class: `DemoMethod` returns the greeting and `Prefix` reports the prefix an instance uses).</ApiMarkLibraryDescription>
+Where to start: `MarkdownSource` (a named Markdown text, optionally read from a file), `Diagnostic` and `DiagnosticSeverity` (a problem or note reported while compiling), and `PageSize` (the supported paper sizes).</ApiMarkLibraryDescription>
     <ApiMarkEnforceDocs>Public</ApiMarkEnforceDocs>
     <ApiMarkEnforceDocsSeverity>Error</ApiMarkEnforceDocsSeverity>
   </PropertyGroup>
+
+  <!-- Runtime Dependencies: Markdig parses the Markdown source; DemaConsulting.PdfKit.Core (a prerelease, so
+       this package can only be released as a prerelease while PdfKit is) writes the tagged PDF output. -->
+  <ItemGroup>
+    <PackageReference Include="Markdig" Version="1.6.0" />
+    <PackageReference Include="DemaConsulting.PdfKit.Core" Version="0.1.0-beta.3" />
+  </ItemGroup>
+
+  <!-- Bundled Fonts: the Liberation Fonts (SIL Open Font License 1.1) are embedded unmodified by file name so the
+       layout can load them without depending on installed fonts, and their license texts travel in the package.
+       See Layout/Fonts/thirdparty/README.md for the provenance. -->
+  <ItemGroup>
+    <None Remove="Layout\Fonts\thirdparty\**\*.ttf" />
+    <None Remove="Layout\Fonts\thirdparty\liberation-fonts-2.1.5\LICENSE;Layout\Fonts\thirdparty\liberation-fonts-2.1.5\AUTHORS;Layout\Fonts\thirdparty\README.md" />
+    <EmbeddedResource Include="Layout\Fonts\thirdparty\**\*.ttf" LogicalName="DemaConsulting.PrintMark.Fonts.%(Filename)%(Extension)" />
+    <None Include="Layout\Fonts\thirdparty\liberation-fonts-2.1.5\LICENSE;Layout\Fonts\thirdparty\liberation-fonts-2.1.5\AUTHORS" Pack="true" PackagePath="licenses\thirdparty\liberation-fonts\" />
+    <None Include="Layout\Fonts\thirdparty\README.md" Pack="true" PackagePath="licenses\thirdparty\" />
+  </ItemGroup>
 
   <!-- Build Tool Dependencies -->
   <ItemGroup>

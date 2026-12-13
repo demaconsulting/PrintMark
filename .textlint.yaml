@@ -45,10 +45,13 @@ files:
 
 # Project-specific technical terms and tool names
 words:
+  - autolinks
   - DEMA
   - demaconsulting
   - distinguishability
+  - inlines
   - lintmark
+  - Markdig
   - ncipollo
   - nestings
   - netstandard
@@ -59,6 +62,8 @@ words:
   - shopt
   - snupkg
   - sonarscanner
+  - subsettable
+  - subsetting
   - Syside
   - thirdparty
   - unidirectionality

@@ -1,0 +1,53 @@
+---
+# Subsystem Requirements for Theming
+#
+# These requirements describe what the Theming subsystem must provide to layout and rendering: the page geometry and
+# the appearance of every kind of content, with a complete built-in default. Each is a child of the system requirement
+# it helps satisfy and links down to the unit requirements of the Theme and BuiltInTheme units.
+
+sections:
+  - title: PrintMarkLibrary Requirements
+    sections:
+      - title: Theming Requirements
+        requirements:
+          - id: PrintMark-Theming-PageSizes
+            title: >-
+              The Theming subsystem shall provide the page geometry (paper size and margins, and the content area
+              they leave) for US Letter and ISO A4.
+            justification: |
+              Layout needs concrete page dimensions to break lines and pages, and the two supported paper sizes
+              must differ only in the page, not in the typography.
+            tests:
+              - ThemingSubsystem_BuiltInTheme_EachPageSize_ProvidesCompleteTheme
+              - ThemingSubsystem_BuiltInTheme_PageSizes_DifferOnlyInPage
+            children:
+              - PrintMark-Theme-PageGeometry
+              - PrintMark-BuiltInTheme-PageSizes
+
+          - id: PrintMark-Theming-DefaultAppearance
+            title: >-
+              The Theming subsystem shall provide a complete default appearance: a style for body text, each of the
+              six heading levels, code, inline code, links, quotations, lists, rules, and the running header and
+              footer, with text colors that have enough contrast against the paper.
+            justification: |
+              A document must look finished and be readable without configuration. Every kind of content layout can
+              produce needs a style, or layout would have to invent values.
+            tests:
+              - ThemingSubsystem_BuiltInTheme_EachPageSize_ProvidesCompleteTheme
+            children:
+              - PrintMark-Theme-StyleValues
+              - PrintMark-Theme-Colors
+              - PrintMark-BuiltInTheme-Typography
+              - PrintMark-BuiltInTheme-Contrast
+              - PrintMark-BuiltInTheme-RunningText
+
+          - id: PrintMark-Theming-BundledFonts
+            title: >-
+              The Theming subsystem shall name only typefaces that the library bundles in its default appearance.
+            justification: |
+              The default appearance must not depend on fonts installed on the machine that compiles the document;
+              restricting it to the bundled families keeps the output the same everywhere.
+            tests:
+              - ThemingSubsystem_BuiltInTheme_AllStyles_NameBundledFamilies
+            children:
+              - PrintMark-BuiltInTheme-BundledFonts
