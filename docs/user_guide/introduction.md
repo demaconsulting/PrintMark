@@ -89,14 +89,17 @@ printmark guide.md --output guide.pdf
 The tool prints its banner and the result:
 
 ```text
-PrintMark version 1.0.0
+PrintMark version x.y.z
 Copyright (c) DEMA Consulting
 
 Wrote guide.pdf (12 pages)
 ```
 
 The folder of the output file is created when it does not exist. The PDF file is written only when the compilation has
-no error, and the tool never replaces an input file.
+no error: it is written to a temporary file in the output folder and moved into place when complete, so a failed run
+leaves an existing output file as it was and no partial file behind. The tool never replaces an input file: an output
+path that names one of the input files is an error, also when the two paths differ only in case on a file system that
+ignores case.
 
 ## Compile Several Files
 
@@ -111,7 +114,7 @@ printmark intro.md usage.md reference.md -o manual.pdf --title "User Manual" --p
 
 The title, author, subject, keywords, and language are written to the PDF file. The title is also printed in the running
 header and shown by PDF readers. Without `--title`, the tool uses the text of the first level-1 heading, then the name
-of the first input file, then `Untitled`:
+of the first input file without its folder and extension (`docs/guide.md` gives `guide`), then `Untitled`:
 
 ```bash
 printmark guide.md -o guide.pdf --title "Release Guide" --author "DEMA Consulting" --subject "Release process" \
@@ -168,8 +171,7 @@ Notes are printed as `Info:` on standard output. The section on diagnostics list
 | Exit code | Meaning |
 | --------- | ------- |
 | `0` | The PDF file was written (warnings do not matter), or the version, help, or validation succeeded |
-| `1` | An error, such as a bad argument, a missing file, or a failed validation |
-| `2` | The `help` command was given an unknown topic |
+| `1` | An error of any kind, such as a bad argument, a missing file, an unknown help topic, or a failed validation |
 
 An error is an unknown argument, a missing value, no input file, no output file, a missing input file, an unusable
 option value, or a failed validation. It prints a line that starts with `Error:` and writes no PDF file:
@@ -269,7 +271,9 @@ foreach (Diagnostic diagnostic in result.Diagnostics)
 ```
 
 `MarkdownSource.FromFile` reads a file as UTF-8 text and uses its path as the source name. The output file is replaced,
-its folder must exist, and it is written only after the compilation succeeded.
+and its folder must exist. The compiler writes the PDF file to a temporary file in that folder and moves it over the
+destination only when the compilation and the write succeeded, so a failure leaves an existing file as it was and no
+temporary file behind.
 
 ## Compile Text in Memory
 
@@ -315,8 +319,10 @@ readable document:
 | `CreationDate` | none | Creation date to record; none keeps the output identical |
 | `CompressStreams` | `true` | Compress the streams; `false` gives the same bytes on every runtime |
 
-Without a title, the compiler uses the text of the first level-1 heading, then the name of the first source, then
-`Untitled`. The options are set when the object is created, so one instance can be shared.
+Without a title, the compiler uses the text of the first level-1 heading, then the name of the first source without its
+folder and extension (`docs/guide.md` gives `guide`), then `Untitled`. The options are set when the object is created,
+and the keyword list is copied at that moment, so one instance can be shared and a list that you change later has no
+effect. Without compression the file is larger, but identical on every runtime.
 
 ## The Result and Diagnostics
 
@@ -343,7 +349,8 @@ catch (ArgumentException ex)
 }
 ```
 
-A null or empty list of sources, a null source, two sources with the same name, a missing output, and invalid options
+A null or empty list of sources, a null source, two sources with the same name, a missing output (a null stream, a
+stream that cannot be written, or a null, empty, or white-space path), and invalid options
 (an empty title, a language that is not a language tag, a null keyword, or an unknown page size) throw
 `ArgumentException` or one of its subclasses. A source file that does not exist throws `FileNotFoundException`, and a
 file that cannot be written throws an `IOException` or an `UnauthorizedAccessException`.
@@ -374,11 +381,15 @@ described in the section on diagnostics.
 | Hard and soft line breaks | A hard break starts a new line; a soft break is a space |
 | Bulleted and numbered lists | Nested to any depth, with a marker for every item |
 | Block quotations | Indented with a bar, and may contain other blocks |
-| Fenced and indented code blocks | Verbatim, fixed-pitch, on a gray background; long lines wrap |
+| Fenced and indented code blocks | Verbatim, fixed-pitch, gray background; long lines wrap at the margin |
 | Horizontal rules | A line across the text width |
 | Links, autolinks, and bare addresses | Blue, underlined, clickable `http`, `https`, and `mailto` links |
 
-Tabs in code blocks are expanded, and no character is lost when a long line wraps. Anything else gets a fallback:
+Tabs in code blocks are expanded to four-column tab stops, trailing blank lines at the end of a block are dropped, every
+other space and blank line is kept as written, and no character is lost when a long line wraps. Words in code are never
+moved from one line to the next; a line wider than the page is cut between characters at the margin, not clipped. A
+comment in HTML (`<!-- ... -->`) is dropped silently, because it is invisible by definition. Anything else gets a
+fallback:
 
 | Markdown | Fallback | Code |
 | -------- | -------- | ---- |
@@ -387,7 +398,7 @@ Tabs in code blocks are expanded, and no character is lost when a long line wrap
 | HTML blocks | Only the text content is written | `PM0003` |
 | Inline HTML | The tag is dropped, and the text around it is kept | `PM0004` |
 | Footnotes | The label is written in square brackets | `PM0005` |
-| Other links (files, anchors, schemes) | The link text is written without a link | `PM0006` |
+| Other links (files, anchors, schemes) | The link text (or the target) is written without a link | `PM0006` |
 
 # Page Layout
 
@@ -416,8 +427,8 @@ a contrast of at least 4.5:1 against the white paper.
 
 # Reproducible Output
 
-PrintMark never reads the clock, the machine name, or the user name, so the same sources and options give the same
-bytes on the same .NET runtime. The PDF file records a creation date only when you set one:
+PrintMark never reads the clock, the machine name, the user name, or a random value, so the same sources and options
+give the same bytes on the same .NET runtime. The PDF file records a creation date only when you set one:
 
 ```csharp
 var options = new CompileOptions { CreationDate = DateTimeOffset.FromUnixTimeSeconds(1700000000) };
@@ -430,9 +441,9 @@ since 1970-01-01 UTC, so that a rebuild of a documentation set gives the same fi
 SOURCE_DATE_EPOCH=1700000000 printmark guide.md --output guide.pdf
 ```
 
-Two .NET runtimes can compress the streams of a file differently, so the bytes may differ between .NET 10 and .NET 11,
-although the content is the same. Set `CompressStreams` to `false` in the library to get a file that is identical on
-every runtime, at the cost of a larger file.
+Two .NET runtimes can compress the streams of a file differently, so the output of .NET 10 and .NET 11 is equivalent
+(the same text, structure, and pages once decoded) but not necessarily byte-identical. Set `CompressStreams` to `false`
+in the library to get a file that is identical on every runtime, at the cost of a larger file.
 
 # Diagnostics
 

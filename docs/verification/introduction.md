@@ -111,6 +111,11 @@ Review-sets: defined in `.reviewmark.yaml`
 
 ## References
 
-- PrintMark User Guide — the compiled User Guide document for this repository.
-- PrintMark Repository — the PrintMark source repository hosted on
-  GitHub.
+- [REF-1] CommonMark Specification, version 0.31.2 (<https://spec.commonmark.org/0.31.2/>)
+- [REF-2] ISO 32000-2:2020, Document management — Portable document format — Part 2: PDF 2.0
+- [REF-3] ISO 14289-1:2014, Document management applications — Electronic document file format enhancement for
+  accessibility — Part 1: Use of ISO 32000-1 (PDF/UA-1)
+- [REF-4] RFC 3986, Uniform Resource Identifier (URI): Generic Syntax, IETF, 2005
+- [REF-5] RFC 6068, The mailto URI Scheme, IETF, 2010
+- [REF-6] SOURCE_DATE_EPOCH specification, Reproducible Builds project
+  (<https://reproducible-builds.org/specs/source-date-epoch/>)

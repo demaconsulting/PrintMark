@@ -39,13 +39,18 @@ software items, specifically:
 - **SelfTest (Subsystem)** — The self-validation behind `--validate`, with the **Validation** unit
 - **Utilities (Subsystem)** — Shared helpers, with the **PathHelpers** unit
 
-The following runtime OTS items and Shared Packages are also covered; they ship with the library or the tool:
+The following runtime OTS items and the Shared Package are also covered. They are consumed by the library or the tool at
+run time, but PrintMark delivers only some of them itself: the Liberation Fonts are shipped inside the library assembly
+(with their license) and the help cards inside the tool assembly, while Markdig, HelpCards, TestResults, and PdfKit are
+packages that NuGet restores as dependencies of the PrintMark packages and that PrintMark does not redistribute:
 
-- **Markdig** — Markdown parser
-- **Liberation Fonts** — bundled typefaces, embedded in the output
-- **HelpCards** — built-in help of the tool, served from help cards embedded in the tool assembly
-- **TestResults** — writes the self-validation results of the tool as TRX or JUnit XML
-- **PdfKit** (Shared Package) — PDF writing and font embedding
+- **Markdig** — Markdown parser (a package dependency of the library)
+- **Liberation Fonts** — bundled typefaces, shipped in the library assembly and embedded in the output
+- **HelpCards** — built-in help of the tool, served from help cards embedded in the tool assembly (the HelpCards
+  package renders them)
+- **TestResults** — writes the self-validation results of the tool as TRX or JUnit XML (a package dependency of the
+  tool)
+- **PdfKit** (Shared Package) — PDF writing and font embedding (a package dependency consumed by the library)
 
 The following OTS items are also covered. All of them are OTS tools that build, test, and
 document the library and the tool but never ship with them:
@@ -200,6 +205,11 @@ Runtime OTS items and Shared Packages have parallel artifacts that sit beside th
 
 ## References
 
-- PrintMark User Guide — the compiled User Guide document for this repository.
-- PrintMark Repository — the PrintMark source repository hosted on
-  GitHub.
+- [REF-1] CommonMark Specification, version 0.31.2 (<https://spec.commonmark.org/0.31.2/>)
+- [REF-2] ISO 32000-2:2020, Document management — Portable document format — Part 2: PDF 2.0
+- [REF-3] ISO 14289-1:2014, Document management applications — Electronic document file format enhancement for
+  accessibility — Part 1: Use of ISO 32000-1 (PDF/UA-1)
+- [REF-4] RFC 3986, Uniform Resource Identifier (URI): Generic Syntax, IETF, 2005
+- [REF-5] RFC 6068, The mailto URI Scheme, IETF, 2010
+- [REF-6] SOURCE_DATE_EPOCH specification, Reproducible Builds project
+  (<https://reproducible-builds.org/specs/source-date-epoch/>)
