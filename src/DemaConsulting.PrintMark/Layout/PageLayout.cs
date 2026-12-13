@@ -135,6 +135,7 @@ internal sealed class StructureNode
     ///     heading in the structure of the document.
     /// </remarks>
     public int OutlineLevel { get; }
+
     /// <summary>
     ///     Gets the number of ancestors of the element: 0 for an element directly in the document.
     /// </summary>
@@ -244,6 +245,11 @@ internal sealed record PlacedText(
     StructureNode? Node) : PlacedItem(Bounds)
 {
     /// <summary>
+    ///     Gets the runs of the line from left to right, as a read-only snapshot of the collection that was given.
+    /// </summary>
+    public IReadOnlyList<PlacedRun> Runs { get; init; } = Snapshot.Of(Runs);
+
+    /// <summary>
     ///     Gets the text of the line: the text of all runs joined.
     /// </summary>
     public string Text => string.Concat(Runs.Select(run => run.Text));
@@ -284,7 +290,29 @@ internal sealed record PlacedLink(Box Bounds, StructureNode Node) : PlacedItem(B
 /// </summary>
 /// <param name="Number">The one-based page number.</param>
 /// <param name="Items">The items in drawing order (content in reading order, then header and footer).</param>
-internal sealed record Page(int Number, IReadOnlyList<PlacedItem> Items);
+internal sealed record Page(int Number, IReadOnlyList<PlacedItem> Items)
+{
+    /// <summary>
+    ///     Gets the items in drawing order, as a read-only snapshot of the collection that was given.
+    /// </summary>
+    public IReadOnlyList<PlacedItem> Items { get; init; } = Snapshot.Of(Items);
+}
+
+/// <summary>
+///     Copies a collection into a read-only snapshot, so that a layout value cannot change after it was created even if
+///     its producer keeps and changes the list it passed in.
+/// </summary>
+internal static class Snapshot
+{
+    /// <summary>
+    ///     Creates a read-only snapshot of the elements of a collection.
+    /// </summary>
+    /// <typeparam name="T">The type of the elements.</typeparam>
+    /// <param name="source">The collection to copy. Must not be null.</param>
+    /// <returns>A read-only list holding the elements at the time of the call.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="source"/> is null.</exception>
+    public static IReadOnlyList<T> Of<T>(IEnumerable<T> source) => Array.AsReadOnly(source.ToArray());
+}
 
 /// <summary>
 ///     A whole document laid out as pages of positioned boxes: everything the renderer needs to draw it, and nothing
@@ -308,6 +336,16 @@ internal sealed record Page(int Number, IReadOnlyList<PlacedItem> Items);
 /// <param name="Diagnostics">Problems found while laying out (for example characters that could not be shown).</param>
 internal sealed record PageLayout(PageSetup Setup, IReadOnlyList<Page> Pages, IReadOnlyList<Diagnostic> Diagnostics)
 {
+    /// <summary>
+    ///     Gets the pages in order, as a read-only snapshot of the collection that was given.
+    /// </summary>
+    public IReadOnlyList<Page> Pages { get; init; } = Snapshot.Of(Pages);
+
+    /// <summary>
+    ///     Gets the diagnostics found while laying out, as a read-only snapshot of the collection that was given.
+    /// </summary>
+    public IReadOnlyList<Diagnostic> Diagnostics { get; init; } = Snapshot.Of(Diagnostics);
+
     /// <summary>
     ///     Gets the number of pages.
     /// </summary>

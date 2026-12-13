@@ -97,7 +97,60 @@ public class PageLayoutTests
         Assert.Equal(2, text.SpaceCount);
         Assert.Equal(1.5, text.ExtraSpace);
         Assert.Null(text.Node);
+        Assert.Equal(ItemRole.Footer, text.Role);
+        Assert.Equal(112, text.Baseline);
         Assert.Equal(new Box(72, 100, 70, 16), ((PlacedItem)text).Bounds);
+
+        // Assert: each run keeps its position, width, font, size, and color
+        Assert.Equal(2, text.Runs.Count);
+        Assert.Equal([72.0, 112.0], text.Runs.Select(run => run.X).ToArray());
+        Assert.Equal([40.0, 30.0], text.Runs.Select(run => run.Width).ToArray());
+        Assert.All(text.Runs, run => Assert.Same(face, run.Face));
+        Assert.All(text.Runs, run => Assert.Equal(11, run.Size));
+        Assert.All(text.Runs, run => Assert.Equal(color, run.Color));
+    }
+
+    /// <summary>
+    ///     Proves that placed text, a page, and a page layout keep a snapshot of the collections they were given, so
+    ///     that changing the original collections afterwards does not change them.
+    /// </summary>
+    [Fact]
+    public void PageLayout_Collections_AreSnapshotsOfTheirSources()
+    {
+        // Arrange
+        var face = FontLibrary.Default.Resolve("Liberation Sans", false, false);
+        var runs = new List<PlacedRun> { new("a", face, 11, new Rgb(0, 0, 0), 72, 6, false, false, null, null) };
+        var items = new List<PlacedItem> { new PlacedFill(new Box(0, 0, 1, 1), new Rgb(1, 2, 3)) };
+        var diagnostics = new List<Diagnostic> { new(DiagnosticSeverity.Warning, "PM0008", "message", null, null) };
+
+        // Act
+        var text = new PlacedText(new Box(72, 100, 6, 16), 112, runs, 0, ItemRole.Content, null);
+        var page = new Page(1, items);
+        var layout = new PageLayout(DefaultTheme().Page, [page], diagnostics);
+        runs.Clear();
+        items.Clear();
+        diagnostics.Clear();
+
+        // Assert: the values still hold what they were given and cannot be modified through the collections
+        Assert.Equal("a", text.Text);
+        Assert.Single(page.Items);
+        Assert.Single(layout.Diagnostics);
+        Assert.False(text.Runs is List<PlacedRun>);
+        Assert.False(page.Items is List<PlacedItem>);
+        Assert.False(layout.Diagnostics is List<Diagnostic>);
+    }
+
+    /// <summary>
+    ///     Proves that a null collection is rejected by the layout values that snapshot it.
+    /// </summary>
+    [Fact]
+    public void PageLayout_Collections_Null_ThrowsArgumentNullException()
+    {
+        // Act / Assert
+        Assert.Throws<ArgumentNullException>(() => new Page(1, null!));
+        Assert.Throws<ArgumentNullException>(() => new PageLayout(DefaultTheme().Page, null!, []));
+        Assert.Throws<ArgumentNullException>(() => new PageLayout(DefaultTheme().Page, [], null!));
+        Assert.Throws<ArgumentNullException>(() => new PlacedText(new Box(0, 0, 0, 0), 0, null!, 0, ItemRole.Content, null));
     }
 
     /// <summary>

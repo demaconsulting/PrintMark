@@ -16,7 +16,8 @@ No setup beyond the standard test runner.
 #### Acceptance Criteria
 
 All scenarios below pass on every target framework. A wrong edge, a path that is not outermost first, a wrong depth,
-text or space count that does not follow from the runs, or lost values is a failure.
+text or space count that does not follow from the runs, lost values, or a layout value that changes when the collection
+it was built from changes is a failure.
 
 #### Test Scenarios
 
@@ -25,8 +26,12 @@ text or space count that does not follow from the runs, or lost values is a fail
   address are reported, with 0 and none as defaults.
 - `PageLayout_StructureNode_PathFromRoot_ListsOutermostFirst`: the path lists the ancestors outermost first and the
   depth counts them.
-- `PageLayout_PlacedText_TextAndSpaceCount_ComeFromRuns`: text joins the runs, spaces are counted, and header and footer
-  text carry no structure element.
+- `PageLayout_PlacedText_TextAndSpaceCount_ComeFromRuns`: text joins the runs, spaces are counted, each run keeps its
+  position, width, face, size, and color, the extra space is recorded, and header and footer text carry no structure
+  element.
+- `PageLayout_Collections_AreSnapshotsOfTheirSources`: changing the lists passed to a placed text, a page, and a layout
+  afterwards does not change them, and they are read-only.
+- `PageLayout_Collections_Null_ThrowsArgumentNullException`: a null collection is rejected.
 - `PageLayout_PlacedLink_Target_IsTheUriOfItsElement`: a link rectangle gives its address through its element.
 - `PageLayout_PageLayout_PagesAndSetup_AreKept`: the layout keeps its setup, pages, and diagnostics and reports the
   count.
