@@ -83,7 +83,7 @@ Where to start: `PrintMarkCompiler` (compiles `MarkdownSource` values to a PDF f
        this package can only be released as a prerelease while PdfKit is) writes the tagged PDF output. -->
   <ItemGroup>
     <PackageReference Include="Markdig" Version="1.6.0" />
-    <PackageReference Include="DemaConsulting.PdfKit.Core" Version="0.1.0-beta.3" />
+    <PackageReference Include="DemaConsulting.PdfKit.Core" Version="0.1.0-beta.4" />
   </ItemGroup>
 
   <!-- Bundled Fonts: the Liberation Fonts (SIL Open Font License 1.1) are embedded unmodified by file name so the
