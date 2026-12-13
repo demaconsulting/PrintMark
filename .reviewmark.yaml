@@ -104,8 +104,7 @@ reviews:
       - "docs/design/print-mark-library.md"
       - "docs/reqstream/print-mark-library.yaml"
     paths:
-      - "requirements.yaml"                                                 # root requirements file
-      - "docs/reqstream/**/*.yaml"                                          # all requirements files
+      - "docs/reqstream/print-mark-library/**/*.yaml"                       # all system requirements files
 
   # PrintMarkLibrary-Compiler Review (one per unit)
   - id: PrintMarkLibrary-Compiler

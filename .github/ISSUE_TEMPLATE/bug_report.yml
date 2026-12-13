@@ -26,9 +26,9 @@ body:
       label: Steps to Reproduce
       description: Detailed steps to reproduce the behavior
       placeholder: |
-        1. Use PrintMark with code '...'
-        2. Call method '...'
-        3. Observe error...
+        1. Run 'printmark input.md --output output.pdf' or call 'PrintMarkCompiler.Compile' with '...'
+        2. Open the PDF file, or read the diagnostics
+        3. Observe the problem...
       value: |
         1.
         2.
@@ -55,22 +55,44 @@ body:
       required: true
 
   - type: textarea
+    id: markdown-sample
+    attributes:
+      label: Markdown Sample
+      description: If applicable, provide the smallest Markdown text that reproduces the issue
+      placeholder: |
+        ```markdown
+        # Your Markdown here
+        ```
+      render: markdown
+
+  - type: textarea
     id: code-sample
     attributes:
       label: Code Sample
-      description: If applicable, provide a minimal code sample that reproduces the issue
+      description: If you use the library, provide a minimal code sample that reproduces the issue
       placeholder: |
         ```csharp
         // Your code here
         ```
       render: csharp
 
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      description: Which part of PrintMark are you using?
+      options:
+        - printmark command-line tool
+        - DemaConsulting.PrintMark library
+    validations:
+      required: true
+
   - type: input
     id: version
     attributes:
-      label: Library Version
+      label: PrintMark Version
       description: What version of PrintMark are you using?
-      placeholder: e.g., 1.0.0
+      placeholder: e.g., 0.1.0-beta.1
     validations:
       required: true
 

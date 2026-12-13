@@ -41,12 +41,23 @@ body:
     validations:
       required: true
 
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      description: Which part of PrintMark is your question about?
+      options:
+        - printmark command-line tool
+        - DemaConsulting.PrintMark library
+    validations:
+      required: true
+
   - type: input
     id: version
     attributes:
-      label: Library Version
+      label: PrintMark Version
       description: What version of PrintMark are you using?
-      placeholder: e.g., 1.0.0
+      placeholder: e.g., 0.1.0-beta.1
     validations:
       required: true
 

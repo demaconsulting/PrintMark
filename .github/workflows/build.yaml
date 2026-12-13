@@ -223,7 +223,11 @@ jobs:
           --results artifacts/fileassert-sonarscanner-${{ matrix.os }}.trx
           sonarscanner
 
-      - name: Create Library Package
+      # `dotnet pack` at the repository root packs both projects: the library (DemaConsulting.PrintMark) and the
+      # tool (DemaConsulting.PrintMark.Tool). Both depend on the prerelease DemaConsulting.PdfKit.Core, so the
+      # package version must be a prerelease version (NU5104 otherwise fails the pack): CI versions such as
+      # 0.0.0-run.N qualify, and a release must use a prerelease version while PdfKit is a prerelease.
+      - name: Create Packages
         env:
           VERSION: ${{ inputs.version }}
         shell: bash
@@ -234,7 +238,7 @@ jobs:
           --configuration Release
           --property:PackageVersion="$VERSION"
 
-      - name: Assert Library Package with FileAssert
+      - name: Assert Packages with FileAssert
         run: >
           dotnet fileassert
           --results artifacts/fileassert-package-${{ matrix.os }}.trx
@@ -250,13 +254,24 @@ jobs:
           name: artifacts-build-${{ matrix.os }}
           path: artifacts/
 
+      # Both packages go into one flat folder, so that the artifact is a flat feed that the integration tests, the
+      # release job, and the NuGet publish step can use directly.
+      - name: Collect packages
+        shell: bash
+        run: |
+          mkdir -p packages
+          cp src/DemaConsulting.PrintMark/bin/Release/*.nupkg \
+             src/DemaConsulting.PrintMark/bin/Release/*.snupkg \
+             src/DemaConsulting.PrintMark.Tool/bin/Release/*.nupkg \
+             src/DemaConsulting.PrintMark.Tool/bin/Release/*.snupkg \
+             packages/
+          ls -l packages
+
       - name: Upload packages
         uses: actions/upload-artifact@v7
         with:
           name: packages-${{ matrix.os }}
-          path: |
-            src/DemaConsulting.PrintMark/bin/Release/*.nupkg
-            src/DemaConsulting.PrintMark/bin/Release/*.snupkg
+          path: packages/
 
   # Runs CodeQL security and quality analysis, gathering results to include
   # in the code quality report.
@@ -333,12 +348,138 @@ jobs:
           name: artifacts-codeql
           path: artifacts/
 
+  # Performs integration testing on a matrix of operating systems and .NET runtimes,
+  # involving installing the tool from the package, running it, compiling a document,
+  # and running self-validation to ensure compatibility across different platforms
+  # and runtime versions.
+  integration-test:
+    name: Integration Test ${{ matrix.os }} .NET ${{ matrix.dotnet-version }}
+    runs-on: ${{ matrix.os }}
+    needs: build
+    permissions:
+      contents: read
+
+    strategy:
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+        dotnet-version: ['10.x', '11.x']
+
+    steps:
+      # === INSTALL DEPENDENCIES ===
+      # This section installs all required dependencies and tools for integration testing.
+      # Downstream projects: Add any additional dependency installations here.
+
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            .versionmark.yaml
+            .config/dotnet-tools.json
+
+      - name: Download packages
+        uses: actions/download-artifact@v8
+        with:
+          name: packages-${{ matrix.os }}
+          path: packages
+
+      - name: Setup dotnet
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: ${{ matrix.dotnet-version }}
+
+      - name: Restore Tools
+        run: >
+          dotnet tool restore
+
+      # The tool package bundles the library and its dependencies, so the packages folder is the only feed it needs.
+      - name: Install tool from package
+        env:
+          VERSION: ${{ inputs.version }}
+        shell: bash
+        run: |
+          echo "Installing package version ${VERSION} from: packages/"
+          dotnet tool install --global \
+            --add-source packages \
+            --version "$VERSION" \
+            DemaConsulting.PrintMark.Tool
+
+      # === CAPTURE TOOL VERSIONS ===
+      # This section captures the versions of all tools used in the integration tests.
+      # Downstream projects: Add any additional tools to capture here.
+
+      - name: Capture tool versions
+        shell: bash
+        run: |
+          mkdir -p artifacts
+          echo "Capturing tool versions..."
+          # Create short job ID: int-windows-10, int-ubuntu-11, int-macos-10, etc.
+          OS_SHORT=$(echo "${{ matrix.os }}" | sed 's/-latest//')
+          DOTNET_SHORT=$(echo "${{ matrix.dotnet-version }}" | sed 's/\.x$//')
+          JOB_ID="int-${OS_SHORT}-${DOTNET_SHORT}"
+          dotnet versionmark --capture --job-id "${JOB_ID}" \
+            --output "artifacts/versionmark-${JOB_ID}.json" -- \
+            dotnet git versionmark textlint
+          echo "✓ Tool versions captured"
+
+      # === RUN INTEGRATION TESTS ===
+      # This section runs the integration tests for the tool.
+      # Downstream projects: Add any additional integration test steps here.
+
+      - name: Test version display
+        shell: bash
+        run: |
+          echo "Testing printmark --version..."
+          printmark --version || { echo "✗ Version command failed"; exit 1; }
+          echo "✓ Version command succeeded"
+
+      - name: Test help display
+        shell: bash
+        run: |
+          echo "Testing printmark --help..."
+          printmark --help || { echo "✗ Help command failed"; exit 1; }
+          echo "✓ Help command succeeded"
+
+      # Compiles a small document twice and checks that the PDF file is real and that the output is reproducible.
+      - name: Compile a document
+        shell: bash
+        run: |
+          echo "Compiling a sample document..."
+          mkdir -p sample
+          printf '# Sample\n\nA paragraph with **bold** text and a [link](https://example.com).\n\n- one\n- two\n' \
+            > sample/sample.md
+          printmark sample/sample.md --output sample/one.pdf || { echo "✗ Compile failed"; exit 1; }
+          printmark sample/sample.md --output sample/two.pdf || { echo "✗ Second compile failed"; exit 1; }
+          test -s sample/one.pdf || { echo "✗ The PDF file is empty"; exit 1; }
+          test "$(head -c 5 sample/one.pdf)" = "%PDF-" || { echo "✗ The file is not a PDF file"; exit 1; }
+          cmp sample/one.pdf sample/two.pdf || { echo "✗ The output is not reproducible"; exit 1; }
+          echo "✓ Compile succeeded"
+
+      - name: Run self-validation
+        shell: bash
+        run: |
+          echo "Running self-validation..."
+          printmark --validate \
+            --results artifacts/validation-${{ matrix.os }}-dotnet${{ matrix.dotnet-version }}.trx \
+            || { echo "✗ Self-validation failed"; exit 1; }
+          echo "✓ Self-validation succeeded"
+
+      # === UPLOAD ARTIFACTS ===
+      # This section uploads all generated artifacts for use by downstream jobs.
+      # Downstream projects: Add any additional artifact uploads here.
+
+      - name: Upload validation artifacts
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: artifacts-validation-${{ matrix.os }}-dotnet${{ matrix.dotnet-version }}
+          path: artifacts/
+
   # Builds the supporting documentation including user guides, requirements,
   # trace matrices, code quality reports, and build notes.
   build-docs:
     name: Build Documents
     runs-on: windows-latest
-    needs: [build, codeql]
+    needs: [build, integration-test, codeql]
     permissions:
       contents: read
 
@@ -591,7 +732,8 @@ jobs:
 
       - name: Generate Review Plan and Review Report with ReviewMark
         shell: bash
-        # TODO: Add --enforce once reviews branch is populated with review evidence PDFs and index.json
+        # Pending precondition: add --enforce once the reviews branch holds the review evidence PDFs and index.json
+        # (the evidence source in .reviewmark.yaml); until then the report only records the review status.
         run: >
           dotnet reviewmark
           --plan docs/code_review_plan/generated/plan.md

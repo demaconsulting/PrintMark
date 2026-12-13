@@ -5,7 +5,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Release version (1.0.0)'
+        # The packages depend on the prerelease DemaConsulting.PdfKit.Core, and NuGet (NU5104) rejects a stable
+        # version with a prerelease dependency, so release a prerelease version until PdfKit is stable.
+        description: 'Release version (0.1.0-beta.1)'
         required: true
         type: string
       publish:
@@ -72,7 +74,7 @@ jobs:
           generateReleaseNotes: false
           prerelease: ${{ contains(inputs.version, '-') }}
 
-  # Publishes the NuGet package using Trusted Publishing. This is the only job
+  # Publishes the NuGet packages (the library and the tool) using Trusted Publishing. This is the only job
   # granted id-token: write, and the only third-party action it runs is the
   # official NuGet login.
   publish:

@@ -91,4 +91,11 @@
     <None Include="..\..\Icon.png" Pack="true" PackagePath="\" />
   </ItemGroup>
 
+  <!-- The library assembly that this tool ships embeds the Liberation Fonts, so the license texts of the fonts travel
+       in the tool package too (SIL Open Font License 1.1 requires it). -->
+  <ItemGroup>
+    <None Include="..\DemaConsulting.PrintMark\Layout\Fonts\thirdparty\liberation-fonts-2.1.5\LICENSE;..\DemaConsulting.PrintMark\Layout\Fonts\thirdparty\liberation-fonts-2.1.5\AUTHORS" Pack="true" PackagePath="licenses\thirdparty\liberation-fonts\" Visible="false" />
+    <None Include="..\DemaConsulting.PrintMark\Layout\Fonts\thirdparty\README.md" Pack="true" PackagePath="licenses\thirdparty\" Visible="false" />
+  </ItemGroup>
+
 </Project>

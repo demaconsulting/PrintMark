@@ -3,6 +3,7 @@
 # Tests are tagged by document group to allow per-group execution during the build pipeline.
 # Tags: package, sonarscanner, build-notes, code-quality, code-review, design, verification, user-guide, requirements.
 #
+# NOTE: the package tests run in the build job after 'dotnet pack' (the library and the tool packages).
 # NOTE: build-notes through user-guide tests provide OTS evidence for Pandoc and WeasyPrint
 # and run before ReqStream. The requirements tests run after ReqStream and validate the
 # final outputs, but do not contribute to OTS requirements evidence.
@@ -52,6 +53,71 @@ tests:
                 - contains: "public sealed record MarkdownSource"
             - pattern: "api/**/*.md"
               min: 5
+
+  # --- PACKAGE CONTENTS ---
+  # The library package carries the font license texts of the bundled Liberation Fonts (SIL Open Font License 1.1
+  # requires them to travel with the fonts), the README, and the assemblies of both target frameworks. The tool package
+  # bundles the library and its dependencies, so it carries the font license texts too, and its tool settings name the
+  # command. The pack step of the build job runs these with the ApiMark assertion above.
+
+  - name: PrintMarkLibrary_NuGetPackageContents
+    description: "The DemaConsulting.PrintMark package contains the assemblies, the README, and the font licenses"
+    tags: [package]
+    files:
+      - pattern: "src/DemaConsulting.PrintMark/bin/Release/DemaConsulting.PrintMark.*.nupkg"
+        count: 1
+        zip:
+          files:
+            - pattern: "lib/net10.0/DemaConsulting.PrintMark.dll"
+              count: 1
+            - pattern: "lib/net11.0/DemaConsulting.PrintMark.dll"
+              count: 1
+            - pattern: "README.md"
+              count: 1
+            - pattern: "licenses/thirdparty/liberation-fonts/LICENSE"
+              count: 1
+              text:
+                - contains: "SIL OPEN FONT LICENSE"
+            - pattern: "licenses/thirdparty/liberation-fonts/AUTHORS"
+              count: 1
+            - pattern: "licenses/thirdparty/README.md"
+              count: 1
+              text:
+                - contains: "Liberation Fonts"
+
+  - name: PrintMarkTool_NuGetPackageContents
+    description: "The DemaConsulting.PrintMark.Tool package contains the printmark tool, the library, and the font
+      licenses"
+    tags: [package]
+    files:
+      - pattern: "src/DemaConsulting.PrintMark.Tool/bin/Release/DemaConsulting.PrintMark.Tool.*.nupkg"
+        count: 1
+        zip:
+          files:
+            - pattern: "tools/net10.0/any/DotnetToolSettings.xml"
+              count: 1
+              text:
+                - contains: "printmark"
+            - pattern: "tools/net11.0/any/DotnetToolSettings.xml"
+              count: 1
+              text:
+                - contains: "printmark"
+            - pattern: "tools/net10.0/any/DemaConsulting.PrintMark.Tool.dll"
+              count: 1
+            - pattern: "tools/net10.0/any/DemaConsulting.PrintMark.dll"
+              count: 1
+            - pattern: "tools/net10.0/any/Markdig.dll"
+              count: 1
+            - pattern: "tools/net10.0/any/DemaConsulting.PdfKit.Core.dll"
+              count: 1
+            - pattern: "README.md"
+              count: 1
+            - pattern: "licenses/thirdparty/liberation-fonts/LICENSE"
+              count: 1
+              text:
+                - contains: "SIL OPEN FONT LICENSE"
+            - pattern: "licenses/thirdparty/README.md"
+              count: 1
 
   # --- BUILD NOTES ---
 
@@ -308,7 +374,7 @@ tests:
             - field: "Author"
               contains: "DEMA Consulting"
             - field: "Subject"
-              contains: "Reference Implementation"
+              contains: "Print-ready PDF publishing"
           pages:
             min: 3
           text:
