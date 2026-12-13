@@ -76,26 +76,24 @@ public class MarkdigTests
     }
 
     /// <summary>
-    ///     Proves that Markdig parses the inline constructs PrintMark needs into typed inlines.
+    ///     Proves that Markdig parses emphasis, strong emphasis, code spans, links with their address, and images into
+    ///     typed inlines.
     /// </summary>
     [Fact]
     public void Markdig_Parse_CommonMarkInlines_ProducesTypedInlines()
     {
-        // Arrange: emphasis, strong, code, a link, an image, a hard break, an entity, and inline HTML
-        const string text = "*em* **strong** `code` [t](https://example.com \"title\") ![alt](pic.png) a  \nb &amp; <b>x</b>";
+        // Arrange: emphasis, strong, code, a link, and an image
+        const string text = "*em* **strong** `code` [t](https://example.com \"title\") ![alt](pic.png)";
 
         // Act
         var inlines = AllInlines(Markdown.Parse(text, Pipeline));
 
         // Assert
-        Assert.Contains(inlines, i => i is EmphasisInline { DelimiterCount: 1 });
-        Assert.Contains(inlines, i => i is EmphasisInline { DelimiterCount: 2 });
+        Assert.Contains(inlines, i => i is EmphasisInline { DelimiterChar: '*', DelimiterCount: 1 });
+        Assert.Contains(inlines, i => i is EmphasisInline { DelimiterChar: '*', DelimiterCount: 2 });
         Assert.Contains(inlines, i => i is CodeInline { Content: "code" });
         Assert.Contains(inlines, i => i is LinkInline { IsImage: false, Url: "https://example.com" });
         Assert.Contains(inlines, i => i is LinkInline { IsImage: true, Url: "pic.png" });
-        Assert.Contains(inlines, i => i is LineBreakInline { IsHard: true });
-        Assert.Contains(inlines, i => i is HtmlEntityInline);
-        Assert.Contains(inlines, i => i is HtmlInline);
     }
 
     /// <summary>
@@ -109,36 +107,95 @@ public class MarkdigTests
 
         // Assert: a soft line break separates them
         Assert.Contains(inlines, i => i is LineBreakInline { IsHard: false });
+        Assert.DoesNotContain(inlines, i => i is LineBreakInline { IsHard: true });
     }
 
     /// <summary>
-    ///     Proves that the emphasis extras option turns double tildes into a strikethrough run.
+    ///     Proves that two trailing spaces and a backslash at the end of a line are reported as hard breaks.
+    /// </summary>
+    [Fact]
+    public void Markdig_Parse_TrailingSpacesAndBackslash_ProduceHardBreaks()
+    {
+        // Act: a hard break written with two spaces and one written with a backslash
+        var inlines = AllInlines(Markdown.Parse("a  \nb\\\nc", Pipeline));
+
+        // Assert: two hard breaks and no soft break
+        Assert.Equal(2, inlines.OfType<LineBreakInline>().Count(b => b.IsHard));
+        Assert.DoesNotContain(inlines, i => i is LineBreakInline { IsHard: false });
+    }
+
+    /// <summary>
+    ///     Proves that a character entity is reported with the character it stands for.
+    /// </summary>
+    [Fact]
+    public void Markdig_Parse_CharacterEntities_ProduceEntityInlineWithCharacter()
+    {
+        // Act: a named and a numeric entity
+        var inlines = AllInlines(Markdown.Parse("a &amp; b &#169;", Pipeline));
+
+        // Assert: both are entities that carry the text they stand for
+        Assert.Contains(inlines, i => i is HtmlEntityInline e && e.Original.ToString() == "&amp;" && e.Transcoded.ToString() == "&");
+        Assert.Contains(inlines, i => i is HtmlEntityInline e && e.Original.ToString() == "&#169;" && e.Transcoded.ToString() == "\u00A9");
+    }
+
+    /// <summary>
+    ///     Proves that inline HTML tags are reported as HTML inlines that name the tag.
+    /// </summary>
+    [Fact]
+    public void Markdig_Parse_InlineHtml_ProducesHtmlInlinesWithTag()
+    {
+        // Act
+        var inlines = AllInlines(Markdown.Parse("a <b>x</b> c", Pipeline));
+
+        // Assert: the opening and the closing tag
+        Assert.Contains(inlines, i => i is HtmlInline { Tag: "<b>" });
+        Assert.Contains(inlines, i => i is HtmlInline { Tag: "</b>" });
+    }
+
+    /// <summary>
+    ///     Proves that the emphasis extras option turns double tildes into a strikethrough run, and that a single
+    ///     tilde is not one.
     /// </summary>
     [Fact]
     public void Markdig_Parse_Strikethrough_ProducesTildeEmphasis()
     {
         // Act
-        var inlines = AllInlines(Markdown.Parse("~~gone~~", Pipeline));
+        var doubleTilde = AllInlines(Markdown.Parse("~~gone~~", Pipeline));
+        var singleTilde = AllInlines(Markdown.Parse("~kept~", Pipeline));
 
-        // Assert: an emphasis run delimited by tildes
-        Assert.Contains(inlines, i => i is EmphasisInline { DelimiterChar: '~' });
+        // Assert: an emphasis run delimited by two tildes; one tilde is plain text
+        Assert.Contains(doubleTilde, i => i is EmphasisInline { DelimiterChar: '~', DelimiterCount: 2 });
+        Assert.DoesNotContain(singleTilde, i => i is EmphasisInline { DelimiterCount: 2 });
+        Assert.Contains(singleTilde, i => i is LiteralInline);
     }
 
     /// <summary>
-    ///     Proves that the auto-link extension recognizes bare web addresses, and that angle-bracket autolinks and mail
-    ///     addresses are recognized by the core parser.
+    ///     Proves that the auto-link extension recognizes bare web addresses.
     /// </summary>
     [Fact]
-    public void Markdig_Parse_AutoLinks_RecognizesBareAngleAndMailAddresses()
+    public void Markdig_Parse_AutoLinks_RecognizesBareWebAddresses()
     {
         // Act
-        var inlines = AllInlines(Markdown.Parse("https://example.com/a www.example.org <https://angle.example> <me@example.com>", Pipeline));
+        var inlines = AllInlines(Markdown.Parse("https://example.com/a www.example.org", Pipeline));
 
-        // Assert: four links; the mail address is flagged as e-mail
-        var links = inlines.OfType<LinkInline>().Select(l => l.Url).Concat(inlines.OfType<AutolinkInline>().Select(a => a.Url)).ToList();
+        // Assert: both addresses are links
+        var links = inlines.OfType<LinkInline>().Select(l => l.Url).ToList();
         Assert.Contains("https://example.com/a", links);
         Assert.Contains(links, url => url!.Contains("www.example.org", StringComparison.Ordinal));
-        Assert.Contains("https://angle.example", links);
+    }
+
+    /// <summary>
+    ///     Proves that angle-bracket autolinks and mail addresses are recognized by the core parser, with the mail
+    ///     address flagged as such.
+    /// </summary>
+    [Fact]
+    public void Markdig_Parse_AngleAutolinks_RecognizesWebAndMailAddresses()
+    {
+        // Act
+        var inlines = AllInlines(Markdown.Parse("<https://angle.example> <me@example.com>", Pipeline));
+
+        // Assert: a web autolink and an e-mail autolink
+        Assert.Contains(inlines, i => i is AutolinkInline { IsEmail: false, Url: "https://angle.example" });
         Assert.Contains(inlines, i => i is AutolinkInline { IsEmail: true, Url: "me@example.com" });
     }
 
@@ -170,10 +227,12 @@ public class MarkdigTests
         // Act
         var document = Markdown.Parse("Text[^note].\n\n[^note]: Definition.\n", Pipeline);
 
-        // Assert: one reference in the text and one definition in the group
-        Assert.Contains(AllInlines(document), i => i is FootnoteLink { IsBackLink: false });
+        // Assert: one reference in the text and one definition in the group, both carrying the label
+        var link = Assert.Single(AllInlines(document).OfType<FootnoteLink>(), l => !l.IsBackLink);
         var group = Assert.Single(document.OfType<FootnoteGroup>());
-        Assert.Single(group.OfType<Footnote>());
+        var definition = Assert.Single(group.OfType<Footnote>());
+        Assert.Equal("^note", definition.Label); // Markdig keeps the caret that opens the label
+        Assert.Same(definition, link.Footnote);
     }
 
     /// <summary>

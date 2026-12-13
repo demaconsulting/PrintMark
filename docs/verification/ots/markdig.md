@@ -8,9 +8,10 @@ item are defined in the Markdig OTS Software Requirements document (`docs/reqstr
 Markdig is verified by integration tests in `test/OtsSoftwareTests/MarkdigTests.cs` that call Markdig directly, not
 through the library, with the same pipeline configuration the library builds (CommonMark plus strikethrough, auto links,
 pipe tables, footnotes, and YAML front matter). Each test parses a small Markdown text and asserts on the typed syntax
-tree: the kinds of blocks and inlines, the properties PrintMark reads (levels, delimiters, addresses, list properties,
-line numbers), and the exception that Markdig raises for excessive nesting. Vendor evidence is not used because the
-properties under test are those of the extension configuration of this repository.
+tree: the kinds of blocks and inlines, the properties PrintMark reads (levels, delimiter characters and counts,
+addresses, list properties, footnote labels, line numbers), and the exception that Markdig raises for excessive
+nesting. Vendor evidence is not used because the properties under test are those of the extension configuration of this
+repository.
 
 ### Test Environment
 
@@ -23,20 +24,31 @@ node, a property with a wrong value, or an exception that is not thrown for the 
 
 ### Test Scenarios
 
-- `Markdig_Parse_CommonMarkBlocks_ProducesTypedSyntaxTree` and `Markdig_Parse_Lists_ReportLooseAndStartNumber`
-  (`PrintMark-OTS-Markdig-CommonMark`): headings in both styles with levels, a paragraph, a bullet list holding a
-  numbered list, a quotation, fenced code with its info string, indented code, a thematic break, and list looseness and
-  start number.
-- `Markdig_Parse_CommonMarkInlines_ProducesTypedInlines` and `Markdig_Parse_WrappedLine_ProducesSoftBreak`
-  (`PrintMark-OTS-Markdig-Inlines`): emphasis and strong delimiters, a code span, a link and an image with their
-  addresses, hard and soft breaks, an entity, and inline HTML.
-- `Markdig_Parse_Strikethrough_ProducesTildeEmphasis` (`PrintMark-OTS-Markdig-Strikethrough`): double tildes.
-- `Markdig_Parse_AutoLinks_RecognizesBareAngleAndMailAddresses` (`PrintMark-OTS-Markdig-AutoLinks`): bare,
-  angle-bracket, and mail addresses.
+- `Markdig_Parse_CommonMarkBlocks_ProducesTypedSyntaxTree` (`PrintMark-OTS-Markdig-CommonMark`): headings in both styles
+  with levels, a paragraph, a bullet list holding a numbered list, a quotation, fenced code with its info string,
+  indented code, and a thematic break.
+- `Markdig_Parse_Lists_ReportLooseAndStartNumber` (`PrintMark-OTS-Markdig-Lists`): a tight list and a loose numbered
+  list that starts at 7.
+- `Markdig_Parse_CommonMarkInlines_ProducesTypedInlines` (`PrintMark-OTS-Markdig-Inlines`): emphasis and strong
+  emphasis (delimiter character and count), a code span, a link and an image with their addresses.
+- `Markdig_Parse_WrappedLine_ProducesSoftBreak` and `Markdig_Parse_TrailingSpacesAndBackslash_ProduceHardBreaks`
+  (`PrintMark-OTS-Markdig-LineBreaks`): a wrapped line gives a soft break and no hard break; two trailing spaces and a
+  trailing backslash each give a hard break.
+- `Markdig_Parse_CharacterEntities_ProduceEntityInlineWithCharacter` (`PrintMark-OTS-Markdig-Entities`): a named and a
+  numeric entity carry the original text and the character they stand for.
+- `Markdig_Parse_InlineHtml_ProducesHtmlInlinesWithTag` (`PrintMark-OTS-Markdig-InlineHtml`): the opening and the
+  closing tag of an element are HTML inlines that name the tag.
+- `Markdig_Parse_Strikethrough_ProducesTildeEmphasis` (`PrintMark-OTS-Markdig-Strikethrough`): double tildes give an
+  emphasis run with delimiter count 2; single tildes stay plain text.
+- `Markdig_Parse_AutoLinks_RecognizesBareWebAddresses` (`PrintMark-OTS-Markdig-AutoLinks`): a bare address with a
+  scheme and one starting with `www.` are links.
+- `Markdig_Parse_AngleAutolinks_RecognizesWebAndMailAddresses` (`PrintMark-OTS-Markdig-AngleAutolinks`): an
+  angle-bracket web address and a mail address are autolinks, and only the mail address is flagged as e-mail.
 - `Markdig_Parse_PipeTables_ProducesRowsAndCells` (`PrintMark-OTS-Markdig-PipeTables`): a table with a header row and a
   body row of two cells each.
 - `Markdig_Parse_Footnotes_ProducesReferenceAndDefinition` (`PrintMark-OTS-Markdig-Footnotes`): a reference and a
-  labeled definition in a footnote group.
+  definition in a footnote group, the definition carrying its label (with the leading caret) and the reference linked
+  to that definition.
 - `Markdig_Parse_YamlFrontMatter_ProducesFrontMatterBlock` (`PrintMark-OTS-Markdig-FrontMatter`): front matter as the
   first block.
 - `Markdig_Parse_SourcePositions_ReportZeroBasedLines` (`PrintMark-OTS-Markdig-SourcePositions`): lines of a paragraph

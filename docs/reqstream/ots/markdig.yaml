@@ -13,47 +13,95 @@ sections:
         requirements:
           - id: PrintMark-OTS-Markdig-CommonMark
             title: >-
-              Markdig shall parse CommonMark block structure (headings in both styles, paragraphs, bulleted and
-              numbered lists that nest, quotations, fenced and indented code, and thematic breaks) into typed
-              blocks, and shall report whether a list is loose and the start number of a numbered list.
+              Markdig shall parse CommonMark block structure (headings in both styles with their level, paragraphs,
+              bulleted and numbered lists that nest, quotations, fenced code with its info string, indented code, and
+              thematic breaks) into typed blocks.
             justification: |
               These are the block constructs that PrintMark renders. A typed syntax tree is what lets the parser
               convert each construct without interpreting Markdown text itself.
             tags: [ots]
             tests:
               - Markdig_Parse_CommonMarkBlocks_ProducesTypedSyntaxTree
+
+          - id: PrintMark-OTS-Markdig-Lists
+            title: >-
+              Markdig shall report whether a list is loose or tight and the start number of a numbered list.
+            justification: |
+              Spacing and numbering are part of the meaning of a list; PrintMark reads both from the syntax tree
+              instead of inspecting the source text.
+            tags: [ots]
+            tests:
               - Markdig_Parse_Lists_ReportLooseAndStartNumber
 
           - id: PrintMark-OTS-Markdig-Inlines
             title: >-
               Markdig shall parse CommonMark inline content (emphasis and strong emphasis, code spans, links with
-              their address, images, hard and soft line breaks, character entities, and inline HTML) into typed
-              inlines.
+              their address, and images) into typed inlines.
             justification: |
-              Inline formatting, links, and the unsupported inline constructs that PrintMark reports (images and
-              inline HTML) all depend on being told apart in the syntax tree.
+              Inline formatting, links, and the unsupported images that PrintMark reports all depend on being told
+              apart in the syntax tree.
             tags: [ots]
             tests:
               - Markdig_Parse_CommonMarkInlines_ProducesTypedInlines
+
+          - id: PrintMark-OTS-Markdig-LineBreaks
+            title: >-
+              Markdig shall report a line break inside a paragraph as a soft break, and a break written with two
+              trailing spaces or a backslash as a hard break.
+            justification: |
+              A wrapped line must be told apart from an explicit break, because they are set differently.
+            tags: [ots]
+            tests:
               - Markdig_Parse_WrappedLine_ProducesSoftBreak
+              - Markdig_Parse_TrailingSpacesAndBackslash_ProduceHardBreaks
+
+          - id: PrintMark-OTS-Markdig-Entities
+            title: >-
+              Markdig shall report a character entity (named or numeric) as an entity inline that carries the
+              character it stands for.
+            justification: |
+              The printed text must be the character the author meant, not the text of the entity.
+            tags: [ots]
+            tests:
+              - Markdig_Parse_CharacterEntities_ProduceEntityInlineWithCharacter
+
+          - id: PrintMark-OTS-Markdig-InlineHtml
+            title: Markdig shall report inline HTML as HTML inlines that name each opening and closing tag.
+            justification: |
+              Inline HTML is not interpreted, so the tags must be recognizable in order to be dropped and reported
+              while the text between them is kept.
+            tags: [ots]
+            tests:
+              - Markdig_Parse_InlineHtml_ProducesHtmlInlinesWithTag
 
           - id: PrintMark-OTS-Markdig-Strikethrough
-            title: Markdig shall parse text between double tildes as strikethrough when that extension is enabled.
+            title: >-
+              Markdig shall parse text between double tildes as strikethrough, and shall not treat text between
+              single tildes as strikethrough, when that extension is enabled.
             justification: |
-              Strikethrough is a common extension that authors expect to render as deleted text.
+              Strikethrough is a common extension that authors expect to render as deleted text; a single tilde is
+              ordinary text.
             tags: [ots]
             tests:
               - Markdig_Parse_Strikethrough_ProducesTildeEmphasis
 
           - id: PrintMark-OTS-Markdig-AutoLinks
-            title: >-
-              Markdig shall recognize bare web addresses when the auto-link extension is enabled, and shall
-              recognize angle-bracket autolinks, including mail addresses.
+            title: Markdig shall recognize bare web addresses as links when the auto-link extension is enabled.
             justification: |
               Authors paste addresses without link syntax; recognizing them makes them clickable.
             tags: [ots]
             tests:
-              - Markdig_Parse_AutoLinks_RecognizesBareAngleAndMailAddresses
+              - Markdig_Parse_AutoLinks_RecognizesBareWebAddresses
+
+          - id: PrintMark-OTS-Markdig-AngleAutolinks
+            title: >-
+              Markdig shall recognize angle-bracket autolinks, and shall tell a mail address from a web address.
+            justification: |
+              Angle-bracket addresses are standard CommonMark; the kind of address decides which link scheme the
+              output uses.
+            tags: [ots]
+            tests:
+              - Markdig_Parse_AngleAutolinks_RecognizesWebAndMailAddresses
 
           - id: PrintMark-OTS-Markdig-PipeTables
             title: >-
@@ -68,8 +116,9 @@ sections:
 
           - id: PrintMark-OTS-Markdig-Footnotes
             title: >-
-              Markdig shall parse footnote references and definitions into footnote links and a footnote group with
-              labeled definitions when that extension is enabled.
+              Markdig shall parse footnote references and definitions into footnote links and a footnote group
+              whose definitions carry their labels (as written, with the leading caret), and shall link each
+              reference to its definition, when that extension is enabled.
             justification: |
               Footnotes are recognized so that they can be reported and written as text instead of appearing as
               stray brackets.
