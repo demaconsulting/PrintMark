@@ -76,7 +76,7 @@ printmark intro.md usage.md -o manual.pdf --title "User Manual" --page-size a4 -
 printmark --validate
 ```
 
-The tool prints diagnostics for Markdown it cannot render yet, such as tables and images, and exits `0` unless there is
+The tool prints diagnostics for Markdown it cannot render, such as tables and images, and exits `0` unless there is
 an error such as a missing input file, which exits `1`.
 
 Use the library from C#:

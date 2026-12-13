@@ -36,8 +36,8 @@ are in points (1/72 inch).
 | `TextAlignment` | `Left`, `Center`, `Right`, `Justify` |
 
 Invariants maintained by producers: `Headings` has exactly six entries (level 1 first); `Bullets` is not empty; lengths
-are positive. The unit does not re-check them; the built-in theme is verified by tests, and a loader added later must
-validate what it reads.
+are positive. The unit does not re-check them; the built-in theme is verified by tests, and any code that creates a
+theme must validate what it reads.
 
 #### Key Methods
 

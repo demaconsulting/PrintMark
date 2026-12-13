@@ -83,7 +83,7 @@ listed more than once is reported, the exit code is 1, and no PDF file is writte
 `CompileCommand_Run_InputListedTwice_ReportsError`.
 
 **CompileCommand_Run_Warnings_WrittenToStderrAndExitCodeIsZero**: A Markdown file with a construct that the library
-cannot render yet is compiled; standard error has a `Warning:` line with the file name, the line number, and the code of
+cannot render is compiled; standard error has a `Warning:` line with the file name, the line number, and the code of
 the diagnostic, standard output has no such line, the exit code is 0, and the PDF file is written. This scenario is
 tested by `CompileCommand_Run_Warnings_WrittenToStderrAndExitCodeIsZero`.
 

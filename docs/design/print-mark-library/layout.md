@@ -25,8 +25,8 @@ The subsystem has five units, in the order in which data flows through them:
 The central design choice is that layout produces a *complete description of the pages* (positions in points from the
 top-left corner, fonts, colors, structure) and nothing else. The renderer needs no knowledge of Markdown, themes, or
 line breaking; layout needs no knowledge of PDF. Because `Paginator.Paginate` is a pure function of the document, the
-theme, the fonts, and the title, later features that depend on page numbers (a table of contents) can run it twice, and
-later block kinds (tables, images) add row and item kinds without changing the renderer's view of a page.
+theme, the fonts, and the title, a caller that needs page numbers (a table of contents) can run it twice, and
+new block kinds add row and item kinds without changing the renderer's view of a page.
 
 ### Interfaces
 

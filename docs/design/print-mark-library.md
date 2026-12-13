@@ -14,7 +14,7 @@ PrintMarkLibrary is a pipeline of independent stages that communicate only throu
   public supporting types (`MarkdownSource`, `CompileOptions`, `CompileResult`, `Diagnostic`, `DiagnosticSeverity`,
   `PageSize`).
 - **MarkdownParser (unit)**: reads Markdown sources and builds the document model, replacing every construct that
-  cannot be rendered yet by readable text and a diagnostic.
+  cannot be rendered by readable text and a diagnostic.
 - **DocumentModel (unit)**: the format-independent description of a document (blocks and inlines).
 - **Theming (subsystem)**: the typed description of page geometry and appearance (`Theme`) and the default theme for
   each supported paper size (`BuiltInTheme`).
@@ -106,7 +106,7 @@ dropping unsupported content, and never emitting an active link to anything but 
 - **Quality**: zero compiler warnings, documentation on every member, and every behavior linked to a requirement.
 - **Portability**: only the .NET base class library and the runtime dependencies listed above are used; there is no
   native interop and no operating-system-specific API.
-- **Not supported**: PdfKit cannot yet write outlines, named destinations, page labels, attachments, or PDF/A; the
+- **Not supported**: PdfKit cannot write outlines, named destinations, page labels, attachments, or PDF/A; the
   library does not work around that with raw dictionaries and does not claim those features.
 
 ### Platform Support

@@ -82,7 +82,7 @@ tool exits with code 0 and the PDF file differs from the one compiled without th
 text. This scenario is tested by `PrintMarkTool_LayoutOptions_Provided_AppliedToPdf`.
 
 **PrintMarkTool_UnsupportedMarkdown_Warns_ExitsZeroAndWritesPdf**: A Markdown file with a construct that the library
-cannot render yet is compiled; the combined output has a `Warning:` line with the file name, the line, and the code of
+cannot render is compiled; the combined output has a `Warning:` line with the file name, the line, and the code of
 the diagnostic, the tool exits with code 0, and the PDF file is written. This scenario is tested by
 `PrintMarkTool_UnsupportedMarkdown_Warns_ExitsZeroAndWritesPdf`.
 

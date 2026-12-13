@@ -59,7 +59,7 @@ sections:
               The MarkdownParser shall give every heading an identifier derived from its text that is unique within
               the document, including across sources.
             justification: |
-              Later steps link to headings (cross-references and a table of contents). Chapters in different
+              Headings can be linked to (cross-references and a table of contents). Chapters in different
               files often repeat a heading such as "Introduction", so uniqueness must hold across the whole
               document.
             tests:
@@ -112,7 +112,7 @@ sections:
               verbatim (with normalized line endings and no trailing blank lines) and the language named by a
               fence.
             justification: |
-              Code is reproduced exactly; the language is kept so that a later step can highlight it.
+              Code is reproduced exactly; the language is kept so that the code can be identified.
             tests:
               - MarkdownParser_Parse_FencedCode_KeepsTextAndLanguage
               - MarkdownParser_Parse_IndentedAndPlainFencedCode_HaveNoLanguage
@@ -167,7 +167,7 @@ sections:
               separated by a vertical bar and the header row in bold, and shall report the table with a
               diagnostic.
             justification: |
-              Tables are not rendered yet; keeping the content as text avoids silent data loss while the
+              Tables are not rendered; keeping the content as text avoids silent data loss while the
               diagnostic tells the author that the layout differs.
             tests:
               - MarkdownParser_Parse_Table_BecomesRowParagraphsWithWarning
@@ -179,7 +179,7 @@ sections:
               The MarkdownParser shall replace an image by its alternative text (or a placeholder when there is
               none) and shall report the image with a diagnostic.
             justification: |
-              Images are not rendered yet; the alternative text keeps the sentence readable and is also what an
+              Images are not rendered; the alternative text keeps the sentence readable and is also what an
               assistive technology would announce.
             tests:
               - MarkdownParser_Parse_Image_BecomesAltTextWithWarning
@@ -206,7 +206,7 @@ sections:
               The MarkdownParser shall write a footnote reference as its label in square brackets and a footnote
               definition as a paragraph that starts with its label, and shall report each with a diagnostic.
             justification: |
-              Footnotes are not rendered yet; keeping the label lets the reader still match a reference with its
+              Footnotes are not rendered; keeping the label lets the reader still match a reference with its
               definition.
             tests:
               - MarkdownParser_Parse_Footnote_BecomesTextWithWarnings

@@ -38,7 +38,7 @@ public class CompileCommandTests
     private const string Guide = "# Guide\n\nHello world.\n";
 
     /// <summary>
-    ///     A document with a table, which the compiler cannot render yet and reports as a warning.
+    ///     A document with a table, which the compiler cannot render and reports as a warning.
     /// </summary>
     private const string TableDocument = "# Table\n\n| a | b |\n|---|---|\n| 1 | 2 |\n";
 

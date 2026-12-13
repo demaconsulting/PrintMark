@@ -27,7 +27,7 @@ package.
 - **Deterministic output** (`PrintMark-Shared-PdfKit-DeterministicOutput`): saving the same document twice gives the
   same bytes within a process, and nothing that varies (a date, a random value, a machine name) is written unless set.
 
-PdfKit does not yet write outlines, named destinations, page labels, attachments, or PDF/A; PrintMark neither works
+PdfKit does not write outlines, named destinations, page labels, attachments, or PDF/A; PrintMark neither works
 around that nor relies on it.
 
 ### Integration Pattern

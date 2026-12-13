@@ -92,7 +92,7 @@ reports it, and exit code is 0, confirming that the input files and the output f
 `CompileCommand`. This scenario is tested by `CliSubsystem_CompileFlow_ContextAndCompileCommand_WritesPdf`.
 
 **CliSubsystem_CompileDiagnostics_WarningsAndErrors_UseStderrAndExitCodes**: A Markdown file with a construct that the
-library cannot render yet is compiled, and then a missing input file is named; the warning is written to standard error
+library cannot render is compiled, and then a missing input file is named; the warning is written to standard error
 with exit code 0 and the PDF file is written, while the missing file is written to standard error as an error with exit
 code 1, confirming the split between warnings and errors across `Context` and `CompileCommand`. This scenario is tested
 by `CliSubsystem_CompileDiagnostics_WarningsAndErrors_UseStderrAndExitCodes`.

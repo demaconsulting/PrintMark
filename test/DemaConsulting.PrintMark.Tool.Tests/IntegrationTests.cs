@@ -762,7 +762,7 @@ public class IntegrationTests
     }
 
     /// <summary>
-    ///     Test that Markdown the compiler cannot render yet is reported as a warning, with exit code 0 and a PDF file.
+    ///     Test that Markdown the compiler cannot render is reported as a warning, with exit code 0 and a PDF file.
     /// </summary>
     [Fact]
     public void PrintMarkTool_UnsupportedMarkdown_Warns_ExitsZeroAndWritesPdf()

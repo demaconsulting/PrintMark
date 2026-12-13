@@ -5,8 +5,8 @@ tagged PDF documents, and for the command-line tool `printmark` that compiles Ma
 
 ## Purpose
 
-The purpose of this document is to serve as the verification design entry point and document how
-requirements will be tested across all software items in the PrintMark system. This
+The purpose of this document is to serve as the verification design entry point and document how requirements
+are tested across all software items in the PrintMark system. This
 documentation enables formal review by mapping every requirement to named test scenarios, supports
 compliance auditing by providing clear traceability from requirements through verification design
 to tests, and ensures test completeness can be assessed without reading implementation code.

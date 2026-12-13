@@ -22,7 +22,7 @@ namespace DemaConsulting.PrintMark.Layout;
 ///     </para>
 ///     <para>
 ///         The function is pure: the same document, theme, fonts, and title always give the same layout. This is what
-///         allows later features that depend on page numbers (a table of contents) to run it twice.
+///         allows a caller that needs page numbers (a table of contents) to run it twice.
 ///     </para>
 /// </remarks>
 internal static class Paginator

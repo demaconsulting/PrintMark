@@ -295,8 +295,8 @@ internal sealed record Page(int Number, IReadOnlyList<PlacedItem> Items);
 ///         The layout is the contract between the layout stage and the renderer: it is a complete description of the
 ///         pages (positions in points from the top-left corner of each page, fonts, colors, and structure elements), so
 ///         a renderer needs no knowledge of Markdown, themes, or line breaking, and layout needs no knowledge of PDF.
-///         Later features (tables, images, a table of contents that needs page numbers) add item kinds or run the
-///         layout a second time without changing the renderer's view of a page.
+///         Item kinds are added without changing the renderer's view of a page, and the layout can be run a second
+///         time when page numbers are needed.
 ///     </para>
 ///     <para>
 ///         The layout is immutable and safe to share between threads; two layouts of the same input hold the same

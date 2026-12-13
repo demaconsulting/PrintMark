@@ -247,7 +247,7 @@ internal sealed record PageFurniture(
 ///     <para>
 ///         The theme is a plain, immutable value: nothing in it depends on the document, so one theme can serve any
 ///         number of compilations, and a variant is made with a <c>with</c> expression that leaves the original
-///         untouched. This is also the shape that later steps populate from theme files and layer (built-in default,
+///         This is also the shape from which variants are layered (built-in default,
 ///         project theme, per-document overrides).
 ///     </para>
 ///     <para>

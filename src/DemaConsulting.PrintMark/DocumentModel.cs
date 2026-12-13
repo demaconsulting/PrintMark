@@ -9,8 +9,8 @@ namespace DemaConsulting.PrintMark;
 /// <remarks>
 ///     <para>
 ///         The model exists so that parsing, layout, and rendering never see each other's types: the parser fills it,
-///         layout reads it, and later steps (tables, images, a table of contents, code highlighting) extend it with
-///         new block and inline kinds without touching the stages that do not need them.
+///         layout reads it, and each stage handles the block and inline kinds it knows, so a stage never needs the
+///         kinds that do not concern it.
 ///     </para>
 ///     <para>
 ///         All model types are immutable and safe to share between threads. Collections are exposed as read-only
@@ -26,8 +26,8 @@ internal sealed record Document(IReadOnlyList<string> SourceNames, IReadOnlyList
 /// </summary>
 /// <remarks>
 ///     Every block remembers the source and line it came from so that later stages can report problems at the text
-///     that caused them. The <see cref="Attributes"/> bag is reserved for later steps (identifiers, classes, and
-///     layout hints from theme files and attribute syntax); nothing reads it yet.
+///     that caused them. The <see cref="Attributes"/> bag holds optional extension attributes (identifiers, classes, and
+///     layout hints); it is empty for every block the parser creates and no stage reads it.
 /// </remarks>
 /// <param name="SourceName">Name of the source the block came from.</param>
 /// <param name="Line">One-based line number in the source where the block starts.</param>
@@ -39,7 +39,7 @@ internal abstract record Block(string SourceName, int Line)
     private static readonly FrozenDictionary<string, string> NoAttributes = FrozenDictionary<string, string>.Empty;
 
     /// <summary>
-    ///     Gets the extension attributes of the block; empty unless a later step sets them.
+    ///     Gets the extension attributes of the block; empty unless a producer sets them.
     /// </summary>
     public IReadOnlyDictionary<string, string> Attributes { get; init; } = NoAttributes;
 }
@@ -50,8 +50,7 @@ internal abstract record Block(string SourceName, int Line)
 /// <param name="Level">Heading level, 1 through 6, as written in the source (the visual level).</param>
 /// <param name="Content">The inline content of the heading.</param>
 /// <param name="Id">
-///     Identifier derived from the heading text, unique within the document, so that later steps can link to the
-///     heading; may be empty when the text contains no letters or digits.
+///     Identifier derived from the heading text, unique within the document, so that the heading can be linked to; may be empty when the text contains no letters or digits.
 /// </param>
 /// <param name="SourceName">Name of the source the heading came from.</param>
 /// <param name="Line">One-based line number of the heading.</param>

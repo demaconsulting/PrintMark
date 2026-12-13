@@ -8,7 +8,7 @@ The BuiltInTheme unit creates the default theme for each supported paper size. I
 #### Purpose
 
 A document must look finished and be readable without any configuration. The unit holds the default appearance as code,
-so it is reviewed and tested like any other behavior; later steps layer theme files on top of it.
+so it is reviewed and tested like any other behavior.
 
 #### Data Model
 

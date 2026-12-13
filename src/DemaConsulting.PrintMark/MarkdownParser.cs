@@ -20,7 +20,7 @@ internal sealed record ParseResult(Document Document, IReadOnlyList<Diagnostic> 
 
 /// <summary>
 ///     Turns Markdown source text into the <see cref="Document"/> model, degrading anything PrintMark cannot render
-///     yet to a readable fallback and reporting it as a <see cref="Diagnostic"/>.
+///     to a readable fallback and reporting it as a <see cref="Diagnostic"/>.
 /// </summary>
 /// <remarks>
 ///     <para>
@@ -343,7 +343,7 @@ internal static class MarkdownParser
         /// <param name="line">One-based line where the table starts.</param>
         private void ConvertTable(Table table, List<Block> output, int line)
         {
-            Report(DiagnosticCodes.UnsupportedTable, "Tables are not rendered yet; each row was written as one line of text.", line);
+            Report(DiagnosticCodes.UnsupportedTable, "Tables are not rendered; each row was written as one line of text.", line);
 
             foreach (var row in table.OfType<TableRow>())
             {
@@ -381,7 +381,7 @@ internal static class MarkdownParser
         {
             var line = footnote.Line + 1;
             _line = line;
-            Report(DiagnosticCodes.UnsupportedFootnote, $"Footnotes are not rendered yet; the definition of [{LabelOf(footnote.Label)}] was written as a paragraph.", line);
+            Report(DiagnosticCodes.UnsupportedFootnote, $"Footnotes are not rendered; the definition of [{LabelOf(footnote.Label)}] was written as a paragraph.", line);
 
             var blocks = ConvertContainer(footnote, depth);
 
@@ -471,7 +471,7 @@ internal static class MarkdownParser
                     break;
 
                 case FootnoteLink footnoteLink:
-                    Report(DiagnosticCodes.UnsupportedFootnote, $"Footnotes are not rendered yet; the reference to [{LabelOf(footnoteLink.Footnote.Label)}] was written as text.", _line);
+                    Report(DiagnosticCodes.UnsupportedFootnote, $"Footnotes are not rendered; the reference to [{LabelOf(footnoteLink.Footnote.Label)}] was written as text.", _line);
                     AddText(output, $"[{LabelOf(footnoteLink.Footnote.Label)}]");
                     break;
 
@@ -521,7 +521,7 @@ internal static class MarkdownParser
         /// <param name="output">Receives the fallback text.</param>
         private void ConvertImage(MdInlines.LinkInline image, List<IInline> output)
         {
-            Report(DiagnosticCodes.UnsupportedImage, $"Images are not rendered yet; the image '{image.Url}' was replaced by its alternative text.", _line);
+            Report(DiagnosticCodes.UnsupportedImage, $"Images are not rendered; the image '{image.Url}' was replaced by its alternative text.", _line);
 
             // Keep the alternative text so the sentence still reads; without one, mark where the image was
             var alt = ConvertInlines(image);

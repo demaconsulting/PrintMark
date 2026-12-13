@@ -14,7 +14,7 @@ hand-written parser, would have to reproduce the CommonMark rules, which are lon
   inline HTML), including whether a list is loose and the start number of a numbered list.
 - **Emphasis extras** for strikethrough, **auto links** for bare web addresses, **pipe tables**, **footnotes**, and
   **YAML front matter**, each enabled on the shared pipeline so that the construct is recognized (and, where PrintMark
-  does not render it yet, reported) instead of being misread as text.
+  does not render it, reported) instead of being misread as text.
 - **Source positions**: the zero-based line of each block.
 - **Depth limit**: input nested beyond Markdig's limit is refused with an `ArgumentException`.
 

@@ -177,7 +177,7 @@ sections:
                   The BlockLayouter shall skip a block of a kind it does not know, report it as a warning with its
                   source and line, and lay out all other blocks.
                 justification: |
-                  Later steps add block kinds; a document must still be completed when a stage does not know one yet,
+                  A document must still be completed when the layout does not know a block kind,
                   and the author must be told what is missing.
                 tests:
                   - BlockLayouter_Layout_UnknownBlock_IsSkippedWithWarning

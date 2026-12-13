@@ -9,7 +9,7 @@ parser and the `ParseResult` it returns). The public input type `MarkdownSource`
 
 The unit is the only place that knows Markdown syntax and the only user of Markdig. It converts Markdig's syntax tree at
 once into the document model, so no Markdig type leaves the unit and later stages stay independent of the parser
-library. It also decides what to do with everything that cannot be rendered yet: the construct is replaced by readable
+library. It also decides what to do with everything that cannot be rendered: the construct is replaced by readable
 text and reported as a diagnostic, so the output is complete and the author is told what differs.
 
 ### Data Model

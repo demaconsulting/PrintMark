@@ -6,17 +6,17 @@ namespace DemaConsulting.PrintMark;
 /// </summary>
 /// <remarks>
 ///     Codes are never reused or renumbered once released. This class lists the codes of all stages (parsing, layout,
-///     rendering, and the compiler itself); later features add their codes at the end of the sequence.
+///     rendering, and the compiler itself); a new code is added at the end of the sequence.
 /// </remarks>
 internal static class DiagnosticCodes
 {
     /// <summary>
-    ///     A table was found; tables are not rendered yet, so each row is written as one line of text.
+    ///     A table was found; tables are not rendered, so each row is written as one line of text.
     /// </summary>
     public const string UnsupportedTable = "PM0001";
 
     /// <summary>
-    ///     An image was found; images are not rendered yet, so its alternative text is written instead.
+    ///     An image was found; images are not rendered, so its alternative text is written instead.
     /// </summary>
     public const string UnsupportedImage = "PM0002";
 
@@ -31,7 +31,7 @@ internal static class DiagnosticCodes
     public const string UnsupportedInlineHtml = "PM0004";
 
     /// <summary>
-    ///     A footnote reference or definition was found; footnotes are not rendered yet, so the label is written
+    ///     A footnote reference or definition was found; footnotes are not rendered, so the label is written
     ///     in square brackets in place of the reference and before the definition text.
     /// </summary>
     public const string UnsupportedFootnote = "PM0005";

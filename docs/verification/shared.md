@@ -14,7 +14,7 @@ the ReqStream trace matrix records the mapping.
 | --- | --- |
 | PdfKit | Tests that load, measure, embed, save, and re-read the bundled fonts through PdfKit |
 
-Later tests of the layout and rendering units add the PdfKit features that those units use.
+The layout and rendering units use further PdfKit features, which their own verification documents cover.
 
 Each Shared Package has an individual verification document (`docs/verification/shared/{package-name}.md`) that records
 the approach and the named test scenarios.

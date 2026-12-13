@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="640" viewBox="0 0 1600 640">
   <!-- The README hero banner. Markdown files, the command-line options, or a call of the library API go into
-       PrintMark, which writes a tagged PDF file, the diagnostics about Markdown it cannot render yet, and the
+       PrintMark, which writes a tagged PDF file, the diagnostics about Markdown it cannot render, and the
        structure of the document; the same input always gives the same bytes.
        The definitions and the left panel follow the shared DEMA Consulting hero (CanvasNet and BuildMark).
        This file is docs/images/hero.svg, beside its rendered docs/images/hero.png (matching base names, per the
@@ -233,7 +233,8 @@
     <text class="miniMono" x="945" y="530" fill="#ccfbf1">L &gt; LI</text>
     <text class="label" x="999" y="585">Tag tree</text>
 
-    <!-- Output three: a diagnostic about Markdown that cannot be rendered yet -->
+    <!-- Output three: a diagnostic about Markdown that     cannot be rendered -->
+
     <rect class="card" x="1122" y="390" width="220" height="210" rx="16"/>
     <rect class="panel" x="1130" y="398" width="204" height="152" rx="10"/>
     <circle cx="1232" cy="440" r="24" fill="#fbbf24" fill-opacity="0.2" stroke="#fbbf24" stroke-width="2"/>

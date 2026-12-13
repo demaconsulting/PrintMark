@@ -10,7 +10,7 @@ namespace DemaConsulting.PrintMark;
 ///         language, paper size, justification, heading numbers, and optionally a creation date), then call
 ///         <c>Compile</c> with a list of <c>MarkdownSource</c> values (named Markdown text, optionally read from a file)
 ///         and a stream, a file path, or nothing to get the bytes of the PDF file. The <c>CompileResult</c> reports the
-///         page count and the <c>Diagnostic</c> values found. PrintMark degrades Markdown it cannot render yet (tables,
+///         page count and the <c>Diagnostic</c> values found. PrintMark degrades Markdown it cannot render (tables,
 ///         images, HTML, footnotes) to readable text and reports it with a stable code instead of failing.
 ///     </para>
 ///     <para>

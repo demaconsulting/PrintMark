@@ -27,8 +27,8 @@ sections:
               strikethrough, code spans, links with an absolute address, and soft and hard line breaks, and shall
               provide the plain text of any inline content.
             justification: |
-              Layout and later steps (titles, identifiers, fallbacks) need the formatting for presentation and the
-              plain words for everything else.
+              Layout and the stages after it (titles, identifiers, fallbacks) need the formatting for presentation
+              and the plain words for everything else.
             tests:
               - DocumentModel_Inline_TextAndCode_PlainTextIsOwnText
               - DocumentModel_Inline_FormattingAndLinks_PlainTextIgnoresFormatting

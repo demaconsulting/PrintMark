@@ -151,13 +151,13 @@ An argument that does not start with a dash is a Markdown input file.
 
 ## Diagnostics on the Command Line
 
-Markdown that PrintMark cannot render yet is replaced by readable text and reported on standard error with the file,
+Markdown that PrintMark cannot render is replaced by readable text and reported on standard error with the file,
 the line, and a stable code. A warning does not change the exit code. For example, a file with a table and an image
 reports:
 
 ```text
-Warning: g.md:5: PM0001: Tables are not rendered yet; each row was written as one line of text.
-Warning: g.md:9: PM0002: Images are not rendered yet; the image 'logo.png' was replaced by its alternative text.
+Warning: g.md:5: PM0001: Tables are not rendered; each row was written as one line of text.
+Warning: g.md:9: PM0002: Images are not rendered; the image 'logo.png' was replaced by its alternative text.
 Wrote out/g.pdf (1 page)
 ```
 
@@ -179,7 +179,7 @@ Error: Input file 'missing.md' was not found
 ```
 
 Argument errors are found before `--silent` and `--log` take effect, so they are always printed and never logged.
-Errors found later, such as a missing input file, are hidden from the console by `--silent`, written to the log file by
+Other errors, such as a missing input file, are hidden from the console by `--silent`, written to the log file by
 `--log`, and still give exit code 1.
 
 ## Built-in Help
@@ -326,7 +326,7 @@ such as `PM0001`, a `Message`, and, where it applies, the `Source` name and the 
 on the `Code` rather than on the message text.
 
 A compilation never fails because of the content of the Markdown. Markdown has no syntax errors, and constructs that
-PrintMark cannot render yet are replaced by readable text and reported as diagnostics.
+PrintMark cannot render are replaced by readable text and reported as diagnostics.
 
 ## Error Handling
 

@@ -79,7 +79,7 @@ public class DocumentModelTests
         // Arrange / Act: a block created without attributes
         var block = new ThematicBreak("s.md", 1);
 
-        // Assert: the bag exists and is empty, so later steps can read it without a null check
+        // Assert: the bag exists and is empty, so it can be read without a null check
         Assert.NotNull(block.Attributes);
         Assert.Empty(block.Attributes);
     }

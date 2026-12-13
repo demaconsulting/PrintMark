@@ -18,8 +18,8 @@ The subsystem has two units:
 
 The subsystem is the single source of every presentation choice. Nothing in a theme depends on the document, so one
 theme serves any number of compilations. A variant (for example justified body text or numbered headings) is derived
-with a `with` expression and leaves the default untouched; this is also the shape in which later steps load theme files
-and layer them (built-in default, project theme, per-document overrides).
+with a `with` expression and leaves the default untouched; theme values are layered the same way (built-in default,
+project theme, per-document overrides).
 
 `PageSize` is a public enumeration of the Compiler unit (`Letter`, `A4`). Letter is 612 by 792 points and A4 is 595.28
 by 841.89 points; the dimensions themselves are defined by `BuiltInTheme`, not by the enumeration.

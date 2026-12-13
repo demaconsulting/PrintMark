@@ -67,7 +67,7 @@ using DemaConsulting.PrintMark;
 var compiler = new PrintMarkCompiler(new CompileOptions { Title = "User Guide", PageSize = PageSize.A4 });
 var result = compiler.Compile([MarkdownSource.FromFile("guide.md")], "guide.pdf");
 
-// Markdown that cannot be rendered yet is replaced by readable text and reported, never a failure
+// Markdown that cannot be rendered is replaced by readable text and reported, never a failure
 foreach (var diagnostic in result.Diagnostics)
 {
     Console.WriteLine($"{diagnostic.Severity} {diagnostic.Code} {diagnostic.Source}:{diagnostic.Line}: {diagnostic.Message}");

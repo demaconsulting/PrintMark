@@ -9,8 +9,8 @@ see *Compiler Design*.)
 ### Purpose
 
 The unit exists so that parsing, layout, and rendering never see each other's types: the parser fills the model, layout
-reads it, and later steps (tables, images, a table of contents, code highlighting) add new kinds without touching the
-stages that do not need them.
+reads it, and each stage handles the block and inline kinds it knows, so a stage never needs the kinds that do not
+concern it.
 
 ### Data Model
 
@@ -20,7 +20,7 @@ Collections are read-only lists; a producer must not change a list after handing
 | Type | Kind | Fields |
 | --- | --- | --- |
 | `Document` | Root | `SourceNames` (in order), `Blocks` (all top-level blocks, in reading order) |
-| `Block` | Abstract base | `SourceName`, `Line` (one-based), `Attributes` (reserved for later steps, empty) |
+| `Block` | Abstract base | `SourceName`, `Line` (one-based), `Attributes` (optional extension attributes, empty) |
 | `Heading` | Block | `Level` (1 to 6, as written), `Content` (inlines), `Id` (unique, derived from the text) |
 | `Paragraph` | Block | `Content` (inlines) |
 | `ListBlock` | Block | `Ordered`, `StartNumber`, `Tight`, `Items` |

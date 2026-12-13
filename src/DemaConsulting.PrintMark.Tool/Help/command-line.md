@@ -79,7 +79,7 @@ options. The PDF file is written only when the compilation has no error. It neve
 | `--results <file>` | Write the self-test results as `.trx` or `.xml`. `--result` also works. |
 | `--depth <n>` | First heading level of the self-test report, 1 to 6; default 1. |
 
-**Diagnostics.** Markdown that the tool cannot render yet (tables, images, HTML, footnotes, links to other
+**Diagnostics.** Markdown that the tool cannot render (tables, images, HTML, footnotes, links to other
 files) is replaced by readable text and reported as `Warning: file:line: PM0001: message` on stderr. A warning
 does not change the exit code. Notes are printed as `Info:` on stdout. An `Error:` line, such as a missing
 input file, an unusable option value, or a bad `SOURCE_DATE_EPOCH`, exits 1 and writes no PDF file.
@@ -94,7 +94,7 @@ The command that [[#silent-log]] prints writes the version to the log file only.
 
 **Errors.** An unknown argument, or an option without its value, prints `Error: ...` and exits 1
 ([[#unknown-option]]). These errors are found before `--silent` and `--log` take effect, so they are always
-printed and never logged. Errors found later, such as a missing input file, follow `--silent` and `--log`,
+printed and never logged. Other errors, such as a missing input file, follow `--silent` and `--log`,
 and also exit 1.
 
 **Help.** `help` is a command, not an option, and must be the first argument. `--silent` and `--log` do not
