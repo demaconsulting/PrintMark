@@ -1,26 +1,35 @@
 # Introduction
 
-The following diagram is a placeholder: replace its TODO boxes to show how your application calls the
-library's subsystems, which inputs it takes, and which outputs it produces.
+The diagram below shows how the `printmark` command-line tool, or your own application, calls the PrintMark library:
+Markdown files and options go in, and a tagged PDF file, the page count, and diagnostics come out. The library stages
+are the Markdown parser, the layout engine, and the PDF renderer, which are built on Markdig, the Liberation Fonts, and
+DemaConsulting.PdfKit.
 
-![Placeholder architecture diagram: replace the TODO boxes for your application, library subsystems, support units, dependencies, inputs, and outputs with the real ones](architecture.svg)
+![Architecture of PrintMark: the printmark tool or an application calls the Compiler of the library, which runs the
+Markdown parser, the layout engine, and the PDF renderer, and returns a tagged PDF file, the page count, and
+diagnostics](architecture.svg)
 
 ## Purpose
 
-This document is the user guide for the PrintMark, a demonstration project that
-showcases best practices for DEMA Consulting DotNet Libraries.
+This document is the user guide for PrintMark, which compiles Markdown files into print-ready, tagged PDF documents in
+pure C#, without Pandoc, a headless browser, or WeasyPrint. It explains how to install the `printmark` tool and the
+`DemaConsulting.PrintMark` library, how to compile documents with them, which Markdown they render, and how to read the
+diagnostics they report.
 
 ## Scope
 
 This user guide covers:
 
-- Installation of the library
-- Basic usage and examples
-- API reference
+- Installation of the tool and the library
+- Command-line usage, options, built-in help, self-validation, and exit codes
+- Library usage with examples, including error handling
+- The Markdown constructs that are rendered, and how
+- Page layout, accessibility, reproducible output, and fonts
+- The diagnostics and their codes
 
 # Continuous Compliance
 
-This template follows the
+PrintMark follows the
 [Continuous Compliance](https://github.com/demaconsulting/ContinuousCompliance) methodology, which ensures
 compliance evidence is generated automatically on every CI run.
 
@@ -33,154 +42,434 @@ compliance evidence is generated automatically on every CI run.
   trace matrix, and quality reports
 - **CodeQL and SonarCloud**: Security and quality analysis runs on every build
 - **Continuous Integration**: GitHub Actions workflows run the quality checks, builds, and xUnit v3 tests
-  on Windows, Linux, and macOS
+  on Windows, Linux, and macOS, and test the installed tool on each of them
 
 # Installation
 
-Install the library using the .NET CLI:
+PrintMark needs .NET 10 or later. It is tested on .NET 10 and .NET 11 on Windows, Linux, and macOS.
+
+## Tool
+
+Install the `printmark` command-line tool globally using the .NET CLI:
+
+```bash
+dotnet tool install -g DemaConsulting.PrintMark.Tool
+```
+
+To pin the tool to one repository or to a CI pipeline, install it as a local tool instead, and commit the tool
+manifest:
+
+```bash
+dotnet new tool-manifest
+dotnet tool install --local DemaConsulting.PrintMark.Tool
+dotnet tool restore
+dotnet printmark --version
+```
+
+## Library
+
+Add the library to a project using the .NET CLI:
 
 ```bash
 dotnet add package DemaConsulting.PrintMark
 ```
 
-The package targets .NET 10 and .NET 11. It is tested on .NET 10 and 11 on Windows, Linux, and macOS.
+The library depends on Markdig and DemaConsulting.PdfKit.Core, which NuGet restores with it.
 
-# Usage
+# Command-Line Usage
 
-## Basic Usage
+## Compile a Document
+
+Name the Markdown files to compile and the PDF file to write:
+
+```bash
+printmark guide.md --output guide.pdf
+```
+
+The tool prints its banner and the result:
+
+```text
+PrintMark version 1.0.0
+Copyright (c) DEMA Consulting
+
+Wrote guide.pdf (12 pages)
+```
+
+The folder of the output file is created when it does not exist. The PDF file is written only when the compilation has
+no error, and the tool never replaces an input file.
+
+## Compile Several Files
+
+When several files are named, they are joined into one document in the order given. Every file keeps its name, so a
+diagnostic points at the file and line that caused it:
+
+```bash
+printmark intro.md usage.md reference.md -o manual.pdf --title "User Manual" --page-size a4 --number-headings
+```
+
+## Document Properties
+
+The title, author, subject, keywords, and language are written to the PDF file. The title is also printed in the running
+header and shown by PDF readers. Without `--title`, the tool uses the text of the first level-1 heading, then the name
+of the first input file, then `Untitled`:
+
+```bash
+printmark guide.md -o guide.pdf --title "Release Guide" --author "DEMA Consulting" --subject "Release process" \
+  --keywords "release,process" --language en-US
+```
+
+## Layout Options
+
+`--page-size` chooses `letter` (the default) or `a4`. `--justify` stretches the lines of each paragraph to the full text
+width, except its last line. `--number-headings` prints section numbers (1, 1.1, 1.1.1, and so on) before the headings.
+
+## Command-Line Options
+
+The following command-line options are supported:
+
+| Option | Description |
+| ------------------------------------- | ------------------------------------------------------------ |
+| `<input.md>...` | Markdown files to compile, joined in the order given |
+| `-o`, `--output <file>` | PDF file to write (required) |
+| `--title <text>` | Document title (default: first level-1 heading, else first file name) |
+| `--author <text>` | Document author |
+| `--subject <text>` | Document subject |
+| `--keywords <list>` | Comma-separated keywords; repeating the option adds more |
+| `--language <tag>` | Document language tag (default: `en-US`) |
+| `--page-size <size>` | `letter` (default) or `a4` |
+| `--justify` | Justify the body text |
+| `--number-headings` | Number the headings |
+| `-v`, `--version` | Display version information |
+| `-?`, `-h`, `--help` | Display help message |
+| `--silent` | Suppress console output |
+| `--log <file>` | Write output to log file |
+| `--validate` | Run self-validation |
+| `--results <file>`, `--result <file>` | Write validation results to file (TRX or JUnit format) |
+| `--depth <#>` | Set heading depth for markdown output (default: 1) |
+
+An argument that does not start with a dash is a Markdown input file.
+
+## Diagnostics on the Command Line
+
+Markdown that PrintMark cannot render yet is replaced by readable text and reported on standard error with the file,
+the line, and a stable code. A warning does not change the exit code. For example, a file with a table and an image
+reports:
+
+```text
+Warning: g.md:5: PM0001: Tables are not rendered yet; each row was written as one line of text.
+Warning: g.md:9: PM0002: Images are not rendered yet; the image 'logo.png' was replaced by its alternative text.
+Wrote out/g.pdf (1 page)
+```
+
+Notes are printed as `Info:` on standard output. The section on diagnostics lists every code.
+
+## Exit Codes
+
+| Exit code | Meaning |
+| --------- | ------- |
+| `0` | The PDF file was written (warnings do not matter), or the version, help, or validation succeeded |
+| `1` | An error, such as a bad argument, a missing file, or a failed validation |
+| `2` | The `help` command was given an unknown topic |
+
+An error is an unknown argument, a missing value, no input file, no output file, a missing input file, an unusable
+option value, or a failed validation. It prints a line that starts with `Error:` and writes no PDF file:
+
+```text
+Error: Input file 'missing.md' was not found
+```
+
+Argument errors are found before `--silent` and `--log` take effect, so they are always printed and never logged.
+Errors found later, such as a missing input file, are hidden from the console by `--silent`, written to the log file by
+`--log`, and still give exit code 1.
+
+## Built-in Help
+
+The `help` command prints help topics with worked examples, for people and for AI agents that have only the installed
+tool. List the topics, then print one:
+
+```bash
+printmark help
+printmark help command-line
+```
+
+Add `--search <words>` to find a topic, `--example <name>` to print one example of a topic, and `--json` to get any
+help answer as JSON. `help` is a command, not an option: it must be the first argument, and `--silent` and `--log` do
+not apply to it.
+
+## Self-Validation
+
+Self-validation produces a report demonstrating that PrintMark is functioning correctly on the machine where it runs.
+This is useful in regulated industries where tool validation evidence is required:
+
+```bash
+printmark --validate
+printmark --validate --results results.trx
+```
+
+The format of the results file is chosen by its extension: `.trx` for TRX (MSTest) format, or `.xml` for JUnit format.
+The folder of the results file is created when it does not exist. Use `--depth <#>` to set the heading level of the
+report (default `1`) when you embed it into a larger Markdown document. When a validation test fails, the tool exits
+with code 1.
+
+The validation report contains the tool version, machine name, operating system version, .NET runtime version, time
+stamp, and test results. Each test has a stable name:
+
+- **`PrintMark_VersionDisplay`**: `--version` prints a valid version string.
+- **`PrintMark_HelpDisplay`**: `--help` prints the usage and options.
+- **`PrintMark_CompileSample`**: a built-in Markdown sample compiles into a PDF file that starts with the PDF
+  signature, has at least one page, and raises no warning.
+- **`PrintMark_DeterministicOutput`**: compiling the same sample twice gives identical bytes.
+
+## Silent Mode and Logging
+
+`--silent` suppresses console output. `--log <file>` writes the output to a log file, creating its folder when needed.
+They combine: `printmark guide.md -o guide.pdf --silent --log artifacts/logs/printmark.log`.
+
+## Use in a CI Pipeline
+
+Install the tool as a local tool, and compile the documents as a build step. The step fails on an error, and the
+warnings stay in the log:
+
+```yaml
+- name: Set up .NET
+  uses: actions/setup-dotnet@v4
+  with:
+    dotnet-version: 10.x
+- name: Restore the local .NET tools
+  run: dotnet tool restore
+- name: Compile the document
+  run: dotnet printmark README.md docs/guide.md --output guide.pdf --title "Guide"
+```
+
+# Library Usage
+
+## Compile a File
+
+Create a `PrintMarkCompiler` with the options you want, and call `Compile` with the Markdown sources and the PDF file to
+write:
 
 ```csharp
 using DemaConsulting.PrintMark;
 
-var demo = new Demo();
-var result = demo.DemoMethod("World");
-Console.WriteLine(result); // Output: Hello, World!
+var compiler = new PrintMarkCompiler(new CompileOptions
+{
+    Title = "User Guide",
+    Author = "DEMA Consulting",
+    PageSize = PageSize.A4,
+    NumberHeadings = true,
+});
+
+CompileResult result = compiler.Compile([MarkdownSource.FromFile("guide.md")], "guide.pdf");
+
+Console.WriteLine($"{result.PageCount} pages, success: {result.Success}");
+foreach (Diagnostic diagnostic in result.Diagnostics)
+{
+    Console.WriteLine($"{diagnostic.Severity} {diagnostic.Code} {diagnostic.Source}:{diagnostic.Line}: {diagnostic.Message}");
+}
 ```
+
+`MarkdownSource.FromFile` reads a file as UTF-8 text and uses its path as the source name. The output file is replaced,
+its folder must exist, and it is written only after the compilation succeeded.
+
+## Compile Text in Memory
+
+A `MarkdownSource` is a name and a text, so Markdown that you build or download needs no file. The `Compile` overload
+with an `out` parameter returns the bytes of the PDF file, and a third overload writes to a stream:
+
+```csharp
+using DemaConsulting.PrintMark;
+
+var sources = new[]
+{
+    new MarkdownSource("chapter-1", "# Chapter 1\n\nFirst chapter.\n"),
+    new MarkdownSource("chapter-2", "# Chapter 2\n\nSecond chapter.\n"),
+};
+
+var compiler = new PrintMarkCompiler();
+
+// The bytes of the PDF file, and the result of the compilation
+byte[] pdf = compiler.Compile(sources, out CompileResult result);
+
+// Or write to any writable stream, for example an HTTP response; the stream is not closed
+using var stream = File.Create("book.pdf");
+compiler.Compile(sources, stream);
+```
+
+The sources are compiled as one document in the order of the list, and each source needs a distinct name.
+
+## Compile Options
+
+`CompileOptions` holds the choices of a compilation. Every one is optional and has a default that gives a complete,
+readable document:
+
+| Property | Default | Meaning |
+| -------- | ------- | ------- |
+| `Title` | first heading, else first source name | Title for the metadata and the running header |
+| `Author` | none | Author for the metadata |
+| `Subject` | none | Subject for the metadata |
+| `Keywords` | empty | Keywords for the metadata |
+| `Language` | `en-US` | Language tag of the text, for screen readers |
+| `PageSize` | `PageSize.Letter` | `PageSize.Letter` or `PageSize.A4` |
+| `Justify` | `false` | Justify paragraphs |
+| `NumberHeadings` | `false` | Print section numbers before headings |
+| `CreationDate` | none | Creation date to record; none keeps the output identical |
+| `CompressStreams` | `true` | Compress the streams; `false` gives the same bytes on every runtime |
+
+Without a title, the compiler uses the text of the first level-1 heading, then the name of the first source, then
+`Untitled`. The options are set when the object is created, so one instance can be shared.
+
+## The Result and Diagnostics
+
+`Compile` returns a `CompileResult` with the `PageCount`, the `Diagnostics`, and `Success`, which is `false` when a
+diagnostic has the severity `Error`. A `Diagnostic` has a `Severity` (`Info`, `Warning`, or `Error`), a stable `Code`
+such as `PM0001`, a `Message`, and, where it applies, the `Source` name and the `Line` of the text that caused it. Match
+on the `Code` rather than on the message text.
+
+A compilation never fails because of the content of the Markdown. Markdown has no syntax errors, and constructs that
+PrintMark cannot render yet are replaced by readable text and reported as diagnostics.
+
+## Error Handling
+
+Misuse of the API is a programming error and throws before anything is written:
+
+```csharp
+try
+{
+    compiler.Compile([], "guide.pdf");
+}
+catch (ArgumentException ex)
+{
+    Console.WriteLine(ex.Message); // At least one source is needed. (Parameter 'sources')
+}
+```
+
+A null or empty list of sources, a null source, two sources with the same name, a missing output, and invalid options
+(an empty title, a language that is not a language tag, a null keyword, or an unknown page size) throw
+`ArgumentException` or one of its subclasses. A source file that does not exist throws `FileNotFoundException`, and a
+file that cannot be written throws an `IOException` or an `UnauthorizedAccessException`.
+
+## Thread Safety
+
+A `PrintMarkCompiler` and its options are immutable. One instance is safe to use from several threads at once, and every
+compilation works on its own data.
 
 ## API Reference
 
-### Demo
+The library package includes a Markdown API reference, generated by [ApiMark](https://github.com/demaconsulting/ApiMark)
+from the XML documentation comments. It is in the `api/` folder of the package: start at `api/api.md`.
 
-The `Demo` class provides demonstration functionality for the template library.
+# Supported Markdown
 
-#### Constants
+PrintMark parses CommonMark with strikethrough, autolinks, and pipe tables, and skips a YAML front matter block at the
+start of a source. The constructs below are rendered. Everything else falls back to readable text and is reported as
+described in the section on diagnostics.
 
-##### DefaultPrefix
+| Markdown | Rendering |
+| -------- | --------- |
+| Headings, `#` to `######` or underlined | Bold, 26 down to 11 points; numbered with `NumberHeadings` |
+| Paragraphs | Wrapped at spaces and after hyphens; justified with `Justify`; long words are split |
+| Emphasis and strong emphasis | Italic and bold faces of the body font |
+| Strikethrough | A line through the text |
+| Code spans | The fixed-pitch font, slightly smaller than the text |
+| Hard and soft line breaks | A hard break starts a new line; a soft break is a space |
+| Bulleted and numbered lists | Nested to any depth, with a marker for every item |
+| Block quotations | Indented with a bar, and may contain other blocks |
+| Fenced and indented code blocks | Verbatim, fixed-pitch, on a gray background; long lines wrap |
+| Horizontal rules | A line across the text width |
+| Links, autolinks, and bare addresses | Blue, underlined, clickable `http`, `https`, and `mailto` links |
 
-```csharp
-public const string DefaultPrefix = "Hello";
-```
+Tabs in code blocks are expanded, and no character is lost when a long line wraps. Anything else gets a fallback:
 
-The greeting prefix used when no custom prefix is specified.
+| Markdown | Fallback | Code |
+| -------- | -------- | ---- |
+| Tables | Each row is written as one line of text | `PM0001` |
+| Images | The alternative text is written | `PM0002` |
+| HTML blocks | Only the text content is written | `PM0003` |
+| Inline HTML | The tag is dropped, and the text around it is kept | `PM0004` |
+| Footnotes | The label is written in square brackets | `PM0005` |
+| Other links (files, anchors, schemes) | The link text is written without a link | `PM0006` |
 
-#### Constructors
+# Page Layout
 
-##### Demo()
+Pages are US Letter (8.5 by 11 inches) by default, or ISO A4 with the A4 page size. Every page has one-inch margins, a
+running header with the document title, and a footer that reads "Page N of M". The text is set in Liberation Sans at
+11 points, with Liberation Mono for code.
 
-```csharp
-public Demo()
-```
+Pagination keeps each heading on the same page as the text after it, and never leaves a single line of a paragraph alone
+at the top or the bottom of a page. A document with no content is compiled into one blank page, and a note says so.
 
-Initializes a new instance of the `Demo` class with the default prefix "Hello".
+# Accessibility
 
-##### Demo(string prefix)
+The PDF file records the structure of the document as tags: headings, paragraphs, lists with their markers, block
+quotations, code, and links with their link annotations. Page decoration, such as the header, the footer, rules, quote
+bars, and code backgrounds, is marked as artifacts that assistive technology skips. The file also records the title and
+the language, and shows the title in the title bar of a PDF reader.
 
-```csharp
-public Demo(string prefix)
-```
+Heading levels in the tags never skip a level and always start at level 1, whatever the Markdown does: a document that
+starts with `##`, or goes from `#` to `###`, still gets a valid heading structure, while the visual size of each heading
+follows the level written in the source.
 
-Initializes a new instance of the `Demo` class with a custom prefix.
+After writing a file, the compiler runs the PDF/UA checker of DemaConsulting.PdfKit over it and reports each finding as
+a warning with the code `PM0011`. The checker is not a full PDF/UA validator, so a clean result means that the checks it
+makes pass, and not that the file is certified as conforming to PDF/UA. All fonts are embedded, and the text colors keep
+a contrast of at least 4.5:1 against the white paper.
 
-**Parameters:**
+# Reproducible Output
 
-- `prefix` (string): The prefix to use in greetings. Must not be null or empty.
-
-**Exceptions:**
-
-- `ArgumentNullException`: Thrown when `prefix` is null.
-- `ArgumentException`: Thrown when `prefix` is an empty string.
-
-#### Properties
-
-##### Prefix
-
-```csharp
-public string Prefix { get; }
-```
-
-Gets the greeting prefix used by this instance.
-
-#### Methods
-
-##### DemoMethod
-
-```csharp
-public string DemoMethod(string name)
-```
-
-Returns a greeting message for the specified name.
-
-**Parameters:**
-
-- `name` (string): The name to greet. Must not be null or empty.
-
-**Returns:**
-
-A string containing the greeting message in the format "{prefix}, {name}!".
-
-**Exceptions:**
-
-- `ArgumentNullException`: Thrown when `name` is null.
-- `ArgumentException`: Thrown when `name` is an empty string.
-
-**Example:**
+PrintMark never reads the clock, the machine name, or the user name, so the same sources and options give the same
+bytes on the same .NET runtime. The PDF file records a creation date only when you set one:
 
 ```csharp
-var demo = new Demo();
-var greeting = demo.DemoMethod("World");
-// greeting = "Hello, World!"
+var options = new CompileOptions { CreationDate = DateTimeOffset.FromUnixTimeSeconds(1700000000) };
 ```
 
-# Examples
+The tool sets the creation date from the `SOURCE_DATE_EPOCH` environment variable, which is the number of whole seconds
+since 1970-01-01 UTC, so that a rebuild of a documentation set gives the same files:
 
-## Example 1: Basic Greeting
-
-```csharp
-using DemaConsulting.PrintMark;
-
-var demo = new Demo();
-var result = demo.DemoMethod("Alice");
-Console.WriteLine(result);
-// Output: Hello, Alice!
+```bash
+SOURCE_DATE_EPOCH=1700000000 printmark guide.md --output guide.pdf
 ```
 
-## Example 2: Custom Prefix
+Two .NET runtimes can compress the streams of a file differently, so the bytes may differ between .NET 10 and .NET 11,
+although the content is the same. Set `CompressStreams` to `false` in the library to get a file that is identical on
+every runtime, at the cost of a larger file.
 
-```csharp
-using DemaConsulting.PrintMark;
+# Diagnostics
 
-var demo = new Demo("Hi");
-var result = demo.DemoMethod("Alice");
-Console.WriteLine(result);
-// Output: Hi, Alice!
-```
+Every diagnostic has a severity, a stable code, a message, and, where it applies, the source name and the line. Codes
+are never reused or renumbered once released, so scripts can match on them.
 
-## Example 3: Error Handling
+| Code | Severity | Meaning |
+| ---- | -------- | ------- |
+| `PM0001` | Warning | A table was found; each row was written as one line of text |
+| `PM0002` | Warning | An image was found; its alternative text was written |
+| `PM0003` | Warning | An HTML block was found; only its text content was written |
+| `PM0004` | Warning | An inline HTML tag was found; the tag was dropped |
+| `PM0005` | Warning | A footnote was found; its label was written in square brackets |
+| `PM0006` | Warning | A link target is not an absolute `http`, `https`, or `mailto` address; written as text |
+| `PM0007` | Warning | A construct that the parser does not know was found; its text was kept when it has any |
+| `PM0008` | Warning | A character is not in the bundled fonts and became a question mark (once per character) |
+| `PM0009` | Info | The sources contain no content, so the document is one blank page |
+| `PM0010` | Warning | A link could not be written as a clickable area of the PDF file; the text was kept |
+| `PM0011` | Warning | The accessibility check of the finished PDF file found a problem |
 
-```csharp
-using DemaConsulting.PrintMark;
+The library reports `Info` and `Warning` diagnostics today. The `Error` severity is part of the API, and a diagnostic
+with it makes `CompileResult.Success` false. The tool reports its own problems, such as a missing input file, as lines
+that start with `Error:` and exits with code 1.
 
-var demo = new Demo();
-try
-{
-    var result = demo.DemoMethod(null);
-}
-catch (ArgumentNullException ex)
-{
-    Console.WriteLine("Name cannot be null");
-}
-```
+# Fonts and Licenses
+
+PrintMark bundles the Liberation Fonts 2.1.5 (Sans, Serif, and Mono, each in regular, bold, italic, and bold italic) and
+embeds the characters it uses as subsets in every PDF file, so the output does not depend on the fonts installed on the
+machine that compiles it. The fonts cover Latin, Greek, and Cyrillic text, the common punctuation, and many symbols. A
+character that they do not cover, such as an emoji, is replaced by a question mark and reported with `PM0008`.
+
+The Liberation Fonts are licensed under the SIL Open Font License, Version 1.1. Their license text, the author list,
+and a note on their provenance are in the `licenses/thirdparty` folder of both NuGet packages. PrintMark itself is
+licensed under the MIT License.
 
 # References
 
 - [REF-1] Continuous Compliance Methodology (<https://github.com/demaconsulting/ContinuousCompliance>)
+- [REF-2] CommonMark Specification (<https://spec.commonmark.org>)
+- [REF-3] Liberation Fonts (<https://github.com/liberationfonts/liberation-fonts>)

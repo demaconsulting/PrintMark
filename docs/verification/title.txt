@@ -1,13 +1,14 @@
 ---
 title: PrintMark Verification Design Document
-subtitle: A .NET Reference Implementation for Libraries
+subtitle: Print-ready PDF publishing from Markdown
 author: DEMA Consulting
-description: Verification design document for the PrintMark
+description: Verification design document for PrintMark
 lang: en-US
 keywords:
   - PrintMark
   - .NET
   - Library
+  - Tool
   - Verification
   - Verification Design Document
 ---

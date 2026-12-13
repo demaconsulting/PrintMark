@@ -1,13 +1,14 @@
 ---
 title: PrintMark Software Design Document
-subtitle: A .NET Reference Implementation for Libraries
+subtitle: Print-ready PDF publishing from Markdown
 author: DEMA Consulting
-description: Detailed design document for the PrintMark
+description: Detailed design document for PrintMark
 lang: en-US
 keywords:
   - PrintMark
   - .NET
   - Library
+  - Tool
   - Design
   - Software Design Document
 ---

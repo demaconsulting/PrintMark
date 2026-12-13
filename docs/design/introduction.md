@@ -99,10 +99,15 @@ with its two units (`Theme` and `BuiltInTheme`), the `Layout` subsystem with its
 unit `Validation`, and the `Utilities` subsystem with its unit `PathHelpers`; its runtime OTS items are HelpCards and
 TestResults. The tool uses the library only through the public API of the `Compiler` unit.
 
-The diagram below complements the structure view by showing the library in its run-time context. It is a placeholder
-that the repository-level documentation update replaces: its boxes still show the template's example items.
+The diagram below complements the structure view by showing the library in its run-time context: the `printmark` tool
+or an application calls the public entry point of the library (`Compiler`), which runs the parser, the `Layout`
+subsystem, and the `Rendering` subsystem in order, and the library relies on Markdig, the Liberation Fonts, and PdfKit.
+The `Theming` subsystem supplies the page geometry and styles to the layout. The SysML2 model remains the authority
+when the diagram and the model disagree.
 
-![Placeholder architecture diagram: replace the TODO boxes for your application, library subsystems, support units, dependencies, inputs, and outputs with the real ones](architecture.svg)
+![Architecture of PrintMark: the printmark tool or an application calls the Compiler of the library, which runs the
+Markdown parser, the layout engine, and the PDF renderer, and returns a tagged PDF file, the page count, and
+diagnostics](architecture.svg)
 
 ## Folder Layout
 

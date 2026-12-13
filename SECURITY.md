@@ -64,8 +64,9 @@ When using PrintMark, we recommend following these security best practices:
 
 ### Input Validation
 
-- Validate input parameters and data before processing
-- Be cautious when processing data from untrusted sources
+- Be cautious when compiling Markdown from untrusted sources: very large or deeply nested documents use memory and time
+  in proportion to their size, so limit the size of input that you accept
+- Validate the paths that you pass to the library or to the tool, because the output file is created or replaced
 - Use the latest version of PrintMark to benefit from security updates
 
 ### Dependencies
@@ -76,19 +77,21 @@ When using PrintMark, we recommend following these security best practices:
 
 ### Usage Environment
 
-- Use PrintMark with the minimum required permissions
-- Validate API tokens and credentials are stored securely
+- Use PrintMark with the minimum required permissions: it needs read access to the Markdown files and write access to
+  the folder of the output file (and of the log and results files, when you use those options)
 - Follow secure coding practices when integrating the library
 
 ## Known Security Considerations
 
 ### Data Handling
 
-PrintMark processes data according to its API. Users should:
+PrintMark compiles the Markdown that it is given into a PDF file. It does not use the network, run external programs,
+or run the content of the Markdown: it does not fetch images, does not follow links, and does not interpret HTML, which
+it reports and replaces by its text. Links to `http`, `https`, and `mailto` addresses are written to the PDF file as
+links, and other link targets are written as plain text. Users should:
 
-- Validate input data before passing to library functions
-- Handle sensitive data according to security requirements
-- Be cautious when processing data from untrusted sources
+- Treat the PDF file like any other document that contains the text of its sources, including any sensitive text
+- Be cautious when processing Markdown from untrusted sources
 
 ## Security Disclosure Policy
 

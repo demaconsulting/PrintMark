@@ -1,8 +1,8 @@
 ---
 title: PrintMark Requirements
-subtitle: Requirements Specification for the PrintMark
+subtitle: Requirements Specification for PrintMark
 author: DEMA Consulting
-description: Requirements Specification for the PrintMark
+description: Requirements Specification for PrintMark
 lang: en-US
 keywords:
   - PrintMark

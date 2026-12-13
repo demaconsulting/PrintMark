@@ -1,8 +1,8 @@
 ---
 title: PrintMark Review Report
-subtitle: File Review Report for the PrintMark
+subtitle: File Review Report for PrintMark
 author: DEMA Consulting
-description: File Review Report for the PrintMark
+description: File Review Report for PrintMark
 lang: en-US
 keywords:
   - PrintMark

@@ -1,8 +1,8 @@
 ---
 title: PrintMark Review Plan
-subtitle: File Review Plan for the PrintMark
+subtitle: File Review Plan for PrintMark
 author: DEMA Consulting
-description: File Review Plan for the PrintMark
+description: File Review Plan for PrintMark
 lang: en-US
 keywords:
   - PrintMark

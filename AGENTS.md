@@ -1,29 +1,36 @@
 # Project Overview
 
-> **Downstream customization required**: Replace the `TODO` values below with
-> values specific to the target repository. These values are the canonical source
-> for project-wide template placeholders used throughout the repository.
+These values are the canonical source for the project-wide placeholders used throughout the repository (the
+`title.txt` files under `docs/`, the README, and the user guide).
 
-- **project-name**: TODO — repository/project name (e.g., `ReqStream`)
-- **organization**: TODO — organization name for document authorship (e.g., `DEMA Consulting`)
-- **project-tagline**: TODO — document subtitle; 4–8 words, noun phrase, no period
-  (e.g., `Requirements traceability for .NET projects`)
-- **description**: TODO — full project description, may be multiple sentences
-- **languages**: TODO — programming languages used (e.g., `C#`, `C++`)
-- **technologies**: TODO — key technologies and frameworks (e.g., `.NET`, `CMake`)
-- **packages**: NuGet package `DemaConsulting.PrintMark` (a library; no tool command)
-- **dotnet**: targets `net10.0` and `net11.0`; users need .NET 10 or later
+- **project-name**: `PrintMark`
+- **organization**: `DEMA Consulting`
+- **project-tagline**: `Print-ready PDF publishing from Markdown`
+- **description**: PrintMark compiles Markdown files into print-ready, tagged PDF documents in pure C#, without
+  Pandoc, a headless browser, or WeasyPrint. It ships as the `DemaConsulting.PrintMark` .NET library and the
+  `printmark` command-line tool, built on DemaConsulting.PdfKit (PDF writing) and Markdig (Markdown parsing). The
+  output carries the tagged structure that PDF/UA accessibility checks expect, embeds its fonts, and is identical for
+  identical input, so it suits automated documentation builds and regulated compliance workflows. Today it renders
+  headings, paragraphs with inline formatting, lists, block quotations, code blocks, horizontal rules, and links on
+  US Letter or A4 pages, with a running header and footer, optional heading numbers and justification, and document
+  metadata. Tables, images, HTML, and footnotes fall back to readable text and are reported as diagnostics.
+- **languages**: `C#`
+- **technologies**: `.NET`, `Markdig`, `DemaConsulting.PdfKit`, `xUnit v3`
+- **packages**: NuGet package `DemaConsulting.PrintMark` (the library) and NuGet package
+  `DemaConsulting.PrintMark.Tool` (a .NET tool with the command `printmark`)
+- **dotnet**: targets `net10.0` and `net11.0` (the tool also rolls forward to the latest installed major version);
+  users need .NET 10 or later
 - **tests**: xUnit v3 on Microsoft.Testing.Platform (`global.json` `test.runner`), multi-targeted `net10.0` and
-  `net11.0`, in `test/DemaConsulting.PrintMark.Tests/`; main files `PrintMarkLibraryTests.cs` (system tests) and
-  `DemoTests.cs` (unit tests)
-- **naming**: requirement IDs `PrintMark-{Item}-{Feature}` (e.g., `PrintMark-Lib-Greeting`, `PrintMark-Demo-Prefix`,
-  `PrintMark-OTS-xUnit-Execute`); test names `{Prefix}_{Functionality}_{Scenario}_{ExpectedBehavior}` with prefix
-  `PrintMarkLibrary` (system) or the class name (unit, e.g., `Demo`)
+  `net11.0`, in `test/DemaConsulting.PrintMark.Tests/` (the library; main file `PrintMarkLibraryTests.cs` for the
+  system tests), `test/DemaConsulting.PrintMark.Tool.Tests/` (the tool; main file `IntegrationTests.cs` for the
+  system tests), and `test/OtsSoftwareTests/` (the runtime OTS items Markdig and the Liberation Fonts)
+- **naming**: requirement IDs `PrintMark-{Item}-{Feature}` (e.g., `PrintMark-Lib-TaggedPdf`,
+  `PrintMark-LineBreaker-GreedyWrap`, `PrintMark-OTS-Markdig-CommonMark`, `PrintMark-Shared-PdfKit-TaggedStructure`);
+  test names `{Prefix}_{Functionality}_{Scenario}_{ExpectedBehavior}` with prefix `PrintMarkLibrary` or `PrintMarkTool`
+  (system tests), `{Subsystem}Subsystem` (subsystem tests, e.g., `LayoutSubsystem`), or the class name (unit tests,
+  e.g., `LineBreaker`)
 
 # Project Structure
-
-> **Downstream customization required**: Replace `{project}` and
-> `{test-project}` with the actual source and test project folder names.
 
 ```text
 ├── docs/
@@ -40,9 +47,12 @@
 │   └── verification/
 ├── scripts/
 ├── src/
-│   └── {project}/
+│   ├── DemaConsulting.PrintMark/
+│   └── DemaConsulting.PrintMark.Tool/
 └── test/
-    └── {test-project}/
+    ├── DemaConsulting.PrintMark.Tests/
+    ├── DemaConsulting.PrintMark.Tool.Tests/
+    └── OtsSoftwareTests/
 ```
 
 # Language and Spelling (ALL Agents)

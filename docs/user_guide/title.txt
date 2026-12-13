@@ -1,13 +1,15 @@
 ---
 title: PrintMark User Guide
-subtitle: A .NET Reference Implementation for Libraries
+subtitle: Print-ready PDF publishing from Markdown
 author: DEMA Consulting
-description: A .NET Reference Implementation for Libraries
+description: Print-ready PDF publishing from Markdown
 lang: en-US
 keywords:
   - PrintMark
   - .NET
   - Library
+  - Tool
+  - Markdown
+  - PDF
   - Documentation
-  - Best Practices
 ---

@@ -1,8 +1,8 @@
 ---
 title: PrintMark Trace Matrix
-subtitle: Requirements Traceability Matrix for the PrintMark
+subtitle: Requirements Traceability Matrix for PrintMark
 author: DEMA Consulting
-description: Requirements Traceability Matrix for the PrintMark
+description: Requirements Traceability Matrix for PrintMark
 lang: en-US
 keywords:
   - PrintMark
