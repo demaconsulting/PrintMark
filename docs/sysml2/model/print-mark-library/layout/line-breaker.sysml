@@ -1,5 +1,46 @@
 package PrintMarkLibrary_LineBreaker {
     private import SoftwareItemMetadata::*;
+    private import ScalarValues::*;
+
+    attribute def RunStyle {
+        doc /* How a run of text looks; neighbors with equal styles are merged into one segment. */
+        attribute face : PrintMarkLibrary_FontLibrary::FontFace;
+        attribute size : Real;
+        attribute color : PrintMarkLibrary_Theme::Rgb;
+        attribute underline : Boolean;
+        attribute strikethrough : Boolean;
+        attribute background : PrintMarkLibrary_Theme::Rgb [0..1];
+        attribute link : PrintMarkLibrary_PageLayout::StructureNode [0..1];
+    }
+
+    attribute def InlineItem {
+        doc /* An element of the flat input of the line breaker: text in a style (a TextItem), or a forced line break (a ForcedBreak). */
+    }
+
+    attribute def TextItem :> InlineItem {
+        doc /* Text in one style, as it appears in the document, including any white space. */
+        attribute text : String;
+        attribute style : RunStyle;
+    }
+
+    attribute def ForcedBreak :> InlineItem {
+        doc /* A line break that the author asked for; it always ends the current line. */
+    }
+
+    attribute def LineSegment {
+        doc /* A stretch of text of one style on a line, with its natural width in points. */
+        attribute text : String;
+        attribute style : RunStyle;
+        attribute width : Real;
+    }
+
+    attribute def TextLine {
+        doc /* One line of text produced by the line breaker; a blank line has no segments. */
+        attribute segments : LineSegment [0..*];
+        attribute width : Real;
+        // Points that justification adds to every space character; 0 when not justified
+        attribute extraSpace : Real;
+    }
 
     part def LineBreaker {
         doc /* Breaks styled inline text into lines that fit a width (greedily, at spaces and after hyphens, splitting words that are too long), optionally justifies them, and wraps lines of preformatted text. The input, run style, and line types are part of this unit. */

@@ -1,5 +1,13 @@
 package PrintMarkLibrary_FontLibrary {
     private import SoftwareItemMetadata::*;
+    private import ScalarValues::*;
+
+    attribute def FontFace {
+        doc /* One face of a bundled family: the family name, weight, and slant. The embedded font data of the face belongs to PdfKit and is not modeled. */
+        attribute family : String;
+        attribute bold : Boolean;
+        attribute italic : Boolean;
+    }
 
     part def FontLibrary {
         doc /* Loads the bundled Liberation fonts, gives the face for a family, weight, and slant, measures text with it, tells which characters it can show, and replaces the characters it cannot show by a question mark. The supporting FontFace type is part of this unit. */
