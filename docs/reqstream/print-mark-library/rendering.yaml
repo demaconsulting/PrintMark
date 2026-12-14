@@ -1,0 +1,207 @@
+---
+# Subsystem Requirements for Rendering
+#
+# These requirements describe what the Rendering subsystem must do to turn the pages of positioned content that layout
+# produced into a tagged PDF file: draw the pages and the text, tag the content with its structure, make links
+# clickable, mark page decoration as such, embed the fonts, record the metadata, and give reproducible output. Each is
+# a child of the system requirement it helps satisfy, states one criterion that a subsystem test can show, and links
+# down to the unit requirements of the PdfRenderer and StructureTagger units.
+
+sections:
+  - title: PrintMarkLibrary Requirements
+    sections:
+      - title: Rendering Requirements
+        requirements:
+          - id: PrintMark-Rendering-Pages
+            title: >-
+              The Rendering subsystem shall turn a page layout into a PDF file with one page of the size of the layout
+              for each laid-out page.
+            justification: |
+              Layout decided where everything goes; the rendered document must have the pages of that layout, on
+              pages of the paper size that was asked for.
+            tests:
+              - RenderingSubsystem_Render_PageSizes_AreThoseOfTheLayout
+              - RenderingSubsystem_Render_MixedDocument_IsTaggedAndAccessibilityClean
+            children:
+              - PrintMark-PdfRenderer-Pages
+              - PrintMark-PdfRenderer-Arguments
+
+          - id: PrintMark-Rendering-Text
+            title: >-
+              The Rendering subsystem shall draw the text of every laid-out line in the font faces, sizes, colors, and
+              positions that layout gave it.
+            justification: |
+              The rendered document must look exactly like the layout that was computed: a run that is drawn in
+              another face, size, or place would no longer fit its line.
+            tests:
+              - RenderingSubsystem_Render_Text_UsesFontsSizesColorsAndPositionsOfLayout
+            children:
+              - PrintMark-PdfRenderer-TextPlacement
+
+          - id: PrintMark-Rendering-ReadableText
+            title: >-
+              The Rendering subsystem shall keep the text of the document extractable as it was written: the last
+              word of a wrapped line stays apart from the first word of the next line, and the lines of code are not
+              padded.
+            justification: |
+              Search, copy and paste, and indexing see the glyphs in drawing order and not where lines end; without
+              the separation the words at line ends would be read as one word.
+            tests:
+              - RenderingSubsystem_Render_WrappedText_ExtractsAsWrittenWithWordsApart
+            children:
+              - PrintMark-PdfRenderer-Text
+
+          - id: PrintMark-Rendering-Justification
+            title: >-
+              The Rendering subsystem shall draw a justified line with the widening that layout recorded at each space,
+              so that the words are at the places layout computed and the text of the line is unchanged.
+            justification: |
+              A PDF file cannot widen the spaces of embedded fonts any other way than by explicit adjustments; without
+              them the justified text would be drawn ragged and would not match the layout.
+            tests:
+              - RenderingSubsystem_Render_JustifiedParagraph_DrawsFullLines
+            children:
+              - PrintMark-PdfRenderer-Justification
+
+          - id: PrintMark-Rendering-Decorations
+            title: >-
+              The Rendering subsystem shall draw the panels, bars, rules, underlines, and strike-through lines that
+              layout placed, as decoration that is not part of the document structure.
+            justification: |
+              Code panels, quotation bars, rules, link underlines, and struck-through text are part of how the document
+              looks; marking them as decoration keeps assistive technology from reading them as content.
+            tests:
+              - RenderingSubsystem_Render_Decorations_AreDrawnAsArtifacts
+            children:
+              - PrintMark-PdfRenderer-Decorations
+              - PrintMark-PdfRenderer-RunDecorations
+
+          - id: PrintMark-Rendering-Structure
+            title: >-
+              The Rendering subsystem shall tag all text of the document with the structure element that layout gave it,
+              as the nested elements document, headings, paragraphs, lists with items, markers, and bodies, quotations,
+              code, and links.
+            justification: |
+              Tagged structure is what makes the PDF file usable with assistive technology; text outside the structure
+              or in the wrong element would break the reading order and the meaning.
+            tests:
+              - RenderingSubsystem_Render_MixedDocument_IsTaggedAndAccessibilityClean
+            children:
+              - PrintMark-PdfRenderer-Tagging
+              - PrintMark-PdfRenderer-OrphanContent
+              - PrintMark-StructureTagger-ElementTypes
+              - PrintMark-StructureTagger-Nesting
+              - PrintMark-StructureTagger-Finish
+
+          - id: PrintMark-Rendering-StructureContinuity
+            title: >-
+              The Rendering subsystem shall make an element that runs over several lines or pages one element of the
+              structure.
+            justification: |
+              Splitting a paragraph or a block of code into one element per page or per line would break the reading
+              order and the meaning.
+            tests:
+              - RenderingSubsystem_Render_ElementsOverPageBreaks_StayOneElement
+            children:
+              - PrintMark-StructureTagger-Continuity
+
+          - id: PrintMark-Rendering-HeadingLevels
+            title: >-
+              The Rendering subsystem shall tag the headings by their depth in the outline of the document, so that the
+              first heading is level 1 and no heading is more than one level deeper than the one before, while the
+              headings keep the sizes of the level that was written.
+            justification: |
+              Accessibility checkers reject documents whose headings start below level 1 or skip a level, and authors of
+              Markdown often write such documents; the tags are repaired and the look the author chose is kept.
+            tests:
+              - RenderingSubsystem_Render_SkippedHeadingLevels_AreNormalizedInTagsButNotInSize
+            children:
+              - PrintMark-StructureTagger-HeadingLevels
+
+          - id: PrintMark-Rendering-Links
+            title: >-
+              The Rendering subsystem shall give every line of linked text a clickable area that opens the address of
+              the link and that belongs to the one link element of the structure, with a description of the link.
+            justification: |
+              A link that wraps over lines must be clickable on each line, and assistive technology reaches a link
+              through the structure and needs a description to announce it.
+            tests:
+              - RenderingSubsystem_Render_WrappedLink_IsOneLinkWithAnAreaPerLine
+            children:
+              - PrintMark-PdfRenderer-Links
+              - PrintMark-PdfRenderer-LinkWarning
+              - PrintMark-StructureTagger-LinkAreas
+
+          - id: PrintMark-Rendering-PageDecoration
+            title: >-
+              The Rendering subsystem shall draw the running header and footer on every page as page decoration that is
+              not part of the document structure.
+            justification: |
+              Repeated header and footer text would be read again on every page by assistive technology if it were
+              content; marking it as pagination decoration keeps the reading flow of the document intact.
+            tests:
+              - RenderingSubsystem_Render_PageDecoration_IsArtifactNotStructure
+            children:
+              - PrintMark-PdfRenderer-Artifacts
+
+          - id: PrintMark-Rendering-Fonts
+            title: >-
+              The Rendering subsystem shall embed the font faces that layout measured with, each once and only when
+              text uses it, as a subset that holds only the glyphs that the document uses.
+            justification: |
+              Embedded subsets make the file independent of installed fonts while keeping it small, and drawing with
+              the measured face keeps the lines as wide as layout computed.
+            tests:
+              - RenderingSubsystem_Render_Fonts_AreEmbeddedAsSubsets
+              - RenderingSubsystem_Render_PlainDocument_EmbedsOnlyTheFaceItUses
+            children:
+              - PrintMark-PdfRenderer-Fonts
+
+          - id: PrintMark-Rendering-Metadata
+            title: >-
+              The Rendering subsystem shall record the title, author, subject, keywords, and language that were given
+              in the PDF file, in the information dictionary and in the XMP metadata.
+            justification: |
+              Metadata identifies the document in file managers and archives, and the title and language are required
+              for accessibility.
+            tests:
+              - RenderingSubsystem_Render_Metadata_ReachesInfoAndXmp
+            children:
+              - PrintMark-PdfRenderer-Metadata
+
+          - id: PrintMark-Rendering-MetadataCreationDate
+            title: >-
+              The Rendering subsystem shall record the creation date in the information dictionary and in the XMP
+              metadata when one is given, and shall write no date when none is given.
+            justification: |
+              A date that the caller chose identifies when the document was made; a date that the renderer invented
+              would make two renderings of one document differ.
+            tests:
+              - RenderingSubsystem_Render_CreationDate_IsWrittenOnlyWhenGiven
+            children:
+              - PrintMark-PdfRenderer-CreationDate
+
+          - id: PrintMark-Rendering-MetadataEscaping
+            title: >-
+              The Rendering subsystem shall escape the text of the metadata so that no input can make the metadata
+              invalid.
+            justification: |
+              Unescaped user text in XML metadata would corrupt the file or let text inject markup into it.
+            tests:
+              - RenderingSubsystem_Render_MetadataText_IsEscapedSoThatXmpStaysValid
+            children:
+              - PrintMark-PdfRenderer-MetadataEscaping
+
+          - id: PrintMark-Rendering-Determinism
+            title: >-
+              The Rendering subsystem shall give the same bytes for the same layout and settings on the same runtime,
+              and, on different runtimes, files with the same content, which may differ in the bytes of their
+              compressed streams.
+            justification: |
+              Reproducible output is a requirement of the library, and it ends with a renderer that depends on nothing
+              but its inputs; the compression of streams is done by the runtime and may differ between runtimes
+              without changing what the file says.
+            tests:
+              - RenderingSubsystem_Render_SameDocumentTwice_GivesIdenticalBytes
+            children:
+              - PrintMark-PdfRenderer-Deterministic

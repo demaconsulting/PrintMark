@@ -1,13 +1,14 @@
 ---
-title: Template DotNet Library Software Design Document
-subtitle: A .NET Reference Implementation for Libraries
+title: PrintMark Software Design Document
+subtitle: Print-ready PDF publishing from Markdown
 author: DEMA Consulting
-description: Detailed design document for the Template DotNet Library
+description: Detailed design document for PrintMark
 lang: en-US
 keywords:
-  - Template DotNet Library
+  - PrintMark
   - .NET
   - Library
+  - Tool
   - Design
   - Software Design Document
 ---

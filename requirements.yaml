@@ -8,9 +8,38 @@
 root-tags: [system, quality]
 includes:
   - docs/reqstream/quality.yaml
-  - docs/reqstream/template-dot-net-library.yaml
-  - docs/reqstream/template-dot-net-library/demo.yaml
-  - docs/reqstream/template-dot-net-library/platform-requirements.yaml
+  - docs/reqstream/print-mark-library.yaml
+  - docs/reqstream/print-mark-library/platform-requirements.yaml
+  - docs/reqstream/print-mark-library/markdown-parser.yaml
+  - docs/reqstream/print-mark-library/document-model.yaml
+  - docs/reqstream/print-mark-library/compiler.yaml
+  - docs/reqstream/print-mark-library/theming.yaml
+  - docs/reqstream/print-mark-library/theming/theme.yaml
+  - docs/reqstream/print-mark-library/theming/built-in-theme.yaml
+  - docs/reqstream/print-mark-library/layout.yaml
+  - docs/reqstream/print-mark-library/layout/font-library.yaml
+  - docs/reqstream/print-mark-library/layout/line-breaker.yaml
+  - docs/reqstream/print-mark-library/layout/block-layouter.yaml
+  - docs/reqstream/print-mark-library/layout/paginator.yaml
+  - docs/reqstream/print-mark-library/layout/page-layout.yaml
+  - docs/reqstream/print-mark-library/rendering.yaml
+  - docs/reqstream/print-mark-library/rendering/pdf-renderer.yaml
+  - docs/reqstream/print-mark-library/rendering/structure-tagger.yaml
+  - docs/reqstream/print-mark-tool.yaml
+  - docs/reqstream/print-mark-tool/platform-requirements.yaml
+  - docs/reqstream/print-mark-tool/program.yaml
+  - docs/reqstream/print-mark-tool/cli.yaml
+  - docs/reqstream/print-mark-tool/cli/context.yaml
+  - docs/reqstream/print-mark-tool/cli/help-command.yaml
+  - docs/reqstream/print-mark-tool/cli/compile-command.yaml
+  - docs/reqstream/print-mark-tool/self-test.yaml
+  - docs/reqstream/print-mark-tool/self-test/validation.yaml
+  - docs/reqstream/ots/markdig.yaml
+  - docs/reqstream/ots/liberation-fonts.yaml
+  - docs/reqstream/ots/help-cards.yaml
+  - docs/reqstream/ots/test-results.yaml
+  - docs/reqstream/shared/pdf-kit.yaml
+  - docs/reqstream/shared/file-scope.yaml
   - docs/reqstream/ots/tools/xunit.yaml
   - docs/reqstream/ots/tools/reqstream.yaml
   - docs/reqstream/ots/tools/apimark.yaml

@@ -1,22 +1,33 @@
 # OTS Integration Design
 
-This document describes the overall Off-The-Shelf (OTS) integration strategy for the Template
-DotNet Library repository.
+This document describes the overall Off-The-Shelf (OTS) integration strategy for the PrintMark repository.
 
 ## Overview
 
 OTS items fall into two categories:
 
-- **Runtime OTS items** are linked into the library and ship with it. The Template DotNet Library
-  has none: the `Demo` unit is implemented exclusively against the .NET Base Class Library, and its
-  package references (analyzers, SourceLink, SBOM generation, Polyfill, and ApiMark) are all
+- **Runtime OTS items** are linked into a package and ship with it. PrintMarkLibrary has two: **Markdig**, the
+  Markdown parser used by the `MarkdownParser` unit, and **Liberation Fonts**, the bundled typefaces named by the
+  default theme and embedded in the output. Each has an individual design document (`docs/design/ots/{ots-name}.md`) and
+  is verified by a test file in `test/OtsSoftwareTests/`. PrintMarkTool has two more: **HelpCards**, which serves the
+  built-in `help` command, and **TestResults**, which writes the self-validation results. They are verified through
+  the tests of the tool itself. The package references for analyzers, SourceLink, SBOM generation, and ApiMark are
   private build-time assets that do not flow to consumers.
-- **OTS tools** build, test, document, and check the library but never ship. Each one provides a
+- **OTS tools** build, test, document, and check the library and the tool but never ship. Each one provides a
   stage of the documentation, requirements-traceability, testing, linting, and quality-reporting
   pipeline invoked by `build.ps1`, `lint.ps1`, `fix.ps1`, and the `.github/workflows/build.yaml` CI
   workflow. They are the parts of the `Toolchain` in `docs/sysml2/model/tools.sysml`:
 
 ![OTS Tools](ToolchainView.svg)
+
+## Runtime OTS Items
+
+| OTS Item | Purpose |
+| --- | --- |
+| Markdig | Parses Markdown source text into a typed syntax tree (see *markdig.md*) |
+| Liberation Fonts | Bundled typefaces for the default appearance, embedded in the output (see *liberation-fonts.md*) |
+| HelpCards | Serves the built-in `help` command of the tool from help cards in its assembly (see *help-cards.md*) |
+| TestResults | Writes the self-validation results of the tool as TRX or JUnit XML (see *test-results.md*) |
 
 ## OTS Tools
 

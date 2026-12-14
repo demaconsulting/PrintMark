@@ -1,0 +1,165 @@
+## FileScope Verification
+
+This document provides the verification evidence for the FileScope Shared Package. Requirements for this Shared Package
+are defined in the FileScope Shared Package Requirements document (`docs/reqstream/shared/file-scope.yaml`).
+
+### Verification Approach
+
+FileScope is verified by its own repository. Here, each advertised feature that PrintMark relies on is proven through
+tests of this repository that use the real package, never a mock or test double. The tests are of two kinds:
+
+- **Direct tests of the package** in `test/OtsSoftwareTests/FileScopeTests.cs`: each test works in a scratch folder
+  and uses FileScope directly (not through the PrintMark library or tool) to show one feature: how a relative path is
+  resolved, how a file is read, how an output and a log are replaced, how identity and real paths see through links, how
+  the link modes decide, how the existence check answers, how the exceptions derive from the base types, and how a
+  scratch folder is cleaned up.
+- **Tests of the features through PrintMark**: the library tests (`PrintMarkLibraryTests`, `PrintMarkCompilerTests`) and
+  the tool tests (`ContextTests`, `CompileCommandTests`, `ValidationTests`, `CliSubsystemTests`, `ProgramTests`, and the
+  system tests of `IntegrationTests`) prove the features as PrintMark uses them: the scope of the caller governing the
+  files of the library, the file access options of the tool, the protections of the inputs, the log, and the results
+  file.
+
+The tests prove that PrintMark gets what it needs from the package; they do not re-verify the internals of the package.
+The banned-API list of FileScope has no scenario of its own: the library and the tool build with it enabled, so a use of
+a banned `System.IO` API is a build error (rule RS0030).
+
+### Test Environment
+
+No setup beyond the standard test runner. The tests need no network. A hard link needs no privilege and is created on
+every machine; a junction needs none on Windows; a symbolic link needs a privilege on Windows (Developer Mode or an
+administrator) and none elsewhere. A test that needs a kind of link that the machine cannot create is skipped with the
+reason that FileScope reports, unless the environment variable `FILESCOPE_REQUIRE_LINKS=1` is set, as it is in the CI
+test step on every operating system, where the test fails instead. The tests therefore run on every target framework and
+every operating system, and the symbolic link evidence exists in a pipeline run.
+
+### Acceptance Criteria
+
+All scenarios below pass on every target framework. A file that is read as other text than written, an output that is
+replaced in part, a link that is written through, a file outside the roots that a contained scope reads or writes, a
+link mode that decides differently from its definition, an input that an output, log, or results file replaces, or a
+scratch folder that is left behind or that deletes through a link, is a failure.
+
+### Test Scenarios
+
+**Trusted Scope** (`PrintMark-Shared-FileScope-TrustedScope`): a trusted scope follows links, has no roots, and has the
+working directory at its creation as its base folder; the tool uses it without file access options, and follows a link
+to a folder. Tested by `FileScope_Resolve_RelativePath_UsesBaseFolderNotWorkingDirectory`,
+`Context_Create_NoFileAccessOptions_ScopeIsTrustedOverWorkingDirectory`,
+`CompileCommand_Run_FileAccessDefault_FollowsLinkedFolder`, and
+`PrintMarkTool_FileAccessDefault_InputThroughLinkedFolder_WritesPdf`.
+
+**Base Folder** (`PrintMark-Shared-FileScope-BaseFolder`): a relative path is resolved against the base folder of the
+scope that was chosen, whatever the working directory is, by the library and by the tool. Tested by
+`FileScope_Resolve_RelativePath_UsesBaseFolderNotWorkingDirectory`,
+`PrintMarkLibrary_MarkdownSource_FromFile_RelativePath_IsResolvedAgainstTheScopeBase`, and
+`Context_Create_FileAccessWithin_WithoutRoot_RootIsWorkingDirectory`.
+
+**Link Policy** (`PrintMark-Shared-FileScope-LinkPolicy`): `follow` reads through any link, `within` follows a link
+whose target is inside a root and refuses one that leaves it, `block` refuses every link, a path outside the roots is
+refused for reading and writing, and the options of a scope are validated when it is created. The library and the tool
+apply the choice of the caller or the user to every file: a link inside the root is followed or refused as the mode
+says, an output outside the roots creates nothing, and the options of the tool select the mode and the roots. Tested by
+`FileScope_LinkModes_FollowWithinBlock_DecideLinksAndRoots`,
+`PrintMarkLibrary_MarkdownSource_FromFile_LinkPolicyOfScope_GovernsWhichFilesAreRead`,
+`PrintMarkLibrary_Compile_FilePath_ScopeGovernsOutput_RefusesOutsideRootAndNeverWritesThroughLinks`,
+`Context_Create_FileAccessFlag_SelectsLinkMode`, `Context_Create_AllowRootFlag_ImpliesWithinWithEveryRoot`,
+`CompileCommand_Run_FileAccessBlock_InputThroughLinkedFolder_IsRefused`,
+`CompileCommand_Run_FileAccessBlock_PlainFilesBelowRoot_Compile`,
+`CompileCommand_Run_FileAccessWithin_LinkInsideRoot_IsFollowed`,
+`CompileCommand_Run_FileAccessWithin_LinkLeadsOutsideRoot_IsRefused`,
+`CompileCommand_Run_AllowRootOnly_OutputOutsideRoot_IsRefused`,
+`PrintMarkTool_FileAccessBlock_InputThroughLinkedFolder_ReportsErrorAndWritesNothing`, and
+`PrintMarkTool_FileAccessWithin_LinkInsideAndOutsideRoot_FollowsOnlyInside`.
+
+**Read File** (`PrintMark-Shared-FileScope-ReadFile`): a file is read whole as bytes or UTF-8 text with a byte order
+mark honored, and a missing file is a `FileNotFoundException` that names the path. Tested by
+`FileScope_ReadAllText_Utf8WithBomAndMissingFile_DecodesAndThrowsFileNotFound`,
+`PrintMarkLibrary_MarkdownSource_FromFile_ReadsUtf8TextAndKeepsPath`,
+`PrintMarkLibrary_MarkdownSource_FromFile_MissingFile_ThrowsFileNotFoundException`,
+`PrintMarkCompiler_MarkdownSource_Construction_ValidatesAndComparesByValue`, and
+`CompileCommand_Run_OneFile_WritesPdfAndReportsPageCount`.
+
+**Atomic Write** (`PrintMark-Shared-FileScope-AtomicWrite`): an output replaces an existing file in one step with the
+missing folders created, a failing write leaves the old content and no temporary file, and a hard link at the
+destination is replaced as a name while the other name keeps its content; the library writes compiled bytes this way,
+and the tool writes the PDF file and the results file. Tested by
+`FileScope_Write_ExistingFileMissingFolderAndFailure_ReplacesAtomicallyAndKeepsOldContent`,
+`FileScope_WriteAndCreateOrReplace_HardLinkAtDestination_ReplacesLinkAndKeepsOtherName`,
+`PrintMarkCompiler_Compile_FilePath_WritesOnlyAfterSuccess`,
+`PrintMarkCompiler_Compile_FilePath_MissingFolder_CreatesFolders`,
+`PrintMarkCompiler_Compile_FilePath_Success_LeavesOnlyTheDestinationFile`,
+`PrintMarkCompiler_Compile_FilePath_FailedWrite_LeavesDestinationUntouchedAndNoTemporaryFile`,
+`PrintMarkLibrary_Compile_FailingOutput_ReportsIoErrorAndKeepsExistingOutput`,
+`CompileCommand_Run_ExistingOutput_ReplacedOnSuccess`,
+`CompileCommand_Run_OutputIsFolder_ThrowsAndLeavesNoTemporaryFile`,
+`CompileCommand_Run_OutputIsHardLinkToOtherFile_ReplacesLinkAndKeepsOtherFile`,
+`CompileCommand_Run_OutputFolderMissing_CreatesFolder`, `Validation_Run_WithResultsFileInMissingFolder_WritesFile`,
+`Validation_Run_WithResultsFolderBlockedByFile_ReportsError`, and
+`PrintMarkTool_OutputFiles_MissingFolder_CreatesFolders`.
+
+**Crash-Safe Log** (`PrintMark-Shared-FileScope-CrashSafeLog`): the log is opened by replacing the file at its path,
+with its folders created, an entry that is flushed is in the file before the stream is closed, a folder at the path is
+refused and the previous file kept, and a hard link at the path is replaced as a name. Tested by
+`FileScope_CreateOrReplace_ExistingLogAndFolderAtPath_ReplacesLogAndRefusesFolder`,
+`FileScope_WriteAndCreateOrReplace_HardLinkAtDestination_ReplacesLinkAndKeepsOtherName`,
+`Context_Create_LogFlag_MissingFolder_CreatesLogFile`, `Context_Create_LogFlag_ExistingLogFile_ReplacesOldContent`,
+`Context_Create_LogFlag_LogIsHardLinkToOtherFile_ReplacesLinkAndKeepsOtherFile`, and
+`Context_Create_LogFlag_FolderCannotBeCreated_ThrowsInvalidOperationException`.
+
+**Real Path** (`PrintMark-Shared-FileScope-RealPath`): the real path of a file reached through a link to its folder is
+the real path of the file, also for a name that does not exist yet, so the same file under two names is recognized.
+Tested by `FileScope_IsSameFile_HardLinkAndLinkedFolder_RecognizedAndRealPathsResolved`,
+`Context_IsSameFile_DifferentNamesOfOneFile_ReturnsTrue`, `Context_Create_LogFlag_SamePathAsMissingOutput_Throws`,
+`Context_Create_LogFlag_IsInputFileThroughLinkedFolder_ThrowsAndKeepsInput`,
+`CompileCommand_Run_OutputInLinkedFolderOfInput_ReportsError`, and
+`CompileCommand_Run_OutputDiffersInCaseFromInput_RefusedOnlyOnCaseInsensitiveVolume`.
+
+**File Identity** (`PrintMark-Shared-FileScope-FileIdentity`): two hard links of one file are the same file, and two
+files with equal content are not; the tool refuses an output, a log, or a results file that is a hard link to an input.
+Tested by `FileScope_IsSameFile_HardLinkAndLinkedFolder_RecognizedAndRealPathsResolved`,
+`Context_IsSameFile_DifferentNamesOfOneFile_ReturnsTrue`, `Context_IsSameFile_DifferentFiles_ReturnsFalse`,
+`Context_Create_LogFlag_LogIsHardLinkToInput_ThrowsAndKeepsInput`,
+`CompileCommand_Run_OutputIsHardLinkToInput_ReportsError`, and
+`PrintMarkTool_OutputIsHardLinkToInput_Provided_ReportsErrorAndKeepsInput`.
+
+**Existence Check** (`PrintMark-Shared-FileScope-ExistenceCheck`): the check answers for a file, a folder, and a missing
+path, and answers a refused path with the decision (a fault and a message) instead of an exception. Tested by
+`FileScope_TryFileExists_FileFolderMissingAndRefused_AnswersWithoutThrowing`,
+`CompileCommand_Run_MissingInputFile_ReportsErrorAndWritesNothing`, and
+`CompileCommand_Run_FileAccessBlock_InputThroughLinkedFolder_IsRefused`.
+
+**Scratch Workspace** (`PrintMark-Shared-FileScope-ScratchWorkspace`): a scratch folder is unique, resolves names below
+it, refuses a name or a link target that leaves it, and is deleted with everything in it, links included, without
+affecting another folder; the self-tests of the tool use one each. Tested by
+`FileScope_ScratchDirectory_DisposeWithLink_DeletesTreeAndLeavesOtherWorkspaces`,
+`Validation_Run_CompileSampleTest_PassesAndIsReported`, and
+`Validation_Run_DeterministicOutputTest_PassesAndIsReported`.
+
+**Scratch Fixtures** (`PrintMark-Shared-FileScope-ScratchFixtures`): byte and text fixtures and folders are created
+below the scratch folder with their missing folders, and the full path is returned. Tested by
+`FileScope_ReadAllText_Utf8WithBomAndMissingFile_DecodesAndThrowsFileNotFound`,
+`PrintMarkLibrary_MarkdownSource_FromFile_RelativePath_IsResolvedAgainstTheScopeBase`, and
+`CompileCommand_Run_MissingInputFile_ReportsErrorAndWritesNothing`.
+
+**Link Creation** (`PrintMark-Shared-FileScope-LinkCreation`): a hard link, a junction, and a symbolic link are created
+in the scratch folder, and a refusal is answered with a reason. Tested by every test that uses a link, in particular
+`FileScope_IsSameFile_HardLinkAndLinkedFolder_RecognizedAndRealPathsResolved`,
+`FileScope_LinkModes_FollowWithinBlock_DecideLinksAndRoots`,
+`Context_Create_LogFlag_LogIsSymbolicLinkToOutput_ThrowsAndKeepsOutput`,
+`CompileCommand_Run_OutputIsLinkToInput_ReportsError`, `CompileCommand_Run_InputIsLinkToOutput_ReportsError`, and
+`CompileCommand_Run_InputsThroughLinkedFolder_ReportsError`.
+
+**Required Links** (`PrintMark-Shared-FileScope-RequiredLinks`): with `FILESCOPE_REQUIRE_LINKS=1` a test that cannot
+create a kind of link that the system can create fails instead of skipping. The evidence exists in the CI run, where the
+variable is set; the symbolic link scenarios `CompileCommand_Run_OutputIsLinkToInput_ReportsError`,
+`Context_Create_LogFlag_LogIsSymbolicLinkToOutput_ThrowsAndKeepsOutput`, and the folder link scenarios
+`CompileCommand_Run_OutputInLinkedFolderOfInput_ReportsError` and
+`FileScope_LinkModes_FollowWithinBlock_DecideLinksAndRoots` use the gate.
+
+**Error Contract** (`PrintMark-Shared-FileScope-ErrorContract`): an invalid path is an `ArgumentException`, a refused
+path an `UnauthorizedAccessException`, and a missing file a `FileNotFoundException`, which the tool reports as one
+`Error:` line with exit code 1. Tested by `FileScope_Exceptions_InvalidRefusedAndMissing_DeriveFromTheBaseTypes`,
+`Program_Main_LogPathWithNulCharacter_ReportsErrorAndReturnsOne`,
+`Program_Main_ResultsPathWithNulCharacter_ReportsErrorAndReturnsOne`,
+`Program_Main_WithBlockedLogFolder_ReportsErrorAndReturnsOne`, and
+`Context_Create_AllowRootFlag_MissingFolder_ThrowsArgumentException`.

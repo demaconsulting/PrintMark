@@ -1,0 +1,736 @@
+namespace DemaConsulting.PrintMark.Tests;
+
+/// <summary>
+///     Unit tests for the MarkdownParser unit: Markdown text in, document model and diagnostics out.
+/// </summary>
+public class MarkdownParserTests
+{
+    /// <summary>
+    ///     Parses one Markdown text as a single source.
+    /// </summary>
+    /// <param name="text">The Markdown text.</param>
+    /// <param name="name">The source name.</param>
+    /// <returns>The parse result.</returns>
+    private static ParseResult Parse(string text, string name = "test.md") =>
+        MarkdownParser.Parse([new MarkdownSource(name, text)]);
+
+    /// <summary>
+    ///     Gets the inline content of the only paragraph of a parse result.
+    /// </summary>
+    /// <param name="result">The parse result; must hold exactly one paragraph.</param>
+    /// <returns>The inline content of the paragraph.</returns>
+    private static IReadOnlyList<IInline> ParagraphContent(ParseResult result) =>
+        Assert.IsType<Paragraph>(Assert.Single(result.Document.Blocks)).Content;
+
+    /// <summary>
+    ///     Proves that a null source list is rejected.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_NullSources_ThrowsArgumentNullException()
+    {
+        // Act / Assert: null is a programming error
+        Assert.Throws<ArgumentNullException>(() => MarkdownParser.Parse(null!));
+    }
+
+    /// <summary>
+    ///     Proves that a null element in the source list is rejected.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_NullElement_ThrowsArgumentException()
+    {
+        // Arrange: a list holding a null source
+        MarkdownSource[] sources = [null!];
+
+        // Act / Assert: the null element is rejected
+        Assert.Throws<ArgumentException>(() => MarkdownParser.Parse(sources));
+    }
+
+    /// <summary>
+    ///     Proves that no sources parse to an empty document without diagnostics.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_NoSources_ReturnsEmptyDocument()
+    {
+        // Act: parse an empty list
+        var result = MarkdownParser.Parse([]);
+
+        // Assert: nothing in, nothing out
+        Assert.Empty(result.Document.SourceNames);
+        Assert.Empty(result.Document.Blocks);
+        Assert.Empty(result.Diagnostics);
+    }
+
+    /// <summary>
+    ///     Proves that empty or blank text yields no blocks and no diagnostics.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_BlankText_ReturnsNoBlocks()
+    {
+        foreach (var text in new[] { string.Empty, "\n\n   \n" })
+        {
+            // Act: parse blank text
+            var result = Parse(text);
+
+            // Assert: the source is recorded but contributes nothing
+            Assert.Equal(["test.md"], result.Document.SourceNames);
+            Assert.Empty(result.Document.Blocks);
+            Assert.Empty(result.Diagnostics);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that all six levels of ATX heading are recognized with their text.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_AtxHeadings_ReturnsLevelsOneToSix()
+    {
+        // Arrange: one heading per level
+        const string text = "# One\n\n## Two\n\n### Three\n\n#### Four\n\n##### Five\n\n###### Six\n";
+
+        // Act
+        var result = Parse(text);
+
+        // Assert: six headings with ascending levels and their text
+        var headings = result.Document.Blocks.Cast<Heading>().ToList();
+        Assert.Equal([1, 2, 3, 4, 5, 6], headings.Select(h => h.Level));
+        Assert.Equal(["One", "Two", "Three", "Four", "Five", "Six"], headings.Select(h => InlineText.ToPlainText(h.Content)));
+    }
+
+    /// <summary>
+    ///     Proves that underlined (setext) headings are recognized as levels one and two.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_SetextHeadings_ReturnsLevelsOneAndTwo()
+    {
+        // Arrange: an equals-underlined and a dash-underlined heading
+        const string text = "Title\n=====\n\nSubtitle\n--------\n";
+
+        // Act
+        var result = Parse(text);
+
+        // Assert: level 1 then level 2
+        var headings = result.Document.Blocks.Cast<Heading>().ToList();
+        Assert.Equal([1, 2], headings.Select(h => h.Level));
+        Assert.Equal(["Title", "Subtitle"], headings.Select(h => InlineText.ToPlainText(h.Content)));
+    }
+
+    /// <summary>
+    ///     Proves that two paragraphs separated by a blank line become two blocks with their one-based start lines.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_Paragraphs_ReturnsBlocksWithOneBasedLines()
+    {
+        // Act: a paragraph, a blank line, and a heading
+        var result = Parse("first\n\nsecond\nstill second\n\n# Heading\n");
+
+        // Assert: blocks start at lines 1, 3, and 6
+        Assert.Equal([1, 3, 6], result.Document.Blocks.Select(b => b.Line));
+        Assert.All(result.Document.Blocks, b => Assert.Equal("test.md", b.SourceName));
+    }
+
+    /// <summary>
+    ///     Proves that a wrapped line becomes a soft break and a backslash or two-space break becomes a hard break.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_LineBreaks_DistinguishSoftAndHard()
+    {
+        // Act: soft wrap, two-space hard break, backslash hard break
+        var content = ParagraphContent(Parse("one\ntwo  \nthree\\\nfour"));
+
+        // Assert: text, soft, text, hard, text, hard, text
+        Assert.Collection(
+            content,
+            i => Assert.Equal("one", Assert.IsType<TextRun>(i).Text),
+            i => Assert.IsType<SoftBreak>(i),
+            i => Assert.Equal("two", Assert.IsType<TextRun>(i).Text),
+            i => Assert.IsType<HardBreak>(i),
+            i => Assert.Equal("three", Assert.IsType<TextRun>(i).Text),
+            i => Assert.IsType<HardBreak>(i),
+            i => Assert.Equal("four", Assert.IsType<TextRun>(i).Text));
+    }
+
+    /// <summary>
+    ///     Proves that emphasis, strong emphasis, strikethrough, and code spans are mapped to their model kinds.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_InlineFormatting_MapsToModelKinds()
+    {
+        // Act: star and underscore emphasis, strong, strikethrough, and a code span
+        var content = ParagraphContent(Parse("*a* _b_ **c** __d__ ~~e~~ `f`"));
+
+        // Assert: the formatted runs appear in order with their text
+        var formatted = content.Where(i => i is not TextRun).ToList();
+        Assert.Collection(
+            formatted,
+            i => Assert.Equal("a", InlineText.ToPlainText(Assert.IsType<Emphasis>(i).Content)),
+            i => Assert.Equal("b", InlineText.ToPlainText(Assert.IsType<Emphasis>(i).Content)),
+            i => Assert.Equal("c", InlineText.ToPlainText(Assert.IsType<Strong>(i).Content)),
+            i => Assert.Equal("d", InlineText.ToPlainText(Assert.IsType<Strong>(i).Content)),
+            i => Assert.Equal("e", InlineText.ToPlainText(Assert.IsType<Strikethrough>(i).Content)),
+            i => Assert.Equal("f", Assert.IsType<CodeSpan>(i).Text));
+    }
+
+    /// <summary>
+    ///     Proves that emphasis nested inside strong emphasis keeps its nesting.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_NestedEmphasis_KeepsNesting()
+    {
+        // Act: italic text inside bold text
+        var content = ParagraphContent(Parse("**bold *both* bold**"));
+
+        // Assert: one strong run containing an emphasis run
+        var strong = Assert.IsType<Strong>(Assert.Single(content));
+        Assert.Contains(strong.Content, i => i is Emphasis);
+        Assert.Equal("bold both bold", InlineText.ToPlainText(strong.Content));
+    }
+
+    /// <summary>
+    ///     Proves that escapes and entities are resolved and merged into a single text run.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_EscapesAndEntities_AreResolvedIntoOneTextRun()
+    {
+        // Act: an escaped asterisk, a named entity, and a numeric entity
+        var content = ParagraphContent(Parse("\\*not emphasis\\* &amp; &copy; &#169;"));
+
+        // Assert: one run with the decoded characters
+        var run = Assert.IsType<TextRun>(Assert.Single(content));
+        Assert.Equal("*not emphasis* & \u00A9 \u00A9", run.Text);
+    }
+
+    /// <summary>
+    ///     Proves that a tight bulleted list yields a bulleted, tight list with one item per line.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_BulletList_ReturnsTightBulletedList()
+    {
+        // Act: three bullets without blank lines
+        var result = Parse("- one\n- two\n- three\n");
+
+        // Assert: an unordered, tight list of three items
+        var list = Assert.IsType<ListBlock>(Assert.Single(result.Document.Blocks));
+        Assert.False(list.Ordered);
+        Assert.True(list.Tight);
+        Assert.Equal(3, list.Items.Count);
+        Assert.Equal([1, 2, 3], list.Items.Select(i => i.Line));
+    }
+
+    /// <summary>
+    ///     Proves that a numbered list keeps its start number and that blank lines between items make it loose.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_OrderedList_KeepsStartNumberAndLooseness()
+    {
+        // Act: a list that starts at 3 with blank lines between the items
+        var result = Parse("3. three\n\n4. four\n");
+
+        // Assert: ordered, starting at 3, and loose
+        var list = Assert.IsType<ListBlock>(Assert.Single(result.Document.Blocks));
+        Assert.True(list.Ordered);
+        Assert.Equal(3, list.StartNumber);
+        Assert.False(list.Tight);
+        Assert.Equal(2, list.Items.Count);
+    }
+
+    /// <summary>
+    ///     Proves that a list nested inside an item is parsed into the item's blocks.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_NestedList_IsContainedInItem()
+    {
+        // Act: a numbered item holding a bulleted sub-list
+        var result = Parse("1. outer\n   - inner a\n   - inner b\n2. next\n");
+
+        // Assert: the first item holds a paragraph and a two-item bulleted list
+        var list = Assert.IsType<ListBlock>(Assert.Single(result.Document.Blocks));
+        var first = list.Items[0];
+        Assert.IsType<Paragraph>(first.Blocks[0]);
+        var inner = Assert.IsType<ListBlock>(first.Blocks[1]);
+        Assert.False(inner.Ordered);
+        Assert.Equal(2, inner.Items.Count);
+    }
+
+    /// <summary>
+    ///     Proves that a block quote contains its paragraphs and nested blocks.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_BlockQuote_ContainsNestedBlocks()
+    {
+        // Act: a quote with a paragraph and a list
+        var result = Parse("> quoted text\n>\n> - item\n");
+
+        // Assert: one quote holding a paragraph and a list
+        var quote = Assert.IsType<BlockQuote>(Assert.Single(result.Document.Blocks));
+        Assert.IsType<Paragraph>(quote.Blocks[0]);
+        Assert.IsType<ListBlock>(quote.Blocks[1]);
+    }
+
+    /// <summary>
+    ///     Proves that a fenced code block keeps its text and language.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_FencedCode_KeepsTextAndLanguage()
+    {
+        // Act: a fenced block with an info string
+        var result = Parse("```csharp\nvar x = 1;\n  indented();\n```\n");
+
+        // Assert: the code is verbatim and the language is named
+        var code = Assert.IsType<CodeBlock>(Assert.Single(result.Document.Blocks));
+        Assert.Equal("var x = 1;\n  indented();", code.Text);
+        Assert.Equal("csharp", code.Language);
+    }
+
+    /// <summary>
+    ///     Proves that only the first word of the info string of a fence is the language: attributes after it are not.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_FencedCodeWithAttributes_KeepsOnlyFirstWordAsLanguage()
+    {
+        // Act: fences with attributes after the language, and with spaces before it
+        var attributes = Parse("```csharp title=\"Program.cs\" {1,3}\nx\n```\n");
+        var spaced = Parse("```   python   extra words\ny\n```\n");
+
+        // Assert: the language is a single word and the code is untouched
+        var first = Assert.IsType<CodeBlock>(Assert.Single(attributes.Document.Blocks));
+        Assert.Equal("csharp", first.Language);
+        Assert.Equal("x", first.Text);
+        Assert.Equal("python", Assert.IsType<CodeBlock>(Assert.Single(spaced.Document.Blocks)).Language);
+    }
+
+    /// <summary>
+    ///     Proves that an indented code block has no language and that a fence without a language has none either.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_IndentedAndPlainFencedCode_HaveNoLanguage()
+    {
+        // Act: an indented block and a plain fenced block
+        var indented = Parse("para\n\n    code line\n");
+        var fenced = Parse("```\nplain\n```\n");
+
+        // Assert: both are code blocks without a language
+        var first = Assert.IsType<CodeBlock>(indented.Document.Blocks[1]);
+        Assert.Equal("code line", first.Text);
+        Assert.Null(first.Language);
+        Assert.Null(Assert.IsType<CodeBlock>(Assert.Single(fenced.Document.Blocks)).Language);
+    }
+
+    /// <summary>
+    ///     Proves that Windows line endings in code are normalized and trailing blank lines are dropped.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_CodeWithWindowsLineEndings_NormalizesToLineFeeds()
+    {
+        // Act: a fenced block written with carriage return and line feed and a trailing blank line
+        var result = Parse("```\r\nline1\r\nline2\r\n\r\n```\r\n");
+
+        // Assert: lines are joined by line feeds only, with no trailing blank line
+        var code = Assert.IsType<CodeBlock>(Assert.Single(result.Document.Blocks));
+        Assert.Equal("line1\nline2", code.Text);
+    }
+
+    /// <summary>
+    ///     Proves that a horizontal rule becomes a thematic break between paragraphs.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_ThematicBreak_ReturnsBreakBetweenParagraphs()
+    {
+        // Act: a paragraph, a rule, and a paragraph
+        var result = Parse("before\n\n***\n\nafter\n");
+
+        // Assert: paragraph, break, paragraph, with the break on line 3
+        Assert.Collection(
+            result.Document.Blocks,
+            b => Assert.IsType<Paragraph>(b),
+            b => Assert.Equal(3, Assert.IsType<ThematicBreak>(b).Line),
+            b => Assert.IsType<Paragraph>(b));
+    }
+
+    /// <summary>
+    ///     Proves that inline links, autolinks, bare web addresses, and mail addresses become links with normalized
+    ///     absolute addresses.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_AbsoluteLinks_BecomeLinksWithNormalizedAddresses()
+    {
+        // Act: an inline link, an angle-bracket autolink, a bare www address, and a mail autolink
+        var result = Parse("[text](https://example.com/a) <https://example.org> www.example.net <me@example.com>");
+
+        // Assert: four links with their normalized addresses and no diagnostics
+        var links = ParagraphContent(result).OfType<Link>().ToList();
+        Assert.Equal(
+            ["https://example.com/a", "https://example.org/", "http://www.example.net/", "mailto:me@example.com"],
+            links.Select(l => l.Uri));
+        Assert.Equal("text", InlineText.ToPlainText(links[0].Content));
+        Assert.Empty(result.Diagnostics);
+    }
+
+    /// <summary>
+    ///     Proves that a link with no text shows its address as the link text.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_LinkWithoutText_ShowsAddress()
+    {
+        // Act: a link whose text is empty
+        var content = ParagraphContent(Parse("[](https://example.com/x)"));
+
+        // Assert: the link text is the address
+        var link = Assert.IsType<Link>(Assert.Single(content));
+        Assert.Equal("https://example.com/x", InlineText.ToPlainText(link.Content));
+    }
+
+    /// <summary>
+    ///     Proves that a link without text whose target is not an absolute web or mail address keeps the target as
+    ///     visible text and is reported, so that nothing is lost.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_UnsupportedLinkWithoutText_ShowsTargetAsText()
+    {
+        // Act: a relative link and an anchor link, both with empty text
+        var result = Parse("see [](other.md) and [](#top)");
+
+        // Assert: the targets are written as text, no link remains, and each link is reported
+        var content = ParagraphContent(result);
+        Assert.DoesNotContain(content, i => i is Link);
+        Assert.Equal("see other.md and #top", InlineText.ToPlainText(content));
+        Assert.Equal(2, result.Diagnostics.Count(d => d.Code == DiagnosticCodes.UnsupportedLinkTarget));
+    }
+
+    /// <summary>
+    ///     Proves that a reference-style link is resolved through its definition and the definition itself is not
+    ///     printed.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_ReferenceLink_ResolvesDefinitionAndHidesIt()
+    {
+        // Act: a reference link and its definition
+        var result = Parse("[docs][ref]\n\n[ref]: https://example.com/docs\n");
+
+        // Assert: one paragraph with a link, and the definition produced no block
+        var link = Assert.IsType<Link>(Assert.Single(ParagraphContent(result)));
+        Assert.Equal("https://example.com/docs", link.Uri);
+        Assert.Empty(result.Diagnostics);
+    }
+
+    /// <summary>
+    ///     Proves that relative and anchor links are written as plain text and reported with their line.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_RelativeAndAnchorLinks_BecomeTextWithWarnings()
+    {
+        // Act: a relative file link and an anchor link on line 3
+        var result = Parse("intro\n\nsee [guide](other.md) and [part](#section)");
+
+        // Assert: no links, the text remains, and two PM0006 warnings point at line 3
+        var content = Assert.IsType<Paragraph>(result.Document.Blocks[1]).Content;
+        Assert.DoesNotContain(content, i => i is Link);
+        Assert.Equal("see guide and part", InlineText.ToPlainText(content));
+        Assert.Equal(2, result.Diagnostics.Count);
+        Assert.All(result.Diagnostics, d =>
+        {
+            Assert.Equal(DiagnosticCodes.UnsupportedLinkTarget, d.Code);
+            Assert.Equal(DiagnosticSeverity.Warning, d.Severity);
+            Assert.Equal("test.md", d.Source);
+            Assert.Equal(3, d.Line);
+        });
+    }
+
+    /// <summary>
+    ///     Proves that a link with an unsafe scheme is never kept as a link.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_UnsafeScheme_BecomesTextWithWarning()
+    {
+        // Act: a script link and a file link
+        var result = Parse("[a](javascript:alert(1)) [b](file:///etc/passwd)");
+
+        // Assert: no links and one warning each
+        Assert.DoesNotContain(ParagraphContent(result), i => i is Link);
+        Assert.Equal(2, result.Diagnostics.Count(d => d.Code == DiagnosticCodes.UnsupportedLinkTarget));
+    }
+
+    /// <summary>
+    ///     Proves that an image is replaced by its alternative text and reported.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_Image_BecomesAltTextWithWarning()
+    {
+        // Act: an image with alternative text and one without
+        var result = Parse("![A cat](cat.png) and ![](dog.png)");
+
+        // Assert: the alt text or a placeholder remains, with a PM0002 warning each
+        Assert.Equal("A cat and [image]", InlineText.ToPlainText(ParagraphContent(result)));
+        Assert.Equal(2, result.Diagnostics.Count(d => d.Code == DiagnosticCodes.UnsupportedImage));
+    }
+
+    /// <summary>
+    ///     Proves that a table is written one row per paragraph, with the header bold, and reported once.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_Table_BecomesRowParagraphsWithWarning()
+    {
+        // Act: a table with a header and one body row
+        var result = Parse("| a | b |\n|---|---|\n| 1 | 2 |\n");
+
+        // Assert: a bold header line, a body line, and a single PM0001 warning at line 1
+        Assert.Equal(2, result.Document.Blocks.Count);
+        var header = Assert.IsType<Paragraph>(result.Document.Blocks[0]);
+        Assert.IsType<Strong>(Assert.Single(header.Content));
+        Assert.Equal("a | b", InlineText.ToPlainText(header.Content));
+        Assert.Equal("1 | 2", InlineText.ToPlainText(Assert.IsType<Paragraph>(result.Document.Blocks[1]).Content));
+        var diagnostic = Assert.Single(result.Diagnostics);
+        Assert.Equal(DiagnosticCodes.UnsupportedTable, diagnostic.Code);
+        Assert.Equal(1, diagnostic.Line);
+    }
+
+    /// <summary>
+    ///     Proves that an HTML block keeps only its text and is reported.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_HtmlBlock_KeepsTextWithWarning()
+    {
+        // Act: a block-level element with nested tags and an entity
+        var result = Parse("<div class=\"x\">\n<p>Hello &amp; <b>world</b></p>\n</div>\n");
+
+        // Assert: the text remains as a paragraph and one PM0003 warning is reported
+        Assert.Equal("Hello & world", InlineText.ToPlainText(ParagraphContent(result)));
+        Assert.Equal(DiagnosticCodes.UnsupportedHtmlBlock, Assert.Single(result.Diagnostics).Code);
+    }
+
+    /// <summary>
+    ///     Proves that an HTML comment is dropped silently.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_HtmlComment_IsDroppedWithoutWarning()
+    {
+        // Act: a comment between two paragraphs
+        var result = Parse("one\n\n<!-- hidden note -->\n\ntwo\n");
+
+        // Assert: two paragraphs and no diagnostics
+        Assert.Equal(2, result.Document.Blocks.Count);
+        Assert.Empty(result.Diagnostics);
+    }
+
+    /// <summary>
+    ///     Proves that inline HTML tags are dropped, their text is kept, and each tag is reported.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_InlineHtml_DropsTagsKeepsTextWithWarnings()
+    {
+        // Act: text with a bold tag pair
+        var result = Parse("x <b>y</b> z");
+
+        // Assert: the words remain and the opening and closing tags are each reported (PM0004)
+        Assert.Equal("x y z", InlineText.ToPlainText(ParagraphContent(result)));
+        Assert.Equal(2, result.Diagnostics.Count(d => d.Code == DiagnosticCodes.UnsupportedInlineHtml));
+    }
+
+    /// <summary>
+    ///     Proves that an inline HTML comment is dropped silently, like a comment block, while other inline tags next to
+    ///     it are still reported.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_InlineHtmlComment_IsDroppedWithoutWarning()
+    {
+        // Act: a comment between words, and a comment next to a real tag
+        var comment = Parse("before <!-- hidden --> after");
+        var mixed = Parse("a <!-- note --> <b>b</b>");
+
+        // Assert: the words remain and only the real tags are reported
+        Assert.Empty(comment.Diagnostics);
+        Assert.Equal("before  after", InlineText.ToPlainText(ParagraphContent(comment)));
+        Assert.Equal(2, mixed.Diagnostics.Count);
+        Assert.All(mixed.Diagnostics, d => Assert.Equal(DiagnosticCodes.UnsupportedInlineHtml, d.Code));
+    }
+
+    /// <summary>
+    ///     Proves that diagnostics found inside inline content name the line of the construct, not the line where its
+    ///     paragraph starts, also inside quotations and list items.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_InlineDiagnostics_NameTheLineOfTheConstruct()
+    {
+        // Arrange: constructs on the second and third lines of one paragraph, then in a quotation and in a list item
+        const string text = "first line\nsecond ![alt](a.png)\nthird <b>x</b> and [rel](x.md)\n\n> quoted\n> more[^n]\n\n- item\n  continued ![b](b.png)\n\n[^n]: Note.\n";
+
+        // Act
+        var result = Parse(text);
+
+        // Assert: each diagnostic points at its own line
+        var found = result.Diagnostics.Select(d => (d.Code, d.Line)).ToList();
+        Assert.Contains((DiagnosticCodes.UnsupportedImage, (int?)2), found);
+        Assert.Contains((DiagnosticCodes.UnsupportedInlineHtml, (int?)3), found);
+        Assert.Contains((DiagnosticCodes.UnsupportedLinkTarget, (int?)3), found);
+        Assert.Contains((DiagnosticCodes.UnsupportedFootnote, (int?)6), found);
+        Assert.Contains((DiagnosticCodes.UnsupportedImage, (int?)9), found);
+        Assert.DoesNotContain(found, d => d.Code == DiagnosticCodes.UnsupportedImage && d.Line == 1);
+    }
+
+    /// <summary>
+    ///     Proves that a footnote reference and its definition are written as text and reported.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_Footnote_BecomesTextWithWarnings()
+    {
+        // Act: a paragraph with a footnote reference and the definition
+        var result = Parse("Claim[^1] stands.\n\n[^1]: The proof.\n");
+
+        // Assert: the reference shows as [1], the definition leads with [1], and both are reported (PM0005)
+        Assert.Equal(2, result.Document.Blocks.Count);
+        Assert.Equal("Claim[1] stands.", InlineText.ToPlainText(Assert.IsType<Paragraph>(result.Document.Blocks[0]).Content));
+        Assert.Equal("[1] The proof.", InlineText.ToPlainText(Assert.IsType<Paragraph>(result.Document.Blocks[1]).Content));
+        Assert.Equal(2, result.Diagnostics.Count(d => d.Code == DiagnosticCodes.UnsupportedFootnote));
+    }
+
+    /// <summary>
+    ///     Proves that YAML front matter is skipped but still counts for line numbers.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_FrontMatter_IsSkippedAndLinesStayCorrect()
+    {
+        // Act: front matter followed by a heading on line 4
+        var result = Parse("---\ntitle: Ignored\n---\n# Real\n");
+
+        // Assert: only the heading remains, and it keeps its source line
+        var heading = Assert.IsType<Heading>(Assert.Single(result.Document.Blocks));
+        Assert.Equal("Real", InlineText.ToPlainText(heading.Content));
+        Assert.Equal(4, heading.Line);
+        Assert.Empty(result.Diagnostics);
+    }
+
+    /// <summary>
+    ///     Proves that heading identifiers are lower-case slugs and that repeated headings get numeric suffixes.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_HeadingIds_AreSlugsMadeUnique()
+    {
+        // Act: punctuation, repeats, and a heading without letters or digits
+        var result = Parse("# Hello, World! 2\n\n# Intro\n\n# Intro\n\n# Intro\n\n# !!!\n\n# A  --  B\n");
+
+        // Assert: slugs follow the rules, duplicates are numbered, and the punctuation-only heading still has an identifier
+        Assert.Equal(
+            ["hello-world-2", "intro", "intro-1", "intro-2", "heading", "a-b"],
+            result.Document.Blocks.Cast<Heading>().Select(h => h.Id));
+    }
+
+    /// <summary>
+    ///     Proves that headings without letters or digits (and headings whose text is a real "Heading") all get
+    ///     distinct, non-empty identifiers, across sources too.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_HeadingIds_PunctuationOnlyHeadingsAreUnique()
+    {
+        // Arrange: several headings made only of punctuation, one named Heading, and one empty heading in a second source
+        MarkdownSource[] sources =
+        [
+            new("a.md", "# !!!\n\n# ???\n\n# Heading\n\n# ***\n"),
+            new("b.md", "#\n\n# ...\n")
+        ];
+
+        // Act
+        var result = MarkdownParser.Parse(sources);
+
+        // Assert: every identifier is non-empty and no two are equal
+        var ids = result.Document.Blocks.Cast<Heading>().Select(h => h.Id).ToList();
+        Assert.Equal(["heading", "heading-1", "heading-2", "heading-3", "heading-4", "heading-5"], ids);
+    }
+
+    /// <summary>
+    ///     Proves that several sources are concatenated in order, each block keeps its own source and line, and heading
+    ///     identifiers stay unique across sources.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_MultipleSources_ConcatenatesInOrder()
+    {
+        // Arrange: two sources that both start with an "Intro" heading
+        MarkdownSource[] sources =
+        [
+            new("a.md", "# Intro\n\nfrom a\n"),
+            new("b.md", "\n# Intro\n\nfrom b\n")
+        ];
+
+        // Act
+        var result = MarkdownParser.Parse(sources);
+
+        // Assert: blocks follow source order with their own names and lines, and the ids differ
+        Assert.Equal(["a.md", "b.md"], result.Document.SourceNames);
+        Assert.Equal(["a.md", "a.md", "b.md", "b.md"], result.Document.Blocks.Select(b => b.SourceName));
+        Assert.Equal([1, 3, 2, 4], result.Document.Blocks.Select(b => b.Line));
+        Assert.Equal(["intro", "intro-1"], result.Document.Blocks.OfType<Heading>().Select(h => h.Id));
+    }
+
+    /// <summary>
+    ///     Proves that diagnostics name the source that caused them when several sources are parsed.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_MultipleSources_DiagnosticsNameTheirSource()
+    {
+        // Arrange: only the second source has a table
+        MarkdownSource[] sources = [new("a.md", "plain\n"), new("b.md", "x\n\n| h |\n|---|\n| v |\n")];
+
+        // Act
+        var result = MarkdownParser.Parse(sources);
+
+        // Assert: the warning names b.md and the line of the table
+        var diagnostic = Assert.Single(result.Diagnostics);
+        Assert.Equal("b.md", diagnostic.Source);
+        Assert.Equal(3, diagnostic.Line);
+    }
+
+    /// <summary>
+    ///     Proves that deep block nesting is cut off with a diagnostic instead of failing, both below and beyond the
+    ///     depth that the Markdown library itself accepts.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_ExcessiveNesting_IsCutOffWithWarning()
+    {
+        foreach (var levels in new[] { 100, 5000 })
+        {
+            // Arrange: nested quote levels
+            var text = new string('>', levels) + " deep";
+
+            // Act: parse must not throw
+            var result = Parse(text);
+
+            // Assert: the cut-off is reported and the document is still returned
+            Assert.Contains(result.Diagnostics, d => d.Code == DiagnosticCodes.UnsupportedConstruct);
+            Assert.Equal(["test.md"], result.Document.SourceNames);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that odd or malformed input never makes the parser throw.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_OddInput_NeverThrows()
+    {
+        // Arrange: control characters, unbalanced markup, unterminated fences, and invalid entities and surrogates
+        string[] inputs =
+        [
+            "\0",
+            "\r",
+            "\u2028 text \u2029",
+            "<<<<>>>>",
+            "[[[[]]]]( ( ) )",
+            "`",
+            "``` unterminated\ncode",
+            "*",
+            "**",
+            "\\",
+            "&#xFFFFFFFF; &bogus;",
+            "| a | b |\n| --- |\n",
+            "[^missing] and ![](",
+            "- \n-\n- ",
+            "\uD800 lone surrogate"
+        ];
+
+        foreach (var text in inputs)
+        {
+            // Act: parse the odd text
+            var exception = Record.Exception(() => Parse(text));
+
+            // Assert: CommonMark has no syntax errors, so nothing is thrown
+            Assert.Null(exception);
+        }
+    }
+}

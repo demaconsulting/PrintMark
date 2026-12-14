@@ -1,6 +1,6 @@
 ---
 name: ❓ Question / Help
-description: Ask a usage question or get help with the TemplateDotNetLibrary
+description: Ask a usage question or get help with PrintMark
 title: "[Question]: "
 labels: ["question"]
 assignees: []
@@ -10,7 +10,7 @@ body:
       value: |
         Thanks for reaching out! Please fill out the sections below so we can help you as quickly as possible.
         For general discussion, you can also use
-        [GitHub Discussions](https://github.com/demaconsulting/TemplateDotNetLibrary/discussions).
+        [GitHub Discussions](https://github.com/demaconsulting/PrintMark/discussions).
 
   - type: textarea
     id: question
@@ -41,12 +41,23 @@ body:
     validations:
       required: true
 
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      description: Which part of PrintMark is your question about?
+      options:
+        - printmark command-line tool
+        - DemaConsulting.PrintMark library
+    validations:
+      required: true
+
   - type: input
     id: version
     attributes:
-      label: Library Version
-      description: What version of the TemplateDotNetLibrary are you using?
-      placeholder: e.g., 1.0.0
+      label: PrintMark Version
+      description: What version of PrintMark are you using?
+      placeholder: e.g., 0.1.0-beta.1
     validations:
       required: true
 
@@ -56,8 +67,6 @@ body:
       label: .NET Version
       description: What version of .NET are you using?
       options:
-        - ".NET 8"
-        - ".NET 9"
         - ".NET 10"
         - ".NET 11"
         - Other (please specify in additional context)

@@ -1,0 +1,472 @@
+using System.Globalization;
+
+namespace DemaConsulting.PrintMark.Theming;
+
+/// <summary>
+///     A color as red, green, and blue components, the way themes and PDF content both describe color.
+/// </summary>
+/// <remarks>
+///     The type exists (rather than a hex string) so that themes are typed end to end: layout and rendering never
+///     parse text, and the built-in theme can be checked for readable contrast.
+/// </remarks>
+/// <param name="Red">Red component, 0 through 255.</param>
+/// <param name="Green">Green component, 0 through 255.</param>
+/// <param name="Blue">Blue component, 0 through 255.</param>
+internal readonly record struct Rgb(byte Red, byte Green, byte Blue)
+{
+    /// <summary>
+    ///     Gets white, the paper color against which text contrast is judged.
+    /// </summary>
+    public static Rgb White { get; } = new(255, 255, 255);
+
+    /// <summary>
+    ///     Parses a color written as <c>#RRGGBB</c>.
+    /// </summary>
+    /// <param name="hex">The color text: a number sign followed by exactly six hexadecimal digits.</param>
+    /// <returns>The parsed color.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="hex"/> is null.</exception>
+    /// <exception cref="FormatException">Thrown when <paramref name="hex"/> is not in the <c>#RRGGBB</c> form.</exception>
+    public static Rgb FromHex(string hex)
+    {
+        ArgumentNullException.ThrowIfNull(hex);
+
+        // Accept only the one canonical form so that a theme file cannot hide a typo behind a lenient parser
+        if (hex.Length != 7 || hex[0] != '#'
+            || !int.TryParse(hex.AsSpan(1), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var value))
+        {
+            throw new FormatException($"'{hex}' is not a color in the form #RRGGBB.");
+        }
+
+        return new Rgb((byte)(value >> 16), (byte)(value >> 8), (byte)value);
+    }
+
+    /// <summary>
+    ///     Computes the WCAG contrast ratio between two colors, a number from 1 (identical) to 21 (black on white).
+    /// </summary>
+    /// <remarks>
+    ///     Accessible text needs a ratio of at least 4.5; the built-in theme is checked against that figure.
+    /// </remarks>
+    /// <param name="first">One color.</param>
+    /// <param name="second">The other color; the order does not matter.</param>
+    /// <returns>The contrast ratio, at least 1.</returns>
+    public static double ContrastRatio(Rgb first, Rgb second)
+    {
+        var a = first.RelativeLuminance();
+        var b = second.RelativeLuminance();
+        return (Math.Max(a, b) + 0.05) / (Math.Min(a, b) + 0.05);
+    }
+
+    /// <summary>
+    ///     Computes the WCAG relative luminance of the color.
+    /// </summary>
+    /// <returns>The luminance, from 0 (black) to 1 (white).</returns>
+    private double RelativeLuminance() =>
+        (0.2126 * Linear(Red)) + (0.7152 * Linear(Green)) + (0.0722 * Linear(Blue));
+
+    /// <summary>
+    ///     Converts an sRGB component to linear light, the first step of the luminance formula.
+    /// </summary>
+    /// <param name="component">The component, 0 through 255.</param>
+    /// <returns>The linear value, 0 through 1.</returns>
+    private static double Linear(byte component)
+    {
+        var s = component / 255.0;
+        return s <= 0.03928 ? s / 12.92 : Math.Pow((s + 0.055) / 1.055, 2.4);
+    }
+}
+
+/// <summary>
+///     How lines of text are placed between the left and right edges of their area.
+/// </summary>
+internal enum TextAlignment
+{
+    /// <summary>Lines start at the left edge and end ragged.</summary>
+    Left,
+
+    /// <summary>Lines are centered.</summary>
+    Center,
+
+    /// <summary>Lines end at the right edge and start ragged.</summary>
+    Right,
+
+    /// <summary>Lines are stretched to fill the width, except the last line of a paragraph.</summary>
+    Justify
+}
+
+/// <summary>
+///     The four margins of a page, in points (1/72 inch).
+/// </summary>
+/// <param name="Top">Space above the content area.</param>
+/// <param name="Right">Space right of the content area.</param>
+/// <param name="Bottom">Space below the content area.</param>
+/// <param name="Left">Space left of the content area.</param>
+internal sealed record Margins(double Top, double Right, double Bottom, double Left);
+
+/// <summary>
+///     The size of a page and the margins that bound its content area, in points.
+/// </summary>
+/// <param name="Width">Page width.</param>
+/// <param name="Height">Page height.</param>
+/// <param name="Margins">The margins around the content area.</param>
+internal sealed record PageSetup(double Width, double Height, Margins Margins)
+{
+    /// <summary>
+    ///     Gets the width available to content: the page width minus the left and right margins.
+    /// </summary>
+    public double ContentWidth => Width - Margins.Left - Margins.Right;
+
+    /// <summary>
+    ///     Gets the height available to content: the page height minus the top and bottom margins.
+    /// </summary>
+    public double ContentHeight => Height - Margins.Top - Margins.Bottom;
+}
+
+/// <summary>
+///     How a run of text looks: typeface, size, weight, slant, color, and line spacing.
+/// </summary>
+/// <param name="Family">
+///     Name of the font family, for example <c>Liberation Sans</c>. Layout resolves it (with <paramref name="Bold"/>
+///     and <paramref name="Italic"/>) to one of the available font faces.
+/// </param>
+/// <param name="Size">Font size in points.</param>
+/// <param name="Bold"><see langword="true"/> for the bold face of the family.</param>
+/// <param name="Italic"><see langword="true"/> for the italic face of the family.</param>
+/// <param name="Color">Text color.</param>
+/// <param name="LineHeight">Distance between baselines as a multiple of <paramref name="Size"/>.</param>
+internal sealed record TextStyle(string Family, double Size, bool Bold, bool Italic, Rgb Color, double LineHeight);
+
+/// <summary>
+///     How a text block (a paragraph or heading) looks: its text style, the space around it, and its alignment.
+/// </summary>
+/// <param name="Text">The text style of the block.</param>
+/// <param name="SpaceBefore">Space above the block in points; collapses with the space below the previous block.</param>
+/// <param name="SpaceAfter">Space below the block in points.</param>
+/// <param name="Alignment">How the lines of the block are placed.</param>
+internal sealed record BlockStyle(TextStyle Text, double SpaceBefore, double SpaceAfter, TextAlignment Alignment);
+
+/// <summary>
+///     How a code block looks.
+/// </summary>
+/// <param name="Text">The text style of the code (normally a fixed-pitch family).</param>
+/// <param name="Background">Color of the panel behind the code.</param>
+/// <param name="Padding">Space between the panel edge and the code in points.</param>
+/// <param name="SpaceBefore">Space above the panel in points.</param>
+/// <param name="SpaceAfter">Space below the panel in points.</param>
+internal sealed record CodeStyle(TextStyle Text, Rgb Background, double Padding, double SpaceBefore, double SpaceAfter);
+
+/// <summary>
+///     How code inside running text looks.
+/// </summary>
+/// <param name="Family">Name of the font family for inline code.</param>
+/// <param name="SizeScale">Size of inline code as a multiple of the size of the surrounding text.</param>
+/// <param name="Background">Color of a panel behind inline code, or <see langword="null"/> for none.</param>
+internal sealed record InlineCodeStyle(string Family, double SizeScale, Rgb? Background);
+
+/// <summary>
+///     How hyperlinks look.
+/// </summary>
+/// <param name="Color">Color of link text.</param>
+/// <param name="Underline">Whether link text is underlined.</param>
+internal sealed record LinkStyle(Rgb Color, bool Underline);
+
+/// <summary>
+///     How block quotations look.
+/// </summary>
+/// <param name="TextColor">Color of quoted text.</param>
+/// <param name="BarColor">Color of the vertical bar along the left side of the quotation.</param>
+/// <param name="BarWidth">Width of the bar in points.</param>
+/// <param name="Indent">How far the quoted content is indented from the left edge per level, in points.</param>
+/// <param name="SpaceBefore">Space above the quotation in points.</param>
+/// <param name="SpaceAfter">Space below the quotation in points.</param>
+internal sealed record QuoteStyle(
+    Rgb TextColor,
+    Rgb BarColor,
+    double BarWidth,
+    double Indent,
+    double SpaceBefore,
+    double SpaceAfter);
+
+/// <summary>
+///     How bulleted and numbered lists look.
+/// </summary>
+/// <param name="Indent">How far item content is indented from the list edge per nesting level, in points.</param>
+/// <param name="Bullets">
+///     The bullet characters by nesting level; a deeper level than listed reuses the list from the start. Never empty.
+///     The style keeps its own read-only copy, so a later change to the supplied collection does not reach the style.
+/// </param>
+/// <param name="TightItemSpacing">Space between items of a tight list in points.</param>
+/// <param name="LooseItemSpacing">Space between items of a loose list in points.</param>
+/// <param name="SpaceBefore">Space above an outermost list in points.</param>
+/// <param name="SpaceAfter">Space below an outermost list in points.</param>
+/// <exception cref="ArgumentNullException">Thrown when <paramref name="Bullets"/> is null.</exception>
+/// <exception cref="ArgumentException">Thrown when <paramref name="Bullets"/> is empty or contains null.</exception>
+internal sealed record ListStyle(
+    double Indent,
+    IReadOnlyList<string> Bullets,
+    double TightItemSpacing,
+    double LooseItemSpacing,
+    double SpaceBefore,
+    double SpaceAfter)
+{
+    /// <summary>
+    ///     The bullet field; assigned from the constructor parameter and from <c>with</c> expressions, always as a
+    ///     private read-only snapshot.
+    /// </summary>
+    private readonly IReadOnlyList<string> _bullets = ThemeCollections.Snapshot(Bullets, nameof(Bullets), 1);
+
+    /// <summary>
+    ///     Gets the bullet characters by nesting level: a private, read-only copy of the collection that was supplied.
+    /// </summary>
+    public IReadOnlyList<string> Bullets
+    {
+        get => _bullets;
+        init => _bullets = ThemeCollections.Snapshot(value, nameof(Bullets), 1);
+    }
+
+    /// <summary>
+    ///     Determines whether another list style has the same values, comparing the bullets by content.
+    /// </summary>
+    /// <param name="other">The style to compare with.</param>
+    /// <returns><see langword="true"/> when every value is equal.</returns>
+    public bool Equals(ListStyle? other) =>
+        other is not null
+        && Bullets.SequenceEqual(other.Bullets)
+        && (Indent, TightItemSpacing, LooseItemSpacing, SpaceBefore, SpaceAfter).Equals(
+            (other.Indent, other.TightItemSpacing, other.LooseItemSpacing, other.SpaceBefore, other.SpaceAfter));
+
+    /// <summary>
+    ///     Gets a hash code that is consistent with <see cref="Equals(ListStyle?)"/>.
+    /// </summary>
+    /// <returns>The hash code.</returns>
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(Indent);
+        foreach (var bullet in Bullets)
+        {
+            hash.Add(bullet);
+        }
+
+        hash.Add(TightItemSpacing);
+        hash.Add(LooseItemSpacing);
+        hash.Add(SpaceBefore);
+        hash.Add(SpaceAfter);
+        return hash.ToHashCode();
+    }
+}
+
+/// <summary>
+///     Makes the read-only copies that keep list-valued theme properties immutable.
+/// </summary>
+internal static class ThemeCollections
+{
+    /// <summary>
+    ///     Copies a collection into a read-only snapshot that nothing outside the theme can change.
+    /// </summary>
+    /// <typeparam name="T">The element type.</typeparam>
+    /// <param name="source">The collection to copy.</param>
+    /// <param name="name">The property name for exception messages.</param>
+    /// <param name="minCount">The smallest acceptable number of elements.</param>
+    /// <param name="maxCount">The largest acceptable number of elements.</param>
+    /// <returns>A read-only list with its own copy of the elements.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="source"/> is null.</exception>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when the count is not acceptable or an element is null.
+    /// </exception>
+    public static IReadOnlyList<T> Snapshot<T>(
+        IReadOnlyList<T>? source,
+        string name,
+        int minCount,
+        int maxCount = int.MaxValue)
+        where T : class
+    {
+        if (source is null)
+        {
+            throw new ArgumentNullException(name);
+        }
+
+        // Copy first so that the checks and the stored list see the same elements even if the caller changes theirs
+        var copy = source.ToArray();
+        if (copy.Length < minCount || copy.Length > maxCount)
+        {
+            var need = minCount == maxCount ? $"exactly {minCount}" : $"at least {minCount}";
+            throw new ArgumentException($"{name} needs {need} element(s) but has {copy.Length}.", name);
+        }
+
+        if (Array.IndexOf(copy, null) >= 0)
+        {
+            throw new ArgumentException($"{name} must not contain null.", name);
+        }
+
+        return Array.AsReadOnly(copy);
+    }
+}
+
+/// <summary>
+///     How a horizontal rule looks.
+/// </summary>
+/// <param name="Color">Color of the line.</param>
+/// <param name="Thickness">Thickness of the line in points.</param>
+/// <param name="SpaceBefore">Space above the rule in points.</param>
+/// <param name="SpaceAfter">Space below the rule in points.</param>
+internal sealed record RuleStyle(Rgb Color, double Thickness, double SpaceBefore, double SpaceAfter);
+
+/// <summary>
+///     A line of text repeated on every page (a header or footer).
+/// </summary>
+/// <param name="Template">
+///     The text, which may contain the fields <c>{title}</c> (the document title), <c>{page}</c> (the page number),
+///     and <c>{pages}</c> (the page count).
+/// </param>
+/// <param name="Alignment">How the line is placed between the side margins.</param>
+internal sealed record RunningText(string Template, TextAlignment Alignment);
+
+/// <summary>
+///     The page furniture: running header and footer and where they sit.
+/// </summary>
+/// <param name="Header">The header, or <see langword="null"/> for none.</param>
+/// <param name="Footer">The footer, or <see langword="null"/> for none.</param>
+/// <param name="Text">The text style of header and footer.</param>
+/// <param name="HeaderDistance">Distance from the top edge of the page to the header text in points.</param>
+/// <param name="FooterDistance">Distance from the bottom edge of the page to the footer text in points.</param>
+internal sealed record PageFurniture(
+    RunningText? Header,
+    RunningText? Footer,
+    TextStyle Text,
+    double HeaderDistance,
+    double FooterDistance);
+
+/// <summary>
+///     Every presentation choice that layout and rendering need to turn a document into pages: page geometry,
+///     typefaces, sizes, spacing, and colors.
+/// </summary>
+/// <remarks>
+///     <para>
+///         The theme is a plain, immutable value: nothing in it depends on the document, so one theme can serve any
+///         number of compilations, and a variant is made with a <c>with</c> expression that leaves the original
+///         unchanged. This is also the shape from which variants are layered (built-in default, project theme,
+///         per-document overrides).
+///     </para>
+///     <para>
+///         The immutability is deep: the list-valued properties (the heading styles here, the bullets of the list
+///         style) are copied into private read-only snapshots when a value is created or changed with <c>with</c>,
+///         so no collection that a caller still holds can change a theme afterwards. Two themes are equal when all
+///         their values are equal, the lists compared by content.
+///     </para>
+///     <para>
+///         All lengths are in points (1/72 inch). The theme holds no behavior beyond reading its values.
+///     </para>
+/// </remarks>
+/// <param name="Page">Page size and margins.</param>
+/// <param name="Body">Style of ordinary paragraphs (and the base of list and quote text).</param>
+/// <param name="Headings">
+///     Styles of heading levels 1 through 6, in that order; exactly six entries. The theme keeps its own read-only
+///     copy.
+/// </param>
+/// <param name="Code">Style of code blocks.</param>
+/// <param name="InlineCode">Style of code inside running text.</param>
+/// <param name="Link">Style of hyperlinks.</param>
+/// <param name="Quote">Style of block quotations.</param>
+/// <param name="List">Style of lists.</param>
+/// <param name="Rule">Style of horizontal rules.</param>
+/// <param name="Furniture">Running header and footer.</param>
+/// <param name="NumberHeadings"><see langword="true"/> to prefix headings with their section numbers.</param>
+/// <exception cref="ArgumentNullException">Thrown when <paramref name="Headings"/> is null.</exception>
+/// <exception cref="ArgumentException">
+///     Thrown when <paramref name="Headings"/> does not have exactly six entries or contains null.
+/// </exception>
+internal sealed record Theme(
+    PageSetup Page,
+    BlockStyle Body,
+    IReadOnlyList<BlockStyle> Headings,
+    CodeStyle Code,
+    InlineCodeStyle InlineCode,
+    LinkStyle Link,
+    QuoteStyle Quote,
+    ListStyle List,
+    RuleStyle Rule,
+    PageFurniture Furniture,
+    bool NumberHeadings)
+{
+    /// <summary>
+    ///     The number of heading levels (1 through 6) that Markdown defines and that a theme must style.
+    /// </summary>
+    public const int HeadingLevels = 6;
+
+    /// <summary>
+    ///     The heading field; assigned from the constructor parameter and from <c>with</c> expressions, always as a
+    ///     private read-only snapshot of exactly <see cref="HeadingLevels"/> entries.
+    /// </summary>
+    private readonly IReadOnlyList<BlockStyle> _headings =
+        ThemeCollections.Snapshot(Headings, nameof(Headings), HeadingLevels, HeadingLevels);
+
+    /// <summary>
+    ///     Gets the styles of heading levels 1 through 6: a private, read-only copy of the collection that was supplied.
+    /// </summary>
+    public IReadOnlyList<BlockStyle> Headings
+    {
+        get => _headings;
+        init => _headings = ThemeCollections.Snapshot(value, nameof(Headings), HeadingLevels, HeadingLevels);
+    }
+
+    /// <summary>
+    ///     Gets the style for one heading level.
+    /// </summary>
+    /// <param name="level">The heading level, 1 (most important) through 6.</param>
+    /// <returns>The block style of the heading level.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">
+    ///     Thrown when <paramref name="level"/> is not between 1 and <see cref="HeadingLevels"/>.
+    /// </exception>
+    public BlockStyle GetHeading(int level)
+    {
+        // Levels are one-based in Markdown but the list is zero-based; reject anything that would index outside it
+        ArgumentOutOfRangeException.ThrowIfLessThan(level, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(level, HeadingLevels);
+
+        return Headings[level - 1];
+    }
+
+    /// <summary>
+    ///     Determines whether another theme has the same values, comparing the heading styles by content.
+    /// </summary>
+    /// <param name="other">The theme to compare with.</param>
+    /// <returns><see langword="true"/> when every value is equal.</returns>
+    public bool Equals(Theme? other) =>
+        other is not null
+        && Page == other.Page
+        && Body == other.Body
+        && Headings.SequenceEqual(other.Headings)
+        && Code == other.Code
+        && InlineCode == other.InlineCode
+        && Link == other.Link
+        && Quote == other.Quote
+        && List == other.List
+        && Rule == other.Rule
+        && Furniture == other.Furniture
+        && NumberHeadings == other.NumberHeadings;
+
+    /// <summary>
+    ///     Gets a hash code that is consistent with <see cref="Equals(Theme?)"/>.
+    /// </summary>
+    /// <returns>The hash code.</returns>
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(Page);
+        hash.Add(Body);
+        foreach (var heading in Headings)
+        {
+            hash.Add(heading);
+        }
+
+        hash.Add(Code);
+        hash.Add(InlineCode);
+        hash.Add(Link);
+        hash.Add(Quote);
+        hash.Add(List);
+        hash.Add(Rule);
+        hash.Add(Furniture);
+        hash.Add(NumberHeadings);
+        return hash.ToHashCode();
+    }
+}

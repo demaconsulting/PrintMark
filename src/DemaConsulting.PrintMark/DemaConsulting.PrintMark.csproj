@@ -1,0 +1,147 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+
+    <!-- NuGet Package Configuration -->
+    <PackageId>DemaConsulting.PrintMark</PackageId>
+    <Version>0.0.0</Version>
+    <Authors>DEMA Consulting</Authors>
+    <Company>DEMA Consulting</Company>
+    <Description>PrintMark compiles Markdown files into print-ready, tagged PDF documents in pure C#</Description>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/demaconsulting/PrintMark</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/demaconsulting/PrintMark</RepositoryUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageIcon>Icon.png</PackageIcon>
+    <PackageTags>markdown;pdf;pdf-ua;tagged-pdf;publishing;dotnet-library</PackageTags>
+    <Copyright>Copyright DEMA Consulting</Copyright>
+    <Title>PrintMark</Title>
+    <Product>PrintMark</Product>
+
+    <!-- Symbol Package Configuration -->
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
+
+    <!-- Code Quality Configuration -->
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <EnableNETAnalyzers>true</EnableNETAnalyzers>
+    <AnalysisLevel>latest</AnalysisLevel>
+    <FileScopeBannedApis>true</FileScopeBannedApis>
+
+    <!-- SBOM Configuration -->
+    <GenerateSBOM>true</GenerateSBOM>
+    <SBOMPackageName>$(PackageId)</SBOMPackageName>
+    <SBOMPackageVersion>$(Version)</SBOMPackageVersion>
+    <SBOMPackageSupplier>Organization: $(Company)</SBOMPackageSupplier>
+
+    <!-- API Documentation Configuration -->
+    <!-- ApiMark turns this project's XML doc comments into gradually-disclosed Markdown API
+         reference (api.md index -> namespace -> type -> member) for coding agents and developers.
+         - Output defaults to $(MSBuildProjectDirectory)\api (git-ignored, regenerated on every build).
+         - Generation runs once per build for the first target framework only; the public surface is
+           identical across target frameworks.
+         - ApiMarkPackDocs ships the generated api/ tree inside the NuGet package.
+         - ApiMarkLibraryDescription is the landing text of api.md (before the namespace table): the
+           install line, target frameworks, a short example and where to start. Keep the example
+           compiling when the API changes.
+         - ApiMarkEnforceDocs fails the build on any public API member lacking an XML doc summary,
+           so the shipped reference cannot silently develop gaps. -->
+    <ApiMarkPackDocs>true</ApiMarkPackDocs>
+    <ApiMarkLibraryDescription>PrintMark compiles Markdown files into print-ready, tagged PDF documents in pure C#, without Pandoc, a headless browser, or any other external program. The PDF output is tagged for accessibility (headings, paragraphs, lists, quotations, code, links), embeds the bundled fonts as subsets, and is identical for identical input and options on the same .NET runtime.
+
+Install: `dotnet add package DemaConsulting.PrintMark` (targets .NET 10 and .NET 11).
+
+```csharp
+using System;
+using DemaConsulting.FileScope;
+using DemaConsulting.PrintMark;
+
+// A scope gives every file the library touches the caller's base folder and link policy (Trusted follows links)
+using var scope = Scope.Trusted();
+
+// Compile a Markdown file to a PDF file, with a title and A4 pages
+var compiler = new PrintMarkCompiler(new CompileOptions { Title = "User Guide", PageSize = PageSize.A4 });
+var result = compiler.Compile([MarkdownSource.FromFile(scope, "guide.md")], scope, "guide.pdf");
+
+// Markdown that cannot be rendered is replaced by readable text and reported, never a failure
+foreach (var diagnostic in result.Diagnostics)
+{
+    Console.WriteLine($"{diagnostic.Severity} {diagnostic.Code} {diagnostic.Source}:{diagnostic.Line}: {diagnostic.Message}");
+}
+```
+
+Where to start: `PrintMarkCompiler` (compiles `MarkdownSource` values to a PDF file), `CompileOptions` (title, metadata, language, `PageSize`, justification, heading numbers, creation date), `CompileResult` (the page count and the `Diagnostic` values found), and `DiagnosticSeverity` (how serious a diagnostic is). Files are read and written only through a `Scope` of DemaConsulting.FileScope that you create and own (`Scope.Trusted()` for the behavior of a command-line tool, or `Scope.Create` with a link mode and roots for a boundary).</ApiMarkLibraryDescription>
+    <ApiMarkEnforceDocs>Public</ApiMarkEnforceDocs>
+    <ApiMarkEnforceDocsSeverity>Error</ApiMarkEnforceDocsSeverity>
+  </PropertyGroup>
+
+  <!-- Runtime Dependencies: Markdig parses the Markdown source; DemaConsulting.PdfKit.Core (a prerelease, so
+       this package can only be released as a prerelease while PdfKit is) writes the tagged PDF output;
+       DemaConsulting.FileScope (also a prerelease) gives every file the library touches the scope and link policy of
+       the caller (its Scope type is part of the public API). -->
+  <ItemGroup>
+    <PackageReference Include="Markdig" Version="1.6.0" />
+    <PackageReference Include="DemaConsulting.PdfKit.Core" Version="0.1.0-beta.4" />
+    <PackageReference Include="DemaConsulting.FileScope" Version="0.1.0-beta.4" />
+  </ItemGroup>
+
+  <!-- Bundled Fonts: the Liberation Fonts (SIL Open Font License 1.1) are embedded unmodified by file name so the
+       layout can load them without depending on installed fonts, and their license texts travel in the package.
+       See Layout/Fonts/thirdparty/README.md for the provenance. -->
+  <ItemGroup>
+    <None Remove="Layout\Fonts\thirdparty\**\*.ttf" />
+    <None Remove="Layout\Fonts\thirdparty\liberation-fonts-2.1.5\LICENSE;Layout\Fonts\thirdparty\liberation-fonts-2.1.5\AUTHORS;Layout\Fonts\thirdparty\README.md" />
+    <EmbeddedResource Include="Layout\Fonts\thirdparty\**\*.ttf" LogicalName="DemaConsulting.PrintMark.Fonts.%(Filename)%(Extension)" />
+    <None Include="Layout\Fonts\thirdparty\liberation-fonts-2.1.5\LICENSE;Layout\Fonts\thirdparty\liberation-fonts-2.1.5\AUTHORS" Pack="true" PackagePath="licenses\thirdparty\liberation-fonts\" />
+    <None Include="Layout\Fonts\thirdparty\README.md" Pack="true" PackagePath="licenses\thirdparty\" />
+  </ItemGroup>
+
+  <!-- Build Tool Dependencies -->
+  <ItemGroup>
+    <PackageReference Include="DemaConsulting.ApiMark.MSBuild" Version="0.6.2" PrivateAssets="All" />
+    <PackageReference Include="Microsoft.Sbom.Targets" Version="4.1.13" PrivateAssets="All" />
+    <PackageReference Include="Microsoft.SourceLink.GitHub" Version="10.0.403" PrivateAssets="All" />
+  </ItemGroup>
+
+  <!-- Code Analysis Dependencies -->
+  <ItemGroup>
+    <!-- Analyzer packages use child-element form to configure both PrivateAssets and IncludeAssets:
+         - PrivateAssets="all" prevents these build-time analyzers from becoming transitive dependencies
+           in packages that consume this library.
+         - IncludeAssets lists all asset types (including 'analyzers' and 'buildtransitive') to ensure
+           Roslyn analyzers and MSBuild targets are fully activated during the build. -->
+    <PackageReference Include="Microsoft.CodeAnalysis.NetAnalyzers" Version="10.0.403">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="SonarAnalyzer.CSharp" Version="10.35.0.4138">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <!-- Banned-API analyzer: FileScope's shipped list (FileScopeBannedApis) bans direct System.IO file-system access so
+         that all file and path access goes through DemaConsulting.FileScope (see docs/design/shared/file-scope.md) -->
+    <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="4.14.0">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="DemaConsulting.PrintMark.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\..\README.md" Pack="true" PackagePath="\" />
+    <None Include="..\..\Icon.png" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+</Project>

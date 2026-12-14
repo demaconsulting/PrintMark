@@ -1,0 +1,112 @@
+---
+# SelfTest Subsystem Requirements
+#
+# PURPOSE:
+# - Define requirements for the PrintMarkTool SelfTest subsystem
+# - The SelfTest subsystem spans Validation.cs (self-validation test execution)
+# - Subsystem requirements describe the self-validation mechanism for tool qualification
+#   in regulated environments
+
+sections:
+  - title: PrintMarkTool Requirements
+    sections:
+      - title: SelfTest Subsystem Requirements
+        requirements:
+          - id: PrintMark-SelfTest-Qualification
+            title: The tool shall provide a self-validation mechanism to qualify the tool in its deployment environment.
+            justification: |
+              In regulated environments, tool qualification evidence is required to demonstrate
+              that the tool functions correctly in its deployment environment before it is used
+              to generate compliance artifacts. The SelfTest subsystem provides a built-in
+              self-validation suite that exercises core behaviors and produces a pass/fail
+              summary, enabling quality assurance teams to obtain tool qualification evidence
+              without requiring a separate test harness.
+            children:
+              - PrintMark-Validation-Run
+            tests:
+              - SelfTestSubsystem_ValidationWorkflow_NoResultFiles_CompletesSuccessfully
+
+          - id: PrintMark-SelfTest-CompileChecks
+            title: >-
+              The tool shall include in its self-validation a test that compiles a sample document, and report
+              the outcome of that test in the results.
+            justification: |
+              Compiling Markdown into a PDF file is the purpose of the tool, so qualifying the tool in its
+              deployment environment must exercise it.
+            children:
+              - PrintMark-Validation-CompileSample
+              - PrintMark-Validation-ScratchFolders
+            tests:
+              - SelfTestSubsystem_ValidationWorkflow_CompileSampleTest_ReportedInResults
+
+          - id: PrintMark-SelfTest-DeterministicOutput
+            title: >-
+              The tool shall include in its self-validation a test that compiles a sample document twice with
+              identical inputs and options on the same runtime and compares the two files, and report the outcome
+              of that test in the results.
+            justification: |
+              Users trust that the same input gives the same document. The tool promises byte-identical output
+              for identical inputs and options on the same runtime, so a deployment environment whose fonts,
+              clock, or runtime leaked into the output is detected by comparing two runs. The comparison is
+              made on one runtime only, because the compressed bytes of equivalent output can differ between
+              runtimes.
+            children:
+              - PrintMark-Validation-DeterministicOutput
+            tests:
+              - SelfTestSubsystem_ValidationWorkflow_DeterministicOutputTest_ReportedInResults
+
+          - id: PrintMark-SelfTest-ResultsOutput
+            title: >-
+              The tool shall write self-validation results to a standard test result file when --results is
+              provided.
+            justification: |
+              CI/CD pipelines and requirements traceability tools (such as ReqStream) consume
+              test result files in standard formats. By supporting both TRX (MSTest) and JUnit
+              XML output, the SelfTest subsystem enables self-validation results to be fed
+              directly into pipeline tooling and traceability reports without additional
+              conversion steps, satisfying audit trail requirements.
+            children:
+              - PrintMark-Validation-TrxResults
+              - PrintMark-Validation-XmlResults
+            tests:
+              - SelfTestSubsystem_ValidationWorkflow_WithTrxFile_GeneratesResults
+              - SelfTestSubsystem_ValidationWorkflow_WithJUnitFile_GeneratesResults
+              - SelfTestSubsystem_ValidationWorkflow_WithBothResultFiles_GeneratesBothResults
+
+          - id: PrintMark-SelfTest-InvalidExtension
+            title: >-
+              The tool shall report an error and set a non-zero exit code when an
+              unsupported results file extension is provided.
+            justification: |
+              Prevents silent loss of validation evidence by failing loudly when a results
+              file cannot be written due to an unrecognized extension. This enables CI/CD
+              pipelines to detect misconfigured output paths automatically.
+            children:
+              - PrintMark-Validation-InvalidExtension
+            tests:
+              - SelfTestSubsystem_ValidationWorkflow_WithUnsupportedExtension_EmitsErrorAndNoFile
+
+          - id: PrintMark-SelfTest-ResultsWriteFailure
+            title: >-
+              The tool shall report an error and set a non-zero exit code when the self-validation results file
+              cannot be written, such as when a file stands where its folder must be.
+            justification: |
+              A results file that is requested but cannot be written means the qualification evidence is lost.
+              Reporting the failure loudly lets CI/CD pipelines detect it instead of treating a run without
+              evidence as a pass.
+            children:
+              - PrintMark-Validation-ResultsWriteFailure
+            tests:
+              - SelfTestSubsystem_ValidationWorkflow_ResultsFolderBlockedByFile_EmitsErrorAndNoFile
+
+          - id: PrintMark-SelfTest-ResultsProtected
+            title: >-
+              The tool shall refuse to write a self-validation results file that is the same file as an input file, the
+              output file, or the log file, with an error and a non-zero exit code, and leave that file unchanged.
+            justification: |
+              A results file that replaced an input would destroy the source of a document, so the same protection as
+              for the log file applies to the evidence that the self-validation writes.
+            children:
+              - PrintMark-Validation-ResultsProtected
+            tests:
+              - SelfTestSubsystem_ValidationWorkflow_ResultsIsInputFile_EmitsErrorAndKeepsInput

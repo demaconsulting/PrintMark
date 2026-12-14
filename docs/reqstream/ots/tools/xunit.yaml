@@ -8,7 +8,7 @@ sections:
     sections:
       - title: xUnit Requirements
         requirements:
-          - id: Template-OTS-xUnit-Execute
+          - id: PrintMark-OTS-xUnit-Execute
             title: xUnit shall discover and execute unit tests.
             justification: |
               xUnit v3 (xunit.v3 and xunit.runner.visualstudio) is the unit-testing framework used
@@ -17,16 +17,10 @@ sections:
               test method.
             tags: [ots]
             tests:
-              - Demo_DemoMethod_DefaultPrefix_ReturnsGreeting
-              - Demo_DemoMethod_CustomPrefix_ReturnsGreeting
-              - Demo_DemoMethod_NullInput_ThrowsArgumentNullException
-              - Demo_DemoMethod_EmptyInput_ThrowsArgumentException
-              - Demo_Constructor_NullPrefix_ThrowsArgumentNullException
-              - Demo_Constructor_EmptyPrefix_ThrowsArgumentException
-              - Demo_DefaultPrefix_Read_IsHello
-              - Demo_Prefix_WithCustomConstruction_ReturnsCustomPrefix
-              - Demo_DefaultConstructor_WithNoArgs_SetsDefaultPrefix
-          - id: Template-OTS-xUnit-Report
+              - MarkdownParser_Parse_AtxHeadings_ReturnsLevelsOneToSix
+              - DocumentModel_Block_Attributes_DefaultIsEmpty
+              - PrintMarkLibrary_Diagnostics_Construction_ExposesAllFields
+          - id: PrintMark-OTS-xUnit-Report
             title: xUnit shall record test results in TRX output files.
             justification: |
               xUnit v3 with xunit.runner.visualstudio writes TRX result files that feed into
@@ -35,12 +29,6 @@ sections:
               correctly.
             tags: [ots]
             tests:
-              - Demo_DemoMethod_DefaultPrefix_ReturnsGreeting
-              - Demo_DemoMethod_CustomPrefix_ReturnsGreeting
-              - Demo_DemoMethod_NullInput_ThrowsArgumentNullException
-              - Demo_DemoMethod_EmptyInput_ThrowsArgumentException
-              - Demo_Constructor_NullPrefix_ThrowsArgumentNullException
-              - Demo_Constructor_EmptyPrefix_ThrowsArgumentException
-              - Demo_DefaultPrefix_Read_IsHello
-              - Demo_Prefix_WithCustomConstruction_ReturnsCustomPrefix
-              - Demo_DefaultConstructor_WithNoArgs_SetsDefaultPrefix
+              - MarkdownParser_Parse_AtxHeadings_ReturnsLevelsOneToSix
+              - DocumentModel_Block_Attributes_DefaultIsEmpty
+              - PrintMarkLibrary_Diagnostics_Construction_ExposesAllFields

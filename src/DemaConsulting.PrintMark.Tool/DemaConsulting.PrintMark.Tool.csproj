@@ -1,0 +1,110 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+    <RollForward>LatestMajor</RollForward>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+
+    <!-- NuGet Tool Package Configuration -->
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>printmark</ToolCommandName>
+    <PackageId>DemaConsulting.PrintMark.Tool</PackageId>
+    <Version>0.0.0</Version>
+    <Authors>DEMA Consulting</Authors>
+    <Company>DEMA Consulting</Company>
+    <Description>Command-line tool that compiles Markdown files into print-ready, tagged PDF documents</Description>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/demaconsulting/PrintMark</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/demaconsulting/PrintMark</RepositoryUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageIcon>Icon.png</PackageIcon>
+    <PackageTags>markdown;pdf;pdf-ua;tagged-pdf;publishing;dotnet-tool</PackageTags>
+    <Copyright>Copyright DEMA Consulting</Copyright>
+    <Title>PrintMark Tool</Title>
+    <Product>PrintMark</Product>
+
+    <!-- Symbol Package Configuration -->
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
+
+    <!-- Code Quality Configuration -->
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <EnableNETAnalyzers>true</EnableNETAnalyzers>
+    <AnalysisLevel>latest</AnalysisLevel>
+    <FileScopeBannedApis>true</FileScopeBannedApis>
+
+    <!-- SBOM Configuration -->
+    <GenerateSBOM>true</GenerateSBOM>
+    <SBOMPackageName>$(PackageId)</SBOMPackageName>
+    <SBOMPackageVersion>$(Version)</SBOMPackageVersion>
+    <SBOMPackageSupplier>Organization: $(Company)</SBOMPackageSupplier>
+  </PropertyGroup>
+
+  <!-- Runtime Dependencies: the library compiles the Markdown; FileScope is the file and path access of every file the
+       tool reads or writes; HelpCards and TestResults serve the built-in help topics and the self-validation results
+       files. -->
+  <ItemGroup>
+    <PackageReference Include="DemaConsulting.FileScope" Version="0.1.0-beta.4" />
+    <PackageReference Include="DemaConsulting.HelpCards" Version="0.1.0" />
+    <PackageReference Include="DemaConsulting.TestResults" Version="1.10.0" />
+  </ItemGroup>
+
+  <!-- Project References -->
+  <ItemGroup>
+    <ProjectReference Include="..\DemaConsulting.PrintMark\DemaConsulting.PrintMark.csproj" />
+  </ItemGroup>
+
+  <!-- Build Tool Dependencies -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Sbom.Targets" Version="4.1.13" PrivateAssets="All" />
+    <PackageReference Include="Microsoft.SourceLink.GitHub" Version="10.0.403" PrivateAssets="All" />
+  </ItemGroup>
+
+  <!-- Code Analysis Dependencies -->
+  <ItemGroup>
+    <!-- Analyzer packages use child-element form to configure both PrivateAssets and IncludeAssets:
+         - PrivateAssets="all" prevents these build-time analyzers from becoming transitive dependencies
+           in packages that consume this tool.
+         - IncludeAssets lists all asset types (including 'analyzers' and 'buildtransitive') to ensure
+           Roslyn analyzers and MSBuild targets are fully activated during the build. -->
+    <PackageReference Include="Microsoft.CodeAnalysis.NetAnalyzers" Version="10.0.403">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="SonarAnalyzer.CSharp" Version="10.35.0.4138">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <!-- Banned-API analyzer: FileScope's shipped list (FileScopeBannedApis) bans direct System.IO file-system access so
+         that all file and path access goes through DemaConsulting.FileScope (see docs/design/shared/file-scope.md) -->
+    <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="4.14.0">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="DemaConsulting.PrintMark.Tool.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\..\README.md" Pack="true" PackagePath="\" />
+    <None Include="..\..\Icon.png" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+  <!-- The library assembly that this tool ships embeds the Liberation Fonts, so the license texts of the fonts travel
+       in the tool package too (SIL Open Font License 1.1 requires it). -->
+  <ItemGroup>
+    <None Include="..\DemaConsulting.PrintMark\Layout\Fonts\thirdparty\liberation-fonts-2.1.5\LICENSE;..\DemaConsulting.PrintMark\Layout\Fonts\thirdparty\liberation-fonts-2.1.5\AUTHORS" Pack="true" PackagePath="licenses\thirdparty\liberation-fonts\" Visible="false" />
+    <None Include="..\DemaConsulting.PrintMark\Layout\Fonts\thirdparty\README.md" Pack="true" PackagePath="licenses\thirdparty\" Visible="false" />
+  </ItemGroup>
+
+</Project>

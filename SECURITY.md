@@ -11,7 +11,7 @@ We release patches for security vulnerabilities in the following versions:
 
 ## Reporting a Vulnerability
 
-We take the security of Template DotNet Library seriously. If you believe you have found a
+We take the security of PrintMark seriously. If you believe you have found a
 security vulnerability, please report it to us as described below.
 
 ### How to Report
@@ -60,35 +60,38 @@ Security updates will be released as:
 
 ## Security Best Practices
 
-When using Template DotNet Library, we recommend following these security best practices:
+When using PrintMark, we recommend following these security best practices:
 
 ### Input Validation
 
-- Validate input parameters and data before processing
-- Be cautious when processing data from untrusted sources
-- Use the latest version of Template DotNet Library to benefit from security updates
+- Be cautious when compiling Markdown from untrusted sources: very large or deeply nested documents use memory and time
+  in proportion to their size, so limit the size of input that you accept
+- Validate the paths that you pass to the library or to the tool, because the output file is created or replaced
+- Use the latest version of PrintMark to benefit from security updates
 
 ### Dependencies
 
-- Keep Template DotNet Library and its dependencies up to date
+- Keep PrintMark and its dependencies up to date
 - Review the release notes for security-related updates
 - Use `dotnet list package --vulnerable` to check for vulnerable dependencies
 
 ### Usage Environment
 
-- Use Template DotNet Library with the minimum required permissions
-- Validate API tokens and credentials are stored securely
+- Use PrintMark with the minimum required permissions: it needs read access to the Markdown files and write access to
+  the folder of the output file (and of the log and results files, when you use those options)
 - Follow secure coding practices when integrating the library
 
 ## Known Security Considerations
 
 ### Data Handling
 
-Template DotNet Library processes data according to its API. Users should:
+PrintMark compiles the Markdown that it is given into a PDF file. It does not use the network, run external programs,
+or run the content of the Markdown: it does not fetch images, does not follow links, and does not interpret HTML, which
+it reports and replaces by its text. Links to `http`, `https`, and `mailto` addresses are written to the PDF file as
+links, and other link targets are written as plain text. Users should:
 
-- Validate input data before passing to library functions
-- Handle sensitive data according to security requirements
-- Be cautious when processing data from untrusted sources
+- Treat the PDF file like any other document that contains the text of its sources, including any sensitive text
+- Be cautious when processing Markdown from untrusted sources
 
 ## Security Disclosure Policy
 
@@ -107,7 +110,7 @@ We will credit security researchers who report vulnerabilities responsibly. If y
 
 ## Third-Party Dependencies
 
-Template DotNet Library relies on third-party packages. We:
+PrintMark relies on third-party packages. We:
 
 - Regularly update dependencies to address known vulnerabilities
 - Use Dependabot to monitor for security updates
@@ -132,9 +135,9 @@ For general bugs and feature requests, please use [GitHub Issues][issues].
 - [.NET Security Best Practices][dotnet-security]
 - [GitHub Security Advisories][security-advisories]
 
-Thank you for helping keep Template DotNet Library and its users safe!
+Thank you for helping keep PrintMark and its users safe!
 
-[security-advisories]: https://github.com/demaconsulting/TemplateDotNetLibrary/security/advisories
-[issues]: https://github.com/demaconsulting/TemplateDotNetLibrary/issues
+[security-advisories]: https://github.com/demaconsulting/PrintMark/security/advisories
+[issues]: https://github.com/demaconsulting/PrintMark/issues
 [owasp-practices]: https://owasp.org/www-project-secure-coding-practices-quick-reference-guide/
 [dotnet-security]: https://learn.microsoft.com/en-us/dotnet/standard/security/

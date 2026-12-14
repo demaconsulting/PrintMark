@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/DemaConsulting.PrintMark/DemaConsulting.PrintMark.csproj" />
+    <Project Path="src/DemaConsulting.PrintMark.Tool/DemaConsulting.PrintMark.Tool.csproj" />
+  </Folder>
+  <Folder Name="/test/">
+    <Project Path="test/DemaConsulting.PrintMark.Tests/DemaConsulting.PrintMark.Tests.csproj" />
+    <Project Path="test/DemaConsulting.PrintMark.Tool.Tests/DemaConsulting.PrintMark.Tool.Tests.csproj" />
+    <Project Path="test/OtsSoftwareTests/OtsSoftwareTests.csproj" />
+  </Folder>
+</Solution>

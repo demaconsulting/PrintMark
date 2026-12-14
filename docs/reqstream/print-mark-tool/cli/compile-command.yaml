@@ -1,0 +1,238 @@
+---
+# Software Unit Requirements for the CompileCommand Class
+#
+# The CompileCommand class compiles the Markdown files named on the command line into one PDF file with the
+# PrintMark library. It is the unit between the command line and the library.
+
+sections:
+  - title: PrintMarkTool Requirements
+    sections:
+      - title: Cli Subsystem Requirements
+        sections:
+          - title: CompileCommand Unit Requirements
+            requirements:
+              - id: PrintMark-CompileCommand-InputChecks
+                title: >-
+                  The CompileCommand class shall report an error and compile nothing when no input file is given.
+                justification: |
+                  A run without input is a mistake in the command, not a request for an empty document. The check
+                  is made before any file is read.
+                tests:
+                  - CompileCommand_Run_NullContext_ThrowsArgumentNullException
+                  - CompileCommand_Run_NoInputFiles_ReportsError
+
+              - id: PrintMark-CompileCommand-OutputRequired
+                title: >-
+                  The CompileCommand class shall report an error and compile nothing when no output file is given.
+                justification: |
+                  The tool never chooses a name for the file it writes, so a missing `--output` is reported with
+                  the option to use.
+                tests:
+                  - CompileCommand_Run_NoOutputFile_ReportsError
+
+              - id: PrintMark-CompileCommand-MissingInputs
+                title: >-
+                  The CompileCommand class shall report an error that names each input file that does not exist, all in
+                  one run, and compile nothing, and shall report an input that the file scope refuses with the reason of
+                  the scope.
+                justification: |
+                  A mistyped file name must be found at once, and every missing file is named in one run so that
+                  the user does not fix them one at a time. A path that the link mode or the roots refuse is not a
+                  missing file, and is reported as what it is.
+                children:
+                  - PrintMark-Shared-FileScope-ExistenceCheck
+                tests:
+                  - CompileCommand_Run_MissingInputFile_ReportsErrorAndWritesNothing
+
+              - id: PrintMark-CompileCommand-DuplicateInputs
+                title: >-
+                  The CompileCommand class shall report an error and compile nothing when two input names reach
+                  the same file, comparing full paths, following links, and ignoring letter case where the file
+                  system does.
+                justification: |
+                  A repeated file would repeat its chapter. Two names can reach one file, so the comparison asks the
+                  file system, not only the text of the paths.
+                tests:
+                  - CompileCommand_Run_InputListedTwice_ReportsError
+                  - CompileCommand_Run_InputsDifferInCase_RepeatedOnlyOnCaseInsensitiveVolume
+
+              - id: PrintMark-CompileCommand-OutputNotInput
+                title: >-
+                  The CompileCommand class shall report an error, compile nothing, and leave the input unchanged
+                  when the output file is the same file as an input file, comparing full paths, following links,
+                  recognizing hard links of one file, and ignoring letter case where the file system does.
+                justification: |
+                  Writing the output over an input would destroy the source of the document. A path that differs
+                  only in letter case on a case-insensitive volume, or a link, reaches the same file. The tests of a
+                  symbolic link are skipped where symbolic links are not allowed, so they are supplementary evidence
+                  and are not linked here; the hard link test runs everywhere.
+                tests:
+                  - CompileCommand_Run_OutputIsAlsoInput_ReportsError
+                  - CompileCommand_Run_OutputDiffersInCaseFromInput_RefusedOnlyOnCaseInsensitiveVolume
+                  - CompileCommand_Run_OutputIsHardLinkToInput_ReportsError
+
+              - id: PrintMark-CompileCommand-Options
+                title: >-
+                  The CompileCommand class shall pass the title, author, subject, keywords, and language of the
+                  context to the compilation.
+                justification: |
+                  The document metadata chosen on the command line must change the document in the way it says, and
+                  only the compiler decides how.
+                tests:
+                  - CompileCommand_Run_DocumentOptions_AppliedToPdf
+
+              - id: PrintMark-CompileCommand-PageSize
+                title: >-
+                  The CompileCommand class shall pass the page size of the context to the compilation, with US
+                  Letter as the default.
+                justification: |
+                  The paper of the document must be the paper that the user chose.
+                tests:
+                  - CompileCommand_Run_PageSizeA4_UsesA4Pages
+
+              - id: PrintMark-CompileCommand-LayoutOptions
+                title: >-
+                  The CompileCommand class shall pass the justification and the heading numbering of the context to
+                  the compilation.
+                justification: |
+                  The two layout switches chosen on the command line must change the document in the way they say.
+                tests:
+                  - CompileCommand_Run_JustifyAndNumberHeadings_AppliedToPdf
+
+              - id: PrintMark-CompileCommand-CreationDate
+                title: >-
+                  The CompileCommand class shall record the date given by the `SOURCE_DATE_EPOCH` environment
+                  variable as the creation date of the document, a whole number of seconds since
+                  1970-01-01T00:00:00Z from 0 to 253402300799 with surrounding white space ignored, and shall record
+                  no date when the variable is unset, empty, or blank.
+                justification: |
+                  A date that comes from the clock would make every build different. The variable is the one place
+                  where the caller supplies the date, so the same inputs give the same file. The upper limit is the
+                  last second that the date type can represent.
+                tests:
+                  - CompileCommand_Run_SourceDateEpoch_SetsCreationDate
+                  - CompileCommand_Run_SourceDateEpochBoundaries_AreAccepted
+                  - CompileCommand_Run_EmptySourceDateEpoch_WritesNoCreationDate
+
+              - id: PrintMark-CompileCommand-CreationDateInvalid
+                title: >-
+                  The CompileCommand class shall report an error that names the variable, the range, and the value,
+                  and compile nothing, when `SOURCE_DATE_EPOCH` is set to anything but a whole number of seconds
+                  from 0 to 253402300799 (a sign, a fraction, an exponent, text, or a number out of range).
+                justification: |
+                  A date that is silently ignored would make a build not reproducible without a sign.
+                tests:
+                  - CompileCommand_Run_InvalidSourceDateEpoch_ReportsError
+
+              - id: PrintMark-CompileCommand-Deterministic
+                title: >-
+                  The CompileCommand class shall add no clock, machine, or random value to the document, so that
+                  running it twice on the same inputs, options, and `SOURCE_DATE_EPOCH` on the same .NET runtime
+                  gives byte-identical files.
+                justification: |
+                  Automated and regulated builds compare files byte for byte. A different .NET runtime may
+                  compress the same content to other bytes, so the guarantee is for one runtime.
+                tests:
+                  - CompileCommand_Run_RepeatedRuns_ProduceIdenticalBytes
+
+              - id: PrintMark-CompileCommand-Diagnostics
+                title: >-
+                  The CompileCommand class shall report every diagnostic of the compilation as a line with its
+                  severity, its file and line when it has them, its code, and its message.
+                justification: |
+                  The author must be able to find the text behind a diagnostic, and an editor or a build log can
+                  link a `file:line:` prefix. A diagnostic that belongs to the whole document has neither.
+                tests:
+                  - CompileCommand_Run_Warnings_WrittenToStderrAndExitCodeIsZero
+                  - CompileCommand_Run_ErrorDiagnostic_ReportsOnStderrExitsOneAndWritesNothing
+
+              - id: PrintMark-CompileCommand-DiagnosticChannels
+                title: >-
+                  The CompileCommand class shall write a warning with the warning channel of the context, an error
+                  with the error channel, and a note with the output channel, so that `--silent` hides them from
+                  the console and `--log` records them, and a warning does not change the exit code.
+                justification: |
+                  A warning must not fail the build, and the channels let a script separate data from problems.
+                tests:
+                  - CompileCommand_Run_Warnings_WrittenToStderrAndExitCodeIsZero
+                  - CompileCommand_Run_WarningsWhenSilent_NotPrintedButLogged
+                  - CompileCommand_Run_ErrorDiagnostic_ReportsOnStderrExitsOneAndWritesNothing
+
+              - id: PrintMark-CompileCommand-WritesOutput
+                title: >-
+                  The CompileCommand class shall write the PDF file that the compilation of all input files, in
+                  command-line order, gives, and report the output file and the number of pages.
+                justification: |
+                  This is the result that the user asked for, and the page count confirms what was written.
+                children:
+                  - PrintMark-Shared-FileScope-ReadFile
+                tests:
+                  - CompileCommand_Run_OneFile_WritesPdfAndReportsPageCount
+                  - CompileCommand_Run_SeveralFiles_JoinsInCommandLineOrder
+
+              - id: PrintMark-CompileCommand-OutputFolder
+                title: >-
+                  The CompileCommand class shall create the folder of the output file when it does not exist.
+                justification: |
+                  Creating the folder spares the user a separate step.
+                children:
+                  - PrintMark-Shared-FileScope-AtomicWrite
+                tests:
+                  - CompileCommand_Run_OutputFolderMissing_CreatesFolder
+
+              - id: PrintMark-CompileCommand-OutputCommit
+                title: >-
+                  The CompileCommand class shall write the output file through the file scope, which writes a
+                  temporary file in the folder of the output file and moves it over the output file only after the
+                  whole file was written, replaces a link or hard link at the output path instead of writing through
+                  it, and removes the temporary file and leaves an existing output file untouched when the write fails.
+                justification: |
+                  A reader of the output folder never sees a half-written file, a failed run never destroys the last
+                  good document, and an output that is a link to another file never changes that file.
+                children:
+                  - PrintMark-Shared-FileScope-AtomicWrite
+                tests:
+                  - CompileCommand_Run_ExistingOutput_ReplacedOnSuccess
+                  - CompileCommand_Run_OutputIsFolder_ThrowsAndLeavesNoTemporaryFile
+                  - CompileCommand_Run_OutputIsHardLinkToOtherFile_ReplacesLinkAndKeepsOtherFile
+
+              - id: PrintMark-CompileCommand-Errors
+                title: >-
+                  The CompileCommand class shall report a compilation that has an error diagnostic as an error,
+                  write no output file, and leave an existing output file untouched.
+                justification: |
+                  A document with an error must not be mistaken for a good one, so no file is written and the exit
+                  code is 1.
+                tests:
+                  - CompileCommand_Run_ErrorDiagnostic_ReportsOnStderrExitsOneAndWritesNothing
+                  - CompileCommand_Run_ErrorDiagnostic_ExistingOutputUntouched
+
+              - id: PrintMark-CompileCommand-OptionRejected
+                title: >-
+                  The CompileCommand class shall report an option value that the compiler rejects as an error
+                  with a message that has no parameter name, write no output file, and leave an existing output
+                  file untouched.
+                justification: |
+                  The message is for a user of the command line, not for a programmer.
+                tests:
+                  - CompileCommand_Run_InvalidLanguage_ReportsErrorWithoutParameterName
+                  - CompileCommand_Run_CompileFails_ExistingOutputUntouched
+
+              - id: PrintMark-CompileCommand-FileAccess
+                title: >-
+                  The CompileCommand class shall read every input file and write the output file through the file scope
+                  of the context, so that the link mode and the roots of the user govern both: an input that the scope
+                  refuses is an error and compiles nothing, and an output that the scope refuses is refused before any
+                  file or folder is created.
+                justification: |
+                  The user chose with `--file-access` and `--allow-root` what the tool may touch. A file access of
+                  the command that bypassed the scope would silently ignore that choice.
+                children:
+                  - PrintMark-Shared-FileScope-LinkPolicy
+                tests:
+                  - CompileCommand_Run_FileAccessDefault_FollowsLinkedFolder
+                  - CompileCommand_Run_FileAccessBlock_InputThroughLinkedFolder_IsRefused
+                  - CompileCommand_Run_FileAccessBlock_PlainFilesBelowRoot_Compile
+                  - CompileCommand_Run_FileAccessWithin_LinkInsideRoot_IsFollowed
+                  - CompileCommand_Run_FileAccessWithin_LinkLeadsOutsideRoot_IsRefused
+                  - CompileCommand_Run_AllowRootOnly_OutputOutsideRoot_IsRefused

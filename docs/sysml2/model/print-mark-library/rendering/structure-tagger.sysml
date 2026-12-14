@@ -1,0 +1,19 @@
+package PrintMarkLibrary_StructureTagger {
+    private import SoftwareItemMetadata::*;
+
+    part def StructureTagger {
+        doc /* Builds the logical structure of the tagged PDF file: maps the structure elements of layout to standard structure types (headings by outline depth), keeps the elements open exactly as long as the drawn content needs them, and attaches the clickable areas of links to their elements. */
+
+        metadata info : SoftwareInfo {
+            sourceFiles = ("src/DemaConsulting.PrintMark/Rendering/StructureTagger.cs");
+            testFiles = ("test/DemaConsulting.PrintMark.Tests/Rendering/StructureTaggerTests.cs");
+            designFiles = ("docs/design/print-mark-library/rendering/structure-tagger.md");
+            verificationFiles = ("docs/verification/print-mark-library/rendering/structure-tagger.md");
+            requirementFiles = ("docs/reqstream/print-mark-library/rendering/structure-tagger.yaml");
+        }
+
+        // The structure nodes come from the page layout; the elements, marked content, and annotations are PdfKit's
+        dependency StructureTagger to PrintMarkLibrary_PageLayout::PageLayout;
+        dependency StructureTagger to SharedPackages::PdfKit;
+    }
+}

@@ -1,0 +1,445 @@
+---
+# Software System Requirements for PrintMarkLibrary
+#
+# These requirements describe the externally visible behavior of the library (the DemaConsulting.PrintMark package)
+# from the perspective of its consumers, without specifying implementation details. Each requirement is a root of the
+# traceability tree (tag `system`) and links downward to the subsystem, unit, OTS, and Shared Package requirements
+# that satisfy it.
+
+sections:
+  - title: PrintMarkLibrary Requirements
+    requirements:
+      - id: PrintMark-Lib-CompileMarkdown
+        title: >-
+          The library shall compile Markdown sources into a PDF file and deliver it as bytes, to a stream, or to a file,
+          and shall report the number of pages of the document.
+        tags: [system]
+        justification: |
+          This is the purpose of the library: callers hand over Markdown and get a print-ready document, in whichever
+          form suits them, without any other program. A failing destination must be reported to the caller and must
+          never leave a damaged or half-written document behind, and a file destination is written atomically through
+          the file scope of the caller.
+        children:
+          - PrintMark-Compiler-Pipeline
+          - PrintMark-Compiler-Outputs
+          - PrintMark-Compiler-FileOutput
+          - PrintMark-Rendering-Pages
+          - PrintMark-Rendering-Text
+        tests:
+          - PrintMarkLibrary_Compile_Markdown_WritesPdfToStreamFileAndBytes
+          - PrintMarkLibrary_Compile_FailingOutput_ReportsIoErrorAndKeepsExistingOutput
+
+      - id: PrintMark-Lib-MultipleSources
+        title: >-
+          The library shall treat several Markdown sources as one document, in the order supplied, and shall
+          remember which source and line each part of the document came from.
+        tags: [system]
+        justification: |
+          Documentation is usually written as several files (chapters). Compiling them as one document in the
+          order the author lists them, while keeping each part tied to its file and line, lets the author
+          assemble a book and find the text behind any problem that is reported.
+        children:
+          - PrintMark-MarkdownParser-Sources
+          - PrintMark-MarkdownParser-SourceLocations
+          - PrintMark-DocumentModel-SourceLocations
+          - PrintMark-Compiler-Sources
+        tests:
+          - PrintMarkLibrary_MarkdownSource_FromFile_ReadsUtf8TextAndKeepsPath
+          - PrintMarkLibrary_MarkdownSource_FromFile_RelativePath_IsResolvedAgainstTheScopeBase
+          - PrintMarkLibrary_MarkdownSource_FromFile_MissingFile_ThrowsFileNotFoundException
+          - PrintMarkLibrary_MarkdownSource_InvalidArguments_ThrowArgumentExceptions
+          - PrintMarkLibrary_MultipleSources_TwoSources_ContentAppearsInSuppliedOrder
+
+      - id: PrintMark-Lib-FileAccess
+        title: >-
+          The library shall read a Markdown file and write a PDF file only through a file scope that the caller
+          supplies, so that the base folder, the link mode (follow, within, or block), and the allowed roots that the
+          caller chose govern every file that the library touches.
+        tags: [system]
+        justification: |
+          The library is used by tools that compile untrusted trees as well as by trusted ones, and later versions
+          resolve images and included files relative to the Markdown files. Every file access of the library goes
+          through the scope of the caller, so a link planted in a tree cannot make the library read or overwrite a file
+          that the caller did not allow, and the library has no file access of its own to audit.
+        children:
+          - PrintMark-Compiler-FileScope
+        tests:
+          - PrintMarkLibrary_MarkdownSource_FromFile_RelativePath_IsResolvedAgainstTheScopeBase
+          - PrintMarkLibrary_MarkdownSource_FromFile_LinkPolicyOfScope_GovernsWhichFilesAreRead
+          - PrintMarkLibrary_Compile_FilePath_ScopeGovernsOutput_RefusesOutsideRootAndNeverWritesThroughLinks
+      - id: PrintMark-Lib-Headings
+        title: >-
+          The library shall render the six levels of Markdown headings (written with number signs or with
+          underlines) as headings, in document order.
+        tags: [system]
+        justification: |
+          Headings carry the structure of a document. A reader, and an assistive technology that navigates by
+          heading, depends on every heading being present, in order, at the level the author wrote.
+        children:
+          - PrintMark-MarkdownParser-Headings
+          - PrintMark-MarkdownParser-HeadingIds
+          - PrintMark-DocumentModel-Blocks
+          - PrintMark-Layout-Headings
+        tests:
+          - PrintMarkLibrary_Headings_AllSixLevels_AppearInDocumentOrder
+
+      - id: PrintMark-Lib-InlineFormatting
+        title: >-
+          The library shall render emphasis, strong emphasis, strikethrough, code spans, and line breaks inside
+          paragraphs and keep the text of the paragraph intact.
+        tags: [system]
+        justification: |
+          Inline formatting is the most common Markdown the authors write. It must change only how the text looks,
+          never which words are printed, so the printed document says what the source says.
+        children:
+          - PrintMark-MarkdownParser-InlineFormatting
+          - PrintMark-DocumentModel-Inlines
+          - PrintMark-Layout-InlineFormatting
+          - PrintMark-Rendering-Decorations
+        tests:
+          - PrintMarkLibrary_InlineFormatting_EmphasisStrongStrikeCode_TextPreserved
+
+      - id: PrintMark-Lib-Lists
+        title: >-
+          The library shall render bulleted and numbered lists, nested to any depth, with a marker for every item.
+        tags: [system]
+        justification: |
+          Lists are how authors present steps and sets of items. Nesting and numbering must survive the
+          conversion, otherwise the document changes meaning.
+        children:
+          - PrintMark-MarkdownParser-Lists
+          - PrintMark-Layout-Lists
+        tests:
+          - PrintMarkLibrary_Lists_NestedBulletAndNumbered_MarkersAndTextPresent
+
+      - id: PrintMark-Lib-BlockQuotes
+        title: The library shall render block quotations, including quotations that contain other blocks.
+        tags: [system]
+        justification: |
+          Quotations mark text that is not the author's own voice. They must be present and set apart from the
+          surrounding text.
+        children:
+          - PrintMark-MarkdownParser-BlockQuotes
+          - PrintMark-Layout-BlockQuotes
+          - PrintMark-Rendering-Decorations
+        tests:
+          - PrintMarkLibrary_BlockQuotes_QuotedText_PresentInOutput
+
+      - id: PrintMark-Lib-CodeBlocks
+        title: >-
+          The library shall render fenced and indented code blocks in a fixed-pitch typeface with every character of
+          every source line kept in order (tabs are expanded to four-column tab stops and trailing blank lines at the
+          end of the block are dropped), every blank line kept as vertical space, and no reflow of words: a new line
+          starts only where the source has one or where a line is longer than the content width, which is wrapped at the
+          content edge instead of being clipped.
+        tags: [system]
+        justification: |
+          Technical documentation is full of code and commands. Whitespace and line structure are part of the
+          content, so code must be reproduced as written; a line wider than the page must neither run off the page
+          nor lose its end, so it is wrapped at the edge of the content area, never re-flowed at word boundaries.
+        children:
+          - PrintMark-MarkdownParser-CodeBlocks
+          - PrintMark-Layout-CodeBlocks
+          - PrintMark-Rendering-Decorations
+        tests:
+          - PrintMarkLibrary_CodeBlocks_FencedCode_PreservedVerbatim
+          - PrintMarkLibrary_CodeBlocks_IndentedCode_PreservedVerbatimInFixedPitch
+          - PrintMarkLibrary_CodeBlocks_LongLinesAndBlankLines_WrapAtContentEdgeAndKeepEveryLine
+          - PrintMarkLibrary_CodeBlocks_LongBlockOverSeveralPages_ContinuesWithoutLossAndKeepsBlankLines
+
+      - id: PrintMark-Lib-ThematicBreaks
+        title: The library shall render horizontal rules as a visible separation between the parts they divide.
+        tags: [system]
+        justification: |
+          A horizontal rule is the author's explicit request for a visible break between two parts of the text.
+        children:
+          - PrintMark-MarkdownParser-ThematicBreaks
+          - PrintMark-Layout-ThematicBreaks
+          - PrintMark-Rendering-Decorations
+        tests:
+          - PrintMarkLibrary_ThematicBreaks_Rule_SeparatesParagraphs
+
+      - id: PrintMark-Lib-Hyperlinks
+        title: >-
+          The library shall render links to absolute http, https, and mailto addresses (written as links,
+          autolinks, or bare addresses) as clickable links, and shall render other links as plain text.
+        tags: [system]
+        justification: |
+          Links to web and mail addresses stay useful in a PDF file. Links to relative files or anchors cannot be
+          followed from a stand-alone PDF file, and other schemes could be unsafe, so they are shown as text rather
+          than as links that do nothing or do harm.
+        children:
+          - PrintMark-MarkdownParser-Links
+          - PrintMark-Layout-Hyperlinks
+          - PrintMark-Rendering-Links
+        tests:
+          - PrintMarkLibrary_Hyperlinks_AbsoluteLink_ProducesLinkAnnotation
+          - PrintMarkLibrary_Hyperlinks_HttpAutolinksAndBareAddresses_AreClickableAndUnsafeSchemesAreText
+
+      - id: PrintMark-Lib-FrontMatter
+        title: The library shall not print a YAML front matter block at the start of a Markdown source.
+        tags: [system]
+        justification: |
+          Many Markdown files start with metadata between lines of three dashes. That block is configuration for
+          other tools, not text for the reader, so printing it would be a defect in every such file.
+        children:
+          - PrintMark-MarkdownParser-FrontMatter
+        tests:
+          - PrintMarkLibrary_FrontMatter_Block_NotPrinted
+
+      - id: PrintMark-Lib-UnsupportedConstructs
+        title: >-
+          The library shall never fail because of Markdown it cannot render: it shall replace an unsupported
+          construct (table, image, HTML, footnote) by readable text and report it, except HTML comments, which it
+          drops silently.
+        tags: [system]
+        justification: |
+          Authors reuse Markdown written for other renderers. Failing on the first unsupported construct would
+          make the tool unusable on such files, and silently dropping content would hide data loss, so the
+          document is completed with a fallback and every fallback is reported. A comment is invisible by definition,
+          so dropping it loses nothing.
+        children:
+          - PrintMark-MarkdownParser-UnsupportedTables
+          - PrintMark-MarkdownParser-UnsupportedImages
+          - PrintMark-MarkdownParser-UnsupportedHtml
+          - PrintMark-MarkdownParser-UnsupportedFootnotes
+          - PrintMark-MarkdownParser-NeverFails
+          - PrintMark-Layout-NeverFails
+        tests:
+          - PrintMarkLibrary_UnsupportedConstructs_TableImageHtml_WarnAndStillProducePdf
+
+      - id: PrintMark-Lib-Diagnostics
+        title: >-
+          The library shall report every problem as a diagnostic that has a severity, a stable code, a message, and,
+          where it applies, the source name and line of the text that caused it.
+        tags: [system]
+        justification: |
+          Callers and tools must decide programmatically whether a result is acceptable and must show the author
+          where to look. A stable code lets them match on a kind of problem without parsing message text.
+        children:
+          - PrintMark-Compiler-Diagnostics
+          - PrintMark-MarkdownParser-DiagnosticLocations
+        tests:
+          - PrintMarkLibrary_Diagnostics_Construction_ExposesAllFields
+          - PrintMarkLibrary_Diagnostics_SeveralSources_NameSourceAndLineOfEachConstruct
+
+      - id: PrintMark-Lib-PageSize
+        title: The library shall lay a document out on US Letter or ISO A4 pages.
+        tags: [system]
+        justification: |
+          Print-ready output must fit the paper of the reader: Letter in North America and A4 in most of the
+          rest of the world.
+        children:
+          - PrintMark-Theming-PageSizes
+          - PrintMark-Layout-Pages
+          - PrintMark-Compiler-Options
+        tests:
+          - PrintMarkLibrary_PageSize_A4AndLetter_ProduceMatchingMediaBoxes
+
+      - id: PrintMark-Lib-DefaultAppearance
+        title: >-
+          The library shall give a document a complete, readable appearance (typefaces, sizes, spacing, and
+          colors) without any configuration.
+        tags: [system]
+        justification: |
+          The first document an author compiles must already look finished. Readable defaults, including text
+          colors with enough contrast against the paper, make the output usable by readers with low vision.
+        children:
+          - PrintMark-Theming-DefaultAppearance
+          - PrintMark-Layout-BlockSpacing
+          - PrintMark-Theming-Variants
+        tests:
+          - PrintMarkLibrary_DefaultAppearance_NoConfiguration_ProducesStyledDocument
+
+      - id: PrintMark-Lib-EmbeddedFonts
+        title: >-
+          The library shall embed the fonts used by a document in the PDF output and shall not depend on fonts
+          installed on the machine that compiles it.
+        tags: [system]
+        justification: |
+          A PDF file that relies on installed fonts looks different, or cannot meet accessibility rules, on another
+          machine. Bundling and embedding the fonts makes the output the same everywhere and independent of the
+          build machine.
+        children:
+          - PrintMark-Theming-BundledFonts
+          - PrintMark-Layout-Fonts
+          - PrintMark-Rendering-Fonts
+        tests:
+          - PrintMarkLibrary_EmbeddedFonts_CompiledDocument_EmbedsLiberationSubsets
+
+      - id: PrintMark-Lib-TextWrapping
+        title: >-
+          The library shall wrap running text at spaces (and after hyphens inside words) so that every line fits
+          between the margins, keeping all words and starting a new line where the author asked for one.
+        tags: [system]
+        justification: |
+          Text that runs past the margin cannot be read or printed. Breaking only at word boundaries keeps the text
+          readable and honoring explicit line breaks keeps the formatting the author chose.
+        children:
+          - PrintMark-Layout-TextFlow
+        tests:
+          - PrintMarkLibrary_TextWrapping_LongParagraph_WrapsInsideMargins
+          - PrintMarkLibrary_TextWrapping_HyphenatedWords_BreakAfterHyphenWithoutLosingCharacters
+
+      - id: PrintMark-Lib-HeadingNumbers
+        title: >-
+          The library shall, when asked, number the headings of the document by their place in its outline (1, 1.1, 1.2,
+          2, and so on) and print the number as part of the heading.
+        tags: [system]
+        justification: |
+          Section numbers let readers and cross-references point at a section, as technical and regulated documents
+          require; they must follow the outline of the document so that they never skip or repeat.
+        children:
+          - PrintMark-Layout-HeadingNumbers
+        tests:
+          - PrintMarkLibrary_HeadingNumbers_NumberedHeadings_PrefixSectionNumbers
+
+      - id: PrintMark-Lib-Justification
+        title: >-
+          The library shall, when asked, justify the paragraphs of the document so that every full line spans the text
+          width, except the last line of a paragraph and lines that end at an explicit line break.
+        tags: [system]
+        justification: |
+          Justified text gives the clean edges that printed documents often use; sparse lines are left alone because
+          stretching them looks worse than a ragged edge.
+        children:
+          - PrintMark-Layout-Justification
+          - PrintMark-Rendering-Justification
+        tests:
+          - PrintMarkLibrary_Justification_JustifiedText_FillsLines
+
+      - id: PrintMark-Lib-LongContent
+        title: >-
+          The library shall keep all text inside the page margins, wrapping words that are longer than a line and
+          lines of code that are longer than the content width (at the content edge, not by clipping), without losing
+          any character.
+        tags: [system]
+        justification: |
+          Long addresses, identifiers, and lines of code are common in technical documents and must not run off the
+          page or be cut.
+        children:
+          - PrintMark-Layout-LongContent
+        tests:
+          - PrintMarkLibrary_LongContent_LongWordAndCodeLine_StayInsideMargins
+          - PrintMarkLibrary_CodeBlocks_LongLinesAndBlankLines_WrapAtContentEdgeAndKeepEveryLine
+
+      - id: PrintMark-Lib-Pagination
+        title: >-
+          The library shall continue a document on as many pages as it needs, in order and without losing content,
+          keeping a heading on the same page as the text after it and not leaving a single line of a paragraph alone at
+          the top or the bottom of a page.
+        tags: [system]
+        justification: |
+          Documents are longer than a page. A heading at the bottom of a page and single lines of a paragraph stranded
+          on a page are recognized typographic defects in print-ready documents.
+        children:
+          - PrintMark-Layout-Pagination
+        tests:
+          - PrintMarkLibrary_Pagination_LongDocument_KeepsHeadingsWithTextAndAvoidsWidowsAndOrphans
+
+      - id: PrintMark-Lib-HeaderFooter
+        title: >-
+          The library shall print a running header and footer on every page inside the margins, by default the document
+          title at the top and "Page N of M" at the bottom.
+        tags: [system]
+        justification: |
+          Page numbers and the title keep loose pages identifiable and let readers refer to a page.
+        children:
+          - PrintMark-Layout-HeaderFooter
+        tests:
+          - PrintMarkLibrary_HeaderFooter_EveryPage_ShowsTitleAndPageNumbers
+
+      - id: PrintMark-Lib-UnencodableCharacters
+        title: >-
+          The library shall replace each character that the bundled fonts cannot show by a question mark and report
+          each distinct such character once as a warning.
+        tags: [system]
+        justification: |
+          A character without a glyph would be drawn as an empty box and make the document inaccessible; replacing it
+          and warning the author completes the document without hiding the loss.
+        children:
+          - PrintMark-Layout-UnencodableCharacters
+        tests:
+          - PrintMarkLibrary_UnencodableCharacters_Text_ReplacedByQuestionMarkAndReported
+
+      - id: PrintMark-Lib-TaggedPdf
+        title: >-
+          The library shall record the structure of the document (headings, paragraphs, lists with their markers,
+          quotations, code, and links) in the PDF output as tagged structure that an accessibility checker accepts, and
+          shall mark page decoration as such.
+        tags: [system]
+        justification: |
+          Tagged structure is what makes a PDF file usable with assistive technology and is a requirement for
+          accessible, regulated documentation.
+        children:
+          - PrintMark-Layout-StructureInformation
+          - PrintMark-Rendering-Structure
+          - PrintMark-Rendering-StructureContinuity
+          - PrintMark-Rendering-ReadableText
+          - PrintMark-Rendering-HeadingLevels
+          - PrintMark-Rendering-PageDecoration
+          - PrintMark-Compiler-AccessibilityCheck
+        tests:
+          - PrintMarkLibrary_TaggedPdf_CompiledDocument_PassesAccessibilityChecker
+
+      - id: PrintMark-Lib-Deterministic
+        title: >-
+          The library shall produce byte-identical output for identical sources and options on the same .NET runtime,
+          without reading the clock, the machine, the user, or random values (a creation date is recorded only when
+          the options supply one), and shall produce equivalent output, with the same decoded content, but not
+          necessarily the same bytes, on different .NET runtimes.
+        tags: [system]
+        justification: |
+          Reproducible output lets documents be rebuilt and compared, which compliance workflows depend on. The output
+          records a creation date only when the caller supplies one, so no clock reading can make two runs differ.
+          Two .NET runtimes can compress the streams of a file differently while both results are valid and decode to
+          the same content, so the library promises identical bytes per runtime and identical content across runtimes.
+        children:
+          - PrintMark-Layout-Determinism
+          - PrintMark-Rendering-Determinism
+          - PrintMark-Compiler-Deterministic
+        tests:
+          - PrintMarkLibrary_Deterministic_SameInputTwice_GivesIdenticalBytes
+
+      - id: PrintMark-Lib-Metadata
+        title: >-
+          The library shall record the title, author, subject, keywords, and language that the caller gives, and the
+          creation date when the caller gives one, in the PDF file, and shall derive a title when none is given.
+        tags: [system]
+        justification: |
+          Metadata identifies a document in file managers and archives, and the title and language are required for an
+          accessible document; a caller who gives no title must still get a document that has one.
+        children:
+          - PrintMark-Rendering-Metadata
+          - PrintMark-Rendering-MetadataCreationDate
+          - PrintMark-Rendering-MetadataEscaping
+          - PrintMark-Compiler-Title
+        tests:
+          - PrintMarkLibrary_Metadata_Options_AreWrittenToInfoAndXmp
+
+      - id: PrintMark-Lib-EmptyInput
+        title: >-
+          The library shall compile sources without content into a document of one blank page and shall report a note.
+        tags: [system]
+        justification: |
+          Empty files happen (a chapter that is not written yet); they must not fail the compilation of a whole
+          book, and the note tells the author that nothing was printed.
+        children:
+          - PrintMark-Compiler-EmptyDocument
+        tests:
+          - PrintMarkLibrary_EmptyInput_BlankSource_GivesOneBlankPageAndNote
+
+      - id: PrintMark-Lib-InvalidArguments
+        title: >-
+          The library shall reject misuse of its API with argument exceptions, naming the problem: no sources, a null
+          source, two sources with the same name, a missing output, and invalid options.
+        tags: [system]
+        justification: |
+          Mistakes of the caller are programming errors that must surface where they are made, before anything is
+          written, and must not be mistaken for problems of the Markdown.
+        children:
+          - PrintMark-Compiler-SourceList
+          - PrintMark-Compiler-OutputArgument
+          - PrintMark-Compiler-OptionValidation
+        tests:
+          - PrintMarkLibrary_InvalidArguments_NullEmptyDuplicateAndBadOptions_ThrowArgumentExceptions

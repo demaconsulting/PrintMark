@@ -1,0 +1,557 @@
+using System.Globalization;
+using System.Text;
+using DemaConsulting.PrintMark.Theming;
+
+namespace DemaConsulting.PrintMark.Layout;
+
+/// <summary>
+///     How one stretch of text looks: its font face and size, color, decorations, and the link it belongs to.
+/// </summary>
+/// <remarks>
+///     Two runs with equal styles are drawn identically, so the line breaker merges neighbors with equal styles into
+///     one segment. Equality is by value, except that faces and link elements compare by reference (one object per
+///     face and per link), which is what makes two runs of the same link equal.
+/// </remarks>
+/// <param name="Face">The font face.</param>
+/// <param name="Size">Font size in points.</param>
+/// <param name="Color">Text color.</param>
+/// <param name="Underline">Whether the text is underlined.</param>
+/// <param name="Strikethrough">Whether the text is struck through.</param>
+/// <param name="Background">Color of a panel behind the text, or <see langword="null"/> for none.</param>
+/// <param name="Link">The link element the text belongs to, or <see langword="null"/>.</param>
+internal sealed record RunStyle(
+    FontFace Face,
+    double Size,
+    Rgb Color,
+    bool Underline,
+    bool Strikethrough,
+    Rgb? Background,
+    StructureNode? Link);
+
+/// <summary>
+///     An element of the flat input of the line breaker: either text in a style or a forced line break.
+/// </summary>
+internal interface IInlineItem;
+
+/// <summary>
+///     Text in one style, as it appears in the document (including any white space).
+/// </summary>
+/// <param name="Text">The text; every character must be showable by the face of <paramref name="Style"/>.</param>
+/// <param name="Style">How the text looks.</param>
+internal sealed record TextItem(string Text, RunStyle Style) : IInlineItem;
+
+/// <summary>
+///     A line break that the author asked for; it always ends the current line.
+/// </summary>
+internal sealed record ForcedBreak : IInlineItem;
+
+/// <summary>
+///     A stretch of text of one style on a line.
+/// </summary>
+/// <param name="Text">The text of the segment.</param>
+/// <param name="Style">How the text looks.</param>
+/// <param name="Width">The natural width of the text in points, before any justification.</param>
+internal sealed record LineSegment(string Text, RunStyle Style, double Width);
+
+/// <summary>
+///     One line of text produced by the line breaker.
+/// </summary>
+/// <param name="Segments">The segments from left to right; empty for a blank line.</param>
+/// <param name="Width">The natural width of the line in points (the sum of the segment widths).</param>
+/// <param name="ExtraSpace">Points that justification adds to every space character of the line; 0 when not justified.</param>
+internal sealed record TextLine(IReadOnlyList<LineSegment> Segments, double Width, double ExtraSpace)
+{
+    /// <summary>
+    ///     Gets the text of the line: the text of all segments joined.
+    /// </summary>
+    public string Text => string.Concat(Segments.Select(segment => segment.Text));
+
+    /// <summary>
+    ///     Gets the number of space characters in the line.
+    /// </summary>
+    public int SpaceCount => Segments.Sum(segment => segment.Text.Count(c => c == ' '));
+
+    /// <summary>
+    ///     Gets the width of the line after justification: the natural width plus the extra space of every space.
+    /// </summary>
+    public double JustifiedWidth => Width + (ExtraSpace * SpaceCount);
+}
+
+/// <summary>
+///     Breaks inline content into lines that fit a given width.
+/// </summary>
+/// <remarks>
+///     <para>
+///         The breaker exists so that every kind of text block (paragraphs, headings, list items, code) wraps by the same
+///         rules and so that the rules can be verified without any page or document around them. It is a greedy
+///         algorithm: each line takes as many words as fit, which is predictable and easy to verify; it does not
+///         hyphenate words, it only breaks at spaces and after hyphens and dashes inside words.
+///     </para>
+///     <para>
+///         The input is flat text items in styles plus forced breaks; the output is lines of merged segments. Widths are
+///         measured with the face of each item, so a line never exceeds the width by more than rounding, except that a
+///         single character wider than the whole line still gets a line of its own so that layout always progresses.
+///     </para>
+///     <para>
+///         All members are pure functions of their arguments and safe for concurrent use.
+///     </para>
+/// </remarks>
+internal static class LineBreaker
+{
+    /// <summary>
+    ///     Tolerance in points when comparing a measured width with the available width, so that a word that fits
+    ///     exactly is not pushed to the next line by floating-point rounding.
+    /// </summary>
+    private const double Tolerance = 0.001;
+
+    /// <summary>
+    ///     The kinds of piece that the input is tokenized into.
+    /// </summary>
+    private enum PieceKind
+    {
+        /// <summary>Part of a word: text that is not white space.</summary>
+        Word,
+
+        /// <summary>A breaking space between words.</summary>
+        Space,
+
+        /// <summary>A forced line break.</summary>
+        Forced
+    }
+
+    /// <summary>
+    ///     A measured piece of the input: a part of a word, one space, or a forced break.
+    /// </summary>
+    /// <param name="Kind">What the piece is.</param>
+    /// <param name="Text">The text of the piece; empty for a forced break.</param>
+    /// <param name="Style">The style of the piece; <see langword="null"/> for a forced break.</param>
+    /// <param name="Width">The natural width of the piece in points.</param>
+    /// <param name="BreakAfter">
+    ///     Whether the line may break after this piece; the pieces up to and including one with this flag form an
+    ///     unbreakable chunk.
+    /// </param>
+    private sealed record Piece(PieceKind Kind, string Text, RunStyle? Style, double Width, bool BreakAfter);
+
+    /// <summary>
+    ///     Breaks text into lines no wider than a width, optionally justifying them.
+    /// </summary>
+    /// <remarks>
+    ///     <para>
+    ///         White space of any kind (except non-breaking spaces) between words becomes one ordinary space; leading
+    ///         and trailing white space of a line is dropped. A line may break at a space, after a hyphen or dash that
+    ///         follows a letter or digit, and at a forced break. A word that is wider than a line moves to a line of its
+    ///         own and is split between characters, so no line is wider than <paramref name="width"/> unless one
+    ///         character alone is.
+    ///     </para>
+    ///     <para>
+    ///         When <paramref name="justify"/> is <see langword="true"/>, every line except the last one and the lines
+    ///         that end at a forced break gets extra space on its spaces so that it fills the width; a line without
+    ///         spaces is left as it is.
+    ///     </para>
+    /// </remarks>
+    /// <param name="items">The text items and forced breaks in order. Must not be null; may be empty.</param>
+    /// <param name="width">The available width in points. Should be positive.</param>
+    /// <param name="justify"><see langword="true"/> to widen the spaces of full lines so they fill the width.</param>
+    /// <returns>The lines in order; empty when the input holds no text and no forced break.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="items"/> is null.</exception>
+    public static IReadOnlyList<TextLine> Break(IReadOnlyList<IInlineItem> items, double width, bool justify)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+
+        // Step 1: cut the input into measured pieces (words, spaces, forced breaks) with their break opportunities
+        var pieces = Tokenize(items);
+
+        // Step 2: fill lines greedily
+        var builder = new LineBuilder(width);
+        var index = 0;
+        while (index < pieces.Count)
+        {
+            var piece = pieces[index];
+            if (piece.Kind == PieceKind.Forced)
+            {
+                builder.EndLine(forced: true);
+                index++;
+            }
+            else if (piece.Kind == PieceKind.Space)
+            {
+                builder.AddSpace(piece);
+                index++;
+            }
+            else
+            {
+                // Collect the unbreakable chunk: word pieces up to and including the first one a line may break after
+                var chunk = new List<Piece>();
+                while (index < pieces.Count && pieces[index].Kind == PieceKind.Word)
+                {
+                    chunk.Add(pieces[index]);
+                    index++;
+                    if (chunk[^1].BreakAfter)
+                    {
+                        break;
+                    }
+                }
+
+                builder.AddChunk(chunk);
+            }
+        }
+
+        builder.EndLine(forced: false, onlyIfNotEmpty: true);
+
+        // Step 3: a break at the end of the text starts no line after it (the builder never emits one), but the blank
+        // lines between consecutive breaks stay; input without any text gives no lines at all
+        var lines = builder.Lines;
+        if (lines.All(entry => entry.Line.Segments.Count == 0))
+        {
+            lines.Clear();
+        }
+
+        // Step 4: distribute the leftover width over the spaces of the full lines when justifying
+        var result = new List<TextLine>(lines.Count);
+        for (var i = 0; i < lines.Count; i++)
+        {
+            var (line, forced) = lines[i];
+            var spaces = line.SpaceCount;
+            if (justify && !forced && i < lines.Count - 1 && spaces > 0 && line.Width < width)
+            {
+                line = line with { ExtraSpace = (width - line.Width) / spaces };
+            }
+
+            result.Add(line);
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    ///     Wraps one line of preformatted text (code) at a width, keeping every character, including spaces.
+    /// </summary>
+    /// <remarks>
+    ///     Code must reproduce exactly what was written, so the text is neither trimmed nor reflowed and spaces are
+    ///     kept. A line that is too long is cut between characters, as many as fit per line, because code has no words
+    ///     to break at.
+    /// </remarks>
+    /// <param name="text">One line of text without line feeds; every character must be showable. Must not be null.</param>
+    /// <param name="style">How the text looks. Must not be null.</param>
+    /// <param name="width">The available width in points. Should be positive.</param>
+    /// <returns>At least one line; a single empty line when <paramref name="text"/> is empty.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="text"/> or <paramref name="style"/> is null.</exception>
+    public static IReadOnlyList<TextLine> WrapPreformatted(string text, RunStyle style, double width)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentNullException.ThrowIfNull(style);
+
+        var lines = new List<TextLine>();
+        var current = new StringBuilder();
+        var currentWidth = 0.0;
+
+        // Add text elements until the next one would overflow; always take at least one element per line
+        var elements = StringInfo.GetTextElementEnumerator(text);
+        while (elements.MoveNext())
+        {
+            var element = (string)elements.Current;
+            var elementWidth = style.Face.Measure(element, style.Size);
+            if (current.Length > 0 && currentWidth + elementWidth > width + Tolerance)
+            {
+                lines.Add(CreateCodeLine(current.ToString(), style, currentWidth));
+                current.Clear();
+                currentWidth = 0;
+            }
+
+            current.Append(element);
+            currentWidth += elementWidth;
+        }
+
+        // The last (or only) line is emitted even when empty so that blank lines of code are kept
+        lines.Add(CreateCodeLine(current.ToString(), style, currentWidth));
+        return lines;
+    }
+
+    /// <summary>
+    ///     Creates a line of preformatted text from its text and measured width.
+    /// </summary>
+    /// <param name="text">The text of the line; may be empty.</param>
+    /// <param name="style">The style of the text.</param>
+    /// <param name="width">The measured width of the text.</param>
+    /// <returns>The line; it has no segments when the text is empty.</returns>
+    private static TextLine CreateCodeLine(string text, RunStyle style, double width) =>
+        text.Length == 0
+            ? new TextLine([], 0, 0)
+            : new TextLine([new LineSegment(text, style, width)], width, 0);
+
+    /// <summary>
+    ///     Cuts the input into measured pieces.
+    /// </summary>
+    /// <param name="items">The input items.</param>
+    /// <returns>The pieces in order.</returns>
+    private static List<Piece> Tokenize(IReadOnlyList<IInlineItem> items)
+    {
+        var pieces = new List<Piece>();
+
+        // A space is only emitted after a word; starting in the "after space" state drops leading white space
+        var afterSpace = true;
+
+        // The last character of the current word, carried across items so that a dash at the start of a styled item
+        // still follows the letter or digit that ended the previous item
+        Rune? previous = null;
+        foreach (var item in items)
+        {
+            if (item is ForcedBreak)
+            {
+                pieces.Add(new Piece(PieceKind.Forced, string.Empty, null, 0, true));
+                afterSpace = true;
+                previous = null;
+            }
+            else if (item is TextItem text)
+            {
+                TokenizeText(text, pieces, ref afterSpace, ref previous);
+            }
+        }
+
+        return pieces;
+    }
+
+    /// <summary>
+    ///     Cuts one text item into word and space pieces.
+    /// </summary>
+    /// <param name="item">The text item.</param>
+    /// <param name="pieces">The list that receives the pieces.</param>
+    /// <param name="afterSpace">
+    ///     Whether the previous character (possibly of an earlier item) was a space, so that runs of white space across
+    ///     item boundaries collapse into one space.
+    /// </param>
+    /// <param name="previous">
+    ///     The previous character of the current word (possibly of an earlier item), or <see langword="null"/> at the
+    ///     start of a word and after a break opportunity, so that a dash after a letter or digit is recognized across
+    ///     item boundaries.
+    /// </param>
+    private static void TokenizeText(TextItem item, List<Piece> pieces, ref bool afterSpace, ref Rune? previous)
+    {
+        var style = item.Style;
+        var word = new StringBuilder();
+
+        foreach (var rune in item.Text.EnumerateRunes())
+        {
+            if (FontLibrary.IsBreakingWhitespace(rune))
+            {
+                // End the word and emit one space unless the previous character already was one
+                FlushWord(word, style, pieces, breakAfter: true);
+                if (!afterSpace)
+                {
+                    pieces.Add(new Piece(PieceKind.Space, " ", style, style.Face.Measure(" ", style.Size), true));
+                    afterSpace = true;
+                }
+
+                previous = null;
+                continue;
+            }
+
+            word.Append(rune);
+            afterSpace = false;
+
+            // A hyphen or dash inside a word, after a letter or digit, is a place where a line may break
+            if (previous is { } before && IsBreakableDash(rune) && Rune.IsLetterOrDigit(before))
+            {
+                FlushWord(word, style, pieces, breakAfter: true);
+                previous = null;
+                continue;
+            }
+
+            previous = rune;
+        }
+
+        FlushWord(word, style, pieces, breakAfter: false);
+    }
+
+    /// <summary>
+    ///     Determines whether a line may break after a character, as a hyphen or dash inside a word.
+    /// </summary>
+    /// <param name="rune">The character.</param>
+    /// <returns><see langword="true"/> for the hyphen-minus, the hyphen, and the en and em dashes.</returns>
+    private static bool IsBreakableDash(Rune rune) => rune.Value is 0x2D or 0x2010 or 0x2013 or 0x2014;
+
+    /// <summary>
+    ///     Emits the collected word characters as one piece and clears the buffer.
+    /// </summary>
+    /// <param name="word">The collected characters.</param>
+    /// <param name="style">The style of the characters.</param>
+    /// <param name="pieces">The list that receives the piece.</param>
+    /// <param name="breakAfter">Whether a line may break after the piece.</param>
+    private static void FlushWord(StringBuilder word, RunStyle style, List<Piece> pieces, bool breakAfter)
+    {
+        if (word.Length == 0)
+        {
+            // An empty flush before a space still has to mark the previous piece as a break opportunity
+            if (breakAfter && pieces.Count > 0 && pieces[^1].Kind == PieceKind.Word && !pieces[^1].BreakAfter)
+            {
+                pieces[^1] = pieces[^1] with { BreakAfter = true };
+            }
+
+            return;
+        }
+
+        var text = word.ToString();
+        word.Clear();
+        pieces.Add(new Piece(PieceKind.Word, text, style, style.Face.Measure(text, style.Size), breakAfter));
+    }
+
+    /// <summary>
+    ///     Accumulates pieces into lines of a given width.
+    /// </summary>
+    private sealed class LineBuilder
+    {
+        /// <summary>
+        ///     The available width of a line in points.
+        /// </summary>
+        private readonly double _width;
+
+        /// <summary>
+        ///     The pieces of the line under construction, never ending in a space.
+        /// </summary>
+        private readonly List<Piece> _current = [];
+
+        /// <summary>
+        ///     The natural width of the line under construction in points.
+        /// </summary>
+        private double _currentWidth;
+
+        /// <summary>
+        ///     The space that was seen after the last word and is added only if another chunk follows on the same line.
+        /// </summary>
+        private Piece? _pendingSpace;
+
+        /// <summary>
+        ///     Initializes a new instance of the <see cref="LineBuilder"/> class.
+        /// </summary>
+        /// <param name="width">The available width of a line in points.</param>
+        public LineBuilder(double width)
+        {
+            _width = width;
+        }
+
+        /// <summary>
+        ///     Gets the finished lines, each with whether it ended at a forced break.
+        /// </summary>
+        public List<(TextLine Line, bool Forced)> Lines { get; } = [];
+
+        /// <summary>
+        ///     Remembers a space that will be kept only if another word follows on the same line.
+        /// </summary>
+        /// <param name="space">The space piece.</param>
+        public void AddSpace(Piece space)
+        {
+            // A space at the start of a line is dropped; it is also dropped at its end because it is only added when a
+            // chunk follows on the same line
+            if (_current.Count > 0)
+            {
+                _pendingSpace = space;
+            }
+        }
+
+        /// <summary>
+        ///     Places an unbreakable chunk on the current line, or on a new line when it does not fit.
+        /// </summary>
+        /// <param name="chunk">The pieces of the chunk.</param>
+        public void AddChunk(List<Piece> chunk)
+        {
+            var chunkWidth = chunk.Sum(piece => piece.Width);
+            var space = _pendingSpace;
+            _pendingSpace = null;
+            var spaceWidth = space?.Width ?? 0;
+
+            // The chunk fits on the line that is being built
+            if (_current.Count > 0 && _currentWidth + spaceWidth + chunkWidth <= _width + Tolerance)
+            {
+                if (space is not null)
+                {
+                    _current.Add(space);
+                    _currentWidth += spaceWidth;
+                }
+
+                _current.AddRange(chunk);
+                _currentWidth += chunkWidth;
+                return;
+            }
+
+            // Otherwise it starts a new line (the pending space is dropped with the line break)
+            EndLine(forced: false, onlyIfNotEmpty: true);
+            if (chunkWidth <= _width + Tolerance)
+            {
+                _current.AddRange(chunk);
+                _currentWidth = chunkWidth;
+                return;
+            }
+
+            // The chunk is wider than a whole line: split it between characters
+            SplitChunk(chunk);
+        }
+
+        /// <summary>
+        ///     Ends the line under construction.
+        /// </summary>
+        /// <param name="forced">Whether the line ends at a forced break (such lines are never justified).</param>
+        /// <param name="onlyIfNotEmpty">When <see langword="true"/>, an empty line is not emitted.</param>
+        public void EndLine(bool forced, bool onlyIfNotEmpty = false)
+        {
+            _pendingSpace = null;
+            if (onlyIfNotEmpty && _current.Count == 0)
+            {
+                return;
+            }
+
+            Lines.Add((CreateLine(), forced));
+            _current.Clear();
+            _currentWidth = 0;
+        }
+
+        /// <summary>
+        ///     Splits a chunk that is wider than a line between characters, filling lines until it is placed.
+        /// </summary>
+        /// <param name="chunk">The pieces of the chunk.</param>
+        private void SplitChunk(List<Piece> chunk)
+        {
+            foreach (var piece in chunk)
+            {
+                var style = piece.Style!;
+                var elements = StringInfo.GetTextElementEnumerator(piece.Text);
+                while (elements.MoveNext())
+                {
+                    var element = (string)elements.Current;
+                    var elementWidth = style.Face.Measure(element, style.Size);
+
+                    // Start a new line when the element does not fit; an empty line takes it regardless
+                    if (_current.Count > 0 && _currentWidth + elementWidth > _width + Tolerance)
+                    {
+                        EndLine(forced: false);
+                    }
+
+                    _current.Add(new Piece(PieceKind.Word, element, style, elementWidth, true));
+                    _currentWidth += elementWidth;
+                }
+            }
+        }
+
+        /// <summary>
+        ///     Creates a line from the pieces collected so far, merging neighbors that have the same style.
+        /// </summary>
+        /// <returns>The line; it has no segments when nothing was collected.</returns>
+        private TextLine CreateLine()
+        {
+            var segments = new List<LineSegment>();
+            foreach (var piece in _current)
+            {
+                var style = piece.Style!;
+                if (segments.Count > 0 && segments[^1].Style == style)
+                {
+                    var last = segments[^1];
+                    segments[^1] = last with { Text = last.Text + piece.Text, Width = last.Width + piece.Width };
+                }
+                else
+                {
+                    segments.Add(new LineSegment(piece.Text, style, piece.Width));
+                }
+            }
+
+            return new TextLine(segments, segments.Sum(segment => segment.Width), 0);
+        }
+    }
+}

@@ -1,0 +1,208 @@
+---
+# Software Unit Requirements for PdfRenderer
+#
+# These requirements describe what the PdfRenderer unit must do: draw the pages of a layout into a PDF file with the
+# embedded fonts, draw every kind of placed item (text, justified text, panels, rules, underlines), tag the content,
+# make links clickable, mark the running header and footer as decoration, write the metadata, and give reproducible
+# output. Each is a child of the Rendering subsystem requirement it helps satisfy, states one criterion that a unit
+# test can show, and links down to the PdfKit requirements it relies on.
+
+sections:
+  - title: PrintMarkLibrary Requirements
+    sections:
+      - title: Rendering Requirements
+        sections:
+          - title: PdfRenderer Requirements
+            requirements:
+              - id: PrintMark-PdfRenderer-Pages
+                title: >-
+                  The PdfRenderer shall create one PDF page of the size of the layout for each page of the layout, and
+                  give a layout without items a valid blank page.
+                justification: |
+                  A missing page, or a page of the wrong size, would make the file differ from the layout that was
+                  computed; an empty layout is still a document.
+                tests:
+                  - PdfRenderer_Render_TextLine_DrawsTextAtLayoutPosition
+                  - PdfRenderer_Render_EmptyPageAndEmbeddedFont_AreValid
+                children:
+                  - PrintMark-Shared-PdfKit-PageContent
+
+              - id: PrintMark-PdfRenderer-TextPlacement
+                title: >-
+                  The PdfRenderer shall draw each run of text in the font face, size, and color of the run, starting at
+                  its position converted from the layout coordinates (origin at the top left) to the PDF coordinates.
+                justification: |
+                  The renderer is the only place that knows the PDF coordinate system; a position that is off by the
+                  page height, or a run in another face, size, or color, would put the content in the wrong place or
+                  make it look different from the layout.
+                tests:
+                  - PdfRenderer_Render_TextLine_DrawsTextAtLayoutPosition
+
+              - id: PrintMark-PdfRenderer-Text
+                title: >-
+                  The PdfRenderer shall end each line of running text, but not a line of code, with a blank space, so
+                  that the words at the end of one line and the start of the next stay apart when the text is extracted.
+                justification: |
+                  Text extraction (search, copy and paste, indexing) sees the glyphs in drawing order and not where
+                  lines end; without a space the last word of a line and the first word of the next would be read as one
+                  word.
+                tests:
+                  - PdfRenderer_Render_LineEnds_RunningTextGetsTrailingSpaceButCodeDoesNot
+
+              - id: PrintMark-PdfRenderer-Fonts
+                title: >-
+                  The PdfRenderer shall draw each run with the embedded font face of the run, so that the file holds a
+                  subset of that face and no font that depends on the reader.
+                justification: |
+                  Embedding is what makes the document look the same everywhere and satisfy accessibility rules; drawing
+                  with the face that layout measured keeps measured and drawn widths equal.
+                tests:
+                  - PdfRenderer_Render_EmptyPageAndEmbeddedFont_AreValid
+                  - PdfRenderer_Render_EmbeddedFonts_AreSubsetsWithGlyphsForEveryDrawnCharacter
+
+              - id: PrintMark-PdfRenderer-Justification
+                title: >-
+                  The PdfRenderer shall draw each space of a justified line widened by the extra space that layout
+                  recorded, by adjusting the position after the space, and shall keep the space in the text.
+                justification: |
+                  A PDF file cannot widen the spaces of embedded fonts with word spacing; explicit adjustments are the
+                  only way, and keeping the space character keeps the word gap for readers that look at the text.
+                tests:
+                  - PdfRenderer_Render_JustifiedLine_WidensEachSpaceByExtraSpace
+
+              - id: PrintMark-PdfRenderer-Decorations
+                title: >-
+                  The PdfRenderer shall draw panels, bars, and rules as filled rectangles that are artifacts and not
+                  part of the document structure, joining panels and bars that touch into one rectangle so that no seam
+                  shows between lines.
+                justification: |
+                  These elements carry no content; if they were tagged they would clutter the structure, and if they
+                  were left untagged the accessibility checker would reject the file. A panel cut into one rectangle per
+                  line shows hairline seams in some viewers.
+                tests:
+                  - PdfRenderer_Render_FillAndRule_AreDrawnAsArtifactRectangles
+                  - PdfRenderer_Render_ContiguousFills_AreDrawnAsOneRectangle
+
+              - id: PrintMark-PdfRenderer-RunDecorations
+                title: >-
+                  The PdfRenderer shall draw the underline, the strike-through line, and the background panel of a run
+                  as artifacts, at positions derived from the font metrics and as wide as the run.
+                justification: |
+                  Link underlines, struck-through text, and inline code panels are part of how the document looks but
+                  carry no content; their positions must follow the font so that they sit where a reader expects them.
+                tests:
+                  - PdfRenderer_Render_RunDecorations_AreDrawnAroundTheText
+
+              - id: PrintMark-PdfRenderer-Artifacts
+                title: >-
+                  The PdfRenderer shall draw running header and footer text as pagination artifacts with the header or
+                  footer subtype, outside the document structure.
+                justification: |
+                  Header and footer repeat on every page; as artifacts they are skipped by assistive technology and the
+                  document structure holds the content only.
+                tests:
+                  - PdfRenderer_Render_HeaderAndFooter_AreArtifactsOutsideTheStructure
+
+              - id: PrintMark-PdfRenderer-Tagging
+                title: >-
+                  The PdfRenderer shall draw every line of content inside the structure element that layout gave it, in
+                  the order of the layout, keeping an element that runs over lines or pages as one element.
+                justification: |
+                  Untagged content is inaccessible, and an element that is split per line or per page breaks the
+                  reading order and the meaning.
+                tests:
+                  - PdfRenderer_Render_ParagraphOverPageBreak_IsOneElementOnTwoPages
+
+              - id: PrintMark-PdfRenderer-OrphanContent
+                title: >-
+                  The PdfRenderer shall refuse a line of content that has no structure element, also when the line has
+                  no text.
+                justification: |
+                  A content line without an element is a defect of the producer that must not be hidden by drawing it
+                  untagged, or by drawing nothing because the line happens to be empty.
+                tests:
+                  - PdfRenderer_Render_ContentWithoutStructure_ThrowsInvalidOperationException
+                  - PdfRenderer_Render_EmptyContentLineWithoutStructure_ThrowsInvalidOperationException
+                  - PdfRenderer_Render_EmptyContentLineWithStructure_IsAcceptedAndDrawsNothing
+
+              - id: PrintMark-PdfRenderer-Links
+                title: >-
+                  The PdfRenderer shall give each stretch of linked text a clickable area at the position layout gave
+                  (or derived from the text when layout gave none) that opens the address of the link, describes the
+                  link with its text, and is part of the link element.
+                justification: |
+                  Links must work on every line they cover and be reachable through the structure.
+                tests:
+                  - PdfRenderer_Render_Link_HasAnnotationInsideLinkElement
+                  - PdfRenderer_Render_WrappedLink_IsOneElementWithAnAreaPerLine
+                children:
+                  - PrintMark-Shared-PdfKit-LinkAnnotations
+
+              - id: PrintMark-PdfRenderer-LinkWarning
+                title: >-
+                  The PdfRenderer shall report a warning and keep the text when the address of a link cannot be written.
+                justification: |
+                  An address that cannot be written must not make the compilation fail or hide the text.
+                tests:
+                  - PdfRenderer_Render_UnwritableLinkTarget_ReportsWarningAndKeepsText
+
+              - id: PrintMark-PdfRenderer-Metadata
+                title: >-
+                  The PdfRenderer shall write the title, the producer, and the language, and the author, subject, and
+                  keywords when given, to the information dictionary and to the XMP metadata, and no optional field that
+                  was not given.
+                justification: |
+                  The metadata is read by tools that index and archive documents; an invented field would be wrong
+                  information in the file.
+                tests:
+                  - PdfRenderer_Render_Metadata_IsWrittenToInfoAndXmp
+                  - PdfRenderer_Render_NoOptionalMetadata_WritesNoDatesAndNoOptionalFields
+                children:
+                  - PrintMark-Shared-PdfKit-DocumentMetadata
+
+              - id: PrintMark-PdfRenderer-CreationDate
+                title: >-
+                  The PdfRenderer shall write the creation date, to the whole second with its offset from UTC, to the
+                  information dictionary and to the XMP metadata when it is given, and no date when it is not.
+                justification: |
+                  A date that the caller chose identifies the document; a date read from the clock would corrupt
+                  reproducibility.
+                tests:
+                  - PdfRenderer_Render_CreationDate_IsWrittenToTheSecondWithOffset
+                  - PdfRenderer_Render_NoOptionalMetadata_WritesNoDatesAndNoOptionalFields
+
+              - id: PrintMark-PdfRenderer-MetadataEscaping
+                title: >-
+                  The PdfRenderer shall write user text in the metadata with markup characters escaped, drop the
+                  characters that XML cannot hold (control characters and unpaired surrogates), and keep every valid
+                  character, including U+FFFD and characters outside the basic plane.
+                justification: |
+                  Invalid XML or injected markup would corrupt the metadata of the file, while dropping valid text would
+                  change what the author wrote.
+                tests:
+                  - PdfRenderer_Render_Metadata_EscapesUserTextAndKeepsValidCharacters
+
+              - id: PrintMark-PdfRenderer-Arguments
+                title: >-
+                  The PdfRenderer shall reject a null layout or null settings with an argument exception, and an empty
+                  title or language with an argument exception.
+                justification: |
+                  An empty title or language would make the file inaccessible; these are errors of the caller that must
+                  be reported, not written.
+                tests:
+                  - PdfRenderer_Render_InvalidArguments_Throw
+
+              - id: PrintMark-PdfRenderer-Deterministic
+                title: >-
+                  The PdfRenderer shall give the same bytes for the same layout and settings on the same runtime, shall
+                  give files with the same content on different runtimes, and shall offer to leave the streams of the
+                  file uncompressed.
+                justification: |
+                  The renderer takes no input but its arguments, so the file can be rebuilt and compared. The compressor
+                  belongs to the runtime and may produce other bytes on another runtime for the same content; leaving
+                  the streams uncompressed takes it out of the file.
+                tests:
+                  - PdfRenderer_Render_SameLayout_GivesIdenticalBytes
+                children:
+                  - PrintMark-Shared-PdfKit-DeterministicOutput
+                  - PrintMark-Shared-PdfKit-StreamCompression

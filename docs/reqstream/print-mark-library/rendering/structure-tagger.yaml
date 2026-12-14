@@ -1,0 +1,84 @@
+---
+# Software Unit Requirements for StructureTagger
+#
+# These requirements describe what the StructureTagger unit must do: map the roles of content to the standard structure
+# types of tagged PDF, tag headings by their outline depth, nest the elements in reading order, keep one element for
+# content that runs over lines and pages, end every element when it finishes, and attach the clickable areas of links
+# to their elements. How elements are opened and ended is a matter of the design. Each is a child of the Rendering
+# subsystem requirement it helps satisfy, and links down to the PdfKit requirement it relies on.
+
+sections:
+  - title: PrintMarkLibrary Requirements
+    sections:
+      - title: Rendering Requirements
+        sections:
+          - title: StructureTagger Requirements
+            requirements:
+              - id: PrintMark-StructureTagger-ElementTypes
+                title: >-
+                  The StructureTagger shall tag content as the standard structure types document, paragraph, list, list
+                  item, label, list body, block quotation, code, and link according to the role that layout gave it, and
+                  shall reject a role it does not know.
+                justification: |
+                  Readers and assistive technology understand only the standard structure types; every kind of content
+                  needs the right one, and an unknown role is a defect that must not be tagged by guesswork.
+                tests:
+                  - StructureTagger_TypeOf_EveryKind_MapsToStandardType
+                  - StructureTagger_Arguments_UnknownKindAndNull_AreRejected
+                children:
+                  - PrintMark-Shared-PdfKit-TaggedStructure
+                  - PrintMark-Shared-PdfKit-OpenStructureElements
+
+              - id: PrintMark-StructureTagger-HeadingLevels
+                title: >-
+                  The StructureTagger shall tag a heading with the level of its depth in the outline (limited to 6) and
+                  not with the level written in the source.
+                justification: |
+                  Accessibility checkers require that the first heading is level 1 and that no heading skips a level;
+                  Markdown does not guarantee either, so the tags follow the outline.
+                tests:
+                  - StructureTagger_TypeOf_Heading_UsesOutlineDepthNotWrittenLevel
+
+              - id: PrintMark-StructureTagger-Nesting
+                title: >-
+                  The StructureTagger shall make the elements of the content that is drawn the nested elements of the
+                  structure, each inside the element that encloses it and below the document element, in the order in
+                  which the content is read.
+                justification: |
+                  The children of a structure element are recorded in the order they are created, so the nesting and the
+                  order decide the reading order; how the elements are opened and ended to achieve this is a matter of
+                  the design.
+                tests:
+                  - StructureTagger_Enter_NestedNode_OpensPathOutermostFirst
+                  - StructureTagger_Enter_SiblingAndChild_EndsOnlyWhatIsLeft
+
+              - id: PrintMark-StructureTagger-Continuity
+                title: >-
+                  The StructureTagger shall give content that belongs to the same element, on any number of lines and
+                  pages, the one structure element, and shall not create it again.
+                justification: |
+                  A paragraph that runs over lines and pages must be one element of the structure, or the reading order
+                  and the meaning of the document would be broken.
+                tests:
+                  - StructureTagger_Enter_SameNodeAgain_ReusesOpenElement
+
+              - id: PrintMark-StructureTagger-Finish
+                title: >-
+                  The StructureTagger shall, when it finishes, end every element it created so that the document can be
+                  saved.
+                justification: |
+                  A document with an element that is still open cannot be saved; every element must end before the file
+                  is written.
+                tests:
+                  - StructureTagger_Finish_OpenElements_AreEndedAndDocumentCanBeSaved
+
+              - id: PrintMark-StructureTagger-LinkAreas
+                title: >-
+                  The StructureTagger shall add the clickable area of a link to the element of the link as part of the
+                  structure while that element is open, and shall report that it did not add the area when the element
+                  is not open.
+                justification: |
+                  Assistive technology reaches a link through the structure; an area added to an element that has
+                  already ended would be unreachable, so the caller must be told.
+                tests:
+                  - StructureTagger_AddLinkArea_OpenAndClosedElement_AddsOnlyWhenOpen

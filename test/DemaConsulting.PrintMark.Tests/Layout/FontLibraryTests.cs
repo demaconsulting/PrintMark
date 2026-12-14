@@ -1,0 +1,272 @@
+using DemaConsulting.PrintMark.Layout;
+
+namespace DemaConsulting.PrintMark.Tests.Layout;
+
+/// <summary>
+///     Unit tests for <see cref="FontLibrary"/> and <see cref="FontFace"/>: face resolution, measurement, glyph
+///     coverage, and substitution of characters that cannot be shown. The bundled fonts and PdfKit are documented
+///     dependencies and are used for real.
+/// </summary>
+public class FontLibraryTests
+{
+    /// <summary>
+    ///     The bundled family names.
+    /// </summary>
+    private static readonly string[] Families = ["Liberation Sans", "Liberation Serif", "Liberation Mono"];
+
+    /// <summary>
+    ///     Proves that every family in every weight and slant resolves to a face that reports what was asked for, and
+    ///     that only the mono family is fixed-pitch.
+    /// </summary>
+    [Fact]
+    public void FontLibrary_Resolve_EachFamilyWeightAndSlant_ReturnsMatchingFace()
+    {
+        // Arrange
+        var library = new FontLibrary();
+
+        foreach (var family in Families)
+        {
+            foreach (var bold in new[] { false, true })
+            {
+                foreach (var italic in new[] { false, true })
+                {
+                    // Act
+                    var face = library.Resolve(family, bold, italic);
+
+                    // Assert: the face reports the request, the font has the weight, and pitch follows the family
+                    Assert.Equal(family, face.Family);
+                    Assert.Equal(bold, face.Bold);
+                    Assert.Equal(italic, face.Italic);
+                    Assert.Equal(bold ? 700 : 400, face.Font.Weight);
+                    Assert.Equal(family == "Liberation Mono", face.Font.Metrics.IsFixedPitch);
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Proves that asking twice for the same face gives the same instance, in one library and through the shared
+    ///     default library.
+    /// </summary>
+    [Fact]
+    public void FontLibrary_Resolve_SameFaceTwice_ReturnsSameInstance()
+    {
+        // Arrange
+        var library = new FontLibrary();
+
+        // Act
+        var first = library.Resolve("Liberation Sans", true, false);
+        var second = library.Resolve("Liberation Sans", true, false);
+        var viaDefault = FontLibrary.Default.Resolve("Liberation Sans", true, false);
+
+        // Assert: one instance per library, and the default library is a single shared instance
+        Assert.Same(first, second);
+        Assert.Same(FontLibrary.Default, FontLibrary.Default);
+        Assert.Same(viaDefault, FontLibrary.Default.Resolve("Liberation Sans", true, false));
+    }
+
+    /// <summary>
+    ///     Proves that the family name is matched without regard to case.
+    /// </summary>
+    [Fact]
+    public void FontLibrary_Resolve_FamilyNameInOtherCase_ReturnsTheBundledFace()
+    {
+        // Arrange
+        var library = new FontLibrary();
+
+        // Act
+        var face = library.Resolve("liberation MONO", false, false);
+
+        // Assert: the canonical family name is reported
+        Assert.Equal("Liberation Mono", face.Family);
+    }
+
+    /// <summary>
+    ///     Proves that an unknown family and a null family are rejected.
+    /// </summary>
+    [Fact]
+    public void FontLibrary_Resolve_UnknownOrNullFamily_ThrowsArgumentException()
+    {
+        // Arrange
+        var library = new FontLibrary();
+
+        // Act / Assert
+        Assert.Throws<ArgumentException>(() => library.Resolve("Comic Sans", false, false));
+        Assert.Throws<ArgumentNullException>(() => library.Resolve(null!, false, false));
+    }
+
+    /// <summary>
+    ///     Proves that the library names exactly the three bundled families.
+    /// </summary>
+    [Fact]
+    public void FontLibrary_BundledFamilies_ListsTheThreeFamilies()
+    {
+        // Act / Assert
+        Assert.Equal(Families, FontLibrary.BundledFamilies);
+    }
+
+    /// <summary>
+    ///     Proves that text widths scale with the font size, that the width of joined text is the sum of the widths
+    ///     of its parts (which line breaking relies on), and that the same measurement always gives the same width.
+    /// </summary>
+    [Fact]
+    public void FontLibrary_Measure_Text_ScalesWithSizeAndIsAdditiveAndRepeatable()
+    {
+        // Arrange
+        var face = new FontLibrary().Resolve("Liberation Serif", false, false);
+
+        // Act
+        var at10 = face.Measure("Hello, world", 10);
+        var at20 = face.Measure("Hello, world", 20);
+        var parts = face.Measure("Hello,", 10) + face.Measure(" world", 10);
+
+        // Assert
+        Assert.True(at10 > 0);
+        Assert.Equal(at10 * 2, at20, 6);
+        Assert.Equal(at10, parts, 6);
+        Assert.Equal(at10, face.Measure("Hello, world", 10));
+        Assert.Equal(0, face.Measure(string.Empty, 10));
+    }
+
+    /// <summary>
+    ///     Proves that bold text is wider than regular text and that the mono family gives every character the same
+    ///     width.
+    /// </summary>
+    [Fact]
+    public void FontLibrary_Measure_BoldAndMono_DifferByStyleAndPitch()
+    {
+        // Arrange
+        var library = new FontLibrary();
+        var regular = library.Resolve("Liberation Sans", false, false);
+        var bold = library.Resolve("Liberation Sans", true, false);
+        var mono = library.Resolve("Liberation Mono", false, false);
+
+        // Act / Assert
+        Assert.True(bold.Measure("Weighty text", 12) > regular.Measure("Weighty text", 12));
+        Assert.Equal(mono.Measure("iiiiii", 10), mono.Measure("MMMMMM", 10), 6);
+    }
+
+    /// <summary>
+    ///     Proves that ascent and descent are positive, scale with the size, and that the baseline offset centers the
+    ///     glyphs in a line box.
+    /// </summary>
+    [Fact]
+    public void FontLibrary_LineMetrics_AscentDescentAndBaseline_ScaleAndCenter()
+    {
+        // Arrange
+        var face = new FontLibrary().Resolve("Liberation Sans", false, false);
+
+        // Act
+        var ascent = face.Ascent(10);
+        var descent = face.Descent(10);
+
+        // Assert: positive, proportional to size, and a line box exactly as tall as the glyphs has no leading
+        Assert.True(ascent > 0);
+        Assert.True(descent > 0);
+        Assert.Equal(ascent * 2, face.Ascent(20), 6);
+        Assert.Equal(ascent, face.BaselineOffset(10, ascent + descent), 6);
+        Assert.Equal(ascent + 5, face.BaselineOffset(10, ascent + descent + 10), 6);
+    }
+
+    /// <summary>
+    ///     Proves that the face reports which characters it can show: Latin text, typographic punctuation, and bullets
+    ///     yes; an emoji, a check mark, and the replacement character no.
+    /// </summary>
+    [Fact]
+    public void FontLibrary_CanShow_Characters_ReportsCoverage()
+    {
+        // Arrange
+        var face = new FontLibrary().Resolve("Liberation Sans", false, false);
+
+        // Act / Assert: covered characters
+        Assert.All(new[] { 'A', 'z', '0', '\u00E9', '\u2014', '\u201C', '\u2022', '\u25E6', '\u20AC' }, c => Assert.True(face.CanShow(c), $"U+{(int)c:X4}"));
+
+        // Act / Assert: characters outside the coverage
+        Assert.All(new[] { 0x1F600, 0x2713, 0xFFFD }, codePoint => Assert.False(face.CanShow(codePoint), $"U+{codePoint:X4}"));
+    }
+
+    /// <summary>
+    ///     Proves that text the face can show completely is returned unchanged, as the same string.
+    /// </summary>
+    [Fact]
+    public void FontLibrary_Substitute_ShowableText_ReturnsSameString()
+    {
+        // Arrange
+        var face = new FontLibrary().Resolve("Liberation Sans", false, false);
+        var replaced = new List<int>();
+        const string text = "Caf\u00E9 \u2014 \u201C" + "quoted" + "\u201D \u2022";
+
+        // Act
+        var result = FontLibrary.Substitute(face, text, replaced);
+
+        // Assert
+        Assert.Same(text, result);
+        Assert.Empty(replaced);
+    }
+
+    /// <summary>
+    ///     Proves that every character the face cannot show (including a character outside the basic plane, which is
+    ///     one character, not two) is replaced by one question mark and reported, while the rest of the text stays.
+    /// </summary>
+    [Fact]
+    public void FontLibrary_Substitute_UnshowableCharacters_AreReplacedByQuestionMarkAndReported()
+    {
+        // Arrange
+        var face = new FontLibrary().Resolve("Liberation Sans", false, false);
+        var replaced = new List<int>();
+
+        // Act
+        var result = FontLibrary.Substitute(face, "ok \u2713 and \U0001F600!", replaced);
+
+        // Assert: one question mark per replaced character, in order
+        Assert.Equal("ok ? and ?!", result);
+        Assert.Equal([0x2713, 0x1F600], replaced);
+    }
+
+    /// <summary>
+    ///     Proves that white space that layout turns into spaces is not replaced, and that the replaced characters need
+    ///     not be collected.
+    /// </summary>
+    [Fact]
+    public void FontLibrary_Substitute_BreakingWhitespaceAndNoCollection_LeavesWhitespaceAlone()
+    {
+        // Arrange
+        var face = new FontLibrary().Resolve("Liberation Sans", false, false);
+
+        // Act
+        var whitespace = FontLibrary.Substitute(face, "a\tb\nc\u2003d", null);
+        var withoutCollection = FontLibrary.Substitute(face, "x\u2713", null);
+
+        // Assert: tabs, line feeds, and wide spaces survive; replacement works without a collection
+        Assert.Equal("a\tb\nc\u2003d", whitespace);
+        Assert.Equal("x?", withoutCollection);
+    }
+
+    /// <summary>
+    ///     Proves that null arguments of the substitution are rejected.
+    /// </summary>
+    [Fact]
+    public void FontLibrary_Substitute_NullArguments_ThrowArgumentNullException()
+    {
+        // Arrange
+        var face = new FontLibrary().Resolve("Liberation Sans", false, false);
+
+        // Act / Assert
+        Assert.Throws<ArgumentNullException>(() => FontLibrary.Substitute(null!, "text"));
+        Assert.Throws<ArgumentNullException>(() => FontLibrary.Substitute(face, null!));
+    }
+
+    /// <summary>
+    ///     Proves that non-breaking spaces are not folded into ordinary spaces, while other white space is.
+    /// </summary>
+    [Fact]
+    public void FontLibrary_IsBreakingWhitespace_Characters_ClassifiesBreakingAndNonBreaking()
+    {
+        // Act / Assert
+        Assert.True(FontLibrary.IsBreakingWhitespace(new System.Text.Rune(' ')));
+        Assert.True(FontLibrary.IsBreakingWhitespace(new System.Text.Rune('\t')));
+        Assert.True(FontLibrary.IsBreakingWhitespace(new System.Text.Rune(0x2003)));
+        Assert.False(FontLibrary.IsBreakingWhitespace(new System.Text.Rune(0xA0)));
+        Assert.False(FontLibrary.IsBreakingWhitespace(new System.Text.Rune('a')));
+    }
+}

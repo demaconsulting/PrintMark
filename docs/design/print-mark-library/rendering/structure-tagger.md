@@ -1,0 +1,77 @@
+### StructureTagger
+
+![Rendering Structure](RenderingView.svg)
+
+The StructureTagger unit builds the logical structure of the tagged PDF file. Its source file is
+`Rendering/StructureTagger.cs`.
+
+#### Purpose
+
+The children of a structure element in a tagged PDF file are recorded in the order they are created, and an element can
+only get children while it is open. Layout describes the structure of each box as a node with its ancestors; the unit
+keeps the matching PDF elements open exactly as long as the drawn content needs them, so the structure of the file
+follows the reading order and an element that spans lines or pages stays one element.
+
+#### Data Model
+
+An instance belongs to one PDF document and is not thread safe. It holds the structure builder of the document, the
+document element (opened by the constructor), and the list of the currently open elements below it, each paired with the
+structure node it was created for, outermost first. `OpenCount` reports the length of that list. Nodes are compared by
+reference, which is the identity that layout gives them.
+
+| Node kind | Standard type |
+| --- | --- |
+| Heading | `H1` to `H6` by the outline depth (see below) |
+| Paragraph | `P` |
+| List | `L` |
+| List item | `LI` |
+| Label | `Lbl` |
+| List body | `LBody` |
+| Block quotation | `BlockQuote` |
+| Code block | `Code` |
+| Link | `Link` |
+
+#### Key Methods
+
+##### StructureTagger.Enter(node)
+
+Makes the element of the node the innermost open element. The path of the node (`PathFromRoot`, outermost first) is
+compared with the open elements from the outside in; the open elements after the shared part are ended, innermost first;
+the missing elements of the path are begun from the outermost inwards, each as a child of the previous one (the first as
+a child of the document element). Returns the element of the node, to tag the content with. Entering the node that is
+already innermost creates nothing.
+
+##### StructureTagger.TypeOf(node)
+
+The mapping of the table above. A heading takes its type from the outline depth that layout computed (one level below
+the nearest earlier heading with a smaller written level, so never skipping a level and starting at 1), limited to 6; a
+heading node without an outline depth falls back to the level as written. The visual size of a heading is not affected,
+because layout chooses it from the level as written. Accessibility checkers require that the first heading is level 1
+and that a heading is never more than one level deeper than the one before it, which is why the tags follow the outline.
+
+##### StructureTagger.AddLinkArea(page, link, area, uri, description)
+
+Adds a link annotation with the address and the description to the page and makes it part of the element of the link,
+but only while that element is open (the text of the link was just drawn). Returns `false` and adds nothing when the
+element is not open.
+
+##### StructureTagger.Finish()
+
+Ends all open elements and then the document element, so that the document can be saved (saving requires that no element
+is open).
+
+#### Error Handling
+
+Null arguments raise `ArgumentNullException`; a node of an unknown kind raises `ArgumentOutOfRangeException` from
+`TypeOf` (and therefore from `Enter`) instead of being tagged by guesswork. Calling `Enter` after `Finish` is a misuse
+that PdfKit rejects with its own exception, which is not caught.
+
+#### Dependencies
+
+- **PageLayout** (Layout): `StructureNode` and `StructureKind`.
+- **PdfKit** (Shared Package): the structure builder, element builders, standard structure types, and link annotations.
+
+#### Callers
+
+`PdfRenderer` creates one tagger per rendering and calls `Enter` before each stretch of content, `AddLinkArea` for each
+link area, and `Finish` after the last page.

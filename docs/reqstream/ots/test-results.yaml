@@ -1,0 +1,41 @@
+---
+# DemaConsulting.TestResults OTS Software Requirements
+#
+# Requirements for the DemaConsulting.TestResults library, which writes the self-validation
+# results of the tool as TRX or JUnit XML files.
+
+sections:
+  - title: OTS Software Requirements
+    sections:
+      - title: TestResults Requirements
+        requirements:
+          - id: PrintMark-OTS-TestResults-Trx
+            title: >-
+              TestResults shall serialize a collection of test results to a well-formed TRX document, with a test
+              run root element and a result for each test that preserves the name, the outcome, and the duration of
+              the test.
+            justification: |
+              Self-validation results written with '--validate --results <file>.trx' are consumed by
+              ReqStream and Microsoft test tooling as evidence, so the document must be valid TRX and each test
+              must be traceable by name with its outcome; a lost name or a changed outcome would make the evidence
+              wrong.
+            tags: [ots]
+            tests:
+              - TestResults_Trx_Serialize_WritesWellFormedRunWithNamesOutcomesAndDurations
+              - Validation_Run_WithTrxResultsFile_WritesTrxFile
+              - PrintMarkTool_ValidateWithTrxResults_Requested_GeneratesTrxFile
+
+          - id: PrintMark-OTS-TestResults-JUnit
+            title: >-
+              TestResults shall serialize a collection of test results to a well-formed JUnit XML document, with a
+              test suites root element and a test case for each test that preserves the name, the outcome (a failure
+              element for a failed test), and the duration of the test.
+            justification: |
+              Self-validation results written with '--validate --results <file>.xml' are consumed by
+              CI systems outside the Microsoft ecosystem, so the document must be valid JUnit and each test must
+              keep its name, outcome, and duration.
+            tags: [ots]
+            tests:
+              - TestResults_JUnit_Serialize_WritesWellFormedSuitesWithNamesOutcomesAndDurations
+              - Validation_Run_WithXmlResultsFile_WritesXmlFile
+              - PrintMarkTool_ValidateWithXmlResults_Requested_GeneratesJUnitFile

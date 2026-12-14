@@ -1,6 +1,6 @@
-# Contributing to Template DotNet Library
+# Contributing to PrintMark
 
-Thank you for your interest in contributing to Template DotNet Library! We welcome contributions from the community and
+Thank you for your interest in contributing to PrintMark! We welcome contributions from the community and
 appreciate your help in making this project better.
 
 ## Code of Conduct
@@ -18,7 +18,7 @@ If you find a bug, please create an issue on GitHub with the following informati
 - **Steps to Reproduce**: Detailed steps to reproduce the issue
 - **Expected Behavior**: What you expected to happen
 - **Actual Behavior**: What actually happened
-- **Environment**: Operating system, .NET version, Template DotNet Library version
+- **Environment**: Operating system, .NET version, PrintMark version
 - **Logs**: Any relevant error messages or logs
 
 ### Suggesting Features
@@ -48,8 +48,7 @@ We follow a standard GitHub workflow for contributions:
 ### Prerequisites
 
 - [.NET SDK][dotnet-download] 11.0 (required to build every target framework)
-- .NET 8.0, 9.0, and 10.0 runtimes (or SDKs) to run the tests on every .NET target
-- .NET Framework 4.8.1 Developer Pack on Windows to build and run the `net481` tests
+- .NET 10.0 runtime (or SDK) to run the tests on every .NET target
 - Git
 - A code editor (Visual Studio, VS Code, or Rider recommended)
 
@@ -58,8 +57,8 @@ We follow a standard GitHub workflow for contributions:
 1. Clone the repository:
 
    ```bash
-   git clone https://github.com/demaconsulting/TemplateDotNetLibrary.git
-   cd TemplateDotNetLibrary
+   git clone https://github.com/demaconsulting/PrintMark.git
+   cd PrintMark
    ```
 
 2. Restore dependencies:
@@ -80,6 +79,22 @@ We follow a standard GitHub workflow for contributions:
    ```bash
    dotnet test --configuration Release
    ```
+
+### Project Layout
+
+PrintMark is one repository with two software systems that are packaged separately:
+
+- `src/DemaConsulting.PrintMark/`: the library (NuGet package `DemaConsulting.PrintMark`)
+- `src/DemaConsulting.PrintMark.Tool/`: the `printmark` command-line tool (NuGet package
+  `DemaConsulting.PrintMark.Tool`), which uses the public API of the library
+- `test/DemaConsulting.PrintMark.Tests/`: tests of the library
+- `test/DemaConsulting.PrintMark.Tool.Tests/`: tests of the tool
+- `test/OtsSoftwareTests/`: tests of the runtime OTS items (Markdig and the Liberation Fonts) and of the Shared Packages
+  (PdfKit and FileScope)
+- `docs/`: user guide, design and verification documents, requirements, and the SysML2 architecture model
+
+`docs/design/introduction.md` describes the structure and the companion artifact folders in detail. The architecture
+model in `docs/sysml2/` is the authoritative description of the software structure.
 
 ## Coding Standards
 
@@ -128,41 +143,37 @@ Note the spaces after `///` for proper indentation in summary blocks.
 
 ### Test Framework
 
-We use MSTest v4 for unit and integration tests.
+We use xUnit v3 on Microsoft.Testing.Platform for unit and integration tests.
 
 ### Test Naming Convention
 
-Use the pattern: `ClassName_MethodUnderTest_Scenario_ExpectedBehavior`
+Use the pattern: `{Prefix}_{Functionality}_{Scenario}_{ExpectedBehavior}`, where the prefix is the class name for a
+unit, `{Subsystem}Subsystem` for a subsystem, and `PrintMarkLibrary` or `PrintMarkTool` for a system.
 
 Examples:
 
-- `Program_Main_NoArguments_ReturnsSuccess`
+- `LineBreaker_Break_LongWord_SplitsAtWidth`
 - `Context_Create_WithInvalidFlag_ThrowsArgumentException`
-- `Validation_Run_AllTests_ReturnsSuccess`
+- `PrintMarkLibrary_Deterministic_SameInputTwice_GivesIdenticalBytes`
 
 ### Writing Tests
 
-- Write tests that are clear and focused
-- Use modern MSTest v4 assertions:
-  - `Assert.HasCount(expectedCount, collection)`
-  - `Assert.IsEmpty(collection)`
-  - `Assert.DoesNotContain(item, collection)`
+- Write tests that are clear and focused, and mark the arrange, act, and assert parts with comments
+- Use the xUnit v3 assertions (`Assert.Equal`, `Assert.Empty`, `Assert.Contains`, `Assert.Throws`)
 - Always clean up resources (use `try/finally` for console redirection)
-- Link tests to requirements in `requirements.yaml` when applicable
+- Never read the clock, depend on timing, or read files of the repository in a test
+- Link tests to requirements in `docs/reqstream/` when applicable
 
 ### Running Tests
 
 #### Unit Tests
 
 ```bash
-# Run all unit tests
+# Run all tests
 dotnet test --configuration Release
 
-# Run specific unit test
-dotnet test --filter "FullyQualifiedName~YourTestName"
-
-# Run with coverage
-dotnet test --collect "XPlat Code Coverage"
+# Run only the test projects that your changes affect
+pwsh ./build.ps1 -Changed
 ```
 
 ## Documentation
@@ -228,7 +239,11 @@ pwsh ./lint.ps1 -All
 
 ### 3. Code Coverage
 
-Maintain or improve code coverage. Use the `--collect "XPlat Code Coverage"` option when running tests.
+Maintain or improve code coverage. Run the tests with coverage using the options that CI uses:
+
+```bash
+dotnet test --configuration Release --coverlet --coverlet-output-format opencover
+```
 
 ## Commit Messages
 
@@ -241,10 +256,10 @@ Write clear, concise commit messages:
 
 Examples:
 
-- `Add support for custom report headers`
-- `Fix crash when results file path is invalid`
-- `Update documentation for --report-depth option`
-- `Refactor argument parsing for better testability`
+- `Add support for custom page margins`
+- `Fix crash when an input file is empty`
+- `Update documentation for the --number-headings option`
+- `Refactor line breaking for better testability`
 
 ## Pull Request Process
 
@@ -272,9 +287,10 @@ When creating a pull request, include:
 
 ## Requirements Management
 
-Template DotNet Library uses [DemaConsulting.ReqStream][reqstream] for requirements traceability:
+PrintMark uses [DemaConsulting.ReqStream][reqstream] for requirements traceability:
 
-- All requirements are defined in `requirements.yaml`
+- The root `requirements.yaml` includes the requirements files under `docs/reqstream/`, which mirror the software
+  structure (`print-mark-library`, `print-mark-tool`, `ots`, and `shared`)
 - Each requirement should be linked to test cases
 - Run `dotnet reqstream` to generate requirements documentation
 - Use the `--enforce` flag to ensure all requirements have test coverage
@@ -283,11 +299,16 @@ Template DotNet Library uses [DemaConsulting.ReqStream][reqstream] for requireme
 
 Releases are managed by project maintainers. The process includes:
 
-1. Version bump in project files
-2. Tag the release in Git
-3. Build and test across all supported platforms
-4. Publish NuGet package
-5. Create GitHub release with artifacts and release notes
+1. Run the **Release** workflow with the version to release
+2. The workflow builds and tests across all supported platforms and generates the documents
+3. It packs both NuGet packages (the library and the tool) with that version
+4. It creates the GitHub release with artifacts and release notes
+5. It publishes the packages to NuGet using Trusted Publishing
+
+Both packages depend on the prerelease `DemaConsulting.PdfKit.Core` and `DemaConsulting.FileScope`. NuGet refuses to
+pack a stable version of a package that has a prerelease dependency (warning NU5104, an error in this repository), so
+release versions must be prerelease versions such as `0.1.0-beta.1` until PdfKit and FileScope have a stable release.
+Builds on push use versions such as `0.0.0-run.123`, which are prerelease versions too.
 
 ## Getting Help
 
@@ -297,14 +318,14 @@ Releases are managed by project maintainers. The process includes:
 
 ## License
 
-By contributing to Template DotNet Library, you agree that your contributions will be licensed under the MIT License.
+By contributing to PrintMark, you agree that your contributions will be licensed under the MIT License.
 
-Thank you for contributing to Template DotNet Library!
+Thank you for contributing to PrintMark!
 
-[code-of-conduct]: https://github.com/demaconsulting/TemplateDotNetLibrary/blob/main/CODE_OF_CONDUCT.md
+[code-of-conduct]: https://github.com/demaconsulting/PrintMark/blob/main/CODE_OF_CONDUCT.md
 [dotnet-download]: https://dotnet.microsoft.com/download
 [csharp-conventions]: https://learn.microsoft.com/en-us/dotnet/csharp/fundamentals/coding-style/coding-conventions
 [reqstream]: https://github.com/demaconsulting/ReqStream
-[discussions]: https://github.com/demaconsulting/TemplateDotNetLibrary/discussions
-[issues]: https://github.com/demaconsulting/TemplateDotNetLibrary/issues
-[security]: https://github.com/demaconsulting/TemplateDotNetLibrary/blob/main/SECURITY.md
+[discussions]: https://github.com/demaconsulting/PrintMark/discussions
+[issues]: https://github.com/demaconsulting/PrintMark/issues
+[security]: https://github.com/demaconsulting/PrintMark/blob/main/SECURITY.md

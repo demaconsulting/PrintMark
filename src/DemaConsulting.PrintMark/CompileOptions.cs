@@ -1,0 +1,112 @@
+namespace DemaConsulting.PrintMark;
+
+/// <summary>
+///     The choices a caller makes when compiling Markdown into a PDF file; every one is optional and has a default
+///     that gives a complete, readable document.
+/// </summary>
+/// <remarks>
+///     <para>
+///         The options are plain values that are set when the object is created (<c>init</c> only), so one instance can
+///         be shared by any number of compilers and compilations. The metadata options (<see cref="Title"/>,
+///         <see cref="Author"/>, <see cref="Subject"/>, <see cref="Keywords"/>, <see cref="Language"/>) are written to
+///         the PDF file; the layout options (<see cref="PageSize"/>, <see cref="Justify"/>,
+///         <see cref="NumberHeadings"/>) decide how the pages look.
+///     </para>
+///     <para>
+///         <b>Reproducible output.</b> PrintMark never reads the clock. The PDF file records a creation date only when
+///         <see cref="CreationDate"/> is set, so the same input and options give the same bytes on every run on the
+///         same .NET runtime. Two runtimes can compress the streams of the file differently: the output is then
+///         equivalent (the same decoded content) but not necessarily byte-identical.
+///     </para>
+/// </remarks>
+public sealed class CompileOptions
+{
+    /// <summary>
+    ///     Gets the document title; shown by PDF readers, written to the metadata, and used in the running header.
+    /// </summary>
+    /// <value>
+    ///     The title, or <see langword="null"/> (the default) to use the text of the first level-1 heading, then the
+    ///     name of the first source without its extension, then <c>Untitled</c>.
+    /// </value>
+    public string? Title { get; init; }
+
+    /// <summary>
+    ///     Gets the author of the document, written to the metadata.
+    /// </summary>
+    /// <value>The author, or <see langword="null"/> (the default) to record none.</value>
+    public string? Author { get; init; }
+
+    /// <summary>
+    ///     Gets the subject of the document, written to the metadata.
+    /// </summary>
+    /// <value>The subject, or <see langword="null"/> (the default) to record none.</value>
+    public string? Subject { get; init; }
+
+    /// <summary>
+    ///     The copied keywords.
+    /// </summary>
+    private IReadOnlyList<string> _keywords = [];
+
+    /// <summary>
+    ///     Gets the keywords of the document, written to the metadata.
+    /// </summary>
+    /// <value>
+    ///     A read-only copy of the list that was set, so changing that list afterwards has no effect; empty by default.
+    ///     The list must not be null and must not contain null entries; a compiler rejects null entries.
+    /// </value>
+    /// <exception cref="ArgumentNullException">Thrown when the list that is set is null.</exception>
+    public IReadOnlyList<string> Keywords
+    {
+        get => _keywords;
+        init => _keywords = ReadOnlyCopy.Of(value);
+    }
+
+    /// <summary>
+    ///     Gets the natural language of the document as a language tag, written to the file so that screen readers
+    ///     pronounce the text correctly.
+    /// </summary>
+    /// <value>
+    ///     A tag such as <c>en-US</c> or <c>de</c>: letters, digits, and hyphens, starting with a language of two or three
+    ///     letters. The default is <c>en-US</c>.
+    /// </value>
+    public string Language { get; init; } = "en-US";
+
+    /// <summary>
+    ///     Gets the paper size of the pages.
+    /// </summary>
+    /// <value>The paper size; <see cref="PrintMark.PageSize.Letter"/> by default.</value>
+    public PageSize PageSize { get; init; } = PageSize.Letter;
+
+    /// <summary>
+    ///     Gets a value indicating whether paragraphs are justified: stretched to the full text width, except the last
+    ///     line of a paragraph.
+    /// </summary>
+    /// <value><see langword="false"/> by default, which leaves the right edge of the text ragged.</value>
+    public bool Justify { get; init; }
+
+    /// <summary>
+    ///     Gets a value indicating whether headings are numbered by their place in the outline (1, 1.1, 1.2, 2, and so
+    ///     on) and the number is printed as part of the heading.
+    /// </summary>
+    /// <value><see langword="false"/> by default.</value>
+    public bool NumberHeadings { get; init; }
+
+    /// <summary>
+    ///     Gets the creation date to record in the PDF file.
+    /// </summary>
+    /// <value>
+    ///     The date, or <see langword="null"/> (the default) to record no date, which keeps the output identical from run to
+    ///     run. A caller that wants a date can pass a fixed one, for example from the <c>SOURCE_DATE_EPOCH</c>
+    ///     environment variable. The date is stored to the whole second.
+    /// </value>
+    public DateTimeOffset? CreationDate { get; init; }
+
+    /// <summary>
+    ///     Gets a value indicating whether the streams of the PDF file are compressed.
+    /// </summary>
+    /// <value>
+    ///     <see langword="true"/> by default, which gives the smallest file. Set to <see langword="false"/> to get a
+    ///     file that is identical on every .NET runtime, at the cost of a larger file.
+    /// </value>
+    public bool CompressStreams { get; init; } = true;
+}

@@ -1,6 +1,6 @@
 ---
 name: ✨ Feature Request
-description: Suggest a new feature or enhancement for the TemplateDotNetLibrary
+description: Suggest a new feature or enhancement for PrintMark
 title: "[Feature]: "
 labels: ["enhancement"]
 assignees: []
@@ -41,18 +41,17 @@ body:
       label: Usage Examples
       description: If applicable, provide examples of how this feature would be used
       placeholder: |
-        ```csharp
-        // Example usage
-        var demo = new Demo("Greetings");
-        var result = demo.DemoMethod("User");
+        ```bash
+        # Example usage
+        printmark guide.md --output guide.pdf --my-new-option
         ```
-      render: csharp
+      render: bash
 
   - type: textarea
     id: benefits
     attributes:
       label: Benefits
-      description: Explain why this enhancement would be useful to TemplateDotNetLibrary users
+      description: Explain why this enhancement would be useful to PrintMark users
       placeholder: This would be useful because...
     validations:
       required: true

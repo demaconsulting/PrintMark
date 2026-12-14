@@ -1,0 +1,305 @@
+---
+# Software Unit Requirements for the Context Class
+#
+# The Context class handles command-line argument parsing and program output.
+# It is the primary interface between the user's command-line invocation and
+# the tool's internal logic.
+
+sections:
+  - title: PrintMarkTool Requirements
+    sections:
+      - title: Cli Subsystem Requirements
+        sections:
+          - title: Context Unit Requirements
+            requirements:
+              - id: PrintMark-Context-InputFiles
+                title: >-
+                  The Context class shall take every argument that is not an option as an input file, and keep the
+                  input files in the order given.
+                justification: |
+                  The order of the files on the command line is the order of the chapters of the document, so it
+                  must reach the compiler unchanged.
+                tests:
+                  - Context_Create_PositionalArguments_AreInputFilesInOrder
+
+              - id: PrintMark-Context-Output
+                title: >-
+                  The Context class shall take the output file from the `-o` or `--output` option, and reject the
+                  option when its value is missing.
+                justification: |
+                  The user names the file to write. An option without its value would otherwise swallow the next
+                  option or leave the output undefined.
+                tests:
+                  - Context_Create_OutputFlag_SetsOutputFile
+                  - Context_Create_ShortOutputFlag_SetsOutputFile
+                  - Context_Create_OutputFlag_WithoutValue_ThrowsArgumentException
+
+              - id: PrintMark-Context-DocumentOptions
+                title: >-
+                  The Context class shall take the title, author, subject, and language from the `--title`,
+                  `--author`, `--subject`, and `--language` options.
+                justification: |
+                  These values describe the document and are written to the PDF file. A value that is not given
+                  stays unset so that the compiler chooses its default.
+                tests:
+                  - Context_Create_TitleAuthorSubjectLanguageFlags_SetValues
+
+              - id: PrintMark-Context-Keywords
+                title: >-
+                  The Context class shall take the keywords from the `--keywords` option as a list in which every
+                  comma-separated entry is trimmed, empty entries are dropped, and every repeated option adds
+                  entries.
+                justification: |
+                  Keywords are written as a comma-separated list on the command line but are a list of words in the
+                  document.
+                tests:
+                  - Context_Create_KeywordsFlag_SplitsAndTrimsEntries
+                  - Context_Create_KeywordsFlag_Repeated_AddsEntries
+
+              - id: PrintMark-Context-PageSize
+                title: >-
+                  The Context class shall take the page size from the `--page-size` option, accept `letter` and
+                  `a4`, default to Letter, and reject any other value.
+                justification: |
+                  Only the sizes that the compiler supports may be chosen, and a mistyped size must be an error
+                  instead of a silent fallback.
+                tests:
+                  - Context_Create_PageSizeFlag_Letter_SetsLetter
+                  - Context_Create_PageSizeFlag_A4_SetsA4
+                  - Context_Create_PageSizeFlag_UnknownValue_ThrowsArgumentException
+
+              - id: PrintMark-Context-LayoutFlags
+                title: >-
+                  The Context class shall set the justification and the heading numbering when the `--justify` and
+                  `--number-headings` flags are present.
+                justification: |
+                  The two layout choices are switches that an author turns on for a document.
+                tests:
+                  - Context_Create_JustifyAndNumberHeadingsFlags_SetTrue
+
+              - id: PrintMark-Context-WriteWarning
+                title: >-
+                  The Context class shall write a warning to standard error and to the log file, without
+                  changing the exit code, and shall not write it to the console when the silent flag is set.
+                justification: |
+                  A warning tells the author about something to look at, but the build must still succeed.
+                  Standard error keeps warnings apart from data on standard output.
+                tests:
+                  - Context_WriteWarning_NotSilent_WritesToStandardError
+                  - Context_WriteWarning_Silent_DoesNotWriteToConsole
+                  - Context_WriteWarning_DoesNotSetErrorExitCode
+                  - Context_WriteWarning_WritesToLogFile
+
+              - id: PrintMark-Context-ArgumentParsing
+                title: >-
+                  The Context class shall recognize the options `-v`/`--version`, `-?`/`-h`/`--help`, `--silent`,
+                  `--validate`, `--results`/`--result`, and `--log`, set the matching property of each, and keep the
+                  default values when an option is absent.
+                justification: |
+                  Provides a standardized approach to command-line argument parsing and output
+                  handling across all DEMA Consulting DotNet Tools. The properties are the one place from which the
+                  rest of the tool reads the command line.
+                tests:
+                  - Context_Create_NoArguments_ReturnsDefaultContext
+                  - Context_Create_NullArguments_ThrowsArgumentNullException
+                  - Context_Create_VersionFlag_SetsVersionTrue
+                  - Context_Create_ShortVersionFlag_SetsVersionTrue
+                  - Context_Create_HelpFlag_SetsHelpTrue
+                  - Context_Create_ShortHelpFlag_H_SetsHelpTrue
+                  - Context_Create_ShortHelpFlag_Question_SetsHelpTrue
+                  - Context_Create_SilentFlag_SetsSilentTrue
+                  - Context_Create_ValidateFlag_SetsValidateTrue
+                  - Context_Create_ResultsFlag_SetsResultsFile
+                  - Context_Create_LogFlag_OpensLogFile
+                  - Context_Create_ResultAliasFlag_SetsResultsFile
+                  - Context_Create_ResultsFlag_DashPrefixedValue_SetsResultsFile
+
+              - id: PrintMark-Context-Depth
+                title: >-
+                  The Context class shall take the heading depth from the `--depth` option as a whole number from 1
+                  to 6, default to 1, and reject a missing, non-numeric, or out-of-range value.
+                justification: |
+                  The depth is the heading level of the validation report when it is embedded in a larger Markdown
+                  document, and Markdown has six heading levels.
+                tests:
+                  - Context_Create_DepthFlag_SetsHeadingDepth
+                  - Context_Create_NoDepthFlag_ReturnsDefaultHeadingDepth
+                  - Context_Create_DepthFlag_RangeBoundaries_AreAccepted
+                  - Context_Create_DepthFlag_WithoutValue_ThrowsArgumentException
+                  - Context_Create_DepthFlag_NonIntegerValue_ThrowsArgumentException
+                  - Context_Create_DepthFlag_ZeroValue_ThrowsArgumentException
+                  - Context_Create_DepthFlag_ExceedsMaxValue_ThrowsArgumentException
+
+              - id: PrintMark-Context-InvalidArgs
+                title: >-
+                  The Context class shall reject unknown or malformed command-line arguments with a descriptive
+                  error.
+                justification: |
+                  Providing clear feedback for invalid arguments helps users quickly correct
+                  mistakes and prevents silent misconfiguration.
+                tests:
+                  - Context_Create_UnknownArgument_ThrowsArgumentException
+                  - Context_Create_UnknownArgument_MessageHasNoParameterName
+                  - Context_Create_LogFlag_FollowedByOption_ThrowsArgumentException
+                  - Context_Create_ResultsFlag_FollowedByOption_ThrowsArgumentException
+                  - Context_Create_LogFlag_WithoutValue_ThrowsArgumentException
+                  - Context_Create_ResultsFlag_WithoutValue_ThrowsArgumentException
+                  - Context_Create_ResultAliasFlag_WithoutValue_ThrowsArgumentException
+                  - Context_Create_OutputFlag_WithoutValue_ThrowsArgumentException
+                  - Context_Create_PageSizeFlag_UnknownValue_ThrowsArgumentException
+
+              - id: PrintMark-Context-ConsoleOutput
+                title: The Context class shall write output to the console unless the silent flag is set.
+                justification: |
+                  Provides visible output to users running the tool interactively, while allowing
+                  automated environments to suppress console output via the silent flag.
+                tests:
+                  - Context_WriteLine_NotSilent_WritesToConsole
+                  - Context_WriteError_NotSilent_WritesToConsole
+
+              - id: PrintMark-Context-LogOutput
+                title: The Context class shall additionally write output to a log file when the log flag is set.
+                justification: |
+                  Provides persistent logging for debugging and audit trails, enabling post-run
+                  inspection of tool output without requiring console capture.
+                tests:
+                  - Context_Create_LogFlag_OpensLogFile
+                  - Context_WriteError_WritesToLogFile
+                  - Context_Create_LogFlag_MissingFolder_CreatesLogFile
+                  - Context_Create_LogFlag_ExistingLogFile_ReplacesOldContent
+
+              - id: PrintMark-Context-Silent
+                title: The Context class shall suppress console output when the silent flag is set.
+                justification: |
+                  Enables automated scripts and CI/CD pipelines to run the tool without
+                  cluttering output logs.
+                tests:
+                  - Context_Create_SilentFlag_SetsSilentTrue
+                  - Context_WriteLine_Silent_DoesNotWriteToConsole
+                  - Context_WriteError_Silent_DoesNotWriteToConsole
+
+              - id: PrintMark-Context-ErrorOutput
+                title: The Context class shall write error messages to stderr.
+                justification: |
+                  Error messages must be written to stderr so they remain visible to the user
+                  without polluting stdout, which consumers may pipe or redirect for data capture.
+                tests:
+                  - Context_WriteError_NotSilent_WritesToConsole
+
+              - id: PrintMark-Context-ExitCode
+                title: >-
+                  The Context class shall expose exit code 1 once an error was written and exit code 0 otherwise,
+                  whatever the silent flag says.
+                justification: |
+                  Callers (scripts, CI/CD pipelines) must be able to detect failure conditions
+                  programmatically via the process exit code. The tool has one failure code, 1.
+                tests:
+                  - Context_WriteError_SetsErrorExitCode
+                  - Context_WriteError_Silent_DoesNotWriteToConsole
+
+              - id: PrintMark-Context-Dispose
+                title: >-
+                  The Context class shall close the log file when it is disposed, never throw from the disposal, and
+                  allow the disposal to be repeated.
+                justification: |
+                  Every log entry is flushed when it is written, so closing the file loses nothing; a failure to
+                  close must not hide the real result of the run.
+                tests:
+                  - Context_Dispose_CalledTwice_DoesNotThrow
+                  - Context_WriteLine_AfterDispose_DoesNotThrowAndKeepsNoLateEntry
+
+              - id: PrintMark-Context-LogFailure
+                title: The Context class shall report an error when the specified log file cannot be opened.
+                justification: |
+                  Failure to open a log file must be surfaced immediately so that users know their
+                  log output will not be captured, preventing silent data loss in audit or
+                  compliance workflows.
+                children:
+                  - PrintMark-Shared-FileScope-ErrorContract
+                tests:
+                  - Context_Create_LogFlag_InvalidPath_ThrowsInvalidOperationException
+                  - Context_Create_LogFlag_FolderCannotBeCreated_ThrowsInvalidOperationException
+
+              - id: PrintMark-Context-LogProtected
+                title: >-
+                  The Context class shall report an error, with an `InvalidOperationException` that names the
+                  log file, and open and create nothing, when the log file is the same file as an input file or as
+                  the output file, and shall tell a report file (the log file or the results file) that collides with
+                  an input file, the output file, or the log file, by name.
+                justification: |
+                  Opening a log file replaces whatever is at its path, and the context opens the log before the command
+                  has validated anything, so `--log input.md` would erase the source of the document and
+                  `--log out.pdf` would collide with the PDF file. The check needs only the parsed arguments, so it is
+                  made when the log file is opened and the open is not deferred; it uses the same file identity
+                  (links on every folder of the path, hard links, letter case where the volume ignores it) as the check
+                  of the output file. The same decision is offered to the self-validation for the results file. The
+                  tests of a log file that is a symbolic link are skipped where symbolic links are not allowed, so they
+                  are supplementary evidence and are not linked here; the hard link tests run everywhere.
+                tests:
+                  - Context_Create_LogFlag_IsInputFile_ThrowsAndKeepsInput
+                  - Context_Create_LogFlag_IsOutputFile_ThrowsAndKeepsOutput
+                  - Context_Create_LogFlag_OtherFileThanInputAndOutput_OpensLogFile
+                  - Context_Create_LogFlag_LogIsHardLinkToInput_ThrowsAndKeepsInput
+                  - Context_Create_LogFlag_SamePathAsMissingOutput_Throws
+                  - Context_FindCollision_InputOutputLogAndOther_NamesTheCollision
+
+              - id: PrintMark-Context-LogReplace
+                title: >-
+                  The Context class shall open the log file by replacing the file at its path when it is opened, with
+                  its missing folders created, and shall never write through a link or hard link at that path.
+                justification: |
+                  A log path that is a link to another file must not change that file, and the previous log must
+                  survive a log that cannot be opened. Opening the log through FileScope gives all of this, and every
+                  entry is flushed when it is written, so a crash keeps what was logged.
+                children:
+                  - PrintMark-Shared-FileScope-CrashSafeLog
+                tests:
+                  - Context_Create_LogFlag_ExistingLogFile_ReplacesOldContent
+                  - Context_Create_LogFlag_LogIsHardLinkToOtherFile_ReplacesLinkAndKeepsOtherFile
+                  - Context_Create_LogFlag_MissingFolder_CreatesLogFile
+
+              - id: PrintMark-Context-FileAccess
+                title: >-
+                  The Context class shall create one file scope for the run from the `--file-access` and `--allow-root`
+                  options: a trusted scope over the working directory that follows links by default, and a contained
+                  scope over the allowed roots (by default the working directory) for `within` and `block`, with
+                  `--allow-root` alone implying `within`; it shall accept the values in any letter case, let the last
+                  `--file-access` win, and reject an unknown value, a missing value, `--allow-root` with `follow`, and
+                  a root that does not exist, before any input is read.
+                justification: |
+                  The user chooses how links are treated, and the choice must be the same for every file of the run, so
+                  the context builds the one scope that every other unit uses. The options, values, default, and
+                  messages are the shared command-line contract of FileScope, so every tool of DEMA Consulting behaves
+                  alike.
+                children:
+                  - PrintMark-Shared-FileScope-TrustedScope
+                  - PrintMark-Shared-FileScope-BaseFolder
+                  - PrintMark-Shared-FileScope-LinkPolicy
+                tests:
+                  - Context_Create_NoFileAccessOptions_ScopeIsTrustedOverWorkingDirectory
+                  - Context_Create_FileAccessFlag_SelectsLinkMode
+                  - Context_Create_FileAccessWithin_WithoutRoot_RootIsWorkingDirectory
+                  - Context_Create_AllowRootFlag_ImpliesWithinWithEveryRoot
+                  - Context_Create_FileAccessFlag_BadValue_ThrowsArgumentException
+                  - Context_Create_AllowRootFlag_WithFollowOrWithoutValue_ThrowsArgumentException
+                  - Context_Create_AllowRootFlag_MissingFolder_ThrowsArgumentException
+
+              - id: PrintMark-Context-SameFile
+                title: >-
+                  The Context class shall decide whether two paths name the same file by the real paths that the
+                  scope reports (links, junctions, dot segments, and letter case where the volume ignores it, also for a
+                  file that does not exist yet) and by the identity of the files (two hard links of one file), and
+                  shall report a malformed path as an argument error.
+                justification: |
+                  An output, a log, or a results file must never replace an input, and the same file has many names. One
+                  decision, made with the real path and the file identity of FileScope instead of any comparison of
+                  text, serves the log file, the output file, the duplicate-input check, and the results file.
+                children:
+                  - PrintMark-Shared-FileScope-RealPath
+                  - PrintMark-Shared-FileScope-FileIdentity
+                  - PrintMark-Shared-FileScope-LinkCreation
+                  - PrintMark-Shared-FileScope-RequiredLinks
+                tests:
+                  - Context_IsSameFile_DifferentNamesOfOneFile_ReturnsTrue
+                  - Context_IsSameFile_DifferentFiles_ReturnsFalse
+                  - Context_IsSameFile_MalformedPath_ThrowsArgumentException

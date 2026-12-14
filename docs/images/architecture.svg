@@ -1,76 +1,122 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="460" viewBox="0 0 960 460" font-family="Segoe UI, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="560" viewBox="0 0 1000 560" font-family="Segoe UI, Arial, sans-serif">
+  <!-- The architecture of PrintMark in its run-time context: the printmark tool or an application calls the public
+       entry point of the library, which runs the parser, the layout engine, and the renderer in order, and returns a
+       tagged PDF file and diagnostics. The authoritative structure is the SysML2 model under docs/sysml2/. -->
   <defs>
     <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#475569"/>
     </marker>
   </defs>
-  <rect x="14" y="16" width="935" height="435" rx="28" fill="#d5dce6"/>
-  <rect x="10" y="10" width="935" height="435" rx="28" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+  <rect x="14" y="16" width="975" height="535" rx="28" fill="#d5dce6"/>
+  <rect x="10" y="10" width="975" height="535" rx="28" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
 
   <g transform="translate(30,30)">
-    <rect x="170" y="0" width="520" height="60" rx="10" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
-    <text x="430" y="27" font-size="16" font-weight="600" fill="#92400e" text-anchor="middle">TODO: Your application</text>
-    <text x="430" y="47" font-size="13" fill="#92400e" text-anchor="middle">Replace with the program or consumer that calls the library</text>
-    <line x1="430" y1="64" x2="430" y2="100" stroke="#475569" stroke-width="2" marker-end="url(#a)"/>
-    <text x="442" y="86" font-size="12" fill="#334155">TODO: describe the call</text>
+    <!-- The two ways to call the library -->
+    <rect x="160" y="0" width="290" height="60" rx="10" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
+    <text x="305" y="26" font-size="15" font-weight="600" fill="#92400e" text-anchor="middle">printmark command-line tool</text>
+    <text x="305" y="46" font-size="12" fill="#92400e" text-anchor="middle">reads files and options, prints diagnostics</text>
+    <rect x="470" y="0" width="290" height="60" rx="10" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
+    <text x="615" y="26" font-size="15" font-weight="600" fill="#92400e" text-anchor="middle">Your application</text>
+    <text x="615" y="46" font-size="12" fill="#92400e" text-anchor="middle">calls the library API from C#</text>
+    <line x1="305" y1="64" x2="305" y2="100" stroke="#475569" stroke-width="2" marker-end="url(#a)"/>
+    <line x1="615" y1="64" x2="615" y2="100" stroke="#475569" stroke-width="2" marker-end="url(#a)"/>
+    <text x="317" y="87" font-size="12" fill="#334155">Compile</text>
+    <text x="627" y="87" font-size="12" fill="#334155">Compile</text>
 
-    <rect x="170" y="104" width="520" height="188" rx="14" fill="#f8fafc" stroke="#2563eb" stroke-width="2" stroke-dasharray="8 5"/>
-    <text x="186" y="126" font-size="14" font-weight="600" fill="#2563eb">TODO: DemaConsulting.YourLibrary</text>
+    <!-- The library -->
+    <rect x="160" y="104" width="600" height="308" rx="14" fill="#f8fafc" stroke="#2563eb" stroke-width="2" stroke-dasharray="8 5"/>
+    <text x="176" y="126" font-size="14" font-weight="600" fill="#2563eb">DemaConsulting.PrintMark (library)</text>
 
-    <g font-size="11" fill="#5b21b6" text-anchor="middle">
-      <rect x="190" y="136" width="153" height="68" rx="8" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
-      <text x="266" y="162" font-size="14" font-weight="600" fill="#4c1d95">TODO: Subsystem A</text>
-      <text x="266" y="182">Replace with a main</text>
-      <text x="266" y="196">subsystem and its role</text>
-      <rect x="353" y="136" width="153" height="68" rx="8" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
-      <text x="429" y="162" font-size="14" font-weight="600" fill="#4c1d95">TODO: Subsystem B</text>
-      <text x="429" y="182">Replace with a main</text>
-      <text x="429" y="196">subsystem and its role</text>
-      <rect x="516" y="136" width="153" height="68" rx="8" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
-      <text x="592" y="162" font-size="14" font-weight="600" fill="#4c1d95">TODO: Subsystem C</text>
-      <text x="592" y="182">Replace with a main</text>
-      <text x="592" y="196">subsystem and its role</text>
-    </g>
+    <rect x="180" y="136" width="560" height="52" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+    <text x="460" y="158" font-size="14" font-weight="600" fill="#1e3a8a" text-anchor="middle">Compiler: PrintMarkCompiler, CompileOptions, CompileResult</text>
+    <text x="460" y="177" font-size="12" fill="#1e40af" text-anchor="middle">checks the arguments, runs the stages below in order, collects the diagnostics</text>
 
+    <!-- Parsing and the document model -->
     <g font-size="11" fill="#1e40af" text-anchor="middle">
-      <rect x="190" y="216" width="236" height="60" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
-      <text x="308" y="242" font-size="14" font-weight="600" fill="#1e3a8a">TODO: Support unit</text>
-      <text x="308" y="262">Replace with a supporting unit</text>
-      <rect x="436" y="216" width="233" height="60" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
-      <text x="552" y="242" font-size="14" font-weight="600" fill="#1e3a8a">TODO: Support unit</text>
-      <text x="552" y="262">Replace with a supporting unit</text>
+      <rect x="180" y="204" width="105" height="130" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+      <text x="232.5" y="226" font-size="12" font-weight="600" fill="#1e3a8a">MarkdownParser</text>
+      <text x="232.5" y="246">Markdig tree to</text>
+      <text x="232.5" y="261">document model,</text>
+      <text x="232.5" y="276">fallbacks for</text>
+      <text x="232.5" y="291">unsupported text</text>
+      <rect x="299" y="204" width="105" height="130" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+      <text x="351.5" y="226" font-size="12" font-weight="600" fill="#1e3a8a">DocumentModel</text>
+      <text x="351.5" y="246">Blocks and inlines</text>
+      <text x="351.5" y="261">with the source</text>
+      <text x="351.5" y="276">file and line of</text>
+      <text x="351.5" y="291">each part</text>
     </g>
 
-    <line x1="430" y1="296" x2="430" y2="320" stroke="#475569" stroke-width="2" marker-end="url(#a)"/>
-    <text x="442" y="312" font-size="12" fill="#334155">TODO: built on</text>
+    <!-- Layout and rendering subsystems -->
+    <g font-size="11" fill="#5b21b6" text-anchor="middle">
+      <rect x="418" y="204" width="185" height="130" rx="8" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+      <text x="510.5" y="226" font-size="14" font-weight="600" fill="#4c1d95">Layout</text>
+      <text x="510.5" y="242" font-style="italic">model to pages of boxes</text>
+      <text x="510.5" y="262">FontLibrary</text>
+      <text x="510.5" y="277">LineBreaker</text>
+      <text x="510.5" y="292">BlockLayouter</text>
+      <text x="510.5" y="307">Paginator</text>
+      <text x="510.5" y="322">PageLayout</text>
+      <rect x="617" y="204" width="123" height="130" rx="8" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+      <text x="678.5" y="226" font-size="14" font-weight="600" fill="#4c1d95">Rendering</text>
+      <text x="678.5" y="242" font-style="italic">pages to PDF</text>
+      <text x="678.5" y="262">PdfRenderer</text>
+      <text x="678.5" y="277">StructureTagger</text>
+    </g>
+    <line x1="287" y1="269" x2="297" y2="269" stroke="#475569" stroke-width="2" marker-end="url(#a)"/>
+    <line x1="406" y1="269" x2="416" y2="269" stroke="#475569" stroke-width="2" marker-end="url(#a)"/>
+    <line x1="605" y1="269" x2="615" y2="269" stroke="#475569" stroke-width="2" marker-end="url(#a)"/>
+
+    <!-- Theming feeds the layout -->
+    <g font-size="11" fill="#5b21b6" text-anchor="middle">
+      <rect x="458" y="352" width="145" height="46" rx="8" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+      <text x="530.5" y="372" font-size="13" font-weight="600" fill="#4c1d95">Theming</text>
+      <text x="530.5" y="388">Theme, BuiltInTheme</text>
+    </g>
+    <line x1="530" y1="350" x2="530" y2="338" stroke="#475569" stroke-width="2" marker-end="url(#a)"/>
+
+    <!-- What the library is built on -->
+    <line x1="232" y1="336" x2="232" y2="432" stroke="#475569" stroke-width="2" marker-end="url(#a)"/>
+    <text x="242" y="428" font-size="12" fill="#334155">parses with</text>
+    <line x1="440" y1="336" x2="440" y2="432" stroke="#475569" stroke-width="2" marker-end="url(#a)"/>
+    <text x="450" y="428" font-size="12" fill="#334155">measures and embeds</text>
+    <line x1="678" y1="336" x2="678" y2="432" stroke="#475569" stroke-width="2" marker-end="url(#a)"/>
+    <text x="688" y="428" font-size="12" fill="#334155">writes with</text>
 
     <g text-anchor="middle">
-      <rect x="170" y="324" width="166" height="60" rx="8" fill="#f1f5f9" stroke="#64748b" stroke-width="2"/>
-      <text x="253" y="350" font-size="15" font-weight="600" fill="#334155">TODO: Dependency</text>
-      <text x="253" y="370" font-size="12" fill="#475569">Replace with a library</text>
-      <rect x="347" y="324" width="166" height="60" rx="8" fill="#f1f5f9" stroke="#64748b" stroke-width="2"/>
-      <text x="430" y="350" font-size="15" font-weight="600" fill="#334155">TODO: Dependency</text>
-      <text x="430" y="370" font-size="12" fill="#475569">Replace with a library</text>
-      <rect x="524" y="324" width="166" height="60" rx="8" fill="#f1f5f9" stroke="#64748b" stroke-width="2"/>
-      <text x="607" y="350" font-size="15" font-weight="600" fill="#334155">TODO: Dependency</text>
-      <text x="607" y="370" font-size="12" fill="#475569">Replace with a library</text>
+      <rect x="160" y="436" width="180" height="60" rx="8" fill="#f1f5f9" stroke="#64748b" stroke-width="2"/>
+      <text x="250" y="462" font-size="15" font-weight="600" fill="#334155">Markdig</text>
+      <text x="250" y="482" font-size="12" fill="#475569">Markdown parser</text>
+      <rect x="370" y="436" width="180" height="60" rx="8" fill="#f1f5f9" stroke="#64748b" stroke-width="2"/>
+      <text x="460" y="462" font-size="15" font-weight="600" fill="#334155">Liberation Fonts</text>
+      <text x="460" y="482" font-size="12" fill="#475569">bundled typefaces</text>
+      <rect x="580" y="436" width="180" height="60" rx="8" fill="#f1f5f9" stroke="#64748b" stroke-width="2"/>
+      <text x="670" y="462" font-size="12" font-weight="600" fill="#334155">DemaConsulting.PdfKit.Core</text>
+      <text x="670" y="482" font-size="12" fill="#475569">PDF writing</text>
     </g>
 
-    <text x="70" y="151" font-size="13" font-weight="600" fill="#475569" text-anchor="middle">Inputs</text>
-    <rect x="0" y="165" width="140" height="66" rx="6" fill="#f1f5f9" stroke="#64748b" stroke-width="2"/>
-    <text x="70" y="192" font-size="15" font-weight="600" fill="#334155" text-anchor="middle">TODO: Inputs</text>
-    <text x="70" y="213" font-size="12" fill="#475569" text-anchor="middle">Replace with real inputs</text>
-    <line x1="144" y1="198" x2="166" y2="198" stroke="#475569" stroke-width="2" marker-end="url(#a)"/>
+    <!-- Inputs -->
+    <text x="70" y="146" font-size="13" font-weight="600" fill="#475569" text-anchor="middle">Inputs</text>
+    <rect x="0" y="160" width="140" height="60" rx="6" fill="#f1f5f9" stroke="#64748b" stroke-width="2"/>
+    <text x="70" y="186" font-size="15" font-weight="600" fill="#334155" text-anchor="middle">Markdown files</text>
+    <text x="70" y="206" font-size="12" fill="#475569" text-anchor="middle">one or more</text>
+    <line x1="144" y1="190" x2="156" y2="190" stroke="#475569" stroke-width="2" marker-end="url(#a)"/>
+    <rect x="0" y="240" width="140" height="60" rx="6" fill="#f1f5f9" stroke="#64748b" stroke-width="2"/>
+    <text x="70" y="266" font-size="15" font-weight="600" fill="#334155" text-anchor="middle">Options</text>
+    <text x="70" y="286" font-size="12" fill="#475569" text-anchor="middle">title, page size, ...</text>
+    <line x1="144" y1="270" x2="156" y2="270" stroke="#475569" stroke-width="2" marker-end="url(#a)"/>
 
-    <rect x="720" y="133" width="165" height="130" rx="12" fill="#dcfce7" stroke="#16a34a" stroke-width="2"/>
-    <text x="802" y="159" font-size="16" font-weight="600" fill="#166534" text-anchor="middle">Outputs</text>
-    <g font-size="13" fill="#14532d" text-anchor="middle">
-      <rect x="734" y="171" width="137" height="26" rx="5" fill="#ffffff" stroke="#16a34a"/>
-      <text x="802" y="189">TODO: Output 1</text>
-      <rect x="734" y="201" width="137" height="26" rx="5" fill="#ffffff" stroke="#16a34a"/>
-      <text x="802" y="219">TODO: Output 2</text>
-      <rect x="734" y="231" width="137" height="26" rx="5" fill="#ffffff" stroke="#16a34a"/>
-      <text x="802" y="249">TODO: Output 3</text>
+    <!-- Outputs -->
+    <rect x="790" y="150" width="135" height="150" rx="12" fill="#dcfce7" stroke="#16a34a" stroke-width="2"/>
+    <text x="857.5" y="176" font-size="16" font-weight="600" fill="#166534" text-anchor="middle">Outputs</text>
+    <g font-size="12" fill="#14532d" text-anchor="middle">
+      <rect x="802" y="190" width="111" height="26" rx="5" fill="#ffffff" stroke="#16a34a"/>
+      <text x="857.5" y="208">Tagged PDF file</text>
+      <rect x="802" y="222" width="111" height="26" rx="5" fill="#ffffff" stroke="#16a34a"/>
+      <text x="857.5" y="240">Page count</text>
+      <rect x="802" y="254" width="111" height="26" rx="5" fill="#ffffff" stroke="#16a34a"/>
+      <text x="857.5" y="272">Diagnostics</text>
     </g>
-    <line x1="694" y1="198" x2="716" y2="198" stroke="#475569" stroke-width="2" marker-end="url(#a)"/>
-  </g></svg>
+    <line x1="764" y1="225" x2="786" y2="225" stroke="#475569" stroke-width="2" marker-end="url(#a)"/>
+  </g>
+</svg>

@@ -1,0 +1,142 @@
+---
+# Software Unit Requirements for LineBreaker
+#
+# These requirements describe what the LineBreaker unit must do: break styled text into lines that fit a width, honor
+# explicit breaks, wrap what is too long, widen spaces for justification, and wrap preformatted text. Each is a child of
+# the Layout subsystem requirement it helps satisfy.
+
+sections:
+  - title: PrintMarkLibrary Requirements
+    sections:
+      - title: Layout Requirements
+        sections:
+          - title: LineBreaker Requirements
+            requirements:
+              - id: PrintMark-LineBreaker-GreedyWrap
+                title: >-
+                  The LineBreaker shall break text at spaces into lines no wider than the available width, putting as
+                  many words on a line as fit and keeping all words in order.
+                justification: |
+                  Filling each line as far as it goes gives the least ragged text and the fewest lines, and never
+                  losing or reordering a word keeps the text as the author wrote it.
+                tests:
+                  - LineBreaker_Break_ShortText_ReturnsOneLineWithAllText
+                  - LineBreaker_Break_LongText_BreaksAtSpacesAndEveryLineFits
+                  - LineBreaker_Break_LongText_FillsEachLineGreedily
+                  - LineBreaker_Break_NoText_ReturnsNoLines
+                  - LineBreaker_Break_NullItems_ThrowsArgumentNullException
+
+              - id: PrintMark-LineBreaker-WhiteSpace
+                title: >-
+                  The LineBreaker shall fold every run of white space between words (spaces, tabs, and line feeds, also
+                  across the boundaries of differently styled pieces of text) into one space and shall drop white
+                  space at the start and at the end of a line.
+                justification: |
+                  Folding white space makes the result independent of how the source was wrapped, and a space at the
+                  edge of a line would make the text look misaligned.
+                tests:
+                  - LineBreaker_Break_WhitespaceRuns_CollapseToOneSpaceAndEndsAreTrimmed
+
+              - id: PrintMark-LineBreaker-NonBreakingSpace
+                title: >-
+                  The LineBreaker shall keep words that are joined by a non-breaking space on one line, moving them
+                  together to the next line when they do not fit, except that a joined group that is wider than a whole
+                  line is split like any other word that is too wide (the width limit takes precedence).
+                justification: |
+                  Authors join words (a number and its unit, a name) that must not be separated by a line break, but a
+                  join must never make text run past the margin.
+                tests:
+                  - LineBreaker_Break_NonBreakingSpace_KeepsWordsTogether
+                  - LineBreaker_Break_NonBreakingSpaceInOversizedWord_SplitsToFitWidth
+
+              - id: PrintMark-LineBreaker-HyphenBreaks
+                title: >-
+                  The LineBreaker shall allow a line to break after a hyphen or dash that follows a letter or digit
+                  inside a word, also when the hyphen starts a piece of text of another style than the letter before
+                  it, and not after any other hyphen.
+                justification: |
+                  Compound words and ranges are long and common; breaking after the hyphen avoids splitting them in
+                  the middle of a syllable, while a minus sign must stay with its number. Emphasis often ends just
+                  before a hyphen, which must not hide the opportunity.
+                tests:
+                  - LineBreaker_Break_HyphenInsideWord_AllowsBreakAfterHyphen
+                  - LineBreaker_Break_HyphenAtStartOfStyledItem_AllowsBreakAfterHyphen
+                  - LineBreaker_Break_LeadingHyphen_DoesNotCreateBreakOpportunity
+                  - LineBreaker_Break_HyphenAfterSpaceOrForcedBreakAcrossItems_DoesNotCreateBreakOpportunity
+
+              - id: PrintMark-LineBreaker-InlineStyles
+                title: >-
+                  The LineBreaker shall keep the style of every piece of text through line breaking, merge neighbors of
+                  equal style into one segment, and keep the text of different links in separate segments.
+                justification: |
+                  Emphasis, code, and links apply to parts of lines; the style of each part must survive the breaking,
+                  and the clickable areas of two links must never run together.
+                tests:
+                  - LineBreaker_Break_StyledRuns_KeepStylesAndMergeNeighbors
+                  - LineBreaker_Break_AdjacentDifferentLinks_StaySeparateSegments
+
+              - id: PrintMark-LineBreaker-StyledWords
+                title: >-
+                  The LineBreaker shall never break a word between pieces of different style: the pieces of one word
+                  move to the next line together.
+                justification: |
+                  Emphasis applies to parts of words as well as to whole words; the pieces of one word must stay
+                  together or the word would be torn apart for no reason.
+                tests:
+                  - LineBreaker_Break_WordAcrossStyles_IsNotSplitBetweenStyles
+
+              - id: PrintMark-LineBreaker-LineBreaks
+                title: >-
+                  The LineBreaker shall end the line at every explicit line break and keep one blank line for each
+                  explicit break that directly follows another (so that n consecutive breaks leave n - 1 blank lines,
+                  also at the end of the text), shall start no empty line after the last break of the text, and shall
+                  give no lines for input without text.
+                justification: |
+                  An explicit break is the author's request for a new line, and consecutive breaks ask for blank lines;
+                  a trailing break must not leave empty space behind.
+                tests:
+                  - LineBreaker_Break_ForcedBreak_EndsLineAndIsNotJustified
+                  - LineBreaker_Break_ConsecutiveAndTrailingForcedBreaks_KeepBlankLineButNoTrailingLine
+                  - LineBreaker_Break_NoText_ReturnsNoLines
+
+              - id: PrintMark-LineBreaker-LongWords
+                title: >-
+                  The LineBreaker shall move a word that is wider than a line to a line of its own and split it between
+                  characters so that every line fits, losing no character, and shall place at least one character on
+                  every line however narrow the line is.
+                justification: |
+                  Long addresses and identifiers must not run off the page; placing one character per line at least
+                  guarantees that layout always ends.
+                tests:
+                  - LineBreaker_Break_WordWiderThanLine_SplitsBetweenCharactersAndEveryLineFits
+                  - LineBreaker_Break_LongWordAfterShortWord_StartsOnNewLine
+                  - LineBreaker_Break_WidthSmallerThanCharacter_PlacesOneCharacterPerLine
+                  - LineBreaker_Break_NonBreakingSpaceInOversizedWord_SplitsToFitWidth
+
+              - id: PrintMark-LineBreaker-Justification
+                title: >-
+                  The LineBreaker shall, when asked to justify, give every line except the last line and the lines that
+                  end at an explicit break extra space on its spaces so that the line is exactly as wide as the
+                  available width, shall leave lines without spaces alone, and shall add no space when not asked.
+                justification: |
+                  Justification is done by distributing the leftover width over the spaces; sparse lines and lines
+                  without spaces would look worse stretched than ragged.
+                tests:
+                  - LineBreaker_Break_Justify_FullLinesFillWidthAndLastLineIsNot
+                  - LineBreaker_Break_NoJustifyOrNoSpaces_AddsNoExtraSpace
+
+              - id: PrintMark-LineBreaker-PreformattedWrap
+                title: >-
+                  The LineBreaker shall wrap a line of preformatted text between characters so that every wrapped line
+                  is no wider than the available width (unless one character alone is wider), keeping every
+                  character including spaces, never reflowing or trimming the text, and shall give an empty line as one
+                  empty line.
+                justification: |
+                  Code must be reproduced exactly, but a line that is longer than the page must be wrapped at the edge
+                  rather than clipped; it has no words to break at, so it is cut between characters, and blank lines
+                  are part of the code.
+                tests:
+                  - LineBreaker_WrapPreformatted_ShortText_KeepsSpacesExactly
+                  - LineBreaker_WrapPreformatted_EmptyText_ReturnsOneEmptyLine
+                  - LineBreaker_WrapPreformatted_LongText_CutsBetweenCharactersAndKeepsEverything
+                  - LineBreaker_WrapPreformatted_NullArguments_ThrowArgumentNullException

@@ -1,12 +1,12 @@
 # Introduction
 
-This document provides the detailed design for the Template DotNet Library, a .NET library
-demonstrating best practices for DEMA Consulting DotNet Libraries.
+This document provides the detailed design for PrintMark: a .NET library that compiles Markdown into print-ready,
+tagged PDF documents, and the `printmark` command-line tool that runs it.
 
 ## Purpose
 
 The purpose of this document is to serve as the design entry point and provide detailed design
-specifications for the Template DotNet Library system. This documentation enables formal code
+specifications for the PrintMark system. This documentation enables formal code
 review by providing implementation specifications, supports compliance auditing by maintaining
 clear traceability from requirements through design to code, aids maintenance by documenting
 system structure and interactions, and ensures quality assurance through detailed technical
@@ -21,14 +21,41 @@ This document is intended for:
 
 ## Scope
 
-This document covers the detailed design of the Template DotNet Library system and its constituent
+This document covers the detailed design of the PrintMark system and its constituent
 software items, specifically:
 
-- **TemplateDotNetLibrary (System)** — The complete .NET library template system
-- **Demo (Unit)** — Demonstration greeting class providing example functionality
+- **PrintMarkLibrary (System)** — The .NET library that compiles Markdown into print-ready, tagged PDF documents
+- **Compiler (Unit)** — The public entry point, its options and result, and the public input and report types
+- **MarkdownParser (Unit)** — Turns Markdown sources into the document model, with fallbacks and diagnostics
+- **DocumentModel (Unit)** — The format-independent document description
+- **Theming (Subsystem)** — Page geometry and appearance, with the **Theme** and **BuiltInTheme** units
+- **Layout (Subsystem)** — Document and theme to pages of positioned content, with the **FontLibrary**,
+  **LineBreaker**, **BlockLayouter**, **Paginator**, and **PageLayout** units
+- **Rendering (Subsystem)** — Pages of positioned content to a tagged PDF file, with the **PdfRenderer** and
+  **StructureTagger** units
+- **PrintMarkTool (System)** — The `printmark` command-line tool that compiles Markdown files into one PDF file
+- **Program (Unit)** — The entry point of the tool: help command, dispatch, and exit code
+- **Cli (Subsystem)** — The command-line interface, with the **Context**, **HelpCommand**, and **CompileCommand** units
+- **SelfTest (Subsystem)** — The self-validation behind `--validate`, with the **Validation** unit
+
+The following runtime OTS items and the Shared Package are also covered. They are consumed by the library or the tool at
+run time, but PrintMark delivers only some of them itself: the Liberation Fonts are shipped inside the library assembly
+(with their license) and the help cards inside the tool assembly, while Markdig, HelpCards, TestResults, PdfKit, and
+FileScope are packages that NuGet restores as dependencies of the PrintMark packages and that PrintMark does not
+redistribute:
+
+- **Markdig** — Markdown parser (a package dependency of the library)
+- **Liberation Fonts** — bundled typefaces, shipped in the library assembly and embedded in the output
+- **HelpCards** — built-in help of the tool, served from help cards embedded in the tool assembly (the HelpCards
+  package renders them)
+- **TestResults** — writes the self-validation results of the tool as TRX or JUnit XML (a package dependency of the
+  tool)
+- **PdfKit** (Shared Package) — PDF writing and font embedding (a package dependency consumed by the library)
+- **FileScope** (Shared Package) — safe, consistent file and path access with a caller-chosen link mode (a package
+  dependency consumed by the library and the tool)
 
 The following OTS items are also covered. All of them are OTS tools that build, test, and
-document the library but never ship with it (the library has no runtime OTS items):
+document the library and the tool but never ship with them:
 
 - **ApiMark** — Markdown API reference generation tool
 - **BuildMark** — build-notes documentation tool
@@ -48,7 +75,7 @@ document the library but never ship with it (the library has no runtime OTS item
 - **xUnit** — unit-testing framework
 - **YamlLint** — YAML lint and auto-fix tool
 
-Version applicability: This design applies to all versions of the Template DotNet Library.
+Version applicability: This design applies to all versions of the PrintMark.
 
 The following topics are explicitly excluded from this design documentation:
 
@@ -69,17 +96,25 @@ the OTS tools listed in Scope never ship, so they are the parts of the `Toolchai
 
 ![Software Structure](SoftwareStructureView.svg)
 
-This template demonstrates a minimal system structure with no subsystems — it contains only the
-`Demo` unit directly under the system level. In more complex implementations, subsystems would
-organize related units and provide architectural boundaries with well-defined interfaces and
-responsibilities.
+The structure view shows the two systems of the repository, PrintMarkLibrary and PrintMarkTool. PrintMarkLibrary
+consists of three units directly under it (`Compiler`, `MarkdownParser`, and `DocumentModel`), the `Theming` subsystem
+with its two units (`Theme` and `BuiltInTheme`), the `Layout` subsystem with its five units (`FontLibrary`,
+`LineBreaker`, `BlockLayouter`, `Paginator`, and `PageLayout`), and the `Rendering` subsystem with its two units
+(`PdfRenderer` and `StructureTagger`). Its runtime OTS items (Markdig and the Liberation Fonts) and its Shared Packages
+(PdfKit and FileScope) are parts of the system in the model. PrintMarkTool consists of one unit directly under it
+(`Program`), the `Cli` subsystem with its three units (`Context`, `HelpCommand`, and `CompileCommand`), and the
+`SelfTest` subsystem with its unit `Validation`; its runtime OTS items are HelpCards and TestResults, and its Shared
+Package is FileScope. The tool uses the library only through the public API of the `Compiler` unit.
 
-The diagram below complements the structure view by showing the library in its run-time context:
-how the calling application uses the library's subsystems and units, and which inputs, outputs,
-and dependencies they involve. It is a placeholder: replace its TODO boxes with the real
-application, subsystems, units, dependencies, inputs, and outputs of your library.
+The diagram below complements the structure view by showing the library in its run-time context: the `printmark` tool or
+an application calls the public entry point of the library (`Compiler`), which runs the parser, the `Layout` subsystem,
+and the `Rendering` subsystem in order, and the library relies on Markdig, the Liberation Fonts, PdfKit, and FileScope
+(every file that it reads or writes goes through the scope of the caller). The `Theming` subsystem supplies the page
+geometry and styles to the layout. The SysML2 model remains the authority when the diagram and the model disagree.
 
-![Placeholder architecture diagram: replace the TODO boxes for your application, library subsystems, support units, dependencies, inputs, and outputs with the real ones](architecture.svg)
+![Architecture of PrintMark: the printmark tool or an application calls the Compiler of the library, which runs the
+Markdown parser, the layout engine, and the PDF renderer, and returns a tagged PDF file, the page count, and
+diagnostics](architecture.svg)
 
 ## Folder Layout
 
@@ -87,14 +122,51 @@ The source code folder structure mirrors the software structure organization, wi
 and descriptions as follows:
 
 ```text
-src/DemaConsulting.TemplateDotNetLibrary/
-├── Demo.cs                     — Demonstration greeting class implementing template functionality
-└── NamespaceDoc.cs             — Namespace documentation that ApiMark turns into the API reference landing page
+src/DemaConsulting.PrintMark/
+├── PrintMarkCompiler.cs        — Public entry point of the library (Compiler unit)
+├── CompileOptions.cs           — Public options of a compilation (Compiler unit)
+├── CompileResult.cs            — Public result: diagnostics and page count (Compiler unit)
+├── MarkdownSource.cs           — Public named Markdown input (Compiler unit)
+├── PageSize.cs                 — Public paper size enumeration (Compiler unit)
+├── Diagnostic.cs               — Public report type (Compiler unit)
+├── DiagnosticSeverity.cs       — Public severity enumeration (Compiler unit)
+├── DiagnosticCodes.cs          — Stable diagnostic code constants (Compiler unit)
+├── DocumentModel.cs            — Document, block, and inline model types (DocumentModel unit)
+├── MarkdownParser.cs           — Markdig tree to document model conversion (MarkdownParser unit)
+├── NamespaceDoc.cs             — Namespace documentation that ApiMark turns into the API reference landing page
+├── Theming/
+│   ├── Theme.cs                — Typed page geometry and appearance values (Theme unit)
+│   └── BuiltInTheme.cs         — Default theme per paper size (BuiltInTheme unit)
+├── Layout/
+│   ├── FontLibrary.cs         — Bundled font faces, measuring, and character substitution (FontLibrary unit)
+│   ├── LineBreaker.cs         — Greedy line breaking, justification, and code wrapping (LineBreaker unit)
+│   ├── BlockLayouter.cs       — Blocks to rows: lists, quotations, code, headings, spacing (BlockLayouter unit)
+│   ├── FlowRow.cs             — Row types produced by the block layouter (BlockLayouter unit)
+│   ├── Paginator.cs           — Rows to pages, header and footer, positions (Paginator unit)
+│   ├── PageLayout.cs          — Positioned-box types and structure elements (PageLayout unit)
+│   └── Fonts/thirdparty/       — Bundled Liberation Fonts, license texts, and provenance note (Liberation Fonts OTS item)
+└── Rendering/
+    ├── PdfRenderer.cs         — Pages to a tagged PDF file: drawing, links, metadata (PdfRenderer unit)
+    └── StructureTagger.cs     — Structure elements of the tagged file in reading order (StructureTagger unit)
 ```
 
-This flat folder structure reflects the single-unit nature of this template system. As the system
-grows with additional subsystems and units, the folder structure will expand to mirror the
-software architecture with subsystem-specific folders containing their respective units.
+Folders mirror subsystems (`Theming/`, `Layout/`, `Rendering/`); units directly under the system sit at the top of the
+project folder. The `Layout/Fonts/thirdparty/` folder is data of the Liberation Fonts OTS item, not a software unit.
+
+```text
+src/DemaConsulting.PrintMark.Tool/
+├── Program.cs                  — Entry point of the tool: help command, dispatch, exit code (Program unit)
+├── Cli/
+│   ├── Context.cs              — Argument parsing, output channels, and exit code (Context unit)
+│   ├── HelpCommand.cs          — The built-in `help` command (HelpCommand unit)
+│   └── CompileCommand.cs       — Compiles the Markdown files into one PDF file (CompileCommand unit)
+├── Help/                       — Help cards embedded in the assembly (data of the HelpCommand unit)
+└── SelfTest/
+    └── Validation.cs           — The self-validation suite behind `--validate` (Validation unit)
+```
+
+The tool follows the same rule: `Cli/` and `SelfTest/` are subsystems, and `Program.cs` is the unit
+directly under the system. The `Help/` folder holds the help cards, which are data of the `HelpCommand` unit.
 
 ## Document Conventions
 
@@ -110,16 +182,35 @@ Throughout this document:
 
 Each software item has corresponding artifacts in parallel directory trees:
 
-- Requirements: `docs/reqstream/{system}/.../{item}.yaml` (kebab-case)
+- Requirements: `docs/reqstream/{system}/.../{item}.yaml` (kebab-case; the systems are `print-mark-library` and
+  `print-mark-tool`)
 - Design docs: `docs/design/{system}/.../{item}.md` (kebab-case)
 - Verification design: `docs/verification/{system}/.../{item}.md` (kebab-case)
-- Source code: `src/{System}/.../{Item}.cs` (PascalCase for C#)
-- Tests: `test/{System}.Tests/.../{Item}Tests.cs` (PascalCase for C#)
+- Source code: `src/{Project}/.../{Item}.cs` (PascalCase for C#; the projects are `DemaConsulting.PrintMark` and
+  `DemaConsulting.PrintMark.Tool`)
+- Tests: `test/{Project}.Tests/.../{Item}Tests.cs` (PascalCase for C#)
 - SysML2 model: `docs/sysml2/model/{system}/.../{item}.sysml` (kebab-case)
 - Review-sets: defined in `.reviewmark.yaml`
 
+Runtime OTS items and Shared Packages have parallel artifacts that sit beside the system folders:
+
+- Requirements: `docs/reqstream/ots/{ots-name}.yaml` and `docs/reqstream/shared/{package-name}.yaml`
+- Design (integration and usage): `docs/design/ots/{ots-name}.md` and `docs/design/shared/{package-name}.md`
+- Verification: `docs/verification/ots/{ots-name}.md` and `docs/verification/shared/{package-name}.md`
+- Tests of runtime OTS items: `test/OtsSoftwareTests/{OtsName}Tests.cs` (never prefixed with a system name) for
+  Markdig, the Liberation Fonts, and TestResults; HelpCards is verified through the tests of the tool
+  (`test/DemaConsulting.PrintMark.Tool.Tests/`). Shared Packages are verified by direct tests of the package in
+  `test/OtsSoftwareTests/PdfKitTests.cs` and `test/OtsSoftwareTests/FileScopeTests.cs` and by tests of the system that
+  uses them
+- SysML2 model: `docs/sysml2/model/ots.sysml` and `docs/sysml2/model/shared.sysml`
+
 ## References
 
-- Template DotNet Library User Guide — the compiled User Guide document for this repository.
-- Template DotNet Library Repository — the TemplateDotNetLibrary source repository hosted on
-  GitHub.
+- [REF-1] CommonMark Specification, version 0.31.2 (<https://spec.commonmark.org/0.31.2/>)
+- [REF-2] ISO 32000-2:2020, Document management — Portable document format — Part 2: PDF 2.0
+- [REF-3] ISO 14289-1:2014, Document management applications — Electronic document file format enhancement for
+  accessibility — Part 1: Use of ISO 32000-1 (PDF/UA-1)
+- [REF-4] RFC 3986, Uniform Resource Identifier (URI): Generic Syntax, IETF, 2005
+- [REF-5] RFC 6068, The mailto URI Scheme, IETF, 2010
+- [REF-6] SOURCE_DATE_EPOCH specification, Reproducible Builds project
+  (<https://reproducible-builds.org/specs/source-date-epoch/>)

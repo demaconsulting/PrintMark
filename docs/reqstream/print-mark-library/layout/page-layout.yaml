@@ -1,0 +1,85 @@
+---
+# Software Unit Requirements for PageLayout
+#
+# These requirements describe what the PageLayout unit must provide: the types that describe a laid-out document as
+# positioned boxes with the structure that the renderer needs. Each is a child of the Layout subsystem requirement it
+# helps satisfy.
+
+sections:
+  - title: PrintMarkLibrary Requirements
+    sections:
+      - title: Layout Requirements
+        sections:
+          - title: PageLayout Requirements
+            requirements:
+              - id: PrintMark-PageLayout-Geometry
+                title: >-
+                  The PageLayout shall describe every box by its left and top edge and its size in points from the
+                  top-left corner of the page, and shall report its right and bottom edges.
+                justification: |
+                  The renderer needs one unambiguous coordinate system to draw the pages without knowing anything about
+                  the theme.
+                tests:
+                  - PageLayout_Box_Edges_AreOriginPlusSize
+
+              - id: PrintMark-PageLayout-Pages
+                title: >-
+                  The PageLayout shall hold the pages of a document in order together with the page size and margins
+                  and the diagnostics of the layout, and shall report the number of pages.
+                justification: |
+                  The renderer needs the pages and the page setup in one value to draw a document.
+                tests:
+                  - PageLayout_PageLayout_PagesAndSetup_AreKept
+
+              - id: PrintMark-PageLayout-Immutability
+                title: >-
+                  The PageLayout shall keep a read-only snapshot of every collection it is given (the runs of a line,
+                  the items of a page, the pages and diagnostics of a layout), so that changing the collection that was
+                  passed in does not change the layout, and shall reject a missing collection.
+                justification: |
+                  A layout is a contract between stages and is shared; values that could change after creation would
+                  make output depend on who still holds a reference, which defeats reproducible output.
+                tests:
+                  - PageLayout_Collections_AreSnapshotsOfTheirSources
+                  - PageLayout_Collections_Null_ThrowsArgumentNullException
+
+              - id: PrintMark-PageLayout-Structure
+                title: >-
+                  The PageLayout shall describe the structure element of placed content by its kind, its enclosing
+                  element, the heading level as written and the outline depth for headings, and the target address for
+                  links.
+                justification: |
+                  Tagging the PDF file with the structure of the document needs to know what each box is and how the
+                  elements nest.
+                tests:
+                  - PageLayout_StructureNode_Properties_ReportKindParentAndDetails
+                  - PageLayout_PlacedLink_Target_IsTheUriOfItsElement
+
+              - id: PrintMark-PageLayout-StructurePath
+                title: >-
+                  The PageLayout shall list a structure element together with its ancestors from the outermost, so that
+                  boxes of one element can be recognized as such.
+                justification: |
+                  The renderer compares the path of each box with the elements that are open to decide which to close
+                  and which to open; the order of the path is part of that contract.
+                tests:
+                  - PageLayout_StructureNode_PathFromRoot_ListsOutermostFirst
+
+              - id: PrintMark-PageLayout-TextContent
+                title: >-
+                  The PageLayout shall give a placed line of text as its runs with their positions, widths, fonts,
+                  sizes, and colors, and shall report the text of the line and the number of its spaces.
+                justification: |
+                  The renderer needs the runs to draw the line and the text of the line to describe it to accessibility
+                  tools.
+                tests:
+                  - PageLayout_PlacedText_TextAndSpaceCount_ComeFromRuns
+
+              - id: PrintMark-PageLayout-JustificationRecord
+                title: >-
+                  The PageLayout shall record the extra space that justification added to each space of a placed line.
+                justification: |
+                  Justified lines must be drawn with explicit space adjustments; the renderer needs the added width to
+                  do so.
+                tests:
+                  - PageLayout_PlacedText_TextAndSpaceCount_ComeFromRuns

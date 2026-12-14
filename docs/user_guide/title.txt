@@ -1,13 +1,15 @@
 ---
-title: Template DotNet Library User Guide
-subtitle: A .NET Reference Implementation for Libraries
+title: PrintMark User Guide
+subtitle: Print-ready PDF publishing from Markdown
 author: DEMA Consulting
-description: A .NET Reference Implementation for Libraries
+description: Print-ready PDF publishing from Markdown
 lang: en-US
 keywords:
-  - Template DotNet Library
+  - PrintMark
   - .NET
   - Library
+  - Tool
+  - Markdown
+  - PDF
   - Documentation
-  - Best Practices
 ---
