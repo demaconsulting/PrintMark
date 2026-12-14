@@ -11,8 +11,8 @@ namespace DemaConsulting.PrintMark.Layout;
 ///     <para>
 ///         The type exists so that layout code states what it needs (a family with a weight and slant) and measures
 ///         with one call, while the PDF font object that the renderer draws with stays reachable through
-///         <see cref="Font"/>. Measuring and drawing both use the same font object and no kerning, so a measured width
-///         is exactly the width that is drawn.
+///         <see cref="Font"/>. Measuring and drawing both use the same font object and the same kerning setting (with
+///         kerning, the pairs are PdfKit's own), so a measured width is exactly the width that is drawn.
 ///     </para>
 ///     <para>
 ///         Instances are immutable and safe for concurrent use; <see cref="FontLibrary"/> hands out one shared
@@ -28,8 +28,8 @@ internal sealed class FontFace
     /// <param name="bold">Whether this is the bold face of the family.</param>
     /// <param name="italic">Whether this is the italic face of the family.</param>
     /// <param name="font">The loaded font. Must not be null.</param>
-    /// <exception cref="ArgumentNullException">Thrown when <paramref name="family"/> or <paramref name="font"/> is null.</exception>
     /// <param name="kerning">Whether the pair adjustments of the font are applied when measuring and drawing.</param>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="family"/> or <paramref name="font"/> is null.</exception>
     public FontFace(string family, bool bold, bool italic, PdfEmbeddedFont font, bool kerning = false)
     {
         ArgumentNullException.ThrowIfNull(family);
@@ -43,70 +43,52 @@ internal sealed class FontFace
     }
 
     /// <summary>
-    ///     The kerning adjustments of letter pairs in thousandths of the font size, by the two code points.
-    /// </summary>
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<(int First, int Second), double> _pairs = new();
-
-    /// <summary>
-    ///     Gets a value indicating whether the pair adjustments of the font are applied: the width of a word is then its
-    ///     plain width plus the adjustments between its letters, and drawing shows the word with the same adjustments.
+    ///     Gets a value indicating whether the kerning pairs of the font are applied: the width of a word is then the
+    ///     width that PdfKit measures with kerning, and drawing shows the word with PdfKit's kerning, so both come from
+    ///     the same pairs.
     /// </summary>
     public bool Kerning { get; }
 
     /// <summary>
-    ///     Gets the adjustment between two letters of a word in thousandths of the font size; negative moves them closer.
+    ///     Splits a text into the pieces that are measured and drawn on their own: each maximal stretch of characters
+    ///     other than the space, and each space.
     /// </summary>
     /// <remarks>
-    ///     The pair is measured with the font itself (the width with kerning minus the width without), which is exactly
-    ///     what the font library adds for the pair, and cached. Pairs that involve a space are never adjusted: layout
-    ///     measures words and spaces separately, so an adjustment across a space would make a line wider on the page
-    ///     than it was measured.
+    ///     Kerning never reaches across a space, because layout measures words and spaces separately and justification
+    ///     widens each space on its own; an adjustment across a space would make a line wider on the page than it was
+    ///     measured. <see cref="Measure"/> and the renderer both go through these pieces, so they agree.
     /// </remarks>
-    /// <param name="first">The code point of the first letter.</param>
-    /// <param name="second">The code point of the second letter.</param>
-    /// <returns>The adjustment; 0 when kerning is off or the pair has none.</returns>
-    public double PairKerning(int first, int second)
+    /// <param name="text">The text to split. Must not be null.</param>
+    /// <returns>The pieces in order; a piece that is a single space is a space of the text.</returns>
+    public static IReadOnlyList<string> Pieces(string text)
     {
-        if (!Kerning || first == ' ' || second == ' ')
-        {
-            return 0;
-        }
+        ArgumentNullException.ThrowIfNull(text);
 
-        return _pairs.GetOrAdd((first, second), pair =>
+        var pieces = new List<string>();
+        var start = 0;
+        for (var i = 0; i < text.Length; i++)
         {
-            var text = char.ConvertFromUtf32(pair.First) + char.ConvertFromUtf32(pair.Second);
-            return Font.MeasureWidth(text, 1000, kerning: true) - Font.MeasureWidth(text, 1000, kerning: false);
-        });
-    }
-
-    /// <summary>
-    ///     Lists the places inside a text where an adjustment is applied between two letters.
-    /// </summary>
-    /// <param name="text">The text.</param>
-    /// <returns>For each adjustment the index in <paramref name="text"/> of the second letter and the adjustment in thousandths of the font size.</returns>
-    public IReadOnlyList<(int Index, double Units)> KerningAdjustments(string text)
-    {
-        var result = new List<(int, double)>();
-        if (!Kerning)
-        {
-            return result;
-        }
-
-        var previous = -1;
-        var index = 0;
-        foreach (var rune in text.EnumerateRunes())
-        {
-            var units = previous < 0 ? 0 : PairKerning(previous, rune.Value);
-            if (units != 0)
+            if (text[i] != ' ')
             {
-                result.Add((index, units));
+                continue;
             }
 
-            previous = rune.Value;
-            index += rune.Utf16SequenceLength;
+            // A stretch of other characters ends at the space, which is a piece of its own
+            if (i > start)
+            {
+                pieces.Add(text[start..i]);
+            }
+
+            pieces.Add(" ");
+            start = i + 1;
         }
 
-        return result;
+        if (start < text.Length)
+        {
+            pieces.Add(text[start..]);
+        }
+
+        return pieces;
     }
 
     /// <summary>
@@ -133,17 +115,24 @@ internal sealed class FontFace
     ///     Measures the width of a text at a font size.
     /// </summary>
     /// <remarks>
-    ///     With kerning on, the adjustments between the letters of a word are included and those across spaces are not,
-    ///     so the width of a text is still the sum of the widths of its words and spaces, which line breaking relies on,
-    ///     and the renderer draws the same adjustments, so a measured width is the width that is drawn.
+    ///     With kerning on, each piece of the text (see <see cref="Pieces"/>) is measured by PdfKit with the kerning
+    ///     pairs of the font, so the adjustments between the letters of a word are included and those across spaces are
+    ///     not. The width of a text is then still the sum of the widths of its words and spaces, which line breaking
+    ///     relies on, and the renderer draws every piece with PdfKit's kerning too, so a measured width is the width
+    ///     that is drawn.
     /// </remarks>
     /// <param name="text">The text to measure; every character should be showable (see <see cref="CanShow"/>).</param>
     /// <param name="size">The font size in points.</param>
     /// <returns>The advance width in points; 0 for an empty text.</returns>
     public double Measure(string text, double size)
     {
-        var width = Font.MeasureWidth(text, size, kerning: false);
-        return Kerning ? width + (KerningAdjustments(text).Sum(a => a.Units) * size / 1000.0) : width;
+        // Without kerning, or without a space, the text is one piece that PdfKit measures as it is
+        if (!Kerning || !text.Contains(' ', StringComparison.Ordinal))
+        {
+            return Font.MeasureWidth(text, size, Kerning);
+        }
+
+        return Pieces(text).Sum(piece => Font.MeasureWidth(piece, size, kerning: true));
     }
 
     /// <summary>

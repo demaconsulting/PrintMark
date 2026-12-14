@@ -668,56 +668,76 @@ internal sealed class PdfRenderer
         content.BeginText().SetFont(run.Face.Font, run.Size).MoveText(run.X, baseline);
 
         var text = endsLine ? run.Text + " " : run.Text;
-        if (run.Face.Kerning || (extraSpace > 0 && text.Contains(' ', StringComparison.Ordinal)))
+        var widen = extraSpace > 0 && text.Contains(' ', StringComparison.Ordinal);
+        if (run.Face.Kerning && text.Contains(' ', StringComparison.Ordinal))
         {
-            content.ShowText(AdjustedItems(text, run.Face, extraSpace, run.Size));
+            ShowPieces(content, text, run.Face, extraSpace, run.Size);
+        }
+        else if (widen)
+        {
+            content.ShowText(SpacedItems(text, extraSpace, run.Size));
         }
         else
         {
-            content.ShowText(text);
+            // One piece: PdfKit draws it with the kerning that FontFace.Measure asks it to measure with
+            content.ShowText(text, run.Face.Kerning);
         }
 
         content.EndText();
     }
 
     /// <summary>
-    ///     Splits a text into the strings and adjustments that draw it with kerning and justification.
+    ///     Draws a kerned text piece by piece (the words and the spaces of <see cref="FontFace.Pieces"/>), widening each
+    ///     space by the extra space of justification.
     /// </summary>
     /// <remarks>
-    ///     <para>
-    ///         The kerning adjustments are the ones that <see cref="FontFace.Measure"/> counts (between two letters of a
-    ///         word, never across a space), so a drawn word is exactly as wide as it was measured. Each space that
-    ///         widens (justification) is part of the text item, not replaced by the adjustment, so that readers that look
-    ///         at the text and not at the positions still see the word gap. An adjustment is in thousandths of the font
-    ///         size and subtracts from the position: a positive number moves the next letter closer, so extra width is
-    ///         negative and a kerning pair, which the font states as a negative number, is written negated.
-    ///     </para>
+    ///     Every word is shown by PdfKit with its kerning, the same pairs that <see cref="FontFace.Measure"/> measures
+    ///     with, so a drawn word is exactly as wide as it was measured; the pieces follow each other in one text object.
+    ///     A widened space is shown as the space with a position adjustment (in thousandths of the font size, subtracted
+    ///     from the position, so extra width is negative), so that readers that look at the text and not at the positions
+    ///     still see the word gap.
     /// </remarks>
+    /// <param name="content">The content builder, inside a text object with the font set.</param>
     /// <param name="text">The text of the run.</param>
     /// <param name="face">The face the run is drawn with.</param>
     /// <param name="extraSpace">Points to add to each space.</param>
     /// <param name="size">The font size in points.</param>
-    /// <returns>The texts and adjustments for a text-showing operator.</returns>
-    private static PdfTextItem[] AdjustedItems(string text, FontFace face, double extraSpace, double size)
+    private static void ShowPieces(PdfContentBuilder content, string text, FontFace face, double extraSpace, double size)
     {
         var spaceAdjustment = -extraSpace / size * 1000.0;
-        var kerning = face.KerningAdjustments(text).ToDictionary(entry => entry.Index, entry => entry.Units);
+        foreach (var piece in FontFace.Pieces(text))
+        {
+            if (piece == " " && extraSpace > 0)
+            {
+                content.ShowText(PdfTextItem.FromString(piece), PdfTextItem.FromDouble(spaceAdjustment));
+            }
+            else
+            {
+                content.ShowText(piece, face.Kerning);
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Splits an unkerned text into the strings and adjustments that draw it with justification.
+    /// </summary>
+    /// <remarks>
+    ///     Each space that widens is part of the text item, not replaced by the adjustment, so that readers that look at
+    ///     the text and not at the positions still see the word gap. An adjustment is in thousandths of the font size and
+    ///     subtracts from the position: a positive number moves the next letter closer, so extra width is negative.
+    /// </remarks>
+    /// <param name="text">The text of the run.</param>
+    /// <param name="extraSpace">Points to add to each space.</param>
+    /// <param name="size">The font size in points.</param>
+    /// <returns>The texts and adjustments for a text-showing operator.</returns>
+    private static PdfTextItem[] SpacedItems(string text, double extraSpace, double size)
+    {
+        var spaceAdjustment = -extraSpace / size * 1000.0;
         var items = new List<PdfTextItem>();
         var start = 0;
         for (var i = 0; i < text.Length; i++)
         {
-            if (kerning.TryGetValue(i, out var units))
-            {
-                if (i > start)
-                {
-                    items.Add(PdfTextItem.FromString(text.Substring(start, i - start)));
-                }
-
-                items.Add(PdfTextItem.FromDouble(-units));
-                start = i;
-            }
-
-            if (text[i] == ' ' && extraSpace > 0)
+            if (text[i] == ' ')
             {
                 items.Add(PdfTextItem.FromString(text.Substring(start, i + 1 - start)));
                 items.Add(PdfTextItem.FromDouble(spaceAdjustment));
