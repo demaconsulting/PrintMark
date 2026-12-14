@@ -736,7 +736,7 @@ public class PrintMarkLibraryTests
     public void PrintMarkLibrary_UnsupportedConstructs_TableImageHtml_WarnAndStillProducePdf()
     {
         // Arrange
-        const string markdown = "| Name | Value |\n| --- | --- |\n| a | 1 |\n\n![Alternative text](pic.png)\n\n<div>Raw html</div>\n\nInline <span>spanned</span> text and <!-- hidden --> comment.\n\nNote[^1].\n\n[^1]: Footnote text.\n";
+        const string markdown = "| Name | Value |\n| --- | --- |\n| a | 1 |\n\nA picture ![Alternative text](pic.png) in text.\n\n<div>Raw html</div>\n\nInline <span>spanned</span> text and <!-- hidden --> comment.\n\nNote[^1].\n\n[^1]: Footnote text.\n";
 
         // Act
         using var pdf = Compile(markdown, null, out var result);

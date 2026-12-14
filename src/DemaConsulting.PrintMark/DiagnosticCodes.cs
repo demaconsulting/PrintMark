@@ -108,6 +108,24 @@ internal static class DiagnosticCodes
     public const string FontProblem = "PM0018";
 
     /// <summary>
+    ///     An image of a figure was not found, or cannot be read through the file scope; the figure is shown as a caption
+    ///     with the alternative text in place of the picture (Warning).
+    /// </summary>
+    public const string ImageNotFound = "PM0024";
+
+    /// <summary>
+    ///     An image file of a figure is damaged, too large, or of a kind that cannot be read; the figure is shown as a
+    ///     caption with the alternative text in place of the picture (Warning).
+    /// </summary>
+    public const string ImageNotDecodable = "PM0025";
+
+    /// <summary>
+    ///     A diagram (Mermaid, PlantUML, Vega-Lite, SVG) has an error in its source and cannot be drawn; the source is
+    ///     shown as a code block instead (Warning). Notes of the renderer that do not stop the drawing are Info.
+    /// </summary>
+    public const string DiagramRenderFailed = "PM0026";
+
+    /// <summary>
     ///     The columns of a table cannot all be given the width their longest word needs, so the columns were squeezed
     ///     (Warning); words that do not fit a column are broken between characters.
     /// </summary>

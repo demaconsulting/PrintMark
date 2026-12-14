@@ -352,7 +352,11 @@ internal static class MarkdownParser
                     break;
 
                 case Md.ParagraphBlock paragraph:
-                    output.Add(new Paragraph(ConvertInlines(paragraph.Inline), _source, line));
+                    if (!TryConvertFigure(paragraph, output, line))
+                    {
+                        output.Add(new Paragraph(ConvertInlines(paragraph.Inline), _source, line));
+                    }
+
                     break;
 
                 case Md.ListBlock list:
@@ -364,7 +368,7 @@ internal static class MarkdownParser
                     break;
 
                 case Md.CodeBlock code:
-                    output.Add(ConvertCode(code, line));
+                    output.Add((Block?)TryConvertDiagram(code, line) ?? ConvertCode(code, line));
                     break;
 
                 case Md.ThematicBreakBlock:
@@ -437,6 +441,262 @@ internal static class MarkdownParser
                 ? parsed
                 : 1;
             return new ListBlock(list.IsOrdered, start, !list.IsLoose, items, _source, list.Line + 1);
+        }
+
+        /// <summary>
+        ///     Reads a paragraph that holds nothing but one image (and perhaps Pandoc attributes after it) as a figure.
+        /// </summary>
+        /// <remarks>
+        ///     The alternative text of the image is the caption (the Pandoc rule); an image without alternative text uses
+        ///     its title, and an image with neither is decorative. An image in running text stays text (see
+        ///     <see cref="ConvertImage"/>). A remote image (an address with a scheme) is never fetched: its alternative
+        ///     text is written instead and the image is reported.
+        /// </remarks>
+        /// <param name="paragraph">The paragraph.</param>
+        /// <param name="output">Receives the figure, or the replacement paragraph for a remote image.</param>
+        /// <param name="line">One-based line where the paragraph starts.</param>
+        /// <returns><see langword="true"/> when the paragraph was a standalone image and was converted.</returns>
+        private bool TryConvertFigure(Md.ParagraphBlock paragraph, List<Block> output, int line)
+        {
+            if (paragraph.Inline?.FirstChild is not MdInlines.LinkInline { IsImage: true } image)
+            {
+                return false;
+            }
+
+            // Only attributes such as {width=50%} may follow the image, possibly on the same line after a space
+            var trailing = new StringBuilder();
+            for (var next = image.NextSibling; next is not null; next = next.NextSibling)
+            {
+                switch (next)
+                {
+                    case MdInlines.LiteralInline literal:
+                        trailing.Append(literal.Content.ToString());
+                        break;
+                    case MdInlines.LineBreakInline:
+                        break;
+                    default:
+                        return false;
+                }
+            }
+
+            var attributeText = trailing.ToString().Trim();
+            if (attributeText.Length > 0 && !(attributeText.StartsWith('{') && attributeText.EndsWith('}')))
+            {
+                return false;
+            }
+
+            var attributes = ParseAttributes(attributeText);
+            var url = DecodeUrl(image.Url ?? string.Empty);
+            var title = string.IsNullOrWhiteSpace(image.Title) ? null : image.Title.Trim();
+            var caption = ConvertInlines(image);
+            _line = line;
+            var alt = InlineText.ToPlainText(caption).Trim();
+            if (caption.Count == 0 || alt.Length == 0)
+            {
+                caption = title is null ? [] : [new TextRun(title)];
+                alt = title ?? string.Empty;
+            }
+
+            if (attributes.TryGetValue("alt", out var altOverride) && altOverride.Length > 0)
+            {
+                alt = altOverride;
+            }
+
+            // Remote images are never fetched
+            if (url.Length == 0 || HasScheme(url))
+            {
+                Report(DiagnosticCodes.UnsupportedImage, $"The image '{image.Url}' is not a local file and is never fetched; its alternative text was written instead.", line);
+                output.Add(new Paragraph([new TextRun(alt.Length > 0 ? alt : "[image]")], _source, line));
+                return true;
+            }
+
+            var picture = new PictureRef(url, null, ExtensionOf(url), title, ReadSize(attributes, "width"), ReadSize(attributes, "height"));
+            output.Add(new FigureBlock(picture, alt, caption, null, _source, line));
+            return true;
+        }
+
+        /// <summary>
+        ///     Reads a fenced code block of a diagram language (Mermaid, PlantUML, Vega-Lite) as a figure.
+        /// </summary>
+        /// <remarks>
+        ///     The first word of the info string names the language; the rest is read as attributes, with or without
+        ///     braces (<c>mermaid {caption="Flow" width=60%}</c>). The code block is kept as the fallback that is shown
+        ///     when the diagram cannot be drawn.
+        /// </remarks>
+        /// <param name="code">The Markdig code block.</param>
+        /// <param name="line">One-based line where the block starts.</param>
+        /// <returns>The figure, or <see langword="null"/> when the block is not a diagram.</returns>
+        private FigureBlock? TryConvertDiagram(Md.CodeBlock code, int line)
+        {
+            if (code is not Md.FencedCodeBlock { Info: { } info } fenced || string.IsNullOrWhiteSpace(info))
+            {
+                return null;
+            }
+
+            var words = info.Split((char[]?)null, 2, StringSplitOptions.RemoveEmptyEntries);
+            var (extension, name) = words[0].ToLowerInvariant() switch
+            {
+                "mermaid" => (".mmd", "Mermaid"),
+                "plantuml" or "puml" => (".puml", "PlantUML"),
+                "vega-lite" or "vegalite" or "vl" => (".vl.json", "Vega-Lite"),
+                _ => (string.Empty, string.Empty)
+            };
+            if (extension.Length == 0)
+            {
+                return null;
+            }
+
+            // Markdig keeps the first word as the info and everything after it as the arguments
+            var rest = string.Join(" ", words.Length > 1 ? words[1] : string.Empty, fenced.Arguments ?? string.Empty);
+            var attributes = ParseAttributes(rest);
+            var fallback = ConvertCode(code, line);
+            var caption = attributes.TryGetValue("caption", out var captionText) && captionText.Length > 0
+                ? new List<IInline> { new TextRun(captionText) }
+                : [];
+            var alt = $"{name} diagram";
+            if (captionText is { Length: > 0 })
+            {
+                alt = captionText;
+            }
+
+            if (attributes.TryGetValue("alt", out var altText) && altText.Length > 0)
+            {
+                alt = altText;
+            }
+            var picture = new PictureRef(null, fallback.Text, extension, null, ReadSize(attributes, "width"), ReadSize(attributes, "height"));
+            return new FigureBlock(picture, alt, caption, fallback, _source, line);
+        }
+
+        /// <summary>
+        ///     Reads <c>key=value</c> pairs (a value may be quoted) from attribute text, with or without surrounding braces;
+        ///     words that are not pairs (<c>#id</c>, <c>.class</c>) are ignored.
+        /// </summary>
+        /// <param name="text">The attribute text.</param>
+        /// <returns>The pairs by lower-case key; a later pair replaces an earlier one.</returns>
+        private static Dictionary<string, string> ParseAttributes(string text)
+        {
+            var result = new Dictionary<string, string>(StringComparer.Ordinal);
+            var span = text.Trim();
+            if (span.StartsWith('{') && span.EndsWith('}'))
+            {
+                span = span[1..^1];
+            }
+
+            var i = 0;
+            while (i < span.Length)
+            {
+                while (i < span.Length && char.IsWhiteSpace(span[i]))
+                {
+                    i++;
+                }
+
+                var keyStart = i;
+                while (i < span.Length && span[i] != '=' && !char.IsWhiteSpace(span[i]))
+                {
+                    i++;
+                }
+
+                var key = span[keyStart..i];
+                if (i >= span.Length || span[i] != '=')
+                {
+                    continue;
+                }
+
+                i++;
+                string value;
+                if (i < span.Length && span[i] is '"' or '\'')
+                {
+                    var quote = span[i++];
+                    var valueStart = i;
+                    while (i < span.Length && span[i] != quote)
+                    {
+                        i++;
+                    }
+
+                    value = span[valueStart..i];
+                    i = Math.Min(i + 1, span.Length);
+                }
+                else
+                {
+                    var valueStart = i;
+                    while (i < span.Length && !char.IsWhiteSpace(span[i]))
+                    {
+                        i++;
+                    }
+
+                    value = span[valueStart..i];
+                }
+
+                if (key.Length > 0)
+                {
+                    result[key.ToLowerInvariant()] = value;
+                }
+            }
+
+            return result;
+        }
+
+        /// <summary>
+        ///     Reads a requested size from the attributes: a percentage, a length with a unit, or pixels (a bare number or
+        ///     <c>px</c>, a pixel being 0.75 points).
+        /// </summary>
+        /// <param name="attributes">The attributes.</param>
+        /// <param name="key">The attribute to read.</param>
+        /// <returns>The length, or <see langword="null"/> when the attribute is missing or not a length.</returns>
+        private static Theming.Length? ReadSize(Dictionary<string, string> attributes, string key)
+        {
+            if (!attributes.TryGetValue(key, out var text))
+            {
+                return null;
+            }
+
+            var trimmed = text.Trim();
+            var pixels = trimmed.EndsWith("px", StringComparison.OrdinalIgnoreCase) ? trimmed[..^2] : trimmed;
+            if (double.TryParse(pixels, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) && value > 0 && double.IsFinite(value))
+            {
+                return Theming.Length.Points(value * 0.75);
+            }
+
+            return Theming.Length.TryParse(trimmed, out var length) && length is { Value: > 0 } ? length : null;
+        }
+
+        /// <summary>
+        ///     Decodes the percent escapes of an image path as written in Markdown.
+        /// </summary>
+        /// <param name="url">The address as written.</param>
+        /// <returns>The decoded path; the text as written when it is not a valid escape sequence.</returns>
+        private static string DecodeUrl(string url)
+        {
+            try
+            {
+                return Uri.UnescapeDataString(url.Trim());
+            }
+            catch (UriFormatException)
+            {
+                return url.Trim();
+            }
+        }
+
+        /// <summary>
+        ///     Tests whether an address starts with a scheme (<c>https:</c>, <c>data:</c>), which makes it not a local file.
+        /// </summary>
+        /// <param name="url">The address.</param>
+        /// <returns><see langword="true"/> when the address has a scheme of two or more characters (a drive letter is not one).</returns>
+        private static bool HasScheme(string url)
+        {
+            var colon = url.IndexOf(':', StringComparison.Ordinal);
+            return colon >= 2 && url[..colon].All(c => char.IsAsciiLetterOrDigit(c) || c is '+' or '-' or '.');
+        }
+
+        /// <summary>
+        ///     Gets the kind of an image from its path: the extension in lower case, <c>.vl.json</c> counting as one.
+        /// </summary>
+        /// <param name="path">The path.</param>
+        /// <returns>The extension with the dot; empty when the path has none.</returns>
+        private static string ExtensionOf(string path)
+        {
+            var lower = path.ToLowerInvariant();
+            return lower.EndsWith(".vl.json", StringComparison.Ordinal) ? ".vl.json" : Path.GetExtension(lower);
         }
 
         /// <summary>
@@ -779,13 +1039,17 @@ internal static class MarkdownParser
         }
 
         /// <summary>
-        ///     Replaces an image by its alternative text and reports it.
+        ///     Replaces an image inside running text by its alternative text and reports it.
         /// </summary>
+        /// <remarks>
+        ///     Images are placed as figures only when they stand alone in a paragraph; an inline image would need a new kind
+        ///     of item in the line breaker, so it is written as its alternative text instead.
+        /// </remarks>
         /// <param name="image">The Markdig image.</param>
         /// <param name="output">Receives the fallback text.</param>
         private void ConvertImage(MdInlines.LinkInline image, List<IInline> output)
         {
-            Report(DiagnosticCodes.UnsupportedImage, $"Images are not rendered; the image '{image.Url}' was replaced by its alternative text.", _line);
+            Report(DiagnosticCodes.UnsupportedImage, $"The image '{image.Url}' is inside running text and is not placed; put an image on a line of its own to get a figure. It was replaced by its alternative text.", _line);
 
             // Keep the alternative text so the sentence still reads; without one, mark where the image was
             var alt = ConvertInlines(image);

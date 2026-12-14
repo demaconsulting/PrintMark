@@ -398,6 +398,55 @@ internal sealed record TableBlock(
 }
 
 /// <summary>
+///     Where the picture of a figure comes from and how large the author asked for it to be.
+/// </summary>
+/// <param name="Path">The path of the file as written (relative to the Markdown file), or <see langword="null"/> for a diagram written inline.</param>
+/// <param name="Text">The source text of an inline diagram (a fenced code block), or <see langword="null"/> for a file.</param>
+/// <param name="Extension">The kind of the picture as a file extension with the dot, in lower case (<c>.png</c>, <c>.svg</c>, <c>.mmd</c>, <c>.puml</c>, <c>.vl.json</c>).</param>
+/// <param name="Title">The title of the image as written in Markdown, or <see langword="null"/>.</param>
+/// <param name="Width">The requested width (a percentage is of the content width), or <see langword="null"/> for the natural size.</param>
+/// <param name="Height">The requested height (a percentage is of the content height), or <see langword="null"/>.</param>
+internal sealed record PictureRef(
+    string? Path,
+    string? Text,
+    string Extension,
+    string? Title,
+    Theming.Length? Width,
+    Theming.Length? Height);
+
+/// <summary>
+///     A picture on a line of its own, with an optional caption: an image paragraph or a diagram code block.
+/// </summary>
+/// <param name="Picture">The picture and its requested size.</param>
+/// <param name="Alt">The alternative text for readers who cannot see the picture; empty for a decorative picture.</param>
+/// <param name="Caption">The caption (the text that gets a number and the label), or an empty list for a figure without a caption.</param>
+/// <param name="Fallback">For a diagram written inline: the code block to show when the diagram cannot be rendered; otherwise <see langword="null"/>.</param>
+/// <param name="SourceName">Name of the source the figure came from.</param>
+/// <param name="Line">One-based line number where the figure starts.</param>
+internal sealed record FigureBlock(
+    PictureRef Picture,
+    string Alt,
+    IReadOnlyList<IInline> Caption,
+    CodeBlock? Fallback,
+    string SourceName,
+    int Line) : Block(SourceName, Line)
+{
+    /// <summary>
+    ///     The copied caption.
+    /// </summary>
+    private readonly IReadOnlyList<IInline> _caption = ReadOnlyCopy.Of(Caption);
+
+    /// <summary>
+    ///     Gets the caption inline content; empty for a figure without a caption.
+    /// </summary>
+    public IReadOnlyList<IInline> Caption
+    {
+        get => _caption;
+        init => _caption = ReadOnlyCopy.Of(value);
+    }
+}
+
+/// <summary>
 ///     An inline element: a piece of text or formatting inside a heading, paragraph, or similar block.
 /// </summary>
 internal interface IInline
