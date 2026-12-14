@@ -60,16 +60,16 @@ does not start with a dash is a Markdown input file, or a project file when it e
 | `--title <text>` | The document title. Default: the first level-1 heading, else the first file name. |
 | `--author <text>` | The document author. |
 | `--subject <text>` | The document subject. |
-| `--keywords <list>` | Comma-separated keywords. Repeating the option adds more. |
-| `--language <tag>` | The document language, such as `de-DE`. Default `en-US`. |
+| `--keywords <list>` | Comma-separated keywords; repeatable. |
+| `--language <tag>` | The document language, such as `de-DE`; default `en-US`. |
 | `--meta <key=value>` | Set a metadata value; the key may be a path such as `author.0.name`. |
 | `--strict` | Treat the warnings of a project as errors. |
 | `--theme <file>` | A theme file, layered after the project's. |
-| `--page-size <size>` | `letter` or `a4`; beats any theme. |
+| `--page-size <size>` | `letter` or `a4`; beats themes. |
 | `--justify` | Justify the body text. |
 | `--number-headings` | Number the headings 1, 1.1, 1.1.1, and so on. |
-| `--pdfa <level>` | Identify the file as PDF/A-3: `a3a`, `a3b`, `a3u`, or `none`; beats the project. |
-| `--attach-sources` | Embed the Markdown sources in the PDF as associated files; beats the project. |
+| `--pdfa <level>` | PDF/A-3 level: `a3a`, `a3b`, `a3u`, `none`. |
+| `--attach-sources` | Embed the Markdown sources. |
 
 **Projects.** A native project (`printmark.yaml`, key `printmark: 1`) lists its own files; any other YAML
 file is read as Pandoc defaults, and keys PrintMark cannot use are reported (`PM0014`, `PM0017`). Native paths are
@@ -88,13 +88,13 @@ only then. It never replaces an input file.
 | `-?`, `-h`, `--help` | Print the short usage text. |
 | `--silent` | Hide console output. Errors still set exit code 1. |
 | `--log <file>` | Also write the output to a file. A missing folder is created; an existing log is replaced. |
-| `--file-access <mode>` | How links are treated: `follow` (default), `within`, or `block`. See below. |
+| `--file-access <mode>` | Link handling: `follow` (default), `within`, or `block`. See below. |
 | `--allow-root <folder>` | A folder that files may be in (repeatable; implies `within`). See below. |
 | `--validate` | Run the self-tests; see [[self-validation]]. |
 | `--results <file>` | Write the self-test results as `.trx` or `.xml`. `--result` also works. |
 | `--depth <n>` | First heading level of the self-test report, 1 to 6; default 1. |
 
-**File access.** By default the tool follows links, as it always did. `--file-access within` follows a link only when
+**File access.** The tool follows links by default. `--file-access within` follows a link only when
 its target is inside an allowed root, and `block` refuses every link; both require every path (the Markdown files, the
 PDF file, the log, and the results file) to be inside a root. `--allow-root` names a root, can be repeated, and alone
 implies `within`; without it, the only root is the working folder. A refused path is an `Error:` and nothing is written,
@@ -117,10 +117,8 @@ The command that [[#silent-log]] prints writes the version to the log file only.
 
 **Exit codes.** 0 means success; 1 means failure, for every kind of failure.
 
-**Errors.** An unknown argument, or an option without its value, prints `Error: ...` and exits 1
-([[#unknown-option]]). These errors are found before `--silent` and `--log` take effect, so they are always
-printed and never logged. Other errors, such as a missing input file, follow `--silent` and `--log`,
-and also exit 1.
+**Errors.** An unknown argument or an option without its value prints `Error: ...` and exits 1
+([[#unknown-option]]). These are found before `--silent` and `--log` take effect, so they are always printed and never logged.
+Other errors, such as a missing input file, follow `--silent` and `--log` and also exit 1.
 
-**Help.** `help` is a command, not an option, and must be the first argument. `--silent` and `--log` do not
-apply to it, and an unknown topic exits 1 like any other failure.
+**Help.** `help` is a command, not an option, and must be the first argument; an unknown topic exits 1.

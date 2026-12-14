@@ -175,7 +175,7 @@ public class ProjectFileTests
     [InlineData("printmark: 1\nparts:\n  - {id: a, files: [a.md]}\n  - {id: a, files: [b.md]}\n", "more than once")]
     [InlineData("printmark: 1\nfiles: [a.md]\nstrict: maybe\n", "true or false")]
     [InlineData("printmark: 1\nparts:\n  - {id: a}\n", "needs 'files'")]
-    [InlineData("printmark: 1\nparts:\n  - {id: a, kind: weird, files: [a.md]}\n", "content, cover, back-cover, toc, list-of-figures, or list-of-tables")]
+    [InlineData("printmark: 1\nparts:\n  - {id: a, kind: weird, files: [a.md]}\n", "content, cover, back-cover, toc, list-of-figures, list-of-tables, signatories, or revisions")]
     [InlineData("printmark: 1\nfiles: [a.md]\npage-runs: {m: {style: roman}}\n", "lower-roman")]
     public void ProjectFile_Parse_Mistakes_AreErrors(string yaml, string expected)
     {
