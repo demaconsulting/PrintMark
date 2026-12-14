@@ -101,8 +101,9 @@ internal static class TestImages
     /// </summary>
     /// <param name="width">The width in pixels.</param>
     /// <param name="height">The height in pixels.</param>
+    /// <param name="transparency">The content of the <c>tRNS</c> chunk (one alpha value per leading palette entry), or <see langword="null"/> for none.</param>
     /// <returns>The bytes of the file.</returns>
-    public static byte[] PngPalette(int width, int height)
+    public static byte[] PngPalette(int width, int height, byte[]? transparency = null)
     {
         using var raw = new MemoryStream();
         for (var y = 0; y < height; y++)
@@ -114,7 +115,54 @@ internal static class TestImages
             }
         }
 
-        return Assemble(width, height, 3, 0, Deflate(raw.ToArray()), [255, 0, 0, 0, 255, 0, 0, 0, 255]);
+        return Assemble(width, height, 3, 0, Deflate(raw.ToArray()), [255, 0, 0, 0, 255, 0, 0, 0, 255], 8, transparency);
+    }
+
+    /// <summary>
+    ///     Makes a PNG with 16-bit RGB pixels (no alpha channel, not interlaced), which the PDF library embeds as it is.
+    /// </summary>
+    /// <param name="width">The width in pixels.</param>
+    /// <param name="height">The height in pixels.</param>
+    /// <returns>The bytes of the file.</returns>
+    public static byte[] PngRgb16(int width, int height)
+    {
+        using var raw = new MemoryStream();
+        for (var y = 0; y < height; y++)
+        {
+            raw.WriteByte(0);
+            for (var x = 0; x < width; x++)
+            {
+                raw.Write([0x80, 0x00, 0x40, 0x00, 0xC0, 0x00]);
+            }
+        }
+
+        return Assemble(width, height, 2, 0, Deflate(raw.ToArray()), null, 16);
+    }
+
+    /// <summary>
+    ///     Damages the content of the first <c>IDAT</c> chunk of a PNG so that its checksum no longer matches.
+    /// </summary>
+    /// <param name="png">The bytes of a PNG file.</param>
+    /// <returns>A copy with a damaged chunk.</returns>
+    public static byte[] WithBadCrc(byte[] png)
+    {
+        var copy = (byte[])png.Clone();
+        var at = IndexOf(copy, "IDAT") + 4;
+        copy[at] ^= 0xFF;
+        return copy;
+    }
+
+    private static int IndexOf(byte[] data, string type)
+    {
+        for (var i = 0; i + 4 <= data.Length; i++)
+        {
+            if (data[i] == type[0] && data[i + 1] == type[1] && data[i + 2] == type[2] && data[i + 3] == type[3])
+            {
+                return i;
+            }
+        }
+
+        return -1;
     }
 
     private static byte[] Deflate(byte[] raw)
@@ -128,20 +176,25 @@ internal static class TestImages
         return compressed.ToArray();
     }
 
-    private static byte[] Assemble(int width, int height, byte colorType, byte interlace, byte[] compressed, byte[]? palette)
+    private static byte[] Assemble(int width, int height, byte colorType, byte interlace, byte[] compressed, byte[]? palette, byte bitDepth = 8, byte[]? transparency = null)
     {
         using var file = new MemoryStream();
         file.Write([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
         var header = new byte[13];
         WriteInt(header, 0, width);
         WriteInt(header, 4, height);
-        header[8] = 8;
+        header[8] = bitDepth;
         header[9] = colorType;
         header[12] = interlace;
         Chunk(file, "IHDR", header);
         if (palette is not null)
         {
             Chunk(file, "PLTE", palette);
+        }
+
+        if (transparency is not null)
+        {
+            Chunk(file, "tRNS", transparency);
         }
 
         Chunk(file, "IDAT", compressed);

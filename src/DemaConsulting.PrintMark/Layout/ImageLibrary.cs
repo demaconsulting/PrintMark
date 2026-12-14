@@ -40,8 +40,10 @@ internal sealed record PictureProblem(string Code, string Message);
 ///     <para>
 ///         The picture of a figure (<see cref="TryGetPicture"/>) is looked for next to the Markdown file first, then in
 ///         the resource folders, then as written. PNG and JPEG files that the PDF library can embed are passed through
-///         unchanged; every other raster format, the PNG kinds the PDF library refuses (interlaced, 16 bit, and so on),
-///         and the vector sources (SVG, Mermaid, PlantUML, Vega-Lite) are decoded or drawn by CanvasNet into pixels. A
+///         unchanged; every other raster format, the PNG kinds the PDF library refuses by a specific error code (an alpha
+///         channel, interlacing, palette transparency, an unknown critical chunk), JPEG files it cannot embed, and the
+///         vector sources (SVG, Mermaid, PlantUML, Vega-Lite) are decoded or drawn by CanvasNet into pixels. A damaged
+///         PNG is reported without decoding. A
 ///         file is never given to CanvasNet by path: the bytes come through the scope.
 ///     </para>
 ///     <para>
@@ -299,9 +301,20 @@ internal sealed class ImageLibrary
                 var image = isPng ? PdfImage.FromPng(bytes) : PdfImage.FromJpeg(bytes);
                 return (new Picture(image, image.Width, image.Height, false, []), null);
             }
+            catch (PdfFormatException ex) when (isPng)
+            {
+                // The documented PNG subset check found the file malformed (signature, chunk, CRC, header): decoding cannot help
+                return (null, new PictureProblem(DiagnosticCodes.ImageNotDecodable, $"The PNG file is damaged: {ex.Message}"));
+            }
+            catch (PdfUnsupportedFeatureException ex) when (isPng && !NeedsPixelDecoding(ex))
+            {
+                // A reason that the documented PNG subset does not list: report it rather than guess
+                return (null, new PictureProblem(DiagnosticCodes.ImageNotDecodable, $"The PNG file cannot be used: {ex.Message}"));
+            }
             catch (Exception ex) when (ex is PdfFormatException or PdfUnsupportedFeatureException)
             {
-                // Alpha, interlacing, 16 bit, CMYK and the like: CanvasNet decodes them to pixels below
+                // A PNG with alpha, interlacing, or palette transparency (the codes of the documented subset) or a JPEG the
+                // PDF library cannot embed (CMYK and the like): CanvasNet decodes them to pixels below
             }
         }
 
@@ -316,6 +329,22 @@ internal sealed class ImageLibrary
         }
         return Render(bytes, "picture" + effective, width, isVector);
     }
+
+    /// <summary>
+    ///     Determines whether the PDF library refused a PNG because its pixels would have to be decoded, which CanvasNet can do.
+    /// </summary>
+    /// <remarks>
+    ///     These are the rejections that the documented PNG subset of <see cref="PdfImage.FromPng(byte[])"/> lists by code:
+    ///     an alpha channel, Adam7 interlacing, palette transparency that is not one range of fully transparent entries,
+    ///     and an unknown critical chunk. Nothing else is guessed at.
+    /// </remarks>
+    /// <param name="exception">The exception of <see cref="PdfImage.FromPng(byte[])"/>.</param>
+    /// <returns><see langword="true"/> when decoding the pixels may give an embeddable image.</returns>
+    private static bool NeedsPixelDecoding(PdfUnsupportedFeatureException exception) =>
+        exception.Code is PdfErrorCodes.ImagePngAlpha
+            or PdfErrorCodes.ImagePngInterlaced
+            or PdfErrorCodes.ImagePngPaletteTransparency
+            or PdfErrorCodes.ImageUnsupported;
 
     /// <summary>
     ///     Decodes or draws a picture with CanvasNet and wraps the pixels as an image of the PDF file.

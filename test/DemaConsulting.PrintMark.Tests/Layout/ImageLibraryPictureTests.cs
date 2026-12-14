@@ -84,6 +84,57 @@ public class ImageLibraryPictureTests
     }
 
     /// <summary>
+    ///     Proves the documented PNG subset decides the route: a 16-bit RGB PNG and a palette PNG whose transparency is one
+    ///     range of fully transparent entries are embedded as they are (no decoding, no soft mask), while a palette PNG with
+    ///     a partially transparent entry is decoded by CanvasNet and keeps its alpha channel.
+    /// </summary>
+    [Fact]
+    public void ImageLibrary_TryGetPicture_PngSubset_PassesThroughWhatPdfKitTakesAndDecodesTheRest()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        scratch.Write("deep.png", TestImages.PngRgb16(10, 5));
+        scratch.Write("keyed.png", TestImages.PngPalette(12, 6, [0]));
+        scratch.Write("soft.png", TestImages.PngPalette(12, 6, [128]));
+        var library = new ImageLibrary(scratch.Scope, []);
+
+        // Act
+        var deep = library.TryGetPicture(File("deep.png"), "doc.md", null, Style, out var deepPicture, out var deepProblem);
+        var keyed = library.TryGetPicture(File("keyed.png"), "doc.md", null, Style, out var keyedPicture, out var keyedProblem);
+        var soft = library.TryGetPicture(File("soft.png"), "doc.md", null, Style, out var softPicture, out var softProblem);
+
+        // Assert: PdfKit embeds the first two as they are; the partial transparency needs decoding, which gives a soft mask
+        Assert.True(deep, deepProblem?.Message);
+        Assert.False(deepPicture.Image.HasAlpha);
+        Assert.Equal((10, 5), (deepPicture.PixelWidth, deepPicture.PixelHeight));
+        Assert.True(keyed, keyedProblem?.Message);
+        Assert.False(keyedPicture.Image.HasAlpha);
+        Assert.True(soft, softProblem?.Message);
+        Assert.True(softPicture.Image.HasAlpha);
+    }
+
+    /// <summary>
+    ///     Proves that a PNG that PdfKit finds damaged (a checksum mismatch) is reported as not decodable at once, without
+    ///     handing it to CanvasNet.
+    /// </summary>
+    [Fact]
+    public void ImageLibrary_TryGetPicture_DamagedPng_ReportedAsDamaged()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        scratch.Write("bad.png", TestImages.WithBadCrc(TestImages.Png(20, 10)));
+        var library = new ImageLibrary(scratch.Scope, []);
+
+        // Act
+        var found = library.TryGetPicture(File("bad.png"), "doc.md", null, Style, out _, out var problem);
+
+        // Assert
+        Assert.False(found);
+        Assert.Equal(DiagnosticCodes.ImageNotDecodable, problem.Code);
+        Assert.Contains("damaged", problem.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Proves that a palette PNG is usable (embedded as it is or decoded), with its size.
     /// </summary>
     [Fact]
