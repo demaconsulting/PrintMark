@@ -132,6 +132,12 @@ internal static class DiagnosticCodes
     public const string TableTooNarrow = "PM0027";
 
     /// <summary>
+    ///     A link goes to a heading that does not exist: the file is part of the document but has no such heading, or
+    ///     the anchor is not in the current file (Warning; an Error in strict mode). The link text is kept without a link.
+    /// </summary>
+    public const string LinkTargetNotFound = "PM0028";
+
+    /// <summary>
     ///     A theme extends itself or extends too many themes deep (Error).
     /// </summary>
     public const string ThemeCycle = "PM0020";

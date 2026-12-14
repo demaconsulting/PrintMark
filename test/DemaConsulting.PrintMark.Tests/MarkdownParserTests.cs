@@ -393,7 +393,8 @@ public class MarkdownParserTests
         var content = ParagraphContent(result);
         Assert.DoesNotContain(content, i => i is Link);
         Assert.Equal("see other.md and #top", InlineText.ToPlainText(content));
-        Assert.Equal(2, result.Diagnostics.Count(d => d.Code == DiagnosticCodes.UnsupportedLinkTarget));
+        Assert.Equal(1, result.Diagnostics.Count(d => d.Code == DiagnosticCodes.UnsupportedLinkTarget));
+        Assert.Equal(1, result.Diagnostics.Count(d => d.Code == DiagnosticCodes.LinkTargetNotFound));
     }
 
     /// <summary>
@@ -413,7 +414,8 @@ public class MarkdownParserTests
     }
 
     /// <summary>
-    ///     Proves that relative and anchor links are written as plain text and reported with their line.
+    ///     Proves that a relative link to a file outside the document and an anchor that does not exist are written as
+    ///     plain text and reported with their line.
     /// </summary>
     [Fact]
     public void MarkdownParser_Parse_RelativeAndAnchorLinks_BecomeTextWithWarnings()
@@ -421,14 +423,14 @@ public class MarkdownParserTests
         // Act: a relative file link and an anchor link on line 3
         var result = Parse("intro\n\nsee [guide](other.md) and [part](#section)");
 
-        // Assert: no links, the text remains, and two PM0006 warnings point at line 3
+        // Assert: no links, the text remains, and a PM0006 and a PM0028 warning point at line 3
         var content = Assert.IsType<Paragraph>(result.Document.Blocks[1]).Content;
         Assert.DoesNotContain(content, i => i is Link);
         Assert.Equal("see guide and part", InlineText.ToPlainText(content));
         Assert.Equal(2, result.Diagnostics.Count);
+        Assert.Equal([DiagnosticCodes.UnsupportedLinkTarget, DiagnosticCodes.LinkTargetNotFound], result.Diagnostics.Select(d => d.Code));
         Assert.All(result.Diagnostics, d =>
         {
-            Assert.Equal(DiagnosticCodes.UnsupportedLinkTarget, d.Code);
             Assert.Equal(DiagnosticSeverity.Warning, d.Severity);
             Assert.Equal("test.md", d.Source);
             Assert.Equal(3, d.Line);

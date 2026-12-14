@@ -16,6 +16,26 @@ public class ProjectFileTests
     }
 
     /// <summary>
+    ///     Proves that <c>link-base-url</c> is read for links to files outside the document and must be an absolute web
+    ///     address.
+    /// </summary>
+    [Fact]
+    public void ProjectFile_Parse_LinkBaseUrl_IsReadAndValidated()
+    {
+        // Act
+        var (good, goodDiagnostics) = Parse("printmark: 1\nlink-base-url: https://example.com/repo/blob/main/\nfiles: [a.md]\n");
+        var (bad, badDiagnostics) = Parse("printmark: 1\nlink-base-url: relative/path\nfiles: [a.md]\n");
+
+        // Assert
+        Assert.NotNull(good);
+        Assert.Empty(goodDiagnostics);
+        Assert.Equal("https://example.com/repo/blob/main/", good.LinkBaseUrl);
+        Assert.Equal("proj", good.LinkRootFolder);
+        Assert.Null(bad);
+        Assert.Contains(badDiagnostics, d => d.Severity == DiagnosticSeverity.Error && d.Message.Contains("link-base-url", StringComparison.Ordinal));
+    }
+
+    /// <summary>
     ///     Proves that a complete project file is bound with paths resolved against the project folder.
     /// </summary>
     [Fact]

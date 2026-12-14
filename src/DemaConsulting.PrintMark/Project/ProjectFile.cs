@@ -152,6 +152,19 @@ internal sealed record ProjectFile(
     public bool HasPageRuns { get; init; }
 
     /// <summary>
+    ///     Gets the base address from <c>link-base-url</c> that links to files outside the document are made absolute
+    ///     with, or <see langword="null"/> when the project sets none.
+    /// </summary>
+    public string? LinkBaseUrl { get; init; }
+
+    /// <summary>
+    ///     Gets the folder that the paths appended to the link base address are relative to: the project folder for a
+    ///     native project, empty (the base folder of the scope) for Pandoc defaults, whose paths are relative to the
+    ///     working folder.
+    /// </summary>
+    public string LinkRootFolder { get; init; } = string.Empty;
+
+    /// <summary>
     ///     The name of the page run that parts join when they name none.
     /// </summary>
     public const string DefaultRun = "main";
@@ -164,7 +177,7 @@ internal sealed record ProjectFile(
     private static readonly string[] TopLevelKeys =
     [
         "printmark", "output", "language", "metadata-files", "metadata", "theme", "overrides", "resource-path",
-        "heading-numbers", "page-runs", "layout", "strict", "parts", "files"
+        "heading-numbers", "page-runs", "layout", "strict", "parts", "files", "link-base-url"
     ];
 
     private static readonly string[] ContentKeys = ["id", "kind", "files", "each-file", "template", "first-template", "start", "run", "restart", "numbered"];
@@ -192,6 +205,12 @@ internal sealed record ProjectFile(
         var output = Optional(root, "output", binder, node => binder.AsText(node, "'output'"));
         var language = Optional(root, "language", binder, node => binder.AsText(node, "'language'"));
         var strict = Optional(root, "strict", binder, node => binder.AsBool(node, "'strict'")) ?? false;
+        var linkBaseUrl = root.Find("link-base-url") is { } baseEntry ? binder.AsText(baseEntry.Value, "'link-base-url'") : null;
+        if (linkBaseUrl is not null && !Navigation.LinkTargets.IsValidBaseUrl(linkBaseUrl))
+        {
+            binder.Error(root.Find("link-base-url")!.Value, $"'link-base-url' must be an absolute http or https address such as 'https://example.com/repo/blob/main/', not '{linkBaseUrl}'.");
+            linkBaseUrl = null;
+        }
         var metadataFiles = ReadPaths(root, "metadata-files", binder, folder);
         var themeFiles = ReadPaths(root, "theme", binder, folder);
         var resourcePath = ReadPaths(root, "resource-path", binder, folder);
@@ -223,6 +242,8 @@ internal sealed record ProjectFile(
             numberHeadings, runs, side, strict, parts)
         {
             HeadingDepth = headingDepth,
+            LinkBaseUrl = linkBaseUrl,
+            LinkRootFolder = folder,
             HasPageRuns = root.Find("page-runs") is not null
         };
     }

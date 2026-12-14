@@ -2,6 +2,7 @@ using System.Globalization;
 using DemaConsulting.FileScope;
 using DemaConsulting.PdfKit;
 using DemaConsulting.PrintMark.Layout;
+using DemaConsulting.PrintMark.Navigation;
 using DemaConsulting.PrintMark.Project;
 using DemaConsulting.PrintMark.Rendering;
 using DemaConsulting.PrintMark.Theming;
@@ -212,7 +213,15 @@ public sealed class PrintMarkCompiler
         ValidateSources(sources);
 
         // Stage 1: Markdown to the document model
-        var parsed = MarkdownParser.Parse(sources);
+        var options = project is null ? _options : MergeProject(project);
+        var linkScope = project?.LinkScope ?? scope ?? _options.ImageScope;
+        var baseUrl = options.LinkBaseUrl ?? project?.Model?.LinkBaseUrl;
+        var rootFolder = project?.Model?.LinkRootFolder ?? string.Empty;
+        var strictLinks = project?.Spec.Strict ?? false;
+        var links = linkScope is null
+            ? LinkTargets.ForNames(sources, baseUrl, rootFolder, strictLinks)
+            : LinkTargets.ForScope(sources, linkScope, baseUrl, rootFolder, strictLinks);
+        var parsed = MarkdownParser.Parse(sources, links);
         var diagnostics = new List<Diagnostic>(parsed.Diagnostics);
         if (parsed.Document.Blocks.Count == 0)
         {
@@ -225,7 +234,6 @@ public sealed class PrintMarkCompiler
         }
 
         // Stage 2: the theme (built-in, project layers, then the options that were given), then the document model to pages
-        var options = project is null ? _options : MergeProject(project);
         var title = ResolveTitle(parsed.Document, sources, options.Title);
         var themeDiagnostics = new List<Diagnostic>();
         var themeTree = ThemeLayers.Layer([project?.ThemeTree ?? ThemeLayers.BuiltIn(), ThemeLayers.CommandLine(options.PageSize, options.Justify, options.NumberHeadings)]);
@@ -445,7 +453,8 @@ public sealed class PrintMarkCompiler
             NumberHeadings = _options.NumberHeadings,
             CreationDate = _options.CreationDate,
             CompressStreams = _options.CompressStreams,
-            ImageScope = _options.ImageScope
+            ImageScope = _options.ImageScope,
+            LinkBaseUrl = _options.LinkBaseUrl
         };
     }
 

@@ -168,7 +168,7 @@ internal static class ProjectLoader
             new OutputSpec(model.Output, outputPath),
             strict);
 
-        return new PrintMarkProject(spec, model, sources, info, themeFiles, ApplyStrict(diagnostics, strict), themeTree, customFonts, images);
+        return new PrintMarkProject(spec, model, sources, info, themeFiles, ApplyStrict(diagnostics, strict), themeTree, customFonts, images, scope);
     }
 
     /// <summary>

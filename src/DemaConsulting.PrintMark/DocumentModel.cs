@@ -119,6 +119,13 @@ internal sealed record Heading(
         get => _content;
         init => _content = ReadOnlyCopy.Of(value);
     }
+
+    /// <summary>
+    ///     Gets the anchor other text links to: the GitHub-style slug of the heading text, unique within its source, or
+    ///     the custom identifier written as a trailing <c>{#id}</c>; <see langword="null"/> for a heading that was not
+    ///     made by the parser.
+    /// </summary>
+    public string? Anchor { get; init; }
 }
 
 /// <summary>
@@ -574,6 +581,12 @@ internal sealed record Link(string Uri, IReadOnlyList<IInline> Content) : IInlin
         get => _content;
         init => _content = ReadOnlyCopy.Of(value);
     }
+
+    /// <summary>
+    ///     Gets the name of the destination inside the document that the link goes to (<c>source#anchor</c>); the
+    ///     <see cref="Uri"/> is then empty. <see langword="null"/> for a link to an address.
+    /// </summary>
+    public string? Destination { get; init; }
 
     /// <inheritdoc/>
     public string PlainText => InlineText.ToPlainText(Content);

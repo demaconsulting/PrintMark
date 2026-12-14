@@ -131,4 +131,16 @@ public sealed class CompileOptions
     ///     own scope and resource path, so this option applies to compilations without a project.
     /// </value>
     public DemaConsulting.FileScope.Scope? ImageScope { get; init; }
+
+    /// <summary>
+    ///     Gets the base address that links to files outside the document are made absolute with.
+    /// </summary>
+    /// <value>
+    ///     <see langword="null"/> by default: a relative link to a file that is not part of the document is written as
+    ///     text and reported. With an absolute <c>http</c> or <c>https</c> address such as
+    ///     <c>https://example.com/repo/blob/main/</c>, the path of the file relative to the folder of the project (the base
+    ///     folder of the file scope without a project) is appended to it. A project can set the same with
+    ///     <c>link-base-url</c>; this option wins.
+    /// </value>
+    public string? LinkBaseUrl { get; init; }
 }

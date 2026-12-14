@@ -1,0 +1,113 @@
+using DemaConsulting.FileScope;
+using DemaConsulting.PrintMark.Navigation;
+
+namespace DemaConsulting.PrintMark.Tests.Navigation;
+
+/// <summary>
+///     Unit tests for the LinkTargets unit: inputs are found by their real path through a file scope, and by their
+///     normalized names without one.
+/// </summary>
+public class LinkTargetsTests
+{
+    private static void Write(ScratchDirectory scratch, string relative, string text)
+    {
+        var path = Path.Join(scratch.Path, relative);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, text);
+    }
+
+    /// <summary>
+    ///     Proves that a path with a parent segment names the same input as the plain path.
+    /// </summary>
+    [Fact]
+    public void LinkTargets_TryFindSource_DotSegments_FindsInput()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "docs/a.md", "# A\n");
+        Write(scratch, "docs/b.md", "# B\n");
+        using var scope = Scope.Trusted(scratch.Path);
+        var sources = new[] { MarkdownSource.FromFile(scope, "docs/a.md"), MarkdownSource.FromFile(scope, "docs/b.md") };
+        var targets = LinkTargets.ForScope(sources, scope, null, string.Empty, false);
+
+        // Act and assert
+        Assert.True(targets.TryFindSource("docs/sub/../b.md", out var name));
+        Assert.Equal("docs/b.md", name);
+        Assert.False(targets.TryFindSource("docs/c.md", out _));
+    }
+
+    /// <summary>
+    ///     Proves that on Windows a link written in another case finds the input.
+    /// </summary>
+    [Fact]
+    public void LinkTargets_TryFindSource_OtherCaseOnWindows_FindsInput()
+    {
+        // Arrange: the comparison is case-insensitive on Windows only
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "Docs/Guide.md", "# Guide\n");
+        using var scope = Scope.Trusted(scratch.Path);
+        var targets = LinkTargets.ForScope([MarkdownSource.FromFile(scope, "Docs/Guide.md")], scope, null, string.Empty, false);
+
+        // Act and assert
+        Assert.True(targets.TryFindSource("docs/guide.md", out var name));
+        Assert.Equal("Docs/Guide.md", name);
+    }
+
+    /// <summary>
+    ///     Proves that a link between files of a document read through a scope is resolved by the parser.
+    /// </summary>
+    [Fact]
+    public void LinkTargets_Parse_ScopeBased_ResolvesLinkAcrossFolders()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "p/a/one.md", "# One\n\n[two](../b/two.md#second)\n");
+        Write(scratch, "p/b/two.md", "# Two\n\n## Second\n");
+        using var scope = Scope.Trusted(scratch.Path);
+        var sources = new[] { MarkdownSource.FromFile(scope, "p/a/one.md"), MarkdownSource.FromFile(scope, "p/b/two.md") };
+
+        // Act
+        var result = MarkdownParser.Parse(sources, LinkTargets.ForScope(sources, scope, null, "p", false));
+
+        // Assert
+        var link = result.Document.Blocks.OfType<Paragraph>().SelectMany(p => p.Content).OfType<Link>().Single();
+        Assert.Equal("p/b/two.md#second", link.Destination);
+        Assert.Empty(result.Diagnostics);
+    }
+
+    /// <summary>
+    ///     Proves that the path appended to the base address is relative to the root folder and that a file outside the
+    ///     root folder gets no address.
+    /// </summary>
+    [Fact]
+    public void LinkTargets_MakeUrl_RootFolder_StripsRootAndRefusesOutside()
+    {
+        // Arrange
+        var targets = LinkTargets.ForNames([], "https://example.com/blob/main", "proj", false);
+
+        // Act and assert
+        Assert.Equal("https://example.com/blob/main/src/x.cs#L1", targets.MakeUrl("proj/src/x.cs", "L1"));
+        Assert.Null(targets.MakeUrl("other/x.cs", string.Empty));
+        Assert.Null(LinkTargets.None.MakeUrl("x.cs", string.Empty));
+    }
+
+    /// <summary>
+    ///     Proves which texts are accepted as a base address.
+    /// </summary>
+    [Theory]
+    [InlineData("https://example.com/x/", true)]
+    [InlineData("http://example.com", true)]
+    [InlineData("ftp://example.com", false)]
+    [InlineData("relative/path", false)]
+    [InlineData(null, false)]
+    public void LinkTargets_IsValidBaseUrl_Text_AcceptsWebAddressesOnly(string? text, bool expected)
+    {
+        // Act and assert
+        Assert.Equal(expected, LinkTargets.IsValidBaseUrl(text));
+    }
+}

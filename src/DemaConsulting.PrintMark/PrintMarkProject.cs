@@ -39,6 +39,7 @@ public sealed class PrintMarkProject
     /// <param name="themeTree">The merged theme tree, or null.</param>
     /// <param name="customFonts">The loaded custom fonts, or null for none.</param>
     /// <param name="images">The images that the layers draw, or null for none.</param>
+    /// <param name="linkScope">The scope that links between the input files are resolved through, or null.</param>
     internal PrintMarkProject(
         DocumentSpec spec,
         ProjectFile? file,
@@ -48,7 +49,8 @@ public sealed class PrintMarkProject
         IReadOnlyList<Diagnostic> diagnostics,
         YamlMap? themeTree = null,
         CustomFonts? customFonts = null,
-        ImageLibrary? images = null)
+        ImageLibrary? images = null,
+        Scope? linkScope = null)
     {
         Spec = spec;
         Model = file;
@@ -56,6 +58,7 @@ public sealed class PrintMarkProject
         Info = info;
         ThemeFiles = themeFiles;
         ThemeTree = themeTree;
+        LinkScope = linkScope;
         CustomFonts = customFonts ?? Layout.CustomFonts.None;
         Images = images ?? ImageLibrary.None;
         _diagnostics = diagnostics.ToList().AsReadOnly();
@@ -78,6 +81,12 @@ public sealed class PrintMarkProject
     ///     Gets the images that the layers of the theme draw.
     /// </summary>
     internal ImageLibrary Images { get; }
+
+    /// <summary>
+    ///     Gets the file scope that links between the input files are resolved through, or <see langword="null"/> when
+    ///     the project was not loaded from files.
+    /// </summary>
+    internal Scope? LinkScope { get; }
 
     /// <summary>
     ///     Gets the diagnostics found while loading, in the order found (after the strict-mode conversion).

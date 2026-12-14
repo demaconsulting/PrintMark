@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net;
 using System.Text;
+using DemaConsulting.PrintMark.Navigation;
 using Markdig;
 using Markdig.Extensions.EmphasisExtras;
 using Markdig.Extensions.Footnotes;
@@ -97,18 +98,26 @@ internal static class MarkdownParser
     ///     made unique across all sources.
     /// </remarks>
     /// <param name="sources">The sources to parse, in document order. May be empty. Must not be null or contain null.</param>
+    /// <param name="links">
+    ///     Which files make up the document and how to link to files outside it, or <see langword="null"/> to compare
+    ///     the names of the sources only.
+    /// </param>
     /// <returns>The document and the diagnostics found; never null.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="sources"/> is null.</exception>
     /// <exception cref="ArgumentException">Thrown when <paramref name="sources"/> contains a null element.</exception>
-    public static ParseResult Parse(IReadOnlyList<MarkdownSource> sources)
+    public static ParseResult Parse(IReadOnlyList<MarkdownSource> sources, LinkTargets? links = null)
     {
         ArgumentNullException.ThrowIfNull(sources);
 
         // One converter spans all sources: it owns the diagnostics list and the document-wide heading identifiers
-        var converter = new Converter();
+        var targets = links ?? LinkTargets.ForNames(sources.Where(source => source is not null).ToList(), null, string.Empty, false);
+        var converter = new Converter(targets);
         var blocks = new List<Block>();
         var names = new List<string>(sources.Count);
 
+        // Parse every source first: a link may point to a heading of a file that comes later, so the anchors of all
+        // files must be known before the first link is converted
+        var syntax = new List<Md.MarkdownDocument?>(sources.Count);
         foreach (var source in sources)
         {
             if (source is null)
@@ -116,9 +125,19 @@ internal static class MarkdownParser
                 throw new ArgumentException("Sources must not contain null.", nameof(sources));
             }
 
-            // Parse with the shared pipeline, then convert the syntax tree to the format-independent model
             names.Add(source.Name);
-            converter.ConvertSource(source, blocks);
+            syntax.Add(Converter.TryParse(source.Text));
+        }
+
+        for (var index = 0; index < sources.Count; index++)
+        {
+            converter.RegisterHeadings(sources[index].Name, syntax[index]);
+        }
+
+        // Convert the syntax trees to the format-independent model
+        for (var index = 0; index < sources.Count; index++)
+        {
+            converter.ConvertSource(sources[index], syntax[index], blocks);
         }
 
         return new ParseResult(new Document(names, blocks), converter.Diagnostics) { FrontMatter = converter.FrontMatter };
@@ -133,6 +152,30 @@ internal static class MarkdownParser
     /// </remarks>
     private sealed class Converter
     {
+        /// <summary>
+        ///     Which files make up the document, for links between them.
+        /// </summary>
+        private readonly LinkTargets _links;
+
+        /// <summary>
+        ///     The anchors of the headings of every source, by source name.
+        /// </summary>
+        private readonly Dictionary<string, AnchorTable> _anchors = new(StringComparer.Ordinal);
+
+        /// <summary>
+        ///     The anchor of every heading block, found before the conversion because links may point forward.
+        /// </summary>
+        private readonly Dictionary<Md.HeadingBlock, (string Anchor, bool HasCustomId)> _headingAnchors = new(ReferenceEqualityComparer.Instance);
+
+        /// <summary>
+        ///     Initializes a new instance of the <see cref="Converter"/> class.
+        /// </summary>
+        /// <param name="links">Which files make up the document.</param>
+        public Converter(LinkTargets links)
+        {
+            _links = links;
+        }
+
         /// <summary>
         ///     The identifiers already given to headings, so that later headings can be made unique.
         /// </summary>
@@ -179,28 +222,109 @@ internal static class MarkdownParser
         public IReadOnlyList<FrontMatter> FrontMatter => _frontMatter;
 
         /// <summary>
-        ///     Parses one source with Markdig and appends its converted top-level blocks to <paramref name="output"/>.
+        ///     Parses one text with Markdig.
         /// </summary>
         /// <remarks>
         ///     Markdig refuses text whose elements nest beyond its own depth limit by throwing an
         ///     <see cref="ArgumentException"/>. That is the only failure Markdown text can cause, and it must not stop
-        ///     the document, so the source is kept verbatim as a code block and the problem is reported.
+        ///     the document, so the failure is returned as <see langword="null"/>.
         /// </remarks>
-        /// <param name="source">The source to parse.</param>
+        /// <param name="text">The Markdown text.</param>
+        /// <returns>The syntax tree, or <see langword="null"/> when the text is nested too deeply.</returns>
+        public static Md.MarkdownDocument? TryParse(string text)
+        {
+            try
+            {
+                return Markdown.Parse(text, Pipeline);
+            }
+            catch (ArgumentException)
+            {
+                return null;
+            }
+        }
+
+        /// <summary>
+        ///     Works out the anchors of the headings of a source, in document order.
+        /// </summary>
+        /// <param name="source">The name of the source.</param>
+        /// <param name="syntax">The syntax tree of the source, or null when it could not be parsed.</param>
+        public void RegisterHeadings(string source, Md.MarkdownDocument? syntax)
+        {
+            var table = new AnchorTable(source);
+            _anchors[source] = table;
+            if (syntax is null)
+            {
+                return;
+            }
+
+            foreach (var heading in Md.MarkdownObjectExtensions.Descendants<Md.HeadingBlock>(syntax))
+            {
+                var builder = new StringBuilder();
+                AppendPlainText(heading.Inline, builder);
+                var original = builder.ToString().Trim();
+                var (anchor, text) = table.Add(original);
+                _headingAnchors[heading] = (anchor, !string.Equals(text, original, StringComparison.Ordinal));
+            }
+        }
+
+        /// <summary>
+        ///     Appends the text that a reader sees in inline content, without converting it (so nothing is reported).
+        /// </summary>
+        /// <param name="container">The inline container, or null.</param>
+        /// <param name="builder">Receives the text.</param>
+        private static void AppendPlainText(MdInlines.ContainerInline? container, StringBuilder builder)
+        {
+            if (container is null)
+            {
+                return;
+            }
+
+            foreach (var inline in container)
+            {
+                switch (inline)
+                {
+                    case MdInlines.LiteralInline literal:
+                        builder.Append(literal.Content.ToString());
+                        break;
+                    case MdInlines.HtmlEntityInline entity:
+                        builder.Append(entity.Transcoded.ToString());
+                        break;
+                    case MdInlines.LineBreakInline:
+                        builder.Append(' ');
+                        break;
+                    case MdInlines.CodeInline code:
+                        builder.Append(code.Content);
+                        break;
+                    case MdInlines.AutolinkInline auto:
+                        builder.Append(auto.Url);
+                        break;
+                    case MdInlines.HtmlInline:
+                        break;
+                    case MdInlines.ContainerInline nested:
+                        AppendPlainText(nested, builder);
+                        break;
+                }
+            }
+        }
+
+        /// <summary>
+        ///     Appends the converted top-level blocks of a parsed source to <paramref name="output"/>.
+        /// </summary>
+        /// <remarks>
+        ///     A source that Markdig refused (<paramref name="syntax"/> is <see langword="null"/>) is kept verbatim as a
+        ///     code block and the problem is reported.
+        /// </remarks>
+        /// <param name="source">The source.</param>
+        /// <param name="syntax">The syntax tree of the source, or null when it could not be parsed.</param>
         /// <param name="output">Receives the converted blocks.</param>
-        public void ConvertSource(MarkdownSource source, List<Block> output)
+        public void ConvertSource(MarkdownSource source, Md.MarkdownDocument? syntax, List<Block> output)
         {
             _source = source.Name;
             _text = source.Text;
             _pendingCaption = null;
             _line = 1;
 
-            Md.MarkdownDocument syntax;
-            try
-            {
-                syntax = Markdown.Parse(source.Text, Pipeline);
-            }
-            catch (ArgumentException)
+            if (syntax is null)
             {
                 Report(DiagnosticCodes.UnsupportedConstruct, "The source is nested too deeply to parse as Markdown; its text was kept as a code block.", 1);
                 output.Add(new CodeBlock(source.Text.Replace("\r\n", "\n", StringComparison.Ordinal).TrimEnd('\n'), null, _source, 1));
@@ -348,7 +472,22 @@ internal static class MarkdownParser
 
                 case Md.HeadingBlock heading:
                     var content = ConvertInlines(heading.Inline);
-                    output.Add(new Heading(heading.Level, content, MakeId(content), _source, line));
+                    _headingAnchors.TryGetValue(heading, out var known);
+                    if (known.HasCustomId && content.Count > 0 && content[^1] is TextRun last)
+                    {
+                        // The trailing {#id} names the heading; it is not part of the text
+                        var kept = AnchorSlug.SplitCustomId(last.Text).Text;
+                        if (kept.Length == 0)
+                        {
+                            content.RemoveAt(content.Count - 1);
+                        }
+                        else
+                        {
+                            content[^1] = new TextRun(kept);
+                        }
+                    }
+
+                    output.Add(new Heading(heading.Level, content, MakeId(content), _source, line) { Anchor = known.Anchor });
                     break;
 
                 case Md.ParagraphBlock paragraph:
@@ -1074,14 +1213,15 @@ internal static class MarkdownParser
         }
 
         /// <summary>
-        ///     Adds a link when the address is absolute and safe, or its text alone (with a diagnostic) when it is not.
+        ///     Adds a link to an address or to a heading of the document, or the link text alone (with a diagnostic) when
+        ///     the target cannot be followed.
         /// </summary>
         /// <param name="output">Receives the link or the fallback text.</param>
         /// <param name="address">The link target as written.</param>
         /// <param name="content">The link text.</param>
         private void AddLink(List<IInline> output, string address, List<IInline> content)
         {
-            // Only absolute web and mail addresses can be followed from a printed or archived PDF
+            // Absolute web and mail addresses can be followed from a printed or archived PDF
             if (Uri.TryCreate(address, UriKind.Absolute, out var uri)
                 && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeMailto))
             {
@@ -1095,10 +1235,22 @@ internal static class MarkdownParser
                 return;
             }
 
-            Report(
-                DiagnosticCodes.UnsupportedLinkTarget,
-                $"The link target '{address}' is not an absolute http, https, or mailto address; the link text was written without a link.",
-                _line);
+            // A relative address names a heading of the document, or a file that the document does not contain
+            var failure = ResolveRelative(address, out var destination, out var url);
+            if (failure is null)
+            {
+                if (content.Count == 0)
+                {
+                    AddText(content, address);
+                }
+
+                output.Add(destination is not null
+                    ? new Link(string.Empty, content) { Destination = destination }
+                    : new Link(url!, content));
+                return;
+            }
+
+            Report(failure.Value.Code, failure.Value.Message, _line, failure.Value.Severity);
 
             // A link without text would vanish, so show the address as the text instead of losing it
             if (content.Count == 0)
@@ -1118,6 +1270,85 @@ internal static class MarkdownParser
                     output.Add(inline);
                 }
             }
+        }
+
+        /// <summary>
+        ///     Resolves a link target that is not an absolute web or mail address.
+        /// </summary>
+        /// <remarks>
+        ///     A target is a heading of this file (<c>#anchor</c>), or a file, optionally with an anchor
+        ///     (<c>other.md#anchor</c>, <c>../folder/other.md</c>), resolved against the folder of the file that holds the
+        ///     link. A file of the document gives a destination; any other file gives an absolute address when a base
+        ///     address is known.
+        /// </remarks>
+        /// <param name="address">The target as written.</param>
+        /// <param name="destination">Receives the destination name for a target inside the document.</param>
+        /// <param name="url">Receives the absolute address for a file outside the document.</param>
+        /// <returns><see langword="null"/> when the target was resolved; otherwise the diagnostic to report.</returns>
+        private (string Code, string Message, DiagnosticSeverity Severity)? ResolveRelative(string address, out string? destination, out string? url)
+        {
+            destination = null;
+            url = null;
+
+            var unsupported = (DiagnosticCodes.UnsupportedLinkTarget,
+                $"The link target '{address}' is not an absolute http, https, or mailto address, a heading, or a file of the document; the link text was written without a link.",
+                DiagnosticSeverity.Warning);
+            var trimmed = address.Trim();
+            if (trimmed.Length == 0 || HasScheme(trimmed) || trimmed.StartsWith('/') || trimmed.StartsWith('\\')
+                || (trimmed.Length >= 2 && char.IsAsciiLetter(trimmed[0]) && trimmed[1] == ':'))
+            {
+                return unsupported;
+            }
+
+            // Split "path?query#fragment"; the query means nothing in a file
+            var hash = trimmed.IndexOf('#', StringComparison.Ordinal);
+            var fragment = hash >= 0 ? DecodeUrl(trimmed[(hash + 1)..]) : string.Empty;
+            var path = hash >= 0 ? trimmed[..hash] : trimmed;
+            var query = path.IndexOf('?', StringComparison.Ordinal);
+            path = DecodeUrl(query >= 0 ? path[..query] : path);
+
+            var severity = _links.Strict ? DiagnosticSeverity.Error : DiagnosticSeverity.Warning;
+            var targetSource = _source;
+            if (path.Length > 0)
+            {
+                var folder = Project.ProjectPaths.FolderOf(_source);
+                if (!Project.ProjectPaths.TryResolve(path, folder, folder, out var resolved, out _))
+                {
+                    return unsupported;
+                }
+
+                if (!_links.TryFindSource(resolved, out targetSource!))
+                {
+                    url = _links.MakeUrl(resolved, fragment);
+                    return url is not null
+                        ? null
+                        : (DiagnosticCodes.UnsupportedLinkTarget,
+                            $"The link target '{address}' is not part of the document; set 'link-base-url' to link to files outside it. The link text was written without a link.",
+                            DiagnosticSeverity.Warning);
+                }
+            }
+
+            if (!_anchors.TryGetValue(targetSource, out var table))
+            {
+                return (DiagnosticCodes.LinkTargetNotFound, $"The link target '{address}' has no headings to link to; the link text was written without a link.", severity);
+            }
+
+            if (fragment.Length == 0)
+            {
+                // A link to a file goes to its first heading
+                destination = table.First;
+                return destination is not null
+                    ? null
+                    : (DiagnosticCodes.LinkTargetNotFound, $"The file of the link target '{address}' has no heading to link to; the link text was written without a link.", severity);
+            }
+
+            if (table.TryFind(fragment, out var found))
+            {
+                destination = found;
+                return null;
+            }
+
+            return (DiagnosticCodes.LinkTargetNotFound, $"The link target '{address}' does not name a heading of {targetSource}; the link text was written without a link.", severity);
         }
 
         /// <summary>
