@@ -24,16 +24,6 @@ tools:
     command: dotnet list src/DemaConsulting.PrintMark/DemaConsulting.PrintMark.csproj package
     regex: '(?i)DemaConsulting\.ApiMark\.MSBuild\s+(?<version>\d+\.\d+\.\d+(?:-[a-zA-Z0-9.]+)?)'
 
-  # Pandoc (DemaConsulting.PandocTool from dotnet tool list)
-  pandoc:
-    command: dotnet tool list
-    regex: '(?i)demaconsulting\.pandoctool\s+(?<version>\d+\.\d+\.\d+(?:-[a-zA-Z0-9.]+)?)'
-
-  # WeasyPrint (DemaConsulting.WeasyPrintTool from dotnet tool list)
-  weasyprint:
-    command: dotnet tool list
-    regex: '(?i)demaconsulting\.weasyprinttool\s+(?<version>\d+\.\d+\.\d+(?:-[a-zA-Z0-9.]+)?)'
-
   # SarifMark (DemaConsulting.SarifMark from dotnet tool list)
   sarifmark:
     command: dotnet tool list

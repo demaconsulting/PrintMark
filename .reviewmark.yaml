@@ -570,7 +570,6 @@ reviews:
   - id: OTS-Pandoc
     title: Review that Pandoc Provides Required Functionality
     paths:
-      - "docs/reqstream/ots/tools/pandoc.yaml"                      # OTS requirements
       - "docs/design/ots/tools/pandoc.md"                           # OTS integration design
       - "docs/verification/ots/tools/pandoc.md"                     # OTS verification
 
@@ -642,7 +641,6 @@ reviews:
   - id: OTS-WeasyPrint
     title: Review that WeasyPrint Provides Required Functionality
     paths:
-      - "docs/reqstream/ots/tools/weasyprint.yaml"                  # OTS requirements
       - "docs/design/ots/tools/weasyprint.md"                       # OTS integration design
       - "docs/verification/ots/tools/weasyprint.md"                 # OTS verification
 

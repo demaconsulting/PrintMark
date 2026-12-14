@@ -467,7 +467,7 @@ public class ProjectLoaderTests
     }
 
     /// <summary>
-    ///     End-to-end: the real user guide definition (Pandoc defaults) loads and compiles from the repository layout.
+    ///     End-to-end: the frozen user guide definition (Pandoc defaults) loads and compiles from the repository layout.
     /// </summary>
     [Fact]
     public void ProjectLoader_Compile_UserGuideDefinition_BuildsPdfWithMetadata()

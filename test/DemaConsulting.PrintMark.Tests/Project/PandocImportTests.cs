@@ -4,8 +4,9 @@ using DemaConsulting.PrintMark.Project;
 namespace DemaConsulting.PrintMark.Tests.Project;
 
 /// <summary>
-///     Unit tests for the PandocImport unit, including golden tests over the nine real <c>definition.yaml</c> and
-///     <c>title.txt</c> documentation sets of this repository.
+///     Unit tests for the PandocImport unit, including golden tests over frozen copies of the nine <c>definition.yaml</c>
+///     files that the documentation of this repository used before PrintMark built it (kept under
+///     <c>Fixtures/PandocDocs</c>), and the real <c>title.txt</c> documentation sets.
 /// </summary>
 public class PandocImportTests
 {
