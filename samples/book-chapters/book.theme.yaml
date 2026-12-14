@@ -1,0 +1,73 @@
+---
+printmark-theme: 1
+name: Book Chapters
+extends: default
+palette:
+  ink: "#26231F"
+  accent: "#7A3E2B"
+  paper: "#F5EFE3"
+  deep: "#1F3A2E"
+  rule: "#8C8577"
+typography: {kerning: true, justify: true, widows: 2, orphans: 2}
+styles:
+  body: {font: Liberation Serif, size: 10.5, color: $ink, line-height: 1.38, space-after: 6}
+  h1: {font: Liberation Serif, size: 22, color: $accent, space-before: 0, space-after: 14}
+  h2: {font: Liberation Serif, size: 13, bold: true, italic: true, color: $ink, space-before: 14, space-after: 4}
+  furn: {font: Liberation Serif, size: 8.5, italic: true, color: $rule}
+  folio: {font: Liberation Serif, size: 9, color: $ink}
+  label: {font: Liberation Serif, size: 11, italic: true, color: "#F5EFE3", space-after: 6, align: center}
+  opener-title: {font: Liberation Serif, size: 28, bold: true, color: "#FFFFFF", line-height: 1.1, align: center}
+  cover-title: {font: Liberation Serif, size: 34, bold: true, color: $paper, line-height: 1.12, space-after: 12, align: center}
+  cover-sub: {font: Liberation Serif, size: 13, italic: true, color: $paper, line-height: 1.3, align: center}
+  cover-author: {font: Liberation Serif, size: 12, color: $paper, align: center}
+defaults: {blank-template: blank}
+page-templates:
+  body:
+    size: a5
+    margins: {top: 17mm, bottom: 19mm, left: 15mm, right: 15mm, gutter: 5mm, mirror: true}
+    header-distance: 8mm
+    footer-distance: 9mm
+    header:
+      rule: none
+      odd: {left: none, center: none, right: {text: "{part.title}", style: furn}}
+      even: {left: {text: "{title}", style: furn}, center: none, right: none}
+    footer:
+      rule: none
+      all: {left: none, center: {text: "{page}", style: folio}, right: none}
+  front:
+    inherits: body
+    header: none
+  opener:
+    inherits: body
+    margins: {top: 47%}
+    header: none
+    layers:
+      - {id: hero, kind: image, src: "{part.hero}", fit: cover, box: {left: 0, right: 0, top: 0, height: 40%}}
+      - {id: shade, kind: rect, fill: "#101010", opacity: 0.35, box: {left: 0, right: 0, top: 0, height: 40%}}
+      - id: heading
+        kind: text
+        box: {anchor: top, y: 13%, width: 80%}
+        align: center
+        text:
+          - {style: label, text: "{part.label}"}
+          - {style: opener-title, text: "{part.title}"}
+  blank:
+    inherits: body
+    header: none
+    footer: none
+  book-cover:
+    size: a5
+    margins: {top: 20mm, bottom: 20mm, left: 16mm, right: 16mm}
+    header: none
+    footer: none
+    background: {color: $deep}
+    layers:
+      - {id: rule-top, kind: rule, style: single, color: "#C9B98A", thickness: 1pt, box: {left: 16mm, right: 16mm, top: 38%}}
+      - id: title
+        kind: text
+        box: {left: 16mm, right: 16mm, top: 42%}
+        text:
+          - {style: cover-title, text: "{title}"}
+          - {style: cover-sub, text: "{subtitle}"}
+      - {id: rule-bottom, kind: rule, style: single, color: "#C9B98A", thickness: 1pt, box: {left: 16mm, right: 16mm, top: 76%}}
+      - {id: author, kind: text, style: cover-author, align: center, box: {left: 16mm, right: 16mm, bottom: 20mm}, text: "{author}"}

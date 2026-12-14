@@ -1,0 +1,25 @@
+---
+printmark: 1
+output: book-chapters.pdf
+language: en-GB
+metadata:
+  title: Small Mornings
+  subtitle: Notes from a year of early rising
+  author: Imogen Falk
+  publisher: Larkfield Editions
+theme: [book.theme.yaml]
+resource-path: [.]
+page-runs:
+  front: {style: lower-roman, start: 1}
+  main: {style: arabic, start: 1}
+parts:
+  - {id: cover, kind: cover, template: book-cover, run: front}
+  - {id: preface, files: [front-preface.md], template: front, run: front, start: recto, numbered: false}
+  - id: chapters
+    files: [chapters/*.md]
+    each-file: true
+    template: body
+    first-template: opener
+    run: main
+    restart: true
+    start: recto

@@ -1,0 +1,23 @@
+---
+printmark: 1
+output: technical-build-notes.pdf
+language: en-US
+metadata:
+  title: Orchid Control Unit Firmware
+  docnumber: OCU-BN-0117
+  version: "3.4.0"
+  docrev: B
+  company: Orchid Instruments Inc.
+  company-address: [Orchid Instruments Inc., 2210 Foundry Road, Kestrel Falls]
+  customer: Tamarack Process Systems
+  author: R. Delacroix
+  reviewer: M. Okonkwo
+  approver: S. Lindqvist
+  date: 2026-11-30
+  status: Released for production
+  justification: Approved by the change control board, record CCB-2291.
+theme: [build-notes.theme.yaml]
+heading-numbers: {enabled: true, depth: 3}
+parts:
+  - {id: cover, kind: cover, template: legacy-cover}
+  - {id: notes, files: [build-notes.md], start: next}

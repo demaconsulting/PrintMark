@@ -1,0 +1,16 @@
+---
+printmark: 1
+output: manual-badge.pdf
+language: en-GB
+metadata:
+  title: Kestrel Espresso Machine
+  title-caps: KESTREL ESPRESSO MACHINE
+  subtitle: Owner's manual
+  docrev: C
+  company: Kestrel Home Appliances
+  phone: +1 555 0142
+  model: Model KE-300
+theme: [manual.theme.yaml]
+parts:
+  - {id: cover, kind: cover, template: manual-cover}
+  - {id: manual, files: [manual.md], start: next}

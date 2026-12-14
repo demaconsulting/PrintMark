@@ -1,0 +1,82 @@
+# PrintMark samples
+
+Five small, original documents that each show one page look PrintMark can produce. Everything in them (names,
+numbers, text, pictures) is invented for the samples. The pictures are abstract gradients drawn by
+`tools/make-images.py` (it needs Python with Pillow and is only needed to regenerate them).
+
+## Building a sample
+
+From the repository root, compile a sample by giving the tool its project file and the PDF to write:
+
+```powershell
+dotnet run --project src/DemaConsulting.PrintMark.Tool -f net10.0 -- --project samples/<look>/printmark.yaml --output <look>.pdf
+```
+
+`--project` can be left out (the project file is then the first argument), and `--output` can be left out because
+each project names its own output file. With the installed tool the command is
+`printmark samples/<look>/printmark.yaml --output <look>.pdf`. Add `--strict` to turn warnings into errors.
+
+## The looks
+
+| Folder | Look |
+| --- | --- |
+| `splash-cover` | Full-page picture cover with a darkening scrim and the title over it |
+| `divider-pages` | Solid-colour, full-bleed section divider pages between content pages |
+| `technical-build-notes` | A regulated, build-notes style document with a double-ruled header |
+| `manual-badge` | A manual with a page-number badge in the header and a black cover band |
+| `book-chapters` | An A5 book with recto-only chapters, blank versos and Roman front matter |
+
+### splash-cover
+
+A cover part built only from page layers: a picture that covers the whole page (`image`, `fit: cover`), a
+translucent dark `rect` over it (`opacity`), an accent bar, and a `text` layer that takes the title, the subtitle and
+the document number from the project metadata. The cover template has no margins, header or footer. The pages behind it
+use an ordinary template with a running title and a footer rule. Features: `kind: cover` parts, `image`, `rect`,
+`text` layers, opacity, per-template margins, `start: next`.
+
+### divider-pages
+
+Each section opens with a divider part: a one-page file in its own part that uses a template with a solid
+`background` colour, `content: {valign: middle}`, and template-scoped `styles` that turn the heading and text white.
+A text layer prints the part label from the file's front matter (`{part.label}`). The cover uses a stripe of three
+`rect` layers. The running header shows the current section (`{section}`). Features: `background`, `content.valign`,
+scoped `styles`, template `inherits`, part fields, `start: next` (change it to `recto` to place dividers on right-hand
+pages and let the tool insert blank pages).
+
+### technical-build-notes
+
+The classic regulated-document look. The header has two lines on each side with a double rule; the footer has a single
+rule and mirrored text with "Page X of Y" on the outer edge, counted over the whole document including the cover.
+The cover is a plain title block with a bordered box that lists the metadata (document number, revision, author,
+reviewer, approver, date, status, customer) taken from the project metadata. Headings are numbered 1, 1.1, ... .
+Features: header and footer rows with `odd`/`even` sets, `rule: {style: double}`, mirrored margins with gutter,
+`{page}`/`{pages}`, `heading-numbers`, text and `rect` layers in the content box (`of: content`), `justify`.
+
+### manual-badge
+
+A consumer-manual look: the page number sits in a dark badge in the outer corner of the header (on the left for
+left-hand pages and on the right for right-hand pages), next to the running title. The cover has a black band across the
+top with the title in white and an accent tab. Features: header cell `box` (`background`, `padding`, `min-width`),
+`odd`/`even` header sets, mirrored margins, a full-width `rect` as a cover band, `text` layer `valign` and `padding`,
+block quotes as warning notes.
+
+### book-chapters
+
+A small A5 book. The chapters are `chapters/*.md`, one part each (`each-file: true`), every chapter starts on a
+right-hand page (`start: recto`), and the tool inserts a blank left-hand page (template `blank`) when needed. The first
+page of each chapter uses an `opener` template (`first-template`) with a banner picture taken from the chapter's front
+matter (`hero`, read as `{part.hero}`) and the chapter title. Page numbers use two runs: the cover, the blank page and
+the preface are numbered in lower Roman (i, ii, iii), and the first chapter restarts at 1 in Arabic; the PDF page labels
+match. Features: `each-file`, `start: recto`, `defaults.blank-template`, `first-template`, `page-runs`, `restart`,
+`numbered: false`, `{part.*}` fields, `image` layers with a field path, mirrored margins on A5.
+
+Note: the book project sets `resource-path: [.]` so that the picture paths written in the chapter files are found
+relative to the project folder.
+
+## Known limits seen in these samples
+
+- Markdown tables are not rendered (each row becomes a line of text), so the samples use lists instead.
+- `text-transform` and `letter-spacing` are not available yet; the manual writes its running title in capitals in
+  the metadata.
+- A header or footer cell merges over the cells of the theme it extends; use `center: none` to remove a cell that the
+  parent theme defines.

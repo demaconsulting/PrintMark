@@ -1,0 +1,61 @@
+---
+printmark-theme: 1
+name: Manual With Badge
+extends: default
+palette:
+  ink: "#1C1C1C"
+  accent: "#D9480F"
+  badge: "#2B2B2B"
+  rule: "#8C8C8C"
+typography: {kerning: true, justify: false, widows: 2, orphans: 2}
+styles:
+  body: {size: 10.5, color: $ink, line-height: 1.45, space-after: 7}
+  h1: {size: 22, color: $ink, space-before: 22, space-after: 10}
+  h2: {size: 14, color: $accent, space-before: 16, space-after: 5}
+  furn: {size: 8.5, color: "#555555", line-height: 1.25}
+  furn-caps: {size: 8.5, bold: true, color: "#333333"}
+  badge-num: {font: Liberation Sans, size: 11, bold: true, color: "#FFFFFF"}
+  cover-title: {font: Liberation Sans, size: 38, bold: true, color: "#FFFFFF", line-height: 1.1, space-after: 10}
+  cover-sub: {font: Liberation Sans, size: 17, color: "#E0E0E0"}
+  cover-meta: {font: Liberation Sans, size: 11, color: $ink, space-after: 4}
+  cover-meta-bold: {font: Liberation Sans, size: 11, bold: true, color: $ink, space-after: 4}
+page-templates:
+  default:
+    size: a4
+    margins: {top: 26mm, bottom: 21mm, left: 24mm, right: 24mm, gutter: 6mm, mirror: true}
+    header-distance: 11mm
+    header:
+      rule: none
+      odd:
+        left: {text: "{title-caps} REV. {docrev}", style: furn-caps}
+        right: {text: "{page}", style: badge-num, box: {background: $badge, padding: [4pt, 8pt], min-width: 30pt}}
+      even:
+        left: {text: "{page}", style: badge-num, box: {background: $badge, padding: [4pt, 8pt], min-width: 30pt}}
+        right: {text: "{title-caps} REV. {docrev}", style: furn-caps}
+    footer:
+      rule: none
+      odd: {left: "{company}", center: none, right: "{phone}"}
+      even: {left: "{phone}", center: none, right: "{company}"}
+  manual-cover:
+    size: a4
+    margins: {top: 24mm, bottom: 24mm, left: 24mm, right: 24mm}
+    header: none
+    footer: none
+    layers:
+      - {id: band, kind: rect, fill: "#000000", box: {left: 0, right: 0, top: 0, height: 44%}}
+      - {id: tick, kind: rect, fill: $accent, box: {left: 24mm, top: 0, width: 14mm, height: 8mm}}
+      - id: title
+        kind: text
+        box: {left: 24mm, right: 24mm, bottom: 56%, height: 40%}
+        valign: bottom
+        padding: [0, 0, 14mm, 0]
+        text:
+          - {style: cover-title, text: "{title}"}
+          - {style: cover-sub, text: "{subtitle}"}
+      - id: meta
+        kind: text
+        box: {left: 24mm, right: 24mm, top: 52%}
+        text:
+          - {style: cover-meta-bold, text: "{model}"}
+          - {style: cover-meta, text: "Revision {docrev}"}
+      - {id: foot, kind: text, style: cover-meta, box: {left: 24mm, right: 24mm, bottom: 24mm}, text: ["{company}", "{phone}"]}
