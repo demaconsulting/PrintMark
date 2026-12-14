@@ -194,6 +194,8 @@ internal sealed class ThemeBinder
         var headings = theme.Headings.ToArray();
         var custom = new Dictionary<string, BlockStyle>(theme.Styles, StringComparer.Ordinal);
         var furnitureBase = new BlockStyle(theme.Furniture.Text, 0, 0, TextAlignment.Left);
+        YamlMap? tableMap = null;
+        YamlMap? captionMap = null;
         foreach (var entry in styles.Entries)
         {
             if (entry.Value is YamlScalar { IsNone: true } || _binder.AsMap(entry.Value, $"The style '{entry.Key}'") is not { } map)
@@ -221,6 +223,12 @@ internal sealed class ThemeBinder
                 case "link":
                     theme = theme with { Link = ReadLink(map, theme.Link) };
                     break;
+                case "table":
+                    tableMap = map;
+                    break;
+                case "caption":
+                    captionMap = map;
+                    break;
                 default:
                     var index = Array.IndexOf(HeadingNames, entry.Key);
                     if (index >= 0)
@@ -237,12 +245,210 @@ internal sealed class ThemeBinder
         }
 
         var furn = custom.TryGetValue("furn", out var furnStyle) ? furnStyle.Text : theme.Furniture.Text;
-        return theme with
+
+        // Tables and captions follow the body text unless they say otherwise, so they are read once the body is final
+        var withTables = theme with { Headings = headings, Styles = custom };
+        if (tableMap is not null)
         {
-            Headings = headings,
-            Styles = custom,
+            withTables = withTables with { Table = ReadTable(tableMap, withTables.EffectiveTable) };
+        }
+
+        if (captionMap is not null)
+        {
+            withTables = withTables with { Caption = ReadCaption(captionMap, withTables.EffectiveCaption) };
+        }
+
+        return withTables with
+        {
             Furniture = theme.Furniture with { Text = furn }
         };
+    }
+
+    private static readonly string[] TableKeys =
+    [
+        .. TextKeys,
+        "header-fill", "header-color", "header-bold", "header-size", "stripe-fill", "border-color", "border-width",
+        "outer-border-width", "header-rule-width", "header-rule-color", "borders", "padding", "width", "space-before",
+        "space-after", "repeat-header", "caption", "number", "label"
+    ];
+
+    private TableStyle ReadTable(YamlMap map, TableStyle baseline)
+    {
+        _binder.CheckKeys(map, TableKeys, "the style 'table'");
+
+        Rgb? OptionalColor(string key, Rgb? fallback)
+        {
+            if (map.Find(key) is not { } entry)
+            {
+                return fallback;
+            }
+
+            // 'none' switches a fill off
+            return entry.Value is YamlScalar { IsNone: true } ? null : Color(entry.Value, $"'{key}'") ?? fallback;
+        }
+
+        double Width(string key, double fallback, double max) =>
+            map.Find(key) is { } entry ? Number(entry.Value, $"'{key}'", 0, max) ?? fallback : fallback;
+
+        var borders = baseline.Borders;
+        if (map.Find("borders") is { } bordersEntry)
+        {
+            switch (_binder.AsText(bordersEntry.Value, "'borders'"))
+            {
+                case "horizontal":
+                    borders = TableBorders.Horizontal;
+                    break;
+                case "grid":
+                    borders = TableBorders.Grid;
+                    break;
+                case "box":
+                    borders = TableBorders.Box;
+                    break;
+                case "none":
+                    borders = TableBorders.None;
+                    break;
+                case null:
+                    break;
+                default:
+                    _binder.Error(bordersEntry.Value, "'borders' must be horizontal, grid, box, or none.");
+                    break;
+            }
+        }
+
+        var padVertical = baseline.PaddingVertical;
+        var padHorizontal = baseline.PaddingHorizontal;
+        if (map.Find("padding") is { } paddingEntry)
+        {
+            var parts = ReadPadding(paddingEntry.Value);
+            if (parts is { } pair)
+            {
+                (padVertical, padHorizontal) = pair;
+            }
+        }
+
+        var fullWidth = baseline.FullWidth;
+        if (map.Find("width") is { } widthEntry)
+        {
+            switch (_binder.AsText(widthEntry.Value, "'width'"))
+            {
+                case "full":
+                    fullWidth = true;
+                    break;
+                case "auto":
+                    fullWidth = false;
+                    break;
+                case null:
+                    break;
+                default:
+                    _binder.Error(widthEntry.Value, "'width' must be full or auto.");
+                    break;
+            }
+        }
+
+        var position = baseline.CaptionPosition;
+        if (map.Find("caption") is { } captionEntry)
+        {
+            position = ReadCaptionPosition(captionEntry.Value, position);
+        }
+
+        var label = baseline.Label;
+        if (map.Find("label") is { } labelEntry && _binder.AsText(labelEntry.Value, "'label'") is { } labelText)
+        {
+            label = labelText;
+        }
+
+        var text = ReadText(map, baseline.Text, "table");
+        var headerColor = map.Find("header-color") is { } headerColorEntry ? Color(headerColorEntry.Value, "'header-color'") ?? baseline.HeaderColor : baseline.HeaderColor;
+        var headerSize = map.Find("header-size") is { } headerSizeEntry ? Number(headerSizeEntry.Value, "'header-size'", 1, 400) ?? baseline.HeaderSize : baseline.HeaderSize;
+        var borderColor = map.Find("border-color") is { } borderColorEntry ? Color(borderColorEntry.Value, "'border-color'") ?? baseline.BorderColor : baseline.BorderColor;
+        var ruleColor = map.Find("header-rule-color") is { } ruleColorEntry ? Color(ruleColorEntry.Value, "'header-rule-color'") ?? baseline.HeaderRuleColor : baseline.HeaderRuleColor;
+        return baseline with
+        {
+            Text = text,
+            HeaderFill = OptionalColor("header-fill", baseline.HeaderFill),
+            HeaderColor = headerColor,
+            HeaderBold = map.Find("header-bold") is { } bold ? _binder.AsBool(bold.Value, "'header-bold'") ?? baseline.HeaderBold : baseline.HeaderBold,
+            HeaderSize = headerSize,
+            StripeFill = OptionalColor("stripe-fill", baseline.StripeFill),
+            BorderColor = borderColor,
+            BorderWidth = Width("border-width", baseline.BorderWidth, 20),
+            OuterBorderWidth = Width("outer-border-width", baseline.OuterBorderWidth, 20),
+            HeaderRuleWidth = Width("header-rule-width", baseline.HeaderRuleWidth, 20),
+            HeaderRuleColor = ruleColor,
+            Borders = borders,
+            PaddingVertical = padVertical,
+            PaddingHorizontal = padHorizontal,
+            FullWidth = fullWidth,
+            SpaceBefore = Width("space-before", baseline.SpaceBefore, 1000),
+            SpaceAfter = Width("space-after", baseline.SpaceAfter, 1000),
+            RepeatHeader = map.Find("repeat-header") is { } repeat ? _binder.AsBool(repeat.Value, "'repeat-header'") ?? baseline.RepeatHeader : baseline.RepeatHeader,
+            CaptionPosition = position,
+            Number = map.Find("number") is { } number ? _binder.AsBool(number.Value, "'number'") ?? baseline.Number : baseline.Number,
+            Label = label
+        };
+    }
+
+    private (double Vertical, double Horizontal)? ReadPadding(YamlNode node)
+    {
+        // One value for all sides, or "vertical horizontal", written as text ("3 5") or as a list of two numbers
+        string[] parts;
+        if (node is YamlSequence sequence)
+        {
+            parts = sequence.Items.Select(item => item is YamlScalar scalar ? scalar.Value : string.Empty).ToArray();
+        }
+        else if (node is YamlScalar single)
+        {
+            parts = single.Value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        }
+        else
+        {
+            _binder.Error(node, "'padding' must be one number or two (vertical and horizontal), in points.");
+            return null;
+        }
+
+        var numbers = new List<double>();
+        foreach (var part in parts)
+        {
+            if (!double.TryParse(part, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) || value < 0 || value > 100)
+            {
+                _binder.Error(node, "'padding' must be one number or two (vertical and horizontal), each from 0 to 100 points.");
+                return null;
+            }
+
+            numbers.Add(value);
+        }
+
+        if (numbers.Count is < 1 or > 2)
+        {
+            _binder.Error(node, "'padding' must be one number or two (vertical and horizontal), in points.");
+            return null;
+        }
+
+        return (numbers[0], numbers[^1]);
+    }
+
+    private CaptionPosition ReadCaptionPosition(YamlNode node, CaptionPosition fallback)
+    {
+        switch (_binder.AsText(node, "'caption'"))
+        {
+            case "above":
+                return CaptionPosition.Above;
+            case "below":
+                return CaptionPosition.Below;
+            case null:
+                return fallback;
+            default:
+                _binder.Error(node, "'caption' must be above or below.");
+                return fallback;
+        }
+    }
+
+    private CaptionStyle ReadCaption(YamlMap map, CaptionStyle baseline)
+    {
+        _binder.CheckKeys(map, [.. BlockKeys.Where(key => key is not ("start" or "keep-with-next" or "letter-spacing" or "text-transform")), "label-bold"], "the style 'caption'");
+        var block = ReadBlock(map, baseline.Block, "caption", ["label-bold"]);
+        var labelBold = map.Find("label-bold") is { } bold ? _binder.AsBool(bold.Value, "'label-bold'") ?? baseline.LabelBold : baseline.LabelBold;
+        return new CaptionStyle(block, labelBold, baseline.AlignGiven || map.Find("align") is not null);
     }
 
     private TextStyle ReadText(YamlMap map, TextStyle baseline, string place)
@@ -284,9 +490,9 @@ internal sealed class ThemeBinder
         return fallback;
     }
 
-    private BlockStyle ReadBlock(YamlMap map, BlockStyle baseline, string place)
+    private BlockStyle ReadBlock(YamlMap map, BlockStyle baseline, string place, string[]? extraKeys = null)
     {
-        _binder.CheckKeys(map, BlockKeys, $"the style '{place}'");
+        _binder.CheckKeys(map, extraKeys is null ? BlockKeys : [.. BlockKeys, .. extraKeys], $"the style '{place}'");
         foreach (var later in new[] { "letter-spacing", "text-transform" })
         {
             if (map.Find(later) is { } entry)

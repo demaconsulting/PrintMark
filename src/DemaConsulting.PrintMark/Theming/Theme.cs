@@ -442,6 +442,26 @@ internal sealed record Theme(
     public ThemeDefaults Defaults { get; init; } = ThemeDefaults.Default;
 
     /// <summary>
+    ///     Gets the table style the theme sets, or <see langword="null"/> when it sets none (see <see cref="EffectiveTable"/>).
+    /// </summary>
+    public TableStyle? Table { get; init; }
+
+    /// <summary>
+    ///     Gets the caption style the theme sets, or <see langword="null"/> when it sets none (see <see cref="EffectiveCaption"/>).
+    /// </summary>
+    public CaptionStyle? Caption { get; init; }
+
+    /// <summary>
+    ///     Gets the table style in effect: the one of the theme, or the default that follows the body text.
+    /// </summary>
+    public TableStyle EffectiveTable => Table ?? TableStyle.For(Body.Text);
+
+    /// <summary>
+    ///     Gets the caption style in effect: the one of the theme, or the default that follows the body text.
+    /// </summary>
+    public CaptionStyle EffectiveCaption => Caption ?? CaptionStyle.For(Body.Text);
+
+    /// <summary>
     ///     The heading field; assigned from the constructor parameter and from <c>with</c> expressions, always as a
     ///     private read-only snapshot of exactly <see cref="HeadingLevels"/> entries.
     /// </summary>
@@ -517,6 +537,8 @@ internal sealed record Theme(
         && Typography == other.Typography
         && HeadingNumbers == other.HeadingNumbers
         && Defaults == other.Defaults
+        && Table == other.Table
+        && Caption == other.Caption
         && SameEntries(Fonts, other.Fonts)
         && SameEntries(Styles, other.Styles)
         && SameEntries(Templates, other.Templates);
@@ -553,6 +575,8 @@ internal sealed record Theme(
         hash.Add(Typography);
         hash.Add(HeadingNumbers);
         hash.Add(Defaults);
+        hash.Add(Table);
+        hash.Add(Caption);
         hash.Add(Templates.Count);
         return hash.ToHashCode();
     }
