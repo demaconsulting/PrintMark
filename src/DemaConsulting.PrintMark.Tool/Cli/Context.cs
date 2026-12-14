@@ -157,6 +157,17 @@ internal sealed class Context : IDisposable
     public bool? NumberHeadings { get; private init; }
 
     /// <summary>
+    ///     Gets the PDF/A level given with <c>--pdfa</c>, or <see langword="null"/> when it was not given (the project decides).
+    /// </summary>
+    public PdfALevel? PdfA { get; private init; }
+
+    /// <summary>
+    ///     Gets a value indicating whether <c>--attach-sources</c> was given, or <see langword="null"/> when it was not (the
+    ///     project decides).
+    /// </summary>
+    public bool? AttachSources { get; private init; }
+
+    /// <summary>
     ///     Gets the proposed exit code for the application (0 for success, 1 for errors).
     /// </summary>
     /// <remarks>
@@ -228,7 +239,9 @@ internal sealed class Context : IDisposable
             Language = parser.Language,
             PageSize = parser.PageSize,
             Justify = parser.Justify,
-            NumberHeadings = parser.NumberHeadings
+            NumberHeadings = parser.NumberHeadings,
+            PdfA = parser.PdfA,
+            AttachSources = parser.AttachSources
         };
 
         // Open log file if specified
@@ -433,6 +446,8 @@ internal sealed class Context : IDisposable
             "--page-size",
             "--justify",
             "--number-headings",
+            "--pdfa",
+            "--attach-sources",
             "--project",
             "--meta",
             "--strict",
@@ -547,6 +562,16 @@ internal sealed class Context : IDisposable
         public bool? NumberHeadings { get; private set; }
 
         /// <summary>
+        ///     Gets the PDF/A level, or <see langword="null"/> when not given.
+        /// </summary>
+        public PdfALevel? PdfA { get; private set; }
+
+        /// <summary>
+        ///     Gets a value indicating whether the sources are embedded, or <see langword="null"/> when not given.
+        /// </summary>
+        public bool? AttachSources { get; private set; }
+
+        /// <summary>
         ///     Gets the link mode given with <c>--file-access</c>, or <see langword="null"/> when none was given.
         /// </summary>
         public LinkMode? FileAccess { get; private set; }
@@ -653,6 +678,14 @@ internal sealed class Context : IDisposable
                     NumberHeadings = true;
                     return index;
 
+                case "--pdfa":
+                    PdfA = ParsePdfA(arg, GetRequiredStringArgument(arg, args, index, "a level argument"));
+                    return index + 1;
+
+                case "--attach-sources":
+                    AttachSources = true;
+                    return index;
+
                 case "--project":
                     ProjectFiles.Add(GetRequiredStringArgument(arg, args, index, "a project file argument"));
                     return index + 1;
@@ -743,6 +776,23 @@ internal sealed class Context : IDisposable
                 "letter" => PrintMark.PageSize.Letter,
                 "a4" => PrintMark.PageSize.A4,
                 _ => throw new ArgumentException($"{arg} requires 'letter' or 'a4', not '{value}'")
+            };
+
+        /// <summary>
+        ///     Converts the value of <c>--pdfa</c> to a PDF/A level.
+        /// </summary>
+        /// <param name="arg">Argument name</param>
+        /// <param name="value">The option value.</param>
+        /// <returns>The level.</returns>
+        /// <exception cref="ArgumentException">Thrown when the value is not <c>none</c>, <c>a3a</c>, <c>a3b</c>, or <c>a3u</c>.</exception>
+        private static PdfALevel ParsePdfA(string arg, string value) =>
+            value.ToLowerInvariant() switch
+            {
+                "none" => PdfALevel.None,
+                "a3a" => PdfALevel.A3a,
+                "a3b" => PdfALevel.A3b,
+                "a3u" => PdfALevel.A3u,
+                _ => throw new ArgumentException($"{arg} requires 'none', 'a3a', 'a3b', or 'a3u', not '{value}'")
             };
 
         /// <summary>

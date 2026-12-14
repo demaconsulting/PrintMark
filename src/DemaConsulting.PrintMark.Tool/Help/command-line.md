@@ -68,6 +68,8 @@ does not start with a dash is a Markdown input file, or a project file when it e
 | `--page-size <size>` | `letter` or `a4`; beats any theme. |
 | `--justify` | Justify the body text. |
 | `--number-headings` | Number the headings 1, 1.1, 1.1.1, and so on. |
+| `--pdfa <level>` | Identify the file as PDF/A-3: `a3a`, `a3b`, `a3u`, or `none`; beats the project. |
+| `--attach-sources` | Embed the Markdown sources in the PDF as associated files; beats the project. |
 
 **Projects.** A native project (`printmark.yaml`, key `printmark: 1`) lists its own files; any other YAML
 file is read as Pandoc defaults, and keys PrintMark cannot use are reported (`PM0014`, `PM0017`). Native paths are

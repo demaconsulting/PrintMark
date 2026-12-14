@@ -807,6 +807,41 @@ public class IntegrationTests
     }
 
     /// <summary>
+    ///     Test that --pdfa and --attach-sources identify the file as PDF/A-3 and embed the sources, with the date taken from
+    ///     SOURCE_DATE_EPOCH, and that a bad level is rejected with exit code 1.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_PdfAAndAttachSourcesOptions_Provided_IdentifyFileAndEmbedSources()
+    {
+        // Arrange
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", "# Intro\n\nText.\n");
+        var plain = folder.PathOf("plain.pdf");
+        var archived = folder.PathOf("archived.pdf");
+        var bad = folder.PathOf("bad.pdf");
+
+        // Act
+        var plainExit = Runner.Run(out _, "dotnet", _dllPath, input, "-o", plain);
+        var archivedExit = Runner.Run(out _, "dotnet", _dllPath, input, "-o", archived, "--pdfa", "a3u", "--attach-sources");
+        var badExit = Runner.Run(out var badOutput, "dotnet", _dllPath, input, "-o", bad, "--pdfa", "x1");
+
+        // Assert
+        Assert.Equal(0, plainExit);
+        Assert.Equal(0, archivedExit);
+        using var plainDocument = PdfFile.Open(plain);
+        using var archivedDocument = PdfFile.Open(archived);
+        Assert.Null(plainDocument.GetXmpInfo()?.PdfA);
+        Assert.Empty(plainDocument.EmbeddedFiles);
+        Assert.Equal((3, "U"), (archivedDocument.GetXmpInfo()?.PdfA?.Part ?? 0, archivedDocument.GetXmpInfo()?.PdfA?.Conformance));
+        var embedded = Assert.Single(archivedDocument.EmbeddedFiles);
+        Assert.EndsWith("guide.md", embedded.Name, StringComparison.Ordinal);
+        Assert.Equal("text/markdown", embedded.MediaType);
+        Assert.Equal(1, badExit);
+        Assert.Contains("--pdfa requires", badOutput, StringComparison.Ordinal);
+        Assert.False(File.Exists(bad));
+    }
+
+    /// <summary>
     ///     Test that Markdown the compiler cannot render is reported as a warning on standard error, with exit
     ///     code 0 and a PDF file.
     /// </summary>

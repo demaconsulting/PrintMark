@@ -222,6 +222,8 @@ internal static class Program
         context.WriteLine("  --page-size <size>         Page size: letter or a4; overrides every theme (default: the theme, letter)");
         context.WriteLine("  --justify                  Justify body text; overrides every theme");
         context.WriteLine("  --number-headings          Number the headings (1, 1.1, 1.1.1, ...); overrides the project and themes");
+        context.WriteLine("  --pdfa <level>             PDF/A-3 level: a3a, a3b, a3u, or none; overrides the project (default: the project, none)");
+        context.WriteLine("  --attach-sources           Embed the Markdown sources in the PDF as associated files; overrides the project");
         context.WriteLine("");
         context.WriteLine("General options:");
         context.WriteLine("  -v, --version              Display version information");

@@ -61,4 +61,42 @@ public class SampleProjectTests
             Assert.True(Enumerable.Range(2, pdf.PageCount - 2).Sum(page => pdf.Links(page).Count) >= 2);
         }
     }
+
+    /// <summary>
+    ///     Proves that the build notes sample is identified as PDF/A-3u, passes the PDF/A checker, embeds its sources and
+    ///     project files, and has the signature and revision pages with the anchors of all signers.
+    /// </summary>
+    [Fact]
+    public void SampleProject_TechnicalBuildNotes_IsPdfAWithAttachmentsAndSignatures()
+    {
+        // Arrange
+        var samples = FindSamples();
+        if (samples is null)
+        {
+            return;
+        }
+
+        using var scope = Scope.Trusted();
+        var project = PrintMarkProject.Load(scope, Path.Join(samples, "technical-build-notes", "printmark.yaml"));
+
+        // Act
+        var bytes = new PrintMarkCompiler().Compile(project, out _);
+
+        // Assert
+        using var pdf = PdfReadback.Open(bytes);
+        var claim = pdf.Document.GetXmpInfo()?.PdfA;
+        Assert.Equal((3, "U"), (claim?.Part ?? 0, claim?.Conformance));
+        Assert.Empty(DemaConsulting.PdfKit.PdfAChecker.Check(pdf.Document));
+        var names = pdf.Document.EmbeddedFiles.Select(file => file.Name).ToList();
+        Assert.Contains(names, name => name is not null && name.EndsWith("build-notes.md", StringComparison.Ordinal));
+        Assert.Contains(names, name => name is not null && name.EndsWith("printmark.yaml", StringComparison.Ordinal));
+        Assert.Contains(names, name => name is not null && name.EndsWith("build-notes.theme.yaml", StringComparison.Ordinal));
+        Assert.All(pdf.Document.EmbeddedFiles, file => Assert.True(file.VerifyCheckSum()));
+        Assert.Contains("Revision History", pdf.AllText, StringComparison.Ordinal);
+        for (var n = 1; n <= 13; n++)
+        {
+            Assert.Contains($"\\s{n}\\", pdf.AllText, StringComparison.Ordinal);
+            Assert.Contains($"\\d{n}\\", pdf.AllText, StringComparison.Ordinal);
+        }
+    }
 }
