@@ -1,4 +1,5 @@
 using DemaConsulting.FileScope;
+using DemaConsulting.PrintMark.Layout;
 using DemaConsulting.PrintMark.Project;
 
 namespace DemaConsulting.PrintMark;
@@ -35,22 +36,40 @@ public sealed class PrintMarkProject
     /// <param name="info">The PDF information from the metadata.</param>
     /// <param name="themeFiles">The theme files: those of the project, then those of the overrides.</param>
     /// <param name="diagnostics">The diagnostics of loading.</param>
+    /// <param name="themeTree">The merged theme tree, or null.</param>
+    /// <param name="customFonts">The loaded custom fonts, or null for none.</param>
     internal PrintMarkProject(
         DocumentSpec spec,
         ProjectFile? file,
         IReadOnlyList<MarkdownSource> sources,
         PdfInfo info,
         IReadOnlyList<string> themeFiles,
-        IReadOnlyList<Diagnostic> diagnostics)
+        IReadOnlyList<Diagnostic> diagnostics,
+        YamlMap? themeTree = null,
+        CustomFonts? customFonts = null)
     {
         Spec = spec;
         Model = file;
         Sources = sources;
         Info = info;
         ThemeFiles = themeFiles;
+        ThemeTree = themeTree;
+        CustomFonts = customFonts ?? Layout.CustomFonts.None;
         _diagnostics = diagnostics.ToList().AsReadOnly();
         _inputFiles = sources.Select(source => source.Name).ToList().AsReadOnly();
     }
+
+    /// <summary>
+    ///     Gets the merged theme tree of the project (the built-in theme, the theme files, the command-line theme files,
+    ///     and the overrides), or <see langword="null"/> when the project could not be loaded. The compiler adds the
+    ///     command-line scalar options on top and types the result.
+    /// </summary>
+    internal YamlMap? ThemeTree { get; }
+
+    /// <summary>
+    ///     Gets the custom fonts that the theme defines, loaded when the project was loaded.
+    /// </summary>
+    internal CustomFonts CustomFonts { get; }
 
     /// <summary>
     ///     Gets the diagnostics found while loading, in the order found (after the strict-mode conversion).
@@ -100,10 +119,31 @@ public sealed class PrintMarkProject
     internal PdfInfo Info { get; }
 
     /// <summary>
-    ///     Gets the theme files to apply in order: those of the project, then those of the command line. They are carried
-    ///     for the theme layering step and have no effect yet.
+    ///     Gets the theme files that were applied in order: those of the project, then those of the command line.
     /// </summary>
     internal IReadOnlyList<string> ThemeFiles { get; }
+
+    /// <summary>
+    ///     Loads a project that consists of Markdown files only (no project file): the files are one content part, and
+    ///     the overrides (theme files, metadata, strict mode) apply as for a project file.
+    /// </summary>
+    /// <param name="scope">The file scope through which every file is read. Must not be null; the caller owns it.</param>
+    /// <param name="markdownFiles">The paths of the Markdown files in document order. Must not be null or empty.</param>
+    /// <param name="overrides">The command-line overrides, or <see langword="null"/> for none.</param>
+    /// <returns>The project; check <see cref="HasErrors"/>.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="scope"/> or <paramref name="markdownFiles"/> is null.</exception>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="markdownFiles"/> is empty.</exception>
+    public static PrintMarkProject LoadFiles(Scope scope, IReadOnlyList<string> markdownFiles, ProjectOverrides? overrides = null)
+    {
+        ArgumentNullException.ThrowIfNull(scope);
+        ArgumentNullException.ThrowIfNull(markdownFiles);
+        if (markdownFiles.Count == 0)
+        {
+            throw new ArgumentException("At least one Markdown file is needed.", nameof(markdownFiles));
+        }
+
+        return ProjectLoader.LoadFiles(scope, markdownFiles, overrides ?? new ProjectOverrides());
+    }
 
     /// <summary>
     ///     Loads a project from a project file or a Pandoc defaults file.

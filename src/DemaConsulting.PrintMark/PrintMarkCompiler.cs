@@ -1,6 +1,7 @@
 using DemaConsulting.FileScope;
 using DemaConsulting.PdfKit;
 using DemaConsulting.PrintMark.Layout;
+using DemaConsulting.PrintMark.Project;
 using DemaConsulting.PrintMark.Rendering;
 using DemaConsulting.PrintMark.Theming;
 
@@ -60,6 +61,7 @@ namespace DemaConsulting.PrintMark;
 /// }
 /// </code>
 /// </example>
+#pragma warning disable S4136 // The shared pipeline sits between the overloads for sources and the overloads for projects
 public sealed class PrintMarkCompiler
 {
     /// <summary>
@@ -105,9 +107,9 @@ public sealed class PrintMarkCompiler
                 nameof(options));
         }
 
-        if (!Enum.IsDefined(_options.PageSize))
+        if (_options.PageSize is { } pageSize && !Enum.IsDefined(pageSize))
         {
-            throw new ArgumentOutOfRangeException(nameof(options), _options.PageSize, "Unknown page size.");
+            throw new ArgumentOutOfRangeException(nameof(options), pageSize, "Unknown page size.");
         }
 
         if (_options.Keywords.Any(keyword => keyword is null))
@@ -192,7 +194,17 @@ public sealed class PrintMarkCompiler
     /// <exception cref="ArgumentException">
     ///     Thrown when <paramref name="sources"/> is empty, contains null, or contains two sources with the same name.
     /// </exception>
-    public byte[] Compile(IReadOnlyList<MarkdownSource> sources, out CompileResult result)
+    public byte[] Compile(IReadOnlyList<MarkdownSource> sources, out CompileResult result) =>
+        CompileCore(sources, null, out result);
+
+    /// <summary>
+    ///     Runs the pipeline for sources, optionally with the settings of a loaded project.
+    /// </summary>
+    /// <param name="sources">The sources in document order.</param>
+    /// <param name="project">The project whose theme, fonts, metadata, and parts apply, or <see langword="null"/>.</param>
+    /// <param name="result">Receives the diagnostics and the page count.</param>
+    /// <returns>The bytes of the PDF file.</returns>
+    private byte[] CompileCore(IReadOnlyList<MarkdownSource> sources, PrintMarkProject? project, out CompileResult result)
     {
         ValidateSources(sources);
 
@@ -209,20 +221,32 @@ public sealed class PrintMarkCompiler
                 null));
         }
 
-        // Stage 2: the document model to pages, with the built-in theme changed by the options
-        var title = ResolveTitle(parsed.Document, sources);
-        var layout = Paginator.Paginate(parsed.Document, CreateTheme(), FontLibrary.Default, title);
+        // Stage 2: the theme (built-in, project layers, then the options that were given), then the document model to pages
+        var options = project is null ? _options : MergeProject(project);
+        var title = ResolveTitle(parsed.Document, sources, options.Title);
+        var themeDiagnostics = new List<Diagnostic>();
+        var themeTree = ThemeLayers.Layer([project?.ThemeTree ?? ThemeLayers.BuiltIn(), ThemeLayers.CommandLine(options.PageSize, options.Justify, options.NumberHeadings)]);
+        var theme = ThemeBinder.Bind(themeTree, themeDiagnostics);
+        if (project is null)
+        {
+            // A project reported the problems of its theme when it was loaded
+            diagnostics.AddRange(themeDiagnostics);
+        }
+
+        var fonts = new FontLibrary(theme.Typography.Kerning, project?.CustomFonts);
+        var metadata = (project?.Metadata ?? MetaMap.Empty).With("title", new MetaScalar(title));
+        var layout = Paginator.Paginate(CreateParts(parsed.Document, project), theme, fonts, metadata, project?.Spec.Strict ?? false);
         diagnostics.AddRange(layout.Diagnostics);
 
         // Stage 3: pages to the PDF file
         var settings = new RenderSettings(
             title,
-            _options.Author,
-            _options.Subject,
-            _options.Keywords,
-            _options.Language,
-            _options.CreationDate,
-            _options.CompressStreams);
+            options.Author,
+            options.Subject,
+            options.Keywords,
+            options.Language,
+            options.CreationDate,
+            options.CompressStreams);
         var rendered = PdfRenderer.Render(layout, settings);
         diagnostics.AddRange(rendered.Diagnostics);
 
@@ -231,6 +255,30 @@ public sealed class PrintMarkCompiler
 
         result = new CompileResult(diagnostics, layout.PageCount);
         return rendered.Bytes;
+    }
+
+    /// <summary>
+    ///     Splits the document into the parts that the paginator lays out.
+    /// </summary>
+    /// <param name="document">The whole document.</param>
+    /// <param name="project">The project, or <see langword="null"/> for one part with everything.</param>
+    /// <returns>The parts in order.</returns>
+    private static List<PartInput> CreateParts(Document document, PrintMarkProject? project)
+    {
+        if (project is null)
+        {
+            return [new PartInput("body", 0, null, false, document)];
+        }
+
+        var parts = new List<PartInput>();
+        foreach (var part in project.Spec.Parts.Where(part => part.Kind == PartKind.Content))
+        {
+            var names = new HashSet<string>(part.Sources, StringComparer.Ordinal);
+            var blocks = document.Blocks.Where(block => names.Contains(block.SourceName)).ToList();
+            parts.Add(new PartInput(part.Id, parts.Count, part.Template, part.Start == PartStart.Next, new Document(part.Sources, blocks)));
+        }
+
+        return parts;
     }
 
     /// <summary>
@@ -306,14 +354,15 @@ public sealed class PrintMarkCompiler
             throw new InvalidOperationException("The project has errors and cannot be compiled; see PrintMarkProject.Diagnostics.");
         }
 
-        var bytes = new PrintMarkCompiler(MergeProject(project)).Compile(project.Sources, out var compiled);
+        var bytes = CompileCore(project.Sources, project, out var compiled);
         result = new CompileResult([.. project.Diagnostics, .. compiled.Diagnostics], compiled.PageCount);
         return bytes;
     }
 
     /// <summary>
     ///     Derives the options of a project compilation: the options of this compiler, with the metadata of the project
-    ///     filling what the options leave unset.
+    ///     filling what the options leave unset. The page size, justification, and heading numbers stay as given (or not
+    ///     given), because they are the highest level of the theme precedence and count only when given.
     /// </summary>
     /// <param name="project">The project.</param>
     /// <returns>The options.</returns>
@@ -331,7 +380,7 @@ public sealed class PrintMarkCompiler
                 : _options.Language,
             PageSize = _options.PageSize,
             Justify = _options.Justify,
-            NumberHeadings = _options.NumberHeadings || project.Model?.NumberHeadings == true,
+            NumberHeadings = _options.NumberHeadings,
             CreationDate = _options.CreationDate,
             CompressStreams = _options.CompressStreams
         };
@@ -390,28 +439,18 @@ public sealed class PrintMarkCompiler
     }
 
     /// <summary>
-    ///     Derives the theme of this compilation from the built-in theme and the options.
-    /// </summary>
-    /// <returns>The theme.</returns>
-    private Theme CreateTheme()
-    {
-        var theme = BuiltInTheme.Create(_options.PageSize);
-        var body = _options.Justify ? theme.Body with { Alignment = TextAlignment.Justify } : theme.Body;
-        return theme with { Body = body, NumberHeadings = _options.NumberHeadings };
-    }
-
-    /// <summary>
     ///     Chooses the title: the option, else the first level-1 heading, else the name of the first source, else a
     ///     placeholder, because a document needs a title to be accessible.
     /// </summary>
     /// <param name="document">The parsed document.</param>
     /// <param name="sources">The sources.</param>
+    /// <param name="requested">The title that the options or the project asks for, or <see langword="null"/>.</param>
     /// <returns>A title that is not empty.</returns>
-    private string ResolveTitle(Document document, IReadOnlyList<MarkdownSource> sources)
+    private static string ResolveTitle(Document document, IReadOnlyList<MarkdownSource> sources, string? requested)
     {
-        if (!string.IsNullOrWhiteSpace(_options.Title))
+        if (!string.IsNullOrWhiteSpace(requested))
         {
-            return _options.Title.Trim();
+            return requested.Trim();
         }
 
         var heading = document.Blocks.OfType<Heading>().FirstOrDefault(block => block.Level == 1);

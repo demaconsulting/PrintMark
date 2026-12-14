@@ -1,4 +1,5 @@
 using DemaConsulting.FileScope;
+using DemaConsulting.PrintMark.Layout;
 using DemaConsulting.PrintMark.Theming;
 
 namespace DemaConsulting.PrintMark.Project;
@@ -31,9 +32,11 @@ namespace DemaConsulting.PrintMark.Project;
 ///         <b>Strict.</b> When the project or the overrides ask for it, every Warning becomes an Error; Info stays Info.
 ///     </para>
 ///     <para>
-///         <b>Seam for the theme step.</b> The theme files, the <c>overrides</c> node tree, and the resource path of the
-///         project are on <see cref="PrintMarkProject.Model"/> and <see cref="PrintMarkProject.ThemeFiles"/>, and
-///         <see cref="ReportThemeNotApplied"/> is the one place that says they are not applied yet.
+///         <b>Theme.</b> The theme is layered here (see <see cref="ThemeLayers"/>): the built-in theme, the theme files
+///         of the project, the command-line theme files, the heading numbering of the project, and the <c>overrides</c>
+///         of the project; the compiler adds the command-line options and types the result. The theme is typed once
+///         here as well, so a bad theme is reported when the project is loaded, and the fonts it defines are read and
+///         loaded through the scope.
 ///     </para>
 ///     <para>
 ///         The class is stateless and thread-safe.
@@ -62,11 +65,27 @@ internal static class ProjectLoader
     {
         var diagnostics = new List<Diagnostic>();
         var model = ReadModel(scope, path, diagnostics);
-        if (model is null)
-        {
-            return Failed(overrides, diagnostics);
-        }
+        return model is null ? Failed(overrides, diagnostics) : Build(scope, model, overrides, diagnostics);
+    }
 
+    /// <summary>
+    ///     Loads a project that is a list of Markdown files with no project file.
+    /// </summary>
+    /// <param name="scope">The file scope.</param>
+    /// <param name="files">The Markdown files in document order.</param>
+    /// <param name="overrides">The command-line overrides.</param>
+    /// <returns>The project; check <see cref="PrintMarkProject.HasErrors"/>.</returns>
+    public static PrintMarkProject LoadFiles(Scope scope, IReadOnlyList<string> files, ProjectOverrides overrides)
+    {
+        var part = new PartSpec(ProjectFile.ShorthandPartId, PartKind.Content, null, null, PartStart.Any, ProjectFile.DefaultRun, false, files.Select(FsPathText).ToList());
+        var runs = new Dictionary<string, RunSpec> { [ProjectFile.DefaultRun] = new(PageNumberStyle.Arabic, 1, BlankPolicy.Count) };
+        var model = new ProjectFile(
+            string.Empty, string.Empty, null, null, [], MetaMap.Empty, [], null, [], false, runs, null, false, [part]);
+        return Build(scope, model, overrides, []);
+    }
+
+    private static PrintMarkProject Build(Scope scope, ProjectFile model, ProjectOverrides overrides, List<Diagnostic> diagnostics)
+    {
         var strict = model.Strict || overrides.Strict == true;
 
         // Expand the parts to files and read them all, in document order
@@ -112,7 +131,8 @@ internal static class ProjectLoader
             diagnostics.Add(Problem($"'{info.Language}' is not a language tag such as 'en-US'.", model.Path));
         }
 
-        ReportThemeNotApplied(model, overrides, diagnostics);
+        var theme = BuildTheme(scope, model, overrides, diagnostics, out var themeTree);
+        var customFonts = CustomFonts.Load(theme.Fonts.Values, scope, diagnostics);
 
         var outputPath = ResolveOutput(scope, model, overrides, metadata, fallbackTitle, sources, strict, diagnostics);
 
@@ -121,11 +141,40 @@ internal static class ProjectLoader
             metadata,
             parts,
             model.Runs,
-            Theming.BuiltInTheme.Create(PageSize.Letter),
+            theme,
             new OutputSpec(model.Output, outputPath),
             strict);
 
-        return new PrintMarkProject(spec, model, sources, info, themeFiles, ApplyStrict(diagnostics, strict));
+        return new PrintMarkProject(spec, model, sources, info, themeFiles, ApplyStrict(diagnostics, strict), themeTree, customFonts);
+    }
+
+    /// <summary>
+    ///     Layers the theme of the project: the built-in theme, the theme files of the project, the theme files of the
+    ///     command line, the heading numbering of the project, and the <c>overrides</c> of the project (levels 1 to 4 of
+    ///     the precedence; the compiler adds the command-line options as level 5).
+    /// </summary>
+    /// <param name="scope">The file scope.</param>
+    /// <param name="model">The project.</param>
+    /// <param name="overrides">The command-line overrides.</param>
+    /// <param name="diagnostics">Receives problems.</param>
+    /// <param name="tree">Receives the merged tree.</param>
+    /// <returns>The theme typed from the merged tree.</returns>
+    private static Theme BuildTheme(Scope scope, ProjectFile model, ProjectOverrides overrides, List<Diagnostic> diagnostics, out YamlMap tree)
+    {
+        var layers = new List<YamlMap?> { ThemeLayers.BuiltIn() };
+        foreach (var file in model.ThemeFiles.Concat(overrides.ThemeFiles))
+        {
+            layers.Add(ThemeLayers.LoadFile(scope, file, model.ResourcePath, diagnostics));
+        }
+
+        if (model.NumberHeadings)
+        {
+            layers.Add(ThemeLayers.HeadingNumbers(model.Path, model.HeadingDepth));
+        }
+
+        layers.Add(model.Overrides as YamlMap);
+        tree = ThemeLayers.Layer(layers);
+        return ThemeBinder.Bind(tree, diagnostics);
     }
 
     /// <summary>
@@ -409,39 +458,6 @@ internal static class ProjectLoader
         }
 
         return sources.Count == 0 ? string.Empty : Path.GetFileNameWithoutExtension(sources[0].Name);
-    }
-
-    /// <summary>
-    ///     Reports the theme inputs that are loaded but not applied yet.
-    /// </summary>
-    /// <param name="model">The project.</param>
-    /// <param name="overrides">The command-line overrides.</param>
-    /// <param name="diagnostics">Receives the warnings.</param>
-    /// <remarks>
-    ///     The theme layering step removes this method when it starts to apply <c>theme</c>, <c>overrides</c>, and the
-    ///     <c>--theme</c> files.
-    /// </remarks>
-    internal static void ReportThemeNotApplied(ProjectFile model, ProjectOverrides overrides, List<Diagnostic> diagnostics)
-    {
-        if (model.ThemeFiles.Count > 0 || overrides.ThemeFiles.Count > 0)
-        {
-            diagnostics.Add(new Diagnostic(
-                DiagnosticSeverity.Warning,
-                DiagnosticCodes.LaterFeature,
-                "Theme files are not supported yet and are ignored; the built-in theme is used.",
-                model.Path,
-                null));
-        }
-
-        if (model.Overrides is { } node)
-        {
-            diagnostics.Add(new Diagnostic(
-                DiagnosticSeverity.Warning,
-                DiagnosticCodes.LaterFeature,
-                "Key 'overrides' is not supported yet and is ignored.",
-                node.Source,
-                node.Line));
-        }
     }
 
     /// <summary>

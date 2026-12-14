@@ -218,10 +218,10 @@ internal static class Program
         context.WriteLine("  --language <tag>           Document language tag (default: en-US)");
         context.WriteLine("  --meta <key=value>         Set a metadata value, key may be a path such as author.0.name (repeatable)");
         context.WriteLine("  --strict                   Treat warnings as errors");
-        context.WriteLine("  --theme <file>             A theme file, applied after the project themes (repeatable; not applied yet)");
-        context.WriteLine("  --page-size <size>         Page size: letter (default) or a4");
-        context.WriteLine("  --justify                  Justify body text");
-        context.WriteLine("  --number-headings          Number the headings (1, 1.1, 1.1.1, ...)");
+        context.WriteLine("  --theme <file>             A theme file, applied after the project themes (repeatable)");
+        context.WriteLine("  --page-size <size>         Page size: letter or a4; overrides every theme (default: the theme, letter)");
+        context.WriteLine("  --justify                  Justify body text; overrides every theme");
+        context.WriteLine("  --number-headings          Number the headings (1, 1.1, 1.1.1, ...); overrides the project and themes");
         context.WriteLine("");
         context.WriteLine("General options:");
         context.WriteLine("  -v, --version              Display version information");

@@ -104,7 +104,8 @@ internal sealed class Context : IDisposable
     public bool Strict { get; private init; }
 
     /// <summary>
-    ///     Gets the <c>--theme</c> files in the order given; they are carried to the project load for the theme step.
+    ///     Gets the <c>--theme</c> files in the order given; they apply after the theme files of a project and below its
+    ///     <c>overrides</c>.
     /// </summary>
     public IReadOnlyList<string> ThemeFiles { get; private init; } = [];
 
@@ -139,19 +140,21 @@ internal sealed class Context : IDisposable
     public string? Language { get; private init; }
 
     /// <summary>
-    ///     Gets the page size (default is Letter).
+    ///     Gets the page size, or <see langword="null"/> when <c>--page-size</c> was not given (the theme decides).
     /// </summary>
-    public PageSize PageSize { get; private init; } = PageSize.Letter;
+    public PageSize? PageSize { get; private init; }
 
     /// <summary>
-    ///     Gets a value indicating whether the body text is justified.
+    ///     Gets a value indicating whether the body text is justified, or <see langword="null"/> when <c>--justify</c> was
+    ///     not given (the theme decides).
     /// </summary>
-    public bool Justify { get; private init; }
+    public bool? Justify { get; private init; }
 
     /// <summary>
-    ///     Gets a value indicating whether the headings are numbered.
+    ///     Gets a value indicating whether the headings are numbered, or <see langword="null"/> when
+    ///     <c>--number-headings</c> was not given (the project and theme decide).
     /// </summary>
-    public bool NumberHeadings { get; private init; }
+    public bool? NumberHeadings { get; private init; }
 
     /// <summary>
     ///     Gets the proposed exit code for the application (0 for success, 1 for errors).
@@ -529,19 +532,19 @@ internal sealed class Context : IDisposable
         public string? Language { get; private set; }
 
         /// <summary>
-        ///     Gets the page size.
+        ///     Gets the page size, or <see langword="null"/> when none was given.
         /// </summary>
-        public PageSize PageSize { get; private set; } = PageSize.Letter;
+        public PageSize? PageSize { get; private set; }
 
         /// <summary>
-        ///     Gets a value indicating whether the body text is justified.
+        ///     Gets a value indicating whether the body text is justified, or <see langword="null"/> when not given.
         /// </summary>
-        public bool Justify { get; private set; }
+        public bool? Justify { get; private set; }
 
         /// <summary>
-        ///     Gets a value indicating whether the headings are numbered.
+        ///     Gets a value indicating whether the headings are numbered, or <see langword="null"/> when not given.
         /// </summary>
-        public bool NumberHeadings { get; private set; }
+        public bool? NumberHeadings { get; private set; }
 
         /// <summary>
         ///     Gets the link mode given with <c>--file-access</c>, or <see langword="null"/> when none was given.
@@ -737,8 +740,8 @@ internal sealed class Context : IDisposable
         private static PageSize ParsePageSize(string arg, string value) =>
             value.ToLowerInvariant() switch
             {
-                "letter" => PageSize.Letter,
-                "a4" => PageSize.A4,
+                "letter" => PrintMark.PageSize.Letter,
+                "a4" => PrintMark.PageSize.A4,
                 _ => throw new ArgumentException($"{arg} requires 'letter' or 'a4', not '{value}'")
             };
 

@@ -111,6 +111,13 @@ internal static class CompileCommand
             return;
         }
 
+        // Theme files apply through a project, so the files are loaded as one (the output and the checks are the same)
+        if (context.ThemeFiles.Count > 0)
+        {
+            RunThemedFiles(context, creationDate);
+            return;
+        }
+
         // Read every input file through the scope of the run, in command-line order
         var sources = context.InputFiles.Select(input => MarkdownSource.FromFile(context.Files, input)).ToList();
 
@@ -158,10 +165,34 @@ internal static class CompileCommand
         }
 
         var project = PrintMarkProject.Load(context.Files, projectFile, CreateProjectOverrides(context));
+        CompileLoaded(context, project, projectFile, creationDate);
+    }
+
+    /// <summary>
+    ///     Compiles Markdown files that come with theme files (<c>--theme</c>): the files are loaded as a project of one
+    ///     content part so that the theme layering applies, and then compiled like any project.
+    /// </summary>
+    /// <param name="context">The context with the command-line arguments and the output channels.</param>
+    /// <param name="creationDate">The creation date, or <see langword="null"/> for none.</param>
+    private static void RunThemedFiles(Context context, DateTimeOffset? creationDate)
+    {
+        var project = PrintMarkProject.LoadFiles(context.Files, context.InputFiles, CreateProjectOverrides(context));
+        CompileLoaded(context, project, "the input files", creationDate);
+    }
+
+    /// <summary>
+    ///     Compiles a loaded project and writes the PDF file.
+    /// </summary>
+    /// <param name="context">The context with the command-line arguments and the output channels.</param>
+    /// <param name="project">The loaded project.</param>
+    /// <param name="projectName">Names the project in messages.</param>
+    /// <param name="creationDate">The creation date, or <see langword="null"/> for none.</param>
+    private static void CompileLoaded(Context context, PrintMarkProject project, string projectName, DateTimeOffset? creationDate)
+    {
         if (project.HasErrors)
         {
             ReportDiagnostics(context, project.Diagnostics);
-            context.WriteError($"Error: The project '{projectFile}' has errors and was not compiled");
+            context.WriteError($"Error: The project '{projectName}' has errors and was not compiled");
             return;
         }
 

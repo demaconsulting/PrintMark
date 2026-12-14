@@ -74,22 +74,32 @@ public sealed class CompileOptions
     /// <summary>
     ///     Gets the paper size of the pages.
     /// </summary>
-    /// <value>The paper size; <see cref="PrintMark.PageSize.Letter"/> by default.</value>
-    public PageSize PageSize { get; init; } = PageSize.Letter;
+    /// <value>
+    ///     The paper size, or <see langword="null"/> (the default) to use the page size of the theme (US Letter in the
+    ///     built-in theme). A size that is given counts above every theme file, so it is the highest level of the theme
+    ///     precedence.
+    /// </value>
+    public PageSize? PageSize { get; init; }
 
     /// <summary>
     ///     Gets a value indicating whether paragraphs are justified: stretched to the full text width, except the last
     ///     line of a paragraph.
     /// </summary>
-    /// <value><see langword="false"/> by default, which leaves the right edge of the text ragged.</value>
-    public bool Justify { get; init; }
+    /// <value>
+    ///     <see langword="null"/> (the default) to follow the theme (ragged right in the built-in theme);
+    ///     <see langword="true"/> or <see langword="false"/> overrides every theme file.
+    /// </value>
+    public bool? Justify { get; init; }
 
     /// <summary>
     ///     Gets a value indicating whether headings are numbered by their place in the outline (1, 1.1, 1.2, 2, and so
     ///     on) and the number is printed as part of the heading.
     /// </summary>
-    /// <value><see langword="false"/> by default.</value>
-    public bool NumberHeadings { get; init; }
+    /// <value>
+    ///     <see langword="null"/> (the default) to follow the project and the theme (off in the built-in theme);
+    ///     <see langword="true"/> or <see langword="false"/> overrides them.
+    /// </value>
+    public bool? NumberHeadings { get; init; }
 
     /// <summary>
     ///     Gets the creation date to record in the PDF file.

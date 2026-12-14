@@ -142,7 +142,18 @@ internal sealed record TextStyle(string Family, double Size, bool Bold, bool Ita
 /// <param name="SpaceBefore">Space above the block in points; collapses with the space below the previous block.</param>
 /// <param name="SpaceAfter">Space below the block in points.</param>
 /// <param name="Alignment">How the lines of the block are placed.</param>
-internal sealed record BlockStyle(TextStyle Text, double SpaceBefore, double SpaceAfter, TextAlignment Alignment);
+/// <param name="StartsPage">Whether a block of this style (a heading) always starts a new page (<c>start: next</c>).</param>
+/// <param name="KeepWithNext">
+///     Whether a block of this style stays on the page of the block after it; <see langword="null"/> for the default
+///     of the block kind (headings stay with the next block, paragraphs do not).
+/// </param>
+internal sealed record BlockStyle(
+    TextStyle Text,
+    double SpaceBefore,
+    double SpaceAfter,
+    TextAlignment Alignment,
+    bool StartsPage = false,
+    bool? KeepWithNext = null);
 
 /// <summary>
 ///     How a code block looks.
@@ -394,6 +405,38 @@ internal sealed record Theme(
     public const int HeadingLevels = 6;
 
     /// <summary>
+    ///     Gets the typographic switches (kerning, justification, widow and orphan lines).
+    /// </summary>
+    public Typography Typography { get; init; } = Typography.Default;
+
+    /// <summary>
+    ///     Gets how headings are numbered; <see cref="NumberHeadings"/> is the same switch as
+    ///     <see cref="HeadingNumbering.Enabled"/> for the layouts that were written before the theme had the format.
+    /// </summary>
+    public HeadingNumbering HeadingNumbers { get; init; } = HeadingNumbering.Default;
+
+    /// <summary>
+    ///     Gets the custom font families by name; empty when the theme uses the bundled fonts only.
+    /// </summary>
+    public IReadOnlyDictionary<string, FontSpec> Fonts { get; init; } = new Dictionary<string, FontSpec>();
+
+    /// <summary>
+    ///     Gets the named styles that are not one of the built-in kinds (<c>furn</c> and any custom name).
+    /// </summary>
+    public IReadOnlyDictionary<string, BlockStyle> Styles { get; init; } = new Dictionary<string, BlockStyle>();
+
+    /// <summary>
+    ///     Gets the page templates by name; empty for a theme that is described by <see cref="Page"/> and
+    ///     <see cref="Furniture"/> alone.
+    /// </summary>
+    public IReadOnlyDictionary<string, PageTemplate> Templates { get; init; } = new Dictionary<string, PageTemplate>();
+
+    /// <summary>
+    ///     Gets the templates that parts use when they name none.
+    /// </summary>
+    public ThemeDefaults Defaults { get; init; } = ThemeDefaults.Default;
+
+    /// <summary>
     ///     The heading field; assigned from the constructor parameter and from <c>with</c> expressions, always as a
     ///     private read-only snapshot of exactly <see cref="HeadingLevels"/> entries.
     /// </summary>
@@ -443,7 +486,20 @@ internal sealed record Theme(
         && List == other.List
         && Rule == other.Rule
         && Furniture == other.Furniture
-        && NumberHeadings == other.NumberHeadings;
+        && NumberHeadings == other.NumberHeadings
+        && Typography == other.Typography
+        && HeadingNumbers == other.HeadingNumbers
+        && Defaults == other.Defaults
+        && SameEntries(Fonts, other.Fonts)
+        && SameEntries(Styles, other.Styles)
+        && SameEntries(Templates, other.Templates);
+
+    /// <summary>
+    ///     Compares two dictionaries by their entries.
+    /// </summary>
+    private static bool SameEntries<T>(IReadOnlyDictionary<string, T> first, IReadOnlyDictionary<string, T> second) =>
+        first.Count == second.Count
+        && first.All(pair => second.TryGetValue(pair.Key, out var value) && EqualityComparer<T>.Default.Equals(pair.Value, value));
 
     /// <summary>
     ///     Gets a hash code that is consistent with <see cref="Equals(Theme?)"/>.
@@ -467,6 +523,10 @@ internal sealed record Theme(
         hash.Add(Rule);
         hash.Add(Furniture);
         hash.Add(NumberHeadings);
+        hash.Add(Typography);
+        hash.Add(HeadingNumbers);
+        hash.Add(Defaults);
+        hash.Add(Templates.Count);
         return hash.ToHashCode();
     }
 }

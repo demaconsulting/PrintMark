@@ -140,6 +140,12 @@ internal sealed record ProjectFile(
     IReadOnlyList<PartSpec> Parts)
 {
     /// <summary>
+    ///     Gets the depth limit of heading numbers from <c>heading-numbers.depth</c>, or <see langword="null"/> when the
+    ///     project does not set one.
+    /// </summary>
+    public int? HeadingDepth { get; init; }
+
+    /// <summary>
     ///     The name of the page run that parts join when they name none.
     /// </summary>
     public const string DefaultRun = "main";
@@ -186,7 +192,7 @@ internal sealed record ProjectFile(
         var metadata = root.Find("metadata") is { } metadataEntry
             ? DocumentMetadata.FromRoot(metadataEntry.Value, diagnostics, DiagnosticSeverity.Error)
             : MetaMap.Empty;
-        var numberHeadings = ReadHeadingNumbers(root, binder);
+        var (numberHeadings, headingDepth) = ReadHeadingNumbers(root, binder);
         var runs = ReadPageRuns(root, binder);
         var side = ReadLayout(root, binder);
         var parts = ReadParts(root, binder, folder);
@@ -204,7 +210,10 @@ internal sealed record ProjectFile(
 
         return new ProjectFile(
             path, folder, output, language, metadataFiles, metadata, themeFiles, overrides, resourcePath,
-            numberHeadings, runs, side, strict, parts);
+            numberHeadings, runs, side, strict, parts)
+        {
+            HeadingDepth = headingDepth
+        };
     }
 
     /// <summary>
@@ -253,21 +262,17 @@ internal sealed record ProjectFile(
     /// <param name="root">The root map.</param>
     /// <param name="binder">The binder.</param>
     /// <returns>Whether numbering is enabled.</returns>
-    private static bool ReadHeadingNumbers(YamlMap root, YamlBinder binder)
+    private static (bool Enabled, int? Depth) ReadHeadingNumbers(YamlMap root, YamlBinder binder)
     {
         if (root.Find("heading-numbers") is not { } entry || binder.AsMap(entry.Value, "'heading-numbers'") is not { } map)
         {
-            return false;
+            return (false, null);
         }
 
         binder.CheckKeys(map, ["enabled", "depth"], "'heading-numbers'");
-        if (map.Find("depth") is { } depth)
-        {
-            // The depth of numbering is a theme matter that arrives with the theme step
-            binder.Later(depth.Value, "'heading-numbers.depth'");
-        }
-
-        return map.Find("enabled") is { } enabled && binder.AsBool(enabled.Value, "'heading-numbers.enabled'") == true;
+        int? depth = map.Find("depth") is { } depthEntry ? binder.AsInt(depthEntry.Value, "'heading-numbers.depth'", 1, 6) : null;
+        var enabled = map.Find("enabled") is { } enabledEntry && binder.AsBool(enabledEntry.Value, "'heading-numbers.enabled'") == true;
+        return (enabled, depth);
     }
 
     /// <summary>
@@ -521,8 +526,8 @@ internal sealed record ProjectFile(
             binder.Later(eachFile.Value, "'each-file'");
         }
 
-        // Seam for the page template step: until templates and runs are honored, these keys are stored and flagged
-        foreach (var key in new[] { "template", "first-template", "run", "restart" })
+        // Seam for the page-run step: these keys are stored and flagged until runs and first-page templates are honored
+        foreach (var key in new[] { "first-template", "run", "restart" })
         {
             if (map.Find(key) is { } deferred)
             {
@@ -551,7 +556,6 @@ internal sealed record ProjectFile(
             case "any":
                 return PartStart.Any;
             case "next":
-                binder.Later(entry.Value, "'start: next'");
                 return PartStart.Next;
             case "recto":
                 binder.Later(entry.Value, "'start: recto'");

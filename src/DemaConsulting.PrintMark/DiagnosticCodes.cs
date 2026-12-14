@@ -100,6 +100,27 @@ internal static class DiagnosticCodes
     /// </summary>
     public const string LaterFeature = "PM0017";
 
-    // PM0018 (font), PM0019 (image), PM0020 (theme cycle), PM0021 (geometry), PM0022 (overflow), and PM0023 (unknown
-    // template) are reserved for the theme and page-layer work and are added when they are first reported.
+    /// <summary>
+    ///     A font file of a theme cannot be used (Error: it cannot be read, is not a font, uses an unsupported feature, or
+    ///     its licence forbids embedding), or is embedded whole because it cannot be subset (Info).
+    /// </summary>
+    public const string FontProblem = "PM0018";
+
+    /// <summary>
+    ///     A theme extends itself or extends too many themes deep (Error).
+    /// </summary>
+    public const string ThemeCycle = "PM0020";
+
+    /// <summary>
+    ///     The page templates used by the parts of a document have different page sizes; until per-part page sizes are
+    ///     supported every used template must have the same size (Error).
+    /// </summary>
+    public const string GeometryMismatch = "PM0021";
+
+    /// <summary>
+    ///     A part or a template names a page template that the theme does not define (Error); the message lists the names.
+    /// </summary>
+    public const string UnknownTemplate = "PM0023";
+
+    // PM0019 (image) and PM0022 (overflow) are reserved for the page-layer work and are added when they are first reported.
 }
