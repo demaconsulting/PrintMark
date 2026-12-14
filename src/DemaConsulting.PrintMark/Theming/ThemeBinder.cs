@@ -192,7 +192,7 @@ internal sealed class ThemeBinder
         }
 
         var headings = theme.Headings.ToArray();
-        var custom = new Dictionary<string, BlockStyle>(StringComparer.Ordinal);
+        var custom = new Dictionary<string, BlockStyle>(theme.Styles, StringComparer.Ordinal);
         var furnitureBase = new BlockStyle(theme.Furniture.Text, 0, 0, TextAlignment.Left);
         foreach (var entry in styles.Entries)
         {

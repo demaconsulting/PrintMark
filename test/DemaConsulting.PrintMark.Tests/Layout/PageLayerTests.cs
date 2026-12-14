@@ -241,6 +241,33 @@ public class PageLayerTests
         Assert.Equal(1, cell.Rule!.Thickness);
     }
 
+    /// <summary>
+    ///     Proves that a template's own <c>styles</c> are added to the theme styles rather than replacing them, so a layer
+    ///     of that template can still use a style defined for the whole theme.
+    /// </summary>
+    [Fact]
+    public void Binder_TemplateStyles_KeepThemeStyles()
+    {
+        // Arrange
+        const string yaml = """
+            styles: {label: {size: 11, bold: true}}
+            page-templates:
+              divider:
+                styles: {h1: {size: 40}}
+                layers:
+                  - {id: kicker, kind: text, style: label, box: {left: 10, top: 10}, text: "Part"}
+            """;
+
+        // Act
+        var theme = BindTheme(yaml, out var diagnostics);
+
+        // Assert
+        Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.Contains("kicker", theme.Templates["divider"].Layers.Select(l => l.Id));
+        Assert.Equal(40, theme.Templates["divider"].ScopedTheme!.Headings[0].Text.Size);
+        Assert.True(theme.Templates["divider"].ScopedTheme!.Styles.ContainsKey("label"));
+    }
+
     // ----- rendering -----
 
     /// <summary>
