@@ -759,7 +759,8 @@ internal sealed record Theme(
         && Figure == other.Figure
         && Navigation == other.Navigation
         && Signatories.Equals(other.Signatories)
-        && Revisions.Equals(other.Revisions)        && SameEntries(Fonts, other.Fonts)
+        && Revisions.Equals(other.Revisions)
+        && SameEntries(Fonts, other.Fonts)
         && SameEntries(Styles, other.Styles)
         && SameEntries(Admonitions, other.Admonitions)
         && SameEntries(Templates, other.Templates);
@@ -801,7 +802,8 @@ internal sealed record Theme(
         hash.Add(Figure);
         hash.Add(Navigation);
         hash.Add(Signatories);
-        hash.Add(Revisions);        hash.Add(Templates.Count);
+        hash.Add(Revisions);
+        hash.Add(Templates.Count);
         hash.Add(Admonitions.Count);
         return hash.ToHashCode();
     }

@@ -61,8 +61,8 @@ group of signers with a line to sign and a line to date on; the approvers do not
 the next page with its heading and column header repeated. The `signatories:` section of the theme sets the groups,
 columns and widths, the row height, the lines, and the invisible e-signature anchors (`\s1\`, `\d1\`, ... in tiny white
 text on each signature and date line; write them in single quotes in YAML). The project also sets `pdfa: a3u` (the file
-is identified as PDF/A-3u and checked with the PDF/A checker) and `attachments` (the Markdown sources and the project and
-theme files are embedded in the PDF with the relationship `Source`).
+is identified as PDF/A-3u and checked with the PDF/A checker) and `attachments` (the Markdown sources and the project
+and theme files are embedded in the PDF with the relationship `Source`).
 
 ### manual-badge
 
