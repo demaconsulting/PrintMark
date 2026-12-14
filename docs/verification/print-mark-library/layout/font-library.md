@@ -35,12 +35,16 @@ replaced that can be shown, or a character left in the text that cannot be shown
   widths.
 - `FontLibrary_LineMetrics_AscentDescentAndBaseline_ScaleAndCenter`: ascent and descent are positive and scale with the
   size, and the baseline offset centers the glyphs in a line box.
-- `FontLibrary_CanShow_Characters_ReportsCoverage`: Latin, punctuation, bullets, and euro are covered; an emoji, a check
-  mark, and the replacement character are not.
+- `FontLibrary_CanShow_Characters_ReportsCoverage`: Latin, punctuation, bullets, and euro are covered; an emoji, a
+  snowman, and the replacement character are not.
 - `FontLibrary_Substitute_ShowableText_ReturnsSameString`: showable text comes back as the same string with nothing
   reported.
 - `FontLibrary_Substitute_UnshowableCharacters_AreReplacedByQuestionMarkAndReported`: unshowable characters, including
   one outside the basic plane, become one question mark each and are reported in order.
+- `FontLibrary_Substitute_StatusSymbols_AreReplacedByLookAlikes`: check marks, crosses, and the warning sign become the
+  substitutes in every bundled family, are reported as substituted, and the emoji selector is dropped silently.
+- `FontLibrary_Substitute_LookAlikeMissingInFace_FallsBackToQuestionMark`: a symbol without a table entry becomes a
+  question mark while a neighboring symbol with an entry is substituted.
 - `FontLibrary_Substitute_BreakingWhitespaceAndNoCollection_LeavesWhitespaceAlone`: tabs, line feeds, and wide spaces
   survive and replacement works without a collection.
 - `FontLibrary_Substitute_NullArguments_ThrowArgumentNullException`: null face and null text are rejected.

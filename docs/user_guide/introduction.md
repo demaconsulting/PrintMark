@@ -529,6 +529,7 @@ are never reused or renumbered once released, so scripts can match on them.
 | `PM0009` | Info | The sources contain no content, so the document is one blank page |
 | `PM0010` | Warning | A link could not be written as a clickable area of the PDF file; the text was kept |
 | `PM0011` | Warning | The accessibility check of the finished PDF file found a problem |
+| `PM0035` | Info | A symbol that the fonts lack (check mark, cross, warning sign) was replaced by a similar one |
 
 The library reports `Info` and `Warning` diagnostics today. The `Error` severity is part of the API, and a diagnostic
 with it makes `CompileResult.Success` false. The tool reports its own problems, such as a missing input file, as lines
@@ -538,8 +539,11 @@ that start with `Error:` and exits with code 1.
 
 PrintMark bundles the Liberation Fonts 2.1.5 (Sans, Serif, and Mono, each in regular, bold, italic, and bold italic) and
 embeds the characters it uses as subsets in every PDF file, so the output does not depend on the fonts installed on the
-machine that compiles it. The fonts cover Latin, Greek, and Cyrillic text, the common punctuation, and many symbols. A
-character that they do not cover, such as an emoji, is replaced by a question mark and reported with `PM0008`.
+machine that compiles it. The fonts cover Latin, Greek, and Cyrillic text, the common punctuation, and many symbols. The
+status symbols that tools write in reports (check marks, crosses, and the warning sign) are not in the fonts; PrintMark
+draws a look-alike instead (the square root sign for a check mark, the multiplication sign for a cross, and `!` for the
+warning sign), drops the invisible emoji selector, and reports each replaced symbol once with `PM0035`. Any other
+character that the fonts do not cover, such as an emoji, is replaced by a question mark and reported with `PM0008`.
 
 The Liberation Fonts are licensed under the SIL Open Font License, Version 1.1. Their license text, the author list,
 and a note on their provenance are in the `licenses/thirdparty` folder of both NuGet packages. PrintMark itself is

@@ -105,6 +105,28 @@ public class LineBreakerTests
     }
 
     /// <summary>
+    ///     Proves that a zero-width space is a place where a line may break, is not part of the text of the line, and
+    ///     does not widen it, so that generated identifiers wrap instead of being cut between characters.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_Break_ZeroWidthSpace_AllowsBreakAndIsNotDrawn()
+    {
+        // Arrange: a width that holds either part but not both
+        var width = Width("Layout_") + 1;
+
+        // Act
+        var lines = LineBreaker.Break([Run("Block_\u200BLayout_\u200BAlign")], width, false);
+        var oneLine = LineBreaker.Break([Run("Block_\u200BLayout")], 500, false);
+        var (min, max) = LineBreaker.NaturalWidths([Run("Block_\u200BLayout_\u200BAlign")]);
+
+        // Assert: the parts wrap after the underscores, the marker leaves no trace, and the minimum width is one part
+        Assert.Equal(["Block_", "Layout_", "Align"], Texts(lines));
+        Assert.Equal(["Block_Layout"], Texts(oneLine));
+        Assert.Equal(Width("Block_Layout_Align"), max, 6);
+        Assert.Equal(Width("Layout_"), min, 6);
+    }
+
+    /// <summary>
     ///     Proves that a line may break after a hyphen that follows a letter, so that compound words can wrap.
     /// </summary>
     [Fact]

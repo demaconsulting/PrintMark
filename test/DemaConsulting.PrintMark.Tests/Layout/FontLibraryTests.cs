@@ -182,7 +182,7 @@ public class FontLibraryTests
         Assert.All(new[] { 'A', 'z', '0', '\u00E9', '\u2014', '\u201C', '\u2022', '\u25E6', '\u20AC' }, c => Assert.True(face.CanShow(c), $"U+{(int)c:X4}"));
 
         // Act / Assert: characters outside the coverage
-        Assert.All(new[] { 0x1F600, 0x2713, 0xFFFD }, codePoint => Assert.False(face.CanShow(codePoint), $"U+{codePoint:X4}"));
+        Assert.All(new[] { 0x1F600, 0x2603, 0xFFFD }, codePoint => Assert.False(face.CanShow(codePoint), $"U+{codePoint:X4}"));
     }
 
     /// <summary>
@@ -216,11 +216,58 @@ public class FontLibraryTests
         var replaced = new List<int>();
 
         // Act
-        var result = FontLibrary.Substitute(face, "ok \u2713 and \U0001F600!", replaced);
+        var result = FontLibrary.Substitute(face, "ok \u2603 and \U0001F600!", replaced);
 
         // Assert: one question mark per replaced character, in order
         Assert.Equal("ok ? and ?!", result);
-        Assert.Equal([0x2713, 0x1F600], replaced);
+        Assert.Equal([0x2603, 0x1F600], replaced);
+    }
+
+    /// <summary>
+    ///     Proves that the common status symbols (check marks, crosses, warning sign) are replaced by substitutes that the
+    ///     bundled faces have, are collected as substituted (not as replaced), and that the invisible emoji selector
+    ///     that follows them is dropped without a report.
+    /// </summary>
+    [Fact]
+    public void FontLibrary_Substitute_StatusSymbols_AreReplacedByLookAlikes()
+    {
+        // Arrange
+        foreach (var family in FontLibrary.BundledFamilies)
+        {
+            var face = new FontLibrary().Resolve(family, false, false);
+            var replaced = new List<int>();
+            var substituted = new List<(int CodePoint, string Replacement)>();
+
+            // Act: a check mark, a heavy check mark, a ballot box, a cross, a cross mark, and a warning sign with a selector
+            var result = FontLibrary.Substitute(face, "\u2713\u2714\u2705 \u2717\u274C \u26A0\uFE0F", replaced, substituted);
+
+            // Assert: substitutes in place, nothing replaced by a question mark, the selector dropped and not reported
+            Assert.Equal("\u221A\u221A\u221A \u00D7\u00D7 !", result);
+            Assert.Empty(replaced);
+            Assert.Equal([0x2713, 0x2714, 0x2705, 0x2717, 0x274C, 0x26A0], substituted.Select(entry => entry.CodePoint));
+            Assert.Equal(["\u221A", "\u221A", "\u221A", "\u00D7", "\u00D7", "!"], substituted.Select(entry => entry.Replacement));
+        }
+    }
+
+    /// <summary>
+    ///     Proves that a symbol whose look-alike the face cannot show falls back to a question mark and is reported as
+    ///     replaced.
+    /// </summary>
+    [Fact]
+    public void FontLibrary_Substitute_LookAlikeMissingInFace_FallsBackToQuestionMark()
+    {
+        // Arrange: a symbol with no table entry next to one that has a look-alike
+        var face = new FontLibrary().Resolve("Liberation Sans", false, false);
+        var replaced = new List<int>();
+        var substituted = new List<(int CodePoint, string Replacement)>();
+
+        // Act: the snowman has no look-alike in the table
+        var result = FontLibrary.Substitute(face, "\u2603\u2713", replaced, substituted);
+
+        // Assert
+        Assert.Equal("?\u221A", result);
+        Assert.Equal([0x2603], replaced);
+        Assert.Equal([0x2713], substituted.Select(entry => entry.CodePoint));
     }
 
     /// <summary>
@@ -235,7 +282,7 @@ public class FontLibraryTests
 
         // Act
         var whitespace = FontLibrary.Substitute(face, "a\tb\nc\u2003d", null);
-        var withoutCollection = FontLibrary.Substitute(face, "x\u2713", null);
+        var withoutCollection = FontLibrary.Substitute(face, "x\u2603", null);
 
         // Assert: tabs, line feeds, and wide spaces survive; replacement works without a collection
         Assert.Equal("a\tb\nc\u2003d", whitespace);

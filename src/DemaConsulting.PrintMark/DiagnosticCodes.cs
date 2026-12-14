@@ -197,4 +197,10 @@ internal static class DiagnosticCodes
     ///     The PDF/A checker of the PDF library found something in the finished file (Warning; Error in a strict project).
     /// </summary>
     public const string PdfAFinding = "PM0034";
+
+    /// <summary>
+    ///     A symbol that the bundled fonts do not have was replaced by a look-alike (Info); the message names the
+    ///     character and its replacement.
+    /// </summary>
+    public const string SymbolSubstituted = "PM0035";
 }

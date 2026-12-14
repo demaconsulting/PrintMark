@@ -241,6 +241,46 @@ internal sealed class FontLibrary
     }
 
     /// <summary>
+    ///     The substitutes for common symbols that the bundled fonts do not have, such as the check and cross marks that
+    ///     tools write in status reports; an empty text drops an invisible format character.
+    /// </summary>
+    /// <remarks>
+    ///     A symbol is only replaced by a look-alike when the face in use can show the look-alike; otherwise it becomes a
+    ///     question mark like any other character that no font has.
+    /// </remarks>
+    private static readonly Dictionary<int, string> SymbolSubstitutions = new()
+    {
+        // Check marks and ticked boxes: the square root sign
+        [0x2713] = "\u221A",
+        [0x2714] = "\u221A",
+        [0x2705] = "\u221A",
+        [0x2611] = "\u221A",
+
+        // Crosses and crossed boxes: the multiplication sign
+        [0x2717] = "\u00D7",
+        [0x2718] = "\u00D7",
+        [0x274C] = "\u00D7",
+        [0x274E] = "\u00D7",
+        [0x2612] = "\u00D7",
+
+        // Warning and information signs
+        [0x26A0] = "!",
+        [0x2757] = "!",
+        [0x2139] = "i",
+        [0x2753] = "?",
+        [0x2754] = "?",
+
+        // Invisible format characters that only select an emoji or text presentation, or join and zero-width break
+        [0xFE0E] = string.Empty,
+        [0xFE0F] = string.Empty,
+        [0x200B] = string.Empty,
+        [0x200C] = string.Empty,
+        [0x200D] = string.Empty,
+        [0x2060] = string.Empty,
+        [0xFEFF] = string.Empty
+    };
+
+    /// <summary>
     ///     Gets the process-wide library, which keeps the loaded faces for the life of the process.
     /// </summary>
     public static FontLibrary Default { get; } = new();
@@ -303,12 +343,25 @@ internal sealed class FontLibrary
     /// <param name="face">The face the text will be measured and drawn with. Must not be null.</param>
     /// <param name="text">The text to make showable. Must not be null.</param>
     /// <param name="replaced">
-    ///     Optional collection that receives the Unicode scalar value of every character that was replaced, once per
-    ///     occurrence; pass <see langword="null"/> when the caller does not need them.
+    ///     Optional collection that receives the Unicode scalar value of every character that was replaced by a question
+    ///     mark, once per occurrence; pass <see langword="null"/> when the caller does not need them.
     /// </param>
-    /// <returns>The text with every character that the face cannot show replaced by <c>?</c>.</returns>
+    /// <param name="substituted">
+    ///     Optional collection that receives every symbol that was replaced by a look-alike from the substitution table
+    ///     (see <see cref="SymbolSubstitutions"/>), once per occurrence, with the text that replaced it; pass
+    ///     <see langword="null"/> when the caller does not need them. Invisible format characters that are dropped are
+    ///     not reported.
+    /// </param>
+    /// <returns>
+    ///     The text with every character that the face cannot show replaced by its look-alike from the table when the
+    ///     face can show that, and by <c>?</c> otherwise.
+    /// </returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="face"/> or <paramref name="text"/> is null.</exception>
-    public static string Substitute(FontFace face, string text, ICollection<int>? replaced = null)
+    public static string Substitute(
+        FontFace face,
+        string text,
+        ICollection<int>? replaced = null,
+        ICollection<(int CodePoint, string Replacement)>? substituted = null)
     {
         ArgumentNullException.ThrowIfNull(face);
         ArgumentNullException.ThrowIfNull(text);
@@ -325,8 +378,20 @@ internal sealed class FontLibrary
             else
             {
                 result ??= new StringBuilder(text, 0, index, text.Length);
-                result.Append('?');
-                replaced?.Add(rune.Value);
+                if (SymbolSubstitutions.TryGetValue(rune.Value, out var alternative) && CanShowAll(face, alternative))
+                {
+                    // A known symbol with a look-alike the face has: use it; an empty alternative drops the character
+                    result.Append(alternative);
+                    if (alternative.Length > 0)
+                    {
+                        substituted?.Add((rune.Value, alternative));
+                    }
+                }
+                else
+                {
+                    result.Append('?');
+                    replaced?.Add(rune.Value);
+                }
             }
 
             index += rune.Utf16SequenceLength;
@@ -334,6 +399,14 @@ internal sealed class FontLibrary
 
         return result?.ToString() ?? text;
     }
+
+    /// <summary>
+    ///     Determines whether a face can show every character of a text.
+    /// </summary>
+    /// <param name="face">The face.</param>
+    /// <param name="text">The text; may be empty.</param>
+    /// <returns><see langword="true"/> when every character of the text has a glyph in the face.</returns>
+    private static bool CanShowAll(FontFace face, string text) => text.EnumerateRunes().All(rune => face.CanShow(rune.Value));
 
     /// <summary>
     ///     Loads one bundled face from the assembly.

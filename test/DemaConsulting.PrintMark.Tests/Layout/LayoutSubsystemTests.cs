@@ -677,7 +677,7 @@ public class LayoutSubsystemTests
     public void LayoutSubsystem_Paginate_UnshowableCharacters_ReplacedAndReportedOnce()
     {
         // Act
-        var layout = Paginate(Doc(Para("check \u2713 and \u2713"), Code("done \u2713"), Para("\U0001F600")));
+        var layout = Paginate(Doc(Para("check \u2603 and \u2603"), Code("done \u2603"), Para("\U0001F600")));
 
         // Assert
         Assert.Equal(["check ? and ?", "done ?", "?"], ContentLines(layout).ToArray());

@@ -546,7 +546,7 @@ public class BlockLayouterTests
     {
         // Arrange
         var layouter = new BlockLayouter(DefaultTheme(), FontLibrary.Default);
-        var document = Doc(Para("ok \u2713 and \u2713 and \U0001F600", 4), Para("again \u2713 and \U0001F600", 9));
+        var document = Doc(Para("ok \u2603 and \u2603 and \U0001F600", 4), Para("again \u2603 and \U0001F600", 9));
 
         // Act
         var texts = TextsOf(layouter.Layout(document));
@@ -558,8 +558,33 @@ public class BlockLayouterTests
         Assert.All(layouter.Diagnostics, d => Assert.Equal(DiagnosticCodes.UnencodableCharacter, d.Code));
         Assert.All(layouter.Diagnostics, d => Assert.Equal(Source, d.Source));
         Assert.All(layouter.Diagnostics, d => Assert.Equal(4, d.Line));
-        Assert.Contains("U+2713", layouter.Diagnostics[0].Message, StringComparison.Ordinal);
+        Assert.Contains("U+2603", layouter.Diagnostics[0].Message, StringComparison.Ordinal);
         Assert.Contains("U+1F600", layouter.Diagnostics[1].Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a symbol replaced by a look-alike is reported as an Info diagnostic (PM0035) once per distinct
+    ///     symbol, with the source and line of the first place, and that the text shows the look-alike.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_SubstitutedSymbols_AreReportedAsInfoOncePerSymbol()
+    {
+        // Arrange
+        var layouter = new BlockLayouter(DefaultTheme(), FontLibrary.Default);
+        var document = Doc(Para("ok \u2713 and \u2713 and \u274C", 4), Para("again \u2713 \u26A0\uFE0F", 9));
+
+        // Act
+        var texts = TextsOf(layouter.Layout(document));
+
+        // Assert: substitutes are drawn, the selector is dropped, and each distinct symbol is reported once at its first place
+        Assert.Equal(["ok \u221A and \u221A and \u00D7", "again \u221A !"], texts.Select(text => text.Line.Text).ToArray());
+        Assert.Equal(3, layouter.Diagnostics.Count);
+        Assert.All(layouter.Diagnostics, d => Assert.Equal(DiagnosticSeverity.Info, d.Severity));
+        Assert.All(layouter.Diagnostics, d => Assert.Equal(DiagnosticCodes.SymbolSubstituted, d.Code));
+        Assert.Equal([4, 4, 9], layouter.Diagnostics.Select(d => d.Line));
+        Assert.Contains("U+2713", layouter.Diagnostics[0].Message, StringComparison.Ordinal);
+        Assert.Contains("U+274C", layouter.Diagnostics[1].Message, StringComparison.Ordinal);
+        Assert.Contains("U+26A0", layouter.Diagnostics[2].Message, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -570,11 +595,11 @@ public class BlockLayouterTests
     {
         // Arrange: a theme whose bullet cannot be shown
         var theme = DefaultTheme();
-        theme = theme with { List = theme.List with { Bullets = ["\u2713"] } };
+        theme = theme with { List = theme.List with { Bullets = ["\u2603"] } };
 
         // Act
         var layouter = new BlockLayouter(theme, FontLibrary.Default);
-        var texts = TextsOf(layouter.Layout(Doc(Code("ok \u2713"), ListOf(false, true, "item"))));
+        var texts = TextsOf(layouter.Layout(Doc(Code("ok \u2603"), ListOf(false, true, "item"))));
 
         // Assert
         Assert.Equal("ok ?", texts[0].Line.Text);

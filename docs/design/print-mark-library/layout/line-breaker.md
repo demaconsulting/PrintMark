@@ -30,19 +30,20 @@ width and whether a line may break after it.
 Algorithm: (1) tokenize: every white space character except non-breaking spaces becomes one space, runs of spaces (also
 across items) collapse, and white space at the start of a paragraph or after a forced break is dropped; a word is cut
 into pieces at style changes; a piece ends with a break opportunity after a hyphen, en or em dash that follows a letter
-or digit. The previous character of the current word is carried across items, so that a dash at the start of an item
-follows the last letter or digit of the previous item and is a break opportunity; the carried character is cleared by
-white space, by a forced break, and after a break opportunity (so "a--b" breaks only after the first dash). A
-non-breaking space is an ordinary non-space character of its word; (2) fill lines greedily: pieces up to a break
-opportunity form an unbreakable chunk; a chunk is appended to the line (with the space before it) when the line stays
-within the width, otherwise it starts a new line; (3) a chunk wider than a whole line is moved to a line of its own and
-split between text elements, at least one per line, so that layout always ends; the width limit therefore also applies
-to a group of words joined by non-breaking spaces; (4) lines are emitted only when a forced break ends them or text
-follows, so a forced break at the end of the text starts no line after it, but each further consecutive forced break
-leaves one blank line (n consecutive breaks after text give n - 1 blank lines); input in which every line is blank gives
-no lines at all; (5) when justifying, each line except the last and except lines that end at a forced break and that has
-spaces gets `ExtraSpace = (width - natural width) / spaces`. Neighboring pieces with equal styles are merged into one
-segment.
+or digit. A zero-width space (U+200B) is also a break opportunity; it is not part of any piece, so it is neither drawn
+nor measured (generated reports use it to let long identifiers wrap). The previous character of the current word is
+carried across items, so that a dash at the start of an item follows the last letter or digit of the previous item and
+is a break opportunity; the carried character is cleared by white space, by a forced break, and after a break
+opportunity (so "a--b" breaks only after the first dash). A non-breaking space is an ordinary non-space character of its
+word; (2) fill lines greedily: pieces up to a break opportunity form an unbreakable chunk; a chunk is appended to the
+line (with the space before it) when the line stays within the width, otherwise it starts a new line; (3) a chunk wider
+than a whole line is moved to a line of its own and split between text elements, at least one per line, so that layout
+always ends; the width limit therefore also applies to a group of words joined by non-breaking spaces; (4) lines are
+emitted only when a forced break ends them or text follows, so a forced break at the end of the text starts no line
+after it, but each further consecutive forced break leaves one blank line (n consecutive breaks after text give n - 1
+blank lines); input in which every line is blank gives no lines at all; (5) when justifying, each line except the last
+and except lines that end at a forced break and that has spaces gets `ExtraSpace = (width - natural width) / spaces`.
+Neighboring pieces with equal styles are merged into one segment.
 
 Preconditions: `items` is not null and all text is showable by its face (callers substitute first). Postcondition: all
 characters of the input appear in order, except that white space is folded and trimmed; every line is no wider than

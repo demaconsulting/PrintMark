@@ -105,6 +105,11 @@ internal static class LineBreaker
     private const double Tolerance = 0.001;
 
     /// <summary>
+    ///     The zero-width space (U+200B), which marks a place where a line may break and is not drawn.
+    /// </summary>
+    private const int ZeroWidthSpace = 0x200B;
+
+    /// <summary>
     ///     The kinds of piece that the input is tokenized into.
     /// </summary>
     private enum PieceKind
@@ -475,6 +480,15 @@ internal static class LineBreaker
                     afterSpace = true;
                 }
 
+                previous = null;
+                continue;
+            }
+
+            if (rune.Value == ZeroWidthSpace)
+            {
+                // A zero-width space only marks a place where a line may break (generated reports use it to let long
+                // identifiers wrap); it is not drawn
+                FlushWord(word, style, pieces, breakAfter: true);
                 previous = null;
                 continue;
             }

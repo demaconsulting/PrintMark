@@ -617,7 +617,7 @@ public class PaginatorTests
     public void Paginator_Paginate_UnshowableCharacterInTitleAndText_IsReplacedAndReportedOnce()
     {
         // Act
-        var layout = Paginator.Paginate(Doc(Para("text \u2713")), DefaultTheme(), FontLibrary.Default, "Report \u2713");
+        var layout = Paginator.Paginate(Doc(Para("text \u2603")), DefaultTheme(), FontLibrary.Default, "Report \u2603");
 
         // Assert
         Assert.Equal("Report ?", layout.Pages[0].Items.OfType<PlacedText>().Single(text => text.Role == ItemRole.Header).Text);

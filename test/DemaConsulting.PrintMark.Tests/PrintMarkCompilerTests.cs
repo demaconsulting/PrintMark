@@ -500,7 +500,7 @@ public class PrintMarkCompilerTests
     public void PrintMarkCompiler_Compile_Diagnostics_AreInStageOrder()
     {
         // Arrange: an image inside a sentence (parser, line 1) and an unencodable character (layout)
-        const string markdown = "see ![alt](x.png) here\n\nbad \u2713";
+        const string markdown = "see ![alt](x.png) here\n\nbad \u2603";
 
         // Act
         Compile(markdown, null, out var result);
@@ -597,7 +597,7 @@ public class PrintMarkCompilerTests
             ("text[^1]\n\n[^1]: note\n", "PM0005"),
             ("[text](relative.md)", "PM0006"),
             (new string('>', 100) + " deep", "PM0007"),
-            ("check \u2713", "PM0008"),
+            ("check \u2603", "PM0008"),
             (string.Empty, "PM0009")
         ];
 

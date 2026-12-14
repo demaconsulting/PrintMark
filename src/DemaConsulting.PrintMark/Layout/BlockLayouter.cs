@@ -210,7 +210,8 @@ internal sealed partial class BlockLayouter
     }
 
     /// <summary>
-    ///     Replaces the characters that a face cannot show by a question mark and reports each distinct character once.
+    ///     Replaces the characters that a face cannot show by a look-alike symbol or a question mark and reports each
+    ///     distinct character once.
     /// </summary>
     /// <remarks>
     ///     The paginator uses the same method for the header and footer text, so that one character is reported once
@@ -225,7 +226,20 @@ internal sealed partial class BlockLayouter
     public string MakeShowable(FontFace face, string text, string? source, int? line)
     {
         var replaced = new List<int>();
-        var result = FontLibrary.Substitute(face, text, replaced);
+        var substituted = new List<(int CodePoint, string Replacement)>();
+        var result = FontLibrary.Substitute(face, text, replaced, substituted);
+
+        // Report each distinct symbol replaced by a look-alike once, at the first place it was found (Info)
+        foreach (var (codePoint, replacement) in substituted.DistinctBy(entry => entry.CodePoint).Where(entry => !_reported.Contains(entry.CodePoint)).ToList())
+        {
+            _reported.Add(codePoint);
+            _diagnostics.Add(new Diagnostic(
+                DiagnosticSeverity.Info,
+                DiagnosticCodes.SymbolSubstituted,
+                $"The character U+{codePoint.ToString("X4", CultureInfo.InvariantCulture)} is not in the bundled fonts and was replaced by '{replacement}'.",
+                source,
+                line));
+        }
 
         // Report each distinct character once, at the first place it was found
         foreach (var codePoint in replaced.Distinct().Where(candidate => !_reported.Contains(candidate)).ToList())

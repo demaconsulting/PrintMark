@@ -33,6 +33,8 @@ across styled pieces, or a lost blank line between trailing forced breaks is a f
 - `LineBreaker_Break_NonBreakingSpaceInOversizedWord_SplitsToFitWidth`: a joined group wider than a line is split to
   fit, losing nothing (the width limit takes precedence).
 - `LineBreaker_Break_HyphenInsideWord_AllowsBreakAfterHyphen`: a compound word breaks after its hyphen.
+- `LineBreaker_Break_ZeroWidthSpace_AllowsBreakAndIsNotDrawn`: a zero-width space is a break opportunity that leaves no
+  trace in the text or the width.
 - `LineBreaker_Break_HyphenAtStartOfStyledItem_AllowsBreakAfterHyphen`: a hyphen that starts an item of another style
   still follows the letter before it and is a break opportunity.
 - `LineBreaker_Break_HyphenAfterSpaceOrForcedBreakAcrossItems_DoesNotCreateBreakOpportunity`: a hyphen that follows a

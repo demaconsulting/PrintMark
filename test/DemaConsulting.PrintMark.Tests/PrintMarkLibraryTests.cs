@@ -1095,7 +1095,7 @@ public class PrintMarkLibraryTests
     public void PrintMarkLibrary_UnencodableCharacters_Text_ReplacedByQuestionMarkAndReported()
     {
         // Arrange: a character without a glyph used twice, and a second one used once
-        const string markdown = "Done \u2713 and again \u2713 plus \u2714 end.";
+        const string markdown = "Done \u2603 and again \u2603 plus \u2604 end.";
 
         // Act
         using var pdf = Compile(markdown, null, out var result);
@@ -1105,8 +1105,30 @@ public class PrintMarkLibraryTests
         var warnings = result.Diagnostics.Where(d => d.Code == "PM0008").ToList();
         Assert.Equal(2, warnings.Count);
         Assert.All(warnings, w => Assert.Equal(DiagnosticSeverity.Warning, w.Severity));
-        Assert.Contains(warnings, w => w.Message.Contains("2713", StringComparison.OrdinalIgnoreCase));
-        Assert.Contains(warnings, w => w.Message.Contains("2714", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(warnings, w => w.Message.Contains("2603", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(warnings, w => w.Message.Contains("2604", StringComparison.OrdinalIgnoreCase));
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves that status symbols from generated reports (check mark, cross, warning sign) are printed as substitutes
+    ///     from the bundled fonts and reported as Info (PM0035) only, never as a warning, so a strict build still passes.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_StatusSymbols_Text_ReplacedByLookAlikesAndReportedAsInfo()
+    {
+        // Arrange
+        const string markdown = "Passed \u2705, failed \u274C, careful \u26A0\uFE0F, done \u2713.";
+
+        // Act
+        using var pdf = Compile(markdown, null, out var result);
+
+        // Assert: substitutes in the text, no question marks, and only Info diagnostics
+        Assert.Contains("Passed \u221A, failed \u00D7, careful !, done \u221A.", pdf.FoldedAllText, StringComparison.Ordinal);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code == "PM0008");
+        var notes = result.Diagnostics.Where(d => d.Code == "PM0035").ToList();
+        Assert.Equal(4, notes.Count);
+        Assert.All(notes, note => Assert.Equal(DiagnosticSeverity.Info, note.Severity));
         Assert.Empty(pdf.AccessibilityIssues);
     }
 
