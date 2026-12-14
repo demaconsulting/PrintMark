@@ -448,9 +448,9 @@ internal sealed class PdfRenderer
         content.BeginText().SetFont(run.Face.Font, run.Size).MoveText(run.X, baseline);
 
         var text = endsLine ? run.Text + " " : run.Text;
-        if (extraSpace > 0 && text.Contains(' ', StringComparison.Ordinal))
+        if (run.Face.Kerning || (extraSpace > 0 && text.Contains(' ', StringComparison.Ordinal)))
         {
-            content.ShowText(SpacedItems(text, extraSpace, run.Size));
+            content.ShowText(AdjustedItems(text, run.Face, extraSpace, run.Size));
         }
         else
         {
@@ -461,32 +461,48 @@ internal sealed class PdfRenderer
     }
 
     /// <summary>
-    ///     Splits a text after every space and puts an adjustment after each space that widens it.
+    ///     Splits a text into the strings and adjustments that draw it with kerning and justification.
     /// </summary>
     /// <remarks>
-    ///     The space is part of the text item, not replaced by the adjustment, so that readers that look at the text and not
-    ///     at the positions still see the word gap. An adjustment is in thousandths of the font size and subtracts from
-    ///     the position, so extra width is a negative number.
+    ///     <para>
+    ///         The kerning adjustments are the ones that <see cref="FontFace.Measure"/> counts (between two letters of a
+    ///         word, never across a space), so a drawn word is exactly as wide as it was measured. Each space that
+    ///         widens (justification) is part of the text item, not replaced by the adjustment, so that readers that look
+    ///         at the text and not at the positions still see the word gap. An adjustment is in thousandths of the font
+    ///         size and subtracts from the position: a positive number moves the next letter closer, so extra width is
+    ///         negative and a kerning pair, which the font states as a negative number, is written negated.
+    ///     </para>
     /// </remarks>
     /// <param name="text">The text of the run.</param>
+    /// <param name="face">The face the run is drawn with.</param>
     /// <param name="extraSpace">Points to add to each space.</param>
     /// <param name="size">The font size in points.</param>
     /// <returns>The texts and adjustments for a text-showing operator.</returns>
-    private static PdfTextItem[] SpacedItems(string text, double extraSpace, double size)
+    private static PdfTextItem[] AdjustedItems(string text, FontFace face, double extraSpace, double size)
     {
-        var adjustment = -extraSpace / size * 1000.0;
+        var spaceAdjustment = -extraSpace / size * 1000.0;
+        var kerning = face.KerningAdjustments(text).ToDictionary(entry => entry.Index, entry => entry.Units);
         var items = new List<PdfTextItem>();
         var start = 0;
         for (var i = 0; i < text.Length; i++)
         {
-            if (text[i] != ' ')
+            if (kerning.TryGetValue(i, out var units))
             {
-                continue;
+                if (i > start)
+                {
+                    items.Add(PdfTextItem.FromString(text.Substring(start, i - start)));
+                }
+
+                items.Add(PdfTextItem.FromDouble(-units));
+                start = i;
             }
 
-            items.Add(PdfTextItem.FromString(text.Substring(start, i + 1 - start)));
-            items.Add(PdfTextItem.FromDouble(adjustment));
-            start = i + 1;
+            if (text[i] == ' ' && extraSpace > 0)
+            {
+                items.Add(PdfTextItem.FromString(text.Substring(start, i + 1 - start)));
+                items.Add(PdfTextItem.FromDouble(spaceAdjustment));
+                start = i + 1;
+            }
         }
 
         if (start < text.Length)

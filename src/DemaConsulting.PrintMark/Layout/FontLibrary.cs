@@ -29,7 +29,8 @@ internal sealed class FontFace
     /// <param name="italic">Whether this is the italic face of the family.</param>
     /// <param name="font">The loaded font. Must not be null.</param>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="family"/> or <paramref name="font"/> is null.</exception>
-    public FontFace(string family, bool bold, bool italic, PdfEmbeddedFont font)
+    /// <param name="kerning">Whether the pair adjustments of the font are applied when measuring and drawing.</param>
+    public FontFace(string family, bool bold, bool italic, PdfEmbeddedFont font, bool kerning = false)
     {
         ArgumentNullException.ThrowIfNull(family);
         ArgumentNullException.ThrowIfNull(font);
@@ -38,6 +39,74 @@ internal sealed class FontFace
         Bold = bold;
         Italic = italic;
         Font = font;
+        Kerning = kerning;
+    }
+
+    /// <summary>
+    ///     The kerning adjustments of letter pairs in thousandths of the font size, by the two code points.
+    /// </summary>
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<(int First, int Second), double> _pairs = new();
+
+    /// <summary>
+    ///     Gets a value indicating whether the pair adjustments of the font are applied: the width of a word is then its
+    ///     plain width plus the adjustments between its letters, and drawing shows the word with the same adjustments.
+    /// </summary>
+    public bool Kerning { get; }
+
+    /// <summary>
+    ///     Gets the adjustment between two letters of a word in thousandths of the font size; negative moves them closer.
+    /// </summary>
+    /// <remarks>
+    ///     The pair is measured with the font itself (the width with kerning minus the width without), which is exactly
+    ///     what the font library adds for the pair, and cached. Pairs that involve a space are never adjusted: layout
+    ///     measures words and spaces separately, so an adjustment across a space would make a line wider on the page
+    ///     than it was measured.
+    /// </remarks>
+    /// <param name="first">The code point of the first letter.</param>
+    /// <param name="second">The code point of the second letter.</param>
+    /// <returns>The adjustment; 0 when kerning is off or the pair has none.</returns>
+    public double PairKerning(int first, int second)
+    {
+        if (!Kerning || first == ' ' || second == ' ')
+        {
+            return 0;
+        }
+
+        return _pairs.GetOrAdd((first, second), pair =>
+        {
+            var text = char.ConvertFromUtf32(pair.First) + char.ConvertFromUtf32(pair.Second);
+            return Font.MeasureWidth(text, 1000, kerning: true) - Font.MeasureWidth(text, 1000, kerning: false);
+        });
+    }
+
+    /// <summary>
+    ///     Lists the places inside a text where an adjustment is applied between two letters.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <returns>For each adjustment the index in <paramref name="text"/> of the second letter and the adjustment in thousandths of the font size.</returns>
+    public IReadOnlyList<(int Index, double Units)> KerningAdjustments(string text)
+    {
+        var result = new List<(int, double)>();
+        if (!Kerning)
+        {
+            return result;
+        }
+
+        var previous = -1;
+        var index = 0;
+        foreach (var rune in text.EnumerateRunes())
+        {
+            var units = previous < 0 ? 0 : PairKerning(previous, rune.Value);
+            if (units != 0)
+            {
+                result.Add((index, units));
+            }
+
+            previous = rune.Value;
+            index += rune.Utf16SequenceLength;
+        }
+
+        return result;
     }
 
     /// <summary>
@@ -64,13 +133,18 @@ internal sealed class FontFace
     ///     Measures the width of a text at a font size.
     /// </summary>
     /// <remarks>
-    ///     Kerning is deliberately off: the renderer shows text without kerning, so measured and drawn widths agree, and
-    ///     the width of a text is the sum of the widths of its parts, which line breaking relies on.
+    ///     With kerning on, the adjustments between the letters of a word are included and those across spaces are not,
+    ///     so the width of a text is still the sum of the widths of its words and spaces, which line breaking relies on,
+    ///     and the renderer draws the same adjustments, so a measured width is the width that is drawn.
     /// </remarks>
     /// <param name="text">The text to measure; every character should be showable (see <see cref="CanShow"/>).</param>
     /// <param name="size">The font size in points.</param>
     /// <returns>The advance width in points; 0 for an empty text.</returns>
-    public double Measure(string text, double size) => Font.MeasureWidth(text, size, kerning: false);
+    public double Measure(string text, double size)
+    {
+        var width = Font.MeasureWidth(text, size, kerning: false);
+        return Kerning ? width + (KerningAdjustments(text).Sum(a => a.Units) * size / 1000.0) : width;
+    }
 
     /// <summary>
     ///     Gets the height of the tallest glyphs above the baseline at a font size.
@@ -136,11 +210,31 @@ internal sealed class FontLibrary
     private readonly Dictionary<(string Family, bool Bold, bool Italic), Lazy<FontFace>> _faces = [];
 
     /// <summary>
+    ///     The custom faces already wrapped, by family, bold, and italic.
+    /// </summary>
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<(string Family, bool Bold, bool Italic), FontFace> _custom = new();
+
+    /// <summary>
+    ///     The custom fonts of the theme.
+    /// </summary>
+    private readonly CustomFonts _customFonts;
+
+    /// <summary>
+    ///     Whether the faces of this library apply kerning.
+    /// </summary>
+    private readonly bool _kerning;
+
+    /// <summary>
     ///     Initializes a new instance of the <see cref="FontLibrary"/> class with all bundled faces registered but none
     ///     loaded yet.
     /// </summary>
-    public FontLibrary()
+    /// <param name="kerning">Whether the faces apply the kerning pairs of the font when measuring and drawing.</param>
+    /// <param name="custom">The custom font families of the theme, or <see langword="null"/> for none.</param>
+    public FontLibrary(bool kerning = false, CustomFonts? custom = null)
     {
+        _kerning = kerning;
+        _customFonts = custom ?? CustomFonts.None;
+
         // Register one lazy loader per face so that loading is thread safe and happens at most once
         foreach (var family in Families)
         {
@@ -150,7 +244,7 @@ internal sealed class FontLibrary
                 {
                     var key = (family, bold, italic);
                     _faces[key] = new Lazy<FontFace>(
-                        () => Load(family, bold, italic),
+                        () => Load(family, bold, italic, kerning),
                         LazyThreadSafetyMode.ExecutionAndPublication);
                 }
             }
@@ -195,6 +289,13 @@ internal sealed class FontLibrary
     public FontFace Resolve(string family, bool bold, bool italic)
     {
         ArgumentNullException.ThrowIfNull(family);
+
+        // A custom family of the theme wins over a bundled family of the same name
+        if (_customFonts.Get(family, bold, italic, out var customName, out _) is { } customFont)
+        {
+            // The slant and weight that were asked for are kept in the key, so one font used for two requests is wrapped twice
+            return _custom.GetOrAdd((customName, bold, italic), key => new FontFace(key.Family, key.Bold, key.Italic, customFont, _kerning));
+        }
 
         // Match the family ignoring case so a theme author's capitalization cannot cause a failure
         var canonical = Array.Find(Families, name => string.Equals(name, family, StringComparison.OrdinalIgnoreCase))
@@ -251,9 +352,10 @@ internal sealed class FontLibrary
     /// <param name="family">The canonical family name.</param>
     /// <param name="bold">Whether to load the bold face.</param>
     /// <param name="italic">Whether to load the italic face.</param>
+    /// <param name="kerning">Whether the face applies kerning.</param>
     /// <returns>The loaded face.</returns>
     /// <exception cref="InvalidOperationException">Thrown when the font file is not embedded in the assembly.</exception>
-    private static FontFace Load(string family, bool bold, bool italic)
+    private static FontFace Load(string family, bool bold, bool italic, bool kerning)
     {
         // The resource names follow the file names of the bundled fonts: LiberationSans-BoldItalic.ttf and so on
         var style = (bold, italic) switch
@@ -270,6 +372,6 @@ internal sealed class FontLibrary
         using var buffer = new MemoryStream();
         stream.CopyTo(buffer);
 
-        return new FontFace(family, bold, italic, PdfEmbeddedFont.Load(buffer.ToArray()));
+        return new FontFace(family, bold, italic, PdfEmbeddedFont.Load(buffer.ToArray()), kerning);
     }
 }
