@@ -262,12 +262,9 @@ public class ThemeFileTests
             defaults: {blank-template: blank}
             page-templates:
               default:
-                background: {color: "#EEEEEE"}
-                layers: [{kind: rect}]
-                content: {valign: middle}
-                styles: {h1: {size: 20}}
+                content: {columns: 2}
             styles:
-              h1: {size: 20, start: recto, letter-spacing: 1pt}
+              h1: {size: 20, start: recto, letter-spacing: 1pt, text-transform: uppercase}
             """;
         var diagnostics = new List<Diagnostic>();
 
@@ -277,7 +274,7 @@ public class ThemeFileTests
         // Assert
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
         Assert.Contains(diagnostics, d => d.Code == DiagnosticCodes.UnknownKey && d.Message.Contains("typography", StringComparison.Ordinal));
-        Assert.True(diagnostics.Count(d => d.Code == DiagnosticCodes.LaterFeature) >= 4);
+        Assert.True(diagnostics.Count(d => d.Code == DiagnosticCodes.LaterFeature) >= 3);
         Assert.True(theme.Typography.Kerning);
         Assert.Equal(20, theme.Headings[0].Text.Size);
         Assert.True(theme.Headings[0].StartsPage);

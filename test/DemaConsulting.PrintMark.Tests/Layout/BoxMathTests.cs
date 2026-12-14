@@ -1,0 +1,160 @@
+using DemaConsulting.PrintMark.Layout;
+using DemaConsulting.PrintMark.Theming;
+
+namespace DemaConsulting.PrintMark.Tests.Layout;
+
+/// <summary>
+///     Unit tests for the arithmetic of page layers: box resolution (edges, anchors, units, percentages, the content
+///     reference) and the fit of an image in its box.
+/// </summary>
+public class BoxMathTests
+{
+    private static readonly Area Page = new(0, 0, 600, 800);
+
+    private static readonly Area Content = new(100, 50, 400, 700);
+
+    private static Length Pt(double value) => Length.Points(value);
+
+    private static Length Pct(double value) => new(value, LengthUnit.Percent);
+
+    /// <summary>
+    ///     Proves that two edges per axis fix the box and that percentages are of the page along their own axis.
+    /// </summary>
+    [Fact]
+    public void BoxMath_Edges_ResolveAgainstThePage()
+    {
+        // Arrange: left 10, right 10% of the width, top 20, height 25% of the height
+        var box = new EdgeBox(BoxReference.Page, Pt(10), Pct(10), Pt(20), null, null, Pct(25));
+
+        // Act
+        var area = BoxMath.Resolve(box, Page, Content);
+
+        // Assert
+        Assert.Equal(new Area(10, 20, 530, 200), area);
+    }
+
+    /// <summary>
+    ///     Proves that the content reference moves the box into the frame.
+    /// </summary>
+    [Fact]
+    public void BoxMath_ContentReference_UsesTheFrame()
+    {
+        // Arrange
+        var box = new EdgeBox(BoxReference.Content, Pt(0), Pt(0), null, Pt(0), null, Pt(100));
+
+        // Act
+        var area = BoxMath.Resolve(box, Page, Content);
+
+        // Assert: full frame width, 100 high, standing on the bottom edge of the frame
+        Assert.Equal(new Area(100, 650, 400, 100), area);
+    }
+
+    /// <summary>
+    ///     Proves that a missing height is the automatic height when there is one, and what is left otherwise.
+    /// </summary>
+    [Fact]
+    public void BoxMath_MissingSize_IsAutoOrWhatIsLeft()
+    {
+        // Arrange
+        var box = new EdgeBox(BoxReference.Page, Pt(0), Pt(0), Pt(100), null, null, null);
+
+        // Act
+        var auto = BoxMath.Resolve(box, Page, Content, null, 42);
+        var rest = BoxMath.Resolve(box, Page, Content);
+
+        // Assert
+        Assert.Equal(42, auto.Height);
+        Assert.Equal(700, rest.Height);
+    }
+
+    /// <summary>
+    ///     Proves that an anchored box is centered on its axis and that offsets move inward from the anchor.
+    /// </summary>
+    [Fact]
+    public void BoxMath_Anchor_PlacesTheBoxInwardFromThePoint()
+    {
+        // Arrange
+        var top = new AnchorBox(BoxReference.Page, Anchor.Top, Pt(0), Pct(22), Pct(70), null);
+        var bottomRight = new AnchorBox(BoxReference.Page, Anchor.BottomRight, Pt(10), Pt(20), Pt(100), Pt(50));
+
+        // Act
+        var a = BoxMath.Resolve(top, Page, Content, null, 30);
+        var b = BoxMath.Resolve(bottomRight, Page, Content);
+
+        // Assert
+        Assert.Equal(new Area(90, 176, 420, 30), a);
+        Assert.Equal(new Area(490, 730, 100, 50), b);
+    }
+
+    /// <summary>
+    ///     Proves that an anchor at the center places the box in the middle of the reference.
+    /// </summary>
+    [Fact]
+    public void BoxMath_AnchorCenter_IsCentered()
+    {
+        // Arrange
+        var box = new AnchorBox(BoxReference.Content, Anchor.Center, Pt(0), Pt(0), Pt(100), Pt(100));
+
+        // Act
+        var area = BoxMath.Resolve(box, Page, Content);
+
+        // Assert
+        Assert.Equal(new Area(250, 350, 100, 100), area);
+    }
+
+    /// <summary>
+    ///     Proves that a negative size is never produced.
+    /// </summary>
+    [Fact]
+    public void BoxMath_NegativeRemainder_ClampsToZero()
+    {
+        // Arrange: the edges leave less than nothing
+        var box = new EdgeBox(BoxReference.Page, Pt(400), Pt(400), null, null, null, null);
+
+        // Act
+        var area = BoxMath.Resolve(box, Page, Content);
+
+        // Assert
+        Assert.Equal(0, area.Width);
+    }
+
+    /// <summary>
+    ///     Proves the fit of an image: cover scales up to fill and overflows evenly (centered), contain scales down and
+    ///     sits inside, stretch is the box.
+    /// </summary>
+    [Fact]
+    public void BoxMath_FitImage_CoverContainStretch()
+    {
+        // Arrange: a wide image 200 x 100 in a square box 100 x 100 at (10, 20)
+        var box = new Area(10, 20, 100, 100);
+
+        // Act
+        var cover = BoxMath.FitImage(box, 200, 100, ImageFit.Cover, 0.5, 0.5);
+        var contain = BoxMath.FitImage(box, 200, 100, ImageFit.Contain, 0.5, 0.5);
+        var stretch = BoxMath.FitImage(box, 200, 100, ImageFit.Stretch, 0.5, 0.5);
+
+        // Assert
+        Assert.Equal(new Area(-40, 20, 200, 100), cover);
+        Assert.Equal(new Area(10, 45, 100, 50), contain);
+        Assert.Equal(box, stretch);
+    }
+
+    /// <summary>
+    ///     Proves that the focus chooses which part of an overflowing image stays visible.
+    /// </summary>
+    [Theory]
+    [InlineData(0.0, 10)]
+    [InlineData(1.0, -90)]
+    public void BoxMath_FitImage_CoverFocus(double focus, double expectedLeft)
+    {
+        // Arrange
+        var box = new Area(10, 20, 100, 100);
+
+        // Act
+        var cover = BoxMath.FitImage(box, 200, 100, ImageFit.Cover, focus, 0.5);
+
+        // Assert
+        Assert.Equal(expectedLeft, cover.X, 0.001);
+        Assert.Equal(200, cover.Width, 0.001);
+    }
+}
