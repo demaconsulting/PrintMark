@@ -506,7 +506,7 @@ internal sealed record Theme(
     }
 
     private BlockStyle DefaultTocTitle() =>
-        GetHeading(1) with { SpaceBefore = 0, SpaceAfter = 12, StartsPage = false, StartSide = null, KeepWithNext = true };
+        GetHeading(1) with { SpaceAfter = 12, StartsPage = false, StartSide = null, KeepWithNext = true };
 
     private BlockStyle DefaultTocEntry(int level) =>
         new(Body.Text with { Bold = level == 1 || Body.Text.Bold }, level == 1 ? 6 : 0, 0, TextAlignment.Left);

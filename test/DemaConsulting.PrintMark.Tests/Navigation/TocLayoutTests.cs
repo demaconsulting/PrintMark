@@ -18,8 +18,8 @@ internal static class TocTestSupport
     /// <summary>
     ///     Makes a table of contents or list part.
     /// </summary>
-    public static PartInput Generated(PartKind kind = PartKind.Toc, string? title = null, int? depth = null, string run = "main", int index = 0) =>
-        new("toc" + index, index, null, false, new Document([], [])) { Kind = kind, Title = title, Depth = depth, Run = run };
+    public static PartInput Generated(PartKind kind = PartKind.Toc, string? title = null, int? depth = null, string run = "main", int index = 0, bool newPage = false) =>
+        new("toc" + index, index, null, newPage, new Document([], [])) { Kind = kind, Title = title, Depth = depth, Run = run };
 
     /// <summary>
     ///     Makes a content part from Markdown.
@@ -107,6 +107,55 @@ public class TocLayoutTests
     }
 
     /// <summary>
+    ///     Proves that generated parts that follow each other share a page unless one asks for a new page, and that the content starts on a page of its own.
+    /// </summary>
+    [Fact]
+    public void TocLayout_ConsecutiveGeneratedParts_ShareAPageUnlessNewPageRequested()
+    {
+        // Arrange
+        var markdown = "# One\n\nTable: First table\n\n| a |\n|---|\n| 1 |\n\n![A figure](pic.png)\n";
+        PartInput[] Parts(bool newPage) =>
+        [
+            TocTestSupport.Generated(),
+            TocTestSupport.Generated(PartKind.ListOfTables, index: 1, newPage: newPage),
+            TocTestSupport.Generated(PartKind.ListOfFigures, index: 2, newPage: newPage),
+            TocTestSupport.Body(markdown, index: 3)
+        ];
+
+        // Act
+        var shared = TocTestSupport.Lay(Parts(false));
+        var separate = TocTestSupport.Lay(Parts(true));
+
+        // Assert: one front page plus the content page, or three front pages plus the content page
+        Assert.Equal(["toc0", "body"], shared.Pages.Select(page => page.Identity!.PartId).Distinct());
+        Assert.Equal(2, shared.Pages.Count);
+        Assert.Equal(4, separate.Pages.Count);
+    }
+
+    /// <summary>
+    ///     Proves that the title of a list that follows a contents part on the same page has the space of a heading above it, so it does not touch the last entry.
+    /// </summary>
+    [Fact]
+    public void TocLayout_TitleAfterGeneratedPart_HasSpaceAbove()
+    {
+        // Arrange
+        var markdown = "# One\n\nTable: First table\n\n| a |\n|---|\n| 1 |\n";
+
+        // Act
+        var layout = TocTestSupport.Lay([
+            TocTestSupport.Generated(),
+            TocTestSupport.Generated(PartKind.ListOfTables, index: 1),
+            TocTestSupport.Body(markdown, index: 2)]);
+
+        // Assert: the gap between the last contents line and the list title is clearly more than a line gap, and the first title sits at the top of the content
+        var lines = LayoutTestSupport.ContentOf(layout.Pages[0]).ToList();
+        var titleIndex = lines.FindIndex(line => TocTestSupport.First(line) == "List of Tables");
+        Assert.True(titleIndex > 1);
+        Assert.True(lines[titleIndex].Baseline - lines[titleIndex - 1].Baseline > 25);
+        Assert.True(lines[0].Baseline < 100);
+    }
+
+    /// <summary>
     ///     Proves that the titles are Contents, List of Figures, and List of Tables, and that a part title wins.
     /// </summary>
     [Fact]
@@ -118,9 +167,9 @@ public class TocLayoutTests
         // Act
         var layout = TocTestSupport.Lay([
             TocTestSupport.Generated(),
-            TocTestSupport.Generated(PartKind.ListOfFigures, index: 1),
-            TocTestSupport.Generated(PartKind.ListOfTables, "Tabellen", index: 2),
-            TocTestSupport.Generated(title: "Inhalt", index: 3),
+            TocTestSupport.Generated(PartKind.ListOfFigures, index: 1, newPage: true),
+            TocTestSupport.Generated(PartKind.ListOfTables, "Tabellen", index: 2, newPage: true),
+            TocTestSupport.Generated(title: "Inhalt", index: 3, newPage: true),
             body with { Index = 4 }]);
 
         // Assert: the first line of each generated part is its title

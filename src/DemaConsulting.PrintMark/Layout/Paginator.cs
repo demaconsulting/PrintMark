@@ -299,9 +299,11 @@ internal static class Paginator
                     diagnostics.AddRange(layouter.Diagnostics.Skip(known));
                 }
 
-                // A cover is one page of its own; so is any part that has a first-page template or a start rule
+                // A cover is one page of its own; so is any part that has a first-page template or a start rule.
+                // Consecutive generated parts (a contents page and its lists) follow each other on the same page unless one asks for a new page.
+                var followsGenerated = previousWasGenerated && !(isGenerated && part.Start == PartStart.Any && !part.StartsNewPage);
                 var startsNew = part.StartsNewPage || part.Start != PartStart.Any || part.FirstTemplate is not null
-                    || plan.IsCover || previousWasCover || isGenerated || previousWasGenerated;
+                    || plan.IsCover || previousWasCover || (isGenerated && !previousWasGenerated) || followsGenerated;
                 var partSide = part.Start switch
                 {
                     PartStart.Recto => (PageSide?)PageSide.Recto,

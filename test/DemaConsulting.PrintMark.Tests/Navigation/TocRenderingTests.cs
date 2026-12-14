@@ -147,14 +147,13 @@ public class TocRenderingTests
         Assert.False(project.HasErrors);
         Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
         using var pdf = PdfReadback.Open(bytes);
-        Assert.Equal(3, pdf.PageCount);
+        Assert.Equal(2, pdf.PageCount);
         Assert.Contains("Contents", pdf.Text(0), StringComparison.Ordinal);
         Assert.Contains("1 Intro", pdf.FoldedText(0), StringComparison.Ordinal);
         Assert.Contains("2.1 Details", pdf.FoldedText(0), StringComparison.Ordinal);
-        Assert.Contains("List of Tables", pdf.Text(1), StringComparison.Ordinal);
-        Assert.Contains("Table 1: Results", pdf.FoldedText(1), StringComparison.Ordinal);
-        Assert.Equal(3, pdf.Links(0).Count);
-        Assert.Single(pdf.Links(1));
+        Assert.Contains("List of Tables", pdf.Text(0), StringComparison.Ordinal);
+        Assert.Contains("Table 1: Results", pdf.FoldedText(0), StringComparison.Ordinal);
+        Assert.Equal(4, pdf.Links(0).Count);
         Assert.Empty(pdf.AccessibilityIssues);
         Assert.Equal(["1 Intro", "2 Appendix", "2.1 Details"], pdf.Document.Outline.Descendants().Select(item => item.Title));
     }
