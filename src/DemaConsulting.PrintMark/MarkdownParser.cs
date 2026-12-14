@@ -71,12 +71,19 @@ internal static class MarkdownParser
     private const string EmptyHeadingId = "heading";
 
     /// <summary>
+    ///     The longest line of a table in characters for which the column widths follow the content; a table with a
+    ///     longer line takes the widths from the dashes of its separator row (the Pandoc rule).
+    /// </summary>
+    private const int MaxPlainTableLine = 72;
+
+    /// <summary>
     ///     The shared Markdig configuration; built once because building is costly and the result is immutable.
     /// </summary>
     private static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder()
         .UseEmphasisExtras(EmphasisExtraOptions.Strikethrough)
         .UseAutoLinks()
-        .UsePipeTables()
+        .UsePipeTables(new PipeTableOptions { InferColumnWidthsFromSeparator = true })
+        .UseGridTables()
         .UseFootnotes()
         .UseYamlFrontMatter()
         .Build();
@@ -147,6 +154,16 @@ internal static class MarkdownParser
         private int _line = 1;
 
         /// <summary>
+        ///     The text of the source being converted, to measure the lines of a table.
+        /// </summary>
+        private string _text = string.Empty;
+
+        /// <summary>
+        ///     The caption that was read ahead for the table that follows, or <see langword="null"/>.
+        /// </summary>
+        private List<IInline>? _pendingCaption;
+
+        /// <summary>
         ///     Gets the diagnostics collected so far.
         /// </summary>
         public IReadOnlyList<Diagnostic> Diagnostics => _diagnostics;
@@ -174,6 +191,8 @@ internal static class MarkdownParser
         public void ConvertSource(MarkdownSource source, List<Block> output)
         {
             _source = source.Name;
+            _text = source.Text;
+            _pendingCaption = null;
             _line = 1;
 
             Md.MarkdownDocument syntax;
@@ -206,10 +225,101 @@ internal static class MarkdownParser
                 return;
             }
 
-            foreach (var child in container)
+            for (var i = 0; i < container.Count; i++)
             {
+                var child = container[i];
+
+                // A Pandoc caption paragraph ("Table: text") belongs to the table beside it, so it is not a paragraph
+                var attachBack = i > 0 && container[i - 1] is Table && output.Count > 0 && output[^1] is TableBlock { Caption: null };
+                var attachForward = i + 1 < container.Count && container[i + 1] is Table;
+                if ((attachBack || attachForward) && child is Md.ParagraphBlock candidate && TryReadCaption(candidate, out var caption))
+                {
+                    if (attachBack)
+                    {
+                        output[^1] = ((TableBlock)output[^1]) with { Caption = caption };
+                    }
+                    else
+                    {
+                        _pendingCaption = caption;
+                    }
+
+                    continue;
+                }
+
                 ConvertBlock(child, output, depth);
             }
+        }
+
+        /// <summary>
+        ///     Reads a paragraph as a table caption: it starts with <c>Table:</c> or a colon and a space.
+        /// </summary>
+        /// <param name="paragraph">The paragraph.</param>
+        /// <param name="caption">Receives the caption content without the prefix and without a trailing <c>{#id}</c>.</param>
+        /// <returns><see langword="true"/> when the paragraph is a caption.</returns>
+        private bool TryReadCaption(Md.ParagraphBlock paragraph, out List<IInline> caption)
+        {
+            caption = [];
+            if (paragraph.Inline?.FirstChild is not MdInlines.LiteralInline first)
+            {
+                return false;
+            }
+
+            var start = first.Content.ToString();
+            int prefix;
+            if (start.StartsWith("Table:", StringComparison.OrdinalIgnoreCase))
+            {
+                prefix = "Table:".Length;
+            }
+            else if (start.StartsWith(": ", StringComparison.Ordinal))
+            {
+                prefix = 1;
+            }
+            else
+            {
+                return false;
+            }
+
+            var saved = _line;
+            caption = ConvertInlines(paragraph.Inline);
+            _line = saved;
+
+            // Strip the prefix from the first text and a cross-reference label such as {#tbl:id} from the last
+            if (caption.Count > 0 && caption[0] is TextRun head)
+            {
+                var rest = head.Text[prefix..].TrimStart();
+                if (rest.Length == 0)
+                {
+                    caption.RemoveAt(0);
+                }
+                else
+                {
+                    caption[0] = new TextRun(rest);
+                }
+            }
+
+            if (caption.Count > 0 && caption[^1] is TextRun tail)
+            {
+                var trimmed = tail.Text.TrimEnd();
+                if (trimmed.EndsWith('}'))
+                {
+                    var open = trimmed.LastIndexOf("{#", StringComparison.Ordinal);
+                    if (open >= 0)
+                    {
+                        trimmed = trimmed[..open].TrimEnd();
+                    }
+                }
+
+                if (trimmed.Length == 0)
+                {
+                    caption.RemoveAt(caption.Count - 1);
+                }
+                else
+                {
+                    caption[^1] = new TextRun(trimmed);
+                }
+            }
+
+            return caption.Count > 0;
         }
 
         /// <summary>
@@ -375,39 +485,143 @@ internal static class MarkdownParser
         }
 
         /// <summary>
-        ///     Converts a table to one paragraph per row, with the cells separated by a vertical bar.
+        ///     Converts a table to the table model: columns, header and body rows, and the caption that was read for it.
         /// </summary>
         /// <param name="table">The Markdig table.</param>
-        /// <param name="output">Receives the fallback paragraphs.</param>
+        /// <param name="output">Receives the table block.</param>
         /// <param name="line">One-based line where the table starts.</param>
         private void ConvertTable(Table table, List<Block> output, int line)
         {
-            Report(DiagnosticCodes.UnsupportedTable, "Tables are not rendered; each row was written as one line of text.", line);
+            var caption = _pendingCaption;
+            _pendingCaption = null;
 
+            var header = new List<TableRowData>();
+            var body = new List<TableRowData>();
+            var spanReported = false;
             foreach (var row in table.OfType<TableRow>())
             {
                 _line = row.Line + 1;
-
-                // Join the cells with a visible separator; the header row is made bold so it stays distinguishable
-                var content = new List<IInline>();
+                var cells = new List<TableCellData>();
                 foreach (var cell in row.OfType<TableCell>())
                 {
-                    if (content.Count > 0)
+                    if (cell.RowSpan > 1 && !spanReported)
                     {
-                        AddText(content, " | ");
+                        spanReported = true;
+                        Report(DiagnosticCodes.UnsupportedTable, "A row span of a table is not supported; the cell was written in one row.", _line, DiagnosticSeverity.Info);
                     }
 
-                    foreach (var paragraph in cell.OfType<Md.ParagraphBlock>())
-                    {
-                        content.AddRange(ConvertInlines(paragraph.Inline));
-                    }
+                    cells.Add(new TableCellData(ConvertCell(cell), Math.Max(cell.ColumnSpan, 1)));
                 }
 
+                (row.IsHeader ? header : body).Add(new TableRowData(cells));
+            }
+
+            if (header.Count == 0 && body.Count == 0)
+            {
+                return;
+            }
+
+            var columnCount = Math.Max(
+                table.ColumnDefinitions?.Count ?? 0,
+                header.Concat(body).Select(row => row.Cells.Sum(cell => cell.ColumnSpan)).DefaultIfEmpty(0).Max());
+            var useWidths = LongestLine(table) > MaxPlainTableLine;
+            var columns = new List<TableColumnInfo>(columnCount);
+            for (var i = 0; i < columnCount; i++)
+            {
+                var definition = table.ColumnDefinitions is { } definitions && i < definitions.Count ? definitions[i] : null;
+                var align = definition?.Alignment switch
+                {
+                    TableColumnAlign.Left => ColumnAlign.Left,
+                    TableColumnAlign.Center => ColumnAlign.Center,
+                    TableColumnAlign.Right => ColumnAlign.Right,
+                    _ => ColumnAlign.Default
+                };
+                double? width = useWidths && definition is { Width: > 0 } ? definition.Width / 100.0 : null;
+                columns.Add(new TableColumnInfo(align, width));
+            }
+
+            // Relative widths only make sense when every column has one
+            if (columns.Any(column => column.RelativeWidth is null))
+            {
+                columns = columns.Select(column => column with { RelativeWidth = null }).ToList();
+            }
+
+            output.Add(new TableBlock(columns, header, body, caption, _source, line));
+        }
+
+        /// <summary>
+        ///     Converts the content of a table cell to inlines; the paragraphs of a cell are separated by hard breaks.
+        /// </summary>
+        /// <param name="cell">The Markdig cell.</param>
+        /// <returns>The inline content.</returns>
+        private List<IInline> ConvertCell(TableCell cell)
+        {
+            var content = new List<IInline>();
+            var reported = false;
+            foreach (var block in cell)
+            {
                 if (content.Count > 0)
                 {
-                    output.Add(new Paragraph(row.IsHeader ? [new Strong(content)] : content, _source, row.Line + 1));
+                    content.Add(new HardBreak());
                 }
+
+                if (block is Md.ParagraphBlock paragraph)
+                {
+                    content.AddRange(ConvertInlines(paragraph.Inline));
+                    continue;
+                }
+
+                // Anything else (a list or code in a grid table cell) is written as its plain text
+                if (!reported)
+                {
+                    reported = true;
+                    Report(DiagnosticCodes.UnsupportedTable, "Block content in a table cell is written as plain text.", cell.Line + 1, DiagnosticSeverity.Info);
+                }
+
+                AddText(content, PlainTextOf(block));
             }
+
+            return content;
+        }
+
+        /// <summary>
+        ///     Collects the text of a block and everything inside it, one line per leaf block.
+        /// </summary>
+        /// <param name="block">The block.</param>
+        /// <returns>The text.</returns>
+        private string PlainTextOf(Md.Block block)
+        {
+            switch (block)
+            {
+                case Md.ContainerBlock container:
+                    return string.Join(' ', container.Select(PlainTextOf).Where(text => text.Length > 0));
+                case Md.LeafBlock { Inline: { } inline }:
+                    return InlineText.ToPlainText(ConvertInlines(inline));
+                case Md.LeafBlock leaf:
+                    return string.Join(' ', leaf.Lines.ToString().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+                default:
+                    return string.Empty;
+            }
+        }
+
+        /// <summary>
+        ///     Measures the longest line of the source text of a table.
+        /// </summary>
+        /// <param name="table">The Markdig table.</param>
+        /// <returns>The length of the longest line in characters; 0 when the text of the table is not known.</returns>
+        private int LongestLine(Table table)
+        {
+            var start = table.Span.Start;
+            var end = Math.Min(table.Span.End + 1, _text.Length);
+            if (start < 0 || start >= end)
+            {
+                return 0;
+            }
+
+            return _text[start..end]
+                .Split('\n')
+                .Select(text => text.TrimEnd('\r', ' ').Length)
+                .Max();
         }
 
         /// <summary>
@@ -704,13 +918,14 @@ internal static class MarkdownParser
         }
 
         /// <summary>
-        ///     Records a diagnostic of severity <see cref="DiagnosticSeverity.Warning"/> against the current source.
+        ///     Records a diagnostic against the current source; a warning unless another severity is given.
         /// </summary>
         /// <param name="code">The stable diagnostic code.</param>
         /// <param name="message">The human-readable message.</param>
         /// <param name="line">The one-based line the diagnostic refers to.</param>
-        private void Report(string code, string message, int line) =>
-            _diagnostics.Add(new Diagnostic(DiagnosticSeverity.Warning, code, message, _source, line));
+        /// <param name="severity">The severity.</param>
+        private void Report(string code, string message, int line, DiagnosticSeverity severity = DiagnosticSeverity.Warning) =>
+            _diagnostics.Add(new Diagnostic(severity, code, message, _source, line));
 
         /// <summary>
         ///     Reduces HTML source to its text: tags are removed, entities decoded, and whitespace collapsed.

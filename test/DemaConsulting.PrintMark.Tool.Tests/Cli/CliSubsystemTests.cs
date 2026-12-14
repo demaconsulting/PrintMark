@@ -458,7 +458,7 @@ public class CliSubsystemTests
     {
         // Arrange: a document that causes a warning, a missing file, and the console channels
         using var folder = ScratchDirectory.Create("printmark_test_");
-        var table = folder.WriteText("table.md", "| a | b |\n|---|---|\n| 1 | 2 |\n");
+        var table = folder.WriteText("table.md", "<div>block</div>\n");
         var output = folder.PathOf("table.pdf");
         var originalOut = Console.Out;
         var originalError = Console.Error;
@@ -480,7 +480,7 @@ public class CliSubsystemTests
             // Assert: the warning is on standard error and leaves the exit code at 0; the error exits with 1
             Assert.Equal(0, warnContext.ExitCode);
             Assert.Contains("Warning: ", warnError);
-            Assert.Contains("PM0001", warnError);
+            Assert.Contains("PM0003", warnError);
             Assert.DoesNotContain("Warning: ", capturedOut.ToString());
             Assert.Equal(1, errorContext.ExitCode);
             Assert.Contains("Error: Input file", capturedError.ToString());

@@ -40,8 +40,8 @@ public class PrintMarkCompilerTests
     [Fact]
     public void PrintMarkCompiler_Compile_Sources_RunsPipelineAndReportsPageCount()
     {
-        // Arrange: a table (a parser diagnostic) followed by enough text for several pages
-        var markdown = "| a | b |\n| - | - |\n| 1 | 2 |\n\n" + string.Join("\n\n", Enumerable.Range(0, 60).Select(i => $"Paragraph {i} " + new string('x', 400)));
+        // Arrange: an HTML block (a parser diagnostic) followed by enough text for several pages
+        var markdown = "<div>block</div>\n\n" + string.Join("\n\n", Enumerable.Range(0, 60).Select(i => $"Paragraph {i} " + new string('x', 400)));
 
         // Act
         var bytes = Compile(markdown, null, out var result);
@@ -50,7 +50,7 @@ public class PrintMarkCompilerTests
         using var document = PdfDocument.Open(bytes);
         Assert.True(result.PageCount > 1);
         Assert.Equal(document.PageCount, result.PageCount);
-        Assert.Equal("PM0001", result.Diagnostics[0].Code);
+        Assert.Equal("PM0003", result.Diagnostics[0].Code);
     }
 
     /// <summary>
@@ -590,7 +590,7 @@ public class PrintMarkCompilerTests
         // Arrange: one document for each kind of problem that a caller can cause, with the code it must give
         (string Markdown, string Code)[] scenarios =
         [
-            ("| a |\n|---|\n| 1 |\n", "PM0001"),
+            ("+---+-----+\n| a | b   |\n+===+=====+\n| 1 | - x |\n+---+-----+\n", "PM0001"),
             ("![alt](image.png)", "PM0002"),
             ("<div>block</div>", "PM0003"),
             ("text <b>inline</b>", "PM0004"),

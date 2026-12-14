@@ -256,6 +256,148 @@ internal sealed record CodeBlock(
 internal sealed record ThematicBreak(string SourceName, int Line) : Block(SourceName, Line);
 
 /// <summary>
+///     How the text of a table column is aligned, as the table source states it.
+/// </summary>
+internal enum ColumnAlign
+{
+    /// <summary>The source states no alignment; the table style decides (left).</summary>
+    Default,
+
+    /// <summary>Left aligned.</summary>
+    Left,
+
+    /// <summary>Centered.</summary>
+    Center,
+
+    /// <summary>Right aligned.</summary>
+    Right
+}
+
+/// <summary>
+///     What the source says about one column of a table.
+/// </summary>
+/// <param name="Align">The alignment of the cells of the column.</param>
+/// <param name="RelativeWidth">The width of the column as a fraction of the table (0 to 1), or <see langword="null"/> to size the column by its content.</param>
+internal sealed record TableColumnInfo(ColumnAlign Align, double? RelativeWidth);
+
+/// <summary>
+///     One cell of a table row.
+/// </summary>
+/// <param name="Content">The inline content of the cell; paragraphs of the cell are separated by hard breaks.</param>
+/// <param name="ColumnSpan">The number of columns the cell spans, at least 1.</param>
+internal sealed record TableCellData(IReadOnlyList<IInline> Content, int ColumnSpan)
+{
+    /// <summary>
+    ///     The copied inline content.
+    /// </summary>
+    private readonly IReadOnlyList<IInline> _content = ReadOnlyCopy.Of(Content);
+
+    /// <summary>
+    ///     Gets the inline content of the cell.
+    /// </summary>
+    public IReadOnlyList<IInline> Content
+    {
+        get => _content;
+        init => _content = ReadOnlyCopy.Of(value);
+    }
+}
+
+/// <summary>
+///     One row of a table.
+/// </summary>
+/// <param name="Cells">The cells of the row, left to right; a row may have fewer cells than the table has columns.</param>
+internal sealed record TableRowData(IReadOnlyList<TableCellData> Cells)
+{
+    /// <summary>
+    ///     The copied cells.
+    /// </summary>
+    private readonly IReadOnlyList<TableCellData> _cells = ReadOnlyCopy.Of(Cells);
+
+    /// <summary>
+    ///     Gets the cells of the row.
+    /// </summary>
+    public IReadOnlyList<TableCellData> Cells
+    {
+        get => _cells;
+        init => _cells = ReadOnlyCopy.Of(value);
+    }
+}
+
+/// <summary>
+///     A table with an optional header, body rows, and an optional caption.
+/// </summary>
+/// <param name="Columns">What the source says about each column.</param>
+/// <param name="Header">The header rows (usually one, possibly none).</param>
+/// <param name="Body">The body rows.</param>
+/// <param name="Caption">The caption inline content as written (without a label or number), or <see langword="null"/> for none.</param>
+/// <param name="SourceName">Name of the source the table came from.</param>
+/// <param name="Line">One-based line number where the table starts.</param>
+internal sealed record TableBlock(
+    IReadOnlyList<TableColumnInfo> Columns,
+    IReadOnlyList<TableRowData> Header,
+    IReadOnlyList<TableRowData> Body,
+    IReadOnlyList<IInline>? Caption,
+    string SourceName,
+    int Line) : Block(SourceName, Line)
+{
+    /// <summary>
+    ///     The copied columns.
+    /// </summary>
+    private readonly IReadOnlyList<TableColumnInfo> _columns = ReadOnlyCopy.Of(Columns);
+
+    /// <summary>
+    ///     The copied header rows.
+    /// </summary>
+    private readonly IReadOnlyList<TableRowData> _header = ReadOnlyCopy.Of(Header);
+
+    /// <summary>
+    ///     The copied body rows.
+    /// </summary>
+    private readonly IReadOnlyList<TableRowData> _body = ReadOnlyCopy.Of(Body);
+
+    /// <summary>
+    ///     The copied caption.
+    /// </summary>
+    private readonly IReadOnlyList<IInline>? _caption = Caption is null ? null : ReadOnlyCopy.Of(Caption);
+
+    /// <summary>
+    ///     Gets what the source says about each column.
+    /// </summary>
+    public IReadOnlyList<TableColumnInfo> Columns
+    {
+        get => _columns;
+        init => _columns = ReadOnlyCopy.Of(value);
+    }
+
+    /// <summary>
+    ///     Gets the header rows.
+    /// </summary>
+    public IReadOnlyList<TableRowData> Header
+    {
+        get => _header;
+        init => _header = ReadOnlyCopy.Of(value);
+    }
+
+    /// <summary>
+    ///     Gets the body rows.
+    /// </summary>
+    public IReadOnlyList<TableRowData> Body
+    {
+        get => _body;
+        init => _body = ReadOnlyCopy.Of(value);
+    }
+
+    /// <summary>
+    ///     Gets the caption inline content, or <see langword="null"/> for a table without a caption.
+    /// </summary>
+    public IReadOnlyList<IInline>? Caption
+    {
+        get => _caption;
+        init => _caption = value is null ? null : ReadOnlyCopy.Of(value);
+    }
+}
+
+/// <summary>
 ///     An inline element: a piece of text or formatting inside a heading, paragraph, or similar block.
 /// </summary>
 internal interface IInline

@@ -815,7 +815,7 @@ public class IntegrationTests
     {
         // Arrange: a document with a table
         using var folder = ScratchDirectory.Create("printmark_test_");
-        var input = folder.WriteText("table.md", "# Table\n\n| a | b |\n|---|---|\n| 1 | 2 |\n");
+        var input = folder.WriteText("table.md", "# Table\n\n<div>block</div>\n");
         var output = folder.PathOf("table.pdf");
 
         // Act: run the tool, capturing the two streams apart
@@ -823,7 +823,7 @@ public class IntegrationTests
 
         // Assert: the warning names file, line, and code on standard error only; the exit code is 0; the file is a PDF file
         Assert.Equal(0, exitCode);
-        Assert.Matches(@"Warning: .*table\.md:3: PM0001: ", stderr);
+        Assert.Matches(@"Warning: .*table\.md:3: PM0003: ", stderr);
         Assert.DoesNotContain("Warning", stdout);
         Assert.True(PdfFile.HasPdfSignature(output));
     }
@@ -837,7 +837,7 @@ public class IntegrationTests
     {
         // Arrange: a document with a table (a diagnostic with file and line) and an empty file (one with neither)
         using var folder = ScratchDirectory.Create("printmark_test_");
-        var table = folder.WriteText("table.md", "# Table\n\n| a | b |\n|---|---|\n| 1 | 2 |\n");
+        var table = folder.WriteText("table.md", "# Table\n\n<div>block</div>\n");
         var empty = folder.WriteText("empty.md", string.Empty);
 
         // Act: run the tool on each, capturing the two streams apart
@@ -847,7 +847,7 @@ public class IntegrationTests
         // Assert: the first has 'Severity: file:line: CODE: message'; the second has 'Severity: CODE: message'
         Assert.Equal(0, tableExit);
         Assert.Equal(0, emptyExit);
-        Assert.Matches(@"(?m)^Warning: .*table\.md:3: PM0001: .+$", tableError);
+        Assert.Matches(@"(?m)^Warning: .*table\.md:3: PM0003: .+$", tableError);
         Assert.Matches(@"(?m)^Info: PM0009: .+$", emptyOutput);
     }
 

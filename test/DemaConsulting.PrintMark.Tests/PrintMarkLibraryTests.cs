@@ -729,8 +729,8 @@ public class PrintMarkLibraryTests
     }
 
     /// <summary>
-    ///     Proves that a document with a table, an image, an HTML block, and a footnote still compiles to a PDF file, with
-    ///     a warning for each construct and its text kept.
+    ///     Proves that a document with an image, an HTML block, and a footnote still compiles to a PDF file, with
+    ///     a warning for each construct and its text kept, and that a table next to them compiles without a warning.
     /// </summary>
     [Fact]
     public void PrintMarkLibrary_UnsupportedConstructs_TableImageHtml_WarnAndStillProducePdf()
@@ -745,14 +745,13 @@ public class PrintMarkLibraryTests
         Assert.True(result.Success);
         Assert.All(result.Diagnostics, d => Assert.Equal(DiagnosticSeverity.Warning, d.Severity));
         var codes = result.Diagnostics.Select(d => d.Code).ToList();
-        Assert.Contains("PM0001", codes);
+        Assert.DoesNotContain("PM0001", codes);
         Assert.Contains("PM0002", codes);
         Assert.Contains("PM0003", codes);
         Assert.Equal(2, codes.Count(code => code == "PM0004"));
         Assert.Contains("PM0005", codes);
-        Assert.Equal("doc.md", result.Diagnostics.First(d => d.Code == "PM0001").Source);
         var text = pdf.FoldedAllText;
-        foreach (var expected in new[] { "Name | Value", "a | 1", "Alternative text", "Raw html", "Inline spanned text and comment.", "Note[1].", "[1] Footnote text." })
+        foreach (var expected in new[] { "Name Value", "a 1", "Alternative text", "Raw html", "Inline spanned text and comment.", "Note[1].", "[1] Footnote text." })
         {
             Assert.Contains(expected, text, StringComparison.Ordinal);
         }
@@ -768,11 +767,11 @@ public class PrintMarkLibraryTests
     [Fact]
     public void PrintMarkLibrary_Diagnostics_SeveralSources_NameSourceAndLineOfEachConstruct()
     {
-        // Arrange: a clean first source, and a second source with a table, an image, and an inline tag on known lines
+        // Arrange: a clean first source, and a second source with an HTML block, an image, and an inline tag on known lines
         MarkdownSource[] sources =
         [
             new("one.md", "# One\n\nClean text.\n"),
-            new("two.md", "# Two\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\nsee ![alt](x.png)\nand <b>bold</b>\n")
+            new("two.md", "# Two\n\n<div>block</div>\n\nsee ![alt](x.png)\nand <b>bold</b>\n")
         ];
 
         // Act
@@ -782,10 +781,10 @@ public class PrintMarkLibraryTests
         var found = result.Diagnostics.Select(d => (d.Code, d.Source, d.Line)).ToList();
         Assert.Equal(
             [
-                ("PM0001", "two.md", (int?)3),
-                ("PM0002", "two.md", 7),
-                ("PM0004", "two.md", 8),
-                ("PM0004", "two.md", 8)
+                ("PM0003", "two.md", (int?)3),
+                ("PM0002", "two.md", 5),
+                ("PM0004", "two.md", 6),
+                ("PM0004", "two.md", 6)
             ],
             found);
     }

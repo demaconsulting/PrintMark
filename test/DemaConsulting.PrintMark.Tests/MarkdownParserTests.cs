@@ -464,23 +464,20 @@ public class MarkdownParserTests
     }
 
     /// <summary>
-    ///     Proves that a table is written one row per paragraph, with the header bold, and reported once.
+    ///     Proves that a table is read into the table model without a diagnostic.
     /// </summary>
     [Fact]
-    public void MarkdownParser_Parse_Table_BecomesRowParagraphsWithWarning()
+    public void MarkdownParser_Parse_Table_BecomesTableBlockWithoutDiagnostics()
     {
         // Act: a table with a header and one body row
         var result = Parse("| a | b |\n|---|---|\n| 1 | 2 |\n");
 
-        // Assert: a bold header line, a body line, and a single PM0001 warning at line 1
-        Assert.Equal(2, result.Document.Blocks.Count);
-        var header = Assert.IsType<Paragraph>(result.Document.Blocks[0]);
-        Assert.IsType<Strong>(Assert.Single(header.Content));
-        Assert.Equal("a | b", InlineText.ToPlainText(header.Content));
-        Assert.Equal("1 | 2", InlineText.ToPlainText(Assert.IsType<Paragraph>(result.Document.Blocks[1]).Content));
-        var diagnostic = Assert.Single(result.Diagnostics);
-        Assert.Equal(DiagnosticCodes.UnsupportedTable, diagnostic.Code);
-        Assert.Equal(1, diagnostic.Line);
+        // Assert: one table block with the header and the body row, and nothing reported
+        var table = Assert.IsType<TableBlock>(Assert.Single(result.Document.Blocks));
+        Assert.Equal("a | b", string.Join(" | ", table.Header[0].Cells.Select(cell => InlineText.ToPlainText(cell.Content))));
+        Assert.Equal("1 | 2", string.Join(" | ", table.Body[0].Cells.Select(cell => InlineText.ToPlainText(cell.Content))));
+        Assert.Empty(result.Diagnostics);
+        Assert.Equal(1, table.Line);
     }
 
     /// <summary>
@@ -665,8 +662,8 @@ public class MarkdownParserTests
     [Fact]
     public void MarkdownParser_Parse_MultipleSources_DiagnosticsNameTheirSource()
     {
-        // Arrange: only the second source has a table
-        MarkdownSource[] sources = [new("a.md", "plain\n"), new("b.md", "x\n\n| h |\n|---|\n| v |\n")];
+        // Arrange: only the second source has an HTML block
+        MarkdownSource[] sources = [new("a.md", "plain\n"), new("b.md", "x\n\n<div>h</div>\n")];
 
         // Act
         var result = MarkdownParser.Parse(sources);

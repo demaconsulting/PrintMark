@@ -11,7 +11,8 @@ namespace DemaConsulting.PrintMark;
 internal static class DiagnosticCodes
 {
     /// <summary>
-    ///     A table was found; tables are not rendered, so each row is written as one line of text.
+    ///     A part of a table that PrintMark cannot render (a row span, or a block such as a list inside a cell) was
+    ///     written in a simpler form: a span is ignored and block content in a cell is written as plain text (Info).
     /// </summary>
     public const string UnsupportedTable = "PM0001";
 
@@ -105,6 +106,12 @@ internal static class DiagnosticCodes
     ///     its licence forbids embedding), or is embedded whole because it cannot be subset (Info).
     /// </summary>
     public const string FontProblem = "PM0018";
+
+    /// <summary>
+    ///     The columns of a table cannot all be given the width their longest word needs, so the columns were squeezed
+    ///     (Warning); words that do not fit a column are broken between characters.
+    /// </summary>
+    public const string TableTooNarrow = "PM0027";
 
     /// <summary>
     ///     A theme extends itself or extends too many themes deep (Error).
