@@ -158,7 +158,7 @@ public class ThemedProjectTests
     ///     Proves PM0023 for an unknown template and PM0021 for templates of different page sizes.
     /// </summary>
     [Fact]
-    public void ThemedProject_BadTemplates_ReportPm0023AndPm0021()
+    public void ThemedProject_BadTemplates_ReportPm0023AndWidthMismatch()
     {
         // Arrange
         using var scratch = ScratchDirectory.Create("printmark_test_");
@@ -168,18 +168,20 @@ public class ThemedProjectTests
             printmark: 1
             parts:
               - {id: one, files: [a.md], template: missing}
-              - {id: two, files: [b.md], template: big, start: next}
+              - {id: two, files: [b.md], template: big, first-template: narrow, start: next}
             overrides:
-              page-templates: {big: {size: a4}}
+              page-templates:
+                big: {size: a4}
+                narrow: {size: a4, margins: {left: 3in}}
             """);
 
         // Act
         using var pdf = Build(scratch, "printmark.yaml", out var result);
 
-        // Assert
+        // Assert: a different page size alone is fine; a first-page template with another content width is not
         Assert.False(result.Success);
         Assert.Contains(result.Diagnostics, d => d.Code == DiagnosticCodes.UnknownTemplate && d.Message.Contains("missing", StringComparison.Ordinal));
-        Assert.Contains(result.Diagnostics, d => d.Code == DiagnosticCodes.GeometryMismatch);
+        Assert.Contains(result.Diagnostics, d => d.Code == DiagnosticCodes.GeometryMismatch && d.Message.Contains("narrow", StringComparison.Ordinal));
     }
 
     /// <summary>

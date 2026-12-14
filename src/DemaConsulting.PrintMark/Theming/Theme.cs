@@ -147,13 +147,18 @@ internal sealed record TextStyle(string Family, double Size, bool Bold, bool Ita
 ///     Whether a block of this style stays on the page of the block after it; <see langword="null"/> for the default
 ///     of the block kind (headings stay with the next block, paragraphs do not).
 /// </param>
+/// <param name="StartSide">
+///     The side of the page that a block of this style must start on (<c>start: recto</c> or <c>verso</c>), or
+///     <see langword="null"/> for no requirement; a blank page is inserted when needed.
+/// </param>
 internal sealed record BlockStyle(
     TextStyle Text,
     double SpaceBefore,
     double SpaceAfter,
     TextAlignment Alignment,
     bool StartsPage = false,
-    bool? KeepWithNext = null);
+    bool? KeepWithNext = null,
+    PageSide? StartSide = null);
 
 /// <summary>
 ///     How a code block looks.

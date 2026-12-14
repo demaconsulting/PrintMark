@@ -116,7 +116,20 @@ internal static class ProjectLoader
                 }
             }
 
-            parts.Add(part with { Sources = accepted });
+            if (part.EachFile)
+            {
+                // One part per file, with the settings of the part; a restart of the run applies to the first file only
+                var number = 0;
+                foreach (var file in accepted)
+                {
+                    number++;
+                    parts.Add(part with { Id = $"{part.Id}-{number}", Sources = [file], EachFile = false, Restart = part.Restart && number == 1 });
+                }
+            }
+            else
+            {
+                parts.Add(part with { Sources = accepted });
+            }
         }
 
         if (sources.Count == 0 && !diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error))

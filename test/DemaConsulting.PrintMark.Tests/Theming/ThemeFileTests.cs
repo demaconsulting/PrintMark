@@ -277,10 +277,12 @@ public class ThemeFileTests
         // Assert
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
         Assert.Contains(diagnostics, d => d.Code == DiagnosticCodes.UnknownKey && d.Message.Contains("typography", StringComparison.Ordinal));
-        Assert.True(diagnostics.Count(d => d.Code == DiagnosticCodes.LaterFeature) >= 6);
+        Assert.True(diagnostics.Count(d => d.Code == DiagnosticCodes.LaterFeature) >= 4);
         Assert.True(theme.Typography.Kerning);
         Assert.Equal(20, theme.Headings[0].Text.Size);
-        Assert.False(theme.Headings[0].StartsPage);
+        Assert.True(theme.Headings[0].StartsPage);
+        Assert.Equal(PageSide.Recto, theme.Headings[0].StartSide);
+        Assert.Equal("blank", theme.Defaults.BlankTemplate);
     }
 
     /// <summary>

@@ -435,7 +435,11 @@ internal sealed record FontSpec(string Family, string Regular, string? Bold, str
 /// <param name="ContentTemplate">The template of content parts.</param>
 /// <param name="CoverTemplate">The template of cover parts.</param>
 /// <param name="TocTemplate">The template of table of contents parts.</param>
-internal sealed record ThemeDefaults(string ContentTemplate, string CoverTemplate, string TocTemplate)
+/// <param name="BlankTemplate">
+///     The template of the blank pages that start rules insert, or <see langword="null"/> for the built-in blank page
+///     (the geometry of the page before it, no header, no footer).
+/// </param>
+internal sealed record ThemeDefaults(string ContentTemplate, string CoverTemplate, string TocTemplate, string? BlankTemplate = null)
 {
     /// <summary>
     ///     Gets the built-in defaults.

@@ -1,3 +1,4 @@
+using System.Globalization;
 using DemaConsulting.PrintMark.Project;
 using DemaConsulting.PrintMark.Theming;
 
@@ -12,7 +13,60 @@ namespace DemaConsulting.PrintMark.Layout;
 /// <param name="Template">The name of the page template, or <see langword="null"/> for the default of the theme.</param>
 /// <param name="StartsNewPage">Whether the part starts on a new page (<c>start: next</c>) instead of following the previous part.</param>
 /// <param name="Document">The content of the part.</param>
-internal sealed record PartInput(string Id, int Index, string? Template, bool StartsNewPage, Document Document);
+internal sealed record PartInput(string Id, int Index, string? Template, bool StartsNewPage, Document Document)
+{
+    /// <summary>
+    ///     Gets the kind of the part: content flows from the document, a cover is one page of its template with no content.
+    /// </summary>
+    public PartKind Kind { get; init; } = PartKind.Content;
+
+    /// <summary>
+    ///     Gets the name of the page template of the first page of the part, or <see langword="null"/> for the template of the part.
+    /// </summary>
+    public string? FirstTemplate { get; init; }
+
+    /// <summary>
+    ///     Gets where the part starts; <c>StartsNewPage</c> means <see cref="PartStart.Next"/> when this is <see cref="PartStart.Any"/>.
+    /// </summary>
+    public PartStart Start { get; init; } = PartStart.Any;
+
+    /// <summary>
+    ///     Gets the name of the page run that the part joins.
+    /// </summary>
+    public string Run { get; init; } = "main";
+
+    /// <summary>
+    ///     Gets a value indicating whether the numbering of the run restarts at this part.
+    /// </summary>
+    public bool Restart { get; init; }
+
+    /// <summary>
+    ///     Gets a value indicating whether the headings of the part take section numbers.
+    /// </summary>
+    public bool Numbered { get; init; } = true;
+
+    /// <summary>
+    ///     Gets the static fields of the part (<c>{part.title}</c>, ...), besides <c>id</c> and <c>index</c>.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> Fields { get; init; } = new Dictionary<string, string>();
+}
+
+/// <summary>
+///     What the paginator needs to know about the document besides its parts and theme.
+/// </summary>
+/// <param name="Runs">The page runs by name.</param>
+/// <param name="FirstPageSide">The side of the first physical page.</param>
+/// <param name="WriteLabels">Whether the layout carries PDF page labels (when the project defines page runs).</param>
+internal sealed record LayoutOptions(IReadOnlyDictionary<string, RunSpec> Runs, PageSide FirstPageSide, bool WriteLabels)
+{
+    /// <summary>
+    ///     Gets the defaults: one arabic run <c>main</c>, physical page 1 is a right-hand page, no page labels.
+    /// </summary>
+    public static LayoutOptions Default { get; } = new(
+        new Dictionary<string, RunSpec> { ["main"] = new(PageNumberStyle.Arabic, 1, BlankPolicy.Count) },
+        PageSide.Recto,
+        false);
+}
 
 /// <summary>
 ///     Places the rows of a document on pages and adds the page furniture: the entry point of the layout stage.
@@ -50,6 +104,11 @@ internal static class Paginator
     private const double Tolerance = 0.001;
 
     /// <summary>
+    ///     Tolerance in points when comparing the content widths of the templates of one part.
+    /// </summary>
+    private const double WidthTolerance = 0.01;
+
+    /// <summary>
     ///     The name of the main page run, the only one in this release.
     /// </summary>
     private const string MainRun = "main";
@@ -57,7 +116,38 @@ internal static class Paginator
     /// <summary>
     ///     One row with where it belongs.
     /// </summary>
-    private sealed record Entry(FlowRow Row, int PartIndex, PageTemplate Template, bool ForceBreak, bool FirstOfPart);
+    /// <remarks>
+    ///     <paramref name="Template"/> is the template of the page that this row would start (the first row of a part takes
+    ///     the first-page template of the part); <paramref name="StartSide"/> merges the start rule of the part (for its
+    ///     first row) with the start rule of the heading style, so both together cause one break and at most one blank page.
+    /// </remarks>
+    private sealed record Entry(FlowRow Row, PartInput Part, PageTemplate Template, bool ForceBreak, bool FirstOfPart, PageSide? StartSide);
+
+    /// <summary>
+    ///     One physical page while the layout is being resolved.
+    /// </summary>
+    private sealed class PageBuild
+    {
+        public List<Entry> Rows { get; init; } = [];
+
+        public required PageTemplate Template { get; init; }
+
+        public PartInput? Part { get; init; }
+
+        public PageRole Role { get; init; }
+
+        public string Run { get; set; } = MainRun;
+
+        public bool Restart { get; init; }
+
+        public bool IsBlank { get; init; }
+
+        public bool Numbered { get; set; } = true;
+
+        public int Number { get; set; }
+
+        public int Segment { get; set; }
+    }
 
     /// <summary>
     ///     Lays a document out as pages with the page template of the theme (or its <c>Page</c> and <c>Furniture</c>).
@@ -87,15 +177,23 @@ internal static class Paginator
     /// <param name="fonts">The fonts to measure with. Must not be null.</param>
     /// <param name="metadata">The metadata that the static fields of the furniture are filled from. Must not be null.</param>
     /// <param name="strict">Whether a missing field is a warning instead of a note.</param>
+    /// <param name="options">The page runs, the side of the first page, and whether page labels are written; <see langword="null"/> for the defaults.</param>
     /// <returns>The pages and the diagnostics found.</returns>
     /// <exception cref="ArgumentNullException">Thrown when an argument is null.</exception>
-    public static PageLayout Paginate(IReadOnlyList<PartInput> parts, Theme theme, FontLibrary fonts, MetaMap metadata, bool strict = false)
+    public static PageLayout Paginate(
+        IReadOnlyList<PartInput> parts,
+        Theme theme,
+        FontLibrary fonts,
+        MetaMap metadata,
+        bool strict = false,
+        LayoutOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(parts);
         ArgumentNullException.ThrowIfNull(theme);
         ArgumentNullException.ThrowIfNull(fonts);
         ArgumentNullException.ThrowIfNull(metadata);
 
+        options ??= LayoutOptions.Default;
         var layouter = new BlockLayouter(theme, fonts);
         layouter.Reset();
         var diagnostics = new List<Diagnostic>();
@@ -107,93 +205,263 @@ internal static class Paginator
         // Pass 1: rows of each part, one stream, one list of pages
         var entries = new List<Entry>();
         PageTemplate? previous = null;
-        PageGeometry? geometry = null;
-        var geometryReported = false;
-        foreach (var part in parts)
+        var previousWasCover = false;
+        foreach (var part in parts.Where(part => part.Kind != PartKind.Toc))
         {
             var template = ChooseTemplate(part, theme, templates, diagnostics);
-            geometry ??= template.Geometry;
-            if (template.Geometry != geometry && !geometryReported)
+            var firstTemplate = part.FirstTemplate is null ? template : ChooseNamed(part, part.FirstTemplate, templates, diagnostics);
+            var width = template.Margins.Frame(template.Geometry, PageSide.Recto).Width;
+            if (Math.Abs(firstTemplate.Margins.Frame(firstTemplate.Geometry, PageSide.Recto).Width - width) > WidthTolerance)
             {
-                geometryReported = true;
                 diagnostics.Add(new Diagnostic(
                     DiagnosticSeverity.Error,
                     DiagnosticCodes.GeometryMismatch,
-                    $"The page template '{template.Name}' of part '{part.Id}' has another page size than the templates before it; all templates of a document must have the same size.",
+                    $"The first-page template '{firstTemplate.Name}' of part '{part.Id}' has another content width than the template '{template.Name}' of the part; the templates of one part must have the same content width (their heights and top and bottom margins may differ).",
                     null,
                     null));
             }
 
-            var width = template.Margins.Frame(template.Geometry, PageSide.Recto).Width;
-            var rows = layouter.Continue(part.Document, width);
+            var isCover = part.Kind == PartKind.Cover;
+            IReadOnlyList<FlowRow> rows = isCover
+                ? [new FlowRow(0, 0, [], false, 0, 1)]
+                : layouter.Continue(part.Document, width, part.Numbered);
+
+            // A cover is one page of its own; so is any part that has a first-page template or a start rule
+            var startsNew = part.StartsNewPage || part.Start != PartStart.Any || part.FirstTemplate is not null || isCover || previousWasCover;
+            var partSide = part.Start switch
+            {
+                PartStart.Recto => (PageSide?)PageSide.Recto,
+                PartStart.Verso => PageSide.Verso,
+                _ => null
+            };
             for (var i = 0; i < rows.Count; i++)
             {
+                // The start rule of the part and that of a heading style on its first row are one rule: one break, at most one blank page
+                var first = i == 0;
+                var side = first ? partSide ?? rows[i].StartSide : rows[i].StartSide;
                 var force = entries.Count > 0
-                    && ((i == 0 && (part.StartsNewPage || !ReferenceEquals(previous, template)))
-                        || rows[i].StartsPage);
-                entries.Add(new Entry(rows[i], part.Index, template, force, i == 0));
+                    && ((first && (startsNew || !ReferenceEquals(previous, template)))
+                        || rows[i].StartsPage
+                        || rows[i].StartSide is not null);
+                entries.Add(new Entry(rows[i], part, first ? firstTemplate : template, force, first, side));
             }
 
-            previous = template;
+            if (rows.Count > 0)
+            {
+                previous = template;
+                previousWasCover = isCover;
+            }
         }
 
         diagnostics.InsertRange(0, layouter.Diagnostics);
-        var firstPart = parts.Count > 0 ? parts[0] : null;
-        var firstTemplate = entries.Count > 0
-            ? entries[0].Template
-            : ChooseTemplate(firstPart, theme, templates, diagnostics);
-        geometry ??= firstTemplate.Geometry;
+        var firstPart = parts.FirstOrDefault(part => part.Kind != PartKind.Toc);
+        var emptyTemplate = ChooseTemplate(firstPart, theme, templates, diagnostics);
         var pageEntries = SplitIntoPages(entries, entry => ContentArea(entry.Template, context), theme.Typography);
+
+        // Pass 1b: the physical pages; a start rule that lands on the wrong side gets a blank page in front of it
+        var builds = new List<PageBuild>();
         if (pageEntries.Count == 0)
         {
-            pageEntries.Add([]);
+            builds.Add(new PageBuild { Template = emptyTemplate, Part = firstPart, Role = PageRole.First, Run = firstPart?.Run ?? MainRun });
+        }
+
+        var blankReported = false;
+        foreach (var rows in pageEntries)
+        {
+            var head = rows[0];
+            if (head.StartSide is { } wanted && SideOf(builds.Count + 1, options.FirstPageSide) != wanted)
+            {
+                var before = builds.Count > 0 ? builds[^1] : null;
+                builds.Add(new PageBuild
+                {
+                    Template = BlankTemplate(theme, templates, before?.Template ?? head.Template, diagnostics, ref blankReported),
+                    Part = before?.Part ?? head.Part,
+                    Role = PageRole.Blank,
+                    Run = before?.Run ?? head.Part.Run,
+                    IsBlank = true
+                });
+            }
+
+            builds.Add(new PageBuild
+            {
+                Rows = rows,
+                Template = head.Template,
+                Part = head.Part,
+                Role = head.FirstOfPart ? PageRole.First : PageRole.Body,
+                Run = head.Part.Run,
+                Restart = head.FirstOfPart && head.Part.Restart
+            });
+        }
+
+        // Pass 1c: page numbers by run; the pages of a run (or of the stretch of it since a restart) are counted together
+        var next = new Dictionary<string, int>(StringComparer.Ordinal);
+        var segment = new Dictionary<string, int>(StringComparer.Ordinal);
+        var counted = new Dictionary<(string, int), int>();
+        foreach (var build in builds)
+        {
+            var spec = RunOf(options, build.Run);
+            if (!next.ContainsKey(build.Run) || build.Restart)
+            {
+                next[build.Run] = spec.Start;
+                segment[build.Run] = segment.GetValueOrDefault(build.Run) + 1;
+            }
+
+            build.Segment = segment[build.Run];
+            build.Numbered = !(build.IsBlank && spec.Blanks == BlankPolicy.Skip);
+            if (build.Numbered)
+            {
+                build.Number = next[build.Run]++;
+                counted[(build.Run, build.Segment)] = counted.GetValueOrDefault((build.Run, build.Segment)) + 1;
+            }
         }
 
         // Pass 2: identity, late fields, position, furniture
-        var identities = new List<(PageIdentity Id, PageTemplate Template, List<Entry> Rows)>();
-        for (var i = 0; i < pageEntries.Count; i++)
-        {
-            var rows = pageEntries[i];
-            var template = rows.Count > 0 ? rows[0].Template : firstTemplate;
-            var partIndex = rows.Count > 0 ? rows[0].PartIndex : 0;
-            var partId = parts.Count > 0 ? parts[Math.Min(partIndex, parts.Count - 1)].Id : "body";
-            var number = i + 1;
-            var side = number % 2 == 1 ? PageSide.Recto : PageSide.Verso;
-            var role = rows.Count > 0 && rows[0].FirstOfPart ? PageRole.First : PageRole.Body;
-            var label = number.ToString(System.Globalization.CultureInfo.InvariantCulture);
-            identities.Add((new PageIdentity(number, side, partId, partIndex, role, MainRun, number, label), template, rows));
-        }
-
-        var total = identities.Count;
+        var total = builds.Count;
         var section = (Text: string.Empty, Number: string.Empty);
         var pages = new List<Page>(total);
-        foreach (var (identity, template, rows) in identities)
+        var labels = new List<PageLabelRange>();
+        for (var index = 0; index < builds.Count; index++)
         {
+            var build = builds[index];
+            var template = build.Template;
+            var physical = index + 1;
+            var spec = RunOf(options, build.Run);
+            var label = build.Numbered ? (spec.Prefix ?? string.Empty) + PageNumbering.Format(spec.Style, build.Number) : string.Empty;
+            var identity = new PageIdentity(
+                physical,
+                SideOf(physical, options.FirstPageSide),
+                build.Part?.Id ?? "body",
+                build.Part?.Index ?? 0,
+                build.Role,
+                build.Run,
+                build.Number,
+                label);
+            AddLabel(labels, index, build, spec);
+
             // The current section is the last level-1 heading that starts on or before this page
-            foreach (var mark in rows.Select(entry => entry.Row.Mark).Where(mark => mark is { Level: 1 }))
+            foreach (var mark in build.Rows.Select(entry => entry.Row.Mark).Where(mark => mark is { Level: 1 }))
             {
                 section = (mark!.Text, mark.Number ?? string.Empty);
             }
 
             var frame = template.Margins.Frame(template.Geometry, identity.Side);
             var area = ContentArea(template, context);
-            var items = PlaceRows(rows.Select(entry => entry.Row).ToList(), frame.X, area.Top);
+            var items = PlaceRows(build.Rows.Select(entry => entry.Row).ToList(), frame.X, area.Top);
 
-            var part = new Dictionary<string, string>(StringComparer.Ordinal)
+            var part = new Dictionary<string, string>(build.Part?.Fields ?? new Dictionary<string, string>(), StringComparer.Ordinal)
             {
                 ["id"] = identity.PartId,
-                ["index"] = (identity.PartIndex + 1).ToString(System.Globalization.CultureInfo.InvariantCulture)
+                ["index"] = (identity.PartIndex + 1).ToString(CultureInfo.InvariantCulture)
             };
-            var fields = new PageFieldContext(metadata, part, strict, identity, total, total, section.Text, section.Number);
+            var inRun = counted.GetValueOrDefault((build.Run, build.Segment));
+            var fields = new PageFieldContext(metadata, part, strict, identity, inRun, total, section.Text, section.Number);
             var layers = LayerPainters.Lower(template, identity.Side, identity.Role);
             items.AddRange(LayerPainters.Paint(layers, template, frame, fields, context));
-            pages.Add(new Page(identity.PhysicalIndex, items) { Identity = identity });
+            pages.Add(new Page(identity.PhysicalIndex, items) { Identity = identity, Geometry = template.Geometry });
         }
 
+        var geometry = builds[0].Template.Geometry;
         var setup = theme.Templates.Count == 0
             ? theme.Page
             : new PageSetup(geometry.Width, geometry.Height, theme.Page.Margins);
-        return new PageLayout(setup, pages, RemoveDuplicates(diagnostics));
+        return new PageLayout(setup, pages, RemoveDuplicates(diagnostics)) { Labels = options.WriteLabels ? labels : null };
+    }
+
+    /// <summary>
+    ///     Gets the side of a physical page.
+    /// </summary>
+    private static PageSide SideOf(int physicalIndex, PageSide firstPageSide) =>
+        (physicalIndex % 2 == 1) == (firstPageSide == PageSide.Recto) ? PageSide.Recto : PageSide.Verso;
+
+    /// <summary>
+    ///     Gets the page run of a name; a run that the project does not define counts like the default arabic run.
+    /// </summary>
+    private static RunSpec RunOf(LayoutOptions options, string name) =>
+        options.Runs.TryGetValue(name, out var spec) ? spec : LayoutOptions.Default.Runs[MainRun];
+
+    /// <summary>
+    ///     Adds the page to the ranges of the PDF page labels: a page continues the range before it when it is the next
+    ///     number in the same style and prefix.
+    /// </summary>
+    private static void AddLabel(List<PageLabelRange> labels, int index, PageBuild build, RunSpec spec)
+    {
+        PageNumberStyle? style = build.Numbered ? spec.Style : null;
+        var prefix = spec.Prefix;
+        var number = build.Numbered ? build.Number : 1;
+        if (labels.Count > 0)
+        {
+            var last = labels[^1];
+            var count = index - last.StartPageIndex;
+            var continues = last.Style == style
+                && last.Prefix == prefix
+                && (style is null || last.FirstNumber + count == number);
+            if (continues)
+            {
+                return;
+            }
+        }
+
+        labels.Add(new PageLabelRange(index, style, prefix, number));
+    }
+
+    /// <summary>
+    ///     Gets the template of an inserted blank page: the one that <c>defaults.blank-template</c> names (or a template
+    ///     named <c>blank</c>), else an empty page of the size of the page before it.
+    /// </summary>
+    private static PageTemplate BlankTemplate(
+        Theme theme,
+        IReadOnlyDictionary<string, PageTemplate> templates,
+        PageTemplate basis,
+        List<Diagnostic> diagnostics,
+        ref bool reported)
+    {
+        if (theme.Defaults.BlankTemplate is { } name)
+        {
+            if (templates.TryGetValue(name, out var named))
+            {
+                return named;
+            }
+
+            if (!reported)
+            {
+                reported = true;
+                diagnostics.Add(new Diagnostic(
+                    DiagnosticSeverity.Error,
+                    DiagnosticCodes.UnknownTemplate,
+                    $"'defaults.blank-template' names the page template '{name}', which the theme does not define; the templates are {string.Join(", ", templates.Keys.OrderBy(key => key, StringComparer.Ordinal))}.",
+                    null,
+                    null));
+            }
+        }
+        else if (templates.TryGetValue("blank", out var blank))
+        {
+            return blank;
+        }
+
+        return basis with { Name = "blank", Header = null, Footer = null, Layers = [] };
+    }
+
+    /// <summary>
+    ///     Gets a page template of a part by name, reporting a name that the theme does not define.
+    /// </summary>
+    private static PageTemplate ChooseNamed(
+        PartInput part,
+        string name,
+        IReadOnlyDictionary<string, PageTemplate> templates,
+        List<Diagnostic> diagnostics)
+    {
+        if (templates.TryGetValue(name, out var found))
+        {
+            return found;
+        }
+
+        diagnostics.Add(new Diagnostic(
+            DiagnosticSeverity.Error,
+            DiagnosticCodes.UnknownTemplate,
+            $"The part '{part.Id}' uses the page template '{name}', which the theme does not define; the templates are {string.Join(", ", templates.Keys.OrderBy(key => key, StringComparer.Ordinal))}.",
+            null,
+            null));
+        return templates.TryGetValue("default", out var fallback) ? fallback : templates.Values.First();
     }
 
     /// <summary>
@@ -252,7 +520,8 @@ internal static class Paginator
         IReadOnlyDictionary<string, PageTemplate> templates,
         List<Diagnostic> diagnostics)
     {
-        var name = part?.Template ?? theme.Defaults.ContentTemplate;
+        var isCover = part?.Kind == PartKind.Cover;
+        var name = part?.Template ?? (isCover ? theme.Defaults.CoverTemplate : theme.Defaults.ContentTemplate);
         if (templates.TryGetValue(name, out var found))
         {
             return found;
@@ -269,7 +538,10 @@ internal static class Paginator
                 null));
         }
 
-        return templates.TryGetValue("default", out var fallback) ? fallback : templates.Values.First();
+        var fallback = templates.TryGetValue("default", out var standard) ? standard : templates.Values.First();
+
+        // A cover with no template of its own is a page without page furniture (the built-in cover of a later release)
+        return isCover && part?.Template is null ? fallback with { Name = "cover", Header = null, Footer = null } : fallback;
     }
 
     /// <summary>

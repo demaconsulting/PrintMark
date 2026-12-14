@@ -299,18 +299,26 @@ internal sealed class ThemeBinder
         }
 
         var startsPage = baseline.StartsPage;
+        var startSide = baseline.StartSide;
         if (map.Find("start") is { } start)
         {
             switch (_binder.AsText(start.Value, "'start'"))
             {
                 case "any":
                     startsPage = false;
+                    startSide = null;
                     break;
                 case "next":
                     startsPage = true;
+                    startSide = null;
                     break;
-                case "recto" or "verso":
-                    _binder.Later(start.Value, "'start: recto' and 'start: verso'");
+                case "recto":
+                    startsPage = true;
+                    startSide = PageSide.Recto;
+                    break;
+                case "verso":
+                    startsPage = true;
+                    startSide = PageSide.Verso;
                     break;
                 default:
                     _binder.Error(start.Value, "'start' must be any, next, recto, or verso.");
@@ -324,7 +332,8 @@ internal sealed class ThemeBinder
             map.Find("space-after") is { } after ? Number(after.Value, "'space-after'", 0, 1000) ?? baseline.SpaceAfter : baseline.SpaceAfter,
             alignment,
             startsPage,
-            map.Find("keep-with-next") is { } keep ? _binder.AsBool(keep.Value, "'keep-with-next'") ?? baseline.KeepWithNext : baseline.KeepWithNext);
+            map.Find("keep-with-next") is { } keep ? _binder.AsBool(keep.Value, "'keep-with-next'") ?? baseline.KeepWithNext : baseline.KeepWithNext,
+            startSide);
     }
 
     private TextAlignment ReportAlign(YamlNode node, TextAlignment fallback)
@@ -405,19 +414,16 @@ internal sealed class ThemeBinder
         }
 
         _binder.CheckKeys(map, ["parts", "blank-template"], "'defaults'");
-        if (map.Find("blank-template") is { } blank)
-        {
-            _binder.Later(blank.Value, "'defaults.blank-template'");
-        }
+        string? blankTemplate = map.Find("blank-template") is { } blank ? _binder.AsText(blank.Value, "'defaults.blank-template'") : null;
 
         if (map.Find("parts")?.Value is not { } partsNode || _binder.AsMap(partsNode, "'defaults.parts'") is not { } parts)
         {
-            return result;
+            return result with { BlankTemplate = blankTemplate };
         }
 
         _binder.CheckKeys(parts, ["content", "cover", "toc"], "'defaults.parts'");
         string Name(string key, string fallback) => parts.Find(key) is { } entry ? _binder.AsText(entry.Value, $"'{key}'") ?? fallback : fallback;
-        return new ThemeDefaults(Name("content", result.ContentTemplate), Name("cover", result.CoverTemplate), Name("toc", result.TocTemplate));
+        return new ThemeDefaults(Name("content", result.ContentTemplate), Name("cover", result.CoverTemplate), Name("toc", result.TocTemplate), blankTemplate);
     }
 
     private Dictionary<string, PageTemplate> ReadTemplates(YamlMap root, out PageSetup? page, out PageFurniture? furniture, Theme theme)

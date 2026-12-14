@@ -83,6 +83,12 @@ internal sealed record FlowRow(
     ///     Gets a value indicating whether the row always starts a new page (a heading whose style says <c>start: next</c>).
     /// </summary>
     public bool StartsPage { get; init; }
+
+    /// <summary>
+    ///     Gets the side that the page of this row must be on (<c>start: recto</c> or <c>verso</c> of the heading style), or
+    ///     <see langword="null"/> for no requirement.
+    /// </summary>
+    public Theming.PageSide? StartSide { get; init; }
 }
 
 /// <summary>

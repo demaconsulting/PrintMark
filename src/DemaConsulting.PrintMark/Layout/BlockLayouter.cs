@@ -79,6 +79,11 @@ internal sealed class BlockLayouter
     private double _pending;
 
     /// <summary>
+    ///     Whether the headings of the part being laid out take section numbers (when numbering is on at all).
+    /// </summary>
+    private bool _numbered = true;
+
+    /// <summary>
     ///     The written levels of the headings that are open in the outline, outermost first.
     /// </summary>
     private readonly List<int> _outline = [];
@@ -147,16 +152,26 @@ internal sealed class BlockLayouter
     /// </summary>
     /// <param name="document">The document (or the part of it). Must not be null.</param>
     /// <param name="contentWidth">The width of the content frame in points.</param>
+    /// <param name="numbered">Whether the headings of this part take section numbers when numbering is on.</param>
     /// <returns>The rows of this document only, in reading order; empty for an empty document.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="document"/> is null.</exception>
-    public IReadOnlyList<FlowRow> Continue(Document document, double contentWidth)
+    public IReadOnlyList<FlowRow> Continue(Document document, double contentWidth, bool numbered = true)
     {
         ArgumentNullException.ThrowIfNull(document);
 
         // The space below the last block of the previous part must not leak into the first block of this one
         _rows.Clear();
         _pending = 0;
-        LayoutBlocks(document.Blocks, new Frame(0, contentWidth, false, null, 0), null);
+        _numbered = numbered;
+        try
+        {
+            LayoutBlocks(document.Blocks, new Frame(0, contentWidth, false, null, 0), null);
+        }
+        finally
+        {
+            _numbered = true;
+        }
+
         return _rows.ToArray();
     }
 
@@ -298,7 +313,7 @@ internal sealed class BlockLayouter
         // The page furniture can show the current section, so a level-1 heading is marked on its first row
         var plain = string.Join(' ', InlineText.ToPlainText(heading.Content).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
         var mark = new HeadingMark(heading.Level, plain, number);
-        AppendText(node, items, style, frame, style.SpaceBefore, style.SpaceAfter, style.KeepWithNext ?? true, mark, style.StartsPage);
+        AppendText(node, items, style, frame, style.SpaceBefore, style.SpaceAfter, style.KeepWithNext ?? true, mark, style.StartsPage, style.StartSide);
     }
 
     /// <summary>
@@ -516,6 +531,7 @@ internal sealed class BlockLayouter
     /// <param name="keepWithNext">Whether the block must stay on the page of the block that follows it.</param>
     /// <param name="mark">The heading mark of the first row, or <see langword="null"/>.</param>
     /// <param name="startsPage">Whether the block always starts a new page.</param>
+    /// <param name="startSide">The side that the page of the block must be on, or <see langword="null"/>.</param>
     private void AppendText(
         StructureNode node,
         List<IInlineItem> items,
@@ -525,7 +541,8 @@ internal sealed class BlockLayouter
         double after,
         bool keepWithNext,
         HeadingMark? mark = null,
-        bool startsPage = false)
+        bool startsPage = false,
+        PageSide? startSide = null)
     {
         var lines = LineBreaker.Break(items, frame.Width, style.Alignment == TextAlignment.Justify);
         if (lines.Count == 0)
@@ -545,7 +562,8 @@ internal sealed class BlockLayouter
             _rows.Add(new FlowRow(i == 0 ? Math.Max(_pending, before) : 0, lineHeight, rowItems, keepWithNext, i, lines.Count)
             {
                 Mark = i == 0 ? mark : null,
-                StartsPage = i == 0 && startsPage
+                StartsPage = i == 0 && startsPage,
+                StartSide = i == 0 ? startSide : null
             });
         }
 
@@ -689,7 +707,7 @@ internal sealed class BlockLayouter
     /// <returns>The number such as <c>2.1</c>, or <see langword="null"/> when headings are not numbered.</returns>
     private string? NextHeadingNumber(int depth)
     {
-        if (!_theme.NumberHeadings)
+        if (!_theme.NumberHeadings || !_numbered)
         {
             return null;
         }

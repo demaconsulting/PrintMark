@@ -146,6 +146,12 @@ internal sealed record ProjectFile(
     public int? HeadingDepth { get; init; }
 
     /// <summary>
+    ///     Gets a value indicating whether the project writes <c>page-runs</c>, which is when the PDF page labels are
+    ///     written.
+    /// </summary>
+    public bool HasPageRuns { get; init; }
+
+    /// <summary>
     ///     The name of the page run that parts join when they name none.
     /// </summary>
     public const string DefaultRun = "main";
@@ -161,7 +167,7 @@ internal sealed record ProjectFile(
         "heading-numbers", "page-runs", "layout", "strict", "parts", "files"
     ];
 
-    private static readonly string[] ContentKeys = ["id", "kind", "files", "each-file", "template", "first-template", "start", "run", "restart"];
+    private static readonly string[] ContentKeys = ["id", "kind", "files", "each-file", "template", "first-template", "start", "run", "restart", "numbered"];
 
     private static readonly string[] FrameKeys = ["id", "kind", "template", "run"];
 
@@ -196,6 +202,10 @@ internal sealed record ProjectFile(
         var runs = ReadPageRuns(root, binder);
         var side = ReadLayout(root, binder);
         var parts = ReadParts(root, binder, folder);
+        foreach (var part in parts.Where(part => !runs.ContainsKey(part.Run)))
+        {
+            binder.Error(root, $"The part '{part.Id}' joins the page run '{part.Run}', which 'page-runs' does not define; the runs are {string.Join(", ", runs.Keys.OrderBy(key => key, StringComparer.Ordinal))}.");
+        }
 
         var overrides = root.Find("overrides")?.Value;
         if (overrides is not null && binder.AsMap(overrides, "'overrides'") is null)
@@ -212,7 +222,8 @@ internal sealed record ProjectFile(
             path, folder, output, language, metadataFiles, metadata, themeFiles, overrides, resourcePath,
             numberHeadings, runs, side, strict, parts)
         {
-            HeadingDepth = headingDepth
+            HeadingDepth = headingDepth,
+            HasPageRuns = root.Find("page-runs") is not null
         };
     }
 
@@ -293,7 +304,6 @@ internal sealed record ProjectFile(
             return runs;
         }
 
-        binder.Later(entry.Value, "Key 'page-runs'");
         foreach (var run in map.Entries)
         {
             if (binder.AsMap(run.Value, $"Page run '{run.Key}'") is not { } runMap)
@@ -301,7 +311,7 @@ internal sealed record ProjectFile(
                 continue;
             }
 
-            binder.CheckKeys(runMap, ["style", "start", "blanks"], $"page run '{run.Key}'");
+            binder.CheckKeys(runMap, ["style", "start", "blanks", "prefix"], $"page run '{run.Key}'");
             var style = PageNumberStyle.Arabic;
             if (runMap.Find("style") is { } styleEntry)
             {
@@ -320,7 +330,8 @@ internal sealed record ProjectFile(
                 };
             }
 
-            runs[run.Key] = new RunSpec(style, start, blanks);
+            var prefix = runMap.Find("prefix") is { } prefixEntry ? binder.AsText(prefixEntry.Value, "'prefix'") : null;
+            runs[run.Key] = new RunSpec(style, start, blanks, string.IsNullOrEmpty(prefix) ? null : prefix);
         }
 
         return runs;
@@ -377,7 +388,6 @@ internal sealed record ProjectFile(
             return null;
         }
 
-        binder.Later(entry.Value, "Key 'layout'");
         binder.CheckKeys(map, ["first-page-side"], "'layout'");
         if (map.Find("first-page-side") is not { } side)
         {
@@ -506,7 +516,11 @@ internal sealed record ProjectFile(
 
         if (kind != PartKind.Content)
         {
-            binder.Later(map, $"A part of kind '{kindName}'");
+            if (kind == PartKind.Toc)
+            {
+                binder.Later(map, $"A part of kind '{kindName}'");
+            }
+
             return new PartSpec(id, kind, template, null, PartStart.Any, run, false, []);
         }
 
@@ -521,21 +535,10 @@ internal sealed record ProjectFile(
         var start = ReadStart(map, binder);
         var restart = map.Find("restart") is { } restartEntry && binder.AsBool(restartEntry.Value, "'restart'") == true;
         var firstTemplate = TextOf(map, "first-template", binder);
-        if (map.Find("each-file") is { } eachFile && binder.AsBool(eachFile.Value, "'each-file'") == true)
-        {
-            binder.Later(eachFile.Value, "'each-file'");
-        }
+        var eachFile = map.Find("each-file") is { } eachFileEntry && binder.AsBool(eachFileEntry.Value, "'each-file'") == true;
+        var numbered = map.Find("numbered") is not { } numberedEntry || binder.AsBool(numberedEntry.Value, "'numbered'") != false;
 
-        // Seam for the page-run step: these keys are stored and flagged until runs and first-page templates are honored
-        foreach (var key in new[] { "first-template", "run", "restart" })
-        {
-            if (map.Find(key) is { } deferred)
-            {
-                binder.Later(deferred.Value, $"The part key '{key}'");
-            }
-        }
-
-        return new PartSpec(id, kind, template, firstTemplate, start, run, restart, entries);
+        return new PartSpec(id, kind, template, firstTemplate, start, run, restart, entries, eachFile, numbered);
     }
 
     /// <summary>
@@ -558,10 +561,8 @@ internal sealed record ProjectFile(
             case "next":
                 return PartStart.Next;
             case "recto":
-                binder.Later(entry.Value, "'start: recto'");
                 return PartStart.Recto;
             case "verso":
-                binder.Later(entry.Value, "'start: verso'");
                 return PartStart.Verso;
             default:
                 binder.Error(entry.Value, "'start' must be any, next, recto, or verso.");

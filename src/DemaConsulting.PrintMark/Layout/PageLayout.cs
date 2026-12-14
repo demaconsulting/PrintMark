@@ -1,3 +1,4 @@
+using DemaConsulting.PrintMark.Project;
 using DemaConsulting.PrintMark.Theming;
 
 namespace DemaConsulting.PrintMark.Layout;
@@ -302,7 +303,22 @@ internal sealed record Page(int Number, IReadOnlyList<PlacedItem> Items)
     ///     without one.
     /// </summary>
     public PageIdentity? Identity { get; init; }
+
+    /// <summary>
+    ///     Gets the size of this page, or <see langword="null"/> when it has the size of the layout's setup.
+    /// </summary>
+    public PageGeometry? Geometry { get; init; }
 }
+
+/// <summary>
+///     One range of pages of the PDF page labels: the pages from <paramref name="StartPageIndex"/> to the start of the next
+///     range are numbered in one style, counting up from <paramref name="FirstNumber"/>.
+/// </summary>
+/// <param name="StartPageIndex">The zero-based physical index of the first page of the range.</param>
+/// <param name="Style">The numbering style, or <see langword="null"/> for pages with no number (the label is the prefix alone).</param>
+/// <param name="Prefix">The text before the number, or <see langword="null"/>.</param>
+/// <param name="FirstNumber">The number of the first page of the range.</param>
+internal sealed record PageLabelRange(int StartPageIndex, PageNumberStyle? Style, string? Prefix, int FirstNumber);
 
 /// <summary>
 ///     Who a page is: where it is in the document and in its part, which side of an open book it is on, and how it is
@@ -383,4 +399,10 @@ internal sealed record PageLayout(PageSetup Setup, IReadOnlyList<Page> Pages, IR
     ///     Gets the number of pages.
     /// </summary>
     public int PageCount => Pages.Count;
+
+    /// <summary>
+    ///     Gets the ranges of the PDF page labels, or <see langword="null"/> when the document writes none (the project has
+    ///     no <c>page-runs</c>).
+    /// </summary>
+    public IReadOnlyList<PageLabelRange>? Labels { get; init; }
 }

@@ -97,15 +97,17 @@ public class ProjectFileTests
         // Act
         var (model, diagnostics) = Parse(yaml);
 
-        // Assert: parsed and stored, one PM0017 warning per later-step key, no error
+        // Assert: parsed and stored; only the table of contents part (not built yet) warns with PM0017, no error
         Assert.NotNull(model);
-        Assert.All(diagnostics, d => Assert.Equal((DiagnosticSeverity.Warning, DiagnosticCodes.LaterFeature), (d.Severity, d.Code)));
+        var warning = Assert.Single(diagnostics);
+        Assert.Equal((DiagnosticSeverity.Warning, DiagnosticCodes.LaterFeature), (warning.Severity, warning.Code));
         Assert.Equal([PartKind.Cover, PartKind.Toc, PartKind.Content], model.Parts.Select(p => p.Kind));
         Assert.Equal(new RunSpec(PageNumberStyle.LowerRoman, 3, BlankPolicy.Skip), model.Runs["front"]);
+        Assert.True(model.HasPageRuns);
         Assert.Equal("verso", model.FirstPageSide);
         Assert.Equal(PartStart.Recto, model.Parts[2].Start);
         Assert.Equal("opener", model.Parts[2].FirstTemplate);
-        Assert.True(diagnostics.Count >= 6);
+        Assert.True(model.Parts[2].EachFile);
     }
 
     /// <summary>

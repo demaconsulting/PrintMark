@@ -1,3 +1,4 @@
+using System.Globalization;
 using DemaConsulting.FileScope;
 using DemaConsulting.PdfKit;
 using DemaConsulting.PrintMark.Layout;
@@ -235,7 +236,8 @@ public sealed class PrintMarkCompiler
 
         var fonts = new FontLibrary(theme.Typography.Kerning, project?.CustomFonts);
         var metadata = (project?.Metadata ?? MetaMap.Empty).With("title", new MetaScalar(title));
-        var layout = Paginator.Paginate(CreateParts(parsed.Document, project), theme, fonts, metadata, project?.Spec.Strict ?? false);
+        var layoutOptions = project is null ? null : CreateLayoutOptions(project);
+        var layout = Paginator.Paginate(CreateParts(parsed, project), theme, fonts, metadata, project?.Spec.Strict ?? false, layoutOptions);
         diagnostics.AddRange(layout.Diagnostics);
 
         // Stage 3: pages to the PDF file
@@ -258,27 +260,81 @@ public sealed class PrintMarkCompiler
     }
 
     /// <summary>
+    ///     Derives the page runs, the side of the first page, and the page label switch from a project.
+    /// </summary>
+    /// <param name="project">The project.</param>
+    /// <returns>The layout options.</returns>
+    private static LayoutOptions CreateLayoutOptions(PrintMarkProject project)
+    {
+        var side = project.Model?.FirstPageSide == "verso" ? PageSide.Verso : PageSide.Recto;
+        return new LayoutOptions(project.Spec.Runs, side, project.Model?.HasPageRuns == true);
+    }
+
+    /// <summary>
     ///     Splits the document into the parts that the paginator lays out.
     /// </summary>
-    /// <param name="document">The whole document.</param>
+    /// <param name="parsed">The parsed document and its front matter.</param>
     /// <param name="project">The project, or <see langword="null"/> for one part with everything.</param>
     /// <returns>The parts in order.</returns>
-    private static List<PartInput> CreateParts(Document document, PrintMarkProject? project)
+    private static List<PartInput> CreateParts(ParseResult parsed, PrintMarkProject? project)
     {
+        var document = parsed.Document;
         if (project is null)
         {
             return [new PartInput("body", 0, null, false, document)];
         }
 
         var parts = new List<PartInput>();
-        foreach (var part in project.Spec.Parts.Where(part => part.Kind == PartKind.Content))
+        var chapter = 0;
+        foreach (var part in project.Spec.Parts.Where(part => part.Kind != PartKind.Toc))
         {
             var names = new HashSet<string>(part.Sources, StringComparer.Ordinal);
             var blocks = document.Blocks.Where(block => names.Contains(block.SourceName)).ToList();
-            parts.Add(new PartInput(part.Id, parts.Count, part.Template, part.Start == PartStart.Next, new Document(part.Sources, blocks)));
+            var fields = part.Kind == PartKind.Content ? PartFields(part, blocks, parsed.FrontMatter, ++chapter) : new Dictionary<string, string>();
+            parts.Add(new PartInput(part.Id, parts.Count, part.Template, part.Start == PartStart.Next, new Document(part.Sources, blocks))
+            {
+                Kind = part.Kind,
+                FirstTemplate = part.FirstTemplate,
+                Start = part.Start,
+                Run = part.Run,
+                Restart = part.Restart,
+                Numbered = part.Numbered,
+                Fields = fields
+            });
         }
 
         return parts;
+    }
+
+    /// <summary>
+    ///     Works out the static fields of a content part: its front matter (later files win), plus <c>chapter</c> (the
+    ///     number among the content parts), <c>file</c> (the name of its first file without folder and extension), and
+    ///     <c>title</c> (the front matter title, else the first level-1 heading, else the file name).
+    /// </summary>
+    private static Dictionary<string, string> PartFields(PartSpec part, List<Block> blocks, IReadOnlyList<FrontMatter> frontMatter, int chapter)
+    {
+        var merged = MetaMap.Empty;
+        var ignored = new List<Diagnostic>();
+        foreach (var front in frontMatter.Where(front => part.Sources.Contains(front.Source, StringComparer.Ordinal)))
+        {
+            var root = YamlReader.Read(front.Text, front.Source, ignored, front.LineOffset, DiagnosticSeverity.Warning);
+            merged = merged.Merge(DocumentMetadata.FromRoot(root, ignored, DiagnosticSeverity.Warning));
+        }
+
+        var fields = new Dictionary<string, string>(merged.Flatten(), StringComparer.Ordinal);
+        var file = part.Sources.Count > 0 ? Path.GetFileNameWithoutExtension(part.Sources[0]) : string.Empty;
+        fields["chapter"] = chapter.ToString(CultureInfo.InvariantCulture);
+        fields["file"] = file;
+        if (!fields.TryGetValue("title", out var title) || string.IsNullOrWhiteSpace(title))
+        {
+            var heading = blocks.OfType<Heading>().FirstOrDefault(block => block.Level == 1);
+            var text = heading is null
+                ? string.Empty
+                : string.Join(' ', InlineText.ToPlainText(heading.Content).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+            fields["title"] = text.Length > 0 ? text : file;
+        }
+
+        return fields;
     }
 
     /// <summary>

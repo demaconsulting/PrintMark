@@ -95,6 +95,8 @@ internal enum BlankPolicy
 /// <param name="Start">Where the part starts.</param>
 /// <param name="Run">The name of the page run the part joins.</param>
 /// <param name="Restart">Whether the numbering of the run restarts at this part.</param>
+/// <param name="EachFile">Whether each matched file becomes a part of its own (expanded when the project is loaded).</param>
+/// <param name="Numbered">Whether the headings of the part take section numbers when heading numbering is on.</param>
 /// <param name="Sources">
 ///     The Markdown files of a content part as scope paths. In a <see cref="ProjectFile"/> these are the entries as
 ///     written (literal paths or glob patterns) resolved against the folder; <see cref="ProjectLoader"/> replaces them with
@@ -108,7 +110,9 @@ internal sealed record PartSpec(
     PartStart Start,
     string Run,
     bool Restart,
-    IReadOnlyList<string> Sources);
+    IReadOnlyList<string> Sources,
+    bool EachFile = false,
+    bool Numbered = true);
 
 /// <summary>
 ///     A page run: a sequence of pages that are numbered together.
@@ -116,7 +120,8 @@ internal sealed record PartSpec(
 /// <param name="Style">The numbering style.</param>
 /// <param name="Start">The number of the first page of the run.</param>
 /// <param name="Blanks">Whether inserted blank pages are numbered.</param>
-internal sealed record RunSpec(PageNumberStyle Style, int Start, BlankPolicy Blanks);
+/// <param name="Prefix">The text printed before the number (also the PDF page label prefix), or null.</param>
+internal sealed record RunSpec(PageNumberStyle Style, int Start, BlankPolicy Blanks, string? Prefix = null);
 
 /// <summary>
 ///     Where the output goes.

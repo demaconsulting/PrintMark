@@ -3,6 +3,7 @@ using System.Xml;
 using System.Xml.Linq;
 using DemaConsulting.PdfKit;
 using DemaConsulting.PrintMark.Layout;
+using DemaConsulting.PrintMark.Project;
 using DemaConsulting.PrintMark.Theming;
 
 namespace DemaConsulting.PrintMark.Rendering;
@@ -98,6 +99,11 @@ internal sealed class PdfRenderer
     ///     The PDF document being written.
     /// </summary>
     private readonly PdfDocument _document;
+
+    /// <summary>
+    ///     The height of the page being drawn, which the conversion from the top-down layout coordinates needs.
+    /// </summary>
+    private double _pageHeight;
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="PdfRenderer"/> class for one rendering.
@@ -256,10 +262,29 @@ internal sealed class PdfRenderer
     {
         foreach (var page in _layout.Pages)
         {
-            var pdfPage = _document.AddPage(new PdfRectangle(0, 0, _layout.Setup.Width, _layout.Setup.Height));
+            var width = page.Geometry?.Width ?? _layout.Setup.Width;
+            _pageHeight = page.Geometry?.Height ?? _layout.Setup.Height;
+            var pdfPage = _document.AddPage(new PdfRectangle(0, 0, width, _pageHeight));
             var content = pdfPage.BeginContent();
             DrawPage(page, pdfPage, content);
             content.Finish();
+        }
+
+        if (_layout.Labels is { Count: > 0 } labels)
+        {
+            _document.SetPageLabels(labels.Select(label => new PdfPageLabelRange(
+                label.StartPageIndex,
+                label.Style switch
+                {
+                    PageNumberStyle.Arabic => PdfPageLabelStyle.DecimalArabic,
+                    PageNumberStyle.LowerRoman => PdfPageLabelStyle.LowerRoman,
+                    PageNumberStyle.UpperRoman => PdfPageLabelStyle.UpperRoman,
+                    PageNumberStyle.LowerAlpha => PdfPageLabelStyle.LowerLetters,
+                    PageNumberStyle.UpperAlpha => PdfPageLabelStyle.UpperLetters,
+                    _ => PdfPageLabelStyle.None
+                },
+                label.Prefix,
+                label.FirstNumber)));
         }
 
         // Elements that run over several pages stay open until here; every element must end before the file is saved
@@ -375,7 +400,7 @@ internal sealed class PdfRenderer
         }
 
         // Draw the text in stretches that belong to the same element: the line's own element, or a link inside it
-        var baseline = _layout.Setup.Height - line.Baseline;
+        var baseline = _pageHeight - line.Baseline;
         var start = 0;
         while (start < line.Runs.Count)
         {
@@ -422,7 +447,7 @@ internal sealed class PdfRenderer
     private void DrawRunning(PdfContentBuilder content, PlacedText line)
     {
         var subtype = line.Role == ItemRole.Header ? PdfArtifactSubtype.Header : PdfArtifactSubtype.Footer;
-        var baseline = _layout.Setup.Height - line.Baseline;
+        var baseline = _pageHeight - line.Baseline;
         using (content.Artifact(PdfArtifactType.Pagination, subtype))
         {
             foreach (var run in line.Runs)
@@ -537,7 +562,7 @@ internal sealed class PdfRenderer
             bounds = new Area(first.X, line.Bounds.Y, last.X + last.Width - first.X, line.Bounds.Height);
         }
 
-        var height = _layout.Setup.Height;
+        var height = _pageHeight;
         var area = new PdfRectangle(bounds.X, height - bounds.Bottom, bounds.Right, height - bounds.Y);
 
         // The PDF library accepts ASCII addresses only; the absolute form escapes everything else
@@ -606,7 +631,7 @@ internal sealed class PdfRenderer
         using (content.Artifact(PdfArtifactType.Layout))
         {
             content.SetFillColor(ToPdfColor(color))
-                .Rectangle(bounds.X, _layout.Setup.Height - bounds.Bottom, bounds.Width, bounds.Height)
+                .Rectangle(bounds.X, _pageHeight - bounds.Bottom, bounds.Width, bounds.Height)
                 .Fill();
         }
     }
