@@ -117,8 +117,8 @@ The command that [[#silent-log]] prints writes the version to the log file only.
 
 **Exit codes.** 0 means success; 1 means failure, for every kind of failure.
 
-**Errors.** An unknown argument or an option without its value prints `Error: ...` and exits 1
-([[#unknown-option]]). These are found before `--silent` and `--log` take effect, so they are always printed and never logged.
-Other errors, such as a missing input file, follow `--silent` and `--log` and also exit 1.
+**Errors.** An unknown argument or an option without its value prints `Error: ...` and exits 1 ([[#unknown-option]]).
+These are found before `--silent` and `--log` take effect, so they are always printed and never logged. Other errors,
+such as a missing input file, follow `--silent` and `--log` and also exit 1.
 
 **Help.** `help` is a command, not an option, and must be the first argument; an unknown topic exits 1.
