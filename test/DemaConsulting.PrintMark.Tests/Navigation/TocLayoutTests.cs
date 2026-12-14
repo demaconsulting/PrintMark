@@ -1,0 +1,377 @@
+using DemaConsulting.PrintMark.Layout;
+using DemaConsulting.PrintMark.Project;
+using DemaConsulting.PrintMark.Tests.Layout;
+using DemaConsulting.PrintMark.Theming;
+
+namespace DemaConsulting.PrintMark.Tests.Navigation;
+
+/// <summary>
+///     Shared helpers of the table of contents tests: parts, layout, and reading the lines of the generated pages.
+/// </summary>
+internal static class TocTestSupport
+{
+    /// <summary>
+    ///     The right edge of the content of a US Letter page with the default margins.
+    /// </summary>
+    public const double RightEdge = 540;
+
+    /// <summary>
+    ///     Makes a table of contents or list part.
+    /// </summary>
+    public static PartInput Generated(PartKind kind = PartKind.Toc, string? title = null, int? depth = null, string run = "main", int index = 0) =>
+        new("toc" + index, index, null, false, new Document([], [])) { Kind = kind, Title = title, Depth = depth, Run = run };
+
+    /// <summary>
+    ///     Makes a content part from Markdown.
+    /// </summary>
+    public static PartInput Body(string markdown, int index = 1, string run = "main", bool restart = false) =>
+        new("body", index, null, false, TableTestSupport.Parse(markdown).Document) { Run = run, Restart = restart };
+
+    /// <summary>
+    ///     Lays parts out with the default theme unless another one is given.
+    /// </summary>
+    public static PageLayout Lay(IReadOnlyList<PartInput> parts, Theme? theme = null, LayoutOptions? options = null) =>
+        Paginator.Paginate(parts, theme ?? LayoutTestSupport.DefaultTheme(), FontLibrary.Default, MetaMap.Empty.With("title", new MetaScalar("Test")), false, options);
+
+    /// <summary>
+    ///     Makes a document of numbered chapters, each with one paragraph.
+    /// </summary>
+    public static string Chapters(int count, bool sections = false)
+    {
+        var text = new System.Text.StringBuilder();
+        for (var i = 1; i <= count; i++)
+        {
+            text.Append(System.Globalization.CultureInfo.InvariantCulture, $"# Chapter {i}\n\nText of chapter {i}.\n\n");
+            if (sections)
+            {
+                text.Append(System.Globalization.CultureInfo.InvariantCulture, $"## Section {i}.1\n\nMore text.\n\n");
+            }
+        }
+
+        return text.ToString();
+    }
+
+    /// <summary>
+    ///     Gets the content lines of the pages of the generated part, in order.
+    /// </summary>
+    public static IReadOnlyList<(int Page, PlacedText Line)> TocLines(PageLayout layout) =>
+        layout.Pages
+            .Select((page, index) => (page, index))
+            .Where(entry => entry.page.Identity!.PartId.StartsWith("toc", StringComparison.Ordinal))
+            .SelectMany(entry => LayoutTestSupport.ContentOf(entry.page).Select(line => (entry.index, line)))
+            .ToList();
+
+    /// <summary>
+    ///     Gets the page label of each destination: the label printed on the page that defines it.
+    /// </summary>
+    public static Dictionary<string, string> LabelsOfDestinations(PageLayout layout) =>
+        layout.Pages
+            .SelectMany(page => page.Items.OfType<PlacedDestination>().Select(destination => (destination.Name, page.Identity!.Label)))
+            .ToDictionary(entry => entry.Name, entry => entry.Label, StringComparer.Ordinal);
+
+    /// <summary>
+    ///     Gets the text of the first run of a line (the number, or the title when there is no number).
+    /// </summary>
+    public static string First(PlacedText line) => line.Runs[0].Text;
+
+    /// <summary>
+    ///     Gets the page label that a line prints at its end.
+    /// </summary>
+    public static string Last(PlacedText line) => line.Runs[^1].Text;
+}
+
+/// <summary>
+///     Tests of the layout of the table of contents and the lists: which entries, columns, leaders, and page labels.
+/// </summary>
+public class TocLayoutTests
+{
+    /// <summary>
+    ///     Proves that a table of contents lists the headings up to the depth, with the default depth 3.
+    /// </summary>
+    [Theory]
+    [InlineData(null, 3)]
+    [InlineData(1, 1)]
+    [InlineData(2, 2)]
+    [InlineData(6, 4)]
+    public void TocLayout_Entries_ListHeadingsUpToDepth(int? depth, int listedLevels)
+    {
+        // Arrange: one heading of each of four levels
+        var body = TocTestSupport.Body("# One\n\n## Two\n\n### Three\n\n#### Four\n\ntext\n");
+
+        // Act
+        var layout = TocTestSupport.Lay([TocTestSupport.Generated(depth: depth), body]);
+
+        // Assert: the title and one line per listed level
+        var lines = TocTestSupport.TocLines(layout);
+        Assert.Equal(["Contents", .. new[] { "One", "Two", "Three", "Four" }.Take(listedLevels)], lines.Select(entry => TocTestSupport.First(entry.Line)));
+    }
+
+    /// <summary>
+    ///     Proves that the titles are Contents, List of Figures, and List of Tables, and that a part title wins.
+    /// </summary>
+    [Fact]
+    public void TocLayout_Title_DefaultsAndOverride()
+    {
+        // Arrange
+        var body = TocTestSupport.Body("# One\n\ntext\n");
+
+        // Act
+        var layout = TocTestSupport.Lay([
+            TocTestSupport.Generated(),
+            TocTestSupport.Generated(PartKind.ListOfFigures, index: 1),
+            TocTestSupport.Generated(PartKind.ListOfTables, "Tabellen", index: 2),
+            TocTestSupport.Generated(title: "Inhalt", index: 3),
+            body with { Index = 4 }]);
+
+        // Assert: the first line of each generated part is its title
+        var titles = layout.Pages
+            .Where(page => page.Identity!.PartId.StartsWith("toc", StringComparison.Ordinal))
+            .Select(page => TocTestSupport.First(LayoutTestSupport.ContentOf(page)[0]));
+        Assert.Equal(["Contents", "List of Figures", "Tabellen", "Inhalt"], titles);
+    }
+
+    /// <summary>
+    ///     Proves that a theme title for the table of contents is used when the part names none.
+    /// </summary>
+    [Fact]
+    public void TocLayout_Title_ComesFromTheme()
+    {
+        // Arrange
+        var theme = LayoutTestSupport.DefaultTheme();
+        theme = theme with { Navigation = theme.Navigation with { Toc = theme.Navigation.Toc with { Title = "Table of Matters" } } };
+
+        // Act
+        var layout = TocTestSupport.Lay([TocTestSupport.Generated(), TocTestSupport.Body("# One\n\ntext\n")], theme);
+
+        // Assert
+        Assert.Equal("Table of Matters", TocTestSupport.First(TocTestSupport.TocLines(layout)[0].Line));
+    }
+
+    /// <summary>
+    ///     Proves that the page label printed for an entry is the label of the page of the heading, and the table of contents
+    ///     sits in front of the content on a page of its own.
+    /// </summary>
+    [Fact]
+    public void TocLayout_PageLabels_AreThoseOfTheHeadingPages()
+    {
+        // Arrange: a document that is several pages long
+        var layout = TocTestSupport.Lay([TocTestSupport.Generated(), TocTestSupport.Body(TocTestSupport.Chapters(20))]);
+
+        // Assert
+        var tocPages = layout.Pages.Count(page => page.Identity!.PartId == "toc0");
+        Assert.Equal(1, tocPages);
+        var real = layout.Pages
+            .Where(page => page.Identity!.PartId == "body")
+            .SelectMany(page => LayoutTestSupport.ContentOf(page).Where(line => line.Text.StartsWith("Chapter ", StringComparison.Ordinal)).Select(line => (line.Text, page.Identity!.Label)))
+            .ToDictionary(entry => entry.Text, entry => entry.Label);
+        var entries = TocTestSupport.TocLines(layout).Skip(1).ToList();
+        Assert.Equal(20, entries.Count);
+        Assert.All(entries, entry => Assert.Equal(real[TocTestSupport.First(entry.Line)], TocTestSupport.Last(entry.Line)));
+        Assert.Equal("2", real["Chapter 1"]);
+        Assert.NotEqual(real["Chapter 1"], real["Chapter 20"]);
+    }
+
+    /// <summary>
+    ///     Proves that levels are indented by the theme's indent and a level 3 entry is indented twice.
+    /// </summary>
+    [Fact]
+    public void TocLayout_Indent_FollowsLevel()
+    {
+        // Act
+        var layout = TocTestSupport.Lay([TocTestSupport.Generated(), TocTestSupport.Body("# A\n\n## B\n\n### C\n\ntext\n")]);
+
+        // Assert: left edge 72, indent 14 per level
+        var lines = TocTestSupport.TocLines(layout).Skip(1).Select(entry => entry.Line.Runs[0].X).ToList();
+        Assert.Equal([72, 86, 100], lines);
+    }
+
+    /// <summary>
+    ///     Proves that the numbers of one level start a column and the titles after them line up.
+    /// </summary>
+    [Fact]
+    public void TocLayout_Numbers_FormAlignedColumn()
+    {
+        // Arrange: numbers of different width at one level
+        var theme = LayoutTestSupport.DefaultTheme() with { NumberHeadings = true };
+        var layout = TocTestSupport.Lay([TocTestSupport.Generated(), TocTestSupport.Body(TocTestSupport.Chapters(12))], theme);
+
+        // Assert: a number run, a gap, and the title; every title of the level starts at the same x, after the widest number
+        var entries = TocTestSupport.TocLines(layout).Skip(1).Select(entry => entry.Line).ToList();
+        Assert.Equal(12, entries.Count);
+        Assert.Equal(["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"], entries.Select(TocTestSupport.First));
+        var titleX = entries.Select(line => line.Runs[2].X).Distinct().ToList();
+        Assert.Single(titleX);
+        Assert.Equal("Chapter 1", entries[0].Runs[2].Text);
+        Assert.True(titleX[0] > entries[^1].Runs[0].X + entries[^1].Runs[0].Width);
+    }
+
+    /// <summary>
+    ///     Proves that the leader of every entry ends at the same place, and the page label ends at the right edge.
+    /// </summary>
+    [Fact]
+    public void TocLayout_Leader_EndsAtOnePlaceAndLabelsAreRightAligned()
+    {
+        // Arrange: labels of one and two digits
+        var layout = TocTestSupport.Lay([TocTestSupport.Generated(), TocTestSupport.Body(TocTestSupport.Chapters(60))]);
+
+        // Assert
+        var entries = TocTestSupport.TocLines(layout).Skip(1).Select(entry => entry.Line).ToList();
+        Assert.True(entries.Select(TocTestSupport.Last).Distinct().Count() > 3);
+        Assert.All(entries, line => Assert.Equal(TocTestSupport.RightEdge, line.Runs[^1].X + line.Runs[^1].Width, 0.01));
+        var leaders = entries.Select(line => line.Runs.Single(run => run.Text.StartsWith('.'))).ToList();
+        Assert.Single(leaders.Select(run => Math.Round(run.X + run.Width, 2)).Distinct());
+        Assert.All(entries, line => Assert.True(line.Runs[^1].X > line.Runs.Single(run => run.Text.StartsWith('.')).X + 5));
+    }
+
+    /// <summary>
+    ///     Proves that a theme leader character is used and a space turns the leader off.
+    /// </summary>
+    [Fact]
+    public void TocLayout_Leader_FollowsTheme()
+    {
+        // Arrange
+        var dashed = TableTestSupport.BindTheme("navigation:\n  toc:\n    leader: \"-\"\n    indent: 20\n", out var diagnostics);
+        var none = TableTestSupport.BindTheme("navigation:\n  toc:\n    leader: \" \"\n", out _);
+        var parts = new[] { TocTestSupport.Generated(), TocTestSupport.Body("# A\n\n## B\n\ntext\n") };
+
+        // Act
+        var withDashes = TocTestSupport.Lay(parts, dashed);
+        var withoutLeader = TocTestSupport.Lay(parts, none);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        var dashLine = TocTestSupport.TocLines(withDashes)[1].Line;
+        Assert.Contains(dashLine.Runs, run => run.Text.StartsWith("- -", StringComparison.Ordinal));
+        Assert.Equal(92, TocTestSupport.TocLines(withDashes)[2].Line.Runs[0].X);
+        Assert.DoesNotContain(TocTestSupport.TocLines(withoutLeader)[1].Line.Runs, run => run.Text.Contains('.', StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Proves that a long title wraps, only the last line carries the leader and the label, and later lines are indented
+    ///     like the title.
+    /// </summary>
+    [Fact]
+    public void TocLayout_LongTitle_WrapsWithLabelOnLastLine()
+    {
+        // Arrange
+        var long_ = LayoutTestSupport.Words(30);
+        var layout = TocTestSupport.Lay([TocTestSupport.Generated(), TocTestSupport.Body($"# {long_}\n\ntext\n\n# Short\n\ntext\n")]);
+
+        // Act
+        var lines = TocTestSupport.TocLines(layout).Skip(1).Select(entry => entry.Line).ToList();
+
+        // Assert: several lines for the long entry, then one for the short one
+        Assert.True(lines.Count > 2);
+        var wrapped = lines.Take(lines.Count - 1).ToList();
+        Assert.All(wrapped.Take(wrapped.Count - 1), line => Assert.DoesNotContain(line.Runs, run => run.Text.StartsWith('.')));
+        Assert.Contains(wrapped[^1].Runs, run => run.Text.StartsWith('.'));
+        Assert.Equal("2", TocTestSupport.Last(wrapped[^1]));
+        Assert.Equal("Short", TocTestSupport.First(lines[^1]));
+    }
+
+    /// <summary>
+    ///     Proves that an entry never splits across pages: each page of the table of contents ends with a line that carries a label.
+    /// </summary>
+    [Fact]
+    public void TocLayout_Entries_NeverSplitAcrossPages()
+    {
+        // Arrange: many wrapped entries, so that the table of contents is several pages long
+        var body = string.Concat(Enumerable.Range(1, 90).Select(i => $"# {LayoutTestSupport.Words(14 + (i % 9))} {i}\n\ntext\n\n"));
+
+        // Act
+        var layout = TocTestSupport.Lay([TocTestSupport.Generated(), TocTestSupport.Body(body)]);
+
+        // Assert
+        var byPage = TocTestSupport.TocLines(layout).GroupBy(entry => entry.Page).ToList();
+        Assert.True(byPage.Count > 1);
+        foreach (var page in byPage)
+        {
+            var last = page.Last().Line;
+            Assert.Equal(TocTestSupport.RightEdge, last.Runs[^1].X + last.Runs[^1].Width, 0.01);
+            Assert.True(page.First().Line.Runs[0].X >= 72);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that a document with no headings gets only the title and an Info diagnostic.
+    /// </summary>
+    [Fact]
+    public void TocLayout_NothingToList_TitleOnlyWithInfo()
+    {
+        // Act
+        var layout = TocTestSupport.Lay([TocTestSupport.Generated(), TocTestSupport.Body("Just text.\n"), TocTestSupport.Generated(PartKind.ListOfTables, index: 2)]);
+
+        // Assert
+        var info = layout.Diagnostics.Where(d => d.Code == DiagnosticCodes.NothingToList).ToList();
+        Assert.Equal(2, info.Count);
+        Assert.All(info, d => Assert.Equal(DiagnosticSeverity.Info, d.Severity));
+        Assert.Single(TocTestSupport.TocLines(layout), entry => entry.Page == 0);
+        Assert.Equal(3, layout.PageCount);
+    }
+
+    /// <summary>
+    ///     Proves that the list of tables shows the label and caption with the page of the table, and a caption with no
+    ///     number shows its text only.
+    /// </summary>
+    [Fact]
+    public void TocLayout_ListOfTables_ShowsCaptionsWithPages()
+    {
+        // Arrange
+        var markdown = "# Intro\n\nTable: First caption\n\n| a |\n|---|\n| 1 |\n\n" + string.Join("\n\n", Enumerable.Range(0, 40).Select(i => LayoutTestSupport.Words(60 + i)))
+            + "\n\nTable: Second caption\n\n| b |\n|---|\n| 2 |\n";
+
+        // Act
+        var layout = TocTestSupport.Lay([TocTestSupport.Generated(PartKind.ListOfTables), TocTestSupport.Body(markdown)]);
+
+        // Assert
+        var entries = TocTestSupport.TocLines(layout).Skip(1).Select(entry => entry.Line).ToList();
+        Assert.Equal(["Table 1: First caption", "Table 2: Second caption"], entries.Select(TocTestSupport.First));
+        var labels = TocTestSupport.LabelsOfDestinations(layout);
+        Assert.Equal([labels["pm:table-1"], labels["pm:table-2"]], entries.Select(TocTestSupport.Last));
+        Assert.NotEqual(labels["pm:table-1"], labels["pm:table-2"]);
+    }
+
+    /// <summary>
+    ///     Proves that the list of figures lists figures and not tables, and that captions without number show text only.
+    /// </summary>
+    [Fact]
+    public void TocLayout_ListOfFigures_ListsFiguresWithOrWithoutNumber()
+    {
+        // Arrange
+        using var workspace = new FigureWorkspace();
+        workspace.Write("pic.png", TestImages.Png(40, 20));
+        var plain = TableTestSupport.BindTheme("styles:\n  figure:\n    number: false\n", out _);
+        var parts = new[] { TocTestSupport.Generated(PartKind.ListOfFigures), TocTestSupport.Body("![A figure](pic.png)\n\nTable: A table\n\n| a |\n|---|\n| 1 |\n") };
+
+        // Act
+        var numbered = Lay(workspace, parts, LayoutTestSupport.DefaultTheme());
+        var unnumbered = Lay(workspace, parts, plain);
+
+        // Assert
+        Assert.Equal(["Figure 1: A figure"], TocTestSupport.TocLines(numbered).Skip(1).Select(entry => TocTestSupport.First(entry.Line)));
+        Assert.Equal(["A figure"], TocTestSupport.TocLines(unnumbered).Skip(1).Select(entry => TocTestSupport.First(entry.Line)));
+    }
+
+    private static PageLayout Lay(FigureWorkspace workspace, PartInput[] parts, Theme theme) =>
+        TocTestSupport.Lay(parts, theme, LayoutOptions.Default with { Images = workspace.Library });
+
+    /// <summary>
+    ///     Proves that a document with no generated part is laid out exactly as before: the same pages from the one-part
+    ///     entry point and from the explicit parts.
+    /// </summary>
+    [Fact]
+    public void TocLayout_NoGeneratedPart_IsLaidOutOnce()
+    {
+        // Arrange
+        var document = TableTestSupport.Parse(TocTestSupport.Chapters(40)).Document;
+
+        // Act
+        var single = Paginator.Paginate(document, LayoutTestSupport.DefaultTheme(), FontLibrary.Default, "Test");
+        var parts = TocTestSupport.Lay([new PartInput("body", 0, null, false, document)]);
+
+        // Assert
+        Assert.Equal(single.PageCount, parts.PageCount);
+        Assert.Equal(LayoutTestSupport.ContentLines(single), LayoutTestSupport.ContentLines(parts));
+        Assert.DoesNotContain(parts.Diagnostics, d => d.Code is DiagnosticCodes.TableOfContentsUnstable or DiagnosticCodes.NothingToList);
+    }
+}

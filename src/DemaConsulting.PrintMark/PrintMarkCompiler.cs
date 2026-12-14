@@ -300,10 +300,11 @@ public sealed class PrintMarkCompiler
 
         var parts = new List<PartInput>();
         var chapter = 0;
-        foreach (var part in project.Spec.Parts.Where(part => !part.Kind.IsGenerated()))
+        foreach (var part in project.Spec.Parts)
         {
+            // A generated part has no files; its rows come from the headings and captions of the document
             var names = new HashSet<string>(part.Sources, StringComparer.Ordinal);
-            var blocks = document.Blocks.Where(block => names.Contains(block.SourceName)).ToList();
+            var blocks = part.Kind.IsGenerated() ? [] : document.Blocks.Where(block => names.Contains(block.SourceName)).ToList();
             var fields = part.Kind == PartKind.Content ? PartFields(part, blocks, parsed.FrontMatter, ++chapter) : new Dictionary<string, string>();
             parts.Add(new PartInput(part.Id, parts.Count, part.Template, part.Start == PartStart.Next, new Document(part.Sources, blocks))
             {
@@ -313,6 +314,8 @@ public sealed class PrintMarkCompiler
                 Run = part.Run,
                 Restart = part.Restart,
                 Numbered = part.Numbered,
+                Title = part.Title,
+                Depth = part.Depth,
                 Fields = fields
             });
         }

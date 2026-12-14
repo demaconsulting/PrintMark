@@ -42,6 +42,8 @@ internal sealed class ThemeBinder
 
     private static readonly string[] HeadingNames = ["h1", "h2", "h3", "h4", "h5", "h6"];
 
+    private static readonly string[] TocStyleNames = ["toc-title", "toc-1", "toc-2", "toc-3", "toc-4", "toc-5", "toc-6"];
+
     private readonly List<Diagnostic> _diagnostics;
 
     private readonly YamlBinder _binder;
@@ -193,21 +195,49 @@ internal sealed class ThemeBinder
             return result;
         }
 
-        _binder.CheckKeys(map, ["bookmarks"], "'navigation'");
-        if (map.Find("bookmarks")?.Value is not { } bookmarksNode || _binder.AsMap(bookmarksNode, "'navigation.bookmarks'") is not { } bookmarks)
+        _binder.CheckKeys(map, ["bookmarks", "toc"], "'navigation'");
+        var baseline = result.Bookmarks;
+        if (map.Find("bookmarks")?.Value is { } bookmarksNode && _binder.AsMap(bookmarksNode, "'navigation.bookmarks'") is { } bookmarks)
         {
-            return result;
+            _binder.CheckKeys(bookmarks, ["enabled", "depth", "open-depth"], "'navigation.bookmarks'");
+            result = result with
+            {
+                Bookmarks = new BookmarkStyle(
+                    bookmarks.Find("enabled") is { } enabled ? _binder.AsBool(enabled.Value, "'enabled'") ?? baseline.Enabled : baseline.Enabled,
+                    bookmarks.Find("depth") is { } depth ? _binder.AsInt(depth.Value, "'depth'", 1, 6) ?? baseline.Depth : baseline.Depth,
+                    bookmarks.Find("open-depth") is { } open ? _binder.AsInt(open.Value, "'open-depth'", 0, 6) ?? baseline.OpenDepth : baseline.OpenDepth)
+            };
         }
 
-        _binder.CheckKeys(bookmarks, ["enabled", "depth", "open-depth"], "'navigation.bookmarks'");
-        var baseline = result.Bookmarks;
-        return result with
+        if (map.Find("toc")?.Value is { } tocNode && _binder.AsMap(tocNode, "'navigation.toc'") is { } toc)
         {
-            Bookmarks = new BookmarkStyle(
-                bookmarks.Find("enabled") is { } enabled ? _binder.AsBool(enabled.Value, "'enabled'") ?? baseline.Enabled : baseline.Enabled,
-                bookmarks.Find("depth") is { } depth ? _binder.AsInt(depth.Value, "'depth'", 1, 6) ?? baseline.Depth : baseline.Depth,
-                bookmarks.Find("open-depth") is { } open ? _binder.AsInt(open.Value, "'open-depth'", 0, 6) ?? baseline.OpenDepth : baseline.OpenDepth)
-        };
+            _binder.CheckKeys(toc, ["depth", "leader", "indent", "page-gap", "title"], "'navigation.toc'");
+            var start = result.Toc;
+            var leader = start.Leader;
+            if (toc.Find("leader") is { } leaderEntry && _binder.AsText(leaderEntry.Value, "'leader'") is { } leaderText)
+            {
+                if (leaderText.Length == 1 && !char.IsControl(leaderText[0]))
+                {
+                    leader = leaderText;
+                }
+                else
+                {
+                    _binder.Error(leaderEntry.Value, "'leader' must be one printable character, such as '.' (a space for no leader).");
+                }
+            }
+
+            result = result with
+            {
+                Toc = new TocStyle(
+                    toc.Find("depth") is { } tocDepth ? _binder.AsInt(tocDepth.Value, "'depth'", 1, 6) ?? start.Depth : start.Depth,
+                    leader,
+                    toc.Find("indent") is { } indent ? Number(indent.Value, "'indent'", 0, 200) ?? start.Indent : start.Indent,
+                    toc.Find("page-gap") is { } gap ? Number(gap.Value, "'page-gap'", 0, 200) ?? start.PageGap : start.PageGap,
+                    toc.Find("title") is { } title ? _binder.AsText(title.Value, "'title'") ?? start.Title : start.Title)
+            };
+        }
+
+        return result;
     }
 
     private Theme ReadStyles(Theme theme, YamlMap? styles)
@@ -222,6 +252,7 @@ internal sealed class ThemeBinder
         var furnitureBase = new BlockStyle(theme.Furniture.Text, 0, 0, TextAlignment.Left);
         YamlMap? tableMap = null;
         YamlMap? captionMap = null;
+        var tocMaps = new List<(string Name, YamlMap Map)>();
         foreach (var entry in styles.Entries)
         {
             if (entry.Value is YamlScalar { IsNone: true } || _binder.AsMap(entry.Value, $"The style '{entry.Key}'") is not { } map)
@@ -264,6 +295,11 @@ internal sealed class ThemeBinder
                     {
                         headings[index] = ReadBlock(map, headings[index], entry.Key);
                     }
+                    else if (TocStyleNames.Contains(entry.Key))
+                    {
+                        // Read once the body and headings are final, because these styles follow them
+                        tocMaps.Add((entry.Key, map));
+                    }
                     else
                     {
                         custom[entry.Key] = ReadBlock(map, custom.TryGetValue(entry.Key, out var existing) ? existing : furnitureBase, entry.Key);
@@ -277,6 +313,11 @@ internal sealed class ThemeBinder
 
         // Tables and captions follow the body text unless they say otherwise, so they are read once the body is final
         var withTables = theme with { Headings = headings, Styles = custom };
+        foreach (var (name, tocMap) in tocMaps)
+        {
+            custom[name] = ReadBlock(tocMap, custom.TryGetValue(name, out var existingToc) ? existingToc : withTables.DefaultTocStyle(name), name);
+        }
+
         if (tableMap is not null)
         {
             withTables = withTables with { Table = ReadTable(tableMap, withTables.EffectiveTable) };

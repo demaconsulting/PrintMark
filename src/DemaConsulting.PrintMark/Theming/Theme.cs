@@ -472,6 +472,46 @@ internal sealed record Theme(
     public CaptionStyle EffectiveCaption => Caption ?? CaptionStyle.For(Body.Text);
 
     /// <summary>
+    ///     Gets the style of the title of a table of contents or list: the <c>toc-title</c> style, or the level-1 heading
+    ///     style without numbering room, start rule, and with room below.
+    /// </summary>
+    public BlockStyle TocTitleStyle => Styles.TryGetValue("toc-title", out var style) ? style : DefaultTocTitle();
+
+    /// <summary>
+    ///     Gets the style of the entries of one level of a table of contents: the <c>toc-N</c> style, or the body style
+    ///     (level 1 in bold with some room above).
+    /// </summary>
+    /// <param name="level">The level of the heading, 1 through 6.</param>
+    /// <returns>The block style.</returns>
+    public BlockStyle GetTocEntryStyle(int level)
+    {
+        level = Math.Clamp(level, 1, HeadingLevels);
+        return Styles.TryGetValue("toc-" + level.ToString(CultureInfo.InvariantCulture), out var style) ? style : DefaultTocEntry(level);
+    }
+
+    /// <summary>
+    ///     Gets the style that a <c>toc-N</c> or <c>toc-title</c> style starts from when the theme names it.
+    /// </summary>
+    /// <param name="name">The style name, <c>toc-title</c> or <c>toc-1</c> to <c>toc-6</c>.</param>
+    /// <returns>The block style.</returns>
+    public BlockStyle DefaultTocStyle(string name)
+    {
+        if (name == "toc-title")
+        {
+            return DefaultTocTitle();
+        }
+
+        var level = name.Length > 4 && char.IsDigit(name[4]) ? name[4] - '0' : 1;
+        return DefaultTocEntry(level);
+    }
+
+    private BlockStyle DefaultTocTitle() =>
+        GetHeading(1) with { SpaceBefore = 0, SpaceAfter = 12, StartsPage = false, StartSide = null, KeepWithNext = true };
+
+    private BlockStyle DefaultTocEntry(int level) =>
+        new(Body.Text with { Bold = level == 1 || Body.Text.Bold }, level == 1 ? 6 : 0, 0, TextAlignment.Left);
+
+    /// <summary>
     ///     The heading field; assigned from the constructor parameter and from <c>with</c> expressions, always as a
     ///     private read-only snapshot of exactly <see cref="HeadingLevels"/> entries.
     /// </summary>

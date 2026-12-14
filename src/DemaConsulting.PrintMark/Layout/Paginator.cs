@@ -36,6 +36,16 @@ internal sealed record PartInput(string Id, int Index, string? Template, bool St
     public string Run { get; init; } = "main";
 
     /// <summary>
+    ///     Gets the title of a generated part (table of contents or list), or <see langword="null"/> for the default.
+    /// </summary>
+    public string? Title { get; init; }
+
+    /// <summary>
+    ///     Gets the deepest heading level that a table of contents lists, or <see langword="null"/> for the default of the theme.
+    /// </summary>
+    public int? Depth { get; init; }
+
+    /// <summary>
     ///     Gets a value indicating whether the numbering of the run restarts at this part.
     /// </summary>
     public bool Restart { get; init; }
@@ -71,6 +81,11 @@ internal sealed record LayoutOptions(IReadOnlyDictionary<string, RunSpec> Runs, 
     ///     Gets the images that the layers draw; <see langword="null"/> for none.
     /// </summary>
     public ImageLibrary? Images { get; init; }
+
+    /// <summary>
+    ///     Gets the number of layout passes after which the page numbers of a table of contents are given up as unstable.
+    /// </summary>
+    public int MaxTocPasses { get; init; } = 5;
 }
 
 /// <summary>
@@ -127,6 +142,12 @@ internal static class Paginator
     ///     first row) with the start rule of the heading style, so both together cause one break and at most one blank page.
     /// </remarks>
     private sealed record Entry(FlowRow Row, PartInput Part, PageTemplate Template, bool ForceBreak, bool FirstOfPart, PageSide? StartSide);
+
+    /// <summary>
+    ///     One part with what pass 1 decided about it: the templates, the content width, and the rows of a content or cover
+    ///     part (<see langword="null"/> for a generated part, whose rows depend on the page labels).
+    /// </summary>
+    private sealed record PartPlan(PartInput Part, PageTemplate Template, PageTemplate FirstTemplate, double Width, IReadOnlyList<FlowRow>? Rows, bool IsCover);
 
     /// <summary>
     ///     One physical page while the layout is being resolved.
@@ -207,11 +228,10 @@ internal static class Paginator
             ? new Dictionary<string, PageTemplate>(StringComparer.Ordinal) { ["default"] = LegacyTemplate(theme) }
             : theme.Templates;
 
-        // Pass 1: rows of each part, one stream, one list of pages
-        var entries = new List<Entry>();
-        PageTemplate? previous = null;
-        var previousWasCover = false;
-        foreach (var part in parts.Where(part => !part.Kind.IsGenerated()))
+        // Pass 1: the plan of each part (template, width, and the rows of content and cover parts, laid out once so that
+        // section and caption numbers run once); the rows of generated parts follow from the labels of the pages
+        var plans = new List<PartPlan>();
+        foreach (var part in parts)
         {
             var template = ChooseTemplate(part, theme, templates, diagnostics);
             var firstTemplate = part.FirstTemplate is null ? template : ChooseNamed(part, part.FirstTemplate, templates, diagnostics);
@@ -227,97 +247,193 @@ internal static class Paginator
             }
 
             var isCover = part.Kind is PartKind.Cover or PartKind.BackCover;
-            IReadOnlyList<FlowRow> rows = isCover
-                ? [new FlowRow(0, 0, [], false, 0, 1)]
-                : ContinueWith(layouter, template.ScopedTheme ?? theme, part, width, ContentHeightOf(template, firstTemplate, context));
-
-            // A cover is one page of its own; so is any part that has a first-page template or a start rule
-            var startsNew = part.StartsNewPage || part.Start != PartStart.Any || part.FirstTemplate is not null || isCover || previousWasCover;
-            var partSide = part.Start switch
+            var isGenerated = part.Kind.IsGenerated();
+            IReadOnlyList<FlowRow>? rows = null;
+            if (isCover)
             {
-                PartStart.Recto => (PageSide?)PageSide.Recto,
-                PartStart.Verso => PageSide.Verso,
-                _ => null
-            };
-            for (var i = 0; i < rows.Count; i++)
+                rows = [new FlowRow(0, 0, [], false, 0, 1)];
+            }
+            else if (!isGenerated)
             {
-                // The start rule of the part and that of a heading style on its first row are one rule: one break, at most one blank page
-                var first = i == 0;
-                var side = first ? partSide ?? rows[i].StartSide : rows[i].StartSide;
-                var force = entries.Count > 0
-                    && ((first && (startsNew || !ReferenceEquals(previous, template)))
-                        || rows[i].StartsPage
-                        || rows[i].StartSide is not null);
-                entries.Add(new Entry(rows[i], part, first ? firstTemplate : template, force, first, side));
+                rows = ContinueWith(layouter, template.ScopedTheme ?? theme, part, width, ContentHeightOf(template, firstTemplate, context));
             }
 
-            if (rows.Count > 0)
-            {
-                previous = template;
-                previousWasCover = isCover;
-            }
+            plans.Add(new PartPlan(part, template, firstTemplate, width, rows, isCover));
         }
 
         diagnostics.InsertRange(0, layouter.Diagnostics);
         var firstPart = parts.FirstOrDefault(part => !part.Kind.IsGenerated());
         var emptyTemplate = ChooseTemplate(firstPart, theme, templates, diagnostics);
-        var pageEntries = SplitIntoPages(entries, entry => ContentArea(entry.Template, context), theme.Typography);
 
-        // Pass 1b: the physical pages; a start rule that lands on the wrong side gets a blank page in front of it
-        var builds = new List<PageBuild>();
-        if (pageEntries.Count == 0)
+        // The destinations that a generated part can list, in document order
+        var navItems = plans
+            .Where(plan => plan.Rows is not null)
+            .SelectMany(plan => plan.Rows!)
+            .Select(row => row.Nav)
+            .OfType<NavMark>()
+            .ToList();
+        var hasGenerated = plans.Any(plan => plan.Part.Kind.IsGenerated());
+
+        // The entries of all parts for the page labels that the generated parts print
+        List<Entry> BuildEntries(IReadOnlyDictionary<string, string> labels)
         {
-            builds.Add(new PageBuild { Template = emptyTemplate, Part = firstPart, Role = PageRole.First, Run = firstPart?.Run ?? MainRun });
+            var entries = new List<Entry>();
+            PageTemplate? previous = null;
+            var previousWasCover = false;
+            var previousWasGenerated = false;
+            foreach (var plan in plans)
+            {
+                var part = plan.Part;
+                var template = plan.Template;
+                var isGenerated = part.Kind.IsGenerated();
+                IReadOnlyList<FlowRow> rows;
+                if (plan.Rows is { } fixedRows)
+                {
+                    rows = fixedRows;
+                }
+                else
+                {
+                    var known = layouter.Diagnostics.Count;
+                    layouter.UseTheme(template.ScopedTheme ?? theme);
+                    rows = layouter.LayoutGenerated(part.Kind, part.Title, part.Depth, navItems, labels, plan.Width);
+                    diagnostics.AddRange(layouter.Diagnostics.Skip(known));
+                }
+
+                // A cover is one page of its own; so is any part that has a first-page template or a start rule
+                var startsNew = part.StartsNewPage || part.Start != PartStart.Any || part.FirstTemplate is not null
+                    || plan.IsCover || previousWasCover || isGenerated || previousWasGenerated;
+                var partSide = part.Start switch
+                {
+                    PartStart.Recto => (PageSide?)PageSide.Recto,
+                    PartStart.Verso => PageSide.Verso,
+                    _ => null
+                };
+                for (var i = 0; i < rows.Count; i++)
+                {
+                    // The start rule of the part and that of a heading style on its first row are one rule: one break, at most one blank page
+                    var first = i == 0;
+                    var side = first ? partSide ?? rows[i].StartSide : rows[i].StartSide;
+                    var force = entries.Count > 0
+                        && ((first && (startsNew || !ReferenceEquals(previous, template)))
+                            || rows[i].StartsPage
+                            || rows[i].StartSide is not null);
+                    entries.Add(new Entry(rows[i], part, first ? plan.FirstTemplate : template, force, first, side));
+                }
+
+                if (rows.Count > 0)
+                {
+                    previous = template;
+                    previousWasCover = plan.IsCover;
+                    previousWasGenerated = isGenerated;
+                }
+            }
+
+            return entries;
         }
 
-        var blankReported = false;
-        foreach (var rows in pageEntries)
+        // Pass 1b and 1c: the physical pages and their numbers
+        List<PageBuild> BuildPages(List<Entry> entries)
         {
-            var head = rows[0];
-            if (head.StartSide is { } wanted && SideOf(builds.Count + 1, options.FirstPageSide) != wanted)
+            var pageEntries = SplitIntoPages(entries, entry => ContentArea(entry.Template, context), theme.Typography);
+
+            // Pass 1b: the physical pages; a start rule that lands on the wrong side gets a blank page in front of it
+            var builds = new List<PageBuild>();
+            if (pageEntries.Count == 0)
             {
-                var before = builds.Count > 0 ? builds[^1] : null;
+                builds.Add(new PageBuild { Template = emptyTemplate, Part = firstPart, Role = PageRole.First, Run = firstPart?.Run ?? MainRun });
+            }
+
+            var blankReported = false;
+            foreach (var rows in pageEntries)
+            {
+                var head = rows[0];
+                if (head.StartSide is { } wanted && SideOf(builds.Count + 1, options.FirstPageSide) != wanted)
+                {
+                    var before = builds.Count > 0 ? builds[^1] : null;
+                    builds.Add(new PageBuild
+                    {
+                        Template = BlankTemplate(theme, templates, before?.Template ?? head.Template, diagnostics, ref blankReported),
+                        Part = before?.Part ?? head.Part,
+                        Role = PageRole.Blank,
+                        Run = before?.Run ?? head.Part.Run,
+                        IsBlank = true
+                    });
+                }
+
                 builds.Add(new PageBuild
                 {
-                    Template = BlankTemplate(theme, templates, before?.Template ?? head.Template, diagnostics, ref blankReported),
-                    Part = before?.Part ?? head.Part,
-                    Role = PageRole.Blank,
-                    Run = before?.Run ?? head.Part.Run,
-                    IsBlank = true
+                    Rows = rows,
+                    Template = head.Template,
+                    Part = head.Part,
+                    Role = head.FirstOfPart ? PageRole.First : PageRole.Body,
+                    Run = head.Part.Run,
+                    Restart = head.FirstOfPart && head.Part.Restart
                 });
             }
 
-            builds.Add(new PageBuild
+            // Pass 1c: page numbers by run; the pages of a run (or of the stretch of it since a restart) are counted together
+            var next = new Dictionary<string, int>(StringComparer.Ordinal);
+            var segment = new Dictionary<string, int>(StringComparer.Ordinal);
+            foreach (var build in builds)
             {
-                Rows = rows,
-                Template = head.Template,
-                Part = head.Part,
-                Role = head.FirstOfPart ? PageRole.First : PageRole.Body,
-                Run = head.Part.Run,
-                Restart = head.FirstOfPart && head.Part.Restart
-            });
+                var spec = RunOf(options, build.Run);
+                if (!next.ContainsKey(build.Run) || build.Restart)
+                {
+                    next[build.Run] = spec.Start;
+                    segment[build.Run] = segment.GetValueOrDefault(build.Run) + 1;
+                }
+
+                build.Segment = segment[build.Run];
+                build.Numbered = !(build.IsBlank && spec.Blanks == BlankPolicy.Skip);
+                if (build.Numbered)
+                {
+                    build.Number = next[build.Run]++;
+                }
+            }
+
+            return builds;
         }
 
-        // Pass 1c: page numbers by run; the pages of a run (or of the stretch of it since a restart) are counted together
-        var next = new Dictionary<string, int>(StringComparer.Ordinal);
-        var segment = new Dictionary<string, int>(StringComparer.Ordinal);
-        var counted = new Dictionary<(string, int), int>();
-        foreach (var build in builds)
+        // Settling: the page labels that a generated part prints depend on how many pages it takes, so the pages are
+        // laid out again with the labels of the last pass until the labels stop changing; a document with no
+        // generated part is laid out once
+        var settled = new Dictionary<string, string>(StringComparer.Ordinal);
+        List<PageBuild> builds;
+        var pass = 0;
+        while (true)
         {
-            var spec = RunOf(options, build.Run);
-            if (!next.ContainsKey(build.Run) || build.Restart)
+            pass++;
+            builds = BuildPages(BuildEntries(settled));
+            if (!hasGenerated)
             {
-                next[build.Run] = spec.Start;
-                segment[build.Run] = segment.GetValueOrDefault(build.Run) + 1;
+                break;
             }
 
-            build.Segment = segment[build.Run];
-            build.Numbered = !(build.IsBlank && spec.Blanks == BlankPolicy.Skip);
-            if (build.Numbered)
+            var printed = LabelsOf(builds, options);
+            var stable = printed.Count == settled.Count && printed.All(pair => settled.TryGetValue(pair.Key, out var used) && used == pair.Value);
+            if (stable)
             {
-                build.Number = next[build.Run]++;
-                counted[(build.Run, build.Segment)] = counted.GetValueOrDefault((build.Run, build.Segment)) + 1;
+                break;
             }
+
+            if (pass >= options.MaxTocPasses)
+            {
+                diagnostics.Add(new Diagnostic(
+                    DiagnosticSeverity.Warning,
+                    DiagnosticCodes.TableOfContentsUnstable,
+                    $"The page numbers of the table of contents did not settle after {options.MaxTocPasses} passes; the numbers of the last pass are printed and some may be off by a page.",
+                    null,
+                    null));
+                break;
+            }
+
+            settled = printed;
+        }
+
+        var counted = new Dictionary<(string, int), int>();
+        foreach (var build in builds.Where(build => build.Numbered))
+        {
+            counted[(build.Run, build.Segment)] = counted.GetValueOrDefault((build.Run, build.Segment)) + 1;
         }
 
         // Pass 2: identity, late fields, position, furniture
@@ -392,6 +508,34 @@ internal static class Paginator
             ? theme.Page
             : new PageSetup(geometry.Width, geometry.Height, theme.Page.Margins);
         return new PageLayout(setup, pages, RemoveDuplicates(diagnostics)) { Labels = options.WriteLabels ? labels : null, Outline = outline };
+    }
+
+    /// <summary>
+    ///     Gets the label that a page prints for its number (the text of <c>{page}</c>): the number in the style of the run
+    ///     with its prefix; empty for a page that takes no number.
+    /// </summary>
+    private static string LabelOf(PageBuild build, LayoutOptions options)
+    {
+        var spec = RunOf(options, build.Run);
+        return build.Numbered ? (spec.Prefix ?? string.Empty) + PageNumbering.Format(spec.Style, build.Number) : string.Empty;
+    }
+
+    /// <summary>
+    ///     Collects the label of the page that each destination is on.
+    /// </summary>
+    private static Dictionary<string, string> LabelsOf(List<PageBuild> builds, LayoutOptions options)
+    {
+        var labels = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var build in builds)
+        {
+            var label = LabelOf(build, options);
+            foreach (var nav in build.Rows.Select(entry => entry.Row.Nav).OfType<NavMark>())
+            {
+                labels[nav.Dest] = label;
+            }
+        }
+
+        return labels;
     }
 
     /// <summary>
@@ -587,6 +731,7 @@ internal static class Paginator
         {
             PartKind.Cover => theme.Defaults.CoverTemplate,
             PartKind.BackCover => theme.Defaults.BackCoverTemplate,
+            PartKind.Toc or PartKind.ListOfFigures or PartKind.ListOfTables => theme.Defaults.TocTemplate,
             _ => theme.Defaults.ContentTemplate
         });
         if (templates.TryGetValue(name, out var found))

@@ -83,7 +83,13 @@ internal enum StructureKind
     Caption,
 
     /// <summary>A figure: an image or diagram; the node carries its alternative text.</summary>
-    Figure
+    Figure,
+
+    /// <summary>A table of contents or a list of figures or tables.</summary>
+    Toc,
+
+    /// <summary>One entry of a table of contents.</summary>
+    TocItem
 }
 
 /// <summary>

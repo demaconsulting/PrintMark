@@ -138,6 +138,17 @@ internal static class DiagnosticCodes
     public const string LinkTargetNotFound = "PM0028";
 
     /// <summary>
+    ///     The page numbers of a table of contents did not settle within the allowed number of layout passes (Warning);
+    ///     the numbers of the last pass are printed.
+    /// </summary>
+    public const string TableOfContentsUnstable = "PM0029";
+
+    /// <summary>
+    ///     A table of contents or list found nothing to list (Info); only its title is printed.
+    /// </summary>
+    public const string NothingToList = "PM0030";
+
+    /// <summary>
     ///     A theme extends itself or extends too many themes deep (Error).
     /// </summary>
     public const string ThemeCycle = "PM0020";

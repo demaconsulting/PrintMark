@@ -91,6 +91,8 @@ internal sealed class StructureTagger
             StructureKind.TableCell => PdfStandardStructureType.TD,
             StructureKind.Caption => PdfStandardStructureType.Caption,
             StructureKind.Figure => PdfStandardStructureType.Figure,
+            StructureKind.Toc => PdfStandardStructureType.TOC,
+            StructureKind.TocItem => PdfStandardStructureType.TOCI,
             _ => throw new ArgumentOutOfRangeException(nameof(node), node.Kind, "Unknown structure kind.")
         };
     }
