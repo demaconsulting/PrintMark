@@ -362,20 +362,26 @@ public class ProjectLoaderTests
     ///     Proves that theme files and overrides are carried and reported as not applied yet.
     /// </summary>
     [Fact]
-    public void ProjectLoader_Load_ThemeInputs_AreCarriedAndWarned()
+    public void ProjectLoader_Load_ThemeInputs_AreLayeredAndApplied()
     {
         // Arrange
         using var scratch = ScratchDirectory.Create("printmark_test_");
         Write(scratch, "p/printmark.yaml", "printmark: 1\nfiles: [a.md]\ntheme: [t.yaml]\noverrides: {typography: {justify: true}}\n");
         Write(scratch, "p/a.md", "x\n");
+        Write(scratch, "p/t.yaml", "printmark-theme: 1\ntypography: {widows: 3}\n");
+        Write(scratch, "cli.yaml", "printmark-theme: 1\ntypography: {orphans: 4}\n");
 
         // Act
         var project = Load(scratch, "p/printmark.yaml", new ProjectOverrides { ThemeFiles = ["cli.yaml"] });
 
-        // Assert: project themes first, then the command line; two warnings; the node tree is on the model
+        // Assert: project themes first, then the command line, then the overrides; nothing is reported or ignored
         Assert.Equal(["p/t.yaml", "cli.yaml"], project.ThemeFiles);
-        Assert.Equal(2, project.Diagnostics.Count(d => d is { Severity: DiagnosticSeverity.Warning, Code: DiagnosticCodes.LaterFeature }));
+        Assert.Empty(project.Diagnostics);
         Assert.NotNull(project.Model!.Overrides);
+        var typography = project.Spec.Theme.Typography;
+        Assert.Equal(3, typography.Widows);
+        Assert.Equal(4, typography.Orphans);
+        Assert.True(typography.Justify);
     }
 
     /// <summary>

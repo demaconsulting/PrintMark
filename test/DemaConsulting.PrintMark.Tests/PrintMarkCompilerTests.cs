@@ -313,9 +313,9 @@ public class PrintMarkCompilerTests
         Assert.Null(options.Subject);
         Assert.Empty(options.Keywords);
         Assert.Equal("en-US", options.Language);
-        Assert.Equal(PageSize.Letter, options.PageSize);
-        Assert.False(options.Justify);
-        Assert.False(options.NumberHeadings);
+        Assert.Null(options.PageSize);
+        Assert.Null(options.Justify);
+        Assert.Null(options.NumberHeadings);
         Assert.Null(options.CreationDate);
         Assert.True(options.CompressStreams);
     }

@@ -1,0 +1,317 @@
+using DemaConsulting.FileScope;
+using DemaConsulting.PrintMark.Layout;
+
+namespace DemaConsulting.PrintMark.Tests.Layout;
+
+/// <summary>
+///     System tests for themed projects: mirrored margins with a gutter, header and footer rows with fields and rules,
+///     page identity and the two-pass layout, per-part templates, heading numbers, kerning, justification, and custom fonts,
+///     all read back from the finished PDF file.
+/// </summary>
+public class ThemedProjectTests
+{
+    private const string Heading = "# Alpha\n\nAlpha text.\n\n# Beta\n\nBeta text.\n\n# Gamma\n\nGamma text.\n";
+
+    private static void Write(ScratchDirectory scratch, string relative, string text)
+    {
+        var path = Path.Join(scratch.Path, relative);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, text);
+    }
+
+    private static PdfReadback Build(ScratchDirectory scratch, string project, out CompileResult result, CompileOptions? options = null)
+    {
+        using var scope = Scope.Trusted(scratch.Path);
+        var loaded = PrintMarkProject.Load(scope, project);
+        Assert.False(loaded.HasErrors, string.Join("; ", loaded.Diagnostics.Select(d => d.Message)));
+        var bytes = new PrintMarkCompiler(options ?? new CompileOptions { CompressStreams = false }).Compile(loaded, out result);
+        return PdfReadback.Open(bytes);
+    }
+
+    private static string Words(int count) => string.Join(' ', Enumerable.Range(0, count).Select(i => "word" + (i % 17)));
+
+    /// <summary>
+    ///     Proves the look of the sample theme: mirrored footer <c>Page X of Y</c>, a double rule under the header and a
+    ///     single rule above the footer, header text swapped on verso pages, and a frame that moves with the gutter.
+    /// </summary>
+    [Fact]
+    public void ThemedProject_SampleTheme_DrawsFurnitureRulesAndMirroredFrame()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        File.Copy(Path.Join(AppContext.BaseDirectory, "Samples", "themes", "build-notes.theme.yaml"), Path.Join(scratch.Path, "t.yaml"));
+        Write(scratch, "a.md", Heading.Replace("text.", Words(40), StringComparison.Ordinal));
+        Write(scratch, "printmark.yaml", """
+            printmark: 1
+            theme: [t.yaml]
+            metadata: {title: Guide, docnumber: DN, version: "1", company: Acme, customer: Cust, company-address: Addr, docrev: B}
+            files: [a.md]
+            """);
+
+        // Act
+        using var pdf = Build(scratch, "printmark.yaml", out var result);
+
+        // Assert: three pages (every H1 starts a page), page X of Y counts all of them
+        Assert.Equal(3, pdf.PageCount);
+        Assert.Empty(pdf.AccessibilityIssues);
+        Assert.Contains("Page 1 of 3", pdf.Text(0), StringComparison.Ordinal);
+        Assert.Contains("Page 2 of 3", pdf.Text(1), StringComparison.Ordinal);
+        Assert.Contains("Page 3 of 3", pdf.Text(2), StringComparison.Ordinal);
+        Assert.Contains("DN-1", pdf.Text(0), StringComparison.Ordinal);
+        Assert.True(pdf.Lines(0).First(l => l.Text.Contains("DN-1", StringComparison.Ordinal)).Left < 100, "the recto header id starts at the left");
+        Assert.True(pdf.Lines(1).First(l => l.Text.Contains("DN-1", StringComparison.Ordinal)).Left > 300, "the verso header id is on the right");
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+
+        // The rules: two header lines and one footer line, each as wide as the frame, which moves by the gutter
+        var recto = pdf.Rectangles(0);
+        var verso = pdf.Rectangles(1);
+        Assert.Equal(3, recto.Count);
+        Assert.All(recto, r => Assert.Equal(450, r.Width, 0.5));
+        Assert.All(recto, r => Assert.Equal(90, r.Left, 0.5));
+        Assert.All(verso, r => Assert.Equal(72, r.Left, 0.5));
+        Assert.Equal(4, (recto[1].Top + recto[1].Height) - recto[0].Top, 0.05);
+        Assert.Equal(1, recto[2].Height, 0.05);
+    }
+
+    /// <summary>
+    ///     Proves that <c>{section}</c> follows the headings and that a heading style with <c>start: next</c> starts pages.
+    /// </summary>
+    [Fact]
+    public void ThemedProject_SectionField_FollowsLevelOneHeadings()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", Heading);
+        Write(scratch, "printmark.yaml", """
+            printmark: 1
+            files: [a.md]
+            overrides:
+              styles: {h1: {start: next}}
+              page-templates: {default: {header: {all: {left: "Sec: {section}"}}}}
+            """);
+
+        // Act
+        using var pdf = Build(scratch, "printmark.yaml", out _);
+
+        // Assert
+        Assert.Equal(3, pdf.PageCount);
+        Assert.Contains("Sec: Alpha", pdf.Text(0), StringComparison.Ordinal);
+        Assert.Contains("Sec: Beta", pdf.Text(1), StringComparison.Ordinal);
+        Assert.Contains("Sec: Gamma", pdf.Text(2), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves per-part templates and start rules: a part with another template starts a page, <c>start: next</c> too,
+    ///     and the page count of <c>Page X of Y</c> covers all parts.
+    /// </summary>
+    [Fact]
+    public void ThemedProject_Parts_UseTheirTemplatesAndCountTogether()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "First part.\n");
+        Write(scratch, "b.md", "Second part.\n");
+        Write(scratch, "c.md", "Third part.\n");
+        Write(scratch, "printmark.yaml", """
+            printmark: 1
+            parts:
+              - {id: one, files: [a.md], template: plain}
+              - {id: two, files: [b.md]}
+              - {id: three, files: [c.md], start: next}
+            overrides:
+              page-templates:
+                plain: {footer: {all: {center: "P{page}/{pages} {part}"}}}
+            """);
+
+        // Act
+        using var pdf = Build(scratch, "printmark.yaml", out var result);
+
+        // Assert: a different template and start: next both start pages; the second and third part use the default footer
+        Assert.Equal(3, pdf.PageCount);
+        Assert.Contains("P1/3 one", pdf.Text(0), StringComparison.Ordinal);
+        Assert.Contains("Page 2 of 3", pdf.Text(1), StringComparison.Ordinal);
+        Assert.Contains("Page 3 of 3", pdf.Text(2), StringComparison.Ordinal);
+        Assert.Contains("Second part.", pdf.Text(1), StringComparison.Ordinal);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+    }
+
+    /// <summary>
+    ///     Proves that parts that continue with the same template share a page.
+    /// </summary>
+    [Fact]
+    public void ThemedProject_Parts_SameTemplateAndStartAny_ShareAPage()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "First part.\n");
+        Write(scratch, "b.md", "Second part.\n");
+        Write(scratch, "printmark.yaml", "printmark: 1\nparts:\n  - {id: one, files: [a.md]}\n  - {id: two, files: [b.md]}\n");
+
+        // Act
+        using var pdf = Build(scratch, "printmark.yaml", out _);
+
+        // Assert
+        Assert.Equal(1, pdf.PageCount);
+    }
+
+    /// <summary>
+    ///     Proves PM0023 for an unknown template and PM0021 for templates of different page sizes.
+    /// </summary>
+    [Fact]
+    public void ThemedProject_BadTemplates_ReportPm0023AndPm0021()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "A.\n");
+        Write(scratch, "b.md", "B.\n");
+        Write(scratch, "printmark.yaml", """
+            printmark: 1
+            parts:
+              - {id: one, files: [a.md], template: missing}
+              - {id: two, files: [b.md], template: big, start: next}
+            overrides:
+              page-templates: {big: {size: a4}}
+            """);
+
+        // Act
+        using var pdf = Build(scratch, "printmark.yaml", out var result);
+
+        // Assert
+        Assert.False(result.Success);
+        Assert.Contains(result.Diagnostics, d => d.Code == DiagnosticCodes.UnknownTemplate && d.Message.Contains("missing", StringComparison.Ordinal));
+        Assert.Contains(result.Diagnostics, d => d.Code == DiagnosticCodes.GeometryMismatch);
+    }
+
+    /// <summary>
+    ///     Proves heading numbers with the project depth and the theme format.
+    /// </summary>
+    [Fact]
+    public void ThemedProject_HeadingNumbers_UseFormatAndDepth()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "# One\n\n## Two\n\n### Three\n\nText.\n");
+        Write(scratch, "printmark.yaml", """
+            printmark: 1
+            files: [a.md]
+            heading-numbers: {enabled: true, depth: 2}
+            overrides: {heading-numbers: {format: "{1}.{2}"}}
+            """);
+
+        // Act
+        using var pdf = Build(scratch, "printmark.yaml", out _);
+
+        // Assert
+        var text = pdf.FoldedText(0);
+        Assert.Contains("1 One", text, StringComparison.Ordinal);
+        Assert.Contains("1.1 Two", text, StringComparison.Ordinal);
+        Assert.Contains("Three", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("1.1.1", text, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves kerning on measure and draw: a kerned line is exactly as much narrower as the font library measured, and a
+    ///     justified line still ends at the right edge of the frame.
+    /// </summary>
+    [Fact]
+    public void ThemedProject_Kerning_DrawnWidthEqualsMeasuredWidth()
+    {
+        // Arrange
+        const string text = "AVATAR To Wa Typography";
+        using var kerned = ScratchDirectory.Create("printmark_test_");
+        Write(kerned, "a.md", text + "\n");
+        Write(kerned, "printmark.yaml", "printmark: 1\nfiles: [a.md]\n");
+        using var plain = ScratchDirectory.Create("printmark_test_");
+        Write(plain, "a.md", text + "\n");
+        Write(plain, "printmark.yaml", "printmark: 1\nfiles: [a.md]\noverrides: {typography: {kerning: false}}\n");
+
+        // Act
+        using var on = Build(kerned, "printmark.yaml", out _);
+        using var off = Build(plain, "printmark.yaml", out _);
+        var line = (on: on.Lines(0)[0], off: off.Lines(0)[0]);
+
+        // Assert
+        var expected = new FontLibrary(false).Resolve("Liberation Sans", false, false).Measure(text, 11)
+            - new FontLibrary(true).Resolve("Liberation Sans", false, false).Measure(text, 11);
+        Assert.True(expected > 3, "the sample text has real kerning pairs");
+        Assert.Equal(expected, (line.off.Right - line.off.Left) - (line.on.Right - line.on.Left), 0.05);
+    }
+
+    /// <summary>
+    ///     Proves that justified, kerned lines end at the right edge of the frame.
+    /// </summary>
+    [Fact]
+    public void ThemedProject_Justified_KernedLines_FillTheFrame()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "Typography " + Words(120) + " AVATAR Waves.\n");
+        Write(scratch, "printmark.yaml", "printmark: 1\nfiles: [a.md]\n");
+
+        // Act
+        using var pdf = Build(scratch, "printmark.yaml", out _, new CompileOptions { Justify = true, CompressStreams = false });
+
+        // Assert: every line but the last ends at the right margin (letter, one-inch margins)
+        var lines = pdf.Lines(0).Where(l => l.Top > 72 && l.Bottom < 720).ToList();
+        Assert.True(lines.Count > 3);
+        Assert.All(lines.Take(lines.Count - 1), l => Assert.Equal(540, l.Right, 1.5));
+    }
+
+    /// <summary>
+    ///     Proves a custom TrueType family: found next to the theme file, used by a style, and embedded; and that a font that
+    ///     is not a font is PM0018.
+    /// </summary>
+    [Fact]
+    public void ThemedProject_CustomFont_IsLoadedAndUsed_AndBadFontIsPm0018()
+    {
+        // Arrange: a copy of a bundled TrueType font under another name stands for a custom font
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        using (var resource = typeof(FontLibrary).Assembly.GetManifestResourceStream("DemaConsulting.PrintMark.Fonts.LiberationSerif-Regular.ttf")!)
+        {
+            Directory.CreateDirectory(Path.Join(scratch.Path, "themes", "fonts"));
+            using var file = File.Create(Path.Join(scratch.Path, "themes", "fonts", "Body-Regular.ttf"));
+            resource.CopyTo(file);
+        }
+
+        Write(scratch, "themes/t.yaml", "printmark-theme: 1\nfonts: {body: {regular: fonts/Body-Regular.ttf}}\nstyles: {body: {font: body}}\n");
+        Write(scratch, "a.md", "Custom font text.\n");
+        Write(scratch, "printmark.yaml", "printmark: 1\nfiles: [a.md]\ntheme: [themes/t.yaml]\n");
+        Write(scratch, "themes/bad.yaml", "printmark-theme: 1\nfonts: {junk: {regular: fonts/junk.ttf}}\n");
+        Write(scratch, "themes/fonts/junk.ttf", "this is not a font");
+        Write(scratch, "bad.yaml", "printmark: 1\nfiles: [a.md]\ntheme: [themes/bad.yaml]\n");
+
+        // Act
+        using var pdf = Build(scratch, "printmark.yaml", out var result);
+        using var scope = Scope.Trusted(scratch.Path);
+        var bad = PrintMarkProject.Load(scope, "bad.yaml");
+
+        // Assert
+        Assert.Contains("LiberationSerif", pdf.Lines(0).First(l => l.Text.Contains("Custom", StringComparison.Ordinal)).FontName, StringComparison.Ordinal);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code == DiagnosticCodes.FontProblem);
+        Assert.True(bad.HasErrors);
+        Assert.Contains(bad.Diagnostics, d => d.Code == DiagnosticCodes.FontProblem && d.Severity == DiagnosticSeverity.Error && d.Message.Contains("junk.ttf", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Proves that a custom font outside the allowed roots is refused by the file scope.
+    /// </summary>
+    [Fact]
+    public void ThemedProject_CustomFont_OutsideScope_IsRefused()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        using var outside = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "p/t.yaml", $"printmark-theme: 1\nfonts: {{body: {{regular: \"{outside.Path.Replace('\\', '/')}/x.ttf\"}}}}\n");
+        Write(outside, "x.ttf", "x");
+        Write(scratch, "p/a.md", "A.\n");
+        Write(scratch, "p/printmark.yaml", "printmark: 1\nfiles: [a.md]\ntheme: [t.yaml]\n");
+        using var scope = Scope.Create(new ScopeOptions { BaseDirectory = Path.Join(scratch.Path, "p"), LinkMode = LinkMode.Within, Roots = ["."] });
+
+        // Act
+        var project = PrintMarkProject.Load(scope, "printmark.yaml");
+
+        // Assert
+        Assert.True(project.HasErrors);
+        Assert.Contains(project.Diagnostics, d => d.Code == DiagnosticCodes.FontProblem);
+    }
+}

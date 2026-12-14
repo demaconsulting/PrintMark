@@ -1,0 +1,40 @@
+---
+printmark-theme: 1
+name: Halcyon Build Notes
+extends: default
+palette: {ink: "#202428", rule: "#6B7280", accent: "#1D4E89"}
+typography: {kerning: true, justify: true, widows: 2, orphans: 2}
+heading-numbers: {format: "{1}.{2}.{3}.{4}.{5}.{6}", depth: 3}
+styles:
+  body: {size: 10.5, color: $ink, line-height: 1.4, space-after: 7}
+  h1: {size: 22, color: $accent, start: next, space-before: 0, space-after: 12}
+  h2: {size: 16, color: $accent, space-before: 18}
+  h3: {size: 13, color: $ink}
+  furn: {size: 8.5, color: $rule, line-height: 1.25}
+page-templates:
+  default:
+    size: letter
+    margins: {top: 0.9in, bottom: 0.9in, left: 1in, right: 1in, gutter: 0.25in, mirror: true}
+    header-distance: 0.35in
+    footer-distance: 0.4in
+    header:
+      rule: {style: double, color: $rule, thickness: 4pt}
+      all: none
+      odd:
+        left: ["{docnumber}-{version}", "{company-address}"]
+        right: ["{title}", "Rev {docrev|-}"]
+      even:
+        left: ["{title}", "Rev {docrev|-}"]
+        right: ["{docnumber}-{version}", "{company-address}"]
+    footer:
+      rule: {style: single, color: $rule, thickness: 1pt}
+      all: none
+      odd:
+        left: "{company} Proprietary, Confidential Information of {customer}"
+        right: "Page {page} of {pages}"
+      even:
+        left: "Page {page} of {pages}"
+        right: "{company} Proprietary, Confidential Information of {customer}"
+  titlepage:
+    header: none
+    margins: {top: 2.2in, bottom: 0.9in, left: 1in, right: 1in, gutter: 0.25in, mirror: true}

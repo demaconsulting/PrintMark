@@ -52,9 +52,9 @@ public class ContextTests
         Assert.Null(context.Subject);
         Assert.Empty(context.Keywords);
         Assert.Null(context.Language);
-        Assert.Equal(PageSize.Letter, context.PageSize);
-        Assert.False(context.Justify);
-        Assert.False(context.NumberHeadings);
+        Assert.Null(context.PageSize);
+        Assert.Null(context.Justify);
+        Assert.Null(context.NumberHeadings);
         Assert.Equal(0, context.ExitCode);
     }
 

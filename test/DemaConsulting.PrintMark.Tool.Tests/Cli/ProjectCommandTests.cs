@@ -234,7 +234,53 @@ public class ProjectCommandTests
     ///     Test that --theme is carried and reported as not applied yet (a warning, not an error).
     /// </summary>
     [Fact]
-    public void CompileCommand_Run_ThemeOption_WarnsNotAppliedYet()
+    public void CompileCommand_Run_ThemeOption_AppliesTheTheme()
+    {
+        // Arrange
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.WriteText("a.md", "Text.\n");
+        folder.WriteText("t.yaml", "printmark-theme: 1\npage-templates:\n  default:\n    size: a4\n");
+        var project = folder.WriteText("printmark.yaml", "printmark: 1\nfiles: [a.md]\n");
+
+        // Act
+        var result = Run(project, "-o", folder.PathOf("o.pdf"), "--theme", folder.PathOf("t.yaml"));
+
+        // Assert: the theme file is applied (no later-feature warning) and sets the page size
+        Assert.Equal(0, result.ExitCode);
+        Assert.DoesNotContain("PM0017", result.Error, StringComparison.Ordinal);
+        using var pdf = PdfFile.Open(folder.PathOf("o.pdf"));
+        Assert.Equal(595.28, pdf.Pages[0].MediaBox.Width, 0.01);
+    }
+
+    /// <summary>
+    ///     Proves that the page size option beats a theme only when it is given, also for plain Markdown files.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_PageSizeOption_BeatsTheThemeOnlyWhenGiven()
+    {
+        // Arrange
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.WriteText("a.md", "Text.\n");
+        var theme = folder.WriteText("t.yaml", "printmark-theme: 1\npage-templates:\n  default:\n    size: a5\n");
+
+        // Act
+        var given = Run(folder.PathOf("a.md"), "-o", folder.PathOf("g.pdf"), "--theme", theme, "--page-size", "letter");
+        var absent = Run(folder.PathOf("a.md"), "-o", folder.PathOf("n.pdf"), "--theme", theme);
+
+        // Assert: plain Markdown files with a theme work too; the option counts only when given
+        Assert.Equal(0, given.ExitCode);
+        Assert.Equal(0, absent.ExitCode);
+        using var withOption = PdfFile.Open(folder.PathOf("g.pdf"));
+        using var withoutOption = PdfFile.Open(folder.PathOf("n.pdf"));
+        Assert.Equal(612, withOption.Pages[0].MediaBox.Width, 0.01);
+        Assert.Equal(419.53, withoutOption.Pages[0].MediaBox.Width, 0.01);
+    }
+
+    /// <summary>
+    ///     Proves that a theme file that is missing is an error.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_ThemeOption_MissingFile_IsAnError()
     {
         // Arrange
         using var folder = ScratchDirectory.Create("printmark_test_");
@@ -242,10 +288,10 @@ public class ProjectCommandTests
         var project = folder.WriteText("printmark.yaml", "printmark: 1\nfiles: [a.md]\n");
 
         // Act
-        var result = Run(project, "-o", folder.PathOf("o.pdf"), "--theme", "t.yaml");
+        var result = Run(project, "-o", folder.PathOf("o.pdf"), "--theme", "missing.yaml");
 
         // Assert
-        Assert.Equal(0, result.ExitCode);
-        Assert.Contains("PM0017", result.Error, StringComparison.Ordinal);
+        Assert.NotEqual(0, result.ExitCode);
+        Assert.Contains("PM0012", result.Error, StringComparison.Ordinal);
     }
 }
