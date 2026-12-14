@@ -300,7 +300,7 @@ public sealed class PrintMarkCompiler
 
         var parts = new List<PartInput>();
         var chapter = 0;
-        foreach (var part in project.Spec.Parts.Where(part => part.Kind != PartKind.Toc))
+        foreach (var part in project.Spec.Parts.Where(part => !part.Kind.IsGenerated()))
         {
             var names = new HashSet<string>(part.Sources, StringComparer.Ordinal);
             var blocks = document.Blocks.Where(block => names.Contains(block.SourceName)).ToList();

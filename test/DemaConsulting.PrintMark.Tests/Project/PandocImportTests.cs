@@ -52,19 +52,19 @@ public class PandocImportTests
         // Act
         var model = PandocImport.Parse(root, path, diagnostics);
 
-        // Assert: imported; one template warning, one table-of-contents warning, the rest Info; nothing else
+        // Assert: imported; one template warning, the rest Info; nothing else (the table of contents is supported now)
         Assert.NotNull(model);
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
         Assert.Equal(1, diagnostics.Count(d => d is { Severity: DiagnosticSeverity.Warning, Code: DiagnosticCodes.PandocKeyIgnored }));
-        Assert.Equal(1, diagnostics.Count(d => d is { Severity: DiagnosticSeverity.Warning, Code: DiagnosticCodes.LaterFeature }));
+        Assert.Equal(0, diagnostics.Count(d => d.Code == DiagnosticCodes.LaterFeature));
         Assert.Equal(infoCount, diagnostics.Count(d => d is { Severity: DiagnosticSeverity.Info, Code: DiagnosticCodes.PandocKeyIgnored }));
-        Assert.Equal(2 + infoCount, diagnostics.Count);
+        Assert.Equal(1 + infoCount, diagnostics.Count);
         Assert.All(diagnostics, d => Assert.Equal(path, d.Source));
 
-        // Assert: numbering, the toc part, and the inputs relative to the working folder (the repository root)
+        // Assert: numbering, the toc part in front of the body, and the inputs relative to the working folder (the repository root)
         Assert.True(model.NumberHeadings);
-        Assert.Equal([PartKind.Content, PartKind.Toc], model.Parts.Select(p => p.Kind));
-        var inputs = model.Parts[0].Sources;
+        Assert.Equal([PartKind.Toc, PartKind.Content], model.Parts.Select(p => p.Kind));
+        var inputs = model.Parts[1].Sources;
         Assert.Equal($"docs/{set}/title.txt", inputs[0]);
         Assert.Equal($"docs/{set}/introduction.md", inputs[1]);
         Assert.Contains($"docs/{set}", model.ResourcePath);

@@ -97,10 +97,10 @@ public class ProjectFileTests
     }
 
     /// <summary>
-    ///     Proves that cover and toc parts are kept but reported as later features, and keys of later steps warn.
+    ///     Proves that cover and toc parts are kept without any diagnostic, and the toc keys (title, depth) are read.
     /// </summary>
     [Fact]
-    public void ProjectFile_Parse_CoverTocAndLaterKeys_WarnWithPm0017()
+    public void ProjectFile_Parse_CoverAndTocParts_AreKeptWithoutDiagnostics()
     {
         // Arrange
         const string yaml = """
@@ -110,18 +110,20 @@ public class ProjectFileTests
             layout: {first-page-side: verso}
             parts:
               - {id: cover, kind: cover, template: splash}
-              - {id: toc, kind: toc, run: front}
+              - {id: toc, kind: toc, run: front, title: Inhalt, depth: 2}
               - {id: ch, files: [a.md], each-file: true, start: recto, first-template: opener}
             """;
 
         // Act
         var (model, diagnostics) = Parse(yaml);
 
-        // Assert: parsed and stored; only the table of contents part (not built yet) warns with PM0017, no error
+        // Assert: parsed and stored, nothing reported (the table of contents is built now)
         Assert.NotNull(model);
-        var warning = Assert.Single(diagnostics);
-        Assert.Equal((DiagnosticSeverity.Warning, DiagnosticCodes.LaterFeature), (warning.Severity, warning.Code));
+        Assert.Empty(diagnostics);
         Assert.Equal([PartKind.Cover, PartKind.Toc, PartKind.Content], model.Parts.Select(p => p.Kind));
+        Assert.Equal("Inhalt", model.Parts[1].Title);
+        Assert.Equal(2, model.Parts[1].Depth);
+        Assert.Equal("front", model.Parts[1].Run);
         Assert.Equal(new RunSpec(PageNumberStyle.LowerRoman, 3, BlankPolicy.Skip), model.Runs["front"]);
         Assert.True(model.HasPageRuns);
         Assert.Equal("verso", model.FirstPageSide);
@@ -173,7 +175,7 @@ public class ProjectFileTests
     [InlineData("printmark: 1\nparts:\n  - {id: a, files: [a.md]}\n  - {id: a, files: [b.md]}\n", "more than once")]
     [InlineData("printmark: 1\nfiles: [a.md]\nstrict: maybe\n", "true or false")]
     [InlineData("printmark: 1\nparts:\n  - {id: a}\n", "needs 'files'")]
-    [InlineData("printmark: 1\nparts:\n  - {id: a, kind: weird, files: [a.md]}\n", "content, cover, back-cover, or toc")]
+    [InlineData("printmark: 1\nparts:\n  - {id: a, kind: weird, files: [a.md]}\n", "content, cover, back-cover, toc, list-of-figures, or list-of-tables")]
     [InlineData("printmark: 1\nfiles: [a.md]\npage-runs: {m: {style: roman}}\n", "lower-roman")]
     public void ProjectFile_Parse_Mistakes_AreErrors(string yaml, string expected)
     {

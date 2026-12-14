@@ -146,6 +146,17 @@ internal sealed record ProjectFile(
     public int? HeadingDepth { get; init; }
 
     /// <summary>
+    ///     Gets the default depth of the tables of contents from <c>toc.depth</c>, or <see langword="null"/> when the
+    ///     project does not set one.
+    /// </summary>
+    public int? TocDepth { get; init; }
+
+    /// <summary>
+    ///     Gets the default title of the tables of contents from <c>toc.title</c>, or <see langword="null"/>.
+    /// </summary>
+    public string? TocTitle { get; init; }
+
+    /// <summary>
     ///     Gets a value indicating whether the project writes <c>page-runs</c>, which is when the PDF page labels are
     ///     written.
     /// </summary>
@@ -177,14 +188,18 @@ internal sealed record ProjectFile(
     private static readonly string[] TopLevelKeys =
     [
         "printmark", "output", "language", "metadata-files", "metadata", "theme", "overrides", "resource-path",
-        "heading-numbers", "page-runs", "layout", "strict", "parts", "files", "link-base-url"
+        "heading-numbers", "page-runs", "layout", "strict", "parts", "files", "link-base-url", "toc"
     ];
 
     private static readonly string[] ContentKeys = ["id", "kind", "files", "each-file", "template", "first-template", "start", "run", "restart", "numbered"];
 
     private static readonly string[] FrameKeys = ["id", "kind", "template", "run"];
 
-    private static readonly string[] AllPartKeys = [.. ContentKeys.Union(FrameKeys)];
+    private static readonly string[] TocKeys = ["id", "kind", "template", "first-template", "start", "run", "restart", "title", "depth"];
+
+    private static readonly string[] ListKeys = ["id", "kind", "template", "first-template", "start", "run", "restart", "title"];
+
+    private static readonly string[] AllPartKeys = [.. ContentKeys.Union(FrameKeys).Union(TocKeys)];
 
     /// <summary>
     ///     Reads a native project file.
@@ -221,6 +236,13 @@ internal sealed record ProjectFile(
         var runs = ReadPageRuns(root, binder);
         var side = ReadLayout(root, binder);
         var parts = ReadParts(root, binder, folder);
+        var (tocDepth, tocTitle) = ReadToc(root, binder);
+        if (tocDepth is not null || tocTitle is not null)
+        {
+            parts = [.. parts.Select(part => part.Kind == PartKind.Toc
+                ? part with { Depth = part.Depth ?? tocDepth, Title = part.Title ?? tocTitle }
+                : part)];
+        }
         foreach (var part in parts.Where(part => !runs.ContainsKey(part.Run)))
         {
             binder.Error(root, $"The part '{part.Id}' joins the page run '{part.Run}', which 'page-runs' does not define; the runs are {string.Join(", ", runs.Keys.OrderBy(key => key, StringComparer.Ordinal))}.");
@@ -242,6 +264,8 @@ internal sealed record ProjectFile(
             numberHeadings, runs, side, strict, parts)
         {
             HeadingDepth = headingDepth,
+            TocDepth = tocDepth,
+            TocTitle = tocTitle,
             LinkBaseUrl = linkBaseUrl,
             LinkRootFolder = folder,
             HasPageRuns = root.Find("page-runs") is not null
@@ -305,6 +329,25 @@ internal sealed record ProjectFile(
         int? depth = map.Find("depth") is { } depthEntry ? binder.AsInt(depthEntry.Value, "'heading-numbers.depth'", 1, 6) : null;
         var enabled = map.Find("enabled") is { } enabledEntry && binder.AsBool(enabledEntry.Value, "'heading-numbers.enabled'") == true;
         return (enabled, depth);
+    }
+
+    /// <summary>
+    ///     Reads <c>toc</c>: the defaults of the tables of contents.
+    /// </summary>
+    /// <param name="root">The root map.</param>
+    /// <param name="binder">The binder.</param>
+    /// <returns>The default depth and title; null for what is not written.</returns>
+    private static (int? Depth, string? Title) ReadToc(YamlMap root, YamlBinder binder)
+    {
+        if (root.Find("toc") is not { } entry || binder.AsMap(entry.Value, "'toc'") is not { } map)
+        {
+            return (null, null);
+        }
+
+        binder.CheckKeys(map, ["depth", "title"], "'toc'");
+        int? depth = map.Find("depth") is { } depthEntry ? binder.AsInt(depthEntry.Value, "'toc.depth'", 1, 6) : null;
+        var title = map.Find("title") is { } titleEntry ? binder.AsText(titleEntry.Value, "'toc.title'") : null;
+        return (depth, title);
     }
 
     /// <summary>
@@ -518,14 +561,32 @@ internal sealed record ProjectFile(
                 case "toc":
                     kind = PartKind.Toc;
                     break;
+                case "list-of-figures":
+                    kind = PartKind.ListOfFigures;
+                    break;
+                case "list-of-tables":
+                    kind = PartKind.ListOfTables;
+                    break;
                 default:
-                    binder.Error(kindEntry.Value, "'kind' must be content, cover, back-cover, or toc.");
+                    binder.Error(kindEntry.Value, "'kind' must be content, cover, back-cover, toc, list-of-figures, or list-of-tables.");
                     return null;
             }
         }
 
-        var kindName = kind == PartKind.BackCover ? "back-cover" : kind.ToString().ToLowerInvariant();
-        var valid = kind == PartKind.Content ? ContentKeys : FrameKeys;
+        var kindName = kind switch
+        {
+            PartKind.BackCover => "back-cover",
+            PartKind.ListOfFigures => "list-of-figures",
+            PartKind.ListOfTables => "list-of-tables",
+            _ => kind.ToString().ToLowerInvariant()
+        };
+        var valid = kind switch
+        {
+            PartKind.Content => ContentKeys,
+            PartKind.Toc => TocKeys,
+            PartKind.ListOfFigures or PartKind.ListOfTables => ListKeys,
+            _ => FrameKeys
+        };
         foreach (var entry in map.Entries.Where(e => !valid.Contains(e.Key) && AllPartKeys.Contains(e.Key)))
         {
             binder.Error(entry.Value, $"The key '{entry.Key}' is not valid for a part of kind '{kindName}'.");
@@ -538,13 +599,17 @@ internal sealed record ProjectFile(
         var template = TextOf(map, "template", binder);
         var run = TextOf(map, "run", binder) ?? DefaultRun;
 
+        if (kind.IsGenerated())
+        {
+            var generatedStart = ReadStart(map, binder);
+            var generatedRestart = map.Find("restart") is { } generatedRestartEntry && binder.AsBool(generatedRestartEntry.Value, "'restart'") == true;
+            var title = TextOf(map, "title", binder);
+            int? depth = map.Find("depth") is { } depthEntry && kind == PartKind.Toc ? binder.AsInt(depthEntry.Value, "'depth'", 1, 6) : null;
+            return new PartSpec(id, kind, template, TextOf(map, "first-template", binder), generatedStart, run, generatedRestart, [], Title: title, Depth: depth);
+        }
+
         if (kind != PartKind.Content)
         {
-            if (kind == PartKind.Toc)
-            {
-                binder.Later(map, $"A part of kind '{kindName}'");
-            }
-
             return new PartSpec(id, kind, template, null, PartStart.Any, run, false, []);
         }
 

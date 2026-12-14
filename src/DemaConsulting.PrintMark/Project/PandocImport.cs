@@ -8,8 +8,7 @@ namespace DemaConsulting.PrintMark.Project;
 ///     <para>
 ///         Mapping: <c>input-files</c> become one content part; <c>metadata-files</c>, <c>metadata</c>, <c>variables</c>
 ///         (below <c>metadata</c>), and <c>resource-path</c> map directly; <c>number-sections</c> enables heading
-///         numbers; <c>table-of-contents</c> adds a <c>toc</c> part, which is reported with
-///         <see cref="DiagnosticCodes.LaterFeature"/> and skipped. <c>template</c> is a Warning and the keys that only
+///         numbers; <c>table-of-contents</c> adds a <c>toc</c> part before the body (<c>toc-depth</c> sets its depth). <c>template</c> is a Warning and the keys that only
 ///         steer Pandoc itself (<c>filters</c>, <c>embed-resources</c>, <c>from</c>, ...) an Info, both
 ///         <see cref="DiagnosticCodes.PandocKeyIgnored"/>; any other key is <see cref="DiagnosticCodes.UnknownKey"/>.
 ///     </para>
@@ -32,7 +31,7 @@ internal static class PandocImport
 
     private static readonly string[] MappedKeys =
     [
-        "input-files", "metadata-files", "metadata", "variables", "resource-path", "table-of-contents", "toc",
+        "input-files", "metadata-files", "metadata", "variables", "resource-path", "table-of-contents", "toc", "toc-depth",
         "number-sections", "template"
     ];
 
@@ -67,6 +66,18 @@ internal static class PandocImport
         var numberHeadings = root.Find("number-sections") is { } numbers && binder.AsBool(numbers.Value, "'number-sections'") == true;
 
         var parts = new List<PartSpec>();
+
+        // A table of contents is a part of its own that comes before the body
+        foreach (var key in new[] { "table-of-contents", "toc" })
+        {
+            if (root.Find(key) is { } toc && binder.AsBool(toc.Value, $"'{key}'") == true)
+            {
+                int? depth = root.Find("toc-depth") is { } depthEntry ? binder.AsInt(depthEntry.Value, "'toc-depth'", 1, 6) : null;
+                parts.Add(new PartSpec("toc", PartKind.Toc, null, null, PartStart.Any, ProjectFile.DefaultRun, false, [], Depth: depth));
+                break;
+            }
+        }
+
         if (inputs.Count == 0)
         {
             binder.Error(root, "The defaults file has no 'input-files'.");
@@ -74,17 +85,6 @@ internal static class PandocImport
         else
         {
             parts.Add(new PartSpec(ProjectFile.ShorthandPartId, PartKind.Content, null, null, PartStart.Any, ProjectFile.DefaultRun, false, inputs));
-        }
-
-        // A table of contents is a part of its own; it is reported and skipped until it can be rendered
-        foreach (var key in new[] { "table-of-contents", "toc" })
-        {
-            if (root.Find(key) is { } toc && binder.AsBool(toc.Value, $"'{key}'") == true)
-            {
-                binder.Later(toc.Value, $"The table of contents ('{key}')");
-                parts.Add(new PartSpec("toc", PartKind.Toc, null, null, PartStart.Any, ProjectFile.DefaultRun, false, []));
-                break;
-            }
         }
 
         if (diagnostics.Count(d => d.Severity == DiagnosticSeverity.Error) > errorsBefore)

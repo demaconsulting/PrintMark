@@ -211,7 +211,7 @@ internal static class Paginator
         var entries = new List<Entry>();
         PageTemplate? previous = null;
         var previousWasCover = false;
-        foreach (var part in parts.Where(part => part.Kind != PartKind.Toc))
+        foreach (var part in parts.Where(part => !part.Kind.IsGenerated()))
         {
             var template = ChooseTemplate(part, theme, templates, diagnostics);
             var firstTemplate = part.FirstTemplate is null ? template : ChooseNamed(part, part.FirstTemplate, templates, diagnostics);
@@ -259,7 +259,7 @@ internal static class Paginator
         }
 
         diagnostics.InsertRange(0, layouter.Diagnostics);
-        var firstPart = parts.FirstOrDefault(part => part.Kind != PartKind.Toc);
+        var firstPart = parts.FirstOrDefault(part => !part.Kind.IsGenerated());
         var emptyTemplate = ChooseTemplate(firstPart, theme, templates, diagnostics);
         var pageEntries = SplitIntoPages(entries, entry => ContentArea(entry.Template, context), theme.Typography);
 

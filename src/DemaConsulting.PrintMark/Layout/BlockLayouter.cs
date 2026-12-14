@@ -171,6 +171,8 @@ internal sealed partial class BlockLayouter
         Array.Clear(_counters);
         _tableNumber = 0;
         _figureNumber = 0;
+        _tableDestinations = 0;
+        _figureDestinations = 0;
         _pending = 0;
         _outline.Clear();
         _anonymousHeadings = 0;

@@ -21,10 +21,35 @@ internal enum PartKind
     ///     A page built from a template only, with no flowing content, that closes the document (a back cover).
     /// </summary>
     BackCover,
+
     /// <summary>
-    ///     A table of contents (not rendered yet).
+    ///     A table of contents generated from the headings of the document.
     /// </summary>
-    Toc
+    Toc,
+
+    /// <summary>
+    ///     A list of the captioned figures of the document.
+    /// </summary>
+    ListOfFigures,
+
+    /// <summary>
+    ///     A list of the captioned tables of the document.
+    /// </summary>
+    ListOfTables
+}
+
+/// <summary>
+///     Helpers for <see cref="PartKind"/>.
+/// </summary>
+internal static class PartKinds
+{
+    /// <summary>
+    ///     Tests whether a part of this kind is generated from the rest of the document (a table of contents or a list).
+    /// </summary>
+    /// <param name="kind">The kind.</param>
+    /// <returns><see langword="true"/> for <see cref="PartKind.Toc"/> and the lists.</returns>
+    public static bool IsGenerated(this PartKind kind) =>
+        kind is PartKind.Toc or PartKind.ListOfFigures or PartKind.ListOfTables;
 }
 
 /// <summary>
@@ -106,6 +131,8 @@ internal enum BlankPolicy
 ///     written (literal paths or glob patterns) resolved against the folder; <see cref="ProjectLoader"/> replaces them with
 ///     the files they match, in the order written.
 /// </param>
+/// <param name="Title">The title of a generated part (table of contents or list), or null for the default.</param>
+/// <param name="Depth">The deepest heading level a table of contents lists, or null for the default.</param>
 internal sealed record PartSpec(
     string Id,
     PartKind Kind,
@@ -116,7 +143,9 @@ internal sealed record PartSpec(
     bool Restart,
     IReadOnlyList<string> Sources,
     bool EachFile = false,
-    bool Numbered = true);
+    bool Numbered = true,
+    string? Title = null,
+    int? Depth = null);
 
 /// <summary>
 ///     A page run: a sequence of pages that are numbered together.

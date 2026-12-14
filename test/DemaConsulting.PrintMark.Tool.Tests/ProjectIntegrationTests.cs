@@ -66,11 +66,11 @@ public class ProjectIntegrationTests
         var lax = Runner.RunInDirectory(out var laxOutput, folder.Path, "dotnet", _dllPath, "docs/guide/definition.yaml", "-o", "out/guide.pdf");
         var strict = Runner.RunInDirectory(out var strictOutput, folder.Path, "dotnet", _dllPath, "docs/guide/definition.yaml", "-o", "out/strict.pdf", "--strict");
 
-        // Assert: the warnings (template PM0014, toc PM0017) and the filters note, but a PDF; strict fails and writes nothing
+        // Assert: the template warning (PM0014) and the filters note, but a PDF; strict fails and writes nothing
         Assert.Equal(0, lax);
         Assert.Contains("Warning: docs/guide/definition.yaml", laxOutput, StringComparison.Ordinal);
         Assert.Contains("PM0014", laxOutput, StringComparison.Ordinal);
-        Assert.Contains("PM0017", laxOutput, StringComparison.Ordinal);
+        Assert.DoesNotContain("PM0017", laxOutput, StringComparison.Ordinal);
         Assert.Contains("Info:", laxOutput, StringComparison.Ordinal);
         using (var document = PdfDocument.Open(File.ReadAllBytes(Path.Join(folder.Path, "out", "guide.pdf"))))
         {

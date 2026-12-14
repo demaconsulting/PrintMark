@@ -19,6 +19,8 @@ internal sealed partial class BlockLayouter
     /// </summary>
     private int _figureNumber;
 
+    private int _figureDestinations;
+
     /// <summary>
     ///     Lays out a figure: the picture at its natural size (limited by the width of the frame and the maximum height of
     ///     the style, or as the author asked), and its caption above or below.
@@ -68,12 +70,14 @@ internal sealed partial class BlockLayouter
         var captionNode = caption.Count > 0 ? new StructureNode(StructureKind.Caption, parent) : null;
         var captionStyle = _theme.EffectiveCaption;
         var captionBlock = captionStyle.Block with { Alignment = captionStyle.AlignGiven ? captionStyle.Block.Alignment : style.Align };
-        var captionItems = captionNode is null ? null : BuildCaption(caption, style.Number, style.Label, captionStyle, captionNode, figure, ref _figureNumber);
+        var captionLabel = string.Empty;
+        var captionItems = captionNode is null ? null : BuildCaption(caption, style.Number, style.Label, captionStyle, captionNode, figure, ref _figureNumber, out captionLabel);
+        var captionNav = captionNode is null ? null : CaptionNav(NavKind.Figure, caption, captionLabel);
         var captionAbove = style.CaptionPosition == CaptionPosition.Above;
 
         if (captionItems is not null && captionAbove)
         {
-            AppendText(captionNode!, captionItems, captionBlock, frame, Math.Max(style.SpaceBefore, captionBlock.SpaceBefore), captionBlock.SpaceAfter, true);
+            AppendText(captionNode!, captionItems, captionBlock, frame, Math.Max(style.SpaceBefore, captionBlock.SpaceBefore), captionBlock.SpaceAfter, true, nav: captionNav);
         }
 
         // The picture is one row: it stays with a caption, and it is never split
@@ -81,7 +85,9 @@ internal sealed partial class BlockLayouter
         var x = frame.X + AlignmentOffset(style.Align, frame.Width, width);
         var captionBelow = captionItems is not null && !captionAbove;
         IRowItem[] items = [new RowImage(x, 0, width, height, picture.Image, figureNode)];
-        _rows.Add(new FlowRow(gap, height, items, captionBelow, 0, 1));
+
+        // A caption below the picture: the destination is the picture itself
+        _rows.Add(new FlowRow(gap, height, items, captionBelow, 0, 1) { Nav = captionBelow ? captionNav : null });
         _pending = style.SpaceAfter;
 
         if (captionBelow)

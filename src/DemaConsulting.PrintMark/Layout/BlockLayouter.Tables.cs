@@ -14,6 +14,8 @@ internal sealed partial class BlockLayouter
     /// </summary>
     private int _tableNumber;
 
+    private int _tableDestinations;
+
     /// <summary>
     ///     One cell of a table as it is laid out.
     /// </summary>
@@ -109,7 +111,9 @@ internal sealed partial class BlockLayouter
         // Caption: its text, the number it takes, and where it goes
         var captionAbove = style.CaptionPosition == CaptionPosition.Above;
         var captionNode = table.Caption is { Count: > 0 } ? new StructureNode(StructureKind.Caption, tableNode) : null;
-        var captionItems = captionNode is null ? null : BuildCaption(table.Caption!, style.Number, style.Label, captionStyle, captionNode, table, ref _tableNumber);
+        var captionLabel = string.Empty;
+        var captionItems = captionNode is null ? null : BuildCaption(table.Caption!, style.Number, style.Label, captionStyle, captionNode, table, ref _tableNumber, out captionLabel);
+        var captionNav = captionNode is null ? null : CaptionNav(NavKind.Table, table.Caption!, captionLabel);
         if (captionItems is not null && captionAbove)
         {
             AppendText(
@@ -119,7 +123,8 @@ internal sealed partial class BlockLayouter
                 frame,
                 Math.Max(style.SpaceBefore, captionStyle.Block.SpaceBefore),
                 captionStyle.Block.SpaceAfter,
-                true);
+                true,
+                nav: captionNav);
         }
 
         var flow = new TableFlow();
@@ -161,7 +166,7 @@ internal sealed partial class BlockLayouter
         if (captionBelow)
         {
             _pending = 0;
-            AppendText(captionNode!, captionItems!, captionStyle.Block, frame, captionStyle.Block.SpaceBefore, captionStyle.Block.SpaceAfter, false);
+            AppendText(captionNode!, captionItems!, captionStyle.Block, frame, captionStyle.Block.SpaceBefore, captionStyle.Block.SpaceAfter, false, nav: captionNav);
             _pending = Math.Max(_pending, style.SpaceAfter);
         }
     }
@@ -176,6 +181,7 @@ internal sealed partial class BlockLayouter
     /// <param name="node">The caption element.</param>
     /// <param name="block">The block the caption belongs to.</param>
     /// <param name="counter">The number counter, advanced when the caption takes a number.</param>
+    /// <param name="labelText">Receives the label that the caption prints; empty when it takes no number.</param>
     /// <returns>The flat content of the caption.</returns>
     private List<IInlineItem> BuildCaption(
         IReadOnlyList<IInline> caption,
@@ -184,15 +190,17 @@ internal sealed partial class BlockLayouter
         CaptionStyle captionStyle,
         StructureNode node,
         Block block,
-        ref int counter)
+        ref int counter,
+        out string labelText)
     {
         var text = captionStyle.Block.Text;
         var run = CreateRunStyle(text, null);
         var items = new List<IInlineItem>();
+        labelText = string.Empty;
         if (numbered)
         {
             counter++;
-            var labelText = label.Replace("{n}", counter.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal);
+            labelText = label.Replace("{n}", counter.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal);
             var labelRun = captionStyle.LabelBold
                 ? run with { Face = _fonts.Resolve(text.Family, true, text.Italic) }
                 : run;
@@ -201,6 +209,21 @@ internal sealed partial class BlockLayouter
 
         Flatten(caption, run, node, block, items);
         return items;
+    }
+
+    /// <summary>
+    ///     Makes the destination of a caption, so that a list of tables or figures (and a link) can go to it.
+    /// </summary>
+    /// <param name="kind">Table or figure.</param>
+    /// <param name="caption">The caption inlines.</param>
+    /// <param name="labelText">The label that the caption prints (empty when it takes no number).</param>
+    /// <returns>The destination mark; its name counts the captions of the kind in the document.</returns>
+    private NavMark CaptionNav(NavKind kind, IReadOnlyList<IInline> caption, string labelText)
+    {
+        var count = kind == NavKind.Table ? ++_tableDestinations : ++_figureDestinations;
+        var plain = string.Join(' ', InlineText.ToPlainText(caption).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        var name = kind == NavKind.Table ? "pm:table-" : "pm:figure-";
+        return new NavMark(kind, name + count.ToString(CultureInfo.InvariantCulture), labelText.Trim(), plain, 0);
     }
 
     /// <summary>
