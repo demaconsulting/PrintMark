@@ -79,8 +79,11 @@ internal enum StructureKind
     /// <summary>A data cell of a table.</summary>
     TableCell,
 
-    /// <summary>The caption of a table.</summary>
-    Caption
+    /// <summary>The caption of a table or figure.</summary>
+    Caption,
+
+    /// <summary>A figure: an image or diagram; the node carries its alternative text.</summary>
+    Figure
 }
 
 /// <summary>
@@ -114,14 +117,17 @@ internal sealed class StructureNode
     ///     The depth of a heading in the outline of the document (1 for a top-level heading); 0 for every other kind.
     /// </param>
     /// <param name="columnSpan">The number of columns a table cell spans; 1 for every other kind.</param>
+    /// <param name="alt">The alternative text of a <see cref="StructureKind.Figure"/>; <see langword="null"/> for every other kind.</param>
     public StructureNode(
         StructureKind kind,
         StructureNode? parent,
         int headingLevel = 0,
         string? uri = null,
         int outlineLevel = 0,
-        int columnSpan = 1)
+        int columnSpan = 1,
+        string? alt = null)
     {
+        Alt = alt;
         Kind = kind;
         Parent = parent;
         HeadingLevel = headingLevel;
@@ -134,6 +140,11 @@ internal sealed class StructureNode
     ///     Gets the number of columns a table cell spans; 1 for every other kind.
     /// </summary>
     public int ColumnSpan { get; }
+
+    /// <summary>
+    ///     Gets the alternative text of a figure; <see langword="null"/> for every other kind.
+    /// </summary>
+    public string? Alt { get; }
 
     /// <summary>
     ///     Gets the role of the element.
@@ -373,6 +384,14 @@ internal sealed record PlacedLink(Area Bounds, StructureNode Node) : PlacedItem(
 /// <param name="Bounds">The area of the cell.</param>
 /// <param name="Node">The cell element.</param>
 internal sealed record PlacedCellAnchor(Area Bounds, StructureNode Node) : PlacedItem(Bounds);
+
+/// <summary>
+///     A picture of a figure: an image or a drawn diagram.
+/// </summary>
+/// <param name="Bounds">The rectangle the picture is drawn in.</param>
+/// <param name="Image">The image.</param>
+/// <param name="Node">The figure element the picture belongs to, or <see langword="null"/> for a decorative picture that is drawn as an artifact.</param>
+internal sealed record PlacedImage(Area Bounds, DemaConsulting.PdfKit.PdfImage Image, StructureNode? Node) : PlacedItem(Bounds);
 
 /// <summary>
 ///     One page of a laid-out document: its number and the items to draw.

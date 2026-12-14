@@ -44,6 +44,111 @@ internal static class TestImages
         0xFF, 0xD9
     ];
 
+    /// <summary>
+    ///     Makes a PNG with an alpha channel whose pixels are half transparent (so that an image with a soft mask is
+    ///     needed to keep the transparency).
+    /// </summary>
+    /// <param name="width">The width in pixels.</param>
+    /// <param name="height">The height in pixels.</param>
+    /// <returns>The bytes of the file.</returns>
+    public static byte[] PngTranslucent(int width, int height)
+    {
+        using var raw = new MemoryStream();
+        for (var y = 0; y < height; y++)
+        {
+            raw.WriteByte(0);
+            for (var x = 0; x < width; x++)
+            {
+                raw.Write([200, 40, 40, (byte)(x % 2 == 0 ? 255 : 100)]);
+            }
+        }
+
+        return Assemble(width, height, 6, 0, Deflate(raw.ToArray()), null);
+    }
+
+    /// <summary>
+    ///     Makes an interlaced (Adam7) PNG with 8-bit RGB pixels, a kind that the PDF library cannot embed as it is.
+    /// </summary>
+    /// <param name="width">The width in pixels.</param>
+    /// <param name="height">The height in pixels.</param>
+    /// <returns>The bytes of the file.</returns>
+    public static byte[] PngInterlaced(int width, int height)
+    {
+        (int X, int Y, int Dx, int Dy)[] passes = [(0, 0, 8, 8), (4, 0, 8, 8), (0, 4, 4, 8), (2, 0, 4, 4), (0, 2, 2, 4), (1, 0, 2, 2), (0, 1, 1, 2)];
+        using var raw = new MemoryStream();
+        foreach (var (x0, y0, dx, dy) in passes)
+        {
+            if (x0 >= width || y0 >= height)
+            {
+                continue;
+            }
+
+            for (var y = y0; y < height; y += dy)
+            {
+                raw.WriteByte(0);
+                for (var x = x0; x < width; x += dx)
+                {
+                    raw.Write([(byte)(x * 255 / width), (byte)(y * 255 / height), 128]);
+                }
+            }
+        }
+
+        return Assemble(width, height, 2, 1, Deflate(raw.ToArray()), null);
+    }
+
+    /// <summary>
+    ///     Makes a PNG with a palette of three colors.
+    /// </summary>
+    /// <param name="width">The width in pixels.</param>
+    /// <param name="height">The height in pixels.</param>
+    /// <returns>The bytes of the file.</returns>
+    public static byte[] PngPalette(int width, int height)
+    {
+        using var raw = new MemoryStream();
+        for (var y = 0; y < height; y++)
+        {
+            raw.WriteByte(0);
+            for (var x = 0; x < width; x++)
+            {
+                raw.WriteByte((byte)(x % 3));
+            }
+        }
+
+        return Assemble(width, height, 3, 0, Deflate(raw.ToArray()), [255, 0, 0, 0, 255, 0, 0, 0, 255]);
+    }
+
+    private static byte[] Deflate(byte[] raw)
+    {
+        using var compressed = new MemoryStream();
+        using (var zlib = new ZLibStream(compressed, CompressionLevel.Optimal, true))
+        {
+            zlib.Write(raw);
+        }
+
+        return compressed.ToArray();
+    }
+
+    private static byte[] Assemble(int width, int height, byte colorType, byte interlace, byte[] compressed, byte[]? palette)
+    {
+        using var file = new MemoryStream();
+        file.Write([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
+        var header = new byte[13];
+        WriteInt(header, 0, width);
+        WriteInt(header, 4, height);
+        header[8] = 8;
+        header[9] = colorType;
+        header[12] = interlace;
+        Chunk(file, "IHDR", header);
+        if (palette is not null)
+        {
+            Chunk(file, "PLTE", palette);
+        }
+
+        Chunk(file, "IDAT", compressed);
+        Chunk(file, "IEND", []);
+        return file.ToArray();
+    }
+
     private static byte[] PngOf(int width, int height, byte colorType, byte red, byte green, byte blue)
     {
         var channels = colorType == 6 ? 4 : 3;

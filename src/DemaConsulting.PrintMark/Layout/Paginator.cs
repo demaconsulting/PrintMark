@@ -199,7 +199,7 @@ internal static class Paginator
         ArgumentNullException.ThrowIfNull(metadata);
 
         options ??= LayoutOptions.Default;
-        var layouter = new BlockLayouter(theme, fonts);
+        var layouter = new BlockLayouter(theme, fonts, options.Images);
         layouter.Reset();
         var diagnostics = new List<Diagnostic>();
         var context = new FurnitureContext(theme, fonts, layouter, diagnostics, options.Images);
@@ -229,7 +229,7 @@ internal static class Paginator
             var isCover = part.Kind is PartKind.Cover or PartKind.BackCover;
             IReadOnlyList<FlowRow> rows = isCover
                 ? [new FlowRow(0, 0, [], false, 0, 1)]
-                : ContinueWith(layouter, template.ScopedTheme ?? theme, part, width);
+                : ContinueWith(layouter, template.ScopedTheme ?? theme, part, width, ContentHeightOf(template, firstTemplate, context));
 
             // A cover is one page of its own; so is any part that has a first-page template or a start rule
             var startsNew = part.StartsNewPage || part.Start != PartStart.Any || part.FirstTemplate is not null || isCover || previousWasCover;
@@ -383,10 +383,21 @@ internal static class Paginator
     /// <summary>
     ///     Lays out the rows of a part with the styles of its template.
     /// </summary>
-    private static IReadOnlyList<FlowRow> ContinueWith(BlockLayouter layouter, Theme theme, PartInput part, double width)
+    private static IReadOnlyList<FlowRow> ContinueWith(BlockLayouter layouter, Theme theme, PartInput part, double width, double contentHeight)
     {
         layouter.UseTheme(theme);
-        return layouter.Continue(part.Document, width, part.Numbered);
+        return layouter.Continue(part.Document, width, part.Numbered, contentHeight);
+    }
+
+    /// <summary>
+    ///     Gets the height of the content area of the page templates of a part: the smaller one of the first page and
+    ///     the other pages, which limits the height of a figure.
+    /// </summary>
+    private static double ContentHeightOf(PageTemplate template, PageTemplate firstTemplate, FurnitureContext context)
+    {
+        var (top, bottom) = ContentArea(template, context);
+        var (firstTop, firstBottom) = ContentArea(firstTemplate, context);
+        return Math.Max(Math.Min(bottom - top, firstBottom - firstTop), 1);
     }
 
     /// <summary>
@@ -750,6 +761,9 @@ internal static class Paginator
                         break;
                     case RowBox box:
                         items.Add(new PlacedRule(new Area(left + box.X, rowTop + box.Top, box.Width, box.Height), box.Color));
+                        break;
+                    case RowImage image:
+                        items.Add(new PlacedImage(new Area(left + image.X, rowTop + image.Top, image.Width, image.Height), image.Image, image.Node));
                         break;
                 }
             }

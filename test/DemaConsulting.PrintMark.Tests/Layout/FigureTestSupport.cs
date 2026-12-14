@@ -1,0 +1,159 @@
+using DemaConsulting.FileScope;
+using DemaConsulting.PdfKit;
+using DemaConsulting.PrintMark.Layout;
+using DemaConsulting.PrintMark.Rendering;
+using DemaConsulting.PrintMark.Tests.Rendering;
+using DemaConsulting.PrintMark.Theming;
+
+namespace DemaConsulting.PrintMark.Tests.Layout;
+
+/// <summary>
+///     A scratch folder with image files, and the ways to lay out and render Markdown that refers to them: shared by the
+///     figure tests so that each test shows only the Markdown and what it expects.
+/// </summary>
+internal sealed class FigureWorkspace : IDisposable
+{
+    /// <summary>
+    ///     The name of the Markdown source of the test documents.
+    /// </summary>
+    public const string Source = "doc.md";
+
+    /// <summary>
+    ///     A small SVG picture, 200 by 100 pixels.
+    /// </summary>
+    public const string Svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\" viewBox=\"0 0 200 100\"><rect width=\"200\" height=\"100\" fill=\"#2060c0\"/><circle cx=\"100\" cy=\"50\" r=\"30\" fill=\"#ffffff\"/></svg>";
+
+    private readonly ScratchDirectory _scratch = ScratchDirectory.Create("printmark_test_");
+
+    /// <summary>
+    ///     Initializes a new instance of the <see cref="FigureWorkspace"/> class.
+    /// </summary>
+    /// <param name="resourceFolders">The resource folders of the project, relative to the scratch folder.</param>
+    public FigureWorkspace(params string[] resourceFolders)
+    {
+        Library = new ImageLibrary(_scratch.Scope, resourceFolders);
+    }
+
+    /// <summary>
+    ///     Gets the image library over the scratch folder.
+    /// </summary>
+    public ImageLibrary Library { get; }
+
+    /// <summary>
+    ///     Gets the scope over the scratch folder.
+    /// </summary>
+    public Scope Scope => _scratch.Scope;
+
+    /// <summary>
+    ///     Writes a file into the scratch folder.
+    /// </summary>
+    /// <param name="path">The path relative to the folder.</param>
+    /// <param name="bytes">The content.</param>
+    public void Write(string path, byte[] bytes) => _scratch.Write(path, bytes);
+
+    /// <summary>
+    ///     Writes a text file into the scratch folder.
+    /// </summary>
+    /// <param name="path">The path relative to the folder.</param>
+    /// <param name="text">The content.</param>
+    public void WriteText(string path, string text) => _scratch.WriteText(path, text);
+
+    /// <summary>
+    ///     Gets the path of a file in the scratch folder.
+    /// </summary>
+    /// <param name="path">The path relative to the folder.</param>
+    /// <returns>The path.</returns>
+    public string PathOf(string path) => _scratch.PathOf(path);
+
+    /// <inheritdoc/>
+    public void Dispose() => _scratch.Dispose();
+
+    /// <summary>
+    ///     Parses Markdown text as the source <see cref="Source"/>.
+    /// </summary>
+    /// <param name="markdown">The Markdown text.</param>
+    /// <returns>The parse result.</returns>
+    public static ParseResult Parse(string markdown) => MarkdownParser.Parse([new MarkdownSource(Source, markdown)]);
+
+    /// <summary>
+    ///     Lays out Markdown text into rows, without pages.
+    /// </summary>
+    /// <param name="markdown">The Markdown text.</param>
+    /// <param name="theme">The theme, or <see langword="null"/> for the built-in one.</param>
+    /// <returns>The rows.</returns>
+    public IReadOnlyList<FlowRow> Rows(string markdown, Theme? theme = null)
+    {
+        theme ??= LayoutTestSupport.DefaultTheme();
+        return new BlockLayouter(theme, FontLibrary.Default, Library).Layout(Parse(markdown).Document);
+    }
+
+    /// <summary>
+    ///     Lays out Markdown text on pages with the images of the workspace.
+    /// </summary>
+    /// <param name="markdown">The Markdown text.</param>
+    /// <param name="theme">The theme, or <see langword="null"/> for the built-in one.</param>
+    /// <returns>The layout; its diagnostics include the ones of the parser.</returns>
+    public PageLayout Layout(string markdown, Theme? theme = null)
+    {
+        var parsed = Parse(markdown);
+        var metadata = MetaMap.Empty.With("title", new MetaScalar("Test"));
+        var layout = Paginator.Paginate(
+            [new PartInput("body", 0, null, false, parsed.Document)],
+            theme ?? LayoutTestSupport.DefaultTheme(),
+            FontLibrary.Default,
+            metadata,
+            false,
+            LayoutOptions.Default with { Images = Library });
+        return layout;
+    }
+
+    /// <summary>
+    ///     Renders Markdown text to a PDF file and reads it back.
+    /// </summary>
+    /// <param name="markdown">The Markdown text.</param>
+    /// <param name="theme">The theme, or <see langword="null"/> for the built-in one.</param>
+    /// <returns>The file read back.</returns>
+    public PdfReadback Pdf(string markdown, Theme? theme = null) =>
+        RenderingTestSupport.Render(Layout(markdown, theme), out _, new RenderSettings("Test", null, null, [], "en-US", null, false));
+
+    /// <summary>
+    ///     Compiles Markdown text through the public compiler with the scope of the workspace.
+    /// </summary>
+    /// <param name="markdown">The Markdown text.</param>
+    /// <param name="result">Receives the diagnostics.</param>
+    /// <returns>The bytes of the PDF file.</returns>
+    public byte[] Compile(string markdown, out CompileResult result)
+    {
+        var options = new CompileOptions { CompressStreams = false, CreationDate = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero), Title = "Test" };
+        result = new PrintMarkCompiler(options).Compile([new MarkdownSource(Source, markdown)], _scratch.Scope, "out.pdf");
+        return File.ReadAllBytes(_scratch.PathOf("out.pdf"));
+    }
+
+    /// <summary>
+    ///     Gets the pictures that a layout places, in order.
+    /// </summary>
+    /// <param name="layout">The layout.</param>
+    /// <returns>The placed images with the number of the page they are on (zero-based).</returns>
+    public static IReadOnlyList<(int Page, PlacedImage Image)> Images(PageLayout layout) =>
+        layout.Pages
+            .SelectMany((page, index) => page.Items.OfType<PlacedImage>().Select(image => (index, image)))
+            .ToList();
+
+    /// <summary>
+    ///     Gets the content lines of a layout with the number of the page they are on and their top.
+    /// </summary>
+    /// <param name="layout">The layout.</param>
+    /// <returns>The lines in reading order.</returns>
+    public static IReadOnlyList<(int Page, PlacedText Line)> Lines(PageLayout layout) =>
+        layout.Pages
+            .SelectMany((page, index) => LayoutTestSupport.ContentOf(page).Select(line => (index, line)))
+            .ToList();
+
+    /// <summary>
+    ///     Gets the number of embedded images (image objects) in a PDF file.
+    /// </summary>
+    /// <param name="pdf">The file read back.</param>
+    /// <returns>The count.</returns>
+    public static int ImageObjectCount(PdfReadback pdf) =>
+        System.Text.RegularExpressions.Regex.Matches(pdf.Raw, @"/Subtype\s*/Image", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(5)).Count;
+}

@@ -54,6 +54,16 @@ internal sealed partial class BlockLayouter
     private readonly FontLibrary _fonts;
 
     /// <summary>
+    ///     The images that figures draw.
+    /// </summary>
+    private readonly ImageLibrary _images;
+
+    /// <summary>
+    ///     The height of the content area that a figure is limited by, in points.
+    /// </summary>
+    private double _contentHeight;
+
+    /// <summary>
     ///     The rows produced so far.
     /// </summary>
     private readonly List<FlowRow> _rows = [];
@@ -103,14 +113,16 @@ internal sealed partial class BlockLayouter
     /// </summary>
     /// <param name="theme">The theme that styles the blocks. Must not be null.</param>
     /// <param name="fonts">The fonts to measure with. Must not be null.</param>
+    /// <param name="images">The images that figures draw, or <see langword="null"/> for none (every figure then falls back to text).</param>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="theme"/> or <paramref name="fonts"/> is null.</exception>
-    public BlockLayouter(Theme theme, FontLibrary fonts)
+    public BlockLayouter(Theme theme, FontLibrary fonts, ImageLibrary? images = null)
     {
         ArgumentNullException.ThrowIfNull(theme);
         ArgumentNullException.ThrowIfNull(fonts);
 
         _theme = theme;
         _fonts = fonts;
+        _images = images ?? ImageLibrary.None;
     }
 
     /// <summary>
@@ -154,6 +166,7 @@ internal sealed partial class BlockLayouter
         _reported.Clear();
         Array.Clear(_counters);
         _tableNumber = 0;
+        _figureNumber = 0;
         _pending = 0;
         _outline.Clear();
     }
@@ -165,9 +178,10 @@ internal sealed partial class BlockLayouter
     /// <param name="document">The document (or the part of it). Must not be null.</param>
     /// <param name="contentWidth">The width of the content frame in points.</param>
     /// <param name="numbered">Whether the headings of this part take section numbers when numbering is on.</param>
+    /// <param name="contentHeight">The height of the content area of the pages in points, which limits the height of a figure; <see langword="null"/> for the content height of the page setup of the theme.</param>
     /// <returns>The rows of this document only, in reading order; empty for an empty document.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="document"/> is null.</exception>
-    public IReadOnlyList<FlowRow> Continue(Document document, double contentWidth, bool numbered = true)
+    public IReadOnlyList<FlowRow> Continue(Document document, double contentWidth, bool numbered = true, double? contentHeight = null)
     {
         ArgumentNullException.ThrowIfNull(document);
 
@@ -175,6 +189,7 @@ internal sealed partial class BlockLayouter
         _rows.Clear();
         _pending = 0;
         _numbered = numbered;
+        _contentHeight = contentHeight ?? _theme.Page.ContentHeight;
         try
         {
             LayoutBlocks(document.Blocks, new Frame(0, contentWidth, false, null, 0), null);
@@ -286,6 +301,9 @@ internal sealed partial class BlockLayouter
                     break;
                 case TableBlock table:
                     LayoutTable(table, frame, parent);
+                    break;
+                case FigureBlock figure:
+                    LayoutFigure(figure, frame, parent);
                     break;
                 default:
                     // A block kind that layout does not know must not fail the document: skip it and say so

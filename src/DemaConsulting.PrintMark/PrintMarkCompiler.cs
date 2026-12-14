@@ -22,8 +22,8 @@ namespace DemaConsulting.PrintMark;
 ///         and any finding is reported as a warning.
 ///     </para>
 ///     <para>
-///         <b>Problems.</b> Markdown has no syntax errors, and constructs that PrintMark cannot render (tables, images,
-///         HTML, footnotes) are replaced by readable text and reported in <see cref="CompileResult.Diagnostics"/>; a
+///         <b>Problems.</b> Markdown has no syntax errors, and constructs that PrintMark cannot render (HTML, footnotes, images
+///         inside running text, pictures that cannot be read or drawn) are replaced by readable text and reported in <see cref="CompileResult.Diagnostics"/>; a
 ///         compilation never fails because of the content of the Markdown. Programming errors are reported with
 ///         exceptions: a null or empty list of sources, a null source, two sources with the same name, and invalid
 ///         options throw <see cref="ArgumentException"/> (or a subclass). Problems with files and streams surface as the
@@ -180,7 +180,8 @@ public sealed class PrintMarkCompiler
         ArgumentNullException.ThrowIfNull(scope);
         ArgumentException.ThrowIfNullOrWhiteSpace(outputPath);
 
-        var bytes = Compile(sources, out var result);
+        // The scope that writes the PDF file also reads the images of the Markdown (next to the Markdown file)
+        var bytes = CompileCore(sources, null, scope, out var result);
         scope.WriteFile(outputPath, bytes);
         return result;
     }
@@ -196,16 +197,17 @@ public sealed class PrintMarkCompiler
     ///     Thrown when <paramref name="sources"/> is empty, contains null, or contains two sources with the same name.
     /// </exception>
     public byte[] Compile(IReadOnlyList<MarkdownSource> sources, out CompileResult result) =>
-        CompileCore(sources, null, out result);
+        CompileCore(sources, null, null, out result);
 
     /// <summary>
     ///     Runs the pipeline for sources, optionally with the settings of a loaded project.
     /// </summary>
     /// <param name="sources">The sources in document order.</param>
     /// <param name="project">The project whose theme, fonts, metadata, and parts apply, or <see langword="null"/>.</param>
+    /// <param name="scope">The scope that image files of the Markdown are read through when there is no project, or <see langword="null"/> for none.</param>
     /// <param name="result">Receives the diagnostics and the page count.</param>
     /// <returns>The bytes of the PDF file.</returns>
-    private byte[] CompileCore(IReadOnlyList<MarkdownSource> sources, PrintMarkProject? project, out CompileResult result)
+    private byte[] CompileCore(IReadOnlyList<MarkdownSource> sources, PrintMarkProject? project, Scope? scope, out CompileResult result)
     {
         ValidateSources(sources);
 
@@ -236,7 +238,11 @@ public sealed class PrintMarkCompiler
 
         var fonts = new FontLibrary(theme.Typography.Kerning, project?.CustomFonts);
         var metadata = (project?.Metadata ?? MetaMap.Empty).With("title", new MetaScalar(title));
-        var layoutOptions = project is null ? null : CreateLayoutOptions(project);
+        var imageScope = scope ?? _options.ImageScope;
+        var images = imageScope is null ? ImageLibrary.None : new ImageLibrary(imageScope, []);
+        var layoutOptions = project is null
+            ? LayoutOptions.Default with { Images = images }
+            : CreateLayoutOptions(project);
         var layout = Paginator.Paginate(CreateParts(parsed, project), theme, fonts, metadata, project?.Spec.Strict ?? false, layoutOptions);
         diagnostics.AddRange(layout.Diagnostics);
 
@@ -410,7 +416,7 @@ public sealed class PrintMarkCompiler
             throw new InvalidOperationException("The project has errors and cannot be compiled; see PrintMarkProject.Diagnostics.");
         }
 
-        var bytes = CompileCore(project.Sources, project, out var compiled);
+        var bytes = CompileCore(project.Sources, project, null, out var compiled);
         result = new CompileResult([.. project.Diagnostics, .. compiled.Diagnostics], compiled.PageCount);
         return bytes;
     }
@@ -438,7 +444,8 @@ public sealed class PrintMarkCompiler
             Justify = _options.Justify,
             NumberHeadings = _options.NumberHeadings,
             CreationDate = _options.CreationDate,
-            CompressStreams = _options.CompressStreams
+            CompressStreams = _options.CompressStreams,
+            ImageScope = _options.ImageScope
         };
     }
 

@@ -50,6 +50,17 @@ internal sealed record RowRule(double X, double Width, Rgb Color) : IRowItem;
 internal sealed record RowBox(double X, double Top, double Width, double Height, Rgb Color) : IRowItem;
 
 /// <summary>
+///     A picture at a position inside its row (the image of a figure).
+/// </summary>
+/// <param name="X">Distance of the left edge from the left edge of the content area.</param>
+/// <param name="Top">Distance of the top edge from the top of the row.</param>
+/// <param name="Width">Width the picture is drawn at.</param>
+/// <param name="Height">Height the picture is drawn at.</param>
+/// <param name="Image">The image.</param>
+/// <param name="Node">The figure element, or <see langword="null"/> for a decorative picture (an artifact).</param>
+internal sealed record RowImage(double X, double Top, double Width, double Height, DemaConsulting.PdfKit.PdfImage Image, StructureNode? Node) : IRowItem;
+
+/// <summary>
 ///     An empty table cell, which draws nothing but belongs to the structure.
 /// </summary>
 /// <param name="X">Distance of the left edge of the cell from the left edge of the content area.</param>

@@ -333,6 +333,9 @@ internal sealed class PdfRenderer
                     // An empty table cell draws nothing but must exist in the structure
                     _tagger.Enter(anchor.Node);
                     break;
+                case PlacedImage picture:
+                    DrawFigure(content, picture);
+                    break;
                 case PlacedText text:
                     DrawRunning(content, text);
                     break;
@@ -405,6 +408,32 @@ internal sealed class PdfRenderer
         }
 
         content.RestoreState();
+    }
+
+    /// <summary>
+    ///     Draws the picture of a figure, tagged with its figure element, or as an artifact when it is decoration.
+    /// </summary>
+    /// <param name="content">The content builder.</param>
+    /// <param name="picture">The picture.</param>
+    private void DrawFigure(PdfContentBuilder content, PlacedImage picture)
+    {
+        var bounds = picture.Bounds;
+        if (picture.Node is null)
+        {
+            using (content.Artifact(PdfArtifactType.Layout))
+            {
+                content.DrawImage(picture.Image, bounds.X, _pageHeight - bounds.Bottom, bounds.Width, bounds.Height);
+            }
+
+            return;
+        }
+
+        var element = _tagger.Enter(picture.Node);
+        element.SetBoundingBox(new PdfRectangle(bounds.X, _pageHeight - bounds.Bottom, bounds.X + bounds.Width, _pageHeight - bounds.Y));
+        using (content.Tag(element))
+        {
+            content.DrawImage(picture.Image, bounds.X, _pageHeight - bounds.Bottom, bounds.Width, bounds.Height);
+        }
     }
 
     private void DrawShape(PdfContentBuilder content, PlacedShape shape)

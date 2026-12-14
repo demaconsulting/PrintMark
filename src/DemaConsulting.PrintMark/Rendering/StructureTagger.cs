@@ -90,6 +90,7 @@ internal sealed class StructureTagger
             StructureKind.TableHeaderCell => PdfStandardStructureType.TH,
             StructureKind.TableCell => PdfStandardStructureType.TD,
             StructureKind.Caption => PdfStandardStructureType.Caption,
+            StructureKind.Figure => PdfStandardStructureType.Figure,
             _ => throw new ArgumentOutOfRangeException(nameof(node), node.Kind, "Unknown structure kind.")
         };
     }
@@ -135,6 +136,12 @@ internal sealed class StructureTagger
             if (path[i].ColumnSpan > 1)
             {
                 element.SetCellSpan(1, path[i].ColumnSpan);
+            }
+
+            // A figure is described for readers who cannot see it
+            if (path[i].Kind == StructureKind.Figure)
+            {
+                element.AlternateDescription = path[i].Alt;
             }
 
             _open.Add((path[i], element));

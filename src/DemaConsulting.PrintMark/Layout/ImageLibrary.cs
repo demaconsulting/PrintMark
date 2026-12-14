@@ -1,18 +1,48 @@
+using System.Security.Cryptography;
+using System.Text;
+using DemaConsulting.CanvasNet.Canvas;
+using DemaConsulting.CanvasNet.Viewer;
 using DemaConsulting.FileScope;
 using DemaConsulting.PdfKit;
 using DemaConsulting.PrintMark.Project;
+using DemaConsulting.PrintMark.Theming;
 
 namespace DemaConsulting.PrintMark.Layout;
 
 /// <summary>
-///     The images that the layers of a theme draw: found through the file scope, decoded once, and shared.
+///     A picture that is ready to be placed on a page.
+/// </summary>
+/// <param name="Image">The image for the PDF file.</param>
+/// <param name="PixelWidth">The width in pixels.</param>
+/// <param name="PixelHeight">The height in pixels.</param>
+/// <param name="IsVector">Whether the picture was drawn from a vector source (SVG or a diagram) and can be drawn again at another resolution.</param>
+/// <param name="Notes">Notes of the renderer that do not stop the picture from being used.</param>
+internal sealed record Picture(PdfImage Image, int PixelWidth, int PixelHeight, bool IsVector, IReadOnlyList<string> Notes);
+
+/// <summary>
+///     Why a picture cannot be used.
+/// </summary>
+/// <param name="Code">The diagnostic code that reports the problem.</param>
+/// <param name="Message">The reason.</param>
+internal sealed record PictureProblem(string Code, string Message);
+
+/// <summary>
+///     The images that the layers of a theme and the figures of a document draw: found through the file scope,
+///     decoded once, and shared.
 /// </summary>
 /// <remarks>
 ///     <para>
-///         An image path is looked for as written (the theme loader has already made a path that is written in a theme
-///         file relative to that file's folder), then in the resource folders of the project in order. A file is read
-///         with <see cref="Scope.TryReadAllBytes"/>, so the roots and link mode of the scope apply. The format is told
-///         by the first bytes (PNG or JPEG), not by the file extension.
+///         An image path of a theme layer is looked for as written (the theme loader has already made a path that is
+///         written in a theme file relative to that file's folder), then in the resource folders of the project in order. A
+///         file is read with <see cref="Scope.TryReadAllBytes"/>, so the roots and link mode of the scope apply. The format
+///         is told by the first bytes (PNG or JPEG), not by the file extension.
+///     </para>
+///     <para>
+///         The picture of a figure (<see cref="TryGetPicture"/>) is looked for next to the Markdown file first, then in
+///         the resource folders, then as written. PNG and JPEG files that the PDF library can embed are passed through
+///         unchanged; every other raster format, the PNG kinds the PDF library refuses (interlaced, 16 bit, and so on),
+///         and the vector sources (SVG, Mermaid, PlantUML, Vega-Lite) are decoded or drawn by CanvasNet into pixels. A
+///         file is never given to CanvasNet by path: the bytes come through the scope.
 ///     </para>
 ///     <para>
 ///         A problem is reported once as <see cref="DiagnosticCodes.ImageProblem"/> by whoever asked; the library only
@@ -23,11 +53,47 @@ namespace DemaConsulting.PrintMark.Layout;
 /// </remarks>
 internal sealed class ImageLibrary
 {
+    /// <summary>
+    ///     The most pixels (width times height) that a picture drawn from a vector source may have.
+    /// </summary>
+    private const long MaxVectorPixels = 16_000_000;
+
+    /// <summary>
+    ///     The most pixels that CanvasNet may decode for one raster file.
+    /// </summary>
+    private const long MaxDecodedPixels = 40_000_000;
+
+    /// <summary>
+    ///     The fraction by which the wanted resolution of a vector picture may differ from the one it was drawn at before
+    ///     it is drawn again.
+    /// </summary>
+    private const double RedrawTolerance = 0.1;
+
+    /// <summary>
+    ///     The kinds of files (by extension) that are drawn from vector sources.
+    /// </summary>
+    private static readonly HashSet<string> VectorExtensions = new(StringComparer.Ordinal)
+    {
+        ".svg", ".mmd", ".mermaid", ".puml", ".pu", ".plantuml", ".vl", ".vl.json", ".mml"
+    };
+
+    /// <summary>
+    ///     The kinds of raster files (by extension) that CanvasNet reads when the PDF library cannot embed the file as it is.
+    /// </summary>
+    private static readonly HashSet<string> RasterExtensions = new(StringComparer.Ordinal)
+    {
+        ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".tif", ".tiff"
+    };
+
     private readonly Scope? _scope;
 
     private readonly IReadOnlyList<string> _folders;
 
     private readonly Dictionary<string, (PdfImage? Image, string Problem)> _cache = new(StringComparer.Ordinal);
+
+    private readonly Dictionary<string, (byte[]? Bytes, PictureProblem? Problem)> _sources = new(StringComparer.Ordinal);
+
+    private readonly Dictionary<(string Key, int Width), (Picture? Picture, PictureProblem? Problem)> _pictures = [];
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="ImageLibrary"/> class.
@@ -63,6 +129,250 @@ internal sealed class ImageLibrary
         image = entry.Image!;
         problem = entry.Problem;
         return entry.Image is not null;
+    }
+
+    /// <summary>
+    ///     Gets the picture of a figure, drawn at a resolution that fits the size it is placed at.
+    /// </summary>
+    /// <remarks>
+    ///     <para>
+    ///         Ask once without a width to learn the natural size of the picture, then again with the width in points that it
+    ///         will be placed at. A raster picture is the same for both asks (the PDF file scales it). A vector picture
+    ///         (SVG, Mermaid, PlantUML, Vega-Lite) is drawn again when the pixels it needs at the dpi of the style differ
+    ///         from the ones it has by more than ten percent; the width is limited by the style, by 8192 pixels, and by 16
+    ///         million pixels in all. Pictures are cached by their source and width, so the same diagram used twice is
+    ///         drawn once.
+    ///     </para>
+    ///     <para>
+    ///         Nothing is thrown for a bad picture: the problem is returned, with the diagnostic code that reports it.
+    ///     </para>
+    /// </remarks>
+    /// <param name="source">The picture and where it is.</param>
+    /// <param name="sourceName">The name of the Markdown source, whose folder is searched first.</param>
+    /// <param name="placedWidthPoints">The width in points the picture will be placed at, or <see langword="null"/> to get the natural size.</param>
+    /// <param name="style">The figure style that gives the resolution.</param>
+    /// <param name="picture">Receives the picture.</param>
+    /// <param name="problem">Receives the problem when the picture cannot be used.</param>
+    /// <returns><see langword="true"/> when the picture is available.</returns>
+    public bool TryGetPicture(
+        PictureRef source,
+        string sourceName,
+        double? placedWidthPoints,
+        FigureStyle style,
+        out Picture picture,
+        out PictureProblem problem)
+    {
+        picture = null!;
+        problem = null!;
+
+        var key = KeyOf(source, sourceName);
+        if (!_sources.TryGetValue(key, out var data))
+        {
+            data = LoadSource(source, sourceName);
+            _sources[key] = data;
+        }
+
+        if (data.Bytes is null)
+        {
+            problem = data.Problem!;
+            return false;
+        }
+
+        var natural = Decode(key, data.Bytes, source.Extension, 0);
+        if (natural.Picture is null)
+        {
+            problem = natural.Problem!;
+            return false;
+        }
+
+        picture = natural.Picture;
+        if (picture.IsVector && placedWidthPoints is > 0)
+        {
+            var target = TargetWidth(picture, placedWidthPoints.Value, style);
+            if (Math.Abs(target - picture.PixelWidth) > RedrawTolerance * picture.PixelWidth
+                && Decode(key, data.Bytes, source.Extension, target).Picture is { } redrawn)
+            {
+                // A failed second drawing keeps the first one, which is only less sharp
+                picture = redrawn;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    ///     Chooses the pixel width to draw a vector picture at.
+    /// </summary>
+    private static int TargetWidth(Picture natural, double placedWidthPoints, FigureStyle style)
+    {
+        var wanted = placedWidthPoints / 72 * style.Dpi;
+        var byPixels = Math.Sqrt(MaxVectorPixels * (double)natural.PixelWidth / Math.Max(natural.PixelHeight, 1));
+        var upper = Math.Max(Math.Min(Math.Min(style.MaxPixelWidth, 8192), byPixels), 16);
+        return (int)Math.Round(Math.Clamp(wanted, Math.Min(64, upper), upper));
+    }
+
+    /// <summary>
+    ///     Makes the key under which the source of a picture is remembered.
+    /// </summary>
+    private static string KeyOf(PictureRef source, string sourceName)
+    {
+        if (source.Text is { } text)
+        {
+            return $"text|{source.Extension}|{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)))}";
+        }
+
+        return $"file|{ProjectPaths.FolderOf(sourceName)}|{source.Path}";
+    }
+
+    /// <summary>
+    ///     Gets the bytes of the source of a picture: the text of an inline diagram, or a file read through the scope.
+    /// </summary>
+    private (byte[]? Bytes, PictureProblem? Problem) LoadSource(PictureRef source, string sourceName)
+    {
+        if (!VectorExtensions.Contains(source.Extension) && !RasterExtensions.Contains(source.Extension))
+        {
+            var kind = source.Extension.Length == 0 ? "has no file extension" : $"is a '{source.Extension}' file";
+            return (null, new PictureProblem(
+                DiagnosticCodes.ImageNotDecodable,
+                $"The image '{source.Path ?? source.Extension}' {kind}, which is not supported; use PNG, JPEG, GIF, BMP, TIFF, SVG, Mermaid (.mmd), PlantUML (.puml), or Vega-Lite (.vl.json)."));
+        }
+
+        if (source.Text is { } text)
+        {
+            return (Encoding.UTF8.GetBytes(text), null);
+        }
+
+        var path = source.Path ?? string.Empty;
+        if (_scope is null)
+        {
+            return (null, new PictureProblem(
+                DiagnosticCodes.ImageNotFound,
+                $"The image '{path}' cannot be read: there is no file scope (compile a file or a project, or use a diagram written in the Markdown)."));
+        }
+
+        // Next to the Markdown file first, then the resource folders, then the path as written
+        var folder = ProjectPaths.FolderOf(sourceName);
+        var candidates = new List<string>();
+        foreach (var baseFolder in _folders.Prepend(folder))
+        {
+            if (ProjectPaths.TryResolve(path, baseFolder, baseFolder, out var resolved, out _) && !candidates.Contains(resolved))
+            {
+                candidates.Add(resolved);
+            }
+        }
+
+        if (!candidates.Contains(path))
+        {
+            candidates.Add(path);
+        }
+
+        var bytes = ReadFirst(candidates, path, out var code, out var message);
+        return bytes is null ? (null, new PictureProblem(code, message)) : (bytes, null);
+    }
+
+    /// <summary>
+    ///     Decodes or draws a picture at a width and remembers the outcome.
+    /// </summary>
+    private (Picture? Picture, PictureProblem? Problem) Decode(string key, byte[] bytes, string extension, int width)
+    {
+        if (_pictures.TryGetValue((key, width), out var known))
+        {
+            return known;
+        }
+
+        var outcome = DecodeUncached(bytes, extension, width);
+        _pictures[(key, width)] = outcome;
+        return outcome;
+    }
+
+    private static (Picture? Picture, PictureProblem? Problem) DecodeUncached(byte[] bytes, string extension, int width)
+    {
+        var isPng = bytes.Length >= 8 && bytes[0] == 0x89 && bytes[1] == 0x50 && bytes[2] == 0x4E && bytes[3] == 0x47;
+        var isJpeg = bytes.Length >= 3 && bytes[0] == 0xFF && bytes[1] == 0xD8;
+        var isVector = VectorExtensions.Contains(extension);
+
+        // PNG and JPEG files that the PDF library can embed go in unchanged, which keeps them exact and small
+        if (width == 0 && (isPng || isJpeg))
+        {
+            try
+            {
+                var image = isPng ? PdfImage.FromPng(bytes) : PdfImage.FromJpeg(bytes);
+                return (new Picture(image, image.Width, image.Height, false, []), null);
+            }
+            catch (Exception ex) when (ex is PdfFormatException or PdfUnsupportedFeatureException)
+            {
+                // Alpha, interlacing, 16 bit, CMYK and the like: CanvasNet decodes them to pixels below
+            }
+        }
+
+        var effective = extension;
+        if (isPng)
+        {
+            effective = ".png";
+        }
+        else if (isJpeg)
+        {
+            effective = ".jpg";
+        }
+        return Render(bytes, "picture" + effective, width, isVector);
+    }
+
+    /// <summary>
+    ///     Decodes or draws a picture with CanvasNet and wraps the pixels as an image of the PDF file.
+    /// </summary>
+    private static (Picture? Picture, PictureProblem? Problem) Render(byte[] bytes, string fileName, int width, bool isVector)
+    {
+        try
+        {
+            using var stream = new MemoryStream(bytes, false);
+            var options = new ViewerRenderOptions { Width = width > 0 ? width : null, MaxDecodedPixels = MaxDecodedPixels };
+            using var rendered = CanvasNetViewer.Render(stream, fileName, options);
+            var surface = rendered.Surface;
+            var pixels = new byte[checked(surface.Width * surface.Height * 4)];
+            for (var y = 0; y < surface.Height; y++)
+            {
+                surface.GetRowSpanBytes(y).CopyTo(pixels.AsSpan(y * surface.Width * 4));
+            }
+
+            var image = PdfImage.FromPixels(pixels, surface.Width, surface.Height, PdfPixelFormat.Rgba32);
+            var notes = rendered.Diagnostics.Select(note => note.Message).ToArray();
+            return (new Picture(image, surface.Width, surface.Height, isVector, notes), null);
+        }
+        catch (ViewerException ex)
+        {
+            return (null, new PictureProblem(CodeOf(ex.Code, isVector), Describe(isVector, ex)));
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or NotSupportedException
+            or FormatException or InvalidDataException or IOException or OverflowException or PdfFormatException
+            or PdfUnsupportedFeatureException or IndexOutOfRangeException or NullReferenceException)
+        {
+            // A renderer that fails on hostile input in some other way must not end the document either
+            return (null, new PictureProblem(
+                isVector ? DiagnosticCodes.DiagramRenderFailed : DiagnosticCodes.ImageNotDecodable,
+                $"The picture cannot be drawn: {ex.Message}"));
+        }
+    }
+
+    private static string CodeOf(string viewerCode, bool isVector)
+    {
+        if (viewerCode.EndsWith("-error", StringComparison.Ordinal))
+        {
+            return DiagnosticCodes.DiagramRenderFailed;
+        }
+
+        return viewerCode switch
+        {
+            "input-not-found" => DiagnosticCodes.ImageNotFound,
+            "operation-failed" when isVector => DiagnosticCodes.DiagramRenderFailed,
+            _ => DiagnosticCodes.ImageNotDecodable
+        };
+    }
+
+    private static string Describe(bool isVector, ViewerException exception)
+    {
+        var where = string.IsNullOrWhiteSpace(exception.Location?.ToString()) ? string.Empty : $" ({exception.Location})";
+        var hint = string.IsNullOrWhiteSpace(exception.Hint) ? string.Empty : $" {exception.Hint}";
+        return $"The {(isVector ? "diagram" : "image")} cannot be drawn: {exception.Message}{where}{hint}";
     }
 
     private (PdfImage? Image, string Problem) Load(string source)
@@ -105,7 +415,6 @@ internal sealed class ImageLibrary
 
     private byte[]? Find(string source, out string problem)
     {
-        problem = string.Empty;
         var candidates = new List<string> { source };
         foreach (var folder in _folders)
         {
@@ -115,20 +424,47 @@ internal sealed class ImageLibrary
             }
         }
 
+        var bytes = ReadFirst(candidates, source, out var code, out problem);
+        _ = code;
+        return bytes;
+    }
+
+    /// <summary>
+    ///     Reads the first of several candidate paths that is a file.
+    /// </summary>
+    /// <param name="candidates">The paths in the order they are tried.</param>
+    /// <param name="source">The path as the author wrote it, for messages.</param>
+    /// <param name="code">Receives the diagnostic code of the problem when nothing was read.</param>
+    /// <param name="problem">Receives the reason when nothing was read.</param>
+    /// <returns>The bytes, or <see langword="null"/> when no candidate could be read.</returns>
+    private byte[]? ReadFirst(IReadOnlyList<string> candidates, string source, out string code, out string problem)
+    {
+        code = DiagnosticCodes.ImageNotFound;
+        problem = string.Empty;
+        string? refusal = null;
         foreach (var candidate in candidates)
         {
             try
             {
-                if (_scope!.TryFileExists(candidate, out var exists, out _) && exists)
+                if (!_scope!.TryFileExists(candidate, out var exists, out var existsDecision))
                 {
-                    if (_scope.TryReadAllBytes(candidate, out var bytes, out var decision))
-                    {
-                        return bytes;
-                    }
-
-                    problem = $"The image '{source}' cannot be read: {decision.Message}";
-                    return null;
+                    // The scope refused the question (outside its roots, a link it does not follow): remember and go on
+                    refusal ??= existsDecision.Message;
+                    continue;
                 }
+
+                if (!exists)
+                {
+                    continue;
+                }
+
+                if (_scope.TryReadAllBytes(candidate, out var bytes, out var decision))
+                {
+                    return bytes;
+                }
+
+                problem = $"The image '{source}' cannot be read: {decision.Message}";
+                return null;
             }
             catch (Exception ex) when (ex is PathException or IOException or UnauthorizedAccessException)
             {
@@ -137,7 +473,10 @@ internal sealed class ImageLibrary
             }
         }
 
-        problem = $"The image '{source}' was not found (looked in the folder of the theme and the resource path).";
+        problem = refusal is null
+            ? $"The image '{source}' was not found (looked next to the Markdown file, in the resource path, and as written)."
+            : $"The image '{source}' was not found or may not be read through the file scope: {refusal}";
         return null;
     }
 }
+

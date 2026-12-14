@@ -424,7 +424,8 @@ internal static class CompileCommand
             PageSize = context.PageSize,
             Justify = context.Justify,
             NumberHeadings = context.NumberHeadings,
-            CreationDate = creationDate
+            CreationDate = creationDate,
+            ImageScope = context.Files
         };
 
     /// <summary>

@@ -119,4 +119,16 @@ public sealed class CompileOptions
     ///     file that is identical on every .NET runtime, at the cost of a larger file.
     /// </value>
     public bool CompressStreams { get; init; } = true;
+
+    /// <summary>
+    ///     Gets the file scope through which the image files of the Markdown are read.
+    /// </summary>
+    /// <value>
+    ///     <see langword="null"/> by default: image files cannot be read (a figure whose picture is a file is then
+    ///     replaced by text and reported), while diagrams written in the Markdown are still drawn. A file named in a
+    ///     Markdown source is looked for relative to the folder of that source, as the source name is a path of the
+    ///     scope. The caller owns the scope and must not dispose it before the compilation ends. A project brings its
+    ///     own scope and resource path, so this option applies to compilations without a project.
+    /// </value>
+    public DemaConsulting.FileScope.Scope? ImageScope { get; init; }
 }
