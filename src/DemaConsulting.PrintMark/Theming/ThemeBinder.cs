@@ -229,6 +229,9 @@ internal sealed class ThemeBinder
                 case "caption":
                     captionMap = map;
                     break;
+                case "figure":
+                    theme = theme with { Figure = ReadFigure(map, theme.Figure) };
+                    break;
                 default:
                     var index = Array.IndexOf(HeadingNames, entry.Key);
                     if (index >= 0)
@@ -385,6 +388,79 @@ internal sealed class ThemeBinder
             CaptionPosition = position,
             Number = map.Find("number") is { } number ? _binder.AsBool(number.Value, "'number'") ?? baseline.Number : baseline.Number,
             Label = label
+        };
+    }
+
+    private static readonly string[] FigureKeys =
+    [
+        "align", "max-height", "caption", "number", "label", "space-before", "space-after", "dpi", "max-pixel-width"
+    ];
+
+    private FigureStyle ReadFigure(YamlMap map, FigureStyle baseline)
+    {
+        _binder.CheckKeys(map, FigureKeys, "the style 'figure'");
+
+        var align = baseline.Align;
+        if (map.Find("align") is { } alignEntry)
+        {
+            switch (_binder.AsText(alignEntry.Value, "'align'"))
+            {
+                case "left":
+                    align = TextAlignment.Left;
+                    break;
+                case "center":
+                    align = TextAlignment.Center;
+                    break;
+                case "right":
+                    align = TextAlignment.Right;
+                    break;
+                case null:
+                    break;
+                default:
+                    _binder.Error(alignEntry.Value, "'align' of a figure must be left, center, or right.");
+                    break;
+            }
+        }
+
+        var maxHeight = baseline.MaxHeight;
+        if (map.Find("max-height") is { } heightEntry && _binder.AsText(heightEntry.Value, "'max-height'") is { } heightText)
+        {
+            if (Length.TryParse(heightText, out var parsed) && parsed.Value > 0 && parsed.Unit != LengthUnit.Em
+                && (parsed.Unit != LengthUnit.Percent || parsed.Value <= 100))
+            {
+                maxHeight = parsed;
+            }
+            else
+            {
+                _binder.Error(heightEntry.Value, "'max-height' must be a length greater than zero (such as 6in, 150mm, or 80%, at most 100%).");
+            }
+        }
+
+        var position = baseline.CaptionPosition;
+        if (map.Find("caption") is { } captionEntry)
+        {
+            position = ReadCaptionPosition(captionEntry.Value, position);
+        }
+
+        var label = baseline.Label;
+        if (map.Find("label") is { } labelEntry && _binder.AsText(labelEntry.Value, "'label'") is { } labelText)
+        {
+            label = labelText;
+        }
+
+        return baseline with
+        {
+            Align = align,
+            MaxHeight = maxHeight,
+            CaptionPosition = position,
+            Number = map.Find("number") is { } number ? _binder.AsBool(number.Value, "'number'") ?? baseline.Number : baseline.Number,
+            Label = label,
+            SpaceBefore = map.Find("space-before") is { } before ? Number(before.Value, "'space-before'", 0, 1000) ?? baseline.SpaceBefore : baseline.SpaceBefore,
+            SpaceAfter = map.Find("space-after") is { } after ? Number(after.Value, "'space-after'", 0, 1000) ?? baseline.SpaceAfter : baseline.SpaceAfter,
+            Dpi = map.Find("dpi") is { } dpi ? Number(dpi.Value, "'dpi'", 36, 1200) ?? baseline.Dpi : baseline.Dpi,
+            MaxPixelWidth = map.Find("max-pixel-width") is { } pixels
+                ? (int)Math.Round(Number(pixels.Value, "'max-pixel-width'", 64, 8192) ?? baseline.MaxPixelWidth)
+                : baseline.MaxPixelWidth
         };
     }
 

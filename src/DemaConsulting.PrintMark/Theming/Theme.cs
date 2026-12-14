@@ -452,6 +452,11 @@ internal sealed record Theme(
     public CaptionStyle? Caption { get; init; }
 
     /// <summary>
+    ///     Gets the figure style: alignment, size limit, caption, and the resolution of drawn pictures.
+    /// </summary>
+    public FigureStyle Figure { get; init; } = FigureStyle.Default;
+
+    /// <summary>
     ///     Gets the table style in effect: the one of the theme, or the default that follows the body text.
     /// </summary>
     public TableStyle EffectiveTable => Table ?? TableStyle.For(Body.Text);
@@ -539,6 +544,7 @@ internal sealed record Theme(
         && Defaults == other.Defaults
         && Table == other.Table
         && Caption == other.Caption
+        && Figure == other.Figure
         && SameEntries(Fonts, other.Fonts)
         && SameEntries(Styles, other.Styles)
         && SameEntries(Templates, other.Templates);
@@ -577,6 +583,7 @@ internal sealed record Theme(
         hash.Add(Defaults);
         hash.Add(Table);
         hash.Add(Caption);
+        hash.Add(Figure);
         hash.Add(Templates.Count);
         return hash.ToHashCode();
     }
