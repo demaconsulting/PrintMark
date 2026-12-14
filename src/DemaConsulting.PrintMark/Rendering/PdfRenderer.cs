@@ -325,6 +325,14 @@ internal sealed class PdfRenderer
                     // The clickable areas of a line directly follow the line in the layout
                     DrawContent(pdfPage, content, text, FollowingLinks(items, i + 1));
                     break;
+                case PlacedText { Role: ItemRole.Decoration } decoration:
+                    // Text that is not part of the structure, such as the repeated header of a table
+                    DrawDecorationText(content, decoration, false);
+                    break;
+                case PlacedCellAnchor anchor:
+                    // An empty table cell draws nothing but must exist in the structure
+                    _tagger.Enter(anchor.Node);
+                    break;
                 case PlacedText text:
                     DrawRunning(content, text);
                     break;

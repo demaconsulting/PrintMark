@@ -83,6 +83,13 @@ internal sealed class StructureTagger
             StructureKind.BlockQuote => PdfStandardStructureType.BlockQuote,
             StructureKind.CodeBlock => PdfStandardStructureType.Code,
             StructureKind.Link => PdfStandardStructureType.Link,
+            StructureKind.Table => PdfStandardStructureType.Table,
+            StructureKind.TableHead => PdfStandardStructureType.THead,
+            StructureKind.TableBody => PdfStandardStructureType.TBody,
+            StructureKind.TableRow => PdfStandardStructureType.TR,
+            StructureKind.TableHeaderCell => PdfStandardStructureType.TH,
+            StructureKind.TableCell => PdfStandardStructureType.TD,
+            StructureKind.Caption => PdfStandardStructureType.Caption,
             _ => throw new ArgumentOutOfRangeException(nameof(node), node.Kind, "Unknown structure kind.")
         };
     }
@@ -117,7 +124,20 @@ internal sealed class StructureTagger
         for (var i = shared; i < path.Count; i++)
         {
             var parent = i == 0 ? _document : _open[i - 1].Element;
-            _open.Add((path[i], Structure.BeginElement(TypeOf(path[i]), parent)));
+            var element = Structure.BeginElement(TypeOf(path[i]), parent);
+
+            // A header cell heads its column, and a cell that spans columns says how many
+            if (path[i].Kind == StructureKind.TableHeaderCell)
+            {
+                element.SetTableScope(PdfStructureTableScope.Column);
+            }
+
+            if (path[i].ColumnSpan > 1)
+            {
+                element.SetCellSpan(1, path[i].ColumnSpan);
+            }
+
+            _open.Add((path[i], element));
         }
 
         return _open[^1].Element;
