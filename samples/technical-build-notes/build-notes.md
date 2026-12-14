@@ -123,6 +123,140 @@ each of them.
 The images are signed on the signing machine, which holds the key. The packaging script then collects the signed
 images, the bootloader, and the release notes into one archive and prints its checksum for the build record.
 
+# Release automation
+
+The release build is driven by scripts so that two people following the procedure produce the same files. This chapter
+shows the parts of the automation that production engineers most often need to read or adjust.
+
+::: note
+The scripts are kept in the `tools/release` folder of the firmware repository. Change them only through a reviewed
+change request, because the checksums in the release record depend on their exact behavior.
+:::
+
+## Image verification
+
+The verification step reads the manifest that the build writes next to each image and checks every entry. The first
+listing shows the core of the checker, with the lines that decide the exit status marked.
+
+```{.csharp line-numbers highlight=14-17 caption="Manifest checker (excerpt)"}
+using System.Security.Cryptography;
+
+namespace Orchid.Release;
+
+/// <summary>Checks the files of a release against the manifest written by the build.</summary>
+public static class ManifestChecker
+{
+    // Returns the number of files that do not match their recorded checksum.
+    public static int Check(string folder, IReadOnlyDictionary<string, string> manifest)
+    {
+        var failures = 0;
+        foreach (var (name, expected) in manifest)
+        {
+            var actual = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(Path.Combine(folder, name))));
+            if (!string.Equals(actual, expected, StringComparison.OrdinalIgnoreCase))
+            {
+                failures++;
+                Console.Error.WriteLine($"MISMATCH {name}: expected {expected}, found {actual}");
+            }
+        }
+
+        return failures;
+    }
+}
+```
+
+::: warning
+A checksum that does not match is never a reason to edit the manifest. Rebuild the image on a fresh machine and start
+the record again.
+:::
+
+## Release script
+
+The release script runs the build for both boards, verifies the result, and packages the files. It is written for
+PowerShell 7 and is shown at a smaller size so that its longest lines stay on one line.
+
+```{.powershell font-size=8.5pt wrap=false caption="Release script (excerpt)"}
+#requires -Version 7
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory)][ValidateSet('standard', 'extended')][string[]] $Board,
+    [string] $Output = './out',
+    [switch] $Sign
+)
+
+$ErrorActionPreference = 'Stop'
+<# Every board gets its own folder, so that a failed run never mixes images. #>
+foreach ($name in $Board) {
+    $target = Join-Path $Output $name
+    New-Item -ItemType Directory -Path $target -Force | Out-Null
+    Write-Host "Building $name image into $target ..."
+    & ./build.sh --board $name --release --output $target
+    if ($LASTEXITCODE -ne 0) { throw "Build of the $name image failed with exit code $LASTEXITCODE" }
+}
+
+$files = Get-ChildItem -Path $Output -Recurse -File | Where-Object { $_.Extension -in '.bin', '.cfg' }
+$lines = $files | ForEach-Object { '{0}  {1}' -f (Get-FileHash $_.FullName).Hash, $_.Name }
+$lines | Set-Content "$Output/manifest.txt"
+if ($Sign -and (Test-Path env:SIGNING_KEY)) { & ./sign.sh --key $env:SIGNING_KEY "$Output/manifest.txt" }
+```
+
+## Configuration
+
+The build is described by one file. The values below are the ones used for release 3.4.0.
+
+```yaml
+# release.yaml: inputs of the release build
+release: 3.4.0
+boards:
+  - name: standard
+    flash-kib: 1024
+    signed: true
+  - name: extended
+    flash-kib: 1024
+    signed: true
+toolchain: &toolchain
+  version: "12.2"
+  options: [-O2, -Wall]
+notes: |
+  Built from tag ocu-3.4.0
+  on a clean virtual machine.
+verify: {checksums: true, retries: 0}
+```
+
+The same values are published to the support portal as a JSON document, and the project file lists the stages that
+the build runs.
+
+```json
+{
+  "release": "3.4.0",
+  "boards": ["standard", "extended"],
+  "signed": true,
+  "flashKib": 1024,
+  "known": null,
+  "toolchain": { "version": "12.2", "options": ["-O2", "-Wall"] }
+}
+```
+
+```{.xml caption="Stage list of the build project"}
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Stages run in the order written; a failure stops the run. -->
+<Project Name="ocu-release" DefaultStage="package">
+  <Stage Id="compile" Parallel="true">
+    <Input Include="src/**/*.c" />
+  </Stage>
+  <Stage Id="link" DependsOn="compile" Image="$(Board)" />
+  <Stage Id="package" DependsOn="link"><![CDATA[zip -r ocu-release.zip out/]]></Stage>
+</Project>
+```
+
+::: {custom-style="Warning" title="Keep the signing key private"}
+The signing key must never be written to a build log. The release script reads it from the environment and passes it
+only to the signing utility.
+
+- Do not echo the variable.
+- Do not store the key in the repository.
+:::
+
 # Known issues
 
 The issues below were open when the release was approved. None of them affects safety, and each has a workaround.

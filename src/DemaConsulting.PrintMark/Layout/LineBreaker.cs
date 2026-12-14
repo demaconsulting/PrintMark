@@ -335,6 +335,84 @@ internal static class LineBreaker
             : new TextLine([new LineSegment(text, style, width)], width, 0);
 
     /// <summary>
+    ///     Wraps one line of preformatted text that is made of pieces in different styles (highlighted code), keeping
+    ///     every character, including spaces.
+    /// </summary>
+    /// <remarks>
+    ///     A line that is too long breaks after the last space that follows some text, so that words stay whole where the
+    ///     line has one; a line without such a space is cut between characters. Continuation lines are narrower by an
+    ///     indent that the caller shows as a hanging indent.
+    /// </remarks>
+    /// <param name="pieces">The pieces of the line in order; no piece contains a line feed. Must not be null.</param>
+    /// <param name="width">The available width in points.</param>
+    /// <param name="wrap">Whether a line that is too long is broken; when false the line is kept whole.</param>
+    /// <param name="continuationIndent">Width in points that continuation lines lose to their hanging indent.</param>
+    /// <returns>At least one line; a single empty line when there is no text.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="pieces"/> is null.</exception>
+    public static IReadOnlyList<TextLine> WrapStyled(IReadOnlyList<(string Text, RunStyle Style)> pieces, double width, bool wrap, double continuationIndent = 0)
+    {
+        ArgumentNullException.ThrowIfNull(pieces);
+
+        var lines = new List<TextLine>();
+        var entries = new List<(string Element, RunStyle Style, double Width)>();
+        var lineWidth = 0.0;
+        foreach (var (text, style) in pieces)
+        {
+            var elements = StringInfo.GetTextElementEnumerator(text);
+            while (elements.MoveNext())
+            {
+                var element = (string)elements.Current;
+                var elementWidth = style.Face.Measure(element, style.Size);
+                var available = lines.Count == 0 ? width : width - continuationIndent;
+                if (wrap && entries.Count > 0 && lineWidth + elementWidth > available + Tolerance)
+                {
+                    var breakAt = BreakAfterSpace(entries);
+                    lines.Add(CreateStyledLine(entries.GetRange(0, breakAt)));
+                    entries.RemoveRange(0, breakAt);
+                    lineWidth = entries.Sum(entry => entry.Width);
+                }
+
+                entries.Add((element, style, elementWidth));
+                lineWidth += elementWidth;
+            }
+        }
+
+        lines.Add(CreateStyledLine(entries));
+        return lines;
+    }
+
+    /// <summary>
+    ///     Finds where a line that is too long breaks: after its last space that follows other text, or at its end.
+    /// </summary>
+    private static int BreakAfterSpace(List<(string Element, RunStyle Style, double Width)> entries)
+    {
+        var firstText = entries.FindIndex(entry => entry.Element != " ");
+        var lastSpace = entries.FindLastIndex(entry => entry.Element == " ");
+        return firstText >= 0 && lastSpace > firstText ? lastSpace + 1 : entries.Count;
+    }
+
+    /// <summary>
+    ///     Creates a line from measured characters, merging neighbors of the same style into segments.
+    /// </summary>
+    private static TextLine CreateStyledLine(List<(string Element, RunStyle Style, double Width)> entries)
+    {
+        var segments = new List<LineSegment>();
+        foreach (var (element, style, width) in entries)
+        {
+            if (segments.Count > 0 && segments[^1].Style == style)
+            {
+                var last = segments[^1];
+                segments[^1] = last with { Text = last.Text + element, Width = last.Width + width };
+            }
+            else
+            {
+                segments.Add(new LineSegment(element, style, width));
+            }
+        }
+
+        return segments.Count == 0 ? new TextLine([], 0, 0) : new TextLine(segments, segments.Sum(segment => segment.Width), 0);
+    }
+    /// <summary>
     ///     Cuts the input into measured pieces.
     /// </summary>
     /// <param name="items">The input items.</param>

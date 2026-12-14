@@ -58,6 +58,9 @@ internal enum StructureKind
     /// <summary>A block of code.</summary>
     CodeBlock,
 
+    /// <summary>A box that sets a note or warning apart from the text.</summary>
+    Division,
+
     /// <summary>A hyperlink; the node carries the target address.</summary>
     Link,
 

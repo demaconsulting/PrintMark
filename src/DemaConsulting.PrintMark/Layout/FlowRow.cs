@@ -17,7 +17,13 @@ internal interface IRowItem;
 /// <param name="Baseline">Distance of the baseline from <paramref name="Top"/>.</param>
 /// <param name="Line">The line to draw.</param>
 /// <param name="Node">The structure element the line belongs to.</param>
-internal sealed record RowText(double X, double Top, double Height, double Baseline, TextLine Line, StructureNode Node) : IRowItem;
+internal sealed record RowText(double X, double Top, double Height, double Baseline, TextLine Line, StructureNode Node) : IRowItem
+{
+    /// <summary>
+    ///     Gets a value indicating whether the text is decoration (a line number) that is drawn but not part of the structure.
+    /// </summary>
+    public bool Decoration { get; init; }
+}
 
 /// <summary>
 ///     A filled rectangle spanning the full height of its row (a code panel or a quotation bar).

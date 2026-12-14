@@ -82,6 +82,7 @@ internal sealed class StructureTagger
             StructureKind.ListBody => PdfStandardStructureType.LBody,
             StructureKind.BlockQuote => PdfStandardStructureType.BlockQuote,
             StructureKind.CodeBlock => PdfStandardStructureType.Code,
+            StructureKind.Division => PdfStandardStructureType.Div,
             StructureKind.Link => PdfStandardStructureType.Link,
             StructureKind.Table => PdfStandardStructureType.Table,
             StructureKind.TableHead => PdfStandardStructureType.THead,

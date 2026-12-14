@@ -969,7 +969,7 @@ internal static class Paginator
             switch (at.Item)
             {
                 case RowText text:
-                    AddText(items, text, left, at.RowTop, at.Artifact);
+                    AddText(items, text, left, at.RowTop, at.Artifact || text.Decoration);
                     break;
                 case RowCellAnchor anchor:
                     items.Add(new PlacedCellAnchor(new Area(left + anchor.X, at.RowTop, anchor.Width, at.RowHeight), anchor.Node));

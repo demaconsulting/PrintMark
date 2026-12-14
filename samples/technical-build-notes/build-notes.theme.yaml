@@ -26,6 +26,9 @@ styles:
     space-before: 4
     space-after: 12
   caption: {size: 9.5, color: $ink, space-before: 8, space-after: 4}
+  code: {size: 9, line-height: 1.3, padding: 6, space-after: 10, tokens: {keyword: "#9D1C2E"}}
+  admonitions:
+    note: {bar: $accent, title-color: $accent}
   figure: {align: center, caption: below, space-before: 6, space-after: 12}
   cover-id: {font: Liberation Serif, size: 13, bold: true, color: $ink, space-after: 6, align: center}
   cover-title: {font: Liberation Serif, size: 26, bold: true, color: $ink, line-height: 1.15, space-after: 6, align: center}

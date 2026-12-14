@@ -303,6 +303,9 @@ internal sealed partial class BlockLayouter
                 case CodeBlock code:
                     LayoutCode(code, frame, parent);
                     break;
+                case Admonition box:
+                    LayoutAdmonition(box, frame, parent);
+                    break;
                 case ThematicBreak:
                     LayoutRule(frame);
                     break;
@@ -504,51 +507,6 @@ internal sealed partial class BlockLayouter
         }
 
         _pending = Math.Max(_pending, style.SpaceAfter);
-    }
-
-    /// <summary>
-    ///     Lays out a block of code: one row per line, wrapped at the panel width, on a shaded panel.
-    /// </summary>
-    /// <param name="code">The code block.</param>
-    /// <param name="frame">Where the block is placed.</param>
-    /// <param name="parent">The enclosing structure element.</param>
-    private void LayoutCode(CodeBlock code, Frame frame, StructureNode? parent)
-    {
-        var style = _theme.Code;
-        var node = new StructureNode(StructureKind.CodeBlock, parent);
-        var face = _fonts.Resolve(style.Text.Family, style.Text.Bold, style.Text.Italic);
-        var run = new RunStyle(face, style.Text.Size, frame.TextColor ?? style.Text.Color, false, false, null, null);
-
-        // The text stays inside the panel padding; one character per line is the floor so that wrapping always ends
-        var wrapWidth = Math.Max(frame.Width - (2 * style.Padding), 1);
-
-        // Wrap every source line separately; blank lines are kept because they are part of the code
-        var lines = new List<TextLine>();
-        foreach (var sourceLine in code.Text.Replace("\r", string.Empty, StringComparison.Ordinal).Split('\n'))
-        {
-            var text = MakeShowable(face, NormalizeCodeText(sourceLine), code.SourceName, code.Line);
-            lines.AddRange(LineBreaker.WrapPreformatted(text, run, wrapWidth));
-        }
-
-        var lineHeight = style.Text.LineHeight * style.Text.Size;
-        var baseline = face.BaselineOffset(style.Text.Size, lineHeight);
-        for (var i = 0; i < lines.Count; i++)
-        {
-            // The padding above the first line and below the last one belongs to those rows, so the panel stays whole
-            var first = i == 0;
-            var last = i == lines.Count - 1;
-            var top = first ? style.Padding : 0;
-            var height = lineHeight + (first ? style.Padding : 0) + (last ? style.Padding : 0);
-
-            IRowItem[] items =
-            [
-                new RowFill(frame.X, frame.Width, style.Background, JoinsPrevious: !first),
-                new RowText(frame.X + style.Padding, top, lineHeight, baseline, lines[i], node)
-            ];
-            _rows.Add(new FlowRow(first ? Math.Max(_pending, style.SpaceBefore) : 0, height, items, false, i, lines.Count));
-        }
-
-        _pending = style.SpaceAfter;
     }
 
     /// <summary>

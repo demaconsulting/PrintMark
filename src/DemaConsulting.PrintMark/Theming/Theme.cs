@@ -168,7 +168,139 @@ internal sealed record BlockStyle(
 /// <param name="Padding">Space between the panel edge and the code in points.</param>
 /// <param name="SpaceBefore">Space above the panel in points.</param>
 /// <param name="SpaceAfter">Space below the panel in points.</param>
-internal sealed record CodeStyle(TextStyle Text, Rgb Background, double Padding, double SpaceBefore, double SpaceAfter);
+/// <param name="Tokens">The colors of highlighted code, or <see langword="null"/> for the default palette (see <see cref="EffectiveTokens"/>).</param>
+/// <param name="HighlightFill">Background of highlighted lines; <see langword="null"/> for the default.</param>
+/// <param name="LineNumberColor">Color of line numbers; <see langword="null"/> for the default.</param>
+/// <param name="Number">Whether captions of code blocks are numbered.</param>
+/// <param name="Label">The label before a numbered caption; <c>{n}</c> is replaced by the number.</param>
+internal sealed record CodeStyle(
+    TextStyle Text,
+    Rgb Background,
+    double Padding,
+    double SpaceBefore,
+    double SpaceAfter,
+    TokenColors? Tokens = null,
+    Rgb? HighlightFill = null,
+    Rgb? LineNumberColor = null,
+    bool Number = true,
+    string Label = CodeStyle.DefaultLabel)
+{
+    /// <summary>
+    ///     The label of a code caption when the theme gives none.
+    /// </summary>
+    public const string DefaultLabel = "Listing {n}: ";
+
+    /// <summary>
+    ///     Gets the token colors in effect.
+    /// </summary>
+    public TokenColors EffectiveTokens => Tokens ?? TokenColors.Default;
+
+    /// <summary>
+    ///     Gets the background of highlighted lines in effect.
+    /// </summary>
+    public Rgb EffectiveHighlight => HighlightFill ?? Rgb.FromHex("#FFF3B8");
+
+    /// <summary>
+    ///     Gets the color of line numbers in effect.
+    /// </summary>
+    public Rgb EffectiveLineNumberColor => LineNumberColor ?? Rgb.FromHex("#5F6672");
+}
+
+/// <summary>
+///     The colors of the kinds of token in highlighted code; a <see langword="null"/> color means the code text color.
+/// </summary>
+/// <param name="Keyword">Keywords.</param>
+/// <param name="Type">Types and commands.</param>
+/// <param name="String">Strings and characters.</param>
+/// <param name="Comment">Comments.</param>
+/// <param name="Number">Numbers.</param>
+/// <param name="Preprocessor">Directives, attributes, anchors.</param>
+/// <param name="Property">Property names and attribute names.</param>
+/// <param name="Tag">Element names.</param>
+/// <param name="Variable">Variables.</param>
+/// <param name="Punctuation">Punctuation and operators.</param>
+internal sealed record TokenColors(
+    Rgb? Keyword,
+    Rgb? Type,
+    Rgb? String,
+    Rgb? Comment,
+    Rgb? Number,
+    Rgb? Preprocessor,
+    Rgb? Property,
+    Rgb? Tag,
+    Rgb? Variable,
+    Rgb? Punctuation)
+{
+    /// <summary>
+    ///     Gets the default palette: readable on the light code panel (all colors clear 4.5:1 against it).
+    /// </summary>
+    public static TokenColors Default { get; } = new(
+        Rgb.FromHex("#B3262E"),
+        Rgb.FromHex("#6639BA"),
+        Rgb.FromHex("#0A3069"),
+        Rgb.FromHex("#57606A"),
+        Rgb.FromHex("#0550AE"),
+        Rgb.FromHex("#953800"),
+        Rgb.FromHex("#0550AE"),
+        Rgb.FromHex("#116329"),
+        Rgb.FromHex("#953800"),
+        null);
+
+    /// <summary>
+    ///     Gets the color of a kind of token.
+    /// </summary>
+    /// <param name="kind">The kind.</param>
+    /// <returns>The color, or <see langword="null"/> for the code text color.</returns>
+    public Rgb? Get(Highlighting.TokenKind kind) => kind switch
+    {
+        Highlighting.TokenKind.Keyword => Keyword,
+        Highlighting.TokenKind.Type => Type,
+        Highlighting.TokenKind.String => String,
+        Highlighting.TokenKind.Comment => Comment,
+        Highlighting.TokenKind.Number => Number,
+        Highlighting.TokenKind.Preprocessor => Preprocessor,
+        Highlighting.TokenKind.Property => Property,
+        Highlighting.TokenKind.Tag => Tag,
+        Highlighting.TokenKind.Variable => Variable,
+        Highlighting.TokenKind.Punctuation => Punctuation,
+        _ => null
+    };
+}
+
+/// <summary>
+///     How an admonition box (a note, warning, or similar fenced div) looks.
+/// </summary>
+/// <param name="Fill">Background of the box.</param>
+/// <param name="Border">Color of the thin border around the box.</param>
+/// <param name="Bar">Color of the thick bar along the left side.</param>
+/// <param name="Title">The title line; empty for a box without one.</param>
+/// <param name="TitleColor">Color of the title.</param>
+internal sealed record AdmonitionStyle(Rgb Fill, Rgb Border, Rgb Bar, string Title, Rgb TitleColor)
+{
+    /// <summary>
+    ///     Gets the styles a theme has when it says nothing about admonitions, by name.
+    /// </summary>
+    public static IReadOnlyDictionary<string, AdmonitionStyle> Defaults { get; } = new Dictionary<string, AdmonitionStyle>(StringComparer.Ordinal)
+    {
+        ["note"] = new(Rgb.FromHex("#EFF6FF"), Rgb.FromHex("#BFDBFE"), Rgb.FromHex("#2563EB"), "Note", Rgb.FromHex("#1E40AF")),
+        ["tip"] = new(Rgb.FromHex("#ECFDF5"), Rgb.FromHex("#A7F3D0"), Rgb.FromHex("#059669"), "Tip", Rgb.FromHex("#065F46")),
+        ["important"] = new(Rgb.FromHex("#F5F3FF"), Rgb.FromHex("#DDD6FE"), Rgb.FromHex("#7C3AED"), "Important", Rgb.FromHex("#5B21B6")),
+        ["warning"] = new(Rgb.FromHex("#FFFBEB"), Rgb.FromHex("#FDE68A"), Rgb.FromHex("#D97706"), "Warning", Rgb.FromHex("#92400E")),
+        ["caution"] = new(Rgb.FromHex("#FEF2F2"), Rgb.FromHex("#FECACA"), Rgb.FromHex("#DC2626"), "Caution", Rgb.FromHex("#991B1B"))
+    };
+
+    /// <summary>
+    ///     Gets the names that stand for another name (<c>info</c> for <c>note</c>).
+    /// </summary>
+    public static IReadOnlyDictionary<string, string> Aliases { get; } = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["info"] = "note",
+        ["hint"] = "tip",
+        ["danger"] = "caution",
+        ["error"] = "caution",
+        ["attention"] = "important"
+    };
+}
 
 /// <summary>
 ///     How code inside running text looks.
@@ -462,6 +594,31 @@ internal sealed record Theme(
     public NavigationStyle Navigation { get; init; } = NavigationStyle.Default;
 
     /// <summary>
+    ///     Gets the admonition styles by name (<c>note</c>, <c>warning</c>, and any the theme adds).
+    /// </summary>
+    public IReadOnlyDictionary<string, AdmonitionStyle> Admonitions { get; init; } = AdmonitionStyle.Defaults;
+
+    /// <summary>
+    ///     Finds the style of an admonition and its title.
+    /// </summary>
+    /// <param name="kind">The lower-case name of the admonition.</param>
+    /// <param name="style">Receives the style; the one of <c>note</c> for a name that no style has.</param>
+    /// <returns>The title to print: the one of the style, or the capitalized name for a name that no style has.</returns>
+    public string FindAdmonition(string kind, out AdmonitionStyle style)
+    {
+        var name = AdmonitionStyle.Aliases.TryGetValue(kind, out var alias) ? alias : kind;
+        if (Admonitions.TryGetValue(name, out var found))
+        {
+            style = found;
+            return found.Title;
+        }
+
+        style = Admonitions.TryGetValue("note", out var note) ? note : AdmonitionStyle.Defaults["note"];
+        var words = kind.Split('-', StringSplitOptions.RemoveEmptyEntries).Select(word => char.ToUpperInvariant(word[0]) + word[1..]);
+        return string.Join(' ', words);
+    }
+
+    /// <summary>
     ///     Gets the table style in effect: the one of the theme, or the default that follows the body text.
     /// </summary>
     public TableStyle EffectiveTable => Table ?? TableStyle.For(Body.Text);
@@ -593,6 +750,7 @@ internal sealed record Theme(
         && Navigation == other.Navigation
         && SameEntries(Fonts, other.Fonts)
         && SameEntries(Styles, other.Styles)
+        && SameEntries(Admonitions, other.Admonitions)
         && SameEntries(Templates, other.Templates);
 
     /// <summary>
@@ -632,6 +790,7 @@ internal sealed record Theme(
         hash.Add(Figure);
         hash.Add(Navigation);
         hash.Add(Templates.Count);
+        hash.Add(Admonitions.Count);
         return hash.ToHashCode();
     }
 }

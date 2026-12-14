@@ -286,6 +286,9 @@ internal sealed class ThemeBinder
                 case "caption":
                     captionMap = map;
                     break;
+                case "admonitions":
+                    theme = theme with { Admonitions = ReadAdmonitions(map, theme.Admonitions) };
+                    break;
                 case "figure":
                     theme = theme with { Figure = ReadFigure(map, theme.Figure) };
                     break;
@@ -703,13 +706,64 @@ internal sealed class ThemeBinder
 
     private CodeStyle ReadCode(YamlMap map, CodeStyle baseline)
     {
-        _binder.CheckKeys(map, [.. TextKeys, "background", "padding", "space-before", "space-after"], "the style 'code'");
+        _binder.CheckKeys(map, [.. TextKeys, "background", "padding", "space-before", "space-after", "tokens", "highlight", "line-number-color", "number", "label"], "the style 'code'");
+        var tokens = map.Find("tokens") is { } tokenEntry && _binder.AsMap(tokenEntry.Value, "'tokens'") is { } tokenMap
+            ? ReadTokens(tokenMap, baseline.EffectiveTokens)
+            : baseline.Tokens;
         return new CodeStyle(
             ReadText(map, baseline.Text, "code"),
             map.Find("background") is { } background ? Color(background.Value, "'background'") ?? baseline.Background : baseline.Background,
             map.Find("padding") is { } padding ? Number(padding.Value, "'padding'", 0, 100) ?? baseline.Padding : baseline.Padding,
             map.Find("space-before") is { } before ? Number(before.Value, "'space-before'", 0, 1000) ?? baseline.SpaceBefore : baseline.SpaceBefore,
-            map.Find("space-after") is { } after ? Number(after.Value, "'space-after'", 0, 1000) ?? baseline.SpaceAfter : baseline.SpaceAfter);
+            map.Find("space-after") is { } after ? Number(after.Value, "'space-after'", 0, 1000) ?? baseline.SpaceAfter : baseline.SpaceAfter,
+            tokens,
+            map.Find("highlight") is { } highlight ? Color(highlight.Value, "'highlight'") ?? baseline.HighlightFill : baseline.HighlightFill,
+            map.Find("line-number-color") is { } numberColor ? Color(numberColor.Value, "'line-number-color'") ?? baseline.LineNumberColor : baseline.LineNumberColor,
+            map.Find("number") is { } number ? _binder.AsBool(number.Value, "'number'") ?? baseline.Number : baseline.Number,
+            map.Find("label") is { } label ? _binder.AsText(label.Value, "'label'") ?? baseline.Label : baseline.Label);
+    }
+
+    private static readonly string[] TokenKeys = ["keyword", "type", "string", "comment", "number", "preprocessor", "property", "tag", "variable", "punctuation"];
+
+    private TokenColors ReadTokens(YamlMap map, TokenColors baseline)
+    {
+        _binder.CheckKeys(map, TokenKeys, "the style 'code' tokens");
+        Rgb? Read(string key, Rgb? fallback) => map.Find(key) is { } entry ? Color(entry.Value, $"'{key}'") ?? fallback : fallback;
+        return new TokenColors(
+            Read("keyword", baseline.Keyword),
+            Read("type", baseline.Type),
+            Read("string", baseline.String),
+            Read("comment", baseline.Comment),
+            Read("number", baseline.Number),
+            Read("preprocessor", baseline.Preprocessor),
+            Read("property", baseline.Property),
+            Read("tag", baseline.Tag),
+            Read("variable", baseline.Variable),
+            Read("punctuation", baseline.Punctuation));
+    }
+
+    private IReadOnlyDictionary<string, AdmonitionStyle> ReadAdmonitions(YamlMap map, IReadOnlyDictionary<string, AdmonitionStyle> baseline)
+    {
+        var result = new Dictionary<string, AdmonitionStyle>(baseline, StringComparer.Ordinal);
+        foreach (var entry in map.Entries)
+        {
+            if (_binder.AsMap(entry.Value, $"The admonition '{entry.Key}'") is not { } style)
+            {
+                continue;
+            }
+
+            _binder.CheckKeys(style, ["fill", "border", "bar", "title", "title-color"], $"the admonition '{entry.Key}'");
+            var name = entry.Key.ToLowerInvariant();
+            var start = result.TryGetValue(name, out var existing) ? existing : AdmonitionStyle.Defaults["note"] with { Title = string.Empty };
+            result[name] = new AdmonitionStyle(
+                style.Find("fill") is { } fill ? Color(fill.Value, "'fill'") ?? start.Fill : start.Fill,
+                style.Find("border") is { } border ? Color(border.Value, "'border'") ?? start.Border : start.Border,
+                style.Find("bar") is { } bar ? Color(bar.Value, "'bar'") ?? start.Bar : start.Bar,
+                style.Find("title") is { } title ? _binder.AsText(title.Value, "'title'") ?? start.Title : start.Title,
+                style.Find("title-color") is { } titleColor ? Color(titleColor.Value, "'title-color'") ?? start.TitleColor : start.TitleColor);
+        }
+
+        return result;
     }
 
     private QuoteStyle ReadQuote(YamlMap map, QuoteStyle baseline)

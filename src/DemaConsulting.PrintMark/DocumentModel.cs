@@ -256,9 +256,50 @@ internal sealed record BlockQuote(
 /// <param name="Language">The language named after the opening fence, or <see langword="null"/> when none was given.</param>
 /// <param name="SourceName">Name of the source the code came from.</param>
 /// <param name="Line">One-based line number where the code block starts.</param>
+/// <param name="Options">What the fence attributes ask for, or <see langword="null"/> for none.</param>
 internal sealed record CodeBlock(
     string Text,
     string? Language,
+    string SourceName,
+    int Line,
+    CodeOptions? Options = null) : Block(SourceName, Line);
+
+/// <summary>
+///     A range of line numbers of a code block, counted from 1; both ends are included.
+/// </summary>
+/// <param name="From">The first line.</param>
+/// <param name="To">The last line.</param>
+internal sealed record LineRange(int From, int To);
+
+/// <summary>
+///     What the attributes of a code fence ask for, such as <c>{.csharp font-size=8pt line-numbers highlight=3-5}</c>.
+/// </summary>
+/// <param name="FontSize">The font size in points that replaces the one of the theme, or <see langword="null"/>.</param>
+/// <param name="LineNumbers">Whether the lines are numbered.</param>
+/// <param name="FirstLine">The number of the first line when lines are numbered.</param>
+/// <param name="Highlight">The lines (as numbered by <paramref name="FirstLine"/>) that stand out on a colored background.</param>
+/// <param name="Wrap">Whether long lines wrap (<see langword="true"/>), or are made to fit by shrinking (<see langword="false"/>); <see langword="null"/> for the default (wrap).</param>
+/// <param name="Caption">The caption text, or <see langword="null"/> for none.</param>
+internal sealed record CodeOptions(
+    double? FontSize,
+    bool LineNumbers,
+    int FirstLine,
+    IReadOnlyList<LineRange> Highlight,
+    bool? Wrap,
+    string? Caption);
+
+/// <summary>
+///     A box that sets a note, warning, or similar apart from the text (a fenced div of Pandoc).
+/// </summary>
+/// <param name="Kind">The lower-case name that selects the style (<c>note</c>, <c>warning</c>, and so on).</param>
+/// <param name="Title">The title the author gave, or <see langword="null"/> for the title of the style.</param>
+/// <param name="Blocks">The content.</param>
+/// <param name="SourceName">Name of the source the box came from.</param>
+/// <param name="Line">One-based line number where the box starts.</param>
+internal sealed record Admonition(
+    string Kind,
+    string? Title,
+    IReadOnlyList<Block> Blocks,
     string SourceName,
     int Line) : Block(SourceName, Line);
 

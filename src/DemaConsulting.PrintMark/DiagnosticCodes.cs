@@ -174,4 +174,10 @@ internal static class DiagnosticCodes
     ///     The text of a layer does not fit its box; what does not fit is clipped (Warning).
     /// </summary>
     public const string TextOverflow = "PM0022";
+
+    /// <summary>
+    ///     A code block with <c>wrap=false</c> is too wide even at the smallest size it is shrunk to, so its long lines
+    ///     wrap after all (Warning).
+    /// </summary>
+    public const string CodeTooWide = "PM0031";
 }

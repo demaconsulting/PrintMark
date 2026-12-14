@@ -3,6 +3,7 @@ using System.Net;
 using System.Text;
 using DemaConsulting.PrintMark.Navigation;
 using Markdig;
+using Markdig.Extensions.CustomContainers;
 using Markdig.Extensions.EmphasisExtras;
 using Markdig.Extensions.Footnotes;
 using Markdig.Extensions.Tables;
@@ -86,6 +87,7 @@ internal static class MarkdownParser
         .UsePipeTables(new PipeTableOptions { InferColumnWidthsFromSeparator = true })
         .UseGridTables()
         .UseFootnotes()
+        .UseCustomContainers()
         .UseYamlFrontMatter()
         .Build();
 
@@ -531,6 +533,10 @@ internal static class MarkdownParser
 
                     break;
 
+                case CustomContainer custom:
+                    output.Add(ConvertAdmonition(custom, depth, line));
+                    break;
+
                 case Md.ContainerBlock container:
                     // A container the parser does not know: keep its children's text so nothing silently vanishes
                     Report(DiagnosticCodes.UnsupportedConstruct, $"The construct '{block.GetType().Name}' is not supported; its text was kept.", line);
@@ -689,7 +695,7 @@ internal static class MarkdownParser
             // Markdig keeps the first word as the info and everything after it as the arguments
             var rest = string.Join(" ", words.Length > 1 ? words[1] : string.Empty, fenced.Arguments ?? string.Empty);
             var attributes = ParseAttributes(rest);
-            var fallback = ConvertCode(code, line);
+            var fallback = ConvertCode(code, line, withOptions: false);
             var caption = attributes.TryGetValue("caption", out var captionText) && captionText.Length > 0
                 ? new List<IInline> { new TextRun(captionText) }
                 : [];
@@ -739,6 +745,12 @@ internal static class MarkdownParser
                 var key = span[keyStart..i];
                 if (i >= span.Length || span[i] != '=')
                 {
+                    // A bare word is a switch (line-numbers) or a class (.csharp); an #id is not used
+                    if (key.Length > 0 && !key.StartsWith('#'))
+                    {
+                        result[key.ToLowerInvariant()] = string.Empty;
+                    }
+
                     continue;
                 }
 
@@ -844,21 +856,180 @@ internal static class MarkdownParser
         /// </summary>
         /// <param name="code">The Markdig code block.</param>
         /// <param name="line">One-based line where the block starts.</param>
+        /// <param name="withOptions">Whether the attributes of the fence are read as options of the block.</param>
         /// <returns>The model code block.</returns>
-        private CodeBlock ConvertCode(Md.CodeBlock code, int line)
+        private CodeBlock ConvertCode(Md.CodeBlock code, int line, bool withOptions = true)
         {
             // Normalize line endings and drop the trailing blank lines the parser keeps, so the text is stable
             var text = code.Lines.ToString().Replace("\r\n", "\n", StringComparison.Ordinal).TrimEnd('\n');
 
-            // The language is the first word of the info string after the opening fence; the rest (attributes such as
-            // a title) is not part of the language
+            // The language is the first word of the info string after the opening fence, or the first class of a Pandoc
+            // attribute block ({.csharp font-size=8pt}); the rest are attributes that style this block
             string? language = null;
+            CodeOptions? options = null;
             if (code is Md.FencedCodeBlock fenced && !string.IsNullOrWhiteSpace(fenced.Info))
             {
-                language = fenced.Info.Split((char[]?)null, 2, StringSplitOptions.RemoveEmptyEntries)[0];
+                var info = fenced.Info.Trim();
+                var arguments = (fenced.Arguments ?? string.Empty).Trim();
+                if (info.StartsWith('{'))
+                {
+                    var attributes = ParseAttributes(info + " " + arguments);
+                    language = attributes.Keys.FirstOrDefault(key => key.StartsWith('.') && key is not (".numberlines" or ".number-lines"))?[1..];
+                    options = withOptions ? ReadCodeOptions(attributes) : null;
+                }
+                else
+                {
+                    language = info.Split((char[]?)null, 2, StringSplitOptions.RemoveEmptyEntries)[0];
+                    var rest = info.Length > language.Length ? info[language.Length..] + " " + arguments : arguments;
+                    options = withOptions && rest.Trim().Length > 0 ? ReadCodeOptions(ParseAttributes(rest)) : null;
+                }
             }
 
-            return new CodeBlock(text, language, _source, line);
+            return new CodeBlock(text, language, _source, line, options);
+        }
+
+        /// <summary>
+        ///     Reads what the attributes of a code fence ask for.
+        /// </summary>
+        /// <param name="attributes">The attributes, with bare words and classes as keys of empty value.</param>
+        /// <returns>The options, or <see langword="null"/> when no attribute is one that code blocks use.</returns>
+        private static CodeOptions? ReadCodeOptions(Dictionary<string, string> attributes)
+        {
+            double? fontSize = null;
+            foreach (var key in new[] { "font-size", "fontsize", "size" })
+            {
+                if (attributes.TryGetValue(key, out var sizeText))
+                {
+                    var trimmed = sizeText.Trim();
+                    if (double.TryParse(trimmed, NumberStyles.Float, CultureInfo.InvariantCulture, out var number))
+                    {
+                        fontSize = number;
+                    }
+                    else if (Theming.Length.TryParse(trimmed, out var length) && length.Unit != Theming.LengthUnit.Percent)
+                    {
+                        fontSize = length.ToPoints(0);
+                    }
+
+                    break;
+                }
+            }
+
+            if (fontSize is { } size && !(size is >= 3 and <= 72))
+            {
+                fontSize = null;
+            }
+
+            var numbers = Flag(attributes, "line-numbers", "linenumbers", "numbers", ".numberlines", ".number-lines", "numberlines");
+            var first = 1;
+            foreach (var key in new[] { "start", "startfrom", "first-line", "line-start" })
+            {
+                if (attributes.TryGetValue(key, out var startText) && int.TryParse(startText, NumberStyles.Integer, CultureInfo.InvariantCulture, out var start) && start >= 0)
+                {
+                    first = start;
+                    numbers = true;
+                    break;
+                }
+            }
+
+            var highlight = new List<LineRange>();
+            foreach (var key in new[] { "highlight", "hl_lines", "hl-lines", "highlight-lines" })
+            {
+                if (attributes.TryGetValue(key, out var ranges))
+                {
+                    highlight.AddRange(ReadRanges(ranges));
+                    break;
+                }
+            }
+
+            bool? wrap = null;
+            if (attributes.ContainsKey("wrap"))
+            {
+                wrap = Flag(attributes, "wrap");
+            }
+            else if (attributes.ContainsKey("nowrap"))
+            {
+                wrap = false;
+            }
+
+            var caption = attributes.TryGetValue("caption", out var captionText) && captionText.Trim().Length > 0 ? captionText.Trim() : null;
+            if (fontSize is null && !numbers && highlight.Count == 0 && wrap is null && caption is null)
+            {
+                return null;
+            }
+
+            return new CodeOptions(fontSize, numbers, first, highlight, wrap, caption);
+        }
+
+        /// <summary>
+        ///     Reads a switch from the attributes: a bare word or <c>=true</c> is on, <c>=false</c> (or <c>no</c>, <c>off</c>, <c>0</c>) is off.
+        /// </summary>
+        /// <param name="attributes">The attributes.</param>
+        /// <param name="keys">The names the switch is known by.</param>
+        /// <returns>The value of the first key that is present; <see langword="false"/> when none is.</returns>
+        private static bool Flag(Dictionary<string, string> attributes, params string[] keys)
+        {
+            foreach (var key in keys)
+            {
+                if (attributes.TryGetValue(key, out var value))
+                {
+                    return value.Trim().ToLowerInvariant() is not ("false" or "no" or "off" or "0");
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        ///     Reads line ranges such as <c>1,3-5</c>.
+        /// </summary>
+        /// <param name="text">The ranges, separated by commas or spaces.</param>
+        /// <returns>The ranges that are well formed.</returns>
+        private static IEnumerable<LineRange> ReadRanges(string text)
+        {
+            foreach (var part in text.Split([',', ' ', ';'], StringSplitOptions.RemoveEmptyEntries))
+            {
+                var ends = part.Split('-', 2);
+                if (int.TryParse(ends[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out var from) && from >= 0)
+                {
+                    var to = ends.Length > 1 && int.TryParse(ends[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed) ? parsed : from;
+                    yield return new LineRange(from, Math.Max(from, to));
+                }
+            }
+        }
+
+        /// <summary>
+        ///     Converts a fenced div (<c>::: note</c> or <c>::: {custom-style="Warning"}</c>) to an admonition box.
+        /// </summary>
+        /// <param name="container">The Markdig custom container.</param>
+        /// <param name="depth">Nesting depth of the container.</param>
+        /// <param name="line">One-based line where the box starts.</param>
+        /// <returns>The admonition.</returns>
+        private Admonition ConvertAdmonition(CustomContainer container, int depth, int line)
+        {
+            var text = ((container.Info ?? string.Empty) + " " + (container.Arguments ?? string.Empty)).Trim();
+            string kind;
+            string? title = null;
+            if (text.StartsWith('{'))
+            {
+                var attributes = ParseAttributes(text);
+                kind = attributes.TryGetValue("custom-style", out var style) && style.Length > 0
+                    ? style
+                    : attributes.Keys.FirstOrDefault(key => key.StartsWith('.'))?[1..] ?? "note";
+                title = attributes.TryGetValue("title", out var given) && given.Length > 0 ? given : null;
+            }
+            else
+            {
+                var words = text.Split((char[]?)null, 2, StringSplitOptions.RemoveEmptyEntries);
+                kind = words.Length > 0 ? words[0] : "note";
+                if (words.Length > 1)
+                {
+                    var attributes = ParseAttributes(words[1]);
+                    title = attributes.TryGetValue("title", out var given) && given.Length > 0 ? given : null;
+                }
+            }
+
+            kind = string.Join('-', kind.Trim().ToLowerInvariant().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+            return new Admonition(kind, title, ConvertContainer(container, depth), _source, line);
         }
 
         /// <summary>
