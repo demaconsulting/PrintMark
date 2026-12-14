@@ -630,8 +630,10 @@ internal static class Paginator
             var (top, bottom) = areaOf(entries[index]);
             var available = bottom - top;
 
-            // The first row of a page is always placed, even if it is taller than the page, so that layout progresses
-            var used = entries[index].Row.Height;
+            // The first row of a page is always placed, even if it is taller than the page, so that layout progresses;
+            // a page that continues a table starts with the repeated header, which takes its room first
+            var carry = RepeatedHeader(entries, index);
+            var used = carry.Sum(entry => entry.Row.Height) + entries[index].Row.Height;
             var next = index + 1;
             while (next < entries.Count
                 && !entries[next].ForceBreak
@@ -643,11 +645,32 @@ internal static class Paginator
 
             // Rows up to (not including) 'next' fit; move the break earlier if the rules forbid breaking there
             var end = next < entries.Count && !entries[next].ForceBreak ? ChooseBreak(entries, index, next, typography) : next;
-            pages.Add(entries.Skip(index).Take(end - index).ToList());
+            pages.Add([.. carry, .. entries.Skip(index).Take(end - index)]);
             index = end;
         }
 
         return pages;
+    }
+
+    /// <summary>
+    ///     Makes the entries of the repeated header for a page that starts inside a table.
+    /// </summary>
+    /// <param name="entries">All entries.</param>
+    /// <param name="index">The index of the first entry of the page.</param>
+    /// <returns>The artifact copies of the header rows, or none when the page does not continue a table (or the table repeats no header).</returns>
+    private static List<Entry> RepeatedHeader(IReadOnlyList<Entry> entries, int index)
+    {
+        var row = entries[index].Row;
+        if (index == 0
+            || row.Table is not { RepeatHeader.Count: > 0 } flow
+            || row.IsTableHeader
+            || !ReferenceEquals(entries[index - 1].Row.Table, flow))
+        {
+            return [];
+        }
+
+        var first = entries[index];
+        return flow.RepeatHeader.Select(header => new Entry(header, first.Part, first.Template, false, false, null)).ToList();
     }
 
     /// <summary>
@@ -692,12 +715,23 @@ internal static class Paginator
         var items = new List<PlacedItem>();
         var cursor = top;
 
+        // The text of a table row is drawn cell by cell (not line by line) so that each cell is one element of the
+        // structure; the lines of a row are collected here until the row ends
+        var pending = new List<(int Order, int Sequence, RowItemAt Item)>();
+        TableRowGroup? pendingGroup = null;
+
         for (var i = 0; i < rows.Count; i++)
         {
             // The space above a row is dropped at the top of a page, where it would only waste room
             var row = rows[i];
             var gap = i == 0 ? 0 : row.GapBefore;
             var rowTop = cursor + gap;
+
+            if (!ReferenceEquals(row.RowGroup, pendingGroup))
+            {
+                FlushRowText(items, pending, left);
+                pendingGroup = row.RowGroup;
+            }
 
             // Panels and rules go first so that the text of the row is drawn on top of them
             foreach (var item in row.Items)
@@ -714,24 +748,61 @@ internal static class Paginator
                     case RowRule rule:
                         items.Add(new PlacedRule(new Area(left + rule.X, rowTop, rule.Width, row.Height), rule.Color));
                         break;
+                    case RowBox box:
+                        items.Add(new PlacedRule(new Area(left + box.X, rowTop + box.Top, box.Width, box.Height), box.Color));
+                        break;
                 }
             }
 
-            foreach (var text in row.Items.OfType<RowText>())
+            foreach (var item in row.Items.Where(item => item is RowText or RowCellAnchor))
             {
-                AddText(items, text, left, rowTop);
+                var node = item is RowText text ? text.Node : ((RowCellAnchor)item).Node;
+                var order = row.RowGroup?.Cells.ToList().FindIndex(cell => ReferenceEquals(cell, node)) ?? 0;
+                pending.Add((order, pending.Count, new RowItemAt(item, rowTop, row.Height, row.Artifact)));
+            }
+
+            if (row.RowGroup is null)
+            {
+                FlushRowText(items, pending, left);
             }
 
             cursor = rowTop + row.Height;
         }
 
+        FlushRowText(items, pending, left);
         return items;
+    }
+
+    /// <summary>
+    ///     A line of text or an empty cell of a row, with the position of its row on the page.
+    /// </summary>
+    private sealed record RowItemAt(IRowItem Item, double RowTop, double RowHeight, bool Artifact);
+
+    /// <summary>
+    ///     Places the collected text of rows: in the order collected, except that lines of one table row go cell by cell.
+    /// </summary>
+    private static void FlushRowText(List<PlacedItem> items, List<(int Order, int Sequence, RowItemAt Item)> pending, double left)
+    {
+        foreach (var (_, _, at) in pending.OrderBy(entry => entry.Order).ThenBy(entry => entry.Sequence))
+        {
+            switch (at.Item)
+            {
+                case RowText text:
+                    AddText(items, text, left, at.RowTop, at.Artifact);
+                    break;
+                case RowCellAnchor anchor:
+                    items.Add(new PlacedCellAnchor(new Area(left + anchor.X, at.RowTop, anchor.Width, at.RowHeight), anchor.Node));
+                    break;
+            }
+        }
+
+        pending.Clear();
     }
 
     /// <summary>
     ///     Places one line of text and adds the clickable rectangles of its links.
     /// </summary>
-    private static void AddText(List<PlacedItem> items, RowText text, double left, double rowTop)
+    private static void AddText(List<PlacedItem> items, RowText text, double left, double rowTop, bool artifact = false)
     {
         // A blank line (for example an empty line of code) has nothing to draw
         var line = text.Line;
@@ -762,7 +833,19 @@ internal static class Paginator
         }
 
         var bounds = new Area(left + text.X, rowTop + text.Top, x - left - text.X, text.Height);
-        items.Add(new PlacedText(bounds, rowTop + text.Top + text.Baseline, runs, line.ExtraSpace, ItemRole.Content, text.Node));
+        items.Add(new PlacedText(
+            bounds,
+            rowTop + text.Top + text.Baseline,
+            runs,
+            line.ExtraSpace,
+            artifact ? ItemRole.Decoration : ItemRole.Content,
+            artifact ? null : text.Node));
+
+        // A repeated table header is decoration: its links are not clickable areas
+        if (artifact)
+        {
+            return;
+        }
 
         // One clickable rectangle for each stretch of the line that belongs to the same link
         var start = 0;

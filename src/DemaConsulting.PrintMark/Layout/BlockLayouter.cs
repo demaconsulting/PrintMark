@@ -25,7 +25,7 @@ namespace DemaConsulting.PrintMark.Layout;
 ///         same time; create one instance per document. The theme and font library are shared read-only.
 ///     </para>
 /// </remarks>
-internal sealed class BlockLayouter
+internal sealed partial class BlockLayouter
 {
     /// <summary>
     ///     Space in points between a list marker and the text of its item.
@@ -153,6 +153,7 @@ internal sealed class BlockLayouter
         _diagnostics.Clear();
         _reported.Clear();
         Array.Clear(_counters);
+        _tableNumber = 0;
         _pending = 0;
         _outline.Clear();
     }
@@ -282,6 +283,9 @@ internal sealed class BlockLayouter
                     break;
                 case ThematicBreak:
                     LayoutRule(frame);
+                    break;
+                case TableBlock table:
+                    LayoutTable(table, frame, parent);
                     break;
                 default:
                     // A block kind that layout does not know must not fail the document: skip it and say so

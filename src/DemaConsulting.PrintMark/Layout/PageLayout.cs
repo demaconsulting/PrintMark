@@ -59,7 +59,28 @@ internal enum StructureKind
     CodeBlock,
 
     /// <summary>A hyperlink; the node carries the target address.</summary>
-    Link
+    Link,
+
+    /// <summary>A table.</summary>
+    Table,
+
+    /// <summary>The header rows of a table.</summary>
+    TableHead,
+
+    /// <summary>The body rows of a table.</summary>
+    TableBody,
+
+    /// <summary>One row of a table.</summary>
+    TableRow,
+
+    /// <summary>A header cell of a table.</summary>
+    TableHeaderCell,
+
+    /// <summary>A data cell of a table.</summary>
+    TableCell,
+
+    /// <summary>The caption of a table.</summary>
+    Caption
 }
 
 /// <summary>
@@ -92,19 +113,27 @@ internal sealed class StructureNode
     /// <param name="outlineLevel">
     ///     The depth of a heading in the outline of the document (1 for a top-level heading); 0 for every other kind.
     /// </param>
+    /// <param name="columnSpan">The number of columns a table cell spans; 1 for every other kind.</param>
     public StructureNode(
         StructureKind kind,
         StructureNode? parent,
         int headingLevel = 0,
         string? uri = null,
-        int outlineLevel = 0)
+        int outlineLevel = 0,
+        int columnSpan = 1)
     {
         Kind = kind;
         Parent = parent;
         HeadingLevel = headingLevel;
         Uri = uri;
         OutlineLevel = outlineLevel;
+        ColumnSpan = columnSpan;
     }
+
+    /// <summary>
+    ///     Gets the number of columns a table cell spans; 1 for every other kind.
+    /// </summary>
+    public int ColumnSpan { get; }
 
     /// <summary>
     ///     Gets the role of the element.
@@ -337,6 +366,13 @@ internal sealed record PlacedTextBlock(Area Bounds, bool Over, double Opacity, d
 /// <param name="Bounds">The rectangle covering the linked text of the line.</param>
 /// <param name="Node">The link element the rectangle belongs to.</param>
 internal sealed record PlacedLink(Area Bounds, StructureNode Node) : PlacedItem(Bounds);
+
+/// <summary>
+///     An empty table cell: it draws nothing but belongs to the structure, so that every row of a table has all its cells.
+/// </summary>
+/// <param name="Bounds">The area of the cell.</param>
+/// <param name="Node">The cell element.</param>
+internal sealed record PlacedCellAnchor(Area Bounds, StructureNode Node) : PlacedItem(Bounds);
 
 /// <summary>
 ///     One page of a laid-out document: its number and the items to draw.

@@ -223,6 +223,62 @@ internal static class LineBreaker
     }
 
     /// <summary>
+    ///     Measures the narrowest and the widest width that text can take: the narrowest is the width of the widest
+    ///     unbreakable chunk (a word), the widest is the width of the longest line that only the forced breaks end.
+    /// </summary>
+    /// <remarks>
+    ///     Table layout uses the pair to size columns: below the narrowest width a word would have to be broken, above
+    ///     the widest width extra space is wasted.
+    /// </remarks>
+    /// <param name="items">The text items and forced breaks in order. Must not be null.</param>
+    /// <returns>The narrowest and the widest width in points; both 0 for input without text.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="items"/> is null.</exception>
+    public static (double Min, double Max) NaturalWidths(IReadOnlyList<IInlineItem> items)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+
+        var pieces = Tokenize(items);
+        double min = 0;
+        double max = 0;
+        double chunk = 0;
+        double line = 0;
+        double pendingSpace = 0;
+        var lineHasWord = false;
+        foreach (var piece in pieces)
+        {
+            switch (piece.Kind)
+            {
+                case PieceKind.Forced:
+                    max = Math.Max(max, line);
+                    line = 0;
+                    pendingSpace = 0;
+                    lineHasWord = false;
+                    chunk = 0;
+                    break;
+                case PieceKind.Space:
+                    // A space only counts when a word follows on the same line
+                    pendingSpace = lineHasWord ? piece.Width : 0;
+                    chunk = 0;
+                    break;
+                default:
+                    line += pendingSpace + piece.Width;
+                    pendingSpace = 0;
+                    lineHasWord = true;
+                    chunk += piece.Width;
+                    min = Math.Max(min, chunk);
+                    if (piece.BreakAfter)
+                    {
+                        chunk = 0;
+                    }
+
+                    break;
+            }
+        }
+
+        return (min, Math.Max(max, line));
+    }
+
+    /// <summary>
     ///     Wraps one line of preformatted text (code) at a width, keeping every character, including spaces.
     /// </summary>
     /// <remarks>

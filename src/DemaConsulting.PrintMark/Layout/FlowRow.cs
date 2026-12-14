@@ -40,6 +40,41 @@ internal sealed record RowFill(double X, double Width, Rgb Color, bool JoinsPrev
 internal sealed record RowRule(double X, double Width, Rgb Color) : IRowItem;
 
 /// <summary>
+///     A filled rectangle at a position inside its row (a thin line of a table border).
+/// </summary>
+/// <param name="X">Distance of the left edge from the left edge of the content area.</param>
+/// <param name="Top">Distance of the top edge from the top of the row.</param>
+/// <param name="Width">Width of the rectangle.</param>
+/// <param name="Height">Height of the rectangle.</param>
+/// <param name="Color">Fill color.</param>
+internal sealed record RowBox(double X, double Top, double Width, double Height, Rgb Color) : IRowItem;
+
+/// <summary>
+///     An empty table cell, which draws nothing but belongs to the structure.
+/// </summary>
+/// <param name="X">Distance of the left edge of the cell from the left edge of the content area.</param>
+/// <param name="Width">Width of the cell.</param>
+/// <param name="Node">The cell element.</param>
+internal sealed record RowCellAnchor(double X, double Width, StructureNode Node) : IRowItem;
+
+/// <summary>
+///     What all rows of one table share: the header that a page repeats when it continues the table.
+/// </summary>
+internal sealed class TableFlow
+{
+    /// <summary>
+    ///     Gets or sets the artifact copies of the header rows; empty when the table has no header or does not repeat it.
+    /// </summary>
+    public IReadOnlyList<FlowRow> RepeatHeader { get; set; } = [];
+}
+
+/// <summary>
+///     The cells of one table row in reading order, so that the paginator can draw the text of a row cell by cell.
+/// </summary>
+/// <param name="Cells">The cell elements of the row, left to right.</param>
+internal sealed record TableRowGroup(IReadOnlyList<StructureNode> Cells);
+
+/// <summary>
 ///     The smallest piece of vertical flow: one line of a block, with the space above it and the rules for where a page
 ///     may break around it.
 /// </summary>
@@ -89,6 +124,26 @@ internal sealed record FlowRow(
     ///     <see langword="null"/> for no requirement.
     /// </summary>
     public Theming.PageSide? StartSide { get; init; }
+
+    /// <summary>
+    ///     Gets what the rows of the table share when this row belongs to a table; <see langword="null"/> otherwise.
+    /// </summary>
+    public TableFlow? Table { get; init; }
+
+    /// <summary>
+    ///     Gets a value indicating whether the row belongs to the header of a table.
+    /// </summary>
+    public bool IsTableHeader { get; init; }
+
+    /// <summary>
+    ///     Gets a value indicating whether the row is a repeated header: decoration that is drawn but not part of the structure.
+    /// </summary>
+    public bool Artifact { get; init; }
+
+    /// <summary>
+    ///     Gets the cells of the table row this row is a slice of, or <see langword="null"/> for a row that is not part of a table row.
+    /// </summary>
+    public TableRowGroup? RowGroup { get; init; }
 }
 
 /// <summary>
