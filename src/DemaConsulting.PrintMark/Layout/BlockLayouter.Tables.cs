@@ -332,7 +332,7 @@ internal sealed partial class BlockLayouter
                 items.Add(new RowFill(tableX, tableWidth, color, JoinsPrevious: !first));
             }
 
-            AddBorders(items, style, plan, columnX, height, first && isFirstRow, last ? bottomLine : null);
+            AddBorders(items, style, new HashSet<int>(plan.Cells.Select(cell => cell.Column)), columnX, height, first && isFirstRow, last ? bottomLine : null);
 
             // Text of this line of every cell; an empty cell is anchored on the first line so that it exists in the structure
             for (var c = 0; c < plan.Cells.Count; c++)
@@ -381,7 +381,7 @@ internal sealed partial class BlockLayouter
     private static void AddBorders(
         List<IRowItem> items,
         TableStyle style,
-        RowPlan plan,
+        IReadOnlySet<int> edges,
         double[] columnX,
         double height,
         bool topOfTable,
@@ -419,7 +419,6 @@ internal sealed partial class BlockLayouter
 
             if (style.Borders == TableBorders.Grid && inner > 0)
             {
-                var edges = new HashSet<int>(plan.Cells.Select(cell => cell.Column));
                 for (var c = 1; c < columnX.Length - 1; c++)
                 {
                     if (edges.Contains(c))

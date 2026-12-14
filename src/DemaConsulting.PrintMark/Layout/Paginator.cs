@@ -59,6 +59,16 @@ internal sealed record PartInput(string Id, int Index, string? Template, bool St
     ///     Gets the static fields of the part (<c>{part.title}</c>, ...), besides <c>id</c> and <c>index</c>.
     /// </summary>
     public IReadOnlyDictionary<string, string> Fields { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>
+    ///     Gets the identifiers of the signatory groups that a signatories part shows, or <see langword="null"/> for all groups.
+    /// </summary>
+    public IReadOnlyList<string>? Groups { get; init; }
+
+    /// <summary>
+    ///     Gets whether a signatories part writes the e-signature anchors, or <see langword="null"/> for the setting of the theme.
+    /// </summary>
+    public bool? Anchors { get; init; }
 }
 
 /// <summary>
@@ -255,7 +265,20 @@ internal static class Paginator
             }
             else if (!isGenerated)
             {
-                rows = ContinueWith(layouter, template.ScopedTheme ?? theme, part, width, ContentHeightOf(template, firstTemplate, context));
+                var partTheme = template.ScopedTheme ?? theme;
+                rows = ContinueWith(layouter, partTheme, part, width, ContentHeightOf(template, firstTemplate, context));
+                if (part.Kind == PartKind.Signatories)
+                {
+                    var signatories = partTheme.Signatories;
+                    var groups = SignatoryModel.Select(SignatoryModel.Resolve(signatories, metadata, diagnostics), part.Groups);
+                    rows = layouter.AppendSignatories(new SignatoryRequest(
+                        groups,
+                        signatories.Columns,
+                        width,
+                        part.Anchors ?? signatories.Anchors.Enabled,
+                        part.Groups is not null,
+                        new FieldContext(metadata, part.Fields, strict)));
+                }
             }
 
             plans.Add(new PartPlan(part, template, firstTemplate, width, rows, isCover));
@@ -805,7 +828,7 @@ internal static class Paginator
             // The first row of a page is always placed, even if it is taller than the page, so that layout progresses;
             // a page that continues a table starts with the repeated header, which takes its room first
             var carry = RepeatedHeader(entries, index);
-            var used = carry.Sum(entry => entry.Row.Height) + entries[index].Row.Height;
+            var used = carry.Sum(entry => entry.Row.GapBefore + entry.Row.Height) + entries[index].Row.Height;
             var next = index + 1;
             while (next < entries.Count
                 && !entries[next].ForceBreak

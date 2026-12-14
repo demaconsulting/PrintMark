@@ -180,4 +180,21 @@ internal static class DiagnosticCodes
     ///     wrap after all (Warning).
     /// </summary>
     public const string CodeTooWide = "PM0031";
+
+    /// <summary>
+    ///     The data of a signatory block or the revision history has a problem: an entry that is neither text nor a map, an
+    ///     unknown style name, or a duplicate signature field name (Warning).
+    /// </summary>
+    public const string SignatoryProblem = "PM0032";
+
+    /// <summary>
+    ///     PDF/A or the attachments need a document date and none was given (use the <c>SOURCE_DATE_EPOCH</c> option or the
+    ///     <c>date</c> metadata), so 1970-01-01 is recorded to keep the output reproducible (Info).
+    /// </summary>
+    public const string NoDocumentDate = "PM0033";
+
+    /// <summary>
+    ///     The PDF/A checker of the PDF library found something in the finished file (Warning; Error in a strict project).
+    /// </summary>
+    public const string PdfAFinding = "PM0034";
 }

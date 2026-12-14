@@ -594,6 +594,16 @@ internal sealed record Theme(
     public NavigationStyle Navigation { get; init; } = NavigationStyle.Default;
 
     /// <summary>
+    ///     Gets the signatory style: the groups, columns, lines, and anchors of the blocks that list who signs the document.
+    /// </summary>
+    public SignatoryStyle Signatories { get; init; } = SignatoryStyle.Default;
+
+    /// <summary>
+    ///     Gets the revision style: the columns and text of the revision history part.
+    /// </summary>
+    public RevisionStyle Revisions { get; init; } = RevisionStyle.Default;
+
+    /// <summary>
     ///     Gets the admonition styles by name (<c>note</c>, <c>warning</c>, and any the theme adds).
     /// </summary>
     public IReadOnlyDictionary<string, AdmonitionStyle> Admonitions { get; init; } = AdmonitionStyle.Defaults;
@@ -748,7 +758,8 @@ internal sealed record Theme(
         && Caption == other.Caption
         && Figure == other.Figure
         && Navigation == other.Navigation
-        && SameEntries(Fonts, other.Fonts)
+        && Signatories.Equals(other.Signatories)
+        && Revisions.Equals(other.Revisions)        && SameEntries(Fonts, other.Fonts)
         && SameEntries(Styles, other.Styles)
         && SameEntries(Admonitions, other.Admonitions)
         && SameEntries(Templates, other.Templates);
@@ -789,7 +800,8 @@ internal sealed record Theme(
         hash.Add(Caption);
         hash.Add(Figure);
         hash.Add(Navigation);
-        hash.Add(Templates.Count);
+        hash.Add(Signatories);
+        hash.Add(Revisions);        hash.Add(Templates.Count);
         hash.Add(Admonitions.Count);
         return hash.ToHashCode();
     }

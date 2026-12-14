@@ -1,4 +1,5 @@
 using DemaConsulting.FileScope;
+using DemaConsulting.PdfKit;
 
 namespace DemaConsulting.PrintMark.Project;
 
@@ -169,6 +170,16 @@ internal sealed record ProjectFile(
     public string? LinkBaseUrl { get; init; }
 
     /// <summary>
+    ///     Gets the PDF/A level from <c>pdfa</c>, or <see langword="null"/> when the project does not set one.
+    /// </summary>
+    public PdfALevel? PdfA { get; init; }
+
+    /// <summary>
+    ///     Gets the <c>attachments</c> of the project, or <see langword="null"/> when it sets none.
+    /// </summary>
+    public AttachmentSpec? Attachments { get; init; }
+
+    /// <summary>
     ///     Gets the folder that the paths appended to the link base address are relative to: the project folder for a
     ///     native project, empty (the base folder of the scope) for Pandoc defaults, whose paths are relative to the
     ///     working folder.
@@ -188,7 +199,7 @@ internal sealed record ProjectFile(
     private static readonly string[] TopLevelKeys =
     [
         "printmark", "output", "language", "metadata-files", "metadata", "theme", "overrides", "resource-path",
-        "heading-numbers", "page-runs", "layout", "strict", "parts", "files", "link-base-url", "toc"
+        "heading-numbers", "page-runs", "layout", "strict", "parts", "files", "link-base-url", "toc", "pdfa", "attachments"
     ];
 
     private static readonly string[] ContentKeys = ["id", "kind", "files", "each-file", "template", "first-template", "start", "run", "restart", "numbered"];
@@ -199,7 +210,11 @@ internal sealed record ProjectFile(
 
     private static readonly string[] ListKeys = ["id", "kind", "template", "first-template", "start", "run", "restart", "title"];
 
-    private static readonly string[] AllPartKeys = [.. ContentKeys.Union(FrameKeys).Union(TocKeys)];
+    private static readonly string[] SignatoryKeys = ["id", "kind", "template", "first-template", "start", "run", "restart", "title", "groups", "anchors", "signature-fields"];
+
+    private static readonly string[] RevisionKeys = ["id", "kind", "template", "first-template", "start", "run", "restart", "title"];
+
+    private static readonly string[] AllPartKeys = [.. ContentKeys.Union(FrameKeys).Union(TocKeys).Union(SignatoryKeys)];
 
     /// <summary>
     ///     Reads a native project file.
@@ -237,6 +252,8 @@ internal sealed record ProjectFile(
         var side = ReadLayout(root, binder);
         var parts = ReadParts(root, binder, folder);
         var (tocDepth, tocTitle) = ReadToc(root, binder);
+        var pdfa = ReadPdfA(root, binder);
+        var attachments = ReadAttachments(root, binder, folder);
         if (tocDepth is not null || tocTitle is not null)
         {
             parts = [.. parts.Select(part => part.Kind == PartKind.Toc
@@ -268,8 +285,134 @@ internal sealed record ProjectFile(
             TocTitle = tocTitle,
             LinkBaseUrl = linkBaseUrl,
             LinkRootFolder = folder,
-            HasPageRuns = root.Find("page-runs") is not null
+            HasPageRuns = root.Find("page-runs") is not null,
+            PdfA = pdfa,
+            Attachments = attachments
         };
+    }
+
+    /// <summary>
+    ///     Reads <c>pdfa</c>.
+    /// </summary>
+    /// <param name="root">The root map.</param>
+    /// <param name="binder">The binder.</param>
+    /// <returns>The level, or <see langword="null"/> when the key is absent or wrong.</returns>
+    private static PdfALevel? ReadPdfA(YamlMap root, YamlBinder binder)
+    {
+        if (root.Find("pdfa") is not { } entry)
+        {
+            return null;
+        }
+
+        switch (binder.AsText(entry.Value, "'pdfa'"))
+        {
+            case "none":
+                return PdfALevel.None;
+            case "a3a":
+                return PdfALevel.A3a;
+            case "a3b":
+                return PdfALevel.A3b;
+            case "a3u":
+                return PdfALevel.A3u;
+            case null:
+                return null;
+            default:
+                binder.Error(entry.Value, "'pdfa' must be none, a3a, a3b, or a3u.");
+                return null;
+        }
+    }
+
+    /// <summary>
+    ///     Reads <c>attachments</c>.
+    /// </summary>
+    /// <param name="root">The root map.</param>
+    /// <param name="binder">The binder.</param>
+    /// <param name="folder">The project folder.</param>
+    /// <returns>The attachments, or <see langword="null"/> when the key is absent or not a map.</returns>
+    private static AttachmentSpec? ReadAttachments(YamlMap root, YamlBinder binder, string folder)
+    {
+        if (root.Find("attachments") is not { } entry || binder.AsMap(entry.Value, "'attachments'") is not { } map)
+        {
+            return null;
+        }
+
+        binder.CheckKeys(map, ["sources", "project-files", "files", "relationship"], "'attachments'");
+        var sources = map.Find("sources") is { } sourcesEntry && binder.AsBool(sourcesEntry.Value, "'attachments.sources'") == true;
+        var projectFiles = map.Find("project-files") is { } projectEntry && binder.AsBool(projectEntry.Value, "'attachments.project-files'") == true;
+        var relationship = PdfAssociatedFileRelationship.Source;
+        if (map.Find("relationship") is { } relationshipEntry && binder.AsText(relationshipEntry.Value, "'relationship'") is { } relationshipText
+            && !AttachmentFile.TryParseRelationship(relationshipText, out relationship))
+        {
+            binder.Error(relationshipEntry.Value, "'relationship' must be source, data, supplement, alternative, or unspecified.");
+            relationship = PdfAssociatedFileRelationship.Source;
+        }
+
+        var files = new List<AttachmentEntry>();
+        if (map.Find("files") is { } filesEntry && binder.AsSequence(filesEntry.Value, "'attachments.files'") is { } sequence)
+        {
+            foreach (var item in sequence.Items)
+            {
+                if (ReadAttachmentEntry(item, binder, folder) is { } file)
+                {
+                    files.Add(file);
+                }
+            }
+        }
+
+        return new AttachmentSpec(sources, projectFiles, files, relationship);
+    }
+
+    /// <summary>
+    ///     Reads one entry of <c>attachments.files</c>: a path, or a map with <c>path</c> and optional settings.
+    /// </summary>
+    private static AttachmentEntry? ReadAttachmentEntry(YamlNode item, YamlBinder binder, string folder)
+    {
+        string? path;
+        string? name = null;
+        string? description = null;
+        string? mediaType = null;
+        PdfAssociatedFileRelationship? relationship = null;
+        if (item is YamlScalar scalar)
+        {
+            path = scalar.Value;
+        }
+        else if (binder.AsMap(item, "An attachment") is { } map)
+        {
+            binder.CheckKeys(map, ["path", "name", "description", "media-type", "relationship"], "an attachment");
+            path = map.Find("path") is { } pathEntry ? binder.AsText(pathEntry.Value, "'path'") : null;
+            name = TextOf(map, "name", binder);
+            description = TextOf(map, "description", binder);
+            mediaType = TextOf(map, "media-type", binder);
+            if (TextOf(map, "relationship", binder) is { } text)
+            {
+                if (AttachmentFile.TryParseRelationship(text, out var parsed))
+                {
+                    relationship = parsed;
+                }
+                else
+                {
+                    binder.Error(map.Find("relationship")!.Value, "'relationship' must be source, data, supplement, alternative, or unspecified.");
+                }
+            }
+        }
+        else
+        {
+            return null;
+        }
+
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            binder.Error(item, "An attachment needs a 'path'.");
+            return null;
+        }
+
+        if (!ProjectPaths.TryResolve(path, folder, folder, out var resolved, out var problem))
+        {
+            binder.Error(item, $"An attachment: {problem}");
+            return null;
+        }
+
+        return new AttachmentEntry(resolved, name, description, mediaType, relationship);
     }
 
     /// <summary>
@@ -567,8 +710,14 @@ internal sealed record ProjectFile(
                 case "list-of-tables":
                     kind = PartKind.ListOfTables;
                     break;
+                case "signatories":
+                    kind = PartKind.Signatories;
+                    break;
+                case "revisions":
+                    kind = PartKind.Revisions;
+                    break;
                 default:
-                    binder.Error(kindEntry.Value, "'kind' must be content, cover, back-cover, toc, list-of-figures, or list-of-tables.");
+                    binder.Error(kindEntry.Value, "'kind' must be content, cover, back-cover, toc, list-of-figures, list-of-tables, signatories, or revisions.");
                     return null;
             }
         }
@@ -585,6 +734,8 @@ internal sealed record ProjectFile(
             PartKind.Content => ContentKeys,
             PartKind.Toc => TocKeys,
             PartKind.ListOfFigures or PartKind.ListOfTables => ListKeys,
+            PartKind.Signatories => SignatoryKeys,
+            PartKind.Revisions => RevisionKeys,
             _ => FrameKeys
         };
         foreach (var entry in map.Entries.Where(e => !valid.Contains(e.Key) && AllPartKeys.Contains(e.Key)))
@@ -606,6 +757,15 @@ internal sealed record ProjectFile(
             var title = TextOf(map, "title", binder);
             int? depth = map.Find("depth") is { } depthEntry && kind == PartKind.Toc ? binder.AsInt(depthEntry.Value, "'depth'", 1, 6) : null;
             return new PartSpec(id, kind, template, TextOf(map, "first-template", binder), generatedStart, run, generatedRestart, [], Title: title, Depth: depth);
+        }
+
+        if (kind is PartKind.Signatories or PartKind.Revisions)
+        {
+            var groups = kind == PartKind.Signatories && map.Find("groups") is { } groupsEntry ? binder.AsTextList(groupsEntry.Value, "'groups'") : null;
+            bool? anchors = kind == PartKind.Signatories && map.Find("anchors") is { } anchorsEntry ? binder.AsBool(anchorsEntry.Value, "'anchors'") : null;
+            bool? fields = kind == PartKind.Signatories && map.Find("signature-fields") is { } fieldsEntry ? binder.AsBool(fieldsEntry.Value, "'signature-fields'") : null;
+            var restartPart = map.Find("restart") is { } restartPartEntry && binder.AsBool(restartPartEntry.Value, "'restart'") == true;
+            return new PartSpec(id, kind, template, TextOf(map, "first-template", binder), ReadStart(map, binder), run, restartPart, [], Title: TextOf(map, "title", binder), Groups: groups, Anchors: anchors, SignatureFields: fields);
         }
 
         if (kind != PartKind.Content)

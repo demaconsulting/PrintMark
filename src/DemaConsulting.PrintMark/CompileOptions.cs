@@ -143,4 +143,26 @@ public sealed class CompileOptions
     ///     <c>link-base-url</c>; this option wins.
     /// </value>
     public string? LinkBaseUrl { get; init; }
+
+    /// <summary>
+    ///     Gets the PDF/A-3 level that the PDF file is identified with.
+    /// </summary>
+    /// <value>
+    ///     <see langword="null"/> (the default) to follow the project (<c>pdfa</c>, none when the project says nothing);
+    ///     a value overrides the project. With a level other than <see cref="PdfALevel.None"/> the file records a creation and
+    ///     modification date, taken from <see cref="CreationDate"/>, else from the <c>date</c> metadata of the project, else
+    ///     1970-01-01 (reported as PM0033), and the finished file is checked with the PDF/A checker (findings are
+    ///     reported as PM0034).
+    /// </value>
+    public PdfALevel? PdfA { get; init; }
+
+    /// <summary>
+    ///     Gets a value indicating whether the Markdown sources are embedded in the PDF file as associated files.
+    /// </summary>
+    /// <value>
+    ///     <see langword="null"/> (the default) to follow the project (<c>attachments.sources</c>, off when the project says nothing);
+    ///     <see langword="true"/> or <see langword="false"/> overrides it. Every source is embedded as UTF-8 text with the
+    ///     relationship <c>Source</c> and the same fixed date as the PDF file, so the output stays reproducible.
+    /// </value>
+    public bool? AttachSources { get; init; }
 }

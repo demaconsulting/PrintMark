@@ -22,6 +22,9 @@ namespace DemaConsulting.PrintMark.Rendering;
 ///     identical from run to run.
 /// </param>
 /// <param name="CompressStreams">Whether the streams of the PDF file are compressed.</param>
+/// <param name="PdfA">The PDF/A-3 conformance level to identify the file with, or <see langword="null"/> for none.</param>
+/// <param name="Attachments">The files to embed, or <see langword="null"/> for none.</param>
+/// <param name="AttachmentDate">The creation and modification date recorded for the embedded files; they carry none when <see langword="null"/>.</param>
 internal sealed record RenderSettings(
     string Title,
     string? Author,
@@ -29,7 +32,10 @@ internal sealed record RenderSettings(
     IReadOnlyList<string> Keywords,
     string Language,
     DateTimeOffset? CreationDate,
-    bool CompressStreams = true);
+    bool CompressStreams = true,
+    PdfAConformance? PdfA = null,
+    IReadOnlyList<AttachmentFile>? Attachments = null,
+    DateTimeOffset? AttachmentDate = null);
 
 /// <summary>
 ///     The product of rendering: the bytes of the PDF file and what went wrong while writing it.
@@ -154,6 +160,7 @@ internal sealed class PdfRenderer
 
         var renderer = new PdfRenderer(layout, document);
         renderer.DrawPages();
+        AddAttachments(document, settings);
 
         var bytes = document.ToArray(new PdfSaveOptions { CompressStreams = settings.CompressStreams });
         return new RenderedPdf(bytes, renderer._diagnostics);
@@ -182,6 +189,35 @@ internal sealed class PdfRenderer
         {
             info.CreationDate = date;
             info.ModificationDate = date;
+        }
+
+        // PDF/A synchronizes the XMP packet with the information dictionary, so it comes after both are complete
+        if (settings.PdfA is { } level)
+        {
+            document.EnablePdfA(level);
+        }
+    }
+
+    /// <summary>
+    ///     Embeds the attachments as associated files, with the fixed date of the settings so that output is reproducible.
+    /// </summary>
+    /// <param name="document">The document that receives the files.</param>
+    /// <param name="settings">The attachments and their date.</param>
+    private static void AddAttachments(PdfDocument document, RenderSettings settings)
+    {
+        foreach (var attachment in settings.Attachments ?? [])
+        {
+            document.EmbeddedFileBuilder.Add(
+                attachment.Name,
+                attachment.Bytes,
+                new PdfEmbeddedFileOptions
+                {
+                    MediaType = attachment.MediaType,
+                    Description = attachment.Description,
+                    Created = settings.AttachmentDate,
+                    Modified = settings.AttachmentDate,
+                    Relationship = attachment.Relationship
+                });
         }
     }
 

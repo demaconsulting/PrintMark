@@ -35,7 +35,17 @@ internal enum PartKind
     /// <summary>
     ///     A list of the captioned tables of the document.
     /// </summary>
-    ListOfTables
+    ListOfTables,
+
+    /// <summary>
+    ///     The blocks that list who signs the document, with a line to sign and date on, built from the metadata.
+    /// </summary>
+    Signatories,
+
+    /// <summary>
+    ///     The revision history of the document as a table, built from the metadata.
+    /// </summary>
+    Revisions
 }
 
 /// <summary>
@@ -133,6 +143,9 @@ internal enum BlankPolicy
 /// </param>
 /// <param name="Title">The title of a generated part (table of contents or list), or null for the default.</param>
 /// <param name="Depth">The deepest heading level a table of contents lists, or null for the default.</param>
+/// <param name="Groups">The identifiers of the signatory groups a signatories part shows, or null for all groups of the theme.</param>
+/// <param name="Anchors">Whether a signatories part writes the e-signature anchors; null for the theme setting.</param>
+/// <param name="SignatureFields">Whether a signatories part writes PDF signature fields; null for the theme setting.</param>
 internal sealed record PartSpec(
     string Id,
     PartKind Kind,
@@ -145,7 +158,10 @@ internal sealed record PartSpec(
     bool EachFile = false,
     bool Numbered = true,
     string? Title = null,
-    int? Depth = null);
+    int? Depth = null,
+    IReadOnlyList<string>? Groups = null,
+    bool? Anchors = null,
+    bool? SignatureFields = null);
 
 /// <summary>
 ///     A page run: a sequence of pages that are numbered together.

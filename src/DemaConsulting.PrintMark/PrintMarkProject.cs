@@ -73,6 +73,11 @@ public sealed class PrintMarkProject
     internal YamlMap? ThemeTree { get; }
 
     /// <summary>
+    ///     Gets the project file, theme files, and extra files that the project embeds besides the Markdown sources.
+    /// </summary>
+    internal IReadOnlyList<AttachmentFile> Attachments { get; init; } = [];
+
+    /// <summary>
     ///     Gets the custom fonts that the theme defines, loaded when the project was loaded.
     /// </summary>
     internal CustomFonts CustomFonts { get; }

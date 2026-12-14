@@ -1,4 +1,5 @@
 using DemaConsulting.FileScope;
+using DemaConsulting.PdfKit;
 using DemaConsulting.PrintMark.Layout;
 using DemaConsulting.PrintMark.Theming;
 
@@ -168,7 +169,112 @@ internal static class ProjectLoader
             new OutputSpec(model.Output, outputPath),
             strict);
 
-        return new PrintMarkProject(spec, model, sources, info, themeFiles, ApplyStrict(diagnostics, strict), themeTree, customFonts, images, scope);
+        var attachments = LoadAttachments(scope, model, themeFiles, diagnostics);
+        return new PrintMarkProject(spec, model, sources, info, themeFiles, ApplyStrict(diagnostics, strict), themeTree, customFonts, images, scope)
+        {
+            Attachments = attachments
+        };
+    }
+
+    /// <summary>
+    ///     Reads the files that the <c>attachments</c> of the project embed besides the Markdown sources: the project file and
+    ///     the theme files, and the extra files. A file that cannot be read is an error.
+    /// </summary>
+    /// <param name="scope">The file scope.</param>
+    /// <param name="model">The project.</param>
+    /// <param name="themeFiles">The theme files that were applied.</param>
+    /// <param name="diagnostics">Receives problems.</param>
+    /// <returns>The files to embed, with unique names.</returns>
+    private static List<AttachmentFile> LoadAttachments(Scope scope, ProjectFile model, IReadOnlyList<string> themeFiles, List<Diagnostic> diagnostics)
+    {
+        var result = new List<AttachmentFile>();
+        if (model.Attachments is not { } spec)
+        {
+            return result;
+        }
+
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        void Add(string path, string? name, string? description, string? mediaType, PdfAssociatedFileRelationship relationship)
+        {
+            if (ReadBytes(scope, path, diagnostics) is not { } bytes)
+            {
+                return;
+            }
+
+            var attachmentName = AttachmentName(scope, name ?? path);
+            if (!names.Add(attachmentName))
+            {
+                diagnostics.Add(Problem($"The attachment name '{attachmentName}' is used more than once.", model.Path));
+                return;
+            }
+
+            result.Add(new AttachmentFile(attachmentName, bytes, mediaType ?? AttachmentFile.MediaTypeOf(attachmentName), description, relationship));
+        }
+
+        if (spec.ProjectFiles)
+        {
+            if (model.Path.Length > 0)
+            {
+                Add(model.Path, null, "The project file", null, spec.Relationship);
+            }
+
+            foreach (var file in themeFiles)
+            {
+                Add(file, null, "A theme file", null, spec.Relationship);
+            }
+        }
+
+        foreach (var file in spec.Files)
+        {
+            Add(file.Path, file.Name, file.Description, file.MediaType, file.Relationship ?? PdfAssociatedFileRelationship.Supplement);
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    ///     Makes the name of an attachment from a path: relative to the base folder of the scope with forward slashes, or just
+    ///     the file name for a path outside it.
+    /// </summary>
+    private static string AttachmentName(Scope scope, string path)
+    {
+        var relative = Path.GetRelativePath(scope.BaseDirectory, scope.Resolve(path));
+        var name = relative.StartsWith("..", StringComparison.Ordinal) || Path.IsPathRooted(relative) ? Path.GetFileName(path) : relative;
+        return FsPath.ToForwardSlashes(name);
+    }
+
+    /// <summary>
+    ///     Reads a binary file through the scope, reporting a file that cannot be read.
+    /// </summary>
+    private static byte[]? ReadBytes(Scope scope, string path, List<Diagnostic> diagnostics)
+    {
+        try
+        {
+            if (!scope.TryFileExists(path, out var exists, out var decision))
+            {
+                diagnostics.Add(Problem($"Attachment '{path}' cannot be read: {decision.Message}", FsPathText(path)));
+                return null;
+            }
+
+            if (!exists)
+            {
+                diagnostics.Add(Problem($"Attachment '{path}' was not found.", FsPathText(path)));
+                return null;
+            }
+
+            if (scope.TryReadAllBytes(path, out var bytes, out decision))
+            {
+                return bytes;
+            }
+
+            diagnostics.Add(Problem($"Attachment '{path}' cannot be read: {decision.Message}", FsPathText(path)));
+        }
+        catch (Exception ex) when (ex is PathException or IOException or UnauthorizedAccessException)
+        {
+            diagnostics.Add(Problem($"Attachment '{path}' cannot be read: {ex.Message}", FsPathText(path)));
+        }
+
+        return null;
     }
 
     /// <summary>

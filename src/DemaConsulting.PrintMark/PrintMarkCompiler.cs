@@ -251,23 +251,38 @@ public sealed class PrintMarkCompiler
         var layoutOptions = project is null
             ? LayoutOptions.Default with { Images = images }
             : CreateLayoutOptions(project);
-        var layout = Paginator.Paginate(CreateParts(parsed, project), theme, fonts, metadata, project?.Spec.Strict ?? false, layoutOptions);
+        var layout = Paginator.Paginate(CreateParts(parsed, project, theme, metadata), theme, fonts, metadata, project?.Spec.Strict ?? false, layoutOptions);
         diagnostics.AddRange(layout.Diagnostics);
 
         // Stage 3: pages to the PDF file
+        var pdfa = options.PdfA ?? project?.Model?.PdfA ?? PdfALevel.None;
+        var attachments = CollectAttachments(sources, project, options, diagnostics);
+        var documentDate = options.CreationDate;
+        if (documentDate is null && (pdfa != PdfALevel.None || attachments.Count > 0))
+        {
+            documentDate = DocumentDate(metadata, diagnostics);
+        }
+
         var settings = new RenderSettings(
             title,
             options.Author,
             options.Subject,
             options.Keywords,
             options.Language,
-            options.CreationDate,
-            options.CompressStreams);
+            pdfa == PdfALevel.None ? options.CreationDate : documentDate,
+            options.CompressStreams,
+            ToConformance(pdfa),
+            attachments,
+            attachments.Count > 0 ? documentDate : null);
         var rendered = PdfRenderer.Render(layout, settings);
         diagnostics.AddRange(rendered.Diagnostics);
 
-        // Stage 4: ask the accessibility checker about the finished file and pass its findings on
+        // Stage 4: ask the accessibility checker (and, for PDF/A, the PDF/A checker) about the finished file and pass its findings on
         diagnostics.AddRange(CheckAccessibility(rendered.Bytes));
+        if (pdfa != PdfALevel.None)
+        {
+            diagnostics.AddRange(CheckPdfA(rendered.Bytes, project?.Spec.Strict ?? false));
+        }
 
         result = new CompileResult(diagnostics, layout.PageCount);
         return rendered.Bytes;
@@ -289,8 +304,10 @@ public sealed class PrintMarkCompiler
     /// </summary>
     /// <param name="parsed">The parsed document and its front matter.</param>
     /// <param name="project">The project, or <see langword="null"/> for one part with everything.</param>
+    /// <param name="theme">The theme, which gives the titles and columns of the signatories and revision parts.</param>
+    /// <param name="metadata">The metadata, which lists the signers and the revisions.</param>
     /// <returns>The parts in order.</returns>
-    private static List<PartInput> CreateParts(ParseResult parsed, PrintMarkProject? project)
+    private static List<PartInput> CreateParts(ParseResult parsed, PrintMarkProject? project, Theme theme, MetaMap metadata)
     {
         var document = parsed.Document;
         if (project is null)
@@ -304,19 +321,30 @@ public sealed class PrintMarkCompiler
         {
             // A generated part has no files; its rows come from the headings and captions of the document
             var names = new HashSet<string>(part.Sources, StringComparer.Ordinal);
-            var blocks = part.Kind.IsGenerated() ? [] : document.Blocks.Where(block => names.Contains(block.SourceName)).ToList();
+            var blocks = part.Kind.IsGenerated() || part.Kind is PartKind.Signatories or PartKind.Revisions
+                ? []
+                : document.Blocks.Where(block => names.Contains(block.SourceName)).ToList();
             var fields = part.Kind == PartKind.Content ? PartFields(part, blocks, parsed.FrontMatter, ++chapter) : new Dictionary<string, string>();
-            parts.Add(new PartInput(part.Id, parts.Count, part.Template, part.Start == PartStart.Next, new Document(part.Sources, blocks))
+            var partDocument = part.Kind switch
+            {
+                PartKind.Signatories => GeneratedParts.Signatories(part, theme),
+                PartKind.Revisions => GeneratedParts.Revisions(part, theme, metadata),
+                _ => new Document(part.Sources, blocks)
+            };
+            var defined = part.Kind is PartKind.Signatories or PartKind.Revisions;
+            parts.Add(new PartInput(part.Id, parts.Count, part.Template, part.Start == PartStart.Next, partDocument)
             {
                 Kind = part.Kind,
                 FirstTemplate = part.FirstTemplate,
                 Start = part.Start,
                 Run = part.Run,
                 Restart = part.Restart,
-                Numbered = part.Numbered,
+                Numbered = part.Numbered && !defined,
                 Title = part.Title,
                 Depth = part.Depth,
-                Fields = fields
+                Fields = fields,
+                Groups = part.Groups,
+                Anchors = part.Anchors
             });
         }
 
@@ -455,6 +483,8 @@ public sealed class PrintMarkCompiler
             Justify = _options.Justify,
             NumberHeadings = _options.NumberHeadings,
             CreationDate = _options.CreationDate,
+            PdfA = _options.PdfA,
+            AttachSources = _options.AttachSources,
             CompressStreams = _options.CompressStreams,
             ImageScope = _options.ImageScope,
             LinkBaseUrl = _options.LinkBaseUrl
@@ -540,6 +570,106 @@ public sealed class PrintMarkCompiler
 
         var name = Path.GetFileNameWithoutExtension(sources[0].Name);
         return string.IsNullOrWhiteSpace(name) ? UntitledDocument : name;
+    }
+
+    /// <summary>
+    ///     Maps the public PDF/A level to the one of the PDF library.
+    /// </summary>
+    private static PdfAConformance? ToConformance(PdfALevel level) =>
+        level switch
+        {
+            PdfALevel.A3a => PdfAConformance.A3a,
+            PdfALevel.A3b => PdfAConformance.A3b,
+            PdfALevel.A3u => PdfAConformance.A3u,
+            _ => null
+        };
+
+    /// <summary>
+    ///     Collects the files to embed: the Markdown sources when asked for, then the files of the project.
+    /// </summary>
+    private static List<AttachmentFile> CollectAttachments(
+        IReadOnlyList<MarkdownSource> sources,
+        PrintMarkProject? project,
+        CompileOptions options,
+        List<Diagnostic> diagnostics)
+    {
+        var attachments = new List<AttachmentFile>();
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        if (options.AttachSources ?? project?.Model?.Attachments?.Sources ?? false)
+        {
+            var relationship = project?.Model?.Attachments?.Relationship ?? PdfAssociatedFileRelationship.Source;
+            foreach (var source in sources)
+            {
+                var name = AttachmentFile.NameOf(source.Name);
+                if (names.Add(name))
+                {
+                    attachments.Add(new AttachmentFile(name, new System.Text.UTF8Encoding(false).GetBytes(source.Text), AttachmentFile.MediaTypeOf(name), "Markdown source", relationship));
+                }
+            }
+        }
+
+        foreach (var file in project?.Attachments ?? [])
+        {
+            if (names.Add(file.Name))
+            {
+                attachments.Add(file);
+            }
+            else
+            {
+                diagnostics.Add(new Diagnostic(
+                    DiagnosticSeverity.Warning,
+                    DiagnosticCodes.SignatoryProblem,
+                    $"The attachment '{file.Name}' has the name of another attachment and was left out.",
+                    null,
+                    null));
+            }
+        }
+
+        return attachments;
+    }
+
+    /// <summary>
+    ///     Gets the date that PDF/A and the attachments record when the options give none: the <c>date</c> metadata, else
+    ///     1970-01-01 (so that the output stays reproducible), which is reported.
+    /// </summary>
+    private static DateTimeOffset DocumentDate(MetaMap metadata, List<Diagnostic> diagnostics)
+    {
+        if (metadata.TryGet("date", out var value)
+            && value is MetaScalar scalar
+            && DateTimeOffset.TryParse(scalar.Text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var parsed))
+        {
+            return parsed;
+        }
+
+        diagnostics.Add(new Diagnostic(
+            DiagnosticSeverity.Info,
+            DiagnosticCodes.NoDocumentDate,
+            "PDF/A and attachments need a document date and none was given (use SOURCE_DATE_EPOCH or a 'date' in the metadata); 1970-01-01 is recorded to keep the output reproducible.",
+            null,
+            null));
+        return DateTimeOffset.UnixEpoch;
+    }
+
+    /// <summary>
+    ///     Reads a finished file with the PDF/A checker of the PDF library.
+    /// </summary>
+    /// <param name="pdf">The bytes of the PDF file. Must not be null.</param>
+    /// <param name="strict">Whether a finding is an error instead of a warning.</param>
+    /// <returns>One diagnostic for each finding; none when the checker finds nothing.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="pdf"/> is null.</exception>
+    internal static IReadOnlyList<Diagnostic> CheckPdfA(byte[] pdf, bool strict)
+    {
+        ArgumentNullException.ThrowIfNull(pdf);
+
+        using var document = PdfDocument.Open(pdf);
+        return PdfAChecker.Check(document)
+            .Select(issue => new Diagnostic(
+                strict ? DiagnosticSeverity.Error : DiagnosticSeverity.Warning,
+                DiagnosticCodes.PdfAFinding,
+                $"PDF/A check: {issue.Message}",
+                null,
+                null))
+            .ToList();
     }
 
     /// <summary>

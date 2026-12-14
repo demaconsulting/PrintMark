@@ -28,7 +28,7 @@ namespace DemaConsulting.PrintMark.Theming;
 internal sealed class ThemeBinder
 {
     private static readonly string[] TopKeys =
-        ["printmark-theme", "extends", "name", "palette", "fonts", "typography", "heading-numbers", "navigation", "styles", "defaults", "page-templates"];
+        ["printmark-theme", "extends", "name", "palette", "fonts", "typography", "heading-numbers", "navigation", "signatories", "revisions", "styles", "defaults", "page-templates"];
 
     private static readonly string[] TextKeys = ["font", "size", "color", "line-height", "bold", "italic"];
 
@@ -85,9 +85,11 @@ internal sealed class ThemeBinder
         var typography = ReadTypography(root);
         var numbering = ReadHeadingNumbers(root);
         var navigation = ReadNavigation(root);
+        var signatories = ReadSignatories(root);
+        var revisions = ReadRevisions(root);
 
         var styles = root.Find("styles")?.Value is { } stylesNode ? _binder.AsMap(stylesNode, "'styles'") : null;
-        var theme = _baseline with { Typography = typography, HeadingNumbers = numbering, NumberHeadings = numbering.Enabled, Navigation = navigation, Fonts = new Dictionary<string, FontSpec>(_fonts, StringComparer.OrdinalIgnoreCase) };
+        var theme = _baseline with { Typography = typography, HeadingNumbers = numbering, NumberHeadings = numbering.Enabled, Navigation = navigation, Signatories = signatories, Revisions = revisions, Fonts = new Dictionary<string, FontSpec>(_fonts, StringComparer.OrdinalIgnoreCase) };
         theme = ReadStyles(theme, styles);
         if (typography.Justify)
         {
@@ -238,6 +240,202 @@ internal sealed class ThemeBinder
         }
 
         return result;
+    }
+
+    private static readonly string[] SignatoryKeys =
+        ["title", "groups", "columns", "column-headers", "row-height", "group-heading-style", "empty-style", "line", "repeat-headings", "anchors", "signature-fields"];
+
+    private SignatoryStyle ReadSignatories(YamlMap root)
+    {
+        var result = SignatoryStyle.Default;
+        if (root.Find("signatories")?.Value is not { } node || _binder.AsMap(node, "'signatories'") is not { } map)
+        {
+            return result;
+        }
+
+        _binder.CheckKeys(map, SignatoryKeys, "'signatories'");
+        var groups = map.Find("groups") is { } groupsEntry ? ReadSignatoryGroups(groupsEntry.Value) : null;
+        var columns = map.Find("columns") is { } columnsEntry ? ReadColumns(columnsEntry.Value, "'signatories.columns'") : null;
+        return result with
+        {
+            Title = map.Find("title") is { } title ? _binder.AsText(title.Value, "'title'") ?? result.Title : result.Title,
+            Groups = groups ?? result.Groups,
+            Columns = columns?.Select(column => new SignatoryColumn(column.Field, column.Header, column.Weight, column.Align)).ToArray() ?? result.Columns,
+            ColumnHeaders = map.Find("column-headers") is { } headers ? _binder.AsBool(headers.Value, "'column-headers'") ?? result.ColumnHeaders : result.ColumnHeaders,
+            RowHeight = map.Find("row-height") is { } height ? Number(height.Value, "'row-height'", 1, 400) ?? result.RowHeight : result.RowHeight,
+            GroupHeadingStyle = map.Find("group-heading-style") is { } headingStyle ? _binder.AsText(headingStyle.Value, "'group-heading-style'") ?? result.GroupHeadingStyle : result.GroupHeadingStyle,
+            EmptyStyle = map.Find("empty-style") is { } emptyStyle ? _binder.AsText(emptyStyle.Value, "'empty-style'") ?? result.EmptyStyle : result.EmptyStyle,
+            Line = map.Find("line") is { } line ? ReadSignatoryLine(line.Value, result.Line) : result.Line,
+            RepeatHeadings = map.Find("repeat-headings") is { } repeat ? _binder.AsBool(repeat.Value, "'repeat-headings'") ?? result.RepeatHeadings : result.RepeatHeadings,
+            Anchors = map.Find("anchors") is { } anchors ? ReadAnchors(anchors.Value, result.Anchors) : result.Anchors,
+            Fields = map.Find("signature-fields") is { } fields ? ReadSignatureFields(fields.Value, result.Fields) : result.Fields
+        };
+    }
+
+    private List<SignatoryGroup>? ReadSignatoryGroups(YamlNode node)
+    {
+        if (_binder.AsSequence(node, "'signatories.groups'") is not { } sequence)
+        {
+            return null;
+        }
+
+        var groups = new List<SignatoryGroup>();
+        foreach (var item in sequence.Items)
+        {
+            if (_binder.AsMap(item, "A signatory group") is not { } entry)
+            {
+                continue;
+            }
+
+            _binder.CheckKeys(entry, ["id", "key", "heading", "empty", "show-empty"], "a signatory group");
+            var id = entry.Find("id") is { } idEntry ? _binder.AsText(idEntry.Value, "'id'") : null;
+            if (string.IsNullOrWhiteSpace(id))
+            {
+                _binder.Error(entry, "A signatory group needs an 'id'.");
+                continue;
+            }
+
+            if (groups.Any(group => group.Id == id))
+            {
+                _binder.Error(entry, $"The signatory group id '{id}' is used more than once.");
+                continue;
+            }
+
+            var key = entry.Find("key") is { } keyEntry ? _binder.AsText(keyEntry.Value, "'key'") ?? id : id;
+            var heading = entry.Find("heading") is { } headingEntry ? _binder.AsText(headingEntry.Value, "'heading'") ?? id : char.ToUpperInvariant(id[0]) + id[1..];
+            var empty = entry.Find("empty") is { } emptyEntry ? _binder.AsText(emptyEntry.Value, "'empty'") ?? "N/A" : "N/A";
+            var showEmpty = entry.Find("show-empty") is not { } showEntry || (_binder.AsBool(showEntry.Value, "'show-empty'") ?? true);
+            groups.Add(new SignatoryGroup(id, key, heading, empty, showEmpty));
+        }
+
+        if (groups.Count == 0 && sequence.Items.Count > 0)
+        {
+            return null;
+        }
+
+        return groups;
+    }
+
+    private List<RevisionColumn>? ReadColumns(YamlNode node, string what)
+    {
+        if (_binder.AsSequence(node, what) is not { } sequence)
+        {
+            return null;
+        }
+
+        var columns = new List<RevisionColumn>();
+        foreach (var item in sequence.Items)
+        {
+            if (_binder.AsMap(item, $"A column of {what}") is not { } entry)
+            {
+                continue;
+            }
+
+            _binder.CheckKeys(entry, ["field", "header", "width", "align"], $"a column of {what}");
+            var field = entry.Find("field") is { } fieldEntry ? _binder.AsText(fieldEntry.Value, "'field'") : null;
+            if (string.IsNullOrWhiteSpace(field))
+            {
+                _binder.Error(entry, $"A column of {what} needs a 'field'.");
+                continue;
+            }
+
+            var header = entry.Find("header") is { } headerEntry ? _binder.AsText(headerEntry.Value, "'header'") ?? string.Empty : char.ToUpperInvariant(field[0]) + field[1..];
+            var weight = entry.Find("width") is { } widthEntry ? ReadWeight(widthEntry.Value) ?? 1 : 1;
+            var align = entry.Find("align") is { } alignEntry ? ReadAlign(alignEntry.Value) ?? TextAlignment.Left : TextAlignment.Left;
+            columns.Add(new RevisionColumn(field, header, weight, align));
+        }
+
+        return columns.Count == 0 ? null : columns;
+    }
+
+    private double? ReadWeight(YamlNode node)
+    {
+        if (node is YamlScalar { Value: { } text } scalar && text.EndsWith('%'))
+        {
+            return Number(new YamlScalar(scalar.Source, scalar.Line, scalar.Column, text[..^1], true), "'width'", 0.1, 1000);
+        }
+
+        return Number(node, "'width'", 0.1, 1000);
+    }
+
+    private SignatoryLine ReadSignatoryLine(YamlNode node, SignatoryLine baseline)
+    {
+        if (_binder.AsMap(node, "'signatories.line'") is not { } map)
+        {
+            return baseline;
+        }
+
+        _binder.CheckKeys(map, ["color", "width", "inset", "bottom-gap"], "'signatories.line'");
+        return new SignatoryLine(
+            map.Find("color") is { } color ? Color(color.Value, "'color'") ?? baseline.Color : baseline.Color,
+            map.Find("width") is { } width ? Number(width.Value, "'width'", 0.1, 20) ?? baseline.Width : baseline.Width,
+            map.Find("inset") is { } inset ? Number(inset.Value, "'inset'", 0, 100) ?? baseline.Inset : baseline.Inset,
+            map.Find("bottom-gap") is { } gap ? Number(gap.Value, "'bottom-gap'", 0, 100) ?? baseline.BottomGap : baseline.BottomGap);
+    }
+
+    private AnchorStyle ReadAnchors(YamlNode node, AnchorStyle baseline)
+    {
+        if (_binder.AsMap(node, "'signatories.anchors'") is not { } map)
+        {
+            return baseline;
+        }
+
+        _binder.CheckKeys(map, ["enabled", "signature", "date", "color", "size", "offset-x", "offset-y"], "'signatories.anchors'");
+        var date = baseline.Date;
+        if (map.Find("date") is { } dateEntry)
+        {
+            if (dateEntry.Value is YamlScalar { IsNone: true })
+            {
+                date = null;
+            }
+            else
+            {
+                date = _binder.AsText(dateEntry.Value, "'date'") ?? baseline.Date;
+            }
+        }
+
+        return new AnchorStyle(
+            map.Find("enabled") is { } enabled ? _binder.AsBool(enabled.Value, "'enabled'") ?? baseline.Enabled : baseline.Enabled,
+            map.Find("signature") is { } signature ? _binder.AsText(signature.Value, "'signature'") ?? baseline.Signature : baseline.Signature,
+            date,
+            map.Find("color") is { } color ? Color(color.Value, "'color'") ?? baseline.Color : baseline.Color,
+            map.Find("size") is { } size ? Number(size.Value, "'size'", 0.5, 72) ?? baseline.Size : baseline.Size,
+            map.Find("offset-x") is { } offsetX ? Number(offsetX.Value, "'offset-x'", -200, 200) ?? baseline.OffsetX : baseline.OffsetX,
+            map.Find("offset-y") is { } offsetY ? Number(offsetY.Value, "'offset-y'", -200, 200) ?? baseline.OffsetY : baseline.OffsetY);
+    }
+
+    private SignatureFieldStyle ReadSignatureFields(YamlNode node, SignatureFieldStyle baseline)
+    {
+        if (_binder.AsMap(node, "'signatories.signature-fields'") is not { } map)
+        {
+            return baseline;
+        }
+
+        _binder.CheckKeys(map, ["enabled", "name", "height"], "'signatories.signature-fields'");
+        return new SignatureFieldStyle(
+            map.Find("enabled") is { } enabled ? _binder.AsBool(enabled.Value, "'enabled'") ?? baseline.Enabled : baseline.Enabled,
+            map.Find("name") is { } name ? _binder.AsText(name.Value, "'name'") ?? baseline.Name : baseline.Name,
+            map.Find("height") is { } height ? Number(height.Value, "'height'", 1, 200) ?? baseline.Height : baseline.Height);
+    }
+
+    private RevisionStyle ReadRevisions(YamlMap root)
+    {
+        var result = RevisionStyle.Default;
+        if (root.Find("revisions")?.Value is not { } node || _binder.AsMap(node, "'revisions'") is not { } map)
+        {
+            return result;
+        }
+
+        _binder.CheckKeys(map, ["title", "key", "columns", "empty", "newest-first"], "'revisions'");
+        var columns = map.Find("columns") is { } columnsEntry ? ReadColumns(columnsEntry.Value, "'revisions.columns'") : null;
+        return result with
+        {
+            Title = map.Find("title") is { } title ? _binder.AsText(title.Value, "'title'") ?? result.Title : result.Title,
+            Key = map.Find("key") is { } key ? _binder.AsText(key.Value, "'key'") ?? result.Key : result.Key,
+            Columns = columns ?? result.Columns,
+            Empty = map.Find("empty") is { } empty ? _binder.AsText(empty.Value, "'empty'") ?? result.Empty : result.Empty,
+            NewestFirst = map.Find("newest-first") is { } newest ? _binder.AsBool(newest.Value, "'newest-first'") ?? result.NewestFirst : result.NewestFirst
+        };
     }
 
     private Theme ReadStyles(Theme theme, YamlMap? styles)
