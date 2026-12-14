@@ -203,16 +203,22 @@ internal static class Program
     private static void PrintHelp(Context context)
     {
         context.WriteLine($"Usage: {HelpCommand.ToolName} <input.md>... --output <file.pdf> [options]");
+        context.WriteLine($"       {HelpCommand.ToolName} <project.yaml> [--output <file.pdf>] [options]");
         context.WriteLine($"       {HelpCommand.ToolName} help [topic]");
         context.WriteLine("");
         context.WriteLine("Compile options:");
         context.WriteLine("  <input.md>...              Markdown files, in document order (one or more)");
-        context.WriteLine("  -o, --output <file>        PDF file to write (required)");
+        context.WriteLine("  <project.yaml>             A printmark.yaml project or a Pandoc defaults file (replaces the Markdown files)");
+        context.WriteLine("  --project <file>           The same as a positional project file");
+        context.WriteLine("  -o, --output <file>        PDF file to write (required unless the project sets 'output')");
         context.WriteLine("  --title <text>             Document title (default: first heading or file name)");
         context.WriteLine("  --author <text>            Document author");
         context.WriteLine("  --subject <text>           Document subject");
         context.WriteLine("  --keywords <list>          Comma-separated keywords");
         context.WriteLine("  --language <tag>           Document language tag (default: en-US)");
+        context.WriteLine("  --meta <key=value>         Set a metadata value, key may be a path such as author.0.name (repeatable)");
+        context.WriteLine("  --strict                   Treat warnings as errors");
+        context.WriteLine("  --theme <file>             A theme file, applied after the project themes (repeatable; not applied yet)");
         context.WriteLine("  --page-size <size>         Page size: letter (default) or a4");
         context.WriteLine("  --justify                  Justify body text");
         context.WriteLine("  --number-headings          Number the headings (1, 1.1, 1.1.1, ...)");

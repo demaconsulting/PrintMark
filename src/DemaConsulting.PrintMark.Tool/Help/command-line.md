@@ -47,22 +47,32 @@ examples:
     expect: "Error: Unsupported argument '--unknown'"
 ---
 Options start with `--` (or a single letter after `-`) and may be given in any order. An argument that
-does not start with a dash is a Markdown input file.
+does not start with a dash is a Markdown input file, or a project file when it ends in `.yaml` or `.yml`.
 
 **Compiling.**
 
 | Option | Meaning |
 | --- | --- |
 | `<input.md>...` | One or more Markdown files, joined in the order given. |
-| `-o`, `--output <file>` | The PDF file to write; its folder is created. Required. |
+| `<project.yaml>` | A project file instead of Markdown files. |
+| `--project <file>` | The same. |
+| `-o`, `--output <file>` | The PDF file to write; its folder is created. Required unless the project sets `output`. |
 | `--title <text>` | The document title. Default: the first level-1 heading, else the first file name. |
 | `--author <text>` | The document author. |
 | `--subject <text>` | The document subject. |
 | `--keywords <list>` | Comma-separated keywords. Repeating the option adds more. |
 | `--language <tag>` | The document language, such as `de-DE`. Default `en-US`. |
+| `--meta <key=value>` | Set a metadata value; the key may be a path such as `author.0.name`. |
+| `--strict` | Treat the warnings of a project as errors. |
+| `--theme <file>` | A theme file (carried through, not applied yet). |
 | `--page-size <size>` | `letter` (the default) or `a4`. |
 | `--justify` | Justify the body text. |
 | `--number-headings` | Number the headings 1, 1.1, 1.1.1, and so on. |
+
+**Projects.** A native project (`printmark.yaml`, key `printmark: 1`) lists its own files; any other YAML
+file is read as Pandoc defaults, and keys PrintMark cannot use are reported (`PM0014`, `PM0017`). Native paths are
+relative to the project folder, Pandoc paths to the working folder. Metadata, lowest level first: front matter of
+the input files, metadata files, the project `metadata`, then `--meta`, `--title`, `--author`.
 
 The command that [[#compile]] prints writes one file, and the one that [[#many]] prints sets several
 options. The PDF file is written only when the compilation has no error, and replaces an existing output file

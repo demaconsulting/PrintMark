@@ -98,6 +98,13 @@ internal static class CompileCommand
         // Validate input
         ArgumentNullException.ThrowIfNull(context);
 
+        // A project file (--project, or a positional .yaml/.yml file) takes the whole job: it names the inputs itself
+        if (context.ProjectFiles.Count > 0)
+        {
+            RunProject(context);
+            return;
+        }
+
         // Check the command line and the environment before any file is read
         if (!CheckArguments(context) || !TryGetCreationDate(context, out var creationDate))
         {
@@ -131,6 +138,145 @@ internal static class CompileCommand
         // The scope streams the file into a temporary file next to the output and replaces the output in one step
         context.Files.Write(context.OutputFile!, stream => stream.Write(pdf));
         context.WriteLine($"Wrote {context.OutputFile} ({result.PageCount} {(result.PageCount == 1 ? "page" : "pages")})");
+    }
+
+    /// <summary>
+    ///     Compiles the project that the context names: a native <c>printmark.yaml</c> or a Pandoc defaults file.
+    /// </summary>
+    /// <param name="context">The context with the command-line arguments and the output channels.</param>
+    /// <remarks>
+    ///     The project is loaded through the file scope of the context, so every file it names is subject to
+    ///     <c>--file-access</c>. A project with an error is reported and nothing is written. The output file is the
+    ///     <c>--output</c> option when given (taken literally), else the <c>output</c> of the project.
+    /// </remarks>
+    private static void RunProject(Context context)
+    {
+        // Check the command line and the environment before any file is read
+        if (!CheckProjectArguments(context, out var projectFile) || !TryGetCreationDate(context, out var creationDate))
+        {
+            return;
+        }
+
+        var project = PrintMarkProject.Load(context.Files, projectFile, CreateProjectOverrides(context));
+        if (project.HasErrors)
+        {
+            ReportDiagnostics(context, project.Diagnostics);
+            context.WriteError($"Error: The project '{projectFile}' has errors and was not compiled");
+            return;
+        }
+
+        // The output is the option, else the project; it must be named, and must never be one of the inputs
+        var output = context.OutputFile ?? project.ResolvedOutputPath;
+        if (string.IsNullOrWhiteSpace(output))
+        {
+            context.WriteError("Error: No output file. Use --output <file.pdf> or set 'output' in the project");
+            return;
+        }
+
+        if (project.InputFiles.Any(input => context.IsSameFile(input, output)))
+        {
+            context.WriteError($"Error: The output file '{output}' is also an input file");
+            return;
+        }
+
+        byte[] pdf;
+        CompileResult result;
+        try
+        {
+            pdf = new PrintMarkCompiler(CreateOptions(context, creationDate)).Compile(project, out result);
+        }
+        catch (ArgumentException ex)
+        {
+            context.WriteError($"Error: {RemoveParameterName(ex.Message)}");
+            return;
+        }
+
+        ReportDiagnostics(context, result.Diagnostics);
+        if (!result.Success)
+        {
+            context.WriteError($"Error: '{output}' was not written because the compilation failed");
+            return;
+        }
+
+        context.Files.Write(output, stream => stream.Write(pdf));
+        context.WriteLine($"Wrote {output} ({result.PageCount} {(result.PageCount == 1 ? "page" : "pages")})");
+    }
+
+    /// <summary>
+    ///     Checks the project arguments: exactly one project file, no Markdown files next to it, and the file exists.
+    /// </summary>
+    /// <param name="context">The context to check.</param>
+    /// <param name="projectFile">Receives the project file.</param>
+    /// <returns><see langword="true"/> when the project can be loaded; otherwise an error was reported.</returns>
+    private static bool CheckProjectArguments(Context context, out string projectFile)
+    {
+        projectFile = context.ProjectFiles[0];
+        var valid = true;
+
+        if (context.ProjectFiles.Count > 1)
+        {
+            context.WriteError("Error: Only one project file can be given");
+            valid = false;
+        }
+
+        if (context.InputFiles.Count > 0)
+        {
+            context.WriteError("Error: Markdown files cannot be listed next to a project file; list them in the project");
+            valid = false;
+        }
+
+        if (!context.Files.TryFileExists(projectFile, out var exists, out var decision))
+        {
+            context.WriteError($"Error: {decision.Message}");
+            valid = false;
+        }
+        else if (!exists)
+        {
+            context.WriteError($"Error: Project file '{projectFile}' was not found");
+            valid = false;
+        }
+
+        return valid;
+    }
+
+    /// <summary>
+    ///     Builds the project overrides from the command line: the highest level of the metadata and the strict flag.
+    /// </summary>
+    /// <param name="context">The context with the command-line values.</param>
+    /// <returns>The overrides.</returns>
+    private static ProjectOverrides CreateProjectOverrides(Context context)
+    {
+        // Metadata options set paths of the tree; --meta may repeat a key, and the last one wins
+        var meta = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var (key, value) in context.Meta)
+        {
+            meta[key] = value;
+        }
+
+        if (context.Subject is not null)
+        {
+            meta["subject"] = context.Subject;
+        }
+
+        if (context.Language is not null)
+        {
+            meta["language"] = context.Language;
+        }
+
+        if (context.Keywords.Count > 0)
+        {
+            meta["keywords"] = string.Join(", ", context.Keywords);
+        }
+
+        return new ProjectOverrides
+        {
+            Title = context.Title,
+            Author = context.Author,
+            Meta = meta,
+            Strict = context.Strict ? true : null,
+            Output = context.OutputFile,
+            ThemeFiles = context.ThemeFiles
+        };
     }
 
     /// <summary>

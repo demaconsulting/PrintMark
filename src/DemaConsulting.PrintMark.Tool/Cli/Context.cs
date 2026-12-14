@@ -88,6 +88,27 @@ internal sealed class Context : IDisposable
     public IReadOnlyList<string> InputFiles { get; private init; } = [];
 
     /// <summary>
+    ///     Gets the project files (<c>--project</c> and positional <c>.yaml</c> or <c>.yml</c> arguments), in the order
+    ///     given on the command line; a native <c>printmark.yaml</c> and a Pandoc defaults file are told apart when loaded.
+    /// </summary>
+    public IReadOnlyList<string> ProjectFiles { get; private init; } = [];
+
+    /// <summary>
+    ///     Gets the <c>--meta</c> values as key and value, in the order given; keys are dotted paths into the metadata.
+    /// </summary>
+    public IReadOnlyList<KeyValuePair<string, string>> Meta { get; private init; } = [];
+
+    /// <summary>
+    ///     Gets a value indicating whether <c>--strict</c> was given: warnings are errors.
+    /// </summary>
+    public bool Strict { get; private init; }
+
+    /// <summary>
+    ///     Gets the <c>--theme</c> files in the order given; they are carried to the project load for the theme step.
+    /// </summary>
+    public IReadOnlyList<string> ThemeFiles { get; private init; } = [];
+
+    /// <summary>
     ///     Gets the path of the PDF file to write, or <see langword="null"/> when none was given.
     /// </summary>
     public string? OutputFile { get; private init; }
@@ -192,6 +213,10 @@ internal sealed class Context : IDisposable
             ResultsFile = parser.ResultsFile,
             HeadingDepth = parser.HeadingDepth,
             InputFiles = [.. parser.InputFiles],
+            ProjectFiles = [.. parser.ProjectFiles],
+            Meta = [.. parser.Meta],
+            Strict = parser.Strict,
+            ThemeFiles = [.. parser.ThemeFiles],
             OutputFile = parser.OutputFile,
             Title = parser.Title,
             Author = parser.Author,
@@ -405,6 +430,10 @@ internal sealed class Context : IDisposable
             "--page-size",
             "--justify",
             "--number-headings",
+            "--project",
+            "--meta",
+            "--strict",
+            "--theme",
             "--file-access",
             "--allow-root"
         };
@@ -473,6 +502,26 @@ internal sealed class Context : IDisposable
         ///     Gets the document keywords; every <c>--keywords</c> option adds its comma-separated entries.
         /// </summary>
         public List<string> Keywords { get; } = [];
+
+        /// <summary>
+        ///     Gets the project files: <c>--project</c> values and positional YAML files.
+        /// </summary>
+        public List<string> ProjectFiles { get; } = [];
+
+        /// <summary>
+        ///     Gets the <c>--meta</c> values in the order given.
+        /// </summary>
+        public List<KeyValuePair<string, string>> Meta { get; } = [];
+
+        /// <summary>
+        ///     Gets a value indicating whether <c>--strict</c> was given.
+        /// </summary>
+        public bool Strict { get; private set; }
+
+        /// <summary>
+        ///     Gets the <c>--theme</c> files in the order given.
+        /// </summary>
+        public List<string> ThemeFiles { get; } = [];
 
         /// <summary>
         ///     Gets the document language tag.
@@ -601,6 +650,22 @@ internal sealed class Context : IDisposable
                     NumberHeadings = true;
                     return index;
 
+                case "--project":
+                    ProjectFiles.Add(GetRequiredStringArgument(arg, args, index, "a project file argument"));
+                    return index + 1;
+
+                case "--meta":
+                    Meta.Add(ParseMeta(arg, GetRequiredStringArgument(arg, args, index, "a key=value argument")));
+                    return index + 1;
+
+                case "--strict":
+                    Strict = true;
+                    return index;
+
+                case "--theme":
+                    ThemeFiles.Add(GetRequiredStringArgument(arg, args, index, "a theme file argument"));
+                    return index + 1;
+
                 case "--file-access":
                     FileAccess = ParseFileAccess(GetRequiredStringArgument(arg, args, index, "a mode argument"));
                     return index + 1;
@@ -617,10 +682,41 @@ internal sealed class Context : IDisposable
                     {
                         throw new ArgumentException($"Unsupported argument '{arg}'");
                     }
+                    if (IsProjectFile(arg))
+                    {
+                        ProjectFiles.Add(arg);
+                        return index;
+                    }
 
                     InputFiles.Add(arg);
                     return index;
             }
+        }
+
+        /// <summary>
+        ///     Tests whether a positional argument names a project file: a YAML file, as opposed to a Markdown input.
+        /// </summary>
+        /// <param name="arg">The argument.</param>
+        /// <returns><see langword="true"/> for a name that ends in <c>.yaml</c> or <c>.yml</c>.</returns>
+        private static bool IsProjectFile(string arg) =>
+            arg.EndsWith(".yaml", StringComparison.OrdinalIgnoreCase) || arg.EndsWith(".yml", StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>
+        ///     Splits the value of <c>--meta</c> at the first equals sign.
+        /// </summary>
+        /// <param name="arg">Argument name.</param>
+        /// <param name="value">The option value, <c>key=value</c>.</param>
+        /// <returns>The key and the value.</returns>
+        /// <exception cref="ArgumentException">Thrown when there is no equals sign or the key is empty.</exception>
+        private static KeyValuePair<string, string> ParseMeta(string arg, string value)
+        {
+            var separator = value.IndexOf('=', StringComparison.Ordinal);
+            if (separator <= 0)
+            {
+                throw new ArgumentException($"{arg} requires key=value, not '{value}'");
+            }
+
+            return new KeyValuePair<string, string>(value[..separator].Trim(), value[(separator + 1)..]);
         }
 
         /// <summary>
