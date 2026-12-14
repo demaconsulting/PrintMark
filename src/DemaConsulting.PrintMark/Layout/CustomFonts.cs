@@ -17,9 +17,10 @@ namespace DemaConsulting.PrintMark.Layout;
 ///         (<see cref="PdfFontLicenseException"/>). Anything else is a defect and propagates.
 ///     </para>
 ///     <para>
-///         A face with CFF outlines (typically an OpenType file with the extension <c>.otf</c>) is accepted, but the PDF
-///         library can embed it only whole, not as a subset, so every such face adds its full size to the PDF file; this
-///         is reported as <see cref="DiagnosticCodes.FontProblem"/> (Info) with the size. TrueType outlines are subset.
+///         A face with CFF outlines (typically an OpenType file with the extension <c>.otf</c>) is accepted and subset by
+///         the PDF library like a TrueType face, so it adds only the glyphs the document shows. Only a face whose licence
+///         forbids subsetting (<c>fsType</c> bit 8) is embedded whole; that is reported as
+///         <see cref="DiagnosticCodes.FontProblem"/> (Info) with the size.
 ///     </para>
 /// </remarks>
 internal sealed class CustomFonts
@@ -146,9 +147,10 @@ internal sealed class CustomFonts
             var font = PdfEmbeddedFont.Load(bytes);
             if (!font.IsSubsettable)
             {
+                // Only a licence (fsType bit 8, no subsetting) makes a font whole-embedded now; TrueType and CFF outlines are subset
                 diagnostics.Add(Problem(
                     DiagnosticSeverity.Info,
-                    $"The font file '{name}' ({bytes.Length / 1024} KB) cannot be subset ({font.OutlineFormat} outlines or a licence that forbids subsetting) and is embedded whole, which makes the PDF file larger; a TrueType font is subset.",
+                    $"The font file '{name}' ({bytes.Length / 1024} KB) has a licence that forbids subsetting and is embedded whole, which makes the PDF file larger.",
                     name));
             }
 

@@ -80,6 +80,7 @@
     <Content Include="..\..\docs\**\title.txt" LinkBase="Fixtures\docs" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\docs\user_guide\introduction.md" Link="Fixtures\docs\user_guide\introduction.md" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Samples\**" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Fixtures\Fonts\*.otf" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

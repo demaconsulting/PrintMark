@@ -260,6 +260,39 @@ public class ThemedProjectTests
     }
 
     /// <summary>
+    ///     Proves that a custom CFF OpenType family (<c>.otf</c>) is used and subset: no diagnostic at all (the Info that
+    ///     said such a face is embedded whole is gone), the font is embedded with a subset tag, and the file stays small.
+    /// </summary>
+    [Fact]
+    public void ThemedProject_CustomCffFont_IsSubsetWithoutDiagnostic()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Directory.CreateDirectory(Path.Join(scratch.Path, "themes", "fonts"));
+        File.Copy(Path.Join(AppContext.BaseDirectory, "Fixtures", "Fonts", "PrintMarkTestCff-Regular.otf"), Path.Join(scratch.Path, "themes", "fonts", "Body-Regular.otf"));
+        Write(scratch, "themes/t.yaml", "printmark-theme: 1\nfonts: {body: {regular: fonts/Body-Regular.otf}}\nstyles: {body: {font: body}}\n");
+        Write(scratch, "a.md", "Custom CFF font text AVATAR.\n");
+        Write(scratch, "printmark.yaml", "printmark: 1\nfiles: [a.md]\ntheme: [themes/t.yaml]\n");
+
+        // Act
+        using var scope = Scope.Trusted(scratch.Path);
+        var loaded = PrintMarkProject.Load(scope, "printmark.yaml");
+        var bytes = new PrintMarkCompiler(new CompileOptions { CompressStreams = false }).Compile(loaded, out var result);
+        using var pdf = PdfReadback.Open(bytes);
+
+        // Assert: no PM0018 of any severity, the text is drawn with the CFF font, embedded as a subset
+        Assert.DoesNotContain(loaded.Diagnostics.Concat(result.Diagnostics), d => d.Code == DiagnosticCodes.FontProblem);
+        var line = pdf.Lines(0).First(l => l.Text.Contains("Custom", StringComparison.Ordinal));
+        Assert.Matches("^[A-Z]{6}\\+", line.FontName);
+
+        // The font program is a CID-keyed CFF subset (CIDFontType0C), a fraction of the whole font file
+        var fontSize = new FileInfo(Path.Join(scratch.Path, "themes", "fonts", "Body-Regular.otf")).Length;
+        var program = System.Text.RegularExpressions.Regex.Match(System.Text.Encoding.Latin1.GetString(bytes), "/Subtype /CIDFontType0C[^>]*?/Length (\\d+)");
+        Assert.True(program.Success, "the font program is a CIDFontType0C stream");
+        Assert.True(long.Parse(program.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture) < fontSize / 2, $"the font program holds a subset of the {fontSize} byte font");
+    }
+
+    /// <summary>
     ///     Proves a custom TrueType family: found next to the theme file, used by a style, and embedded; and that a font that
     ///     is not a font is PM0018.
     /// </summary>
