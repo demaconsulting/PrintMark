@@ -234,6 +234,110 @@ public sealed class PrintMarkCompiler
     }
 
     /// <summary>
+    ///     Compiles a loaded project into a PDF file and writes it to a stream.
+    /// </summary>
+    /// <param name="project">The project; must have no errors. See <see cref="PrintMarkProject.HasErrors"/>.</param>
+    /// <param name="output">The stream that receives the PDF file; must be writable. The stream is not closed.</param>
+    /// <returns>The diagnostics of loading and compiling, and the page count.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="project"/> or <paramref name="output"/> is null.</exception>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="output"/> cannot be written to.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when the project has errors.</exception>
+    /// <exception cref="IOException">Thrown when writing to <paramref name="output"/> fails.</exception>
+    public CompileResult Compile(PrintMarkProject project, Stream output)
+    {
+        ArgumentNullException.ThrowIfNull(output);
+        if (!output.CanWrite)
+        {
+            throw new ArgumentException("The output stream cannot be written to.", nameof(output));
+        }
+
+        var bytes = Compile(project, out var result);
+        output.Write(bytes, 0, bytes.Length);
+        return result;
+    }
+
+    /// <summary>
+    ///     Compiles a loaded project into a PDF file and writes it through a file scope.
+    /// </summary>
+    /// <param name="project">The project; must have no errors. See <see cref="PrintMarkProject.HasErrors"/>.</param>
+    /// <param name="scope">The file scope through which the file is written. The caller owns it.</param>
+    /// <param name="outputPath">
+    ///     The path of the PDF file, or <see langword="null"/> to use <see cref="PrintMarkProject.ResolvedOutputPath"/>.
+    /// </param>
+    /// <returns>The diagnostics of loading and compiling, and the page count.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="project"/> or <paramref name="scope"/> is null.</exception>
+    /// <exception cref="ArgumentException">Thrown when there is no output path or it is malformed.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when the project has errors.</exception>
+    /// <exception cref="UnauthorizedAccessException">Thrown when the scope refuses the path.</exception>
+    /// <exception cref="IOException">Thrown when the file cannot be written.</exception>
+    public CompileResult Compile(PrintMarkProject project, Scope scope, string? outputPath = null)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        ArgumentNullException.ThrowIfNull(scope);
+
+        var path = outputPath ?? project.ResolvedOutputPath;
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            throw new ArgumentException("The project has no output path; name one in the project or pass it.", nameof(outputPath));
+        }
+
+        var bytes = Compile(project, out var result);
+        scope.WriteFile(path, bytes);
+        return result;
+    }
+
+    /// <summary>
+    ///     Compiles a loaded project into a PDF file and returns its bytes.
+    /// </summary>
+    /// <remarks>
+    ///     The metadata of the project supplies the title, author, subject, keywords, and language wherever this
+    ///     compiler's options leave them unset, and heading numbers are on when either the options or the project ask for them.
+    /// </remarks>
+    /// <param name="project">The project; must have no errors. See <see cref="PrintMarkProject.HasErrors"/>.</param>
+    /// <param name="result">Receives the diagnostics of loading and compiling, and the page count.</param>
+    /// <returns>The bytes of the PDF file.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="project"/> is null.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when the project has errors.</exception>
+    public byte[] Compile(PrintMarkProject project, out CompileResult result)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        if (project.HasErrors)
+        {
+            throw new InvalidOperationException("The project has errors and cannot be compiled; see PrintMarkProject.Diagnostics.");
+        }
+
+        var bytes = new PrintMarkCompiler(MergeProject(project)).Compile(project.Sources, out var compiled);
+        result = new CompileResult([.. project.Diagnostics, .. compiled.Diagnostics], compiled.PageCount);
+        return bytes;
+    }
+
+    /// <summary>
+    ///     Derives the options of a project compilation: the options of this compiler, with the metadata of the project
+    ///     filling what the options leave unset.
+    /// </summary>
+    /// <param name="project">The project.</param>
+    /// <returns>The options.</returns>
+    private CompileOptions MergeProject(PrintMarkProject project)
+    {
+        var info = project.Info;
+        return new CompileOptions
+        {
+            Title = _options.Title ?? info.Title,
+            Author = _options.Author ?? info.Author,
+            Subject = _options.Subject ?? info.Subject,
+            Keywords = _options.Keywords.Count > 0 ? _options.Keywords : info.Keywords,
+            Language = string.Equals(_options.Language, new CompileOptions().Language, StringComparison.Ordinal) && info.Language is not null
+                ? info.Language
+                : _options.Language,
+            PageSize = _options.PageSize,
+            Justify = _options.Justify,
+            NumberHeadings = _options.NumberHeadings || project.Model?.NumberHeadings == true,
+            CreationDate = _options.CreationDate,
+            CompressStreams = _options.CompressStreams
+        };
+    }
+
+    /// <summary>
     ///     Checks the list of sources for misuse.
     /// </summary>
     /// <param name="sources">The sources to check.</param>
@@ -269,7 +373,7 @@ public sealed class PrintMarkCompiler
     /// </summary>
     /// <param name="tag">The text to test.</param>
     /// <returns><see langword="true"/> for a plausible tag such as <c>en</c>, <c>en-US</c>, or <c>zh-Hans-CN</c>.</returns>
-    private static bool IsLanguageTag(string? tag)
+    internal static bool IsLanguageTag(string? tag)
     {
         if (string.IsNullOrWhiteSpace(tag))
         {

@@ -1268,7 +1268,7 @@ public class PrintMarkLibraryTests
         using var stream = new MemoryStream();
 
         // Act / Assert: sources
-        Assert.Throws<ArgumentNullException>(() => compiler.Compile(null!, stream));
+        Assert.Throws<ArgumentNullException>(() => compiler.Compile((IReadOnlyList<MarkdownSource>)null!, stream));
         Assert.Throws<ArgumentException>(() => compiler.Compile([], stream));
         Assert.Throws<ArgumentException>(() => compiler.Compile([null!], stream));
         Assert.Throws<ArgumentException>(() => compiler.Compile([new("a.md", "1"), new("a.md", "2")], stream));

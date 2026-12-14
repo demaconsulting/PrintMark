@@ -266,7 +266,7 @@ public class PrintMarkCompilerTests
         var compiler = new PrintMarkCompiler();
 
         // Act / Assert
-        Assert.Throws<ArgumentNullException>(() => compiler.Compile(null!, out _));
+        Assert.Throws<ArgumentNullException>(() => compiler.Compile((IReadOnlyList<MarkdownSource>)null!, out _));
         Assert.Throws<ArgumentException>(() => compiler.Compile([], out _));
         Assert.Throws<ArgumentException>(() => compiler.Compile([new("a.md", "1"), null!], out _));
         var duplicate = Assert.Throws<ArgumentException>(() => compiler.Compile([new("a.md", "1"), new("b.md", "2"), new("a.md", "3")], out _));
