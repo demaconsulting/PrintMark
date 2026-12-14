@@ -72,4 +72,23 @@ internal sealed record FlowRow(
     IReadOnlyList<IRowItem> Items,
     bool KeepWithNext,
     int GroupLine,
-    int GroupLineCount);
+    int GroupLineCount)
+{
+    /// <summary>
+    ///     Gets the heading that starts at this row, or <see langword="null"/> for any other row.
+    /// </summary>
+    public HeadingMark? Mark { get; init; }
+
+    /// <summary>
+    ///     Gets a value indicating whether the row always starts a new page (a heading whose style says <c>start: next</c>).
+    /// </summary>
+    public bool StartsPage { get; init; }
+}
+
+/// <summary>
+///     A heading as the page furniture sees it: what <c>{section}</c> and <c>{section-number}</c> show.
+/// </summary>
+/// <param name="Level">The level of the heading as written.</param>
+/// <param name="Text">The text of the heading without its number.</param>
+/// <param name="Number">The section number printed with the heading, or <see langword="null"/> when headings are not numbered.</param>
+internal sealed record HeadingMark(int Level, string Text, string? Number);

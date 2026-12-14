@@ -296,7 +296,40 @@ internal sealed record Page(int Number, IReadOnlyList<PlacedItem> Items)
     ///     Gets the items in drawing order, as a read-only snapshot of the collection that was given.
     /// </summary>
     public IReadOnlyList<PlacedItem> Items { get; init; } = Snapshot.Of(Items);
+
+    /// <summary>
+    ///     Gets the identity of the page (side, part, role, number), or <see langword="null"/> for a page that was made
+    ///     without one.
+    /// </summary>
+    public PageIdentity? Identity { get; init; }
 }
+
+/// <summary>
+///     Who a page is: where it is in the document and in its part, which side of an open book it is on, and how it is
+///     numbered. Page furniture is chosen and filled from the identity.
+/// </summary>
+/// <remarks>
+///     A frozen contract type: later steps add members and numbering runs, never change what is here. In this release
+///     every page belongs to the one arabic run <c>main</c>, so <paramref name="Number"/> equals
+///     <paramref name="PhysicalIndex"/> and the cover (when it is a content part) counts as page 1.
+/// </remarks>
+/// <param name="PhysicalIndex">The one-based position of the page in the file.</param>
+/// <param name="Side">Recto for odd physical pages and verso for even ones.</param>
+/// <param name="PartId">The identifier of the part of the page's first content.</param>
+/// <param name="PartIndex">The zero-based index of that part.</param>
+/// <param name="Role">First page of the part, or any other page.</param>
+/// <param name="Run">The name of the page run the page is numbered in.</param>
+/// <param name="Number">The number of the page in its run.</param>
+/// <param name="Label">The number as printed.</param>
+internal sealed record PageIdentity(
+    int PhysicalIndex,
+    PageSide Side,
+    string PartId,
+    int PartIndex,
+    PageRole Role,
+    string Run,
+    int Number,
+    string Label);
 
 /// <summary>
 ///     Copies a collection into a read-only snapshot, so that a layout value cannot change after it was created even if

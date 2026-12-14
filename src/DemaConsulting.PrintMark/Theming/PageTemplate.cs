@@ -1,0 +1,444 @@
+namespace DemaConsulting.PrintMark.Theming;
+
+/// <summary>
+///     Which side of an open book a page is on.
+/// </summary>
+internal enum PageSide
+{
+    /// <summary>The right-hand (odd) page.</summary>
+    Recto,
+
+    /// <summary>The left-hand (even) page.</summary>
+    Verso
+}
+
+/// <summary>
+///     The role of a page within its part.
+/// </summary>
+internal enum PageRole
+{
+    /// <summary>The first page of a part.</summary>
+    First,
+
+    /// <summary>Any other page of a part.</summary>
+    Body,
+
+    /// <summary>A page that was inserted by a start rule (a later release).</summary>
+    Blank
+}
+
+/// <summary>
+///     Whether a layer is painted under or over the content of the page.
+/// </summary>
+internal enum LayerZ
+{
+    /// <summary>Under the content (header and footer rows are always under).</summary>
+    Under,
+
+    /// <summary>Over the content (a later release).</summary>
+    Over
+}
+
+/// <summary>
+///     The look of a rule.
+/// </summary>
+internal enum RuleLineStyle
+{
+    /// <summary>One line.</summary>
+    Single,
+
+    /// <summary>Two parallel lines.</summary>
+    Double
+}
+
+/// <summary>
+///     Where flowing content sits in the frame when it does not fill it (a later release).
+/// </summary>
+internal enum ContentValign
+{
+    /// <summary>At the top.</summary>
+    Top,
+
+    /// <summary>In the middle.</summary>
+    Middle,
+
+    /// <summary>At the bottom.</summary>
+    Bottom
+}
+
+/// <summary>
+///     The rectangle that a box is positioned in.
+/// </summary>
+internal enum BoxReference
+{
+    /// <summary>The whole page.</summary>
+    Page,
+
+    /// <summary>The content frame.</summary>
+    Content
+}
+
+/// <summary>
+///     A point of a rectangle that an anchored box is attached to.
+/// </summary>
+internal enum Anchor
+{
+    /// <summary>Top left corner.</summary>
+    TopLeft,
+
+    /// <summary>Middle of the top edge.</summary>
+    Top,
+
+    /// <summary>Top right corner.</summary>
+    TopRight,
+
+    /// <summary>Middle of the left edge.</summary>
+    Left,
+
+    /// <summary>The center.</summary>
+    Center,
+
+    /// <summary>Middle of the right edge.</summary>
+    Right,
+
+    /// <summary>Bottom left corner.</summary>
+    BottomLeft,
+
+    /// <summary>Middle of the bottom edge.</summary>
+    Bottom,
+
+    /// <summary>Bottom right corner.</summary>
+    BottomRight
+}
+
+/// <summary>
+///     The size of a page in points.
+/// </summary>
+/// <param name="Width">Page width.</param>
+/// <param name="Height">Page height.</param>
+internal sealed record PageGeometry(double Width, double Height);
+
+/// <summary>
+///     The content frame of a page: where flowing content goes, in points from the top left corner of the page.
+/// </summary>
+/// <param name="X">Distance of the left edge of the frame from the left edge of the page.</param>
+/// <param name="Y">Distance of the top edge of the frame from the top edge of the page.</param>
+/// <param name="Width">Width of the frame.</param>
+/// <param name="Height">Height of the frame.</param>
+internal sealed record PageFrame(double X, double Y, double Width, double Height);
+
+/// <summary>
+///     The margins of a page template.
+/// </summary>
+/// <remarks>
+///     <para>
+///         Without <paramref name="Mirror"/>, <paramref name="Left"/> and <paramref name="Right"/> are the left and
+///         right margins on every page and <paramref name="Gutter"/> is added to the left margin. With
+///         <paramref name="Mirror"/>, <paramref name="Left"/> is the inside margin and <paramref name="Right"/> the
+///         outside margin: on a recto page the inside is on the left, on a verso page it is on the right, and the gutter
+///         is added to the inside. Either way the width of the frame is the same on every page, so a part is broken into
+///         lines once; only the position of the frame moves.
+///     </para>
+/// </remarks>
+/// <param name="Top">Top margin.</param>
+/// <param name="Right">Right (outside) margin.</param>
+/// <param name="Bottom">Bottom margin.</param>
+/// <param name="Left">Left (inside) margin.</param>
+/// <param name="Gutter">Extra space on the inside edge for binding.</param>
+/// <param name="Mirror">Whether inside and outside swap on verso pages.</param>
+internal sealed record Margins(Length Top, Length Right, Length Bottom, Length Left, Length Gutter, bool Mirror)
+{
+    /// <summary>
+    ///     Computes the content frame of a page.
+    /// </summary>
+    /// <param name="geometry">The page size.</param>
+    /// <param name="side">The side of the page.</param>
+    /// <returns>The frame.</returns>
+    public PageFrame Frame(PageGeometry geometry, PageSide side)
+    {
+        var top = Top.ToPoints(geometry.Height);
+        var bottom = Bottom.ToPoints(geometry.Height);
+        var inside = Left.ToPoints(geometry.Width) + Gutter.ToPoints(geometry.Width);
+        var outside = Right.ToPoints(geometry.Width);
+
+        // Only the position depends on the side; inside + outside is the same on both sides
+        var left = Mirror && side == PageSide.Verso ? outside : inside;
+        var right = Mirror && side == PageSide.Verso ? inside : outside;
+        return new PageFrame(left, top, Math.Max(0, geometry.Width - left - right), Math.Max(0, geometry.Height - top - bottom));
+    }
+}
+
+/// <summary>
+///     How flowing content is placed in the frame.
+/// </summary>
+/// <param name="Valign">The vertical placement (a later release honors anything but top).</param>
+internal sealed record ContentSpec(ContentValign Valign);
+
+/// <summary>
+///     A rule drawn between a header or footer and the content.
+/// </summary>
+/// <param name="Style">Single or double.</param>
+/// <param name="Color">The color of the line or lines.</param>
+/// <param name="Thickness">The total thickness in points (for a double rule both lines and the gap).</param>
+/// <param name="Gap">The gap between the lines of a double rule in points; ignored for a single rule.</param>
+internal sealed record RuleSpec(RuleLineStyle Style, Rgb Color, double Thickness, double Gap);
+
+/// <summary>
+///     One cell of a header or footer row: lines of field text, and an optional style name.
+/// </summary>
+/// <param name="Lines">The lines, each a field template; empty lines are dropped when the page is built.</param>
+/// <param name="Style">The name of the style of the cell, or <see langword="null"/> for the style of the row.</param>
+internal sealed record SlotCell(IReadOnlyList<string> Lines, string? Style);
+
+/// <summary>
+///     A row of three cells.
+/// </summary>
+/// <param name="Left">The left cell, or null.</param>
+/// <param name="Center">The center cell, or null.</param>
+/// <param name="Right">The right cell, or null.</param>
+internal sealed record SlotRow(SlotCell? Left, SlotCell? Center, SlotCell? Right);
+
+/// <summary>
+///     The header or footer of a page template: rows for odd, even, and first pages, a style, and a rule.
+/// </summary>
+/// <param name="Style">The style name for the text of the rows, or <see langword="null"/> for the template style.</param>
+/// <param name="Rule">The rule on the content side, or <see langword="null"/> for none.</param>
+/// <param name="Odd">The row of odd (recto) pages.</param>
+/// <param name="Even">The row of even (verso) pages.</param>
+/// <param name="First">The row of the first page of a part; <see langword="null"/> falls back to the odd or even row.</param>
+/// <param name="SuppressFirst">Whether the first page of a part has no row at all (<c>first: none</c>).</param>
+internal sealed record SlotSet(
+    string? Style,
+    RuleSpec? Rule,
+    SlotRow? Odd,
+    SlotRow? Even,
+    SlotRow? First,
+    bool SuppressFirst)
+{
+    /// <summary>
+    ///     Chooses the row for a page.
+    /// </summary>
+    /// <param name="side">The side of the page.</param>
+    /// <param name="role">The role of the page.</param>
+    /// <returns>The row, or <see langword="null"/> when the page has none.</returns>
+    public SlotRow? RowFor(PageSide side, PageRole role)
+    {
+        if (role == PageRole.First)
+        {
+            if (SuppressFirst)
+            {
+                return null;
+            }
+
+            if (First is not null)
+            {
+                return First;
+            }
+        }
+
+        // 'first' without its own row falls back to the odd row, as the plan says; a verso first page uses the even row
+        return side == PageSide.Recto ? Odd : Even;
+    }
+}
+
+/// <summary>
+///     A box on a page, in one of two forms.
+/// </summary>
+/// <param name="Of">The rectangle the box is positioned in.</param>
+internal abstract record Box(BoxReference Of);
+
+/// <summary>
+///     A box given by its edges: any two per axis (left, right, width and top, bottom, height).
+/// </summary>
+/// <param name="Of">The reference rectangle.</param>
+/// <param name="Left">Distance from the left edge, or null.</param>
+/// <param name="Right">Distance from the right edge, or null.</param>
+/// <param name="Top">Distance from the top edge, or null.</param>
+/// <param name="Bottom">Distance from the bottom edge, or null.</param>
+/// <param name="Width">Width, or null.</param>
+/// <param name="Height">Height, or null.</param>
+internal sealed record EdgeBox(
+    BoxReference Of,
+    Length? Left,
+    Length? Right,
+    Length? Top,
+    Length? Bottom,
+    Length? Width,
+    Length? Height) : Box(Of);
+
+/// <summary>
+///     A box given by an anchor point and offsets that move inward from it.
+/// </summary>
+/// <param name="Of">The reference rectangle.</param>
+/// <param name="Anchor">The point of the reference that the box attaches to.</param>
+/// <param name="X">Horizontal offset inward.</param>
+/// <param name="Y">Vertical offset inward.</param>
+/// <param name="Width">Width, or null.</param>
+/// <param name="Height">Height, or null.</param>
+internal sealed record AnchorBox(BoxReference Of, Anchor Anchor, Length X, Length Y, Length? Width, Length? Height) : Box(Of);
+
+/// <summary>
+///     A layer of a page: something painted at a place. The cases of this union are added to, never changed.
+/// </summary>
+/// <param name="Id">The identifier for overriding the layer in a derived template, or null.</param>
+/// <param name="Z">Under or over the content.</param>
+/// <param name="On">Restricts the layer to recto or verso pages, or null for both.</param>
+/// <param name="When">A field that must be non-empty for the layer to be drawn, or null.</param>
+/// <param name="Opacity">Opacity from 0 to 1.</param>
+/// <param name="Box">Where the layer is.</param>
+internal abstract record Layer(string? Id, LayerZ Z, PageSide? On, string? When, double Opacity, Box Box);
+
+/// <summary>
+///     A row of text cells: the lowered form of one header or footer.
+/// </summary>
+/// <param name="Id">The identifier.</param>
+/// <param name="Z">The layer position.</param>
+/// <param name="On">The side restriction.</param>
+/// <param name="When">The condition field.</param>
+/// <param name="Opacity">The opacity.</param>
+/// <param name="Box">The box of the row: the content width at the header or footer distance.</param>
+/// <param name="Row">The cells.</param>
+/// <param name="Style">The name of the text style.</param>
+/// <param name="IsFooter">Whether the row hangs from the bottom edge.</param>
+internal sealed record RowLayer(
+    string? Id,
+    LayerZ Z,
+    PageSide? On,
+    string? When,
+    double Opacity,
+    Box Box,
+    SlotRow Row,
+    string Style,
+    bool IsFooter) : Layer(Id, Z, On, When, Opacity, Box);
+
+/// <summary>
+///     A rule between the page furniture and the content.
+/// </summary>
+/// <param name="Id">The identifier.</param>
+/// <param name="Z">The layer position.</param>
+/// <param name="On">The side restriction.</param>
+/// <param name="When">The condition field.</param>
+/// <param name="Opacity">The opacity.</param>
+/// <param name="Box">The box of the rule.</param>
+/// <param name="Rule">The look of the rule.</param>
+/// <param name="IsFooter">Whether the rule belongs to the footer.</param>
+internal sealed record RuleLayer(
+    string? Id,
+    LayerZ Z,
+    PageSide? On,
+    string? When,
+    double Opacity,
+    Box Box,
+    RuleSpec Rule,
+    bool IsFooter) : Layer(Id, Z, On, When, Opacity, Box);
+
+/// <summary>
+///     A named page master: size, margins, header and footer, and (in a later release) layers.
+/// </summary>
+/// <param name="Name">The name of the template.</param>
+/// <param name="Geometry">The page size.</param>
+/// <param name="Margins">The margins.</param>
+/// <param name="Content">How flowing content is placed.</param>
+/// <param name="Header">The header, or <see langword="null"/> for none.</param>
+/// <param name="Footer">The footer, or <see langword="null"/> for none.</param>
+/// <param name="Style">The default style name of the furniture text.</param>
+/// <param name="HeaderDistance">Distance of the header from the top edge in points.</param>
+/// <param name="FooterDistance">Distance of the footer from the bottom edge in points.</param>
+/// <param name="Layers">The extra layers (empty until the layer release).</param>
+internal sealed record PageTemplate(
+    string Name,
+    PageGeometry Geometry,
+    Margins Margins,
+    ContentSpec Content,
+    SlotSet? Header,
+    SlotSet? Footer,
+    string Style,
+    double HeaderDistance,
+    double FooterDistance,
+    IReadOnlyList<Layer> Layers);
+
+/// <summary>
+///     The typographic switches of a theme.
+/// </summary>
+/// <param name="Kerning">Whether the pair adjustments of the fonts are applied.</param>
+/// <param name="Justify">Whether body text is justified.</param>
+/// <param name="Widows">The fewest lines of a paragraph that may move to the top of the next page.</param>
+/// <param name="Orphans">The fewest lines of a paragraph that may stay at the bottom of a page.</param>
+internal sealed record Typography(bool Kerning, bool Justify, int Widows, int Orphans)
+{
+    /// <summary>
+    ///     Gets the defaults: kerning on, ragged right, two widow and two orphan lines.
+    /// </summary>
+    public static Typography Default { get; } = new(true, false, 2, 2);
+}
+
+/// <summary>
+///     How headings are numbered when numbering is on.
+/// </summary>
+/// <param name="Enabled">Whether headings are numbered.</param>
+/// <param name="Format">The format, such as <c>{1}.{2}.{3}</c>; the number of a heading of depth <c>n</c> ends at <c>{n}</c>.</param>
+/// <param name="Depth">The deepest heading depth that is numbered.</param>
+internal sealed record HeadingNumbering(bool Enabled, string Format, int Depth)
+{
+    /// <summary>
+    ///     Gets the defaults: off, dotted numbers, six levels.
+    /// </summary>
+    public static HeadingNumbering Default { get; } = new(false, "{1}.{2}.{3}.{4}.{5}.{6}", 6);
+
+    /// <summary>
+    ///     Formats the number of a heading.
+    /// </summary>
+    /// <param name="counters">The section counters by depth, outermost first.</param>
+    /// <param name="depth">The depth of the heading, 1 for the outermost.</param>
+    /// <returns>The number text, or <see langword="null"/> when the depth is not numbered.</returns>
+    public string? FormatNumber(IReadOnlyList<int> counters, int depth)
+    {
+        if (!Enabled || depth > Depth)
+        {
+            return null;
+        }
+
+        // Cut the format after the placeholder of this depth, so a shallow heading shows a shallow number
+        var marker = "{" + depth.ToString(System.Globalization.CultureInfo.InvariantCulture) + "}";
+        var index = Format.IndexOf(marker, StringComparison.Ordinal);
+        var text = index < 0 ? Format : Format[..(index + marker.Length)];
+        if (index < 0)
+        {
+            return string.Join('.', counters.Take(depth).Select(count => count.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+        }
+
+        for (var level = 1; level <= counters.Count; level++)
+        {
+            text = text.Replace(
+                "{" + level.ToString(System.Globalization.CultureInfo.InvariantCulture) + "}",
+                counters[level - 1].ToString(System.Globalization.CultureInfo.InvariantCulture),
+                StringComparison.Ordinal);
+        }
+
+        return text;
+    }
+}
+
+/// <summary>
+///     The font files of a custom family, as scope paths.
+/// </summary>
+/// <param name="Family">The family name as used in styles.</param>
+/// <param name="Regular">The regular face file.</param>
+/// <param name="Bold">The bold face file, or null.</param>
+/// <param name="Italic">The italic face file, or null.</param>
+/// <param name="BoldItalic">The bold italic face file, or null.</param>
+internal sealed record FontSpec(string Family, string Regular, string? Bold, string? Italic, string? BoldItalic);
+
+/// <summary>
+///     The templates that parts use when they name none.
+/// </summary>
+/// <param name="ContentTemplate">The template of content parts.</param>
+/// <param name="CoverTemplate">The template of cover parts.</param>
+/// <param name="TocTemplate">The template of table of contents parts.</param>
+internal sealed record ThemeDefaults(string ContentTemplate, string CoverTemplate, string TocTemplate)
+{
+    /// <summary>
+    ///     Gets the built-in defaults.
+    /// </summary>
+    public static ThemeDefaults Default { get; } = new("body", "cover", "toc");
+}

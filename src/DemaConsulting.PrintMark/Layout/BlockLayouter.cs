@@ -124,14 +124,39 @@ internal sealed class BlockLayouter
         ArgumentNullException.ThrowIfNull(document);
 
         // Start from a clean state so that an instance describes exactly one run
+        Reset();
+        return Continue(document, _theme.Page.ContentWidth);
+    }
+
+    /// <summary>
+    ///     Forgets everything that was laid out: the rows, diagnostics, section numbers, and outline.
+    /// </summary>
+    public void Reset()
+    {
         _rows.Clear();
         _diagnostics.Clear();
         _reported.Clear();
         Array.Clear(_counters);
         _pending = 0;
         _outline.Clear();
+    }
 
-        LayoutBlocks(document.Blocks, new Frame(0, _theme.Page.ContentWidth, false, null, 0), null);
+    /// <summary>
+    ///     Lays out the blocks of a document after what was laid out before, continuing the section numbers, the outline,
+    ///     and the diagnostics: the way the parts of one document are laid out one after the other.
+    /// </summary>
+    /// <param name="document">The document (or the part of it). Must not be null.</param>
+    /// <param name="contentWidth">The width of the content frame in points.</param>
+    /// <returns>The rows of this document only, in reading order; empty for an empty document.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="document"/> is null.</exception>
+    public IReadOnlyList<FlowRow> Continue(Document document, double contentWidth)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+
+        // The space below the last block of the previous part must not leak into the first block of this one
+        _rows.Clear();
+        _pending = 0;
+        LayoutBlocks(document.Blocks, new Frame(0, contentWidth, false, null, 0), null);
         return _rows.ToArray();
     }
 
@@ -269,7 +294,11 @@ internal sealed class BlockLayouter
         }
 
         Flatten(heading.Content, run, node, heading, items);
-        AppendText(node, items, style, frame, style.SpaceBefore, style.SpaceAfter, keepWithNext: true);
+
+        // The page furniture can show the current section, so a level-1 heading is marked on its first row
+        var plain = string.Join(' ', InlineText.ToPlainText(heading.Content).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        var mark = new HeadingMark(heading.Level, plain, number);
+        AppendText(node, items, style, frame, style.SpaceBefore, style.SpaceAfter, style.KeepWithNext ?? true, mark, style.StartsPage);
     }
 
     /// <summary>
@@ -290,7 +319,7 @@ internal sealed class BlockLayouter
         // In a tight list the item spacing alone separates paragraphs from their neighbors
         var before = frame.Tight ? 0 : style.SpaceBefore;
         var after = frame.Tight ? 0 : style.SpaceAfter;
-        AppendText(node, items, style, frame, before, after, keepWithNext: false);
+        AppendText(node, items, style, frame, before, after, style.KeepWithNext ?? false);
     }
 
     /// <summary>
@@ -485,6 +514,8 @@ internal sealed class BlockLayouter
     /// <param name="before">Space above the block.</param>
     /// <param name="after">Space below the block.</param>
     /// <param name="keepWithNext">Whether the block must stay on the page of the block that follows it.</param>
+    /// <param name="mark">The heading mark of the first row, or <see langword="null"/>.</param>
+    /// <param name="startsPage">Whether the block always starts a new page.</param>
     private void AppendText(
         StructureNode node,
         List<IInlineItem> items,
@@ -492,7 +523,9 @@ internal sealed class BlockLayouter
         Frame frame,
         double before,
         double after,
-        bool keepWithNext)
+        bool keepWithNext,
+        HeadingMark? mark = null,
+        bool startsPage = false)
     {
         var lines = LineBreaker.Break(items, frame.Width, style.Alignment == TextAlignment.Justify);
         if (lines.Count == 0)
@@ -509,7 +542,11 @@ internal sealed class BlockLayouter
         {
             var x = frame.X + AlignmentOffset(style.Alignment, frame.Width, lines[i].JustifiedWidth);
             IRowItem[] rowItems = [new RowText(x, 0, lineHeight, baseline, lines[i], node)];
-            _rows.Add(new FlowRow(i == 0 ? Math.Max(_pending, before) : 0, lineHeight, rowItems, keepWithNext, i, lines.Count));
+            _rows.Add(new FlowRow(i == 0 ? Math.Max(_pending, before) : 0, lineHeight, rowItems, keepWithNext, i, lines.Count)
+            {
+                Mark = i == 0 ? mark : null,
+                StartsPage = i == 0 && startsPage
+            });
         }
 
         _pending = after;
@@ -664,7 +701,10 @@ internal sealed class BlockLayouter
             _counters[deeper] = 0;
         }
 
-        return string.Join('.', _counters.Take(depth).Select(count => count.ToString(CultureInfo.InvariantCulture)));
+        // The theme says how the number looks and how deep numbering goes; counting continues past that depth so the
+        // numbers of the deeper headings that are numbered stay right
+        var numbering = _theme.HeadingNumbers with { Enabled = true };
+        return numbering.FormatNumber(_counters, depth);
     }
 
     /// <summary>
