@@ -163,7 +163,7 @@ elsewhere. `--file-access` lets you decide, for every file that the tool reads o
 file, the log file, and the results file):
 
 | Value | Meaning |
-| ----- | ------- |
+| ---------- | -------------------------------------------------- |
 | `follow` | The default. Links are followed wherever they lead, and no folder is enforced. |
 | `within` | A link is followed only when its final target is inside an allowed root. Every path must be in a root. |
 | `block` | Every link is refused. Every path must be in a root. |
@@ -201,7 +201,7 @@ Notes are printed as `Info:` on standard output. The section on diagnostics list
 ## Exit Codes
 
 | Exit code | Meaning |
-| --------- | ------- |
+| ---------- | ------------------------------------------------------------ |
 | `0` | The PDF file was written (warnings do not matter), or the version, help, or validation succeeded |
 | `1` | An error of any kind, such as a bad argument, a missing file, an unknown help topic, or a failed validation |
 
@@ -372,7 +372,7 @@ The sources are compiled as one document in the order of the list, and each sour
 readable document:
 
 | Property | Default | Meaning |
-| -------- | ------- | ------- |
+| ------------ | ------------------------------ | -------------------------------------------------- |
 | `Title` | first heading, else first source name | Title for the metadata and the running header |
 | `Author` | none | Author for the metadata |
 | `Subject` | none | Subject for the metadata |
@@ -438,7 +438,7 @@ start of a source. The constructs below are rendered. Everything else falls back
 described in the section on diagnostics.
 
 | Markdown | Rendering |
-| -------- | --------- |
+| ------------------------------ | ------------------------------------------------------------ |
 | Headings, `#` to `######` or underlined | Bold, 26 down to 11 points; numbered with `NumberHeadings` |
 | Paragraphs | Wrapped at spaces and after hyphens; justified with `Justify`; long words are split |
 | Emphasis and strong emphasis | Italic and bold faces of the body font |
@@ -458,7 +458,7 @@ comment in HTML (`<!-- ... -->`) is dropped silently, because it is invisible by
 fallback:
 
 | Markdown | Fallback | Code |
-| -------- | -------- | ---- |
+| -------------- | ---------------------------------------- | -------- |
 | Tables | Each row is written as one line of text | `PM0001` |
 | Images | The alternative text is written | `PM0002` |
 | HTML blocks | Only the text content is written | `PM0003` |
@@ -517,7 +517,7 @@ Every diagnostic has a severity, a stable code, a message, and, where it applies
 are never reused or renumbered once released, so scripts can match on them.
 
 | Code | Severity | Meaning |
-| ---- | -------- | ------- |
+| -------- | --------- | ------------------------------------------------------------ |
 | `PM0001` | Warning | A table was found; each row was written as one line of text |
 | `PM0002` | Warning | An image was found; its alternative text was written |
 | `PM0003` | Warning | An HTML block was found; only its text content was written |
