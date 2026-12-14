@@ -22,7 +22,13 @@ internal sealed record SignatoryRequest(
     bool ExplicitGroups,
     FieldContext Fields,
     string? Title = null,
-    string? TitleStyle = null);
+    string? TitleStyle = null)
+{
+    /// <summary>
+    ///     Gets a value indicating whether the surface writes an empty PDF signature field on every signature line.
+    /// </summary>
+    public bool SignatureFields { get; init; }
+}
 
 /// <summary>
 ///     Layout of the signatory blocks: groups of signers as tables with a line to sign on and a line to date, with the
@@ -143,6 +149,7 @@ internal sealed partial class BlockLayouter
                     table,
                     bodyNode,
                     request.Anchors,
+                    request.SignatureFields,
                     first && !style.ColumnHeaders,
                     last,
                     first && !style.ColumnHeaders ? headingStyle.SpaceAfter : 0,
@@ -333,6 +340,7 @@ internal sealed partial class BlockLayouter
         TableStyle style,
         StructureNode bodyNode,
         bool anchors,
+        bool signatureFields,
         bool topOfTable,
         bool last,
         double gapBefore,
@@ -384,6 +392,13 @@ internal sealed partial class BlockLayouter
                 var lineX = cellX + line.Inset;
                 items.Add(new RowBox(lineX, lineTop, Math.Max(cellWidth - (2 * line.Inset), 1), line.Width, line.Color));
                 items.Add(new RowCellAnchor(cellX, cellWidth, cells[c]));
+                if (signatureFields && columns[c].Field == "signature")
+                {
+                    var fieldHeight = Math.Min(signatory.Fields.Height, lineTop);
+                    var name = SignatoryModel.Expand(signatory.Fields.Name, signer).Replace('.', '_');
+                    items.Add(new RowSignatureField(lineX, lineTop - fieldHeight, Math.Max(cellWidth - (2 * line.Inset), 1), fieldHeight, name, cells[c]));
+                }
+
                 var pattern = columns[c].Field == "signature" ? anchor.Signature : anchor.Date;
                 if (anchors && pattern is { Length: > 0 })
                 {

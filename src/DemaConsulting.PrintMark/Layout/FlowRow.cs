@@ -75,6 +75,17 @@ internal sealed record RowImage(double X, double Top, double Width, double Heigh
 internal sealed record RowCellAnchor(double X, double Width, StructureNode Node) : IRowItem;
 
 /// <summary>
+///     An empty PDF signature field at a position inside its row (the field a person signs with in a PDF reader).
+/// </summary>
+/// <param name="X">Distance of the left edge from the left edge of the content area.</param>
+/// <param name="Top">Distance of the top edge from the top of the row.</param>
+/// <param name="Width">Width of the field.</param>
+/// <param name="Height">Height of the field.</param>
+/// <param name="Name">The name of the field, unique in the document.</param>
+/// <param name="Node">The table cell the field belongs to in the structure.</param>
+internal sealed record RowSignatureField(double X, double Top, double Width, double Height, string Name, StructureNode Node) : IRowItem;
+
+/// <summary>
 ///     What all rows of one table share: the header that a page repeats when it continues the table.
 /// </summary>
 internal sealed class TableFlow

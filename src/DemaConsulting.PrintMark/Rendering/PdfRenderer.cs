@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Xml;
 using System.Xml.Linq;
 using DemaConsulting.PdfKit;
+using DemaConsulting.PdfKit.Signing;
 using DemaConsulting.PrintMark.Layout;
 using DemaConsulting.PrintMark.Project;
 using DemaConsulting.PrintMark.Theming;
@@ -107,6 +108,21 @@ internal sealed class PdfRenderer
     private readonly PdfDocument _document;
 
     /// <summary>
+    ///     Whether the document is identified as PDF/A.
+    /// </summary>
+    private readonly bool _pdfA;
+
+    /// <summary>
+    ///     The zero-based index of the page being drawn.
+    /// </summary>
+    private int _pageIndex;
+
+    /// <summary>
+    ///     Whether the warning about signature fields in a PDF/A document was given.
+    /// </summary>
+    private bool _reportedFieldsInPdfA;
+
+    /// <summary>
     ///     The height of the page being drawn, which the conversion from the top-down layout coordinates needs.
     /// </summary>
     private double _pageHeight;
@@ -127,8 +143,10 @@ internal sealed class PdfRenderer
     /// </summary>
     /// <param name="layout">The layout to draw.</param>
     /// <param name="document">The PDF document that receives the pages, already set up for tagging.</param>
-    private PdfRenderer(PageLayout layout, PdfDocument document)
+    /// <param name="pdfA">Whether the document is identified as PDF/A, which a signature field without appearance does not conform to.</param>
+    private PdfRenderer(PageLayout layout, PdfDocument document, bool pdfA)
     {
+        _pdfA = pdfA;
         _layout = layout;
         _document = document;
         _tagger = new StructureTagger(document.StructureBuilder);
@@ -158,7 +176,7 @@ internal sealed class PdfRenderer
         using var document = PdfDocument.Create();
         ApplyMetadata(document, settings);
 
-        var renderer = new PdfRenderer(layout, document);
+        var renderer = new PdfRenderer(layout, document, settings.PdfA is not null);
         renderer.DrawPages();
         AddAttachments(document, settings);
 
@@ -313,6 +331,7 @@ internal sealed class PdfRenderer
     {
         foreach (var page in _layout.Pages)
         {
+            _pageIndex = _document.PageCount;
             var width = page.Geometry?.Width ?? _layout.Setup.Width;
             _pageHeight = page.Geometry?.Height ?? _layout.Setup.Height;
             var pdfPage = _document.AddPage(new PdfRectangle(0, 0, width, _pageHeight));
@@ -417,6 +436,9 @@ internal sealed class PdfRenderer
                     // An empty table cell draws nothing but must exist in the structure
                     _tagger.Enter(anchor.Node);
                     break;
+                case PlacedSignatureField field:
+                    AddSignatureField(pdfPage, field);
+                    break;
                 case PlacedImage picture:
                     DrawFigure(content, picture);
                     break;
@@ -431,6 +453,48 @@ internal sealed class PdfRenderer
         foreach (var decoration in items.OfType<PlacedDecoration>().Where(item => item.Over))
         {
             DrawDecoration(pdfPage, content, decoration);
+        }
+    }
+
+    /// <summary>
+    ///     Adds an empty PDF signature field to the page and puts its widget into the structure as a form element of the cell,
+    ///     so that assistive technology reaches it. A field that cannot be added (a name that is used twice) is reported and skipped.
+    /// </summary>
+    /// <param name="pdfPage">The PDF page.</param>
+    /// <param name="field">The field.</param>
+    private void AddSignatureField(PdfPage pdfPage, PlacedSignatureField field)
+    {
+        var cell = _tagger.Enter(field.Node);
+        var bounds = field.Bounds;
+        var rectangle = new PdfRectangle(bounds.X, _pageHeight - bounds.Bottom, bounds.X + bounds.Width, _pageHeight - bounds.Y);
+        try
+        {
+            PdfDocumentSigner.AddEmptySignatureField(_document, field.Name, _pageIndex, rectangle);
+        }
+        catch (Exception ex) when (ex is ArgumentException or PdfSigningException)
+        {
+            _diagnostics.Add(new Diagnostic(
+                DiagnosticSeverity.Warning,
+                DiagnosticCodes.SignatoryProblem,
+                $"The signature field '{field.Name}' was left out: {ex.Message}",
+                null,
+                null));
+            return;
+        }
+
+        var annotations = pdfPage.GetAnnotations();
+        var form = _document.StructureBuilder.BeginElement(PdfStandardStructureType.Form, cell);
+        form.AddAnnotation(pdfPage, annotations[^1]);
+        form.End();
+        if (_pdfA && !_reportedFieldsInPdfA)
+        {
+            _reportedFieldsInPdfA = true;
+            _diagnostics.Add(new Diagnostic(
+                DiagnosticSeverity.Warning,
+                DiagnosticCodes.SignatoryProblem,
+                "The empty signature fields have no appearance, which PDF/A (ISO 19005-3, 6.3.3) requires for every visible field, so a PDF/A validator reports them; turn off 'signature-fields' or 'pdfa'.",
+                null,
+                null));
         }
     }
 

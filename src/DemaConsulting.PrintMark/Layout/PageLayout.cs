@@ -323,6 +323,14 @@ internal sealed record PlacedText(
 }
 
 /// <summary>
+///     An empty PDF signature field placed on a page, which belongs to a cell of the structure.
+/// </summary>
+/// <param name="Bounds">The rectangle of the field.</param>
+/// <param name="Name">The name of the field.</param>
+/// <param name="Node">The table cell the field belongs to.</param>
+internal sealed record PlacedSignatureField(Area Bounds, string Name, StructureNode Node) : PlacedItem(Bounds);
+
+/// <summary>
 ///     A horizontal rule: a thin filled rectangle that separates parts of the document and carries no content.
 /// </summary>
 /// <param name="Bounds">The rectangle of the rule.</param>

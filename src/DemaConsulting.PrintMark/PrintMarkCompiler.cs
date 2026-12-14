@@ -344,7 +344,8 @@ public sealed class PrintMarkCompiler
                 Depth = part.Depth,
                 Fields = fields,
                 Groups = part.Groups,
-                Anchors = part.Anchors
+                Anchors = part.Anchors,
+                SignatureFields = part.SignatureFields
             });
         }
 

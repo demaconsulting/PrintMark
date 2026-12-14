@@ -69,6 +69,11 @@ internal sealed record PartInput(string Id, int Index, string? Template, bool St
     ///     Gets whether a signatories part writes the e-signature anchors, or <see langword="null"/> for the setting of the theme.
     /// </summary>
     public bool? Anchors { get; init; }
+
+    /// <summary>
+    ///     Gets whether a signatories part writes PDF signature fields, or <see langword="null"/> for the setting of the theme.
+    /// </summary>
+    public bool? SignatureFields { get; init; }
 }
 
 /// <summary>
@@ -277,7 +282,10 @@ internal static class Paginator
                         width,
                         part.Anchors ?? signatories.Anchors.Enabled,
                         part.Groups is not null,
-                        new FieldContext(metadata, part.Fields, strict)));
+                        new FieldContext(metadata, part.Fields, strict))
+                    {
+                        SignatureFields = part.SignatureFields ?? signatories.Fields.Enabled
+                    });
                 }
             }
 
@@ -958,9 +966,14 @@ internal static class Paginator
                 }
             }
 
-            foreach (var item in row.Items.Where(item => item is RowText or RowCellAnchor))
+            foreach (var item in row.Items.Where(item => item is RowText or RowCellAnchor or RowSignatureField))
             {
-                var node = item is RowText text ? text.Node : ((RowCellAnchor)item).Node;
+                var node = item switch
+                {
+                    RowText text => text.Node,
+                    RowSignatureField field => field.Node,
+                    _ => ((RowCellAnchor)item).Node
+                };
                 var order = row.RowGroup?.Cells.ToList().FindIndex(cell => ReferenceEquals(cell, node)) ?? 0;
                 pending.Add((order, pending.Count, new RowItemAt(item, rowTop, row.Height, row.Artifact)));
             }
@@ -996,6 +1009,9 @@ internal static class Paginator
                     break;
                 case RowCellAnchor anchor:
                     items.Add(new PlacedCellAnchor(new Area(left + anchor.X, at.RowTop, anchor.Width, at.RowHeight), anchor.Node));
+                    break;
+                case RowSignatureField field:
+                    items.Add(new PlacedSignatureField(new Area(left + field.X, at.RowTop + field.Top, field.Width, field.Height), field.Name, field.Node));
                     break;
             }
         }
