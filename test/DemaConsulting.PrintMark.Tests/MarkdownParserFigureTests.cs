@@ -142,6 +142,20 @@ public class MarkdownParserFigureTests
     }
 
     /// <summary>
+    ///     Proves that Pandoc attributes after an image in running text are dropped with the image, not written as text.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Figure_InlineImageAttributes_DroppedWithImage()
+    {
+        // Act
+        var result = TableTestSupport.Parse("See ![the cat](cat.png){width=50%} for details.\n");
+
+        // Assert
+        var paragraph = Assert.IsType<Paragraph>(Assert.Single(result.Document.Blocks));
+        Assert.Equal("See the cat for details.", InlineText.ToPlainText(paragraph.Content));
+    }
+
+    /// <summary>
     ///     Proves that two images in one paragraph, and text after an image, make no figure.
     /// </summary>
     [Theory]

@@ -49,7 +49,7 @@ internal sealed record FrontMatter(string Source, string Text, int LineOffset);
 ///     </para>
 ///     <para>
 ///         The parser never fails on Markdown text: CommonMark has no syntax errors, and constructs outside the
-///         supported subset (tables, images, HTML, footnotes, links to anything but an absolute address) are
+///         supported subset (HTML, footnotes, images inside running text, links to anything but an absolute address) are
 ///         replaced by text and reported, so the author sees what was not rendered as written. Every source is parsed
 ///         on its own and the blocks are concatenated in the order supplied.
 ///     </para>
@@ -925,8 +925,20 @@ internal static class MarkdownParser
                 return result;
             }
 
+            // Pandoc attributes after an image in running text ({width=50%}) belong to the image, which is not placed, so
+            // they are dropped with it instead of being written as text
+            var afterImage = false;
             foreach (var inline in container)
             {
+                if (afterImage && inline is MdInlines.LiteralInline { Content: var content } && content.ToString() is { } text
+                    && text.StartsWith('{') && text.IndexOf('}', StringComparison.Ordinal) is var close and > 0)
+                {
+                    AddText(result, text[(close + 1)..]);
+                    afterImage = false;
+                    continue;
+                }
+
+                afterImage = inline is MdInlines.LinkInline { IsImage: true };
                 ConvertInline(inline, result);
             }
 
