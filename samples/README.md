@@ -1,8 +1,8 @@
 # PrintMark samples
 
 Five small, original documents that each show one page look PrintMark can produce. Everything in them (names,
-numbers, text, pictures) is invented for the samples. The pictures are abstract gradients drawn by
-`tools/make-images.py` (it needs Python with Pillow and is only needed to regenerate them).
+numbers, text, pictures) is invented for the samples. The pictures are abstract gradients, charts and illustrations
+drawn by `tools/make-images.py` (it needs Python with Pillow and is only needed to regenerate them).
 
 ## Building a sample
 
@@ -50,7 +50,10 @@ rule and mirrored text with "Page X of Y" on the outer edge, counted over the wh
 The cover is a plain title block with a bordered box that lists the metadata (document number, revision, author,
 reviewer, approver, date, status, customer) taken from the project metadata. Headings are numbered 1, 1.1, ... .
 Features: header and footer rows with `odd`/`even` sets, `rule: {style: double}`, mirrored margins with gutter,
-`{page}`/`{pages}`, `heading-numbers`, text and `rect` layers in the content box (`of: content`), `justify`.
+`{page}`/`{pages}`, `heading-numbers`, text and `rect` layers in the content box (`of: content`), `justify`,
+`styles.table` (blue header with white text, striped rows, horizontal rules), `styles.caption` and `styles.figure`,
+numbered `Table:` captions, a 26-row table that continues on the next page with its header repeated, a PNG chart at
+`{width=60%}` with an alt-text caption, and a fenced `mermaid` diagram.
 
 ### manual-badge
 
@@ -58,7 +61,8 @@ A consumer-manual look: the page number sits in a dark badge in the outer corner
 left-hand pages and on the right for right-hand pages), next to the running title. The cover has a black band across the
 top with the title in white and an accent tab. Features: header cell `box` (`background`, `padding`, `min-width`),
 `odd`/`even` header sets, mirrored margins, a full-width `rect` as a cover band, `text` layer `valign` and `padding`,
-block quotes as warning notes.
+block quotes as warning notes, `styles.table` (navy banner header, grid borders), `styles.caption` and `styles.figure`,
+a table whose header repeats on the next page, PNG figures (the second one at `{width=60%}`) and a Mermaid diagram.
 
 ### book-chapters
 
@@ -75,7 +79,10 @@ relative to the project folder.
 
 ## Known limits seen in these samples
 
-- Markdown tables are not rendered (each row becomes a line of text), so the samples use lists instead.
+- Pictures in running text are not placed (a figure must be a paragraph of its own); the pictures in the two
+  document samples are drawn from files next to the Markdown, and the diagrams are drawn from fenced `mermaid` blocks.
+- A pipe table with a source line longer than 72 characters takes its column widths from the dashes of the separator row
+  (the Pandoc rule); keep the lines short so that the widths follow the content.
 - `text-transform` and `letter-spacing` are not available yet; the manual writes its running title in capitals in
   the metadata.
 - A header or footer cell merges over the cells of the theme it extends; use `center: none` to remove a cell that the

@@ -17,6 +17,19 @@ Read these notes before use and keep them with the machine.
 > Warning: the group head and the steam wand reach temperatures that can cause burns. Handle them only by the parts
 > marked with a grey grip.
 
+Table: Technical data of the Kestrel KE-300
+
+| Item | Value |
+| :----------------------- | :-------------------------- |
+| Rated voltage | 220-240 V, 50/60 Hz |
+| Rated power | 1,350 W |
+| Pump pressure | 15 bar |
+| Water tank capacity | 1.6 litres |
+| Bean hopper capacity | 250 g |
+| Warm-up time | About 40 seconds |
+| Dimensions (W x D x H) | 290 x 360 x 390 mm |
+| Weight | 7.8 kg |
+
 ## What is in the box
 
 Check that the box contains the machine, the water tank, the drip tray, one single and one double filter basket, a
@@ -51,12 +64,23 @@ A good espresso depends on four things: fresh beans, a fine and even grind, firm
 Fill the basket with ground coffee, level it with a finger, and press it down firmly with the tamper. The surface should
 be flat and smooth. Wipe stray grounds from the rim so that the basket seals properly.
 
+## Choosing the grind
+
+The grind decides how fast the water runs through the coffee. The picture shows how a basket should look for three
+different settings.
+
+![Ground coffee seen from above: too coarse, just right and too fine](images/grind-guide.png)
+
 ## Pulling the shot
 
 Lock the handle into the group head, place the cup, and press the button for the size you want. A good shot takes
 between twenty-five and thirty seconds and is topped with a thick, reddish-brown foam.
 
 > If the shot runs faster than twenty seconds, grind the beans more finely or tamp a little harder.
+
+The chart compares a good shot with one that runs too fast.
+
+![Output volume during a good shot and a shot that runs too fast](images/shot-timing.png){width=60%}
 
 ## Steaming milk
 
@@ -80,3 +104,35 @@ and run two tanks of clean water through the machine afterwards.
 
 If the machine does not heat, check that the plug is fully in the outlet and that the tank is seated. If the pump is
 loud, the tank is probably empty. If a problem remains, contact support and quote the model number printed on the label.
+The flow and the table below
+cover the most common problems.
+
+```mermaid {caption="Troubleshooting flow" width=65%}
+flowchart TD
+  A[Machine does not start] --> B{Plug in the outlet?}
+  B -- no --> C[Plug it in fully]
+  B -- yes --> D{Tank seated?}
+  D -- no --> E[Slide the tank in until it clicks]
+  D -- yes --> F[Contact support]
+```
+
+Table: Troubleshooting guide
+
+| Symptom | Likely cause | What to do |
+| :---------------------- | :------------------------- | :-------------------------- |
+| No light on the button | Plug not in the outlet | Check the plug and the outlet |
+| Button flashes for minutes | Tank empty or not seated | Fill the tank and seat it |
+| Pump is loud | Tank is empty | Fill the tank |
+| Water leaks at the base | Drip tray overfull | Empty the drip tray |
+| Weak or watery shot | Grind too coarse | Grind more finely |
+| Shot does not start | Basket blocked | Clean the basket |
+| Milk will not foam | Wand tip blocked | Clean the wand tip |
+| Steam is wet | Wand not purged | Purge the wand first |
+| Coffee tastes sour | Water not hot enough | Wait for the steady light |
+| Coffee tastes bitter | Grind too fine | Grind more coarsely |
+| Foam is pale | Beans are stale | Use fresher beans |
+| Descale light is on | Scale in the boiler | Descale the machine |
+| Machine switches off | Idle timer ran out | Press the power button |
+| Water runs slowly | Filter is clogged | Replace the water filter |
+| Strange smell | New machine or scale | Run two tanks of water |
+| Display is blank | No power | Contact support |

@@ -11,6 +11,22 @@ styles:
   h2: {size: 12.5, color: $ink, space-before: 14, space-after: 5}
   h3: {size: 11, color: $ink}
   furn: {size: 8.5, color: $rule, line-height: 1.25}
+  table:
+    size: 9
+    line-height: 1.25
+    header-fill: $accent
+    header-color: "#FFFFFF"
+    header-bold: true
+    stripe-fill: "#EAF0F7"
+    borders: horizontal
+    border-color: "#B8C4D4"
+    header-rule-width: 0
+    padding: [3.5, 5]
+    caption: above
+    space-before: 4
+    space-after: 12
+  caption: {size: 9.5, color: $ink, space-before: 8, space-after: 4}
+  figure: {align: center, caption: below, space-before: 6, space-after: 12}
   cover-id: {font: Liberation Serif, size: 13, bold: true, color: $ink, space-after: 6, align: center}
   cover-title: {font: Liberation Serif, size: 26, bold: true, color: $ink, line-height: 1.15, space-after: 6, align: center}
   cover-sub: {font: Liberation Serif, size: 17, color: $ink, align: center}
