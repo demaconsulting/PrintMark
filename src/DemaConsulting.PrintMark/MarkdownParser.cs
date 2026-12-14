@@ -16,7 +16,25 @@ namespace DemaConsulting.PrintMark;
 /// </summary>
 /// <param name="Document">The parsed document; always present, empty when there was nothing to parse.</param>
 /// <param name="Diagnostics">The diagnostics in the order the parser found them; empty when the input was fully supported.</param>
-internal sealed record ParseResult(Document Document, IReadOnlyList<Diagnostic> Diagnostics);
+internal sealed record ParseResult(Document Document, IReadOnlyList<Diagnostic> Diagnostics)
+{
+    /// <summary>
+    ///     Gets the YAML front matter blocks of the sources, in source order (one block at most per source).
+    /// </summary>
+    /// <remarks>
+    ///     The text of a front matter block is not part of the document; it is surfaced here so that the project loader
+    ///     can use it as the lowest level of the document metadata.
+    /// </remarks>
+    public IReadOnlyList<FrontMatter> FrontMatter { get; init; } = [];
+}
+
+/// <summary>
+///     The YAML front matter block of one source.
+/// </summary>
+/// <param name="Source">The name of the source the block was found in.</param>
+/// <param name="Text">The YAML text between the two marker lines.</param>
+/// <param name="LineOffset">The number of lines to add to a line of <paramref name="Text"/> to get the line in the source.</param>
+internal sealed record FrontMatter(string Source, string Text, int LineOffset);
 
 /// <summary>
 ///     Turns Markdown source text into the <see cref="Document"/> model, degrading anything PrintMark cannot render
@@ -96,7 +114,7 @@ internal static class MarkdownParser
             converter.ConvertSource(source, blocks);
         }
 
-        return new ParseResult(new Document(names, blocks), converter.Diagnostics);
+        return new ParseResult(new Document(names, blocks), converter.Diagnostics) { FrontMatter = converter.FrontMatter };
     }
 
     /// <summary>
@@ -132,6 +150,16 @@ internal static class MarkdownParser
         ///     Gets the diagnostics collected so far.
         /// </summary>
         public IReadOnlyList<Diagnostic> Diagnostics => _diagnostics;
+
+        /// <summary>
+        ///     The front matter blocks found so far, in source order.
+        /// </summary>
+        private readonly List<FrontMatter> _frontMatter = [];
+
+        /// <summary>
+        ///     Gets the front matter blocks found so far.
+        /// </summary>
+        public IReadOnlyList<FrontMatter> FrontMatter => _frontMatter;
 
         /// <summary>
         ///     Parses one source with Markdig and appends its converted top-level blocks to <paramref name="output"/>.
@@ -197,10 +225,15 @@ internal static class MarkdownParser
 
             switch (block)
             {
-                case YamlFrontMatterBlock:
+                case YamlFrontMatterBlock frontMatter:
+                    // Front matter is metadata, not text: keep it for the loader instead of printing it. Its content
+                    // starts on the line after the opening marker, so line 1 of the text is line Line + 2 of the source
+                    _frontMatter.Add(new FrontMatter(_source, frontMatter.Lines.ToString(), block.Line + 1));
+                    break;
+
                 case Md.LinkReferenceDefinitionGroup:
                 case Md.LinkReferenceDefinition:
-                    // Front matter is metadata and reference definitions only feed link resolution: neither is text
+                    // Reference definitions only feed link resolution: they are not text
                     break;
 
                 case Md.HeadingBlock heading:
