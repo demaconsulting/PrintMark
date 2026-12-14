@@ -280,7 +280,7 @@ public class PdfRendererTests
         // Arrange: a content line with no runs and no node, after a valid line on the first page and alone on a second
         var paragraph = new StructureNode(StructureKind.Paragraph, null);
         var valid = Line(paragraph, 100, 0, Run("valid"));
-        var empty = new PlacedText(new Box(72, 120, 0, 16), 132, [], 0, ItemRole.Content, null);
+        var empty = new PlacedText(new Area(72, 120, 0, 16), 132, [], 0, ItemRole.Content, null);
 
         // Act / Assert: refused wherever it is
         Assert.Throws<InvalidOperationException>(() => PdfRenderer.Render(Layout([valid, empty]), Settings()));
@@ -296,7 +296,7 @@ public class PdfRendererTests
     {
         // Arrange
         var paragraph = new StructureNode(StructureKind.Paragraph, null);
-        var empty = new PlacedText(new Box(72, 120, 0, 16), 132, [], 0, ItemRole.Content, paragraph);
+        var empty = new PlacedText(new Area(72, 120, 0, 16), 132, [], 0, ItemRole.Content, paragraph);
 
         // Act
         using var pdf = Render(Layout([empty]), out _);
@@ -343,8 +343,8 @@ public class PdfRendererTests
         // Arrange
         PlacedItem[] items =
         [
-            new PlacedFill(new Box(72, 200, 468, 40), new Rgb(240, 240, 240)),
-            new PlacedRule(new Box(72, 300, 468, 0.75), new Rgb(200, 200, 200))
+            new PlacedFill(new Area(72, 200, 468, 40), new Rgb(240, 240, 240)),
+            new PlacedRule(new Area(72, 300, 468, 0.75), new Rgb(200, 200, 200))
         ];
 
         // Act
@@ -405,11 +405,11 @@ public class PdfRendererTests
         var gray = new Rgb(240, 240, 240);
         PlacedItem[] items =
         [
-            new PlacedFill(new Box(72, 100, 468, 14), gray),
-            new PlacedFill(new Box(72, 114, 468, 14), gray),
-            new PlacedFill(new Box(72, 128, 468, 14), gray),
-            new PlacedFill(new Box(72, 142, 468, 14), new Rgb(10, 10, 10)),
-            new PlacedFill(new Box(72, 160, 468, 14), gray)
+            new PlacedFill(new Area(72, 100, 468, 14), gray),
+            new PlacedFill(new Area(72, 114, 468, 14), gray),
+            new PlacedFill(new Area(72, 128, 468, 14), gray),
+            new PlacedFill(new Area(72, 142, 468, 14), new Rgb(10, 10, 10)),
+            new PlacedFill(new Area(72, 160, 468, 14), gray)
         ];
 
         // Act

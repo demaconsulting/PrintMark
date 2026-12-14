@@ -14,7 +14,7 @@ namespace DemaConsulting.PrintMark.Layout;
 /// <param name="Y">Distance of the top edge from the top edge of the page.</param>
 /// <param name="Width">Width of the rectangle; never negative.</param>
 /// <param name="Height">Height of the rectangle; never negative.</param>
-internal readonly record struct Box(double X, double Y, double Width, double Height)
+internal readonly record struct Area(double X, double Y, double Width, double Height)
 {
     /// <summary>
     ///     Gets the distance of the right edge from the left edge of the page.
@@ -186,7 +186,7 @@ internal enum ItemRole
 ///     in sequence and derives the tagged structure from the same sequence.
 /// </remarks>
 /// <param name="Bounds">The rectangle the item occupies on the page.</param>
-internal abstract record PlacedItem(Box Bounds);
+internal abstract record PlacedItem(Area Bounds);
 
 /// <summary>
 ///     A stretch of text of one style placed on a line.
@@ -237,7 +237,7 @@ internal sealed record PlacedRun(
 /// <param name="Role">Whether the text is document content or page decoration.</param>
 /// <param name="Node">The structure element of content text; <see langword="null"/> for header and footer text.</param>
 internal sealed record PlacedText(
-    Box Bounds,
+    Area Bounds,
     double Baseline,
     IReadOnlyList<PlacedRun> Runs,
     double ExtraSpace,
@@ -265,14 +265,14 @@ internal sealed record PlacedText(
 /// </summary>
 /// <param name="Bounds">The rectangle of the rule.</param>
 /// <param name="Color">The color of the rule.</param>
-internal sealed record PlacedRule(Box Bounds, Rgb Color) : PlacedItem(Bounds);
+internal sealed record PlacedRule(Area Bounds, Rgb Color) : PlacedItem(Bounds);
 
 /// <summary>
 ///     A filled rectangle behind or beside content (the panel behind code, the bar beside a quotation); decoration only.
 /// </summary>
 /// <param name="Bounds">The rectangle to fill.</param>
 /// <param name="Color">The fill color.</param>
-internal sealed record PlacedFill(Box Bounds, Rgb Color) : PlacedItem(Bounds);
+internal sealed record PlacedFill(Area Bounds, Rgb Color) : PlacedItem(Bounds);
 
 /// <summary>
 ///     The clickable rectangle of a hyperlink on one line.
@@ -283,7 +283,7 @@ internal sealed record PlacedFill(Box Bounds, Rgb Color) : PlacedItem(Bounds);
 /// </remarks>
 /// <param name="Bounds">The rectangle covering the linked text of the line.</param>
 /// <param name="Node">The link element the rectangle belongs to.</param>
-internal sealed record PlacedLink(Box Bounds, StructureNode Node) : PlacedItem(Bounds);
+internal sealed record PlacedLink(Area Bounds, StructureNode Node) : PlacedItem(Bounds);
 
 /// <summary>
 ///     One page of a laid-out document: its number and the items to draw.

@@ -46,7 +46,7 @@ public class BuiltInThemeTests
         // Act / Assert: 72 points on the top, right, bottom, and left for each size
         foreach (var size in new[] { PageSize.Letter, PageSize.A4 })
         {
-            Assert.Equal(new Margins(72, 72, 72, 72), BuiltInTheme.Create(size).Page.Margins);
+            Assert.Equal(new Insets(72, 72, 72, 72), BuiltInTheme.Create(size).Page.Margins);
         }
     }
 

@@ -100,7 +100,7 @@ internal enum TextAlignment
 /// <param name="Right">Space right of the content area.</param>
 /// <param name="Bottom">Space below the content area.</param>
 /// <param name="Left">Space left of the content area.</param>
-internal sealed record Margins(double Top, double Right, double Bottom, double Left);
+internal sealed record Insets(double Top, double Right, double Bottom, double Left);
 
 /// <summary>
 ///     The size of a page and the margins that bound its content area, in points.
@@ -108,7 +108,7 @@ internal sealed record Margins(double Top, double Right, double Bottom, double L
 /// <param name="Width">Page width.</param>
 /// <param name="Height">Page height.</param>
 /// <param name="Margins">The margins around the content area.</param>
-internal sealed record PageSetup(double Width, double Height, Margins Margins)
+internal sealed record PageSetup(double Width, double Height, Insets Margins)
 {
     /// <summary>
     ///     Gets the width available to content: the page width minus the left and right margins.

@@ -144,7 +144,7 @@ public class LayoutSubsystemTests
     public void LayoutSubsystem_Paginate_OversizedAndUnknownContent_StillLaysOutEverything()
     {
         // Arrange: a page whose content area (10 points) is shorter than a line, and a block kind that is not known
-        var theme = DefaultTheme() with { Page = new PageSetup(612, 110, new Margins(50, 72, 50, 72)) };
+        var theme = DefaultTheme() with { Page = new PageSetup(612, 110, new Insets(50, 72, 50, 72)) };
         var document = Doc(Para("first"), new UnknownBlock("unknown.md", 5), Head(1, "second"), Code("a\nb"));
 
         // Act
@@ -384,7 +384,7 @@ public class LayoutSubsystemTests
     public void LayoutSubsystem_Paginate_CodeBlockAcrossPages_KeepsTextAndPanelContinuous()
     {
         // Arrange: 60 lines on short pages; line 10 is blank, line 11 is indented, line 20 is far longer than a line
-        var theme = DefaultTheme() with { Page = new PageSetup(612, 300, new Margins(50, 72, 50, 72)) };
+        var theme = DefaultTheme() with { Page = new PageSetup(612, 300, new Insets(50, 72, 50, 72)) };
         var source = Enumerable.Range(1, 60).Select(i => i switch
         {
             10 => string.Empty,
@@ -432,7 +432,7 @@ public class LayoutSubsystemTests
     public void LayoutSubsystem_Paginate_BlockQuoteAcrossPages_BarContinuesOnEachPage()
     {
         // Arrange
-        var theme = DefaultTheme() with { Page = new PageSetup(612, 300, new Margins(50, 72, 50, 72)) };
+        var theme = DefaultTheme() with { Page = new PageSetup(612, 300, new Insets(50, 72, 50, 72)) };
         var quote = Quote(Para(Words(300)), Para(Words(300)));
 
         // Act
@@ -601,7 +601,7 @@ public class LayoutSubsystemTests
     public void LayoutSubsystem_Paginate_PageEnd_KeepsHeadingWithNextAndAvoidsWidowsAndOrphans()
     {
         // Arrange: a short page and many sections of varied length so that page ends fall in many places
-        var theme = DefaultTheme() with { Page = new PageSetup(612, 300, new Margins(50, 72, 50, 72)) };
+        var theme = DefaultTheme() with { Page = new PageSetup(612, 300, new Insets(50, 72, 50, 72)) };
         var blocks = new List<Block>();
         for (var i = 0; i < 30; i++)
         {

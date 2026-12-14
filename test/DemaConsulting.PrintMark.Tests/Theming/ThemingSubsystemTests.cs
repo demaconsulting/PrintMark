@@ -80,7 +80,7 @@ public class ThemingSubsystemTests
             // Assert: dimensions, margins of 72 points on every side, and the content area they leave
             Assert.Equal(width, page.Width, 2);
             Assert.Equal(height, page.Height, 2);
-            Assert.Equal(new Margins(72, 72, 72, 72), page.Margins);
+            Assert.Equal(new Insets(72, 72, 72, 72), page.Margins);
             Assert.Equal(width - 144, page.ContentWidth, 2);
             Assert.Equal(height - 144, page.ContentHeight, 2);
         }

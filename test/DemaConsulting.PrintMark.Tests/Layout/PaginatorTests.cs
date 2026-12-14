@@ -21,7 +21,7 @@ public class PaginatorTests
     private static Theme ShortPageTheme(double height)
     {
         var theme = DefaultTheme();
-        return theme with { Page = new PageSetup(612, height, new Margins(50, 72, 50, 72)) };
+        return theme with { Page = new PageSetup(612, height, new Insets(50, 72, 50, 72)) };
     }
 
     /// <summary>

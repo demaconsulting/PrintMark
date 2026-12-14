@@ -223,11 +223,11 @@ internal static class Paginator
                         var joins = fill.JoinsPrevious && i > 0;
                         var fillTop = joins ? rowTop - gap : rowTop;
                         items.Add(new PlacedFill(
-                            new Box(left + fill.X, fillTop, fill.Width, row.Height + (joins ? gap : 0)),
+                            new Area(left + fill.X, fillTop, fill.Width, row.Height + (joins ? gap : 0)),
                             fill.Color));
                         break;
                     case RowRule rule:
-                        items.Add(new PlacedRule(new Box(left + rule.X, rowTop, rule.Width, row.Height), rule.Color));
+                        items.Add(new PlacedRule(new Area(left + rule.X, rowTop, rule.Width, row.Height), rule.Color));
                         break;
                 }
             }
@@ -280,7 +280,7 @@ internal static class Paginator
             x += width;
         }
 
-        var bounds = new Box(left + text.X, rowTop + text.Top, x - left - text.X, text.Height);
+        var bounds = new Area(left + text.X, rowTop + text.Top, x - left - text.X, text.Height);
         items.Add(new PlacedText(bounds, rowTop + text.Top + text.Baseline, runs, line.ExtraSpace, ItemRole.Content, text.Node));
 
         // One clickable rectangle for each stretch of the line that belongs to the same link
@@ -298,7 +298,7 @@ internal static class Paginator
             {
                 var linkLeft = runs[start].X;
                 var linkRight = runs[end - 1].X + runs[end - 1].Width;
-                items.Add(new PlacedLink(new Box(linkLeft, bounds.Y, linkRight - linkLeft, bounds.Height), link));
+                items.Add(new PlacedLink(new Area(linkLeft, bounds.Y, linkRight - linkLeft, bounds.Height), link));
             }
 
             start = end;
@@ -393,7 +393,7 @@ internal static class Paginator
         var lineHeight = style.LineHeight * style.Size;
         var baseline = top + face.BaselineOffset(style.Size, lineHeight);
         var run = new PlacedRun(text, face, style.Size, style.Color, x, width, false, false, null, null);
-        items.Add(new PlacedText(new Box(x, top, width, lineHeight), baseline, [run], 0, role, null));
+        items.Add(new PlacedText(new Area(x, top, width, lineHeight), baseline, [run], 0, role, null));
     }
 
     /// <summary>

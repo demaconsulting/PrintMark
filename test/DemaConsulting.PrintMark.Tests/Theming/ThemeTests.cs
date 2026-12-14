@@ -38,7 +38,7 @@ public class ThemeTests
         var text = new TextStyle("Family", 10, false, false, black, 1.2);
 
         return new Theme(
-            Page: new PageSetup(600, 800, new Margins(50, 40, 60, 30)),
+            Page: new PageSetup(600, 800, new Insets(50, 40, 60, 30)),
             Body: new BlockStyle(text, 0, 8, TextAlignment.Left),
             Headings: headings ?? MakeHeadings(),
             Code: new CodeStyle(text, black, 5, 0, 9),

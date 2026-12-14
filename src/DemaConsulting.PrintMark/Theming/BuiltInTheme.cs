@@ -77,7 +77,7 @@ internal static class BuiltInTheme
         ];
 
         return new Theme(
-            Page: new PageSetup(width, height, new Margins(Margin, Margin, Margin, Margin)),
+            Page: new PageSetup(width, height, new Insets(Margin, Margin, Margin, Margin)),
             Body: new BlockStyle(body, 0, 8, TextAlignment.Left),
             Headings: headings,
             Code: new CodeStyle(new TextStyle(MonoFamily, 10, false, false, ink, 1.35), Rgb.FromHex("#F3F4F6"), 6, 0, 10),

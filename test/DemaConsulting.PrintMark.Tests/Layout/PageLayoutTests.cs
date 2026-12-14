@@ -6,7 +6,7 @@ namespace DemaConsulting.PrintMark.Tests.Layout;
 
 /// <summary>
 ///     Unit tests for the data types of the page layout contract (<see cref="PageLayout"/>, <see cref="Page"/>, the
-///     placed items, <see cref="Box"/>, and <see cref="StructureNode"/>): the values and derived properties that the
+///     placed items, <see cref="Area"/>, and <see cref="StructureNode"/>): the values and derived properties that the
 ///     renderer relies on.
 /// </summary>
 public class PageLayoutTests
@@ -18,12 +18,12 @@ public class PageLayoutTests
     public void PageLayout_Box_Edges_AreOriginPlusSize()
     {
         // Arrange
-        var box = new Box(10, 20, 30, 40);
+        var box = new Area(10, 20, 30, 40);
 
         // Act / Assert: the vertical axis points down, so the bottom is larger than the top
         Assert.Equal(40, box.Right);
         Assert.Equal(60, box.Bottom);
-        Assert.Equal(new Box(10, 20, 30, 40), box);
+        Assert.Equal(new Area(10, 20, 30, 40), box);
     }
 
     /// <summary>
@@ -90,7 +90,7 @@ public class PageLayoutTests
         ];
 
         // Act
-        var text = new PlacedText(new Box(72, 100, 70, 16), 112, runs, 1.5, ItemRole.Footer, null);
+        var text = new PlacedText(new Area(72, 100, 70, 16), 112, runs, 1.5, ItemRole.Footer, null);
 
         // Assert
         Assert.Equal("one two three", text.Text);
@@ -99,7 +99,7 @@ public class PageLayoutTests
         Assert.Null(text.Node);
         Assert.Equal(ItemRole.Footer, text.Role);
         Assert.Equal(112, text.Baseline);
-        Assert.Equal(new Box(72, 100, 70, 16), ((PlacedItem)text).Bounds);
+        Assert.Equal(new Area(72, 100, 70, 16), ((PlacedItem)text).Bounds);
 
         // Assert: each run keeps its position, width, font, size, and color
         Assert.Equal(2, text.Runs.Count);
@@ -120,11 +120,11 @@ public class PageLayoutTests
         // Arrange
         var face = FontLibrary.Default.Resolve("Liberation Sans", false, false);
         var runs = new List<PlacedRun> { new("a", face, 11, new Rgb(0, 0, 0), 72, 6, false, false, null, null) };
-        var items = new List<PlacedItem> { new PlacedFill(new Box(0, 0, 1, 1), new Rgb(1, 2, 3)) };
+        var items = new List<PlacedItem> { new PlacedFill(new Area(0, 0, 1, 1), new Rgb(1, 2, 3)) };
         var diagnostics = new List<Diagnostic> { new(DiagnosticSeverity.Warning, "PM0008", "message", null, null) };
 
         // Act
-        var text = new PlacedText(new Box(72, 100, 6, 16), 112, runs, 0, ItemRole.Content, null);
+        var text = new PlacedText(new Area(72, 100, 6, 16), 112, runs, 0, ItemRole.Content, null);
         var page = new Page(1, items);
         var layout = new PageLayout(DefaultTheme().Page, [page], diagnostics);
         runs.Clear();
@@ -150,7 +150,7 @@ public class PageLayoutTests
         Assert.Throws<ArgumentNullException>(() => new Page(1, null!));
         Assert.Throws<ArgumentNullException>(() => new PageLayout(DefaultTheme().Page, null!, []));
         Assert.Throws<ArgumentNullException>(() => new PageLayout(DefaultTheme().Page, [], null!));
-        Assert.Throws<ArgumentNullException>(() => new PlacedText(new Box(0, 0, 0, 0), 0, null!, 0, ItemRole.Content, null));
+        Assert.Throws<ArgumentNullException>(() => new PlacedText(new Area(0, 0, 0, 0), 0, null!, 0, ItemRole.Content, null));
     }
 
     /// <summary>
@@ -163,11 +163,11 @@ public class PageLayoutTests
         var node = new StructureNode(StructureKind.Link, null, uri: "mailto:a@example.com");
 
         // Act
-        var link = new PlacedLink(new Box(1, 2, 3, 4), node);
+        var link = new PlacedLink(new Area(1, 2, 3, 4), node);
 
         // Assert
         Assert.Equal("mailto:a@example.com", link.Node.Uri);
-        Assert.Equal(new Box(1, 2, 3, 4), link.Bounds);
+        Assert.Equal(new Area(1, 2, 3, 4), link.Bounds);
     }
 
     /// <summary>
@@ -178,7 +178,7 @@ public class PageLayoutTests
     {
         // Arrange
         var setup = DefaultTheme().Page;
-        Page[] pages = [new Page(1, []), new Page(2, [new PlacedFill(new Box(0, 0, 1, 1), new Rgb(1, 2, 3))])];
+        Page[] pages = [new Page(1, []), new Page(2, [new PlacedFill(new Area(0, 0, 1, 1), new Rgb(1, 2, 3))])];
         var diagnostic = new Diagnostic(DiagnosticSeverity.Warning, "PM0008", "message", null, null);
 
         // Act

@@ -309,9 +309,9 @@ internal sealed class PdfRenderer
     /// </summary>
     /// <param name="items">The items of the page in drawing order.</param>
     /// <returns>The rectangles to fill, in the order of their first fill.</returns>
-    private static List<(Box Bounds, Rgb Color)> MergeFills(IReadOnlyList<PlacedItem> items)
+    private static List<(Area Bounds, Rgb Color)> MergeFills(IReadOnlyList<PlacedItem> items)
     {
-        var merged = new List<(Box Bounds, Rgb Color)>();
+        var merged = new List<(Area Bounds, Rgb Color)>();
         foreach (var fill in items.OfType<PlacedFill>())
         {
             // The fill continues the latest rectangle of the same look that ends where this one starts
@@ -327,7 +327,7 @@ internal sealed class PdfRenderer
             else
             {
                 var above = merged[index].Bounds;
-                merged[index] = (new Box(above.X, above.Y, above.Width, fill.Bounds.Bottom - above.Y), fill.Color);
+                merged[index] = (new Area(above.X, above.Y, above.Width, fill.Bounds.Bottom - above.Y), fill.Color);
             }
         }
 
@@ -371,7 +371,7 @@ internal sealed class PdfRenderer
         // Panels behind runs go first so that the text is drawn on top of them
         foreach (var run in line.Runs.Where(run => run.Background is not null))
         {
-            DrawRectangle(content, new Box(run.X, line.Bounds.Y, run.Width, line.Bounds.Height), run.Background!.Value);
+            DrawRectangle(content, new Area(run.X, line.Bounds.Y, run.Width, line.Bounds.Height), run.Background!.Value);
         }
 
         // Draw the text in stretches that belong to the same element: the line's own element, or a link inside it
@@ -518,7 +518,7 @@ internal sealed class PdfRenderer
             .FirstOrDefault();
         if (bounds.Width <= 0)
         {
-            bounds = new Box(first.X, line.Bounds.Y, last.X + last.Width - first.X, line.Bounds.Height);
+            bounds = new Area(first.X, line.Bounds.Y, last.X + last.Width - first.X, line.Bounds.Height);
         }
 
         var height = _layout.Setup.Height;
@@ -567,7 +567,7 @@ internal sealed class PdfRenderer
         {
             // The metrics give the center of the underline below the baseline (a negative number)
             var center = baseline - (metrics.UnderlinePosition * run.Size / 1000.0);
-            DrawRectangle(content, new Box(run.X, center - (thickness / 2), run.Width, thickness), run.Color);
+            DrawRectangle(content, new Area(run.X, center - (thickness / 2), run.Width, thickness), run.Color);
         }
 
         if (run.Strikethrough)
@@ -575,7 +575,7 @@ internal sealed class PdfRenderer
             // Strike through the middle of the lowercase letters
             var xHeight = metrics.XHeight > 0 ? metrics.XHeight * run.Size / 1000.0 : run.Size * 0.5;
             var center = baseline - (xHeight / 2);
-            DrawRectangle(content, new Box(run.X, center - (thickness / 2), run.Width, thickness), run.Color);
+            DrawRectangle(content, new Area(run.X, center - (thickness / 2), run.Width, thickness), run.Color);
         }
     }
 
@@ -585,7 +585,7 @@ internal sealed class PdfRenderer
     /// <param name="content">The content builder.</param>
     /// <param name="bounds">The rectangle in layout coordinates.</param>
     /// <param name="color">The fill color.</param>
-    private void DrawRectangle(PdfContentBuilder content, Box bounds, Rgb color)
+    private void DrawRectangle(PdfContentBuilder content, Area bounds, Rgb color)
     {
         using (content.Artifact(PdfArtifactType.Layout))
         {
