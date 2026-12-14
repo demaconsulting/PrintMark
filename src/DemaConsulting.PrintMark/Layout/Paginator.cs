@@ -905,7 +905,7 @@ internal static class Paginator
     /// <summary>
     ///     Positions the rows of one page and converts them to placed items.
     /// </summary>
-    private static List<PlacedItem> PlaceRows(List<FlowRow> rows, double left, double top)
+    internal static List<PlacedItem> PlaceRows(List<FlowRow> rows, double left, double top)
     {
         var items = new List<PlacedItem>();
         var cursor = top;

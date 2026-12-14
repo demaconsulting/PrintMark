@@ -8,6 +8,18 @@ palette:
   badge: "#2B2B2B"
   rule: "#8C8C8C"
 typography: {kerning: true, justify: false, widows: 2, orphans: 2}
+signatories:
+  groups:
+    - {id: authors, key: author, heading: Prepared by}
+    - {id: approvers, key: approver, heading: Approved by}
+  columns:
+    - {field: name, header: Name, width: 28}
+    - {field: role, header: Role, width: 28}
+    - {field: signature, header: Signature, width: 30}
+    - {field: date, header: Date, width: 14}
+  row-height: 26
+  group-heading-style: cover-meta-bold
+  anchors: {enabled: true}
 styles:
   body: {size: 10.5, color: $ink, line-height: 1.45, space-after: 7}
   h1: {size: 22, color: $ink, space-before: 22, space-after: 10}
@@ -76,4 +88,10 @@ page-templates:
         text:
           - {style: cover-meta-bold, text: "{model}"}
           - {style: cover-meta, text: "Revision {docrev}"}
+      - id: approvals
+        kind: signatories
+        box: {left: 24mm, right: 24mm, top: 61%}
+        padding: [3mm, 4mm, 1mm, 4mm]
+        border: {color: "#8C8C8C", width: 0.75pt}
+        columns: [name, role, signature, date]
       - {id: foot, kind: text, style: cover-meta, box: {left: 24mm, right: 24mm, bottom: 24mm}, text: ["{company}", "{phone}"]}

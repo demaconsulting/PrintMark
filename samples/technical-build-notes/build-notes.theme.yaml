@@ -5,6 +5,28 @@ extends: default
 palette: {ink: "#1A1A1A", rule: "#4B5563", accent: "#1D3557"}
 typography: {kerning: true, justify: true, widows: 2, orphans: 2}
 heading-numbers: {format: "{1}.{2}.{3}", depth: 3}
+signatories:
+  title: Signatures
+  groups:
+    - {id: authors, key: author, heading: Authors}
+    - {id: reviewers, key: reviewer, heading: Reviewers}
+    - {id: approvers, key: approver, heading: Approvers, empty: "N/A - {justification|no approver required}"}
+  columns:
+    - {field: name, header: Name, width: 19}
+    - {field: role, header: Role, width: 23}
+    - {field: company, header: Company, width: 26}
+    - {field: signature, header: Signature, width: 22}
+    - {field: date, header: Date, width: 10}
+  row-height: 38
+  line: {color: "#333333", width: 0.75, inset: 4, bottom-gap: 8}
+  anchors: {enabled: true, signature: '\s{n}\', date: '\d{n}\', color: "#FFFFFF", size: 3}
+revisions:
+  title: Revision History
+  columns:
+    - {field: version, header: Revision, width: 11}
+    - {field: date, header: Date, width: 15}
+    - {field: description, header: Description, width: 54}
+    - {field: author, header: Author, width: 20}
 styles:
   body: {size: 10.5, color: $ink, line-height: 1.4, space-after: 7}
   h1: {size: 16, color: $accent, space-before: 20, space-after: 8}
@@ -88,9 +110,9 @@ page-templates:
         text:
           - {style: meta-value, text: "{docnumber}-{version}"}
           - {style: meta-value, text: "{docrev}"}
-          - {style: meta-value, text: "{author}"}
-          - {style: meta-value, text: "{reviewer}"}
-          - {style: meta-value, text: "{approver}"}
+          - {style: meta-value, text: "{author.0.name}"}
+          - {style: meta-value, text: "{reviewer.0.name}"}
+          - {style: meta-value, text: "{approver.0.name}"}
           - {style: meta-value, text: "{date}"}
           - {style: meta-value, text: "{status}"}
           - {style: meta-value, text: "{customer}"}

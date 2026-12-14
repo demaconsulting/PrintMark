@@ -79,6 +79,9 @@ internal static class PageLayerPainter
                 case TextLayer text:
                     PaintText(text, template, page, content, fields, context, isOver, items);
                     break;
+                case SignatoriesLayer signatories:
+                    PaintSignatories(signatories, template, page, content, fields, context, isOver, items);
+                    break;
             }
         }
     }
@@ -266,6 +269,85 @@ internal static class PageLayerPainter
         {
             items.Add(new PlacedTextBlock(area, over, layer.Opacity, layer.Rotate, lines, layer.Artifact));
         }
+    }
+
+    /// <summary>
+    ///     Paints the signatory blocks of a layer: the rows of the block layouter placed in the box, as content of the
+    ///     document (tagged), with the signature lines and the anchors. Rows that do not fit a box with a height are left out.
+    /// </summary>
+    private static void PaintSignatories(
+        SignatoriesLayer layer,
+        PageTemplate template,
+        Area page,
+        Area content,
+        PageFieldContext fields,
+        FurnitureContext context,
+        bool over,
+        List<PlacedItem> items)
+    {
+        var theme = template.ScopedTheme ?? context.Theme;
+        var style = theme.Signatories;
+        var padding = layer.Padding;
+        var first = BoxMath.Resolve(layer.Box, page, content, null, 0);
+        var innerWidth = Math.Max(0, first.Width - padding.Left - padding.Right);
+        if (innerWidth <= 0)
+        {
+            return;
+        }
+
+        IReadOnlyList<SignatoryColumn> columns = layer.Columns is null
+            ? style.Columns
+            : layer.Columns
+                .Select(field => style.Columns.FirstOrDefault(column => column.Field == field) ?? new SignatoryColumn(field, char.ToUpperInvariant(field[0]) + field[1..], 1))
+                .ToList();
+        var layouter = context.Layouter;
+        var known = layouter.Diagnostics.Count;
+        layouter.UseTheme(theme);
+        var groups = SignatoryModel.Select(SignatoryModel.Resolve(style, fields.Metadata, context.Diagnostics), layer.Groups);
+        var request = new SignatoryRequest(groups, columns, innerWidth, layer.Anchors ?? style.Anchors.Enabled, layer.Groups is not null, fields, layer.Title, layer.TitleStyle);
+        var rows = layouter.BuildSignatoryRows(request, 0).ToList();
+        context.Diagnostics.AddRange(layouter.Diagnostics.Skip(known));
+        if (rows.Count == 0)
+        {
+            return;
+        }
+
+        var used = rows.Select((row, i) => row.Height + (i == 0 ? 0 : row.GapBefore)).Sum();
+        var area = HasHeight(layer.Box) ? first : BoxMath.Resolve(layer.Box, page, content, null, used + padding.Top + padding.Bottom);
+        var innerHeight = Math.Max(0, area.Height - padding.Top - padding.Bottom);
+        if (HasHeight(layer.Box) && used > innerHeight + Tolerance)
+        {
+            var kept = new List<FlowRow>();
+            var cursor = 0.0;
+            foreach (var row in rows)
+            {
+                var next = cursor + (kept.Count == 0 ? 0 : row.GapBefore) + row.Height;
+                if (next > innerHeight + Tolerance)
+                {
+                    break;
+                }
+
+                kept.Add(row);
+                cursor = next;
+            }
+
+            context.Diagnostics.Add(new Diagnostic(
+                DiagnosticSeverity.Warning,
+                DiagnosticCodes.TextOverflow,
+                $"The signatory blocks of the layer '{layer.Id ?? "(unnamed)"}' of the page template '{template.Name}' do not fit its box ({area.Width.ToString("0.#", CultureInfo.InvariantCulture)} x {area.Height.ToString("0.#", CultureInfo.InvariantCulture)} pt); the rows that do not fit are left out. Make the box taller, or use a part of kind 'signatories', which continues on the next page.",
+                null,
+                null));
+            rows = kept;
+            used = cursor;
+        }
+
+        if (layer.BorderColor is { } border && layer.BorderWidth > 0)
+        {
+            var height = HasHeight(layer.Box) ? area.Height : used + padding.Top + padding.Bottom;
+            items.Add(new PlacedShape(new Area(area.X, area.Y, area.Width, height), over, layer.Opacity, 0, null, border, layer.BorderWidth, 0));
+        }
+
+        items.AddRange(Paginator.PlaceRows(rows, area.X + padding.Left, area.Y + padding.Top));
     }
 
     private sealed record Block(IReadOnlyList<TextLine> Lines, FontFace Face, double Size, double LineHeight, TextAlignment Align);

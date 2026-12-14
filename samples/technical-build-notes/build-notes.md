@@ -306,7 +306,7 @@ Table: Fault codes shown on the service console
 | E181 | Safety | Interlock open | Close the cover |
 | E190 | Factory | Test mode left on | Switch the test mode off |
 
-# Revision history
+# Review history
 
 Revision A was the first issue for review. Revision B incorporates the comments of the change control board and adds
 the known issues above.

@@ -10,6 +10,12 @@ metadata:
   company: Kestrel Home Appliances
   phone: +1 555 0142
   model: Model KE-300
+  author:
+    - {name: I. Moreau, role: Technical writer}
+    - {name: B. Achterberg, role: Product engineer}
+  approver:
+    - {name: F. Lindgren, role: Product manager}
+    - {name: K. Ostrowski, role: Safety officer}
 theme: [manual.theme.yaml]
 parts:
   - {id: cover, kind: cover, template: manual-cover}

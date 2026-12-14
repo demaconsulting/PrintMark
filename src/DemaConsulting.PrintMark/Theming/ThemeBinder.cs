@@ -1206,7 +1206,7 @@ internal sealed class ThemeBinder
 
     private static readonly string[] LayerCommonKeys = ["id", "kind", "box", "z", "on", "when", "enabled", "opacity"];
 
-    private static readonly string[] LayerKinds = ["rect", "image", "text", "rule", "watermark"];
+    private static readonly string[] LayerKinds = ["rect", "image", "text", "rule", "watermark", "signatories"];
 
     private static readonly string[] AnchorNames =
         ["top-left", "top", "top-right", "left", "center", "right", "bottom-left", "bottom", "bottom-right"];
@@ -1334,6 +1334,7 @@ internal sealed class ThemeBinder
             "image" => ["src", "fit", "focus", "rotate"],
             "text" => ["text", "style", "align", "valign", "gap", "background", "padding", "rotate", "artifact", "radius"],
             "rule" => ["style", "color", "thickness", "gap"],
+            "signatories" => ["groups", "columns", "title", "title-style", "anchors", "padding", "border"],
             _ => ["src", "fit", "focus", "text", "style", "align", "valign", "gap", "background", "padding", "rotate", "artifact", "radius"]
         };
         _binder.CheckKeys(map, [.. LayerCommonKeys, .. own], $"a '{kind}' layer");
@@ -1404,6 +1405,8 @@ internal sealed class ThemeBinder
                 return new LineLayer(id, z, on, when, opacity, box, ReadRuleSpec(map) ?? new RuleSpec(RuleLineStyle.Single, Grey, 0.75, 0.25));
             case "image":
                 return ReadImage(map, id, z, on, when, opacity, box);
+            case "signatories":
+                return ReadSignatoriesLayer(map, id, z, on, when, opacity, box);
             default:
                 if (isWatermark && map.Find("src") is not null)
                 {
@@ -1412,6 +1415,26 @@ internal sealed class ThemeBinder
 
                 return ReadTextLayer(map, theme, id, z, on, when, opacity, box, isWatermark);
         }
+    }
+
+    private SignatoriesLayer ReadSignatoriesLayer(YamlMap map, string? id, LayerZ z, PageSide? on, string? when, double opacity, Box box)
+    {
+        var groups = map.Find("groups") is { } groupsEntry ? _binder.AsTextList(groupsEntry.Value, "'groups'") : null;
+        var columns = map.Find("columns") is { } columnsEntry ? _binder.AsTextList(columnsEntry.Value, "'columns'") : null;
+        var title = map.Find("title") is { } titleEntry ? _binder.AsText(titleEntry.Value, "'title'") : null;
+        var titleStyle = map.Find("title-style") is { } styleEntry ? _binder.AsText(styleEntry.Value, "'title-style'") : null;
+        bool? anchors = map.Find("anchors") is { } anchorsEntry ? _binder.AsBool(anchorsEntry.Value, "'anchors'") : null;
+        var padding = map.Find("padding") is { } paddingEntry ? ReadInsets(paddingEntry.Value, "'padding'") : new Insets(0, 0, 0, 0);
+        Rgb? borderColor = null;
+        var borderWidth = 0.75;
+        if (map.Find("border") is { } borderEntry && borderEntry.Value is not YamlScalar { IsNone: true } && _binder.AsMap(borderEntry.Value, "'border'") is { } border)
+        {
+            _binder.CheckKeys(border, ["color", "width"], "'border'");
+            borderColor = border.Find("color") is { } colorEntry ? Color(colorEntry.Value, "'color'") ?? Grey : Grey;
+            borderWidth = border.Find("width") is { } widthEntry ? Points(widthEntry.Value, "'width'", 0, 0, 100) ?? borderWidth : borderWidth;
+        }
+
+        return new SignatoriesLayer(id, z, on, when, opacity, box, groups, columns, title, titleStyle, anchors, padding, borderColor, borderWidth);
     }
 
     private Layer? ReadImage(YamlMap map, string? id, LayerZ z, PageSide? on, string? when, double opacity, Box box)

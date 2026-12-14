@@ -457,6 +457,40 @@ internal sealed record TextLayer(
     double Radius) : Layer(Id, Z, On, When, Opacity, Box);
 
 /// <summary>
+///     The signatory blocks of the document (who signs, with lines to sign and date on) as a layer, for example the approvals
+///     block of a cover. A layer has no roll over: what does not fit a box with a height is left out and reported.
+/// </summary>
+/// <param name="Id">The identifier.</param>
+/// <param name="Z">The layer position.</param>
+/// <param name="On">The side restriction.</param>
+/// <param name="When">The condition field.</param>
+/// <param name="Opacity">The opacity.</param>
+/// <param name="Box">The box; its width is fixed, a missing height is the height of the blocks.</param>
+/// <param name="Groups">The identifiers of the groups to show, or <see langword="null"/> for all groups of the theme.</param>
+/// <param name="Columns">The fields of the columns to show, in order, or <see langword="null"/> for the columns of the theme.</param>
+/// <param name="Title">A title above the groups, or <see langword="null"/> for none.</param>
+/// <param name="TitleStyle">The name of the style of the title, or <see langword="null"/> for the group heading style.</param>
+/// <param name="Anchors">Whether the layer writes the e-signature anchors, or <see langword="null"/> for the setting of the theme.</param>
+/// <param name="Padding">The space between the box and the blocks.</param>
+/// <param name="BorderColor">The color of a border around the box, or <see langword="null"/> for none.</param>
+/// <param name="BorderWidth">The width of the border in points.</param>
+internal sealed record SignatoriesLayer(
+    string? Id,
+    LayerZ Z,
+    PageSide? On,
+    string? When,
+    double Opacity,
+    Box Box,
+    IReadOnlyList<string>? Groups,
+    IReadOnlyList<string>? Columns,
+    string? Title,
+    string? TitleStyle,
+    bool? Anchors,
+    Insets Padding,
+    Rgb? BorderColor,
+    double BorderWidth) : Layer(Id, Z, On, When, Opacity, Box);
+
+/// <summary>
 ///     A line: horizontal when the box is wider than high, otherwise vertical, through the middle of the box.
 /// </summary>
 /// <param name="Id">The identifier.</param>

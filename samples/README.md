@@ -55,6 +55,15 @@ Features: header and footer rows with `odd`/`even` sets, `rule: {style: double}`
 numbered `Table:` captions, a 26-row table that continues on the next page with its header repeated, a PNG chart at
 `{width=60%}` with an alt-text caption, and a fenced `mermaid` diagram.
 
+The metadata lists the authors, reviewers and approvers as lists of `{name, role, company}` and has a `revisions` list.
+A `kind: revisions` part prints the revision history as a table, and a `kind: signatories` part prints one table per
+group of signers with a line to sign and a line to date on; the approvers do not fit one page, so the group continues on
+the next page with its heading and column header repeated. The `signatories:` section of the theme sets the groups,
+columns and widths, the row height, the lines, and the invisible e-signature anchors (`\s1\`, `\d1\`, ... in tiny white
+text on each signature and date line; write them in single quotes in YAML). The project also sets `pdfa: a3u` (the file
+is identified as PDF/A-3u and checked with the PDF/A checker) and `attachments` (the Markdown sources and the project and
+theme files are embedded in the PDF with the relationship `Source`).
+
 ### manual-badge
 
 A consumer-manual look: the page number sits in a dark badge in the outer corner of the header (on the left for
@@ -63,6 +72,8 @@ top with the title in white and an accent tab. Features: header cell `box` (`bac
 `odd`/`even` header sets, mirrored margins, a full-width `rect` as a cover band, `text` layer `valign` and `padding`,
 block quotes as warning notes, `styles.table` (navy banner header, grid borders), `styles.caption` and `styles.figure`,
 a table whose header repeats on the next page, PNG figures (the second one at `{width=60%}`) and a Mermaid diagram.
+The cover also carries an approvals block: a `kind: signatories` layer in the cover template (`groups`, `columns`,
+`border`) that prints the authors and approvers from the metadata with signature and date lines.
 
 ### book-chapters
 
