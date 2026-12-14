@@ -66,4 +66,40 @@ internal static class DiagnosticCodes
     ///     The accessibility check of the finished PDF file found a problem.
     /// </summary>
     public const string AccessibilityFinding = "PM0011";
+
+    /// <summary>
+    ///     A project, metadata, or theme file has a problem: bad syntax, a rejected construct (null, anchor, alias,
+    ///     tag, merge key, duplicate key), a limit exceeded, a wrong value, or a file that cannot be read.
+    /// </summary>
+    public const string ProjectFileProblem = "PM0012";
+
+    /// <summary>
+    ///     A key is not known in the place where it is written (Warning); the message names the file, the line, and a
+    ///     close known key when there is one. Keys that start with <c>x-</c> are free-form and never reported.
+    /// </summary>
+    public const string UnknownKey = "PM0013";
+
+    /// <summary>
+    ///     A Pandoc defaults key has no equivalent in PrintMark and is ignored.
+    /// </summary>
+    public const string PandocKeyIgnored = "PM0014";
+
+    /// <summary>
+    ///     A field in a template names a value that does not exist; it expands to nothing (Info; Warning in strict mode).
+    /// </summary>
+    public const string MissingField = "PM0015";
+
+    /// <summary>
+    ///     A field template is malformed, or names a field that is only known while pages are laid out (a late field
+    ///     such as <c>{page}</c>) in a place that is resolved earlier (Error).
+    /// </summary>
+    public const string BadField = "PM0016";
+
+    /// <summary>
+    ///     A key or value belongs to a later release of PrintMark; it is ignored (Warning).
+    /// </summary>
+    public const string LaterFeature = "PM0017";
+
+    // PM0018 (font), PM0019 (image), PM0020 (theme cycle), PM0021 (geometry), PM0022 (overflow), and PM0023 (unknown
+    // template) are reserved for the theme and page-layer work and are added when they are first reported.
 }
