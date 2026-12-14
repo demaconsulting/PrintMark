@@ -126,6 +126,13 @@ internal sealed record Heading(
     ///     made by the parser.
     /// </summary>
     public string? Anchor { get; init; }
+
+    /// <summary>
+    ///     Gets the name of the destination of the heading in the document, which links jump to; <see langword="null"/> for
+    ///     a heading that was not made by the parser. The name identifies the source by its position, not by its name, so
+    ///     that the same content gives the same file wherever it is stored.
+    /// </summary>
+    public string? Destination { get; init; }
 }
 
 /// <summary>

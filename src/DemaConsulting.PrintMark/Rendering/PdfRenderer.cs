@@ -106,6 +106,17 @@ internal sealed class PdfRenderer
     private double _pageHeight;
 
     /// <summary>
+    ///     The names of the destinations that the pages define, known before the first page is drawn so that a link can
+    ///     point forward.
+    /// </summary>
+    private readonly HashSet<string> _known;
+
+    /// <summary>
+    ///     The destinations of the pages with the page they are on and the height of that page.
+    /// </summary>
+    private readonly List<(PdfPage Page, double PageHeight, PlacedDestination Destination)> _destinations = [];
+
+    /// <summary>
     ///     Initializes a new instance of the <see cref="PdfRenderer"/> class for one rendering.
     /// </summary>
     /// <param name="layout">The layout to draw.</param>
@@ -115,6 +126,10 @@ internal sealed class PdfRenderer
         _layout = layout;
         _document = document;
         _tagger = new StructureTagger(document.StructureBuilder);
+        _known = layout.Pages
+            .SelectMany(page => page.Items.OfType<PlacedDestination>())
+            .Select(destination => destination.Name)
+            .ToHashSet(StringComparer.Ordinal);
     }
 
     /// <summary>
@@ -268,7 +283,10 @@ internal sealed class PdfRenderer
             var content = pdfPage.BeginContent();
             DrawPage(page, pdfPage, content);
             content.Finish();
+            _destinations.AddRange(page.Items.OfType<PlacedDestination>().Select(destination => (pdfPage, _pageHeight, destination)));
         }
+
+        RegisterNavigation();
 
         if (_layout.Labels is { Count: > 0 } labels)
         {
@@ -289,6 +307,36 @@ internal sealed class PdfRenderer
 
         // Elements that run over several pages stay open until here; every element must end before the file is saved
         _tagger.Finish();
+    }
+
+    /// <summary>
+    ///     Registers the named destinations of the pages and writes the outline (the bookmarks) from the headings.
+    /// </summary>
+    private void RegisterNavigation()
+    {
+        // A little room above the row lets the heading land with its space above it instead of touching the window edge
+        const double landingMargin = 4;
+        var targets = new Dictionary<string, PdfDestinationTarget>(StringComparer.Ordinal);
+        foreach (var (page, pageHeight, destination) in _destinations.OrderBy(entry => entry.Destination.Name, StringComparer.Ordinal))
+        {
+            var top = Math.Min(pageHeight, pageHeight - destination.Bounds.Y + landingMargin);
+            var target = PdfDestinationTarget.Position(page, 0, top);
+            targets[destination.Name] = target;
+            _document.NamedDestinationBuilder.Set(destination.Name, target);
+        }
+
+        // The outline nests by depth; the layout gives depths without gaps, so the parent of an entry is the last
+        // entry of the depth above it
+        var parents = new List<PdfOutlineItemBuilder>();
+        foreach (var entry in _layout.Outline.Where(entry => targets.ContainsKey(entry.Dest)))
+        {
+            var depth = Math.Clamp(entry.Depth, 1, parents.Count + 1);
+            var item = depth == 1
+                ? _document.OutlineBuilder.Add(entry.Title, targets[entry.Dest], entry.IsOpen)
+                : parents[depth - 2].Add(entry.Title, targets[entry.Dest], entry.IsOpen);
+            parents.RemoveRange(depth - 1, parents.Count - (depth - 1));
+            parents.Add(item);
+        }
     }
 
     /// <summary>
@@ -711,6 +759,25 @@ internal sealed class PdfRenderer
 
         var height = _pageHeight;
         var area = new PdfRectangle(bounds.X, height - bounds.Bottom, bounds.Right, height - bounds.Y);
+
+        // The destination of a link inside the document must be one that the pages define
+        if (link.Dest is not null)
+        {
+            if (!_known.Contains(link.Dest))
+            {
+                _diagnostics.Add(new Diagnostic(
+                    DiagnosticSeverity.Warning,
+                    DiagnosticCodes.LinkNotWritten,
+                    $"The link destination '{link.Dest}' is not in the document; the link text was written without a link.",
+                    null,
+                    null));
+                return;
+            }
+
+            var label = string.Concat(line.Runs.Skip(start).Take(end - start).Select(run => run.Text)).Trim();
+            _tagger.AddDestinationArea(pdfPage, link, area, link.Dest, label.Length > 0 ? label : link.Dest);
+            return;
+        }
 
         // The PDF library accepts ASCII addresses only; the absolute form escapes everything else
         if (link.Uri is null || !Uri.TryCreate(link.Uri, UriKind.Absolute, out var target) || target.AbsoluteUri.Length == 0)

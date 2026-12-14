@@ -28,7 +28,7 @@ namespace DemaConsulting.PrintMark.Theming;
 internal sealed class ThemeBinder
 {
     private static readonly string[] TopKeys =
-        ["printmark-theme", "extends", "name", "palette", "fonts", "typography", "heading-numbers", "styles", "defaults", "page-templates"];
+        ["printmark-theme", "extends", "name", "palette", "fonts", "typography", "heading-numbers", "navigation", "styles", "defaults", "page-templates"];
 
     private static readonly string[] TextKeys = ["font", "size", "color", "line-height", "bold", "italic"];
 
@@ -82,9 +82,10 @@ internal sealed class ThemeBinder
         ReadFonts(root);
         var typography = ReadTypography(root);
         var numbering = ReadHeadingNumbers(root);
+        var navigation = ReadNavigation(root);
 
         var styles = root.Find("styles")?.Value is { } stylesNode ? _binder.AsMap(stylesNode, "'styles'") : null;
-        var theme = _baseline with { Typography = typography, HeadingNumbers = numbering, NumberHeadings = numbering.Enabled, Fonts = new Dictionary<string, FontSpec>(_fonts, StringComparer.OrdinalIgnoreCase) };
+        var theme = _baseline with { Typography = typography, HeadingNumbers = numbering, NumberHeadings = numbering.Enabled, Navigation = navigation, Fonts = new Dictionary<string, FontSpec>(_fonts, StringComparer.OrdinalIgnoreCase) };
         theme = ReadStyles(theme, styles);
         if (typography.Justify)
         {
@@ -182,6 +183,31 @@ internal sealed class ThemeBinder
             map.Find("enabled") is { } enabled ? _binder.AsBool(enabled.Value, "'enabled'") ?? result.Enabled : result.Enabled,
             map.Find("format") is { } format ? _binder.AsText(format.Value, "'format'") ?? result.Format : result.Format,
             map.Find("depth") is { } depth ? _binder.AsInt(depth.Value, "'depth'", 1, 6) ?? result.Depth : result.Depth);
+    }
+
+    private NavigationStyle ReadNavigation(YamlMap root)
+    {
+        var result = NavigationStyle.Default;
+        if (root.Find("navigation")?.Value is not { } node || _binder.AsMap(node, "'navigation'") is not { } map)
+        {
+            return result;
+        }
+
+        _binder.CheckKeys(map, ["bookmarks"], "'navigation'");
+        if (map.Find("bookmarks")?.Value is not { } bookmarksNode || _binder.AsMap(bookmarksNode, "'navigation.bookmarks'") is not { } bookmarks)
+        {
+            return result;
+        }
+
+        _binder.CheckKeys(bookmarks, ["enabled", "depth", "open-depth"], "'navigation.bookmarks'");
+        var baseline = result.Bookmarks;
+        return result with
+        {
+            Bookmarks = new BookmarkStyle(
+                bookmarks.Find("enabled") is { } enabled ? _binder.AsBool(enabled.Value, "'enabled'") ?? baseline.Enabled : baseline.Enabled,
+                bookmarks.Find("depth") is { } depth ? _binder.AsInt(depth.Value, "'depth'", 1, 6) ?? baseline.Depth : baseline.Depth,
+                bookmarks.Find("open-depth") is { } open ? _binder.AsInt(open.Value, "'open-depth'", 0, 6) ?? baseline.OpenDepth : baseline.OpenDepth)
+        };
     }
 
     private Theme ReadStyles(Theme theme, YamlMap? styles)

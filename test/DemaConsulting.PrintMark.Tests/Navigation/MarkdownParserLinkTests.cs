@@ -36,7 +36,7 @@ public class MarkdownParserLinkTests
 
         // Assert
         var link = Assert.Single(LinksOf(result));
-        Assert.Equal("a.md#intro", link.Destination);
+        Assert.Equal("s1#intro", link.Destination);
         Assert.Equal(string.Empty, link.Uri);
         Assert.Empty(result.Diagnostics);
         Assert.Equal("intro", Assert.IsType<Heading>(result.Document.Blocks[0]).Anchor);
@@ -52,7 +52,7 @@ public class MarkdownParserLinkTests
         var result = ParseAll(("a.md", "Go to [B](b.md#second-part)."), ("b.md", "# First\n\n## Second part\n"));
 
         // Assert
-        Assert.Equal("b.md#second-part", Assert.Single(LinksOf(result)).Destination);
+        Assert.Equal("s2#second-part", Assert.Single(LinksOf(result)).Destination);
         Assert.Empty(result.Diagnostics);
     }
 
@@ -71,7 +71,7 @@ public class MarkdownParserLinkTests
         var result = ParseAll(("a.md", $"See [B]({target})."), ("b.md", "Intro text\n\n# Title of B\n\n# Second\n"));
 
         // Assert
-        Assert.Equal("b.md#title-of-b", Assert.Single(LinksOf(result)).Destination);
+        Assert.Equal("s2#title-of-b", Assert.Single(LinksOf(result)).Destination);
         Assert.Empty(result.Diagnostics);
     }
 
@@ -87,7 +87,7 @@ public class MarkdownParserLinkTests
             ("docs/design/parser.md", "# Parser\n\n## Error handling\n"));
 
         // Assert
-        Assert.Equal("docs/design/parser.md#error-handling", Assert.Single(LinksOf(result)).Destination);
+        Assert.Equal("s2#error-handling", Assert.Single(LinksOf(result)).Destination);
         Assert.Empty(result.Diagnostics);
     }
 
@@ -104,7 +104,7 @@ public class MarkdownParserLinkTests
         // Assert
         var links = LinksOf(result);
         Assert.Equal(3, links.Count);
-        Assert.All(links, link => Assert.Equal("a.md#custom", link.Destination));
+        Assert.All(links, link => Assert.Equal("s1#custom", link.Destination));
         Assert.Empty(result.Diagnostics);
         var heading = Assert.IsType<Heading>(result.Document.Blocks[0]);
         Assert.Equal("custom", heading.Anchor);
@@ -127,11 +127,11 @@ public class MarkdownParserLinkTests
         Assert.Empty(result.Diagnostics);
         var list = result.Document.Blocks.OfType<ListBlock>().Single();
         var item = Assert.IsType<Paragraph>(list.Items[0].Blocks[0]);
-        Assert.Equal("a.md#intro", item.Content.OfType<Link>().Single().Destination);
+        Assert.Equal("s1#intro", item.Content.OfType<Link>().Single().Destination);
         var table = result.Document.Blocks.OfType<TableBlock>().Single();
-        Assert.Contains(table.Body[0].Cells[0].Content.OfType<Link>(), link => link.Destination == "a.md#intro");
+        Assert.Contains(table.Body[0].Cells[0].Content.OfType<Link>(), link => link.Destination == "s1#intro");
         var heading = result.Document.Blocks.OfType<Heading>().Last();
-        Assert.Equal("a.md#intro", heading.Content.OfType<Link>().Single().Destination);
+        Assert.Equal("s1#intro", heading.Content.OfType<Link>().Single().Destination);
     }
 
     /// <summary>

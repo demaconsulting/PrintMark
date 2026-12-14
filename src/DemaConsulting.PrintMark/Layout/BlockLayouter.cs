@@ -99,6 +99,10 @@ internal sealed partial class BlockLayouter
     private readonly List<int> _outline = [];
 
     /// <summary>
+    ///     The number of headings without an anchor so far, which names the destinations of such headings.
+    /// </summary>
+    private int _anonymousHeadings;
+    /// <summary>
     ///     Where content is placed: left edge, width, and the context it appears in.
     /// </summary>
     /// <param name="X">Distance of the left edge from the left edge of the content area.</param>
@@ -169,6 +173,7 @@ internal sealed partial class BlockLayouter
         _figureNumber = 0;
         _pending = 0;
         _outline.Clear();
+        _anonymousHeadings = 0;
     }
 
     /// <summary>
@@ -346,7 +351,11 @@ internal sealed partial class BlockLayouter
         // The page furniture can show the current section, so a level-1 heading is marked on its first row
         var plain = string.Join(' ', InlineText.ToPlainText(heading.Content).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
         var mark = new HeadingMark(heading.Level, plain, number);
-        AppendText(node, items, style, frame, style.SpaceBefore, style.SpaceAfter, style.KeepWithNext ?? true, mark, style.StartsPage, style.StartSide);
+
+        // Every heading is a place that links and bookmarks can go to
+        var destination = heading.Destination is { Length: > 0 } named ? named : $"heading-{++_anonymousHeadings}";
+        var nav = new NavMark(NavKind.Heading, destination, number ?? string.Empty, plain, depth);
+        AppendText(node, items, style, frame, style.SpaceBefore, style.SpaceAfter, style.KeepWithNext ?? true, mark, style.StartsPage, style.StartSide, nav);
     }
 
     /// <summary>
@@ -565,6 +574,7 @@ internal sealed partial class BlockLayouter
     /// <param name="mark">The heading mark of the first row, or <see langword="null"/>.</param>
     /// <param name="startsPage">Whether the block always starts a new page.</param>
     /// <param name="startSide">The side that the page of the block must be on, or <see langword="null"/>.</param>
+    /// <param name="nav">The destination that starts at the first row, or <see langword="null"/>.</param>
     private void AppendText(
         StructureNode node,
         List<IInlineItem> items,
@@ -575,7 +585,8 @@ internal sealed partial class BlockLayouter
         bool keepWithNext,
         HeadingMark? mark = null,
         bool startsPage = false,
-        PageSide? startSide = null)
+        PageSide? startSide = null,
+        NavMark? nav = null)
     {
         var lines = LineBreaker.Break(items, frame.Width, style.Alignment == TextAlignment.Justify);
         if (lines.Count == 0)
@@ -595,6 +606,7 @@ internal sealed partial class BlockLayouter
             _rows.Add(new FlowRow(i == 0 ? Math.Max(_pending, before) : 0, lineHeight, rowItems, keepWithNext, i, lines.Count)
             {
                 Mark = i == 0 ? mark : null,
+                Nav = i == 0 ? nav : null,
                 StartsPage = i == 0 && startsPage,
                 StartSide = i == 0 ? startSide : null
             });
@@ -660,7 +672,7 @@ internal sealed partial class BlockLayouter
                     break;
                 case Link link:
                     // One element per link, shared by all its runs, so that a link over several lines stays one link
-                    var linkNode = new StructureNode(StructureKind.Link, parent, 0, link.Uri);
+                    var linkNode = new StructureNode(StructureKind.Link, parent, 0, link.Uri.Length == 0 ? null : link.Uri, dest: link.Destination);
                     Flatten(
                         link.Content,
                         style with { Color = _theme.Link.Color, Underline = _theme.Link.Underline, Link = linkNode },

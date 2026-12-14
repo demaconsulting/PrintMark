@@ -131,7 +131,7 @@ internal static class MarkdownParser
 
         for (var index = 0; index < sources.Count; index++)
         {
-            converter.RegisterHeadings(sources[index].Name, syntax[index]);
+            converter.RegisterHeadings(sources[index].Name, index, syntax[index]);
         }
 
         // Convert the syntax trees to the format-independent model
@@ -165,7 +165,7 @@ internal static class MarkdownParser
         /// <summary>
         ///     The anchor of every heading block, found before the conversion because links may point forward.
         /// </summary>
-        private readonly Dictionary<Md.HeadingBlock, (string Anchor, bool HasCustomId)> _headingAnchors = new(ReferenceEqualityComparer.Instance);
+        private readonly Dictionary<Md.HeadingBlock, (string Anchor, string Destination, bool HasCustomId)> _headingAnchors = new(ReferenceEqualityComparer.Instance);
 
         /// <summary>
         ///     Initializes a new instance of the <see cref="Converter"/> class.
@@ -247,10 +247,11 @@ internal static class MarkdownParser
         ///     Works out the anchors of the headings of a source, in document order.
         /// </summary>
         /// <param name="source">The name of the source.</param>
+        /// <param name="index">The zero-based position of the source in the document, which names its destinations.</param>
         /// <param name="syntax">The syntax tree of the source, or null when it could not be parsed.</param>
-        public void RegisterHeadings(string source, Md.MarkdownDocument? syntax)
+        public void RegisterHeadings(string source, int index, Md.MarkdownDocument? syntax)
         {
-            var table = new AnchorTable(source);
+            var table = new AnchorTable("s" + (index + 1).ToString(CultureInfo.InvariantCulture));
             _anchors[source] = table;
             if (syntax is null)
             {
@@ -262,8 +263,8 @@ internal static class MarkdownParser
                 var builder = new StringBuilder();
                 AppendPlainText(heading.Inline, builder);
                 var original = builder.ToString().Trim();
-                var (anchor, text) = table.Add(original);
-                _headingAnchors[heading] = (anchor, !string.Equals(text, original, StringComparison.Ordinal));
+                var (anchor, destination, text) = table.Add(original);
+                _headingAnchors[heading] = (anchor, destination, !string.Equals(text, original, StringComparison.Ordinal));
             }
         }
 
@@ -487,7 +488,7 @@ internal static class MarkdownParser
                         }
                     }
 
-                    output.Add(new Heading(heading.Level, content, MakeId(content), _source, line) { Anchor = known.Anchor });
+                    output.Add(new Heading(heading.Level, content, MakeId(content), _source, line) { Anchor = known.Anchor, Destination = known.Destination });
                     break;
 
                 case Md.ParagraphBlock paragraph:

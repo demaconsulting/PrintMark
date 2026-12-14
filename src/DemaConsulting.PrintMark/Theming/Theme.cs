@@ -457,6 +457,11 @@ internal sealed record Theme(
     public FigureStyle Figure { get; init; } = FigureStyle.Default;
 
     /// <summary>
+    ///     Gets the navigation style: the outline (bookmarks) of the PDF file.
+    /// </summary>
+    public NavigationStyle Navigation { get; init; } = NavigationStyle.Default;
+
+    /// <summary>
     ///     Gets the table style in effect: the one of the theme, or the default that follows the body text.
     /// </summary>
     public TableStyle EffectiveTable => Table ?? TableStyle.For(Body.Text);
@@ -545,6 +550,7 @@ internal sealed record Theme(
         && Table == other.Table
         && Caption == other.Caption
         && Figure == other.Figure
+        && Navigation == other.Navigation
         && SameEntries(Fonts, other.Fonts)
         && SameEntries(Styles, other.Styles)
         && SameEntries(Templates, other.Templates);
@@ -584,6 +590,7 @@ internal sealed record Theme(
         hash.Add(Table);
         hash.Add(Caption);
         hash.Add(Figure);
+        hash.Add(Navigation);
         hash.Add(Templates.Count);
         return hash.ToHashCode();
     }

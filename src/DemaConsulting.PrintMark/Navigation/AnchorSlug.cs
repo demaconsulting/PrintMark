@@ -99,17 +99,20 @@ internal sealed class AnchorTable
     private readonly Dictionary<string, string> _aliases = new(StringComparer.Ordinal);
 
     /// <summary>
-    ///     The name of the file, which starts every destination name.
+    ///     The text that starts every destination name of the file.
     /// </summary>
-    private readonly string _source;
+    private readonly string _prefix;
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="AnchorTable"/> class.
     /// </summary>
-    /// <param name="source">The name of the file the headings are in.</param>
-    public AnchorTable(string source)
+    /// <param name="prefix">
+    ///     The text that starts every destination name of the file. It identifies the file by its position in the
+    ///     document, not by its name, so that the same content gives the same PDF file wherever it is stored.
+    /// </param>
+    public AnchorTable(string prefix)
     {
-        _source = source;
+        _prefix = prefix;
     }
 
     /// <summary>
@@ -120,17 +123,17 @@ internal sealed class AnchorTable
     /// <summary>
     ///     Gets the destination name of an anchor in a file.
     /// </summary>
-    /// <param name="source">The name of the file.</param>
+    /// <param name="prefix">The prefix of the file.</param>
     /// <param name="anchor">The anchor.</param>
-    /// <returns>The name; unique in the document because file names are.</returns>
-    public static string DestinationName(string source, string anchor) => source + "#" + anchor;
+    /// <returns>The name; unique in the document because the prefixes are.</returns>
+    public static string DestinationName(string prefix, string anchor) => prefix + "#" + anchor;
 
     /// <summary>
     ///     Adds the next heading of the file.
     /// </summary>
     /// <param name="text">The plain text of the heading, possibly with a trailing <c>{#id}</c>.</param>
-    /// <returns>The anchor of the heading, and the text without the custom identifier.</returns>
-    public (string Anchor, string Text) Add(string text)
+    /// <returns>The anchor of the heading, its destination name, and the text without the custom identifier.</returns>
+    public (string Anchor, string Destination, string Text) Add(string text)
     {
         var (plain, customId) = AnchorSlug.SplitCustomId(text);
 
@@ -146,12 +149,12 @@ internal sealed class AnchorTable
         }
 
         var anchor = customId ?? candidate;
-        var destination = DestinationName(_source, anchor);
+        var destination = DestinationName(_prefix, anchor);
         if (!_anchors.TryAdd(anchor, destination))
         {
             // A repeated custom identifier falls back to the automatic slug, which is unique
             anchor = candidate;
-            destination = DestinationName(_source, anchor);
+            destination = DestinationName(_prefix, anchor);
             _anchors.TryAdd(anchor, destination);
         }
         else if (customId is not null)
@@ -160,7 +163,7 @@ internal sealed class AnchorTable
         }
 
         First ??= destination;
-        return (anchor, plain);
+        return (anchor, destination, plain);
     }
 
     /// <summary>

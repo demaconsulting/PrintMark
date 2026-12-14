@@ -88,7 +88,7 @@ public class AnchorSlugTests
         var table = new AnchorTable("a.md");
 
         // Act
-        var (anchor, text) = table.Add("Getting Started {#start}");
+        var (anchor, _, text) = table.Add("Getting Started {#start}");
 
         // Assert
         Assert.Equal("start", anchor);

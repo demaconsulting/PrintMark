@@ -76,7 +76,7 @@ public class LinkTargetsTests
 
         // Assert
         var link = result.Document.Blocks.OfType<Paragraph>().SelectMany(p => p.Content).OfType<Link>().Single();
-        Assert.Equal("p/b/two.md#second", link.Destination);
+        Assert.Equal("s2#second", link.Destination);
         Assert.Empty(result.Diagnostics);
     }
 

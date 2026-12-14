@@ -118,6 +118,7 @@ internal sealed class StructureNode
     /// </param>
     /// <param name="columnSpan">The number of columns a table cell spans; 1 for every other kind.</param>
     /// <param name="alt">The alternative text of a <see cref="StructureKind.Figure"/>; <see langword="null"/> for every other kind.</param>
+    /// <param name="dest">The name of the destination of a <see cref="StructureKind.Link"/> inside the document; <see langword="null"/> otherwise.</param>
     public StructureNode(
         StructureKind kind,
         StructureNode? parent,
@@ -125,9 +126,11 @@ internal sealed class StructureNode
         string? uri = null,
         int outlineLevel = 0,
         int columnSpan = 1,
-        string? alt = null)
+        string? alt = null,
+        string? dest = null)
     {
         Alt = alt;
+        Dest = dest;
         Kind = kind;
         Parent = parent;
         HeadingLevel = headingLevel;
@@ -135,6 +138,12 @@ internal sealed class StructureNode
         OutlineLevel = outlineLevel;
         ColumnSpan = columnSpan;
     }
+
+    /// <summary>
+    ///     Gets the name of the destination inside the document that a link goes to; <see langword="null"/> for other
+    ///     kinds and for a link to an address.
+    /// </summary>
+    public string? Dest { get; }
 
     /// <summary>
     ///     Gets the number of columns a table cell spans; 1 for every other kind.
@@ -379,6 +388,22 @@ internal sealed record PlacedTextBlock(Area Bounds, bool Over, double Opacity, d
 internal sealed record PlacedLink(Area Bounds, StructureNode Node) : PlacedItem(Bounds);
 
 /// <summary>
+///     The place a link inside the document can jump to: the top of a heading, a table, or a figure. It draws nothing.
+/// </summary>
+/// <param name="Bounds">The area of the row the destination marks; its top edge is where the jump lands.</param>
+/// <param name="Name">The name of the destination, unique in the document.</param>
+internal sealed record PlacedDestination(Area Bounds, string Name) : PlacedItem(Bounds);
+
+/// <summary>
+///     One entry of the outline (the bookmarks) of the document.
+/// </summary>
+/// <param name="Title">The text of the bookmark: the section number and the heading text.</param>
+/// <param name="Depth">The depth of the entry, 1 for a top-level heading.</param>
+/// <param name="Dest">The name of the destination of the heading.</param>
+/// <param name="IsOpen">Whether the bookmark is shown expanded (it matters only for a bookmark with children).</param>
+internal sealed record OutlineEntry(string Title, int Depth, string Dest, bool IsOpen = false);
+
+/// <summary>
 ///     An empty table cell: it draws nothing but belongs to the structure, so that every row of a table has all its cells.
 /// </summary>
 /// <param name="Bounds">The area of the cell.</param>
@@ -512,4 +537,10 @@ internal sealed record PageLayout(PageSetup Setup, IReadOnlyList<Page> Pages, IR
     ///     no <c>page-runs</c>).
     /// </summary>
     public IReadOnlyList<PageLabelRange>? Labels { get; init; }
+
+    /// <summary>
+    ///     Gets the entries of the outline (the bookmarks) in document order; empty when the theme turns bookmarks off or
+    ///     the document has no headings.
+    /// </summary>
+    public IReadOnlyList<OutlineEntry> Outline { get; init; } = [];
 }

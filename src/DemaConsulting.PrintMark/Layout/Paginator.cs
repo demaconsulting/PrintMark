@@ -325,6 +325,7 @@ internal static class Paginator
         var section = (Text: string.Empty, Number: string.Empty);
         var pages = new List<Page>(total);
         var labels = new List<PageLabelRange>();
+        var outline = new List<OutlineEntry>();
         for (var index = 0; index < builds.Count; index++)
         {
             var build = builds[index];
@@ -354,6 +355,19 @@ internal static class Paginator
             var contentRows = build.Rows.Select(entry => entry.Row).ToList();
             var items = PlaceRows(contentRows, frame.X, area.Top + ValignOffset(template, contentRows, area));
 
+            // Headings are the entries of the outline, in document order
+            if (theme.Navigation.Bookmarks.Enabled)
+            {
+                outline.AddRange(contentRows
+                    .Select(row => row.Nav)
+                    .Where(nav => nav is { Kind: NavKind.Heading } && nav.Depth <= theme.Navigation.Bookmarks.Depth)
+                    .Select(nav => new OutlineEntry(
+                        nav!.Label.Length > 0 ? nav.Label + " " + nav.Text : nav.Text,
+                        nav.Depth,
+                        nav.Dest,
+                        nav.Depth <= theme.Navigation.Bookmarks.OpenDepth)));
+            }
+
             var part = new Dictionary<string, string>(build.Part?.Fields ?? new Dictionary<string, string>(), StringComparer.Ordinal)
             {
                 ["id"] = identity.PartId,
@@ -377,7 +391,7 @@ internal static class Paginator
         var setup = theme.Templates.Count == 0
             ? theme.Page
             : new PageSetup(geometry.Width, geometry.Height, theme.Page.Margins);
-        return new PageLayout(setup, pages, RemoveDuplicates(diagnostics)) { Labels = options.WriteLabels ? labels : null };
+        return new PageLayout(setup, pages, RemoveDuplicates(diagnostics)) { Labels = options.WriteLabels ? labels : null, Outline = outline };
     }
 
     /// <summary>
@@ -737,6 +751,12 @@ internal static class Paginator
             var row = rows[i];
             var gap = i == 0 ? 0 : row.GapBefore;
             var rowTop = cursor + gap;
+
+            // A destination marks the top of the row for links and bookmarks; it draws nothing
+            if (row.Nav is { } nav && !row.Artifact)
+            {
+                items.Add(new PlacedDestination(new Area(left, rowTop, 0, row.Height), nav.Dest));
+            }
 
             if (!ReferenceEquals(row.RowGroup, pendingGroup))
             {

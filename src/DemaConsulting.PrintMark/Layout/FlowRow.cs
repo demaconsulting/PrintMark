@@ -126,6 +126,12 @@ internal sealed record FlowRow(
     public HeadingMark? Mark { get; init; }
 
     /// <summary>
+    ///     Gets the destination that starts at this row (a heading, or the caption of a table or figure), or
+    ///     <see langword="null"/> for any other row.
+    /// </summary>
+    public NavMark? Nav { get; init; }
+
+    /// <summary>
     ///     Gets a value indicating whether the row always starts a new page (a heading whose style says <c>start: next</c>).
     /// </summary>
     public bool StartsPage { get; init; }
@@ -164,3 +170,28 @@ internal sealed record FlowRow(
 /// <param name="Text">The text of the heading without its number.</param>
 /// <param name="Number">The section number printed with the heading, or <see langword="null"/> when headings are not numbered.</param>
 internal sealed record HeadingMark(int Level, string Text, string? Number);
+
+/// <summary>
+///     What a navigation destination is for.
+/// </summary>
+internal enum NavKind
+{
+    /// <summary>A heading.</summary>
+    Heading,
+
+    /// <summary>The caption of a table.</summary>
+    Table,
+
+    /// <summary>The caption of a figure.</summary>
+    Figure
+}
+
+/// <summary>
+///     A destination that a link, a bookmark, or an entry of a table of contents can go to.
+/// </summary>
+/// <param name="Kind">What the destination is.</param>
+/// <param name="Dest">The name of the destination, unique in the document.</param>
+/// <param name="Label">The section number of a heading or the label of a caption (<c>Table 3</c>); empty when there is none.</param>
+/// <param name="Text">The text of the heading or caption.</param>
+/// <param name="Depth">The depth of a heading in the outline, 1 for a top-level heading; 0 for a caption.</param>
+internal sealed record NavMark(NavKind Kind, string Dest, string Label, string Text, int Depth);
