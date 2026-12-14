@@ -13,4 +13,6 @@ metadata:
 theme: [manual.theme.yaml]
 parts:
   - {id: cover, kind: cover, template: manual-cover}
-  - {id: manual, files: [manual.md], start: next}
+  - {id: contents, kind: toc, title: Contents, depth: 2, start: next}
+  - {id: tables, kind: list-of-tables, title: List of tables}
+  - {id: manual, files: [manual.md, reference/quick-reference.md], start: next}

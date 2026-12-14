@@ -20,4 +20,7 @@ theme: [build-notes.theme.yaml]
 heading-numbers: {enabled: true, depth: 3}
 parts:
   - {id: cover, kind: cover, template: legacy-cover}
-  - {id: notes, files: [build-notes.md], start: next}
+  - {id: contents, kind: toc, title: Contents, depth: 3, start: next}
+  - {id: tables, kind: list-of-tables, title: List of tables}
+  - {id: figures, kind: list-of-figures, title: List of figures}
+  - {id: notes, files: [build-notes.md, release-checklist.md], start: next}

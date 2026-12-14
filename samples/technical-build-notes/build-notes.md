@@ -9,7 +9,8 @@ The document is a sample. The company, the product, and every identifier in it a
 # Scope
 
 The notes cover the main controller firmware and the bootloader. They do not cover the operator panel firmware, which
-is released on its own schedule and has its own notes.
+is released on its own schedule and has its own notes. The [release checklist](release-checklist.md) at the end lists
+the evidence to keep, and the [known issues](#known-issues) are described below.
 
 ## Included components
 

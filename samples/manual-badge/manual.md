@@ -104,8 +104,8 @@ and run two tanks of clean water through the machine afterwards.
 
 If the machine does not heat, check that the plug is fully in the outlet and that the tank is seated. If the pump is
 loud, the tank is probably empty. If a problem remains, contact support and quote the model number printed on the label.
-The flow and the table below
-cover the most common problems.
+The flow and the table below cover the most common problems. Before you start, read the [safety notes](#safety-notes)
+again, and keep the [quick reference](reference/quick-reference.md) card at hand.
 
 ```mermaid {caption="Troubleshooting flow" width=65%}
 flowchart TD

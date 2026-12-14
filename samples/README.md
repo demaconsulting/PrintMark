@@ -77,6 +77,17 @@ match. Features: `each-file`, `start: recto`, `defaults.blank-template`, `first-
 Note: the book project sets `resource-path: [.]` so that the picture paths written in the chapter files are found
 relative to the project folder.
 
+## Navigation in the samples
+
+The build notes and the manual open with a generated contents page (`kind: toc`) followed by a list of tables
+(`kind: list-of-tables`; the build notes also have a `list-of-figures`). The page numbers are the real page labels and
+every entry is a link to its heading, table or figure; the PDF also gets bookmarks (an outline) from the headings. Both
+samples link between their Markdown files: in the build notes, `release-checklist.md` and `build-notes.md` use
+`file.md#anchor` links, a bare `file.md` link and an in-file `#anchor` link; in the manual,
+`reference/quick-reference.md` links back with `../manual.md#making-coffee`. The book sample has no contents part,
+because its chapter titles come from the front matter and are not headings, so a contents page would list only the
+sections.
+
 ## Known limits seen in these samples
 
 - Pictures in running text are not placed (a figure must be a paragraph of its own); the pictures in the two
