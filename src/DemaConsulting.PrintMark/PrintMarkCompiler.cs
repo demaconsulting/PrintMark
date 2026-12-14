@@ -267,7 +267,7 @@ public sealed class PrintMarkCompiler
     private static LayoutOptions CreateLayoutOptions(PrintMarkProject project)
     {
         var side = project.Model?.FirstPageSide == "verso" ? PageSide.Verso : PageSide.Recto;
-        return new LayoutOptions(project.Spec.Runs, side, project.Model?.HasPageRuns == true);
+        return new LayoutOptions(project.Spec.Runs, side, project.Model?.HasPageRuns == true) { Images = project.Images };
     }
 
     /// <summary>

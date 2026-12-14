@@ -122,5 +122,14 @@ internal static class DiagnosticCodes
     /// </summary>
     public const string UnknownTemplate = "PM0023";
 
-    // PM0019 (image) and PM0022 (overflow) are reserved for the page-layer work and are added when they are first reported.
+    /// <summary>
+    ///     An image of a page layer cannot be used: the file is missing, unreadable, not a PNG or JPEG, or a kind of PNG
+    ///     that the PDF library cannot embed (with an alpha channel, interlaced); the layer is left out (Warning).
+    /// </summary>
+    public const string ImageProblem = "PM0019";
+
+    /// <summary>
+    ///     The text of a layer does not fit its box; what does not fit is clipped (Warning).
+    /// </summary>
+    public const string TextOverflow = "PM0022";
 }

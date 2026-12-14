@@ -66,6 +66,11 @@ internal sealed record LayoutOptions(IReadOnlyDictionary<string, RunSpec> Runs, 
         new Dictionary<string, RunSpec> { ["main"] = new(PageNumberStyle.Arabic, 1, BlankPolicy.Count) },
         PageSide.Recto,
         false);
+
+    /// <summary>
+    ///     Gets the images that the layers draw; <see langword="null"/> for none.
+    /// </summary>
+    public ImageLibrary? Images { get; init; }
 }
 
 /// <summary>
@@ -197,7 +202,7 @@ internal static class Paginator
         var layouter = new BlockLayouter(theme, fonts);
         layouter.Reset();
         var diagnostics = new List<Diagnostic>();
-        var context = new FurnitureContext(theme, fonts, layouter, diagnostics);
+        var context = new FurnitureContext(theme, fonts, layouter, diagnostics, options.Images);
         IReadOnlyDictionary<string, PageTemplate> templates = theme.Templates.Count == 0
             ? new Dictionary<string, PageTemplate>(StringComparer.Ordinal) { ["default"] = LegacyTemplate(theme) }
             : theme.Templates;
@@ -221,10 +226,10 @@ internal static class Paginator
                     null));
             }
 
-            var isCover = part.Kind == PartKind.Cover;
+            var isCover = part.Kind is PartKind.Cover or PartKind.BackCover;
             IReadOnlyList<FlowRow> rows = isCover
                 ? [new FlowRow(0, 0, [], false, 0, 1)]
-                : layouter.Continue(part.Document, width, part.Numbered);
+                : ContinueWith(layouter, template.ScopedTheme ?? theme, part, width);
 
             // A cover is one page of its own; so is any part that has a first-page template or a start rule
             var startsNew = part.StartsNewPage || part.Start != PartStart.Any || part.FirstTemplate is not null || isCover || previousWasCover;
@@ -346,7 +351,8 @@ internal static class Paginator
 
             var frame = template.Margins.Frame(template.Geometry, identity.Side);
             var area = ContentArea(template, context);
-            var items = PlaceRows(build.Rows.Select(entry => entry.Row).ToList(), frame.X, area.Top);
+            var contentRows = build.Rows.Select(entry => entry.Row).ToList();
+            var items = PlaceRows(contentRows, frame.X, area.Top + ValignOffset(template, contentRows, area));
 
             var part = new Dictionary<string, string>(build.Part?.Fields ?? new Dictionary<string, string>(), StringComparer.Ordinal)
             {
@@ -356,7 +362,14 @@ internal static class Paginator
             var inRun = counted.GetValueOrDefault((build.Run, build.Segment));
             var fields = new PageFieldContext(metadata, part, strict, identity, inRun, total, section.Text, section.Number);
             var layers = LayerPainters.Lower(template, identity.Side, identity.Role);
+
+            // Decoration of the layers goes before and after the content; the furniture follows the content
+            var under = new List<PlacedItem>();
+            var over = new List<PlacedItem>();
+            PageLayerPainter.Paint(template, template.Geometry, frame, identity.Side, fields, context, under, over);
             items.AddRange(LayerPainters.Paint(layers, template, frame, fields, context));
+            items.InsertRange(0, under);
+            items.AddRange(over);
             pages.Add(new Page(identity.PhysicalIndex, items) { Identity = identity, Geometry = template.Geometry });
         }
 
@@ -365,6 +378,30 @@ internal static class Paginator
             ? theme.Page
             : new PageSetup(geometry.Width, geometry.Height, theme.Page.Margins);
         return new PageLayout(setup, pages, RemoveDuplicates(diagnostics)) { Labels = options.WriteLabels ? labels : null };
+    }
+
+    /// <summary>
+    ///     Lays out the rows of a part with the styles of its template.
+    /// </summary>
+    private static IReadOnlyList<FlowRow> ContinueWith(BlockLayouter layouter, Theme theme, PartInput part, double width)
+    {
+        layouter.UseTheme(theme);
+        return layouter.Continue(part.Document, width, part.Numbered);
+    }
+
+    /// <summary>
+    ///     Computes how far the content of a page is moved down by the <c>valign</c> of its template.
+    /// </summary>
+    private static double ValignOffset(PageTemplate template, IReadOnlyList<FlowRow> rows, (double Top, double Bottom) area)
+    {
+        if (template.Content.Valign == ContentValign.Top || rows.Count == 0)
+        {
+            return 0;
+        }
+
+        var used = rows.Select((row, i) => row.Height + (i == 0 ? 0 : row.GapBefore)).Sum();
+        var free = Math.Max(0, area.Bottom - area.Top - used);
+        return template.Content.Valign == ContentValign.Middle ? free / 2 : free;
     }
 
     /// <summary>
@@ -520,8 +557,13 @@ internal static class Paginator
         IReadOnlyDictionary<string, PageTemplate> templates,
         List<Diagnostic> diagnostics)
     {
-        var isCover = part?.Kind == PartKind.Cover;
-        var name = part?.Template ?? (isCover ? theme.Defaults.CoverTemplate : theme.Defaults.ContentTemplate);
+        var isCover = part?.Kind is PartKind.Cover or PartKind.BackCover;
+        var name = part?.Template ?? (part?.Kind switch
+        {
+            PartKind.Cover => theme.Defaults.CoverTemplate,
+            PartKind.BackCover => theme.Defaults.BackCoverTemplate,
+            _ => theme.Defaults.ContentTemplate
+        });
         if (templates.TryGetValue(name, out var found))
         {
             return found;
@@ -541,7 +583,13 @@ internal static class Paginator
         var fallback = templates.TryGetValue("default", out var standard) ? standard : templates.Values.First();
 
         // A cover with no template of its own is a page without page furniture (the built-in cover of a later release)
-        return isCover && part?.Template is null ? fallback with { Name = "cover", Header = null, Footer = null } : fallback;
+        if (!isCover || part?.Template is not null)
+        {
+            return fallback;
+        }
+
+        var coverName = part!.Kind == PartKind.BackCover ? "back-cover" : "cover";
+        return fallback with { Name = coverName, Header = null, Footer = null };
     }
 
     /// <summary>

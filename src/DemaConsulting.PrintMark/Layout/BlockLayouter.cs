@@ -46,7 +46,7 @@ internal sealed class BlockLayouter
     /// <summary>
     ///     The theme that provides all styles and the page geometry.
     /// </summary>
-    private readonly Theme _theme;
+    private Theme _theme;
 
     /// <summary>
     ///     The fonts used to measure text.
@@ -131,6 +131,17 @@ internal sealed class BlockLayouter
         // Start from a clean state so that an instance describes exactly one run
         Reset();
         return Continue(document, _theme.Page.ContentWidth);
+    }
+
+    /// <summary>
+    ///     Switches to another theme for the parts that follow (the theme of a page template that has its own styles).
+    /// </summary>
+    /// <param name="theme">The theme. Must not be null.</param>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="theme"/> is null.</exception>
+    public void UseTheme(Theme theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        _theme = theme;
     }
 
     /// <summary>

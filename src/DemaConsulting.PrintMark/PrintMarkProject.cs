@@ -38,6 +38,7 @@ public sealed class PrintMarkProject
     /// <param name="diagnostics">The diagnostics of loading.</param>
     /// <param name="themeTree">The merged theme tree, or null.</param>
     /// <param name="customFonts">The loaded custom fonts, or null for none.</param>
+    /// <param name="images">The images that the layers draw, or null for none.</param>
     internal PrintMarkProject(
         DocumentSpec spec,
         ProjectFile? file,
@@ -46,7 +47,8 @@ public sealed class PrintMarkProject
         IReadOnlyList<string> themeFiles,
         IReadOnlyList<Diagnostic> diagnostics,
         YamlMap? themeTree = null,
-        CustomFonts? customFonts = null)
+        CustomFonts? customFonts = null,
+        ImageLibrary? images = null)
     {
         Spec = spec;
         Model = file;
@@ -55,6 +57,7 @@ public sealed class PrintMarkProject
         ThemeFiles = themeFiles;
         ThemeTree = themeTree;
         CustomFonts = customFonts ?? Layout.CustomFonts.None;
+        Images = images ?? ImageLibrary.None;
         _diagnostics = diagnostics.ToList().AsReadOnly();
         _inputFiles = sources.Select(source => source.Name).ToList().AsReadOnly();
     }
@@ -70,6 +73,11 @@ public sealed class PrintMarkProject
     ///     Gets the custom fonts that the theme defines, loaded when the project was loaded.
     /// </summary>
     internal CustomFonts CustomFonts { get; }
+
+    /// <summary>
+    ///     Gets the images that the layers of the theme draw.
+    /// </summary>
+    internal ImageLibrary Images { get; }
 
     /// <summary>
     ///     Gets the diagnostics found while loading, in the order found (after the strict-mode conversion).

@@ -19,9 +19,10 @@ namespace DemaConsulting.PrintMark.Theming;
 ///         Honored in this release: <c>palette</c>, <c>fonts</c>, <c>typography</c>, <c>heading-numbers</c>,
 ///         <c>styles</c> (heading, body, code, quote, list, rule, link, furniture, and custom styles),
 ///         <c>defaults.parts</c>, and <c>page-templates</c> (size, orientation, margins with mirror and gutter, style,
-///         header and footer distances, header and footer slot sets). Ignored with a warning: template <c>layers</c>,
-///         <c>background</c>, <c>content.valign</c> other than <c>top</c>, template-scoped <c>styles</c>,
-///         <c>defaults.blank-template</c>, <c>letter-spacing</c>, <c>text-transform</c>, and <c>start: recto|verso</c>.
+///         header and footer distances, header and footer slot sets with cell boxes and rules, <c>content.valign</c> and
+///         <c>content: none</c>, template-scoped <c>styles</c>, <c>background</c>, and <c>layers</c> of the kinds rect,
+///         image, text, rule, and watermark). Ignored with a warning: <c>content.columns</c>,
+///         <c>letter-spacing</c>, and <c>text-transform</c>.
 ///     </para>
 /// </remarks>
 internal sealed class ThemeBinder
@@ -63,7 +64,16 @@ internal sealed class ThemeBinder
     /// <param name="tree">The merged tree.</param>
     /// <param name="diagnostics">Receives the problems found.</param>
     /// <returns>The theme.</returns>
-    public static Theme Bind(YamlMap tree, List<Diagnostic> diagnostics) => new ThemeBinder(diagnostics).BindRoot(tree);
+    public static Theme Bind(YamlMap tree, List<Diagnostic> diagnostics)
+    {
+        // A template that inherits another one binds the layers of its parent again, so a problem is found once per child
+        var start = diagnostics.Count;
+        var theme = new ThemeBinder(diagnostics).BindRoot(tree);
+        var added = diagnostics.Skip(start).Distinct().ToList();
+        diagnostics.RemoveRange(start, diagnostics.Count - start);
+        diagnostics.AddRange(added);
+        return theme;
+    }
 
     private Theme BindRoot(YamlMap root)
     {
@@ -421,9 +431,9 @@ internal sealed class ThemeBinder
             return result with { BlankTemplate = blankTemplate };
         }
 
-        _binder.CheckKeys(parts, ["content", "cover", "toc"], "'defaults.parts'");
+        _binder.CheckKeys(parts, ["content", "cover", "back-cover", "toc"], "'defaults.parts'");
         string Name(string key, string fallback) => parts.Find(key) is { } entry ? _binder.AsText(entry.Value, $"'{key}'") ?? fallback : fallback;
-        return new ThemeDefaults(Name("content", result.ContentTemplate), Name("cover", result.CoverTemplate), Name("toc", result.TocTemplate), blankTemplate);
+        return new ThemeDefaults(Name("content", result.ContentTemplate), Name("cover", result.CoverTemplate), Name("toc", result.TocTemplate), blankTemplate, Name("back-cover", result.BackCoverTemplate));
     }
 
     private Dictionary<string, PageTemplate> ReadTemplates(YamlMap root, out PageSetup? page, out PageFurniture? furniture, Theme theme)
@@ -510,13 +520,6 @@ internal sealed class ThemeBinder
     private PageTemplate BindTemplate(string name, YamlMap map, Theme theme)
     {
         _binder.CheckKeys(map, TemplateKeys, $"the page template '{name}'");
-        foreach (var later in new[] { "background", "styles", "layers" })
-        {
-            if (map.Find(later) is { } entry && entry.Value is not YamlScalar { IsNone: true })
-            {
-                _binder.Later(entry.Value, $"The page template key '{later}'");
-            }
-        }
 
         var geometry = ReadGeometry(map);
         var margins = ReadMargins(map, geometry);
@@ -524,34 +527,574 @@ internal sealed class ThemeBinder
         var headerDistance = Distance(map, "header-distance", geometry.Height, 36);
         var footerDistance = Distance(map, "footer-distance", geometry.Height, 36);
 
-        var content = new ContentSpec(ContentValign.Top);
-        if (map.Find("content") is { } contentEntry)
+        // Styles of the template apply to the content of pages of this template; the layers see them too
+        Theme? scoped = null;
+        if (map.Find("styles") is { Value: not YamlScalar { IsNone: true } } stylesEntry && _binder.AsMap(stylesEntry.Value, "'styles'") is { } stylesMap)
         {
-            if (contentEntry.Value is YamlMap contentMap)
-            {
-                _binder.CheckKeys(contentMap, ["valign", "columns"], "'content'");
-                if (contentMap.Find("valign") is { Value: YamlScalar { Value: not "top" } } valign)
-                {
-                    _binder.Later(valign.Value, "'content.valign'");
-                }
-            }
-            else
-            {
-                _binder.Later(contentEntry.Value, "'content: none'");
-            }
+            scoped = ReadStyles(theme, stylesMap);
         }
+
+        var layerTheme = scoped ?? theme;
+        var layers = new List<Layer>();
+        ReadBackground(map, layers);
+        ReadLayers(map, name, layers, layerTheme);
 
         return new PageTemplate(
             name,
             geometry,
             margins,
-            content,
+            ReadContent(map),
             ReadSlotSet(map, "header", theme),
             ReadSlotSet(map, "footer", theme),
             style,
             headerDistance,
             footerDistance,
-            []);
+            layers,
+            scoped);
+    }
+
+    private ContentSpec ReadContent(YamlMap map)
+    {
+        var content = new ContentSpec(ContentValign.Top);
+        if (map.Find("content") is not { } contentEntry)
+        {
+            return content;
+        }
+
+        if (contentEntry.Value is YamlScalar { IsNone: true })
+        {
+            return new ContentSpec(ContentValign.Top, true);
+        }
+
+        if (_binder.AsMap(contentEntry.Value, "'content'") is not { } contentMap)
+        {
+            return content;
+        }
+
+        _binder.CheckKeys(contentMap, ["valign", "columns"], "'content'");
+        if (contentMap.Find("columns") is { } columns)
+        {
+            _binder.Later(columns.Value, "'content.columns' (PrintMark has no multi-column flow)");
+        }
+
+        if (contentMap.Find("valign") is { } valign)
+        {
+            content = content with { Valign = ReadValign(valign.Value, ContentValign.Top) };
+        }
+
+        return content;
+    }
+
+    private ContentValign ReadValign(YamlNode node, ContentValign fallback)
+    {
+        switch (_binder.AsText(node, "'valign'"))
+        {
+            case "top":
+                return ContentValign.Top;
+            case "middle":
+                return ContentValign.Middle;
+            case "bottom":
+                return ContentValign.Bottom;
+            case null:
+                return fallback;
+            default:
+                _binder.Error(node, "'valign' must be top, middle, or bottom.");
+                return fallback;
+        }
+    }
+
+    private static readonly string[] LayerCommonKeys = ["id", "kind", "box", "z", "on", "when", "enabled", "opacity"];
+
+    private static readonly string[] LayerKinds = ["rect", "image", "text", "rule", "watermark"];
+
+    private static readonly string[] AnchorNames =
+        ["top-left", "top", "top-right", "left", "center", "right", "bottom-left", "bottom", "bottom-right"];
+
+    private void ReadBackground(YamlMap template, List<Layer> layers)
+    {
+        if (template.Find("background") is not { } entry || entry.Value is YamlScalar { IsNone: true })
+        {
+            return;
+        }
+
+        if (_binder.AsMap(entry.Value, "'background'") is not { } map)
+        {
+            return;
+        }
+
+        _binder.CheckKeys(map, ["color", "image", "fit", "focus", "opacity"], "'background'");
+        var page = new EdgeBox(BoxReference.Page, null, null, null, null, null, null);
+        var opacity = map.Find("opacity") is { } opacityEntry ? Number(opacityEntry.Value, "'opacity'", 0, 1) ?? 1 : 1;
+        if (map.Find("color") is { } colorEntry && Color(colorEntry.Value, "'color'") is { } color)
+        {
+            layers.Add(new RectLayer("background", LayerZ.Under, null, null, opacity, page, color, null, 0, 0));
+        }
+
+        if (map.Find("image") is { } imageEntry && _binder.AsText(imageEntry.Value, "'image'") is { } source)
+        {
+            var (fx, fy) = ReadFocus(map);
+            layers.Add(new ImageLayer("background", LayerZ.Under, null, null, opacity, page, source, ReadFit(map), fx, fy, 0));
+        }
+    }
+
+    private ImageFit ReadFit(YamlMap map)
+    {
+        if (map.Find("fit") is not { } fit)
+        {
+            return ImageFit.Cover;
+        }
+
+        switch (_binder.AsText(fit.Value, "'fit'"))
+        {
+            case "cover":
+                return ImageFit.Cover;
+            case "contain":
+                return ImageFit.Contain;
+            case "stretch":
+                return ImageFit.Stretch;
+            default:
+                _binder.Error(fit.Value, "'fit' must be cover, contain, or stretch.");
+                return ImageFit.Cover;
+        }
+    }
+
+    private static Box DefaultBox(bool watermark) =>
+        watermark
+            ? new AnchorBox(BoxReference.Page, Anchor.Center, Length.Zero, Length.Zero, null, null)
+            : new EdgeBox(BoxReference.Page, null, null, null, null, null, null);
+
+    private (double X, double Y) ReadFocus(YamlMap map)
+    {
+        if (map.Find("focus") is not { } entry || _binder.AsMap(entry.Value, "'focus'") is not { } focus)
+        {
+            return (0.5, 0.5);
+        }
+
+        _binder.CheckKeys(focus, ["x", "y"], "'focus'");
+        return (FocusAxis(focus, "x"), FocusAxis(focus, "y"));
+    }
+
+    private double FocusAxis(YamlMap focus, string key)
+    {
+        if (focus.Find(key) is not { } entry)
+        {
+            return 0.5;
+        }
+
+        if (entry.Value is YamlScalar scalar && TryLength(scalar, $"'{key}'", out var length) && length.Unit == LengthUnit.Percent)
+        {
+            return Math.Clamp(length.Value / 100, 0, 1);
+        }
+
+        _binder.Error(entry.Value, $"The focus '{key}' must be a percentage such as 50%.");
+        return 0.5;
+    }
+
+    private void ReadLayers(YamlMap template, string templateName, List<Layer> layers, Theme theme)
+    {
+        if (template.Find("layers") is not { } entry || entry.Value is YamlScalar { IsNone: true })
+        {
+            return;
+        }
+
+        if (_binder.AsSequence(entry.Value, "'layers'") is not { } sequence)
+        {
+            return;
+        }
+
+        foreach (var item in sequence.Items)
+        {
+            if (_binder.AsMap(item, $"A layer of the page template '{templateName}'") is { } map && ReadLayer(map, theme) is { } layer)
+            {
+                layers.Add(layer);
+            }
+        }
+    }
+
+    private Layer? ReadLayer(YamlMap map, Theme theme)
+    {
+        if (map.Find("enabled") is { } enabled && _binder.AsBool(enabled.Value, "'enabled'") == false)
+        {
+            return null;
+        }
+
+        var kind = map.Find("kind") is { } kindEntry ? _binder.AsText(kindEntry.Value, "'kind'") : null;
+        if (kind is null || !LayerKinds.Contains(kind))
+        {
+            _binder.Error(map.Find("kind")?.Value ?? map, kind is null
+                ? $"A layer needs a 'kind': {string.Join(", ", LayerKinds)}."
+                : $"The layer kind '{kind}' is not known; the kinds are {string.Join(", ", LayerKinds)}.");
+            return null;
+        }
+
+        string[] own = kind switch
+        {
+            "rect" => ["fill", "stroke", "radius"],
+            "image" => ["src", "fit", "focus", "rotate"],
+            "text" => ["text", "style", "align", "valign", "gap", "background", "padding", "rotate", "artifact", "radius"],
+            "rule" => ["style", "color", "thickness", "gap"],
+            _ => ["src", "fit", "focus", "text", "style", "align", "valign", "gap", "background", "padding", "rotate", "artifact", "radius"]
+        };
+        _binder.CheckKeys(map, [.. LayerCommonKeys, .. own], $"a '{kind}' layer");
+
+        var id = map.Find("id") is { } idEntry ? _binder.AsText(idEntry.Value, "'id'") : null;
+        var z = LayerZ.Under;
+        if (map.Find("z") is { } zEntry)
+        {
+            switch (_binder.AsText(zEntry.Value, "'z'"))
+            {
+                case "under":
+                    break;
+                case "over":
+                    z = LayerZ.Over;
+                    break;
+                default:
+                    _binder.Error(zEntry.Value, "'z' must be under or over.");
+                    break;
+            }
+        }
+
+        PageSide? on = null;
+        if (map.Find("on") is { } onEntry)
+        {
+            switch (_binder.AsText(onEntry.Value, "'on'"))
+            {
+                case "all":
+                    break;
+                case "recto":
+                    on = PageSide.Recto;
+                    break;
+                case "verso":
+                    on = PageSide.Verso;
+                    break;
+                default:
+                    _binder.Error(onEntry.Value, "'on' must be all, recto, or verso.");
+                    break;
+            }
+        }
+
+        var when = map.Find("when") is { } whenEntry ? _binder.AsText(whenEntry.Value, "'when'") : null;
+        var isWatermark = kind == "watermark";
+        var opacity = isWatermark ? 0.15 : 1;
+        if (map.Find("opacity") is { } opacityEntry)
+        {
+            opacity = Number(opacityEntry.Value, "'opacity'", 0, 1) ?? opacity;
+        }
+
+        var box = DefaultBox(isWatermark);
+        if (map.Find("box") is { } boxEntry)
+        {
+            box = ReadBox(boxEntry.Value);
+        }
+
+        switch (kind)
+        {
+            case "rect":
+                var stroke = ReadStroke(map, out var strokeWidth);
+                var fill = map.Find("fill") is { } fillEntry ? Color(fillEntry.Value, "'fill'") : null;
+                if (fill is null && stroke is null)
+                {
+                    _binder.Error(map, "A 'rect' layer needs a 'fill' or a 'stroke'.");
+                    return null;
+                }
+
+                return new RectLayer(id, z, on, when, opacity, box, fill, stroke, strokeWidth, ReadRadius(map));
+            case "rule":
+                return new LineLayer(id, z, on, when, opacity, box, ReadRuleSpec(map) ?? new RuleSpec(RuleLineStyle.Single, Grey, 0.75, 0.25));
+            case "image":
+                return ReadImage(map, id, z, on, when, opacity, box);
+            default:
+                if (isWatermark && map.Find("src") is not null)
+                {
+                    return ReadImage(map, id, z, on, when, opacity, box);
+                }
+
+                return ReadTextLayer(map, theme, id, z, on, when, opacity, box, isWatermark);
+        }
+    }
+
+    private Layer? ReadImage(YamlMap map, string? id, LayerZ z, PageSide? on, string? when, double opacity, Box box)
+    {
+        if (map.Find("src") is not { } src)
+        {
+            _binder.Error(map, "An 'image' layer needs 'src'.");
+            return null;
+        }
+
+        if (_binder.AsText(src.Value, "'src'") is not { } source)
+        {
+            return null;
+        }
+
+        var (fx, fy) = ReadFocus(map);
+        var rotate = map.Find("rotate") is { } rotateEntry ? Number(rotateEntry.Value, "'rotate'", -360, 360) ?? 0 : 0;
+        return new ImageLayer(id, z, on, when, opacity, box, source, ReadFit(map), fx, fy, rotate);
+    }
+
+    private Layer? ReadTextLayer(YamlMap map, Theme theme, string? id, LayerZ z, PageSide? on, string? when, double opacity, Box box, bool isWatermark)
+    {
+        if (map.Find("text") is not { } textEntry)
+        {
+            _binder.Error(map, "A 'text' layer needs 'text'.");
+            return null;
+        }
+
+        var layerStyle = map.Find("style") is { } styleEntry ? _binder.AsText(styleEntry.Value, "'style'") : null;
+        var entries = new List<TextEntry>();
+        var items = textEntry.Value is YamlSequence sequence ? sequence.Items : [textEntry.Value];
+        foreach (var item in items)
+        {
+            if (item is YamlScalar scalar)
+            {
+                entries.Add(new TextEntry(layerStyle, scalar.Value, null));
+            }
+            else if (_binder.AsMap(item, "An entry of 'text'") is { } entryMap)
+            {
+                _binder.CheckKeys(entryMap, ["text", "style", "align"], "an entry of 'text'");
+                if (entryMap.Find("text") is not { } entryText || _binder.AsText(entryText.Value, "'text'") is not { } text)
+                {
+                    _binder.Error(entryMap, "An entry of 'text' needs 'text'.");
+                    continue;
+                }
+
+                var style = entryMap.Find("style") is { } entryStyle ? _binder.AsText(entryStyle.Value, "'style'") : layerStyle;
+                var align = entryMap.Find("align") is { } entryAlign ? ReadAlign(entryAlign.Value) : null;
+                entries.Add(new TextEntry(style, text, align));
+            }
+        }
+
+        var unknownStyle = entries.Select(e => e.Style).FirstOrDefault(s => s is not null && theme.FindText(s) is null);
+        if (unknownStyle is not null)
+        {
+            _binder.Error(textEntry.Value, $"The style '{unknownStyle}' is not defined under 'styles'.");
+            return null;
+        }
+
+        if (entries.Count == 0)
+        {
+            _binder.Error(textEntry.Value, "A 'text' layer needs at least one text.");
+            return null;
+        }
+
+        var align0 = map.Find("align") is { } alignEntry ? ReadAlign(alignEntry.Value) ?? TextAlignment.Left : TextAlignment.Left;
+        var valign = map.Find("valign") is { } valignEntry ? ReadValign(valignEntry.Value, ContentValign.Top) : ContentValign.Top;
+        var gap = map.Find("gap") is { } gapEntry ? Points(gapEntry.Value, "'gap'", 0, 0, 1000) ?? 0 : 0;
+        var background = map.Find("background") is { } backgroundEntry ? Color(backgroundEntry.Value, "'background'") : null;
+        var padding = map.Find("padding") is { } paddingEntry ? ReadInsets(paddingEntry.Value, "'padding'") : new Insets(0, 0, 0, 0);
+        double rotate = isWatermark ? 45 : 0;
+        if (map.Find("rotate") is { } rotateEntry)
+        {
+            rotate = Number(rotateEntry.Value, "'rotate'", -360, 360) ?? rotate;
+        }
+
+        var artifact = isWatermark;
+        if (map.Find("artifact") is { } artifactEntry)
+        {
+            artifact = _binder.AsBool(artifactEntry.Value, "'artifact'") ?? artifact;
+        }
+
+        return new TextLayer(id, z, on, when, opacity, box, entries, align0, valign, gap, background, padding, rotate, artifact, ReadRadius(map));
+    }
+
+    private TextAlignment? ReadAlign(YamlNode node)
+    {
+        switch (_binder.AsText(node, "'align'"))
+        {
+            case "left":
+                return TextAlignment.Left;
+            case "center":
+                return TextAlignment.Center;
+            case "right":
+                return TextAlignment.Right;
+            case null:
+                return null;
+            default:
+                _binder.Error(node, "'align' of a layer must be left, center, or right.");
+                return null;
+        }
+    }
+
+    private double ReadRadius(YamlMap map) =>
+        map.Find("radius") is { } entry ? Points(entry.Value, "'radius'", 0, 0, 1000) ?? 0 : 0;
+
+    private Rgb? ReadStroke(YamlMap map, out double width)
+    {
+        width = 0.75;
+        if (map.Find("stroke") is not { } entry || entry.Value is YamlScalar { IsNone: true } || _binder.AsMap(entry.Value, "'stroke'") is not { } stroke)
+        {
+            return null;
+        }
+
+        _binder.CheckKeys(stroke, ["color", "width"], "'stroke'");
+        if (stroke.Find("width") is { } widthEntry)
+        {
+            width = Points(widthEntry.Value, "'width'", 0, 0, 100) ?? width;
+        }
+
+        return stroke.Find("color") is { } colorEntry ? Color(colorEntry.Value, "'color'") : Grey;
+    }
+
+    private RuleSpec? ReadRuleSpec(YamlMap map)
+    {
+        // The keys of a rule layer sit on the layer itself; the slot rule reader takes them from a 'rule' map
+        var entries = map.Entries.Where(e => e.Key is "style" or "color" or "thickness" or "gap").ToList();
+        var holder = new YamlMap(map.Source, map.Line, map.Column, [new YamlEntry("rule", map.Line, map.Column, new YamlMap(map.Source, map.Line, map.Column, entries))]);
+        return ReadSlotRule(holder);
+    }
+
+    private Insets ReadInsets(YamlNode node, string what)
+    {
+        var values = new List<double>();
+        var items = node is YamlSequence sequence ? sequence.Items : [node];
+        foreach (var item in items)
+        {
+            if (Points(item, what, 0, 0, 1000) is { } points)
+            {
+                values.Add(points);
+            }
+        }
+
+        return values.Count switch
+        {
+            1 => new Insets(values[0], values[0], values[0], values[0]),
+            2 => new Insets(values[0], values[1], values[0], values[1]),
+            4 => new Insets(values[0], values[1], values[2], values[3]),
+            _ => ReportInsets(node, what)
+        };
+    }
+
+    private Insets ReportInsets(YamlNode node, string what)
+    {
+        _binder.Error(node, $"{what} must be one length, two lengths (vertical, horizontal), or four (top, right, bottom, left).");
+        return new Insets(0, 0, 0, 0);
+    }
+
+    private Box ReadBox(YamlNode node)
+    {
+        var whole = new EdgeBox(BoxReference.Page, null, null, null, null, null, null);
+        if (_binder.AsMap(node, "'box'") is not { } map)
+        {
+            return whole;
+        }
+
+        _binder.CheckKeys(map, ["of", "left", "right", "top", "bottom", "width", "height", "inset", "anchor", "x", "y"], "'box'");
+        var of = BoxReference.Page;
+        if (map.Find("of") is { } ofEntry)
+        {
+            switch (_binder.AsText(ofEntry.Value, "'of'"))
+            {
+                case "page":
+                    break;
+                case "content":
+                    of = BoxReference.Content;
+                    break;
+                default:
+                    _binder.Error(ofEntry.Value, "'of' must be page or content.");
+                    break;
+            }
+        }
+
+        Length? Size(string key) => map.Find(key) is { Value: YamlScalar scalar } && TryLength(scalar, $"'{key}'", out var length)
+            ? NotNegative(scalar, key, length)
+            : OtherThanScalar(map, key);
+        Length? Offset(string key) => map.Find(key) is { Value: YamlScalar scalar } && TryLength(scalar, $"'{key}'", out var length)
+            ? length
+            : OtherThanScalar(map, key);
+
+        var width = Size("width");
+        var height = Size("height");
+        if (map.Find("anchor") is { } anchorEntry)
+        {
+            if (new[] { "left", "right", "top", "bottom", "inset" }.Any(key => map.Find(key) is not null))
+            {
+                _binder.Error(map, "A box has either edges (left, right, top, bottom, inset) or an anchor with x and y, not both.");
+            }
+
+            var name = _binder.AsText(anchorEntry.Value, "'anchor'") ?? "top-left";
+            var index = Array.IndexOf(AnchorNames, name);
+            if (index < 0)
+            {
+                _binder.Error(anchorEntry.Value, $"The anchor '{name}' is not known; the anchors are {string.Join(", ", AnchorNames)}.");
+                index = 0;
+            }
+
+            return new AnchorBox(of, (Anchor)index, Offset("x") ?? Length.Zero, Offset("y") ?? Length.Zero, width, height);
+        }
+
+        if (map.Find("x") is not null || map.Find("y") is not null)
+        {
+            _binder.Error(map, "'x' and 'y' belong to a box with an 'anchor'.");
+        }
+
+        Length? left = Offset("left"), right = Offset("right"), top = Offset("top"), bottom = Offset("bottom");
+        if (map.Find("inset") is { } insetEntry)
+        {
+            var inset = ReadLengthList(insetEntry.Value, "'inset'");
+            if (inset.Count is 1 or 2 or 4)
+            {
+                var (t, r, b, l) = inset.Count switch
+                {
+                    1 => (inset[0], inset[0], inset[0], inset[0]),
+                    2 => (inset[0], inset[1], inset[0], inset[1]),
+                    _ => (inset[0], inset[1], inset[2], inset[3])
+                };
+                left ??= l;
+                right ??= r;
+                top ??= t;
+                bottom ??= b;
+            }
+            else
+            {
+                _binder.Error(insetEntry.Value, "'inset' must be one length, two (vertical, horizontal), or four (top, right, bottom, left).");
+            }
+        }
+
+        if (new[] { left, right, width }.Count(v => v is not null) == 3)
+        {
+            _binder.Error(map, "A box takes at most two of left, right, and width.");
+        }
+
+        if (new[] { top, bottom, height }.Count(v => v is not null) == 3)
+        {
+            _binder.Error(map, "A box takes at most two of top, bottom, and height.");
+        }
+
+        return new EdgeBox(of, left, right, top, bottom, width, height);
+    }
+
+    private Length? NotNegative(YamlScalar scalar, string key, Length length)
+    {
+        if (length.Value < 0)
+        {
+            _binder.Error(scalar, $"'{key}' must not be negative.");
+            return Length.Zero;
+        }
+
+        return length;
+    }
+
+    private Length? OtherThanScalar(YamlMap map, string key)
+    {
+        if (map.Find(key) is { } entry && entry.Value is not YamlScalar)
+        {
+            _binder.Error(entry.Value, $"'{key}' must be a length such as 12pt, 0.5in, 10mm, or 5%.");
+        }
+
+        return null;
+    }
+
+    private List<Length> ReadLengthList(YamlNode node, string what)
+    {
+        var result = new List<Length>();
+        foreach (var item in node is YamlSequence sequence ? sequence.Items : [node])
+        {
+            if (item is YamlScalar scalar && TryLength(scalar, what, out var length))
+            {
+                result.Add(length);
+            }
+        }
+
+        return result;
     }
 
     private PageGeometry ReadGeometry(YamlMap map)
@@ -709,18 +1252,18 @@ internal sealed class ThemeBinder
         }
 
         string? style = null;
+        CellBox? box = null;
+        RuleSpec? rule = null;
         var node = entry.Value;
         if (node is YamlMap cell)
         {
             _binder.CheckKeys(cell, ["text", "style", "box", "rule"], $"the cell '{key}'");
-            foreach (var later in new[] { "box", "rule" })
+            if (cell.Find("box") is { } boxEntry && boxEntry.Value is not YamlScalar { IsNone: true })
             {
-                if (cell.Find(later) is { } laterEntry)
-                {
-                    _binder.Later(laterEntry.Value, $"The cell key '{later}'");
-                }
+                box = ReadCellBox(boxEntry.Value);
             }
 
+            rule = ReadSlotRule(cell);
             style = cell.Find("style") is { } styleEntry ? _binder.AsText(styleEntry.Value, "'style'") : null;
             if (cell.Find("text") is not { } text)
             {
@@ -732,7 +1275,23 @@ internal sealed class ThemeBinder
         }
 
         var lines = _binder.AsTextList(node, $"the cell '{key}'");
-        return new SlotCell(lines, style);
+        return new SlotCell(lines, style, box, rule);
+    }
+
+    private CellBox? ReadCellBox(YamlNode node)
+    {
+        if (_binder.AsMap(node, "'box'") is not { } map)
+        {
+            return null;
+        }
+
+        _binder.CheckKeys(map, ["background", "padding", "min-width", "width", "height", "radius"], "the box of a cell");
+        var background = map.Find("background") is { } backgroundEntry ? Color(backgroundEntry.Value, "'background'") : null;
+        var padding = map.Find("padding") is { } paddingEntry ? ReadInsets(paddingEntry.Value, "'padding'") : new Insets(0, 0, 0, 0);
+        var minWidth = map.Find("min-width") is { } minEntry ? Points(minEntry.Value, "'min-width'", 0, 0, 2000) ?? 0 : 0;
+        double? width = map.Find("width") is { } widthEntry ? Points(widthEntry.Value, "'width'", 0, 0, 2000) : null;
+        double? height = map.Find("height") is { } heightEntry ? Points(heightEntry.Value, "'height'", 0, 0, 2000) : null;
+        return new CellBox(background, padding, minWidth, width, height, ReadRadius(map));
     }
 
     private RuleSpec? ReadSlotRule(YamlMap map)

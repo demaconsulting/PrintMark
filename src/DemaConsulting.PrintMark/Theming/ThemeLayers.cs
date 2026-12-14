@@ -116,12 +116,42 @@ internal static class ThemeLayers
             }
             else
             {
-                entries[index] = entry with { Value = Merge(entries[index].Value, entry.Value) };
+                var value = entry.Key == "layers" && entries[index].Value is YamlSequence lowerLayers && entry.Value is YamlSequence higherLayers
+                    ? MergeLayers(lowerLayers, higherLayers)
+                    : Merge(entries[index].Value, entry.Value);
+                entries[index] = entry with { Value = value };
             }
         }
 
         return new YamlMap(high.Source, high.Line, high.Column, entries);
     }
+
+    /// <summary>
+    ///     Merges two lists of layers by <c>id</c>: a layer of the higher list with the id of a lower layer is merged
+    ///     over it (so <c>{id: x, enabled: false}</c> switches it off); every other layer is appended.
+    /// </summary>
+    private static YamlSequence MergeLayers(YamlSequence lower, YamlSequence higher)
+    {
+        var items = new List<YamlNode>(lower.Items);
+        foreach (var item in higher.Items)
+        {
+            var id = IdOf(item);
+            var index = id is null ? -1 : items.FindIndex(existing => string.Equals(IdOf(existing), id, StringComparison.Ordinal));
+            if (index < 0)
+            {
+                items.Add(item);
+            }
+            else
+            {
+                items[index] = Merge(items[index], item);
+            }
+        }
+
+        return new YamlSequence(higher.Source, higher.Line, higher.Column, items);
+    }
+
+    private static string? IdOf(YamlNode node) =>
+        node is YamlMap map && map.Find("id")?.Value is YamlScalar scalar ? scalar.Value : null;
 
     /// <summary>
     ///     Builds the layer for the command-line scalar options, which count only when given.
@@ -234,8 +264,54 @@ internal static class ThemeLayers
             }
         }
 
-        var own = ResolveFonts(StripHeader(map), scope, folder, resourcePaths);
+        var own = ResolveImages(ResolveFonts(StripHeader(map), scope, folder, resourcePaths), scope, folder, resourcePaths);
         return parent is null ? own : (YamlMap)Merge(parent, own);
+    }
+
+    /// <summary>
+    ///     Rewrites the literal image paths of the layers and backgrounds of the page templates to paths that exist
+    ///     (the folder of the theme file first, then the resource path), so that the origin of an image survives merging.
+    ///     A path with a field (<c>{part.hero}</c>) is left as it is and is searched when pages are laid out.
+    /// </summary>
+    private static YamlMap ResolveImages(YamlMap map, Scope scope, string folder, IReadOnlyList<string> resourcePaths)
+    {
+        if (map.Find("page-templates") is not { Value: YamlMap templates } entry)
+        {
+            return map;
+        }
+
+        YamlNode Source(YamlNode node) =>
+            node is YamlScalar scalar && !scalar.Value.Contains('{', StringComparison.Ordinal)
+                ? new YamlScalar(scalar.Source, scalar.Line, scalar.Column, FindFont(scope, folder, resourcePaths, scalar.Value), scalar.IsPlain)
+                : node;
+
+        YamlMap Layer(YamlMap layer) =>
+            new(layer.Source, layer.Line, layer.Column, [.. layer.Entries.Select(e => e.Key == "src" ? e with { Value = Source(e.Value) } : e)]);
+
+        YamlMap Background(YamlMap background) =>
+            new(background.Source, background.Line, background.Column, [.. background.Entries.Select(e => e.Key == "image" ? e with { Value = Source(e.Value) } : e)]);
+
+        var rewritten = templates.Entries.Select(template =>
+        {
+            if (template.Value is not YamlMap templateMap)
+            {
+                return template;
+            }
+
+            var entries = templateMap.Entries.Select(e => e.Key switch
+            {
+                "layers" when e.Value is YamlSequence sequence =>
+                    e with { Value = new YamlSequence(sequence.Source, sequence.Line, sequence.Column, [.. sequence.Items.Select(item => item is YamlMap layer ? Layer(layer) : item)]) },
+                "background" when e.Value is YamlMap background => e with { Value = Background(background) },
+                _ => e
+            }).ToList();
+            return template with { Value = new YamlMap(templateMap.Source, templateMap.Line, templateMap.Column, entries) };
+        }).ToList();
+        return new YamlMap(
+            map.Source,
+            map.Line,
+            map.Column,
+            [.. map.Entries.Select(e => e.Key == "page-templates" ? entry with { Value = new YamlMap(templates.Source, templates.Line, templates.Column, rewritten) } : e)]);
     }
 
     private static bool CheckHeader(YamlMap map, string name, List<Diagnostic> diagnostics)

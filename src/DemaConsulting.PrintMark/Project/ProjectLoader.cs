@@ -146,6 +146,16 @@ internal static class ProjectLoader
 
         var theme = BuildTheme(scope, model, overrides, diagnostics, out var themeTree);
         var customFonts = CustomFonts.Load(theme.Fonts.Values, scope, diagnostics);
+        var images = new ImageLibrary(scope, model.ResourcePath);
+        foreach (var source in theme.Templates.Values
+                     .SelectMany(template => template.Layers.OfType<ImageLayer>())
+                     .Select(layer => layer.Src)
+                     .Where(source => !source.Contains('{', StringComparison.Ordinal))
+                     .Distinct(StringComparer.Ordinal))
+        {
+            // Read now, while the scope is certainly open; a problem is reported when a page uses the layer
+            images.TryGet(source, out _, out _);
+        }
 
         var outputPath = ResolveOutput(scope, model, overrides, metadata, fallbackTitle, sources, strict, diagnostics);
 
@@ -158,7 +168,7 @@ internal static class ProjectLoader
             new OutputSpec(model.Output, outputPath),
             strict);
 
-        return new PrintMarkProject(spec, model, sources, info, themeFiles, ApplyStrict(diagnostics, strict), themeTree, customFonts);
+        return new PrintMarkProject(spec, model, sources, info, themeFiles, ApplyStrict(diagnostics, strict), themeTree, customFonts, images);
     }
 
     /// <summary>

@@ -491,16 +491,19 @@ internal sealed record ProjectFile(
                 case "cover":
                     kind = PartKind.Cover;
                     break;
+                case "back-cover":
+                    kind = PartKind.BackCover;
+                    break;
                 case "toc":
                     kind = PartKind.Toc;
                     break;
                 default:
-                    binder.Error(kindEntry.Value, "'kind' must be content, cover, or toc.");
+                    binder.Error(kindEntry.Value, "'kind' must be content, cover, back-cover, or toc.");
                     return null;
             }
         }
 
-        var kindName = kind.ToString().ToLowerInvariant();
+        var kindName = kind == PartKind.BackCover ? "back-cover" : kind.ToString().ToLowerInvariant();
         var valid = kind == PartKind.Content ? ContentKeys : FrameKeys;
         foreach (var entry in map.Entries.Where(e => !valid.Contains(e.Key) && AllPartKeys.Contains(e.Key)))
         {

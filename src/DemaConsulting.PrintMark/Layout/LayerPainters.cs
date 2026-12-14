@@ -66,7 +66,8 @@ internal sealed class PageFieldContext : FieldContext
 /// <param name="Fonts">The fonts to measure with.</param>
 /// <param name="Layouter">The layouter that makes text showable and reports characters that cannot be shown.</param>
 /// <param name="Diagnostics">Receives the problems found; the caller removes duplicates.</param>
-internal sealed record FurnitureContext(Theme Theme, FontLibrary Fonts, BlockLayouter Layouter, List<Diagnostic> Diagnostics);
+/// <param name="Images">The images that layers draw, or <see langword="null"/> for none.</param>
+internal sealed record FurnitureContext(Theme Theme, FontLibrary Fonts, BlockLayouter Layouter, List<Diagnostic> Diagnostics, ImageLibrary? Images = null);
 
 /// <summary>
 ///     Turns the header and footer of a page template into placed items: the one place that knows how a slot row and a
@@ -180,7 +181,7 @@ internal static class LayerPainters
             foreach (var cell in new[] { row.Left, row.Center, row.Right }.Where(cell => cell is not null).Cast<SlotCell>())
             {
                 var text = StyleText(cell.Style ?? slots.Style ?? template.Style, context);
-                height = Math.Max(height, cell.Lines.Count * text.LineHeight * text.Size);
+                height = Math.Max(height, BlockHeight(cell, text, cell.Lines.Count));
             }
         }
 
@@ -273,7 +274,7 @@ internal static class LayerPainters
     }
 
     private static TextStyle StyleText(string name, FurnitureContext context) =>
-        context.Theme.Styles.TryGetValue(name, out var style) ? style.Text : context.Theme.Furniture.Text;
+        context.Theme.FindText(name) ?? context.Theme.Furniture.Text;
 
     private static (double Top, double Bottom)? PaintRow(
         RowLayer layer,
@@ -318,11 +319,17 @@ internal static class LayerPainters
             return null;
         }
 
-        var rowHeight = cells.Max(c => c.Lines.Count * c.Style.LineHeight * c.Style.Size);
+        var rowHeight = cells.Max(c => BlockHeight(c.Cell, c.Style, c.Lines.Count));
         var top = layer.IsFooter ? template.Geometry.Height - template.FooterDistance - rowHeight : template.HeaderDistance;
 
-        // A cell takes the room its text needs; when the row is too full the widest cell gives way first
-        var natural = cells.Select(c => c.Lines.Max(line => c.Face.Measure(line, c.Style.Size))).ToArray();
+        // A cell takes the room its text needs (and its box the padding around it); when the row is too full the widest
+        // cell gives way first
+        var extra = cells.Select(c => c.Cell.Box is { } box ? box.Padding.Left + box.Padding.Right : 0).ToArray();
+        var natural = cells
+            .Select((c, i) => c.Cell.Box is { } box
+                ? box.Width ?? Math.Max(box.MinWidth, c.Lines.Max(line => c.Face.Measure(line, c.Style.Size)) + extra[i])
+                : c.Lines.Max(line => c.Face.Measure(line, c.Style.Size)))
+            .ToArray();
         var limits = natural.ToArray();
         foreach (var index in Enumerable.Range(0, cells.Count).OrderByDescending(i => natural[i]))
         {
@@ -333,31 +340,76 @@ internal static class LayerPainters
 
         for (var i = 0; i < cells.Count; i++)
         {
-            var (_, cellPosition, style, face, lines) = cells[i];
+            var (cell, cellPosition, style, face, lines) = cells[i];
             var lineHeight = style.LineHeight * style.Size;
+            var box = cell.Box;
+            var outer = limits[i];
+            var outerX = cellPosition switch
+            {
+                1 => frame.X + ((frame.Width - outer) / 2),
+                2 => frame.X + frame.Width - outer,
+                _ => frame.X
+            };
+            var padding = box?.Padding ?? new Insets(0, 0, 0, 0);
+            var linesHeight = lines.Count * lineHeight;
+            var boxHeight = Math.Max(box?.Height ?? 0, linesHeight + padding.Top + padding.Bottom);
+            if (box is { Background: { } background })
+            {
+                items.Add(new PlacedShape(new Area(outerX, top, outer, boxHeight), false, 1, 0, background, null, 0, box.Radius));
+            }
+
+            var textTop = top + (box is null ? 0 : padding.Top + Math.Max(0, (boxHeight - padding.Top - padding.Bottom - linesHeight) / 2));
             for (var k = 0; k < lines.Count; k++)
             {
-                var text = FitToWidth(lines[k], face, style.Size, limits[i]);
+                var text = FitToWidth(lines[k], face, style.Size, outer - (box is null ? 0 : padding.Left + padding.Right));
                 if (text.Length == 0)
                 {
                     continue;
                 }
 
                 var width = face.Measure(text, style.Size);
-                var x = cellPosition switch
-                {
-                    1 => frame.X + ((frame.Width - width) / 2),
-                    2 => frame.X + frame.Width - width,
-                    _ => frame.X
-                };
-                var lineTop = top + (k * lineHeight);
+                var x = box is null
+                    ? outerX + (cellPosition switch { 1 => (outer - width) / 2, 2 => outer - width, _ => 0 })
+                    : outerX + padding.Left + ((outer - padding.Left - padding.Right - width) / 2);
+                var lineTop = textTop + (k * lineHeight);
                 var baseline = lineTop + face.BaselineOffset(style.Size, lineHeight);
                 var run = new PlacedRun(text, face, style.Size, style.Color, x, width, false, false, null, null);
                 items.Add(new PlacedText(new Area(x, lineTop, width, lineHeight), baseline, [run], 0, role, null));
             }
+
+            if (cell.Rule is { } rule)
+            {
+                var y = top + boxHeight + CellRuleGap;
+                if (rule.Style == RuleLineStyle.Single)
+                {
+                    items.Add(new PlacedRule(new Area(outerX, y, outer, rule.Thickness), rule.Color));
+                }
+                else
+                {
+                    var thin = (rule.Thickness - rule.Gap) / 2;
+                    items.Add(new PlacedRule(new Area(outerX, y, outer, thin), rule.Color));
+                    items.Add(new PlacedRule(new Area(outerX, y + thin + rule.Gap, outer, thin), rule.Color));
+                }
+            }
         }
 
         return (top, top + rowHeight);
+    }
+
+    private const double CellRuleGap = 2;
+
+    /// <summary>
+    ///     Computes the height of a cell: its lines, the padding of its box, a fixed box height, and its rule.
+    /// </summary>
+    private static double BlockHeight(SlotCell cell, TextStyle style, int lineCount)
+    {
+        var height = lineCount * style.LineHeight * style.Size;
+        if (cell.Box is { } box)
+        {
+            height = Math.Max(box.Height ?? 0, height + box.Padding.Top + box.Padding.Bottom);
+        }
+
+        return cell.Rule is { } rule ? height + CellRuleGap + rule.Thickness : height;
     }
 
     private static void PaintRule(RuleLayer layer, PageTemplate template, PageFrame frame, (double Top, double Bottom)? extent, List<PlacedItem> items)

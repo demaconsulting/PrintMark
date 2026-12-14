@@ -176,7 +176,10 @@ internal enum ItemRole
     Header,
 
     /// <summary>Running footer text, which is page decoration and is not part of the document structure.</summary>
-    Footer
+    Footer,
+
+    /// <summary>Text of a layer that is decoration (a badge number, a watermark); drawn as an artifact.</summary>
+    Decoration
 }
 
 /// <summary>
@@ -274,6 +277,55 @@ internal sealed record PlacedRule(Area Bounds, Rgb Color) : PlacedItem(Bounds);
 /// <param name="Bounds">The rectangle to fill.</param>
 /// <param name="Color">The fill color.</param>
 internal sealed record PlacedFill(Area Bounds, Rgb Color) : PlacedItem(Bounds);
+
+/// <summary>
+///     Decoration of a page that a layer paints, behind or in front of the content: a shape, a picture, or a block of
+///     text. Decoration is drawn as artifacts (text that is content of the document excepted), so the structure of the
+///     document is untouched.
+/// </summary>
+/// <param name="Bounds">The rectangle of the item; pictures and text are clipped to it.</param>
+/// <param name="Over">Whether the item is drawn after the content (otherwise before it).</param>
+/// <param name="Opacity">The opacity from 0 to 1.</param>
+/// <param name="Rotate">The rotation about the center of <paramref name="Bounds"/> in degrees, counterclockwise.</param>
+internal abstract record PlacedDecoration(Area Bounds, bool Over, double Opacity, double Rotate) : PlacedItem(Bounds);
+
+/// <summary>
+///     A filled and/or outlined (rounded) rectangle.
+/// </summary>
+/// <param name="Bounds">The rectangle.</param>
+/// <param name="Over">Whether the shape is drawn over the content.</param>
+/// <param name="Opacity">The opacity.</param>
+/// <param name="Rotate">The rotation.</param>
+/// <param name="Fill">The fill color, or <see langword="null"/>.</param>
+/// <param name="Stroke">The outline color, or <see langword="null"/>.</param>
+/// <param name="StrokeWidth">The outline width in points.</param>
+/// <param name="Radius">The corner radius in points.</param>
+internal sealed record PlacedShape(Area Bounds, bool Over, double Opacity, double Rotate, Rgb? Fill, Rgb? Stroke, double StrokeWidth, double Radius)
+    : PlacedDecoration(Bounds, Over, Opacity, Rotate);
+
+/// <summary>
+///     An image drawn into a rectangle and clipped to a box.
+/// </summary>
+/// <param name="Bounds">The box that clips the image.</param>
+/// <param name="Over">Whether the image is drawn over the content.</param>
+/// <param name="Opacity">The opacity.</param>
+/// <param name="Rotate">The rotation.</param>
+/// <param name="Image">The image.</param>
+/// <param name="Draw">The rectangle that the whole image is drawn in (larger than <paramref name="Bounds"/> for a cover fit).</param>
+internal sealed record PlacedPicture(Area Bounds, bool Over, double Opacity, double Rotate, DemaConsulting.PdfKit.PdfImage Image, Area Draw)
+    : PlacedDecoration(Bounds, Over, Opacity, Rotate);
+
+/// <summary>
+///     Lines of text of a text layer, clipped to a box.
+/// </summary>
+/// <param name="Bounds">The box that clips the text.</param>
+/// <param name="Over">Whether the text is drawn over the content.</param>
+/// <param name="Opacity">The opacity.</param>
+/// <param name="Rotate">The rotation.</param>
+/// <param name="Lines">The lines; those of document content carry their structure element and role <see cref="ItemRole.Content"/>.</param>
+/// <param name="Watermark">Whether the text is decoration and is marked as a watermark.</param>
+internal sealed record PlacedTextBlock(Area Bounds, bool Over, double Opacity, double Rotate, IReadOnlyList<PlacedText> Lines, bool Watermark)
+    : PlacedDecoration(Bounds, Over, Opacity, Rotate);
 
 /// <summary>
 ///     The clickable rectangle of a hyperlink on one line.

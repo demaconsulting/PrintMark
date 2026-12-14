@@ -301,6 +301,12 @@ internal sealed class PdfRenderer
     {
         var items = page.Items;
 
+        // Decoration of the layers that goes behind the content (and the boxes of the header and footer cells)
+        foreach (var decoration in items.OfType<PlacedDecoration>().Where(item => !item.Over))
+        {
+            DrawDecoration(pdfPage, content, decoration);
+        }
+
         // Panels and bars are drawn first, in as few rectangles as possible: a panel that layout cut into one rectangle
         // per line would show hairline seams between the lines in some viewers, and nothing is ever drawn under text
         foreach (var (bounds, color) in MergeFills(items))
@@ -325,6 +331,110 @@ internal sealed class PdfRenderer
             }
 
             // Fills were drawn above; link areas are handled together with their line of text and need no drawing
+        }
+
+        foreach (var decoration in items.OfType<PlacedDecoration>().Where(item => item.Over))
+        {
+            DrawDecoration(pdfPage, content, decoration);
+        }
+    }
+
+    /// <summary>
+    ///     Draws one piece of layer decoration: opacity, rotation, and clipping are set for it alone.
+    /// </summary>
+    /// <param name="pdfPage">The PDF page.</param>
+    /// <param name="content">The content builder.</param>
+    /// <param name="item">The decoration.</param>
+    private void DrawDecoration(PdfPage pdfPage, PdfContentBuilder content, PlacedDecoration item)
+    {
+        var bounds = item.Bounds;
+        content.SaveState();
+        if (item.Opacity < 1)
+        {
+            content.SetGraphicsState(new PdfExtGState { FillAlpha = item.Opacity, StrokeAlpha = item.Opacity });
+        }
+
+        if (item.Rotate != 0)
+        {
+            var centerX = bounds.X + (bounds.Width / 2);
+            var centerY = _pageHeight - (bounds.Y + (bounds.Height / 2));
+            content.Translate(centerX, centerY).Rotate(item.Rotate).Translate(-centerX, -centerY);
+        }
+
+        switch (item)
+        {
+            case PlacedShape shape:
+                DrawShape(content, shape);
+                break;
+            case PlacedPicture picture:
+                content.Rectangle(bounds.X, _pageHeight - bounds.Bottom, bounds.Width, bounds.Height).Clip().EndPath();
+                using (content.Artifact(PdfArtifactType.Layout))
+                {
+                    content.DrawImage(
+                        picture.Image,
+                        picture.Draw.X,
+                        _pageHeight - picture.Draw.Bottom,
+                        picture.Draw.Width,
+                        picture.Draw.Height);
+                }
+
+                break;
+            case PlacedTextBlock block:
+                content.Rectangle(bounds.X, _pageHeight - bounds.Bottom, bounds.Width, bounds.Height).Clip().EndPath();
+                foreach (var line in block.Lines)
+                {
+                    if (line.Role == ItemRole.Content)
+                    {
+                        DrawContent(pdfPage, content, line, []);
+                    }
+                    else
+                    {
+                        DrawDecorationText(content, line, block.Watermark);
+                    }
+                }
+
+                break;
+        }
+
+        content.RestoreState();
+    }
+
+    private void DrawShape(PdfContentBuilder content, PlacedShape shape)
+    {
+        var bounds = shape.Bounds;
+        using (content.Artifact(PdfArtifactType.Layout))
+        {
+            if (shape.Fill is { } fill)
+            {
+                content.SetFillColor(ToPdfColor(fill)).RoundedRectangle(bounds.X, _pageHeight - bounds.Bottom, bounds.Width, bounds.Height, shape.Radius).Fill();
+            }
+
+            if (shape.Stroke is { } stroke && shape.StrokeWidth > 0)
+            {
+                // The outline lies inside the box, like a border, so that a box of the size of the page keeps its edge
+                var half = shape.StrokeWidth / 2;
+                content.SetStrokeColor(ToPdfColor(stroke))
+                    .SetLineWidth(shape.StrokeWidth)
+                    .RoundedRectangle(
+                        bounds.X + half,
+                        _pageHeight - bounds.Bottom + half,
+                        Math.Max(0, bounds.Width - shape.StrokeWidth),
+                        Math.Max(0, bounds.Height - shape.StrokeWidth),
+                        Math.Max(0, shape.Radius - half))
+                    .Stroke();
+            }
+        }
+    }
+
+    private void DrawDecorationText(PdfContentBuilder content, PlacedText line, bool watermark)
+    {
+        var baseline = _pageHeight - line.Baseline;
+        using (watermark ? content.Artifact(PdfArtifactType.Pagination, PdfArtifactSubtype.Watermark) : content.Artifact(PdfArtifactType.Layout))
+        {
+            foreach (var run in line.Runs)
+            {
+                DrawRun(content, run, baseline, 0);
+            }
         }
     }
 

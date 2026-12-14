@@ -458,6 +458,28 @@ internal sealed record Theme(
     }
 
     /// <summary>
+    ///     Finds the text style of a style name: a custom style, <c>furn</c>, <c>body</c>, <c>h1</c> to <c>h6</c>, or <c>code</c>.
+    /// </summary>
+    /// <param name="name">The style name.</param>
+    /// <returns>The text style, or <see langword="null"/> when the name is not defined.</returns>
+    public TextStyle? FindText(string name)
+    {
+        if (Styles.TryGetValue(name, out var custom))
+        {
+            return custom.Text;
+        }
+
+        return name switch
+        {
+            "furn" => Furniture.Text,
+            "body" => Body.Text,
+            "code" => Code.Text,
+            ['h', >= '1' and <= '6'] => Headings[name[1] - '1'].Text,
+            _ => null
+        };
+    }
+
+    /// <summary>
     ///     Gets the style for one heading level.
     /// </summary>
     /// <param name="level">The heading level, 1 (most important) through 6.</param>

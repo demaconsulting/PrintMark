@@ -172,7 +172,8 @@ internal sealed record Margins(Length Top, Length Right, Length Bottom, Length L
 ///     How flowing content is placed in the frame.
 /// </summary>
 /// <param name="Valign">The vertical placement (a later release honors anything but top).</param>
-internal sealed record ContentSpec(ContentValign Valign);
+/// <param name="None">Whether the template has no flowing content (a cover-like page); the frame is then only a reference for layers.</param>
+internal sealed record ContentSpec(ContentValign Valign, bool None = false);
 
 /// <summary>
 ///     A rule drawn between a header or footer and the content.
@@ -188,7 +189,20 @@ internal sealed record RuleSpec(RuleLineStyle Style, Rgb Color, double Thickness
 /// </summary>
 /// <param name="Lines">The lines, each a field template; empty lines are dropped when the page is built.</param>
 /// <param name="Style">The name of the style of the cell, or <see langword="null"/> for the style of the row.</param>
-internal sealed record SlotCell(IReadOnlyList<string> Lines, string? Style);
+/// <param name="Box">The box behind the text of the cell (a badge), or <see langword="null"/> for none.</param>
+/// <param name="Rule">A line under the text of the cell, or <see langword="null"/> for none.</param>
+internal sealed record SlotCell(IReadOnlyList<string> Lines, string? Style, CellBox? Box = null, RuleSpec? Rule = null);
+
+/// <summary>
+///     The box around the text of a header or footer cell: a badge.
+/// </summary>
+/// <param name="Background">The fill behind the text, or <see langword="null"/> for none.</param>
+/// <param name="Padding">The space between the text and the edge of the box, in points.</param>
+/// <param name="MinWidth">The least width of the box, in points; the text is centered in a wider box.</param>
+/// <param name="Width">The fixed width of the box, or <see langword="null"/> to fit the text.</param>
+/// <param name="Height">The fixed height of the box, or <see langword="null"/> to fit the text.</param>
+/// <param name="Radius">The corner radius, in points.</param>
+internal sealed record CellBox(Rgb? Background, Insets Padding, double MinWidth, double? Width, double? Height, double Radius);
 
 /// <summary>
 ///     A row of three cells.
@@ -333,7 +347,136 @@ internal sealed record RuleLayer(
     bool IsFooter) : Layer(Id, Z, On, When, Opacity, Box);
 
 /// <summary>
-///     A named page master: size, margins, header and footer, and (in a later release) layers.
+///     How an image fills its box.
+/// </summary>
+internal enum ImageFit
+{
+    /// <summary>Scaled to cover the box; what overflows is clipped.</summary>
+    Cover,
+
+    /// <summary>Scaled to lie inside the box, keeping the proportions.</summary>
+    Contain,
+
+    /// <summary>Stretched to the box.</summary>
+    Stretch
+}
+
+/// <summary>
+///     One paragraph of a text layer: field text in a style.
+/// </summary>
+/// <param name="Style">The name of the style, or <see langword="null"/> for the style of the layer or template.</param>
+/// <param name="Text">The field template; a line feed is a forced line break.</param>
+/// <param name="Align">The alignment of this paragraph, or <see langword="null"/> for the alignment of the layer.</param>
+internal sealed record TextEntry(string? Style, string Text, TextAlignment? Align);
+
+/// <summary>
+///     A filled and/or outlined rectangle.
+/// </summary>
+/// <param name="Id">The identifier.</param>
+/// <param name="Z">The layer position.</param>
+/// <param name="On">The side restriction.</param>
+/// <param name="When">The condition field.</param>
+/// <param name="Opacity">The opacity.</param>
+/// <param name="Box">The box.</param>
+/// <param name="Fill">The fill color, or <see langword="null"/> for none.</param>
+/// <param name="Stroke">The outline color, or <see langword="null"/> for none.</param>
+/// <param name="StrokeWidth">The outline width in points.</param>
+/// <param name="Radius">The corner radius in points.</param>
+internal sealed record RectLayer(
+    string? Id,
+    LayerZ Z,
+    PageSide? On,
+    string? When,
+    double Opacity,
+    Box Box,
+    Rgb? Fill,
+    Rgb? Stroke,
+    double StrokeWidth,
+    double Radius) : Layer(Id, Z, On, When, Opacity, Box);
+
+/// <summary>
+///     A PNG or JPEG image.
+/// </summary>
+/// <param name="Id">The identifier.</param>
+/// <param name="Z">The layer position.</param>
+/// <param name="On">The side restriction.</param>
+/// <param name="When">The condition field.</param>
+/// <param name="Opacity">The opacity.</param>
+/// <param name="Box">The box.</param>
+/// <param name="Src">The path of the image (a field template), as a scope path or relative to a resource folder.</param>
+/// <param name="Fit">How the image fills the box.</param>
+/// <param name="FocusX">Which part of an overflowing image stays visible, horizontally: 0 = left edge, 1 = right edge.</param>
+/// <param name="FocusY">The same, vertically: 0 = top, 1 = bottom.</param>
+/// <param name="Rotate">The rotation about the center of the box in degrees, counterclockwise.</param>
+internal sealed record ImageLayer(
+    string? Id,
+    LayerZ Z,
+    PageSide? On,
+    string? When,
+    double Opacity,
+    Box Box,
+    string Src,
+    ImageFit Fit,
+    double FocusX,
+    double FocusY,
+    double Rotate) : Layer(Id, Z, On, When, Opacity, Box);
+
+/// <summary>
+///     Styled text in a box, wrapped to its width and clipped to it.
+/// </summary>
+/// <param name="Id">The identifier.</param>
+/// <param name="Z">The layer position.</param>
+/// <param name="On">The side restriction.</param>
+/// <param name="When">The condition field.</param>
+/// <param name="Opacity">The opacity.</param>
+/// <param name="Box">The box; a missing height is the height of the text.</param>
+/// <param name="Entries">The paragraphs.</param>
+/// <param name="Align">The horizontal alignment.</param>
+/// <param name="Valign">The vertical alignment in a box that is taller than its text.</param>
+/// <param name="Gap">The space between paragraphs in points.</param>
+/// <param name="Background">The fill behind the box, or <see langword="null"/> for none.</param>
+/// <param name="Padding">The space between the box and the text.</param>
+/// <param name="Rotate">The rotation about the center of the box in degrees, counterclockwise.</param>
+/// <param name="Artifact">Whether the text is decoration (a watermark) instead of content of the document.</param>
+/// <param name="Radius">The corner radius of the background in points.</param>
+internal sealed record TextLayer(
+    string? Id,
+    LayerZ Z,
+    PageSide? On,
+    string? When,
+    double Opacity,
+    Box Box,
+    IReadOnlyList<TextEntry> Entries,
+    TextAlignment Align,
+    ContentValign Valign,
+    double Gap,
+    Rgb? Background,
+    Insets Padding,
+    double Rotate,
+    bool Artifact,
+    double Radius) : Layer(Id, Z, On, When, Opacity, Box);
+
+/// <summary>
+///     A line: horizontal when the box is wider than high, otherwise vertical, through the middle of the box.
+/// </summary>
+/// <param name="Id">The identifier.</param>
+/// <param name="Z">The layer position.</param>
+/// <param name="On">The side restriction.</param>
+/// <param name="When">The condition field.</param>
+/// <param name="Opacity">The opacity.</param>
+/// <param name="Box">The box.</param>
+/// <param name="Rule">The look of the line.</param>
+internal sealed record LineLayer(
+    string? Id,
+    LayerZ Z,
+    PageSide? On,
+    string? When,
+    double Opacity,
+    Box Box,
+    RuleSpec Rule) : Layer(Id, Z, On, When, Opacity, Box);
+
+/// <summary>
+///     A named page master: size, margins, header and footer, and layers.
 /// </summary>
 /// <param name="Name">The name of the template.</param>
 /// <param name="Geometry">The page size.</param>
@@ -344,7 +487,8 @@ internal sealed record RuleLayer(
 /// <param name="Style">The default style name of the furniture text.</param>
 /// <param name="HeaderDistance">Distance of the header from the top edge in points.</param>
 /// <param name="FooterDistance">Distance of the footer from the bottom edge in points.</param>
-/// <param name="Layers">The extra layers (empty until the layer release).</param>
+/// <param name="Layers">The layers in painting order (the background first).</param>
+/// <param name="ScopedTheme">The theme with the <c>styles</c> of the template applied, or <see langword="null"/> when the template has none.</param>
 internal sealed record PageTemplate(
     string Name,
     PageGeometry Geometry,
@@ -355,7 +499,8 @@ internal sealed record PageTemplate(
     string Style,
     double HeaderDistance,
     double FooterDistance,
-    IReadOnlyList<Layer> Layers);
+    IReadOnlyList<Layer> Layers,
+    Theme? ScopedTheme = null);
 
 /// <summary>
 ///     The typographic switches of a theme.
@@ -439,7 +584,8 @@ internal sealed record FontSpec(string Family, string Regular, string? Bold, str
 ///     The template of the blank pages that start rules insert, or <see langword="null"/> for the built-in blank page
 ///     (the geometry of the page before it, no header, no footer).
 /// </param>
-internal sealed record ThemeDefaults(string ContentTemplate, string CoverTemplate, string TocTemplate, string? BlankTemplate = null)
+/// <param name="BackCoverTemplate">The template of back cover parts.</param>
+internal sealed record ThemeDefaults(string ContentTemplate, string CoverTemplate, string TocTemplate, string? BlankTemplate = null, string BackCoverTemplate = "back-cover")
 {
     /// <summary>
     ///     Gets the built-in defaults.

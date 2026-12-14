@@ -18,6 +18,10 @@ internal enum PartKind
     Cover,
 
     /// <summary>
+    ///     A page built from a template only, with no flowing content, that closes the document (a back cover).
+    /// </summary>
+    BackCover,
+    /// <summary>
     ///     A table of contents (not rendered yet).
     /// </summary>
     Toc
