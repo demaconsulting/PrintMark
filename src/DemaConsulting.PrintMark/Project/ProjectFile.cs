@@ -1,0 +1,588 @@
+using DemaConsulting.FileScope;
+
+namespace DemaConsulting.PrintMark.Project;
+
+/// <summary>
+///     Turns the path texts of project and Pandoc files into paths that a file scope can open.
+/// </summary>
+/// <remarks>
+///     A path written in a file is relative to a folder that depends on the kind of file (the folder of the project
+///     file for a native project, the working folder for Pandoc defaults); the text <c>${.}</c> stands for the folder of
+///     the file itself. A rooted path is kept as it is: whether it is allowed is decided by the scope that opens it.
+///     Results use forward slashes so that names in diagnostics do not depend on the platform.
+/// </remarks>
+internal static class ProjectPaths
+{
+    /// <summary>
+    ///     The text that stands for the folder of the file that contains it.
+    /// </summary>
+    private const string FileFolderToken = "${.}";
+
+    /// <summary>
+    ///     Gets the folder of a file path.
+    /// </summary>
+    /// <param name="path">The path of a file.</param>
+    /// <returns>The folder, or an empty string for a path with no folder.</returns>
+    public static string FolderOf(string path)
+    {
+        var folder = Path.GetDirectoryName(path);
+        return folder is null ? string.Empty : FsPath.ToForwardSlashes(folder);
+    }
+
+    /// <summary>
+    ///     Resolves a path text against a base folder.
+    /// </summary>
+    /// <param name="text">The path as written.</param>
+    /// <param name="baseFolder">The folder that relative paths are relative to; empty for the base folder of the scope.</param>
+    /// <param name="fileFolder">The folder of the file that contains the text, for <c>${.}</c>.</param>
+    /// <param name="resolved">Receives the path.</param>
+    /// <param name="problem">Receives the reason when the path is malformed.</param>
+    /// <returns><see langword="true"/> when the text is a well-formed path.</returns>
+    public static bool TryResolve(string text, string baseFolder, string fileFolder, out string resolved, out string problem)
+    {
+        resolved = string.Empty;
+        problem = string.Empty;
+
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            problem = "A path must not be empty.";
+            return false;
+        }
+
+        try
+        {
+            // The folder of the file is already a path for the scope, so a text that starts from it is not joined again
+            var anchored = text.Contains(FileFolderToken, StringComparison.Ordinal);
+            var expanded = text.Replace(FileFolderToken, fileFolder.Length == 0 ? "." : fileFolder, StringComparison.Ordinal);
+            var joined = anchored || Path.IsPathRooted(expanded) ? expanded : FsPath.Join(baseFolder, expanded);
+            resolved = FsPath.ToForwardSlashes(FsPath.Normalize(joined));
+            return true;
+        }
+        catch (PathException ex)
+        {
+            problem = $"'{text}' is not a valid path: {ex.Message}";
+            return false;
+        }
+    }
+
+    /// <summary>
+    ///     Resolves a list of path texts, reporting the malformed ones.
+    /// </summary>
+    /// <param name="node">The node holding a text or a list of texts.</param>
+    /// <param name="what">Names the value in messages.</param>
+    /// <param name="binder">The binder that reports problems.</param>
+    /// <param name="baseFolder">The folder that relative paths are relative to.</param>
+    /// <param name="fileFolder">The folder of the file, for <c>${.}</c>.</param>
+    /// <returns>The resolved paths in order.</returns>
+    public static List<string> ResolveList(YamlNode node, string what, YamlBinder binder, string baseFolder, string fileFolder)
+    {
+        var result = new List<string>();
+        foreach (var text in binder.AsTextList(node, what))
+        {
+            if (TryResolve(text, baseFolder, fileFolder, out var resolved, out var problem))
+            {
+                result.Add(resolved);
+            }
+            else
+            {
+                binder.Error(node, $"{what}: {problem}");
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    ///     Tests whether a path text contains a glob wildcard.
+    /// </summary>
+    /// <param name="text">The path text.</param>
+    /// <returns><see langword="true"/> when the text has <c>*</c>, <c>?</c>, or <c>[</c>.</returns>
+    public static bool IsPattern(string text) => text.AsSpan().IndexOfAny('*', '?', '[') >= 0;
+}
+
+/// <summary>
+///     The contents of a project as read from a native <c>printmark.yaml</c> or imported from Pandoc defaults: the
+///     one model that <see cref="ProjectLoader"/> works from.
+/// </summary>
+/// <remarks>
+///     All paths are already resolved (see <see cref="ProjectPaths"/>). The theme files, the overrides node tree, and
+///     the resource path are carried through unchanged for the theme layering step; the layout and page runs are
+///     parsed and stored but not used yet.
+/// </remarks>
+/// <param name="Path">The path of the file the project was read from.</param>
+/// <param name="Folder">The folder of that file.</param>
+/// <param name="Output">The output name template, or null.</param>
+/// <param name="Language">The language tag, or null.</param>
+/// <param name="MetadataFiles">The metadata files in order, as paths.</param>
+/// <param name="Metadata">The inline metadata.</param>
+/// <param name="ThemeFiles">The theme files in order, as paths.</param>
+/// <param name="Overrides">The <c>overrides</c> node tree (a partial theme) for the theme binder, or null.</param>
+/// <param name="ResourcePath">The resource search folders in order.</param>
+/// <param name="NumberHeadings">Whether headings are numbered.</param>
+/// <param name="Runs">The page runs by name.</param>
+/// <param name="FirstPageSide">The side of the first physical page (<c>recto</c> or <c>verso</c>), or null.</param>
+/// <param name="Strict">Whether warnings are errors.</param>
+/// <param name="Parts">All parts in order, including the kinds that are not rendered yet.</param>
+internal sealed record ProjectFile(
+    string Path,
+    string Folder,
+    string? Output,
+    string? Language,
+    IReadOnlyList<string> MetadataFiles,
+    MetaMap Metadata,
+    IReadOnlyList<string> ThemeFiles,
+    YamlNode? Overrides,
+    IReadOnlyList<string> ResourcePath,
+    bool NumberHeadings,
+    IReadOnlyDictionary<string, RunSpec> Runs,
+    string? FirstPageSide,
+    bool Strict,
+    IReadOnlyList<PartSpec> Parts)
+{
+    /// <summary>
+    ///     The name of the page run that parts join when they name none.
+    /// </summary>
+    public const string DefaultRun = "main";
+
+    /// <summary>
+    ///     The identifier of the part that the top-level <c>files</c> shorthand creates.
+    /// </summary>
+    public const string ShorthandPartId = "body";
+
+    private static readonly string[] TopLevelKeys =
+    [
+        "printmark", "output", "language", "metadata-files", "metadata", "theme", "overrides", "resource-path",
+        "heading-numbers", "page-runs", "layout", "strict", "parts", "files"
+    ];
+
+    private static readonly string[] ContentKeys = ["id", "kind", "files", "each-file", "template", "first-template", "start", "run", "restart"];
+
+    private static readonly string[] FrameKeys = ["id", "kind", "template", "run"];
+
+    private static readonly string[] AllPartKeys = [.. ContentKeys.Union(FrameKeys)];
+
+    /// <summary>
+    ///     Reads a native project file.
+    /// </summary>
+    /// <param name="root">The root map of the file; must contain <c>printmark</c>.</param>
+    /// <param name="path">The path of the file.</param>
+    /// <param name="diagnostics">Receives the problems found.</param>
+    /// <returns>The project, or <see langword="null"/> when a problem makes it unusable.</returns>
+    public static ProjectFile? Parse(YamlMap root, string path, List<Diagnostic> diagnostics)
+    {
+        var binder = new YamlBinder(diagnostics);
+        var folder = ProjectPaths.FolderOf(path);
+        var errorsBefore = diagnostics.Count(d => d.Severity == DiagnosticSeverity.Error);
+
+        binder.CheckKeys(root, TopLevelKeys, "the project file");
+        CheckVersion(root, binder);
+
+        var output = Optional(root, "output", binder, node => binder.AsText(node, "'output'"));
+        var language = Optional(root, "language", binder, node => binder.AsText(node, "'language'"));
+        var strict = Optional(root, "strict", binder, node => binder.AsBool(node, "'strict'")) ?? false;
+        var metadataFiles = ReadPaths(root, "metadata-files", binder, folder);
+        var themeFiles = ReadPaths(root, "theme", binder, folder);
+        var resourcePath = ReadPaths(root, "resource-path", binder, folder);
+        var metadata = root.Find("metadata") is { } metadataEntry
+            ? DocumentMetadata.FromRoot(metadataEntry.Value, diagnostics, DiagnosticSeverity.Error)
+            : MetaMap.Empty;
+        var numberHeadings = ReadHeadingNumbers(root, binder);
+        var runs = ReadPageRuns(root, binder);
+        var side = ReadLayout(root, binder);
+        var parts = ReadParts(root, binder, folder);
+
+        var overrides = root.Find("overrides")?.Value;
+        if (overrides is not null && binder.AsMap(overrides, "'overrides'") is null)
+        {
+            overrides = null;
+        }
+
+        if (diagnostics.Count(d => d.Severity == DiagnosticSeverity.Error) > errorsBefore)
+        {
+            return null;
+        }
+
+        return new ProjectFile(
+            path, folder, output, language, metadataFiles, metadata, themeFiles, overrides, resourcePath,
+            numberHeadings, runs, side, strict, parts);
+    }
+
+    /// <summary>
+    ///     Checks the format version.
+    /// </summary>
+    /// <param name="root">The root map.</param>
+    /// <param name="binder">The binder that reports problems.</param>
+    private static void CheckVersion(YamlMap root, YamlBinder binder)
+    {
+        var version = root.Find("printmark")!.Value;
+        if (version is not YamlScalar { Value: "1" })
+        {
+            binder.Error(version, "This version of PrintMark reads 'printmark: 1' project files.");
+        }
+    }
+
+    /// <summary>
+    ///     Reads an optional key through a reader function.
+    /// </summary>
+    /// <typeparam name="T">The type of the value.</typeparam>
+    /// <param name="map">The map.</param>
+    /// <param name="key">The key.</param>
+    /// <param name="binder">The binder.</param>
+    /// <param name="read">The function that reads the node.</param>
+    /// <returns>The value, or default when the key is absent or wrong.</returns>
+    private static T? Optional<T>(YamlMap map, string key, YamlBinder binder, Func<YamlNode, T?> read)
+    {
+        _ = binder;
+        return map.Find(key) is { } entry ? read(entry.Value) : default;
+    }
+
+    /// <summary>
+    ///     Reads a key that holds paths relative to the project folder.
+    /// </summary>
+    /// <param name="map">The map.</param>
+    /// <param name="key">The key.</param>
+    /// <param name="binder">The binder.</param>
+    /// <param name="folder">The project folder.</param>
+    /// <returns>The paths.</returns>
+    private static List<string> ReadPaths(YamlMap map, string key, YamlBinder binder, string folder) =>
+        map.Find(key) is { } entry ? ProjectPaths.ResolveList(entry.Value, $"'{key}'", binder, folder, folder) : [];
+
+    /// <summary>
+    ///     Reads <c>heading-numbers</c>.
+    /// </summary>
+    /// <param name="root">The root map.</param>
+    /// <param name="binder">The binder.</param>
+    /// <returns>Whether numbering is enabled.</returns>
+    private static bool ReadHeadingNumbers(YamlMap root, YamlBinder binder)
+    {
+        if (root.Find("heading-numbers") is not { } entry || binder.AsMap(entry.Value, "'heading-numbers'") is not { } map)
+        {
+            return false;
+        }
+
+        binder.CheckKeys(map, ["enabled", "depth"], "'heading-numbers'");
+        if (map.Find("depth") is { } depth)
+        {
+            // The depth of numbering is a theme matter that arrives with the theme step
+            binder.Later(depth.Value, "'heading-numbers.depth'");
+        }
+
+        return map.Find("enabled") is { } enabled && binder.AsBool(enabled.Value, "'heading-numbers.enabled'") == true;
+    }
+
+    /// <summary>
+    ///     Reads <c>page-runs</c>: validated and stored, but not used yet.
+    /// </summary>
+    /// <param name="root">The root map.</param>
+    /// <param name="binder">The binder.</param>
+    /// <returns>The runs by name; the implicit <c>main</c> run when none is written.</returns>
+    private static Dictionary<string, RunSpec> ReadPageRuns(YamlMap root, YamlBinder binder)
+    {
+        var runs = new Dictionary<string, RunSpec>(StringComparer.Ordinal)
+        {
+            [DefaultRun] = new RunSpec(PageNumberStyle.Arabic, 1, BlankPolicy.Count)
+        };
+
+        if (root.Find("page-runs") is not { } entry || binder.AsMap(entry.Value, "'page-runs'") is not { } map)
+        {
+            return runs;
+        }
+
+        binder.Later(entry.Value, "Key 'page-runs'");
+        foreach (var run in map.Entries)
+        {
+            if (binder.AsMap(run.Value, $"Page run '{run.Key}'") is not { } runMap)
+            {
+                continue;
+            }
+
+            binder.CheckKeys(runMap, ["style", "start", "blanks"], $"page run '{run.Key}'");
+            var style = PageNumberStyle.Arabic;
+            if (runMap.Find("style") is { } styleEntry)
+            {
+                style = ParseStyle(styleEntry.Value, binder);
+            }
+
+            var start = runMap.Find("start") is { } startEntry ? binder.AsInt(startEntry.Value, "'start'", 1, 100000) ?? 1 : 1;
+            var blanks = BlankPolicy.Count;
+            if (runMap.Find("blanks") is { } blanksEntry)
+            {
+                blanks = binder.AsText(blanksEntry.Value, "'blanks'") switch
+                {
+                    "count" => BlankPolicy.Count,
+                    "skip" => BlankPolicy.Skip,
+                    _ => ReportBlanks(blanksEntry.Value, binder)
+                };
+            }
+
+            runs[run.Key] = new RunSpec(style, start, blanks);
+        }
+
+        return runs;
+    }
+
+    /// <summary>
+    ///     Parses a page number style name.
+    /// </summary>
+    /// <param name="node">The node.</param>
+    /// <param name="binder">The binder.</param>
+    /// <returns>The style; arabic after an error.</returns>
+    private static PageNumberStyle ParseStyle(YamlNode node, YamlBinder binder)
+    {
+        switch (binder.AsText(node, "'style'"))
+        {
+            case "arabic":
+                return PageNumberStyle.Arabic;
+            case "lower-roman":
+                return PageNumberStyle.LowerRoman;
+            case "upper-roman":
+                return PageNumberStyle.UpperRoman;
+            case "lower-alpha":
+                return PageNumberStyle.LowerAlpha;
+            case "upper-alpha":
+                return PageNumberStyle.UpperAlpha;
+            default:
+                binder.Error(node, "'style' must be arabic, lower-roman, upper-roman, lower-alpha, or upper-alpha.");
+                return PageNumberStyle.Arabic;
+        }
+    }
+
+    /// <summary>
+    ///     Reports a bad <c>blanks</c> value.
+    /// </summary>
+    /// <param name="node">The node.</param>
+    /// <param name="binder">The binder.</param>
+    /// <returns>The default policy.</returns>
+    private static BlankPolicy ReportBlanks(YamlNode node, YamlBinder binder)
+    {
+        binder.Error(node, "'blanks' must be count or skip.");
+        return BlankPolicy.Count;
+    }
+
+    /// <summary>
+    ///     Reads <c>layout</c>: validated and stored, but not used yet.
+    /// </summary>
+    /// <param name="root">The root map.</param>
+    /// <param name="binder">The binder.</param>
+    /// <returns>The side of the first page, or null.</returns>
+    private static string? ReadLayout(YamlMap root, YamlBinder binder)
+    {
+        if (root.Find("layout") is not { } entry || binder.AsMap(entry.Value, "'layout'") is not { } map)
+        {
+            return null;
+        }
+
+        binder.Later(entry.Value, "Key 'layout'");
+        binder.CheckKeys(map, ["first-page-side"], "'layout'");
+        if (map.Find("first-page-side") is not { } side)
+        {
+            return null;
+        }
+
+        var text = binder.AsText(side.Value, "'first-page-side'");
+        if (text is "recto" or "verso")
+        {
+            return text;
+        }
+
+        binder.Error(side.Value, "'first-page-side' must be recto or verso.");
+        return null;
+    }
+
+    /// <summary>
+    ///     Reads <c>parts</c> or the <c>files</c> shorthand.
+    /// </summary>
+    /// <param name="root">The root map.</param>
+    /// <param name="binder">The binder.</param>
+    /// <param name="folder">The project folder.</param>
+    /// <returns>The parts in order.</returns>
+    private static List<PartSpec> ReadParts(YamlMap root, YamlBinder binder, string folder)
+    {
+        var parts = new List<PartSpec>();
+        var files = root.Find("files");
+        var list = root.Find("parts");
+
+        if (files is not null && list is not null)
+        {
+            binder.Error(list.Value, "Use either the top-level 'files' or 'parts', not both.");
+            return parts;
+        }
+
+        if (files is not null)
+        {
+            var entries = ReadFileEntries(files.Value, "'files'", binder, folder);
+            parts.Add(NewContent(ShorthandPartId, entries));
+            return parts;
+        }
+
+        if (list is null)
+        {
+            binder.Error(root, "The project has no content: add 'files' or 'parts'.");
+            return parts;
+        }
+
+        if (binder.AsSequence(list.Value, "'parts'") is not { } sequence)
+        {
+            return parts;
+        }
+
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        var index = 0;
+        foreach (var item in sequence.Items)
+        {
+            index++;
+            if (binder.AsMap(item, "A part") is { } map && ReadPart(map, index, binder, folder) is { } part)
+            {
+                if (ids.Add(part.Id))
+                {
+                    parts.Add(part);
+                }
+                else
+                {
+                    binder.Error(item, $"The part id '{part.Id}' is used more than once.");
+                }
+            }
+        }
+
+        return parts;
+    }
+
+    /// <summary>
+    ///     Creates a content part with the defaults.
+    /// </summary>
+    /// <param name="id">The part id.</param>
+    /// <param name="entries">The file entries.</param>
+    /// <returns>The part.</returns>
+    private static PartSpec NewContent(string id, IReadOnlyList<string> entries) =>
+        new(id, PartKind.Content, null, null, PartStart.Any, DefaultRun, false, entries);
+
+    /// <summary>
+    ///     Reads one part.
+    /// </summary>
+    /// <param name="map">The part map.</param>
+    /// <param name="index">The one-based index of the part, for a default id.</param>
+    /// <param name="binder">The binder.</param>
+    /// <param name="folder">The project folder.</param>
+    /// <returns>The part, or null after an error.</returns>
+    private static PartSpec? ReadPart(YamlMap map, int index, YamlBinder binder, string folder)
+    {
+        var kind = PartKind.Content;
+        if (map.Find("kind") is { } kindEntry)
+        {
+            switch (binder.AsText(kindEntry.Value, "'kind'"))
+            {
+                case "content":
+                    break;
+                case "cover":
+                    kind = PartKind.Cover;
+                    break;
+                case "toc":
+                    kind = PartKind.Toc;
+                    break;
+                default:
+                    binder.Error(kindEntry.Value, "'kind' must be content, cover, or toc.");
+                    return null;
+            }
+        }
+
+        var kindName = kind.ToString().ToLowerInvariant();
+        var valid = kind == PartKind.Content ? ContentKeys : FrameKeys;
+        foreach (var entry in map.Entries.Where(e => !valid.Contains(e.Key) && AllPartKeys.Contains(e.Key)))
+        {
+            binder.Error(entry.Value, $"The key '{entry.Key}' is not valid for a part of kind '{kindName}'.");
+        }
+
+        binder.CheckKeys(map, AllPartKeys, "a part");
+
+        var id = map.Find("id") is { } idEntry ? binder.AsText(idEntry.Value, "'id'") : null;
+        id ??= $"part-{index}";
+        var template = TextOf(map, "template", binder);
+        var run = TextOf(map, "run", binder) ?? DefaultRun;
+
+        if (kind != PartKind.Content)
+        {
+            binder.Later(map, $"A part of kind '{kindName}'");
+            return new PartSpec(id, kind, template, null, PartStart.Any, run, false, []);
+        }
+
+        var entries = map.Find("files") is { } filesEntry
+            ? ReadFileEntries(filesEntry.Value, "'files'", binder, folder)
+            : [];
+        if (entries.Count == 0)
+        {
+            binder.Error(map, $"The content part '{id}' needs 'files'.");
+        }
+
+        var start = ReadStart(map, binder);
+        var restart = map.Find("restart") is { } restartEntry && binder.AsBool(restartEntry.Value, "'restart'") == true;
+        var firstTemplate = TextOf(map, "first-template", binder);
+        if (map.Find("each-file") is { } eachFile && binder.AsBool(eachFile.Value, "'each-file'") == true)
+        {
+            binder.Later(eachFile.Value, "'each-file'");
+        }
+
+        // Seam for the page template step: until templates and runs are honored, these keys are stored and flagged
+        foreach (var key in new[] { "template", "first-template", "run", "restart" })
+        {
+            if (map.Find(key) is { } deferred)
+            {
+                binder.Later(deferred.Value, $"The part key '{key}'");
+            }
+        }
+
+        return new PartSpec(id, kind, template, firstTemplate, start, run, restart, entries);
+    }
+
+    /// <summary>
+    ///     Reads the <c>start</c> key of a content part.
+    /// </summary>
+    /// <param name="map">The part map.</param>
+    /// <param name="binder">The binder.</param>
+    /// <returns>The start rule.</returns>
+    private static PartStart ReadStart(YamlMap map, YamlBinder binder)
+    {
+        if (map.Find("start") is not { } entry)
+        {
+            return PartStart.Any;
+        }
+
+        switch (binder.AsText(entry.Value, "'start'"))
+        {
+            case "any":
+                return PartStart.Any;
+            case "next":
+                binder.Later(entry.Value, "'start: next'");
+                return PartStart.Next;
+            case "recto":
+                binder.Later(entry.Value, "'start: recto'");
+                return PartStart.Recto;
+            case "verso":
+                binder.Later(entry.Value, "'start: verso'");
+                return PartStart.Verso;
+            default:
+                binder.Error(entry.Value, "'start' must be any, next, recto, or verso.");
+                return PartStart.Any;
+        }
+    }
+
+    /// <summary>
+    ///     Reads an optional text key of a part.
+    /// </summary>
+    /// <param name="map">The part map.</param>
+    /// <param name="key">The key.</param>
+    /// <param name="binder">The binder.</param>
+    /// <returns>The text, or null.</returns>
+    private static string? TextOf(YamlMap map, string key, YamlBinder binder) =>
+        map.Find(key) is { } entry ? binder.AsText(entry.Value, $"'{key}'") : null;
+
+    /// <summary>
+    ///     Reads the <c>files</c> entries: paths or patterns relative to the project folder.
+    /// </summary>
+    /// <param name="node">The node.</param>
+    /// <param name="what">Names the value in messages.</param>
+    /// <param name="binder">The binder.</param>
+    /// <param name="folder">The project folder.</param>
+    /// <returns>The entries in the order written.</returns>
+    private static List<string> ReadFileEntries(YamlNode node, string what, YamlBinder binder, string folder) =>
+        ProjectPaths.ResolveList(node, what, binder, folder, folder);
+}

@@ -94,6 +94,13 @@ public abstract class MetaValue
     internal virtual IEnumerable<MetaScalar> AsLeaf() => [];
 
     /// <summary>
+    ///     Lists every scalar below this value (or this scalar itself) in document order.
+    /// </summary>
+    /// <returns>The scalars.</returns>
+    internal IEnumerable<MetaScalar> Leaves() =>
+        AsLeaf().Concat(Children().SelectMany(child => child.Value.Leaves()));
+
+    /// <summary>
     ///     Gets the children with their path segments, in order.
     /// </summary>
     /// <returns>The children.</returns>

@@ -1,0 +1,188 @@
+using DemaConsulting.PrintMark.Project;
+using DemaConsulting.PrintMark.Theming;
+
+namespace DemaConsulting.PrintMark.Tests.Theming;
+
+/// <summary>
+///     Unit tests for the FieldTemplate unit and the FieldContext extension point: static fields, paths, wildcards,
+///     defaults, escapes, missing fields, and late fields.
+/// </summary>
+public class FieldTemplateTests
+{
+    private static readonly MetaMap Meta = Load(
+        "title: Guide\nversion: \"1.0\"\nauthor:\n  - {name: A. Writer}\n  - {name: B. Editor}\nsubtitle: none\nkeywords: [x, y]\n");
+
+    private static MetaMap Load(string yaml)
+    {
+        var diagnostics = new List<Diagnostic>();
+        return DocumentMetadata.FromRoot(YamlReader.Read(yaml, "m.yaml", diagnostics), diagnostics, DiagnosticSeverity.Error);
+    }
+
+    private static string Expand(string template, out List<Diagnostic> diagnostics, FieldContext? context = null, Func<string, string>? filter = null)
+    {
+        diagnostics = [];
+        return FieldTemplate.Expand(template, context ?? new FieldContext(Meta), diagnostics, "t.yaml", 7, filter);
+    }
+
+    /// <summary>
+    ///     Proves that text without fields is unchanged and that fields and paths expand.
+    /// </summary>
+    [Fact]
+    public void FieldTemplate_Expand_FieldsAndPaths_ExpandFromMetadata()
+    {
+        // Act
+        var result = Expand("{title} v{version} by {author.0.name}.pdf", out var diagnostics);
+
+        // Assert
+        Assert.Equal("Guide v1.0 by A. Writer.pdf", result);
+        Assert.Empty(diagnostics);
+    }
+
+    /// <summary>
+    ///     Proves that a wildcard joins all matches and that a list expands to its values.
+    /// </summary>
+    [Fact]
+    public void FieldTemplate_Expand_WildcardAndList_JoinWithComma()
+    {
+        // Act
+        var names = Expand("{author.*.name}", out _);
+        var keywords = Expand("{keywords}", out _);
+
+        // Assert
+        Assert.Equal("A. Writer, B. Editor", names);
+        Assert.Equal("x, y", keywords);
+    }
+
+    /// <summary>
+    ///     Proves that defaults apply to missing and empty values only.
+    /// </summary>
+    [Fact]
+    public void FieldTemplate_Expand_Default_AppliesWhenMissingOrEmpty()
+    {
+        // Act
+        var result = Expand("{docrev|A}|{subtitle|S}|{title|T}|{docrev|}", out var diagnostics);
+
+        // Assert: missing and none-empty use the default; present keeps its value; an empty default is silent
+        Assert.Equal("A|S|Guide|", result);
+        Assert.Empty(diagnostics);
+    }
+
+    /// <summary>
+    ///     Proves that doubled braces are literal braces.
+    /// </summary>
+    [Fact]
+    public void FieldTemplate_Expand_DoubledBraces_AreLiteral()
+    {
+        // Act
+        var result = Expand("{{title}} = {title}", out var diagnostics);
+
+        // Assert
+        Assert.Equal("{title} = Guide", result);
+        Assert.Empty(diagnostics);
+    }
+
+    /// <summary>
+    ///     Proves that a missing field expands to nothing with an Info, a Warning in strict mode, and that a deliberate
+    ///     empty value is silent.
+    /// </summary>
+    [Fact]
+    public void FieldTemplate_Expand_MissingField_ReportsInfoOrWarningWhenStrict()
+    {
+        // Act
+        var normal = Expand("a{missing}b{subtitle}c", out var normalDiagnostics);
+        Expand("{missing}", out var strictDiagnostics, new FieldContext(Meta, null, strict: true));
+
+        // Assert: nothing for the field and the none value; PM0015 with the place
+        Assert.Equal("abc", normal);
+        var info = Assert.Single(normalDiagnostics);
+        Assert.Equal(DiagnosticCodes.MissingField, info.Code);
+        Assert.Equal(DiagnosticSeverity.Info, info.Severity);
+        Assert.Equal(("t.yaml", 7), (info.Source, info.Line ?? 0));
+        Assert.Equal(DiagnosticSeverity.Warning, Assert.Single(strictDiagnostics).Severity);
+    }
+
+    /// <summary>
+    ///     Proves that a late field in a static context is an error that expands to nothing.
+    /// </summary>
+    [Theory]
+    [InlineData("{page}")]
+    [InlineData("{pages}")]
+    [InlineData("{section}")]
+    [InlineData("{physical-page}")]
+    [InlineData("{part}")]
+    public void FieldTemplate_Expand_LateFieldInStaticContext_IsPm0016(string template)
+    {
+        // Act
+        var result = Expand("x" + template, out var diagnostics);
+
+        // Assert
+        Assert.Equal("x", result);
+        var error = Assert.Single(diagnostics);
+        Assert.Equal(DiagnosticCodes.BadField, error.Code);
+        Assert.Equal(DiagnosticSeverity.Error, error.Severity);
+    }
+
+    /// <summary>
+    ///     Proves the extension point: a derived context supplies late fields, and the part fields are static.
+    /// </summary>
+    [Fact]
+    public void FieldTemplate_Expand_LateContext_SuppliesLateFieldsAndPartFields()
+    {
+        // Arrange
+        var context = new LateContext(Meta, new Dictionary<string, string> { ["id"] = "chapters", ["index"] = "2" });
+
+        // Act
+        var result = Expand("Page {page} of {pages} - {part.id}/{part.index} {title}", out var diagnostics, context);
+
+        // Assert
+        Assert.Equal("Page 3 of 12 - chapters/2 Guide", result);
+        Assert.Empty(diagnostics);
+    }
+
+    /// <summary>
+    ///     Proves that malformed syntax is reported as PM0016.
+    /// </summary>
+    [Theory]
+    [InlineData("{title")]
+    [InlineData("title}")]
+    [InlineData("{}")]
+    [InlineData("{a..b}")]
+    public void FieldTemplate_Expand_BadSyntax_IsPm0016(string template)
+    {
+        // Act
+        Expand(template, out var diagnostics);
+
+        // Assert
+        Assert.Equal(DiagnosticCodes.BadField, Assert.Single(diagnostics).Code);
+    }
+
+    /// <summary>
+    ///     Proves that the filter changes field values only and not the template text.
+    /// </summary>
+    [Fact]
+    public void FieldTemplate_Expand_Filter_AppliesToValuesOnly()
+    {
+        // Act
+        var result = Expand("a/{title}/b", out _, filter: value => value.ToUpperInvariant());
+
+        // Assert
+        Assert.Equal("a/GUIDE/b", result);
+    }
+
+    /// <summary>
+    ///     A context that knows the late fields, as the page layout step will supply.
+    /// </summary>
+    private sealed class LateContext(MetaMap metadata, IReadOnlyDictionary<string, string> part) : FieldContext(metadata, part)
+    {
+        public override bool TryGetLateField(string name, out string value)
+        {
+            value = name switch
+            {
+                "page" => "3",
+                "pages" => "12",
+                _ => string.Empty
+            };
+            return value.Length > 0;
+        }
+    }
+}
