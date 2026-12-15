@@ -16,28 +16,32 @@ internal static class AnchorSlug
 
     /// <summary>
     ///     Makes the slug of a heading text: lower case, letters, digits, marks, underscores, and hyphens kept, spaces
-    ///     turned into hyphens, everything else dropped. Runs of hyphens are not merged.
+    ///     turned into hyphens, everything else dropped. Runs of hyphens are not merged. Letters, digits, and marks
+    ///     outside the Basic Multilingual Plane count like any other; enclosing marks are kept with the other marks.
     /// </summary>
     /// <param name="text">The plain text of the heading.</param>
     /// <returns>The slug; <see cref="EmptyAnchor"/> when nothing is left.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="text"/> is null.</exception>
     public static string Slug(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
 
+        // Walk Unicode scalar values, not UTF-16 code units, so that letters, digits, and marks outside the Basic
+        // Multilingual Plane (surrogate pairs) are kept whole
         var builder = new StringBuilder(text.Length);
-        foreach (var character in text.Trim().ToLowerInvariant())
+        foreach (var rune in text.Trim().ToLowerInvariant().EnumerateRunes())
         {
-            if (char.IsLetterOrDigit(character) || character is '_' or '-')
+            if (Rune.IsLetterOrDigit(rune) || rune.Value is '_' or '-')
             {
-                builder.Append(character);
+                builder.Append(rune.ToString());
             }
-            else if (character is ' ' or '\t')
+            else if (rune.Value is ' ' or '\t')
             {
                 builder.Append('-');
             }
-            else if (CharUnicodeInfo.GetUnicodeCategory(character) is UnicodeCategory.NonSpacingMark or UnicodeCategory.SpacingCombiningMark)
+            else if (Rune.GetUnicodeCategory(rune) is UnicodeCategory.NonSpacingMark or UnicodeCategory.SpacingCombiningMark or UnicodeCategory.EnclosingMark)
             {
-                builder.Append(character);
+                builder.Append(rune.ToString());
             }
         }
 
@@ -50,6 +54,7 @@ internal static class AnchorSlug
     /// </summary>
     /// <param name="text">The plain text of the heading.</param>
     /// <returns>The text without the identifier, and the identifier or <see langword="null"/> when there is none.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="text"/> is null.</exception>
     public static (string Text, string? CustomId) SplitCustomId(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
@@ -133,6 +138,7 @@ internal sealed class AnchorTable
     /// </summary>
     /// <param name="text">The plain text of the heading, possibly with a trailing <c>{#id}</c>.</param>
     /// <returns>The anchor of the heading, its destination name, and the text without the custom identifier.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="text"/> is null.</exception>
     public (string Anchor, string Destination, string Text) Add(string text)
     {
         var (plain, customId) = AnchorSlug.SplitCustomId(text);
@@ -142,22 +148,31 @@ internal sealed class AnchorTable
         var slug = AnchorSlug.Slug(plain);
         var candidate = slug;
         var counter = 0;
-        while (!_slugs.Add(candidate))
+        while (_slugs.Contains(candidate))
         {
             counter++;
             candidate = slug + "-" + counter.ToString(CultureInfo.InvariantCulture);
         }
 
-        var anchor = customId ?? candidate;
-        var destination = DestinationName(_prefix, anchor);
-        if (!_anchors.TryAdd(anchor, destination))
+        // An anchor that an earlier heading owns through a custom identifier is taken: an automatic anchor that
+        // would repeat it is numbered further, so that no two headings share an anchor or a destination
+        var automaticNeeded = customId is null || _anchors.ContainsKey(customId);
+        while (automaticNeeded && _anchors.ContainsKey(candidate))
         {
-            // A repeated custom identifier falls back to the automatic slug, which is unique
-            anchor = candidate;
-            destination = DestinationName(_prefix, anchor);
-            _anchors.TryAdd(anchor, destination);
+            counter++;
+            candidate = slug + "-" + counter.ToString(CultureInfo.InvariantCulture);
+            while (_slugs.Contains(candidate))
+            {
+                counter++;
+                candidate = slug + "-" + counter.ToString(CultureInfo.InvariantCulture);
+            }
         }
-        else if (customId is not null)
+
+        _slugs.Add(candidate);
+        var anchor = automaticNeeded ? candidate : customId!;
+        var destination = DestinationName(_prefix, anchor);
+        _anchors.Add(anchor, destination);
+        if (!automaticNeeded)
         {
             _aliases.TryAdd(candidate, destination);
         }

@@ -1,3 +1,6 @@
+using System.Collections.Frozen;
+using System.Collections.Immutable;
+
 namespace DemaConsulting.PrintMark.Highlighting;
 
 /// <summary>
@@ -38,12 +41,12 @@ internal enum Dialect
 /// <param name="Directive">The character that starts a directive line (<c>#</c>), or <see langword="null"/>.</param>
 internal sealed record LanguageDefinition(
     Dialect Dialect,
-    HashSet<string> Keywords,
-    HashSet<string> Types,
+    FrozenSet<string> Keywords,
+    FrozenSet<string> Types,
     bool IgnoreCase,
-    string[] LineComments,
-    (string Open, string Close)[] BlockComments,
-    StringRule[] Strings,
+    ImmutableArray<string> LineComments,
+    ImmutableArray<(string Open, string Close)> BlockComments,
+    ImmutableArray<StringRule> Strings,
     char? Directive);
 
 /// <summary>
@@ -118,7 +121,7 @@ internal static class Languages
     /// <summary>
     ///     Gets the PowerShell operators that are written with a leading dash.
     /// </summary>
-    public static HashSet<string> PowerShellOperators { get; } = Words(
+    public static FrozenSet<string> PowerShellOperators { get; } = Words(
         "eq ne gt ge lt le like notlike match notmatch contains notcontains in notin replace split join and or xor not " +
         "is isnot as band bor bxor bnot shl shr ceq cne cgt cge clt cle clike cnotlike cmatch cnotmatch ccontains " +
         "creplace csplit f", true);
@@ -126,12 +129,18 @@ internal static class Languages
     /// <summary>
     ///     Gets the verbs whose <c>Verb-Noun</c> names are commands in PowerShell.
     /// </summary>
-    public static HashSet<string> PowerShellVerbs { get; } = Words(
+    public static FrozenSet<string> PowerShellVerbs { get; } = Words(
         "get set new remove add write read invoke test select where foreach import export out start stop copy move join " +
         "split resolve install update compare format convert convertto convertfrom clear enable disable find group " +
         "measure sort rename restart register unregister wait show send receive push pop tee trace use expand compress " +
         "publish save open close enter exit grant revoke", true);
 
-    private static HashSet<string> Words(string list, bool ignoreCase = false) =>
-        new(list.Split(' ', StringSplitOptions.RemoveEmptyEntries), ignoreCase ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+    /// <summary>
+    ///     Makes an immutable set of the words of a list.
+    /// </summary>
+    /// <param name="list">The words, separated by spaces.</param>
+    /// <param name="ignoreCase">Whether the words are matched without regard to case.</param>
+    /// <returns>The frozen set.</returns>
+    private static FrozenSet<string> Words(string list, bool ignoreCase = false) =>
+        list.Split(' ', StringSplitOptions.RemoveEmptyEntries).ToFrozenSet(ignoreCase ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
 }

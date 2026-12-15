@@ -340,6 +340,13 @@ package PrintMarkLibrary_Theme {
         attribute navigation : NavigationStyle;
         attribute signatories : SignatoryStyle;
         attribute revisions : RevisionStyle;
+        // Typographic switches, the heading number format, the custom font families by name, the masters that parts use
+        // when they name none, and the page templates by name; these types belong to the PageTemplate unit
+        attribute typography : PrintMarkLibrary_PageTemplate::Typography;
+        attribute headingNumbers : PrintMarkLibrary_PageTemplate::HeadingNumbering;
+        attribute fonts : PrintMarkLibrary_PageTemplate::FontSpec [0..*];
+        attribute defaults : PrintMarkLibrary_PageTemplate::ThemeDefaults;
+        attribute templates : PrintMarkLibrary_PageTemplate::PageTemplate [0..*];
         // Styles by name that are not one of the built-in kinds, and admonition styles by name
         attribute customStyles : BlockStyle [0..*];
         attribute admonitions : AdmonitionStyle [0..*];

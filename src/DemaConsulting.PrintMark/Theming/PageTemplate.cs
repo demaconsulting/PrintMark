@@ -191,7 +191,18 @@ internal sealed record RuleSpec(RuleLineStyle Style, Rgb Color, double Thickness
 /// <param name="Style">The name of the style of the cell, or <see langword="null"/> for the style of the row.</param>
 /// <param name="Box">The box behind the text of the cell (a badge), or <see langword="null"/> for none.</param>
 /// <param name="Rule">A line under the text of the cell, or <see langword="null"/> for none.</param>
-internal sealed record SlotCell(IReadOnlyList<string> Lines, string? Style, CellBox? Box = null, RuleSpec? Rule = null);
+/// <exception cref="ArgumentNullException">Thrown when <paramref name="Lines"/> is null.</exception>
+internal sealed record SlotCell(IReadOnlyList<string> Lines, string? Style, CellBox? Box = null, RuleSpec? Rule = null)
+{
+    /// <summary>
+    ///     Gets the lines of the cell: a private, read-only copy of the collection that was supplied.
+    /// </summary>
+    public IReadOnlyList<string> Lines
+    {
+        get;
+        init => field = ThemeCollections.Snapshot(value, nameof(Lines), 0);
+    } = ThemeCollections.Snapshot(Lines, nameof(Lines), 0);
+}
 
 /// <summary>
 ///     The box around the text of a header or footer cell: a badge.
@@ -439,6 +450,7 @@ internal sealed record ImageLayer(
 /// <param name="Rotate">The rotation about the center of the box in degrees, counterclockwise.</param>
 /// <param name="Artifact">Whether the text is decoration (a watermark) instead of content of the document.</param>
 /// <param name="Radius">The corner radius of the background in points.</param>
+/// <exception cref="ArgumentNullException">Thrown when <paramref name="Entries"/> is null.</exception>
 internal sealed record TextLayer(
     string? Id,
     LayerZ Z,
@@ -454,7 +466,17 @@ internal sealed record TextLayer(
     Insets Padding,
     double Rotate,
     bool Artifact,
-    double Radius) : Layer(Id, Z, On, When, Opacity, Box);
+    double Radius) : Layer(Id, Z, On, When, Opacity, Box)
+{
+    /// <summary>
+    ///     Gets the paragraphs: a private, read-only copy of the collection that was supplied.
+    /// </summary>
+    public IReadOnlyList<TextEntry> Entries
+    {
+        get;
+        init => field = ThemeCollections.Snapshot(value, nameof(Entries), 0);
+    } = ThemeCollections.Snapshot(Entries, nameof(Entries), 0);
+}
 
 /// <summary>
 ///     The signatory blocks of the document (who signs, with lines to sign and date on) as a layer, for example the approvals
@@ -474,6 +496,7 @@ internal sealed record TextLayer(
 /// <param name="Padding">The space between the box and the blocks.</param>
 /// <param name="BorderColor">The color of a border around the box, or <see langword="null"/> for none.</param>
 /// <param name="BorderWidth">The width of the border in points.</param>
+/// <exception cref="ArgumentException">Thrown when <paramref name="Groups"/> or <paramref name="Columns"/> contains null.</exception>
 internal sealed record SignatoriesLayer(
     string? Id,
     LayerZ Z,
@@ -488,7 +511,28 @@ internal sealed record SignatoriesLayer(
     bool? Anchors,
     Insets Padding,
     Rgb? BorderColor,
-    double BorderWidth) : Layer(Id, Z, On, When, Opacity, Box);
+    double BorderWidth) : Layer(Id, Z, On, When, Opacity, Box)
+{
+    /// <summary>
+    ///     Gets the identifiers of the groups to show: a private, read-only copy of the collection that was supplied,
+    ///     or <see langword="null"/> for all groups of the theme.
+    /// </summary>
+    public IReadOnlyList<string>? Groups
+    {
+        get;
+        init => field = ThemeCollections.SnapshotOrNull(value, nameof(Groups));
+    } = ThemeCollections.SnapshotOrNull(Groups, nameof(Groups));
+
+    /// <summary>
+    ///     Gets the fields of the columns to show: a private, read-only copy of the collection that was supplied, or
+    ///     <see langword="null"/> for the columns of the theme.
+    /// </summary>
+    public IReadOnlyList<string>? Columns
+    {
+        get;
+        init => field = ThemeCollections.SnapshotOrNull(value, nameof(Columns));
+    } = ThemeCollections.SnapshotOrNull(Columns, nameof(Columns));
+}
 
 /// <summary>
 ///     A line: horizontal when the box is wider than high, otherwise vertical, through the middle of the box.
@@ -523,6 +567,7 @@ internal sealed record LineLayer(
 /// <param name="FooterDistance">Distance of the footer from the bottom edge in points.</param>
 /// <param name="Layers">The layers in painting order (the background first).</param>
 /// <param name="ScopedTheme">The theme with the <c>styles</c> of the template applied, or <see langword="null"/> when the template has none.</param>
+/// <exception cref="ArgumentNullException">Thrown when <paramref name="Layers"/> is null.</exception>
 internal sealed record PageTemplate(
     string Name,
     PageGeometry Geometry,
@@ -534,7 +579,18 @@ internal sealed record PageTemplate(
     double HeaderDistance,
     double FooterDistance,
     IReadOnlyList<Layer> Layers,
-    Theme? ScopedTheme = null);
+    Theme? ScopedTheme = null)
+{
+    /// <summary>
+    ///     Gets the layers in painting order (the background first): a private, read-only copy of the collection that
+    ///     was supplied.
+    /// </summary>
+    public IReadOnlyList<Layer> Layers
+    {
+        get;
+        init => field = ThemeCollections.Snapshot(value, nameof(Layers), 0);
+    } = ThemeCollections.Snapshot(Layers, nameof(Layers), 0);
+}
 
 /// <summary>
 ///     The typographic switches of a theme.

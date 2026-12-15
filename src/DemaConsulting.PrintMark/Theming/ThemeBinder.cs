@@ -27,33 +27,73 @@ namespace DemaConsulting.PrintMark.Theming;
 /// </remarks>
 internal sealed class ThemeBinder
 {
+    /// <summary>
+    ///     The keys that the root of a theme file may have; any other key is reported as unknown.
+    /// </summary>
     private static readonly string[] TopKeys =
         ["printmark-theme", "extends", "name", "palette", "fonts", "typography", "heading-numbers", "navigation", "signatories", "revisions", "styles", "defaults", "page-templates"];
 
+    /// <summary>
+    ///     The keys of a text style: font, size, color, line height, bold, and italic.
+    /// </summary>
     private static readonly string[] TextKeys = ["font", "size", "color", "line-height", "bold", "italic"];
 
+    /// <summary>
+    ///     The keys of a block style: the text keys plus spacing, alignment, page-start, and letter keys.
+    /// </summary>
     private static readonly string[] BlockKeys =
         [.. TextKeys, "space-before", "space-after", "align", "keep-with-next", "start", "letter-spacing", "text-transform"];
 
+    /// <summary>
+    ///     The keys of a page template; any other key is reported as unknown.
+    /// </summary>
     private static readonly string[] TemplateKeys =
         ["inherits", "size", "orientation", "margins", "style", "header-distance", "footer-distance", "content", "header", "footer", "background", "styles", "layers"];
 
+    /// <summary>
+    ///     The keys of a header or footer: its style, rule, and the rows and cells.
+    /// </summary>
     private static readonly string[] SlotKeys = ["style", "rule", "all", "odd", "even", "first", "left", "center", "right"];
 
+    /// <summary>
+    ///     The names of the six heading styles, in level order.
+    /// </summary>
     private static readonly string[] HeadingNames = ["h1", "h2", "h3", "h4", "h5", "h6"];
 
+    /// <summary>
+    ///     The names of the table-of-contents styles: the title and one for each of the six levels.
+    /// </summary>
     private static readonly string[] TocStyleNames = ["toc-title", "toc-1", "toc-2", "toc-3", "toc-4", "toc-5", "toc-6"];
 
+    /// <summary>
+    ///     Receives every problem found while the theme is read.
+    /// </summary>
     private readonly List<Diagnostic> _diagnostics;
 
+    /// <summary>
+    ///     Reads typed values from the YAML tree and reports values of the wrong shape or an unknown key.
+    /// </summary>
     private readonly YamlBinder _binder;
 
+    /// <summary>
+    ///     The colors of the <c>palette</c> section by name, for <c>$name</c> references.
+    /// </summary>
     private readonly Dictionary<string, Rgb> _palette = new(StringComparer.Ordinal);
 
+    /// <summary>
+    ///     The custom font families the theme declares, by name without regard to case.
+    /// </summary>
     private readonly Dictionary<string, FontSpec> _fonts = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>
+    ///     The built-in theme: every value that the theme file does not give comes from it.
+    /// </summary>
     private readonly Theme _baseline = BuiltInTheme.Create(PageSize.Letter);
 
+    /// <summary>
+    ///     Initializes a new instance of the <see cref="ThemeBinder"/> class.
+    /// </summary>
+    /// <param name="diagnostics">Receives the problems.</param>
     private ThemeBinder(List<Diagnostic> diagnostics)
     {
         _diagnostics = diagnostics;
@@ -77,6 +117,11 @@ internal sealed class ThemeBinder
         return theme;
     }
 
+    /// <summary>
+    ///     Binds the root of a theme file: reads each section over the built-in baseline and reports problems.
+    /// </summary>
+    /// <param name="root">The root map of the theme.</param>
+    /// <returns>The bound theme.</returns>
     private Theme BindRoot(YamlMap root)
     {
         _binder.CheckKeys(root, TopKeys, "the theme");
@@ -107,6 +152,10 @@ internal sealed class ThemeBinder
         };
     }
 
+    /// <summary>
+    ///     Reads the <c>palette</c> section into the palette used by color references.
+    /// </summary>
+    /// <param name="root">The root map of the theme.</param>
     private void ReadPalette(YamlMap root)
     {
         if (root.Find("palette")?.Value is not { } node || _binder.AsMap(node, "'palette'") is not { } map)
@@ -127,6 +176,10 @@ internal sealed class ThemeBinder
         }
     }
 
+    /// <summary>
+    ///     Reads the <c>fonts</c> section: the custom families and their font files.
+    /// </summary>
+    /// <param name="root">The root map of the theme.</param>
     private void ReadFonts(YamlMap root)
     {
         if (root.Find("fonts")?.Value is not { } node || _binder.AsMap(node, "'fonts'") is not { } map)
@@ -158,6 +211,11 @@ internal sealed class ThemeBinder
         }
     }
 
+    /// <summary>
+    ///     Reads the typography switches: kerning, justification, widows, and orphans.
+    /// </summary>
+    /// <param name="root">The root map of the theme.</param>
+    /// <returns>The typography.</returns>
     private Typography ReadTypography(YamlMap root)
     {
         var result = Typography.Default;
@@ -174,6 +232,11 @@ internal sealed class ThemeBinder
             map.Find("orphans") is { } orphans ? _binder.AsInt(orphans.Value, "'orphans'", 1, 10) ?? result.Orphans : result.Orphans);
     }
 
+    /// <summary>
+    ///     Reads how headings are numbered.
+    /// </summary>
+    /// <param name="root">The root map of the theme.</param>
+    /// <returns>The numbering.</returns>
     private HeadingNumbering ReadHeadingNumbers(YamlMap root)
     {
         var result = HeadingNumbering.Default;
@@ -189,6 +252,11 @@ internal sealed class ThemeBinder
             map.Find("depth") is { } depth ? _binder.AsInt(depth.Value, "'depth'", 1, 6) ?? result.Depth : result.Depth);
     }
 
+    /// <summary>
+    ///     Reads the navigation section: the outline (bookmarks) of the PDF file.
+    /// </summary>
+    /// <param name="root">The root map of the theme.</param>
+    /// <returns>The navigation style.</returns>
     private NavigationStyle ReadNavigation(YamlMap root)
     {
         var result = NavigationStyle.Default;
@@ -242,9 +310,17 @@ internal sealed class ThemeBinder
         return result;
     }
 
+    /// <summary>
+    ///     The keys of the <c>signatories</c> section.
+    /// </summary>
     private static readonly string[] SignatoryKeys =
         ["title", "groups", "columns", "column-headers", "row-height", "group-heading-style", "empty-style", "line", "repeat-headings", "anchors", "signature-fields"];
 
+    /// <summary>
+    ///     Reads the <c>signatories</c> section: groups, columns, lines, anchors, and signature fields.
+    /// </summary>
+    /// <param name="root">The root map of the theme.</param>
+    /// <returns>The signatory style.</returns>
     private SignatoryStyle ReadSignatories(YamlMap root)
     {
         var result = SignatoryStyle.Default;
@@ -272,6 +348,11 @@ internal sealed class ThemeBinder
         };
     }
 
+    /// <summary>
+    ///     Reads the list of signatory groups.
+    /// </summary>
+    /// <param name="node">The node to read.</param>
+    /// <returns>The groups, or <see langword="null"/> when the node is not a usable list.</returns>
     private List<SignatoryGroup>? ReadSignatoryGroups(YamlNode node)
     {
         if (_binder.AsSequence(node, "'signatories.groups'") is not { } sequence)
@@ -316,6 +397,12 @@ internal sealed class ThemeBinder
         return groups;
     }
 
+    /// <summary>
+    ///     Reads a list of table columns (for signatories or revisions).
+    /// </summary>
+    /// <param name="node">The node to read.</param>
+    /// <param name="what">Names the value in messages.</param>
+    /// <returns>The columns, or <see langword="null"/> when the node is not a usable list.</returns>
     private List<RevisionColumn>? ReadColumns(YamlNode node, string what)
     {
         if (_binder.AsSequence(node, what) is not { } sequence)
@@ -348,6 +435,11 @@ internal sealed class ThemeBinder
         return columns.Count == 0 ? null : columns;
     }
 
+    /// <summary>
+    ///     Reads the relative width of a column.
+    /// </summary>
+    /// <param name="node">The node to read.</param>
+    /// <returns>The weight, or <see langword="null"/> after a problem was reported.</returns>
     private double? ReadWeight(YamlNode node)
     {
         if (node is YamlScalar { Value: { } text } scalar && text.EndsWith('%'))
@@ -358,6 +450,12 @@ internal sealed class ThemeBinder
         return Number(node, "'width'", 0.1, 1000);
     }
 
+    /// <summary>
+    ///     Reads the line that signatures and dates are written on.
+    /// </summary>
+    /// <param name="node">The node to read.</param>
+    /// <param name="baseline">The values that anything the file leaves out keeps.</param>
+    /// <returns>The line.</returns>
     private SignatoryLine ReadSignatoryLine(YamlNode node, SignatoryLine baseline)
     {
         if (_binder.AsMap(node, "'signatories.line'") is not { } map)
@@ -373,6 +471,12 @@ internal sealed class ThemeBinder
             map.Find("bottom-gap") is { } gap ? Number(gap.Value, "'bottom-gap'", 0, 100) ?? baseline.BottomGap : baseline.BottomGap);
     }
 
+    /// <summary>
+    ///     Reads the e-signature anchor settings.
+    /// </summary>
+    /// <param name="node">The node to read.</param>
+    /// <param name="baseline">The values that anything the file leaves out keeps.</param>
+    /// <returns>The anchor style.</returns>
     private AnchorStyle ReadAnchors(YamlNode node, AnchorStyle baseline)
     {
         if (_binder.AsMap(node, "'signatories.anchors'") is not { } map)
@@ -404,6 +508,12 @@ internal sealed class ThemeBinder
             map.Find("offset-y") is { } offsetY ? Number(offsetY.Value, "'offset-y'", -200, 200) ?? baseline.OffsetY : baseline.OffsetY);
     }
 
+    /// <summary>
+    ///     Reads the PDF signature field settings.
+    /// </summary>
+    /// <param name="node">The node to read.</param>
+    /// <param name="baseline">The values that anything the file leaves out keeps.</param>
+    /// <returns>The signature field style.</returns>
     private SignatureFieldStyle ReadSignatureFields(YamlNode node, SignatureFieldStyle baseline)
     {
         if (_binder.AsMap(node, "'signatories.signature-fields'") is not { } map)
@@ -418,6 +528,11 @@ internal sealed class ThemeBinder
             map.Find("height") is { } height ? Number(height.Value, "'height'", 1, 200) ?? baseline.Height : baseline.Height);
     }
 
+    /// <summary>
+    ///     Reads the <c>revisions</c> section: the columns and text of the revision history.
+    /// </summary>
+    /// <param name="root">The root map of the theme.</param>
+    /// <returns>The revision style.</returns>
     private RevisionStyle ReadRevisions(YamlMap root)
     {
         var result = RevisionStyle.Default;
@@ -438,6 +553,12 @@ internal sealed class ThemeBinder
         };
     }
 
+    /// <summary>
+    ///     Reads the <c>styles</c> section: headings, body, code, tables, and every other named style.
+    /// </summary>
+    /// <param name="theme">The theme being built, for its styles and fonts.</param>
+    /// <param name="styles">The <c>styles</c> map, or null.</param>
+    /// <returns>The theme with the styles applied.</returns>
     private Theme ReadStyles(Theme theme, YamlMap? styles)
     {
         if (styles is null)
@@ -519,6 +640,9 @@ internal sealed class ThemeBinder
             custom[name] = ReadBlock(tocMap, custom.TryGetValue(name, out var existingToc) ? existingToc : withTables.DefaultTocStyle(name), name);
         }
 
+        // The theme keeps its own copy of the styles, so the table of contents styles are added to it afterwards
+        withTables = withTables with { Styles = custom };
+
         if (tableMap is not null)
         {
             withTables = withTables with { Table = ReadTable(tableMap, withTables.EffectiveTable) };
@@ -535,6 +659,9 @@ internal sealed class ThemeBinder
         };
     }
 
+    /// <summary>
+    ///     The keys of a table style.
+    /// </summary>
     private static readonly string[] TableKeys =
     [
         .. TextKeys,
@@ -543,6 +670,12 @@ internal sealed class ThemeBinder
         "space-after", "repeat-header", "caption", "number", "label"
     ];
 
+    /// <summary>
+    ///     Reads a table style.
+    /// </summary>
+    /// <param name="map">The map that holds the settings.</param>
+    /// <param name="baseline">The values that anything the file leaves out keeps.</param>
+    /// <returns>The table style.</returns>
     private TableStyle ReadTable(YamlMap map, TableStyle baseline)
     {
         _binder.CheckKeys(map, TableKeys, "the style 'table'");
@@ -659,11 +792,20 @@ internal sealed class ThemeBinder
         };
     }
 
+    /// <summary>
+    ///     The keys of a figure style.
+    /// </summary>
     private static readonly string[] FigureKeys =
     [
         "align", "max-height", "caption", "number", "label", "space-before", "space-after", "dpi", "max-pixel-width"
     ];
 
+    /// <summary>
+    ///     Reads a figure style.
+    /// </summary>
+    /// <param name="map">The map that holds the settings.</param>
+    /// <param name="baseline">The values that anything the file leaves out keeps.</param>
+    /// <returns>The figure style.</returns>
     private FigureStyle ReadFigure(YamlMap map, FigureStyle baseline)
     {
         _binder.CheckKeys(map, FigureKeys, "the style 'figure'");
@@ -732,6 +874,11 @@ internal sealed class ThemeBinder
         };
     }
 
+    /// <summary>
+    ///     Reads a padding given as one value or as a vertical and a horizontal value.
+    /// </summary>
+    /// <param name="node">The node to read.</param>
+    /// <returns>The vertical and horizontal padding, or <see langword="null"/> after a problem was reported.</returns>
     private (double Vertical, double Horizontal)? ReadPadding(YamlNode node)
     {
         // One value for all sides, or "vertical horizontal", written as text ("3 5") or as a list of two numbers
@@ -771,6 +918,12 @@ internal sealed class ThemeBinder
         return (numbers[0], numbers[^1]);
     }
 
+    /// <summary>
+    ///     Reads whether a caption is above or below its table or figure.
+    /// </summary>
+    /// <param name="node">The node to read.</param>
+    /// <param name="fallback">The value used when the node is missing or invalid.</param>
+    /// <returns>The position.</returns>
     private CaptionPosition ReadCaptionPosition(YamlNode node, CaptionPosition fallback)
     {
         switch (_binder.AsText(node, "'caption'"))
@@ -787,6 +940,12 @@ internal sealed class ThemeBinder
         }
     }
 
+    /// <summary>
+    ///     Reads a caption style.
+    /// </summary>
+    /// <param name="map">The map that holds the settings.</param>
+    /// <param name="baseline">The values that anything the file leaves out keeps.</param>
+    /// <returns>The caption style.</returns>
     private CaptionStyle ReadCaption(YamlMap map, CaptionStyle baseline)
     {
         _binder.CheckKeys(map, [.. BlockKeys.Where(key => key is not ("start" or "keep-with-next" or "letter-spacing" or "text-transform")), "label-bold"], "the style 'caption'");
@@ -795,6 +954,13 @@ internal sealed class ThemeBinder
         return new CaptionStyle(block, labelBold, baseline.AlignGiven || map.Find("align") is not null);
     }
 
+    /// <summary>
+    ///     Reads a text style: font, size, color, line height, bold, and italic.
+    /// </summary>
+    /// <param name="map">The map that holds the settings.</param>
+    /// <param name="baseline">The values that anything the file leaves out keeps.</param>
+    /// <param name="place">Names the style in messages.</param>
+    /// <returns>The text style.</returns>
     private TextStyle ReadText(YamlMap map, TextStyle baseline, string place)
     {
         var family = baseline.Family;
@@ -812,6 +978,13 @@ internal sealed class ThemeBinder
             map.Find("line-height") is { } height ? Number(height.Value, "'line-height'", 0.5, 5) ?? baseline.LineHeight : baseline.LineHeight);
     }
 
+    /// <summary>
+    ///     Checks that a font family name is a bundled family or one the theme declares.
+    /// </summary>
+    /// <param name="name">The name.</param>
+    /// <param name="node">The node to read.</param>
+    /// <param name="fallback">The value used when the node is missing or invalid.</param>
+    /// <returns>The family, or the fallback when it is not known.</returns>
     private string CheckFamily(string name, YamlNode node, string fallback)
     {
         if (_fonts.TryGetValue(name, out var custom))
@@ -834,6 +1007,14 @@ internal sealed class ThemeBinder
         return fallback;
     }
 
+    /// <summary>
+    ///     Reads a block style: a text style with spacing, alignment, and page-start behavior.
+    /// </summary>
+    /// <param name="map">The map that holds the settings.</param>
+    /// <param name="baseline">The values that anything the file leaves out keeps.</param>
+    /// <param name="place">Names the style in messages.</param>
+    /// <param name="extraKeys">Further keys this kind of block accepts.</param>
+    /// <returns>The block style.</returns>
     private BlockStyle ReadBlock(YamlMap map, BlockStyle baseline, string place, string[]? extraKeys = null)
     {
         _binder.CheckKeys(map, extraKeys is null ? BlockKeys : [.. BlockKeys, .. extraKeys], $"the style '{place}'");
@@ -896,12 +1077,24 @@ internal sealed class ThemeBinder
             startSide);
     }
 
+    /// <summary>
+    ///     Reads an alignment and reports a value that is not one.
+    /// </summary>
+    /// <param name="node">The node to read.</param>
+    /// <param name="fallback">The value used when the node is missing or invalid.</param>
+    /// <returns>The alignment.</returns>
     private TextAlignment ReportAlign(YamlNode node, TextAlignment fallback)
     {
         _binder.Error(node, "'align' must be left, center, right, or justify.");
         return fallback;
     }
 
+    /// <summary>
+    ///     Reads the code style: the text, the panel, and the token colors.
+    /// </summary>
+    /// <param name="map">The map that holds the settings.</param>
+    /// <param name="baseline">The values that anything the file leaves out keeps.</param>
+    /// <returns>The code style.</returns>
     private CodeStyle ReadCode(YamlMap map, CodeStyle baseline)
     {
         _binder.CheckKeys(map, [.. TextKeys, "background", "padding", "space-before", "space-after", "tokens", "highlight", "line-number-color", "number", "label"], "the style 'code'");
@@ -921,8 +1114,17 @@ internal sealed class ThemeBinder
             map.Find("label") is { } label ? _binder.AsText(label.Value, "'label'") ?? baseline.Label : baseline.Label);
     }
 
+    /// <summary>
+    ///     The keys of the token colors of highlighted code.
+    /// </summary>
     private static readonly string[] TokenKeys = ["keyword", "type", "string", "comment", "number", "preprocessor", "property", "tag", "variable", "punctuation"];
 
+    /// <summary>
+    ///     Reads the colors of the code tokens.
+    /// </summary>
+    /// <param name="map">The map that holds the settings.</param>
+    /// <param name="baseline">The values that anything the file leaves out keeps.</param>
+    /// <returns>The token colors.</returns>
     private TokenColors ReadTokens(YamlMap map, TokenColors baseline)
     {
         _binder.CheckKeys(map, TokenKeys, "the style 'code' tokens");
@@ -940,6 +1142,12 @@ internal sealed class ThemeBinder
             Read("punctuation", baseline.Punctuation));
     }
 
+    /// <summary>
+    ///     Reads the admonition styles over those the baseline has.
+    /// </summary>
+    /// <param name="map">The map that holds the settings.</param>
+    /// <param name="baseline">The values that anything the file leaves out keeps.</param>
+    /// <returns>The admonition styles.</returns>
     private IReadOnlyDictionary<string, AdmonitionStyle> ReadAdmonitions(YamlMap map, IReadOnlyDictionary<string, AdmonitionStyle> baseline)
     {
         var result = new Dictionary<string, AdmonitionStyle>(baseline, StringComparer.Ordinal);
@@ -964,6 +1172,12 @@ internal sealed class ThemeBinder
         return result;
     }
 
+    /// <summary>
+    ///     Reads the block quotation style.
+    /// </summary>
+    /// <param name="map">The map that holds the settings.</param>
+    /// <param name="baseline">The values that anything the file leaves out keeps.</param>
+    /// <returns>The quotation style.</returns>
     private QuoteStyle ReadQuote(YamlMap map, QuoteStyle baseline)
     {
         _binder.CheckKeys(map, ["color", "bar-color", "bar-width", "indent", "space-before", "space-after"], "the style 'quote'");
@@ -976,6 +1190,12 @@ internal sealed class ThemeBinder
             map.Find("space-after") is { } after ? Number(after.Value, "'space-after'", 0, 1000) ?? baseline.SpaceAfter : baseline.SpaceAfter);
     }
 
+    /// <summary>
+    ///     Reads the list style.
+    /// </summary>
+    /// <param name="map">The map that holds the settings.</param>
+    /// <param name="baseline">The values that anything the file leaves out keeps.</param>
+    /// <returns>The list style.</returns>
     private ListStyle ReadList(YamlMap map, ListStyle baseline)
     {
         _binder.CheckKeys(map, ["indent", "bullets", "item-spacing", "loose-item-spacing", "space-before", "space-after"], "the style 'list'");
@@ -998,6 +1218,12 @@ internal sealed class ThemeBinder
             map.Find("space-after") is { } after ? Number(after.Value, "'space-after'", 0, 1000) ?? baseline.SpaceAfter : baseline.SpaceAfter);
     }
 
+    /// <summary>
+    ///     Reads the style of a horizontal rule.
+    /// </summary>
+    /// <param name="map">The map that holds the settings.</param>
+    /// <param name="baseline">The values that anything the file leaves out keeps.</param>
+    /// <returns>The rule style.</returns>
     private RuleStyle ReadRule(YamlMap map, RuleStyle baseline)
     {
         _binder.CheckKeys(map, ["color", "thickness", "space-before", "space-after"], "the style 'rule'");
@@ -1008,6 +1234,12 @@ internal sealed class ThemeBinder
             map.Find("space-after") is { } after ? Number(after.Value, "'space-after'", 0, 1000) ?? baseline.SpaceAfter : baseline.SpaceAfter);
     }
 
+    /// <summary>
+    ///     Reads the hyperlink style.
+    /// </summary>
+    /// <param name="map">The map that holds the settings.</param>
+    /// <param name="baseline">The values that anything the file leaves out keeps.</param>
+    /// <returns>The link style.</returns>
     private LinkStyle ReadLink(YamlMap map, LinkStyle baseline)
     {
         _binder.CheckKeys(map, ["color", "underline"], "the style 'link'");
@@ -1016,6 +1248,11 @@ internal sealed class ThemeBinder
             map.Find("underline") is { } underline ? _binder.AsBool(underline.Value, "'underline'") ?? baseline.Underline : baseline.Underline);
     }
 
+    /// <summary>
+    ///     Reads which page templates parts use when they name none.
+    /// </summary>
+    /// <param name="root">The root map of the theme.</param>
+    /// <returns>The defaults.</returns>
     private ThemeDefaults ReadDefaults(YamlMap root)
     {
         var result = ThemeDefaults.Default;
@@ -1037,6 +1274,14 @@ internal sealed class ThemeBinder
         return new ThemeDefaults(Name("content", result.ContentTemplate), Name("cover", result.CoverTemplate), Name("toc", result.TocTemplate), blankTemplate, Name("back-cover", result.BackCoverTemplate));
     }
 
+    /// <summary>
+    ///     Reads the <c>page-templates</c> section: resolves inheritance and binds each template.
+    /// </summary>
+    /// <param name="root">The root map of the theme.</param>
+    /// <param name="page">Receives the page setup of the default template.</param>
+    /// <param name="furniture">Receives the furniture of the default template.</param>
+    /// <param name="theme">The theme being built, for its styles and fonts.</param>
+    /// <returns>The templates by name.</returns>
     private Dictionary<string, PageTemplate> ReadTemplates(YamlMap root, out PageSetup? page, out PageFurniture? furniture, Theme theme)
     {
         page = null;
@@ -1095,7 +1340,9 @@ internal sealed class ThemeBinder
         string? parent = name == "default" ? null : "default";
         if (own.Find("inherits") is { } inherits)
         {
-            parent = _binder.AsText(inherits.Value, "'inherits'");
+            // A value of the wrong shape is reported by AsText and is not a parent: the template keeps the baseline it
+            // has without 'inherits' (the default template), instead of losing every inherited value
+            parent = _binder.AsText(inherits.Value, "'inherits'") ?? parent;
         }
 
         if (parent is null || (name == "default" && parent == "default"))
@@ -1118,6 +1365,13 @@ internal sealed class ThemeBinder
         return parentTree is null ? null : (YamlMap)ThemeLayers.Merge(parentTree, own);
     }
 
+    /// <summary>
+    ///     Binds one page template: geometry, margins, content, header, footer, background, and layers.
+    /// </summary>
+    /// <param name="name">The name.</param>
+    /// <param name="map">The map that holds the settings.</param>
+    /// <param name="theme">The theme being built, for its styles and fonts.</param>
+    /// <returns>The template.</returns>
     private PageTemplate BindTemplate(string name, YamlMap map, Theme theme)
     {
         _binder.CheckKeys(map, TemplateKeys, $"the page template '{name}'");
@@ -1154,6 +1408,11 @@ internal sealed class ThemeBinder
             scoped);
     }
 
+    /// <summary>
+    ///     Reads how flowing content is placed in the frame of a template.
+    /// </summary>
+    /// <param name="map">The map that holds the settings.</param>
+    /// <returns>The content placement.</returns>
     private ContentSpec ReadContent(YamlMap map)
     {
         var content = new ContentSpec(ContentValign.Top);
@@ -1186,6 +1445,12 @@ internal sealed class ThemeBinder
         return content;
     }
 
+    /// <summary>
+    ///     Reads a vertical alignment.
+    /// </summary>
+    /// <param name="node">The node to read.</param>
+    /// <param name="fallback">The value used when the node is missing or invalid.</param>
+    /// <returns>The alignment.</returns>
     private ContentValign ReadValign(YamlNode node, ContentValign fallback)
     {
         switch (_binder.AsText(node, "'valign'"))
@@ -1204,13 +1469,27 @@ internal sealed class ThemeBinder
         }
     }
 
+    /// <summary>
+    ///     The keys that every kind of layer has.
+    /// </summary>
     private static readonly string[] LayerCommonKeys = ["id", "kind", "box", "z", "on", "when", "enabled", "opacity"];
 
+    /// <summary>
+    ///     The kinds of layers that a template may have.
+    /// </summary>
     private static readonly string[] LayerKinds = ["rect", "image", "text", "rule", "watermark", "signatories"];
 
+    /// <summary>
+    ///     The names of the nine anchor points of a box.
+    /// </summary>
     private static readonly string[] AnchorNames =
         ["top-left", "top", "top-right", "left", "center", "right", "bottom-left", "bottom", "bottom-right"];
 
+    /// <summary>
+    ///     Reads the <c>background</c> of a template as its first layer.
+    /// </summary>
+    /// <param name="template">The template map.</param>
+    /// <param name="layers">The list that receives the layers.</param>
     private void ReadBackground(YamlMap template, List<Layer> layers)
     {
         if (template.Find("background") is not { } entry || entry.Value is YamlScalar { IsNone: true })
@@ -1238,6 +1517,11 @@ internal sealed class ThemeBinder
         }
     }
 
+    /// <summary>
+    ///     Reads how an image fills its box.
+    /// </summary>
+    /// <param name="map">The map that holds the settings.</param>
+    /// <returns>The fit.</returns>
     private ImageFit ReadFit(YamlMap map)
     {
         if (map.Find("fit") is not { } fit)
@@ -1259,11 +1543,21 @@ internal sealed class ThemeBinder
         }
     }
 
+    /// <summary>
+    ///     Makes the box of a layer that gives none: the page for a watermark centered, otherwise the whole page.
+    /// </summary>
+    /// <param name="watermark">Whether the layer is a watermark.</param>
+    /// <returns>The box.</returns>
     private static Box DefaultBox(bool watermark) =>
         watermark
             ? new AnchorBox(BoxReference.Page, Anchor.Center, Length.Zero, Length.Zero, null, null)
             : new EdgeBox(BoxReference.Page, null, null, null, null, null, null);
 
+    /// <summary>
+    ///     Reads which part of an overflowing image stays visible.
+    /// </summary>
+    /// <param name="map">The image layer map.</param>
+    /// <returns>The horizontal and vertical focus.</returns>
     private (double X, double Y) ReadFocus(YamlMap map)
     {
         if (map.Find("focus") is not { } entry || _binder.AsMap(entry.Value, "'focus'") is not { } focus)
@@ -1275,6 +1569,12 @@ internal sealed class ThemeBinder
         return (FocusAxis(focus, "x"), FocusAxis(focus, "y"));
     }
 
+    /// <summary>
+    ///     Reads the focus along one axis, from 0 to 1.
+    /// </summary>
+    /// <param name="focus">The focus.</param>
+    /// <param name="key">The key to read.</param>
+    /// <returns>The focus.</returns>
     private double FocusAxis(YamlMap focus, string key)
     {
         if (focus.Find(key) is not { } entry)
@@ -1291,6 +1591,13 @@ internal sealed class ThemeBinder
         return 0.5;
     }
 
+    /// <summary>
+    ///     Reads the <c>layers</c> list of a template.
+    /// </summary>
+    /// <param name="template">The template map.</param>
+    /// <param name="templateName">The name of the template.</param>
+    /// <param name="layers">The list that receives the layers.</param>
+    /// <param name="theme">The theme being built, for its styles and fonts.</param>
     private void ReadLayers(YamlMap template, string templateName, List<Layer> layers, Theme theme)
     {
         if (template.Find("layers") is not { } entry || entry.Value is YamlScalar { IsNone: true })
@@ -1312,6 +1619,12 @@ internal sealed class ThemeBinder
         }
     }
 
+    /// <summary>
+    ///     Reads one layer and dispatches on its kind.
+    /// </summary>
+    /// <param name="map">The map that holds the settings.</param>
+    /// <param name="theme">The theme being built, for its styles and fonts.</param>
+    /// <returns>The layer, or <see langword="null"/> when it is unusable.</returns>
     private Layer? ReadLayer(YamlMap map, Theme theme)
     {
         if (map.Find("enabled") is { } enabled && _binder.AsBool(enabled.Value, "'enabled'") == false)
@@ -1417,6 +1730,17 @@ internal sealed class ThemeBinder
         }
     }
 
+    /// <summary>
+    ///     Reads a layer that shows the signatory blocks.
+    /// </summary>
+    /// <param name="map">The map that holds the settings.</param>
+    /// <param name="id">The identifier of the layer.</param>
+    /// <param name="z">Under or over the content.</param>
+    /// <param name="on">The side restriction.</param>
+    /// <param name="when">The condition field.</param>
+    /// <param name="opacity">The opacity.</param>
+    /// <param name="box">The box of the layer.</param>
+    /// <returns>The layer.</returns>
     private SignatoriesLayer ReadSignatoriesLayer(YamlMap map, string? id, LayerZ z, PageSide? on, string? when, double opacity, Box box)
     {
         var groups = map.Find("groups") is { } groupsEntry ? _binder.AsTextList(groupsEntry.Value, "'groups'") : null;
@@ -1437,6 +1761,17 @@ internal sealed class ThemeBinder
         return new SignatoriesLayer(id, z, on, when, opacity, box, groups, columns, title, titleStyle, anchors, padding, borderColor, borderWidth);
     }
 
+    /// <summary>
+    ///     Reads an image layer.
+    /// </summary>
+    /// <param name="map">The map that holds the settings.</param>
+    /// <param name="id">The identifier of the layer.</param>
+    /// <param name="z">Under or over the content.</param>
+    /// <param name="on">The side restriction.</param>
+    /// <param name="when">The condition field.</param>
+    /// <param name="opacity">The opacity.</param>
+    /// <param name="box">The box of the layer.</param>
+    /// <returns>The layer, or <see langword="null"/> when it is unusable.</returns>
     private Layer? ReadImage(YamlMap map, string? id, LayerZ z, PageSide? on, string? when, double opacity, Box box)
     {
         if (map.Find("src") is not { } src)
@@ -1455,6 +1790,19 @@ internal sealed class ThemeBinder
         return new ImageLayer(id, z, on, when, opacity, box, source, ReadFit(map), fx, fy, rotate);
     }
 
+    /// <summary>
+    ///     Reads a text or watermark layer.
+    /// </summary>
+    /// <param name="map">The map that holds the settings.</param>
+    /// <param name="theme">The theme being built, for its styles and fonts.</param>
+    /// <param name="id">The identifier of the layer.</param>
+    /// <param name="z">Under or over the content.</param>
+    /// <param name="on">The side restriction.</param>
+    /// <param name="when">The condition field.</param>
+    /// <param name="opacity">The opacity.</param>
+    /// <param name="box">The box of the layer.</param>
+    /// <param name="isWatermark">Whether the layer is a watermark.</param>
+    /// <returns>The layer, or <see langword="null"/> when it is unusable.</returns>
     private Layer? ReadTextLayer(YamlMap map, Theme theme, string? id, LayerZ z, PageSide? on, string? when, double opacity, Box box, bool isWatermark)
     {
         if (map.Find("text") is not { } textEntry)
@@ -1520,6 +1868,11 @@ internal sealed class ThemeBinder
         return new TextLayer(id, z, on, when, opacity, box, entries, align0, valign, gap, background, padding, rotate, artifact, ReadRadius(map));
     }
 
+    /// <summary>
+    ///     Reads a text alignment.
+    /// </summary>
+    /// <param name="node">The node to read.</param>
+    /// <returns>The alignment, or <see langword="null"/> after a problem was reported.</returns>
     private TextAlignment? ReadAlign(YamlNode node)
     {
         switch (_binder.AsText(node, "'align'"))
@@ -1538,9 +1891,20 @@ internal sealed class ThemeBinder
         }
     }
 
+    /// <summary>
+    ///     Reads a corner radius in points.
+    /// </summary>
+    /// <param name="map">The map that holds the settings.</param>
+    /// <returns>The radius in points.</returns>
     private double ReadRadius(YamlMap map) =>
         map.Find("radius") is { } entry ? Points(entry.Value, "'radius'", 0, 0, 1000) ?? 0 : 0;
 
+    /// <summary>
+    ///     Reads the outline color and width of a rectangle layer.
+    /// </summary>
+    /// <param name="map">The map that holds the settings.</param>
+    /// <param name="width">Receives the outline width in points.</param>
+    /// <returns>The color, or <see langword="null"/> for no outline.</returns>
     private Rgb? ReadStroke(YamlMap map, out double width)
     {
         width = 0.75;
@@ -1558,6 +1922,11 @@ internal sealed class ThemeBinder
         return stroke.Find("color") is { } colorEntry ? Color(colorEntry.Value, "'color'") : Grey;
     }
 
+    /// <summary>
+    ///     Reads the look of a line or rule.
+    /// </summary>
+    /// <param name="map">The map that holds the settings.</param>
+    /// <returns>The rule, or <see langword="null"/> for none.</returns>
     private RuleSpec? ReadRuleSpec(YamlMap map)
     {
         // The keys of a rule layer sit on the layer itself; the slot rule reader takes them from a 'rule' map
@@ -1566,6 +1935,12 @@ internal sealed class ThemeBinder
         return ReadSlotRule(holder);
     }
 
+    /// <summary>
+    ///     Reads insets given as one, two, or four lengths.
+    /// </summary>
+    /// <param name="node">The node to read.</param>
+    /// <param name="what">Names the value in messages.</param>
+    /// <returns>The insets.</returns>
     private Insets ReadInsets(YamlNode node, string what)
     {
         var values = new List<double>();
@@ -1587,12 +1962,23 @@ internal sealed class ThemeBinder
         };
     }
 
+    /// <summary>
+    ///     Reports insets of the wrong shape and gives zero insets.
+    /// </summary>
+    /// <param name="node">The node to read.</param>
+    /// <param name="what">Names the value in messages.</param>
+    /// <returns>Zero insets.</returns>
     private Insets ReportInsets(YamlNode node, string what)
     {
         _binder.Error(node, $"{what} must be one length, two lengths (vertical, horizontal), or four (top, right, bottom, left).");
         return new Insets(0, 0, 0, 0);
     }
 
+    /// <summary>
+    ///     Reads the box of a layer: an edge box or an anchored box.
+    /// </summary>
+    /// <param name="node">The node to read.</param>
+    /// <returns>The box.</returns>
     private Box ReadBox(YamlNode node)
     {
         var whole = new EdgeBox(BoxReference.Page, null, null, null, null, null, null);
@@ -1686,6 +2072,13 @@ internal sealed class ThemeBinder
         return new EdgeBox(of, left, right, top, bottom, width, height);
     }
 
+    /// <summary>
+    ///     Checks that a length is not negative.
+    /// </summary>
+    /// <param name="scalar">The scalar that holds the value.</param>
+    /// <param name="key">The key to read.</param>
+    /// <param name="length">The length that was read.</param>
+    /// <returns>The length, or <see langword="null"/> after a problem was reported.</returns>
     private Length? NotNegative(YamlScalar scalar, string key, Length length)
     {
         if (length.Value < 0)
@@ -1697,6 +2090,12 @@ internal sealed class ThemeBinder
         return length;
     }
 
+    /// <summary>
+    ///     Reports a key that must be a scalar and is not.
+    /// </summary>
+    /// <param name="map">The map that holds the settings.</param>
+    /// <param name="key">The key to read.</param>
+    /// <returns>The length, or <see langword="null"/> after a problem was reported.</returns>
     private Length? OtherThanScalar(YamlMap map, string key)
     {
         if (map.Find(key) is { } entry && entry.Value is not YamlScalar)
@@ -1707,6 +2106,12 @@ internal sealed class ThemeBinder
         return null;
     }
 
+    /// <summary>
+    ///     Reads a list of lengths.
+    /// </summary>
+    /// <param name="node">The node to read.</param>
+    /// <param name="what">Names the value in messages.</param>
+    /// <returns>The lengths.</returns>
     private List<Length> ReadLengthList(YamlNode node, string what)
     {
         var result = new List<Length>();
@@ -1721,6 +2126,11 @@ internal sealed class ThemeBinder
         return result;
     }
 
+    /// <summary>
+    ///     Reads the page size and orientation of a template.
+    /// </summary>
+    /// <param name="map">The map that holds the settings.</param>
+    /// <returns>The geometry.</returns>
     private PageGeometry ReadGeometry(YamlMap map)
     {
         double width = 612, height = 792;
@@ -1778,6 +2188,12 @@ internal sealed class ThemeBinder
         return new PageGeometry(width, height);
     }
 
+    /// <summary>
+    ///     Reads the margins of a template; a value that is negative or leaves too little room for content is reported and not used.
+    /// </summary>
+    /// <param name="map">The map that holds the settings.</param>
+    /// <param name="geometry">The page size.</param>
+    /// <returns>The margins.</returns>
     private Margins ReadMargins(YamlMap map, PageGeometry geometry)
     {
         var all = Length.Points(72);
@@ -1790,7 +2206,7 @@ internal sealed class ThemeBinder
 
         if (entry.Value is YamlScalar single)
         {
-            if (TryLength(single, "'margins'", out var length))
+            if (TryMargin(single, "'margins'", out var length))
             {
                 top = right = bottom = left = length;
             }
@@ -1799,7 +2215,7 @@ internal sealed class ThemeBinder
         {
             _binder.CheckKeys(marginMap, ["top", "right", "bottom", "left", "gutter", "mirror"], "'margins'");
             Length Side(string key, Length fallback) =>
-                marginMap.Find(key) is { Value: YamlScalar scalar } && TryLength(scalar, $"'{key}'", out var length) ? length : fallback;
+                marginMap.Find(key) is { Value: YamlScalar scalar } && TryMargin(scalar, $"'{key}'", out var length) ? length : fallback;
             top = Side("top", top);
             right = Side("right", right);
             bottom = Side("bottom", bottom);
@@ -1819,9 +2235,24 @@ internal sealed class ThemeBinder
         return result;
     }
 
+    /// <summary>
+    ///     Reads the distance of a header or footer from the page edge.
+    /// </summary>
+    /// <param name="map">The map that holds the settings.</param>
+    /// <param name="key">The key to read.</param>
+    /// <param name="pageHeight">The height of the page in points.</param>
+    /// <param name="fallback">The value used when the node is missing or invalid.</param>
+    /// <returns>The distance in points.</returns>
     private double Distance(YamlMap map, string key, double pageHeight, double fallback) =>
         map.Find(key) is { } entry ? Points(entry.Value, $"'{key}'", pageHeight, 0, 1000) ?? fallback : fallback;
 
+    /// <summary>
+    ///     Reads the header or footer of a template.
+    /// </summary>
+    /// <param name="template">The template map.</param>
+    /// <param name="key">The key to read.</param>
+    /// <param name="theme">The theme being built, for its styles and fonts.</param>
+    /// <returns>The header or footer, or <see langword="null"/> for none.</returns>
     private SlotSet? ReadSlotSet(YamlMap template, string key, Theme theme)
     {
         if (template.Find(key) is not { } entry || entry.Value is YamlScalar { IsNone: true })
@@ -1861,6 +2292,11 @@ internal sealed class ThemeBinder
         return new SlotSet(style, ReadSlotRule(map), Row("odd"), Row("even"), first, suppressFirst);
     }
 
+    /// <summary>
+    ///     Reads a row of three cells.
+    /// </summary>
+    /// <param name="map">The map that holds the settings.</param>
+    /// <returns>The row, or <see langword="null"/> when there is none.</returns>
     private SlotRow? ReadRow(YamlMap map)
     {
         _binder.CheckKeys(map, ["left", "center", "right"], "a header or footer row");
@@ -1868,6 +2304,12 @@ internal sealed class ThemeBinder
         return row.Left is null && row.Center is null && row.Right is null ? null : row;
     }
 
+    /// <summary>
+    ///     Reads one cell of a row.
+    /// </summary>
+    /// <param name="map">The map that holds the settings.</param>
+    /// <param name="key">The key to read.</param>
+    /// <returns>The cell, or <see langword="null"/> when there is none.</returns>
     private SlotCell? ReadCell(YamlMap map, string key)
     {
         if (map.Find(key) is not { } entry || entry.Value is YamlScalar { IsNone: true })
@@ -1902,6 +2344,11 @@ internal sealed class ThemeBinder
         return new SlotCell(lines, style, box, rule);
     }
 
+    /// <summary>
+    ///     Reads the badge box behind the text of a cell.
+    /// </summary>
+    /// <param name="node">The node to read.</param>
+    /// <returns>The box, or <see langword="null"/> for none.</returns>
     private CellBox? ReadCellBox(YamlNode node)
     {
         if (_binder.AsMap(node, "'box'") is not { } map)
@@ -1918,6 +2365,11 @@ internal sealed class ThemeBinder
         return new CellBox(background, padding, minWidth, width, height, ReadRadius(map));
     }
 
+    /// <summary>
+    ///     Reads the rule on the content side of a header or footer.
+    /// </summary>
+    /// <param name="map">The map that holds the settings.</param>
+    /// <returns>The rule, or <see langword="null"/> for none.</returns>
     private RuleSpec? ReadSlotRule(YamlMap map)
     {
         if (map.Find("rule") is not { } entry || entry.Value is YamlScalar { IsNone: true })
@@ -1957,10 +2409,25 @@ internal sealed class ThemeBinder
         return new RuleSpec(style, color, thickness, Math.Min(gap, thickness * 0.8));
     }
 
+    /// <summary>
+    ///     Gets the color of a rule that gives none.
+    /// </summary>
     private static Rgb Grey => new(0x80, 0x80, 0x80);
 
+    /// <summary>
+    ///     Gets the thickness of a rule that gives none.
+    /// </summary>
+    /// <param name="style">The style.</param>
     private static double DefaultThickness(RuleLineStyle style) => style == RuleLineStyle.Double ? 3 : 0.75;
 
+    /// <summary>
+    ///     Reads a number in a range.
+    /// </summary>
+    /// <param name="node">The node to read.</param>
+    /// <param name="what">Names the value in messages.</param>
+    /// <param name="min">The least accepted value.</param>
+    /// <param name="max">The largest accepted value.</param>
+    /// <returns>The number, or <see langword="null"/> after a problem was reported.</returns>
     private double? Number(YamlNode node, string what, double min, double max)
     {
         if (node is YamlScalar scalar
@@ -1974,6 +2441,15 @@ internal sealed class ThemeBinder
         return null;
     }
 
+    /// <summary>
+    ///     Reads a length and converts it to points.
+    /// </summary>
+    /// <param name="node">The node to read.</param>
+    /// <param name="what">Names the value in messages.</param>
+    /// <param name="reference">The length that a percentage is of, in points.</param>
+    /// <param name="min">The least accepted value.</param>
+    /// <param name="max">The largest accepted value.</param>
+    /// <returns>The length in points, or <see langword="null"/> after a problem was reported.</returns>
     private double? Points(YamlNode node, string what, double reference, double min, double max)
     {
         if (node is YamlScalar scalar && TryLength(scalar, what, out var length))
@@ -1996,6 +2472,38 @@ internal sealed class ThemeBinder
         return null;
     }
 
+    /// <summary>
+    ///     Reads a margin: a length that is not negative, because a negative margin would grow the content frame beyond
+    ///     the page edge. A negative value is reported and refused, so the caller keeps the value it had.
+    /// </summary>
+    /// <param name="scalar">The scalar that holds the length.</param>
+    /// <param name="what">What is being read, for messages.</param>
+    /// <param name="length">Receives the length; zero when the result is <see langword="false"/>.</param>
+    /// <returns><see langword="true"/> when the scalar is a margin that can be used.</returns>
+    private bool TryMargin(YamlScalar scalar, string what, out Length length)
+    {
+        if (!TryLength(scalar, what, out length))
+        {
+            return false;
+        }
+
+        if (length.Value < 0)
+        {
+            _binder.Error(scalar, $"{what} must not be negative, not '{scalar.Value}'; the margin was kept as it was.");
+            length = Length.Zero;
+            return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    ///     Reads a length such as <c>12pt</c>, <c>0.5in</c>, <c>10mm</c>, or <c>5%</c> from a scalar and reports a text that is not one.
+    /// </summary>
+    /// <param name="scalar">The scalar that holds the length.</param>
+    /// <param name="what">Names the value in messages.</param>
+    /// <param name="length">Receives the length; zero when the result is <see langword="false"/>.</param>
+    /// <returns><see langword="true"/> when the scalar is a length.</returns>
     private bool TryLength(YamlScalar scalar, string what, out Length length)
     {
         if (Length.TryParse(scalar.Value, out length))
@@ -2007,6 +2515,12 @@ internal sealed class ThemeBinder
         return false;
     }
 
+    /// <summary>
+    ///     Reads a color: <c>#RRGGBB</c> or a <c>$name</c> of the palette; anything else is reported.
+    /// </summary>
+    /// <param name="node">The node to read.</param>
+    /// <param name="what">Names the value in messages.</param>
+    /// <returns>The color, or <see langword="null"/> after a problem was reported.</returns>
     private Rgb? Color(YamlNode node, string what)
     {
         if (node is not YamlScalar scalar)
@@ -2035,6 +2549,12 @@ internal sealed class ThemeBinder
         return null;
     }
 
+    /// <summary>
+    ///     Parses a hexadecimal color without letting the format exception out.
+    /// </summary>
+    /// <param name="text">The text, such as <c>#1A2B3C</c>.</param>
+    /// <param name="color">Receives the color; the default color when the result is <see langword="false"/>.</param>
+    /// <returns><see langword="true"/> when the text is a color.</returns>
     private static bool TryHex(string text, out Rgb color)
     {
         try
