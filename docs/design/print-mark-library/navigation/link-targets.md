@@ -37,8 +37,8 @@ the input was given.
 
 Makes `base/relative#fragment` for a file that is not an input. The path and the root folder are normalized first (dot
 segments removed, so a root folder written `./` or `.` is the base folder), the path must lie under the root folder
-(compared by the path identity rule), each segment is escaped, and the fragment (decoded Markdown text) is encoded as one
-URI component. The base address loses a trailing slash. It returns null when there is no usable base address (see
+(compared by the path identity rule), each segment is escaped, and the fragment (decoded Markdown text) is encoded as
+one URI component. The base address loses a trailing slash. It returns null when there is no usable base address (see
 `IsValidBaseUrl`), the path lies outside the root folder, or nothing is left of the path.
 
 ##### LinkTargets.IsValidBaseUrl(text)

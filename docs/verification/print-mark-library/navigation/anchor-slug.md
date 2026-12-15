@@ -28,8 +28,8 @@ fails for a spelling the unit promises to find, or a destination name that is no
 - `AnchorSlug_Slug_CombiningMark_IsKept`: a combining mark after a letter is kept.
 - `AnchorSlug_Slug_SupplementaryAndEnclosingCharacters_AreKept`: a letter, a digit, an ideograph, and a mark outside the
   Basic Multilingual Plane, and an enclosing mark, are kept whole.
-- `AnchorSlug_Slug_SupplementarySymbol_IsDroppedWhole`: an emoji between two letters is dropped without leaving half of a
-  surrogate pair.
+- `AnchorSlug_Slug_SupplementarySymbol_IsDroppedWhole`: an emoji between two letters is dropped without leaving half of
+  a surrogate pair.
 - `AnchorSlug_Slug_NothingToKeep_GivesFallbackAnchor`: text of only punctuation gives the fallback anchor.
 - `AnchorSlug_Slug_NullText_ThrowsArgumentNullException`, `AnchorSlug_Add_NullText_ThrowsArgumentNullException`: a null
   text is rejected by the text functions and by the table.

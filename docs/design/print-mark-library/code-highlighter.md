@@ -72,9 +72,9 @@ is followed by a space or the end of the line), anchors, aliases and tags, quote
 as `true` and `null`, and numbers), and block scalars: the lines that are indented deeper than the line that started a
 block scalar are strings until a line that is not. Flow collections (a sequence in brackets and a mapping in braces) are
 scanned element by element, across lines: the nesting depth is carried from line to line, brackets, braces, commas, and
-colons are punctuation, a quoted string or a plain scalar that a colon follows is a key, and a plain scalar inside a flow
-collection ends at a comma, a bracket, a brace, a colon that separates a key from its value, or a comment; a bracket
-inside a plain scalar outside a flow collection does not start one.
+colons are punctuation, a quoted string or a plain scalar that a colon follows is a key, and a plain scalar inside a
+flow collection ends at a comma, a bracket, a brace, a colon that separates a key from its value, or a comment; a
+bracket inside a plain scalar outside a flow collection does not start one.
 
 `XmlScanner.Scan` finds comments, CDATA sections, processing instructions, declarations, and element tags with their
 names, attribute names, `=`, and quoted values; text between tags is plain.

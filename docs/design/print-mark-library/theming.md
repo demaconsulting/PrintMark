@@ -60,8 +60,8 @@ names. Second `ThemeBinder.Bind` types the merged tree into a `Theme`: every key
 built-in values, every key it does not know is reported (`PM0013`, a warning that names the closest known key) and
 ignored, a key that a later release will honor is reported and ignored (`PM0017`), and every wrong value is reported as
 an error that names the source and line and keeps the built-in value, so a usable theme always results. A negative
-margin, an `inherits` value that is not text, and a page size that is not offered are such wrong values: the margin keeps
-its default, a template with a wrong `inherits` keeps the baseline it has without it (the default template), and
+margin, an `inherits` value that is not text, and a page size that is not offered are such wrong values: the margin
+keeps its default, a template with a wrong `inherits` keeps the baseline it has without it (the default template), and
 `content: none` is bound as a page template without flowing content, which a cover made of layers uses.
 
 The page masters bound by the binder are `PageTemplate` values that layout reads by name; the header and footer rows of

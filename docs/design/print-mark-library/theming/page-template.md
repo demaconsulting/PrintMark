@@ -30,9 +30,9 @@ first), and an optional `ScopedTheme`, the theme with the styles that the templa
 
 The records are immutable all the way down: every collection that one of them is given (the `Lines` of a `SlotCell`, the
 `Entries` of a `TextLayer`, the `Groups` and `Columns` of a `SignatoriesLayer`, and the `Layers` of a `PageTemplate`) is
-copied into a private read-only snapshot, in the constructor and in the `init` accessor that a `with` expression uses, so
-that a caller that changes its list afterwards, or a consumer that casts the list it reads, cannot change a master that
-pages were already laid out with. An absent group or column list of a signatories layer stays absent, a missing
+copied into a private read-only snapshot, in the constructor and in the `init` accessor that a `with` expression uses,
+so that a caller that changes its list afterwards, or a consumer that casts the list it reads, cannot change a master
+that pages were already laid out with. An absent group or column list of a signatories layer stays absent, a missing
 (null) list is rejected with `ArgumentNullException`, and an element that is null is rejected with `ArgumentException`.
 
 Margins and content:

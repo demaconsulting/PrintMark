@@ -54,9 +54,9 @@ differs from the documented one is a failure.
   cells, a style, a rule, a badge, and distances returns all of them.
 - `PageTemplate_Master_WithoutContent_StillHasFrame`: a master with no flowing content keeps its margins and the frame
   that they give.
-- `PageTemplate_Master_FooterSlotModel_ChoosesOddEvenFirstAndBothSides`: a footer with rows of its own for odd, even, and
-  first pages gives each by side and role, and a header whose one row serves both sides gives the same row on both and
-  none on a suppressed first page.
+- `PageTemplate_Master_FooterSlotModel_ChoosesOddEvenFirstAndBothSides`: a footer with rows of its own for odd, even,
+  and first pages gives each by side and role, and a header whose one row serves both sides gives the same row on both
+  and none on a suppressed first page.
 - `PageTemplate_Layers_KeepOrderPlacementConditionAndOpacity`: a background, a logo restricted to recto pages, a
   conditional rotated watermark, and a signatory layer keep their order and what they were created with.
 - `PageTemplate_Layers_LineRowAndRuleLayers_KeepPlacementAndOrder`: a line layer, a row layer, and a rule layer keep

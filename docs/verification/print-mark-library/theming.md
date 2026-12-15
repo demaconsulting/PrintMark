@@ -7,12 +7,12 @@ This document describes the subsystem-level verification strategy for the Themin
 The subsystem is verified by integration tests in `Theming/ThemingSubsystemTests.cs` that use the units of the subsystem
 together, the way the compiler, layout, and rendering consume them: they create the default theme for each paper size
 and assert on its completeness and consistency, layer a project theme and command-line options over the built-in theme
-and bind the result, bind themes with unknown keys and wrong values, and expand the fields of a bound page template.
-The unit-level behavior of each unit is verified in the tests of that unit (see the verification documents of *Theme*,
-*BuiltInTheme*, *ThemeLayers*, *ThemeBinder*, *PageTemplate*, and *FieldTemplate*). No mocks are used. The subsystem tests
-use the YAML reader of the Project subsystem as a real collaborator and read theme text rather than files, so they bind
-text and do not use a file scope; reading theme files and their `extends` chains through a file scope is verified in the
-tests of the ThemeLayers unit.
+and bind the result, bind themes with unknown keys and wrong values, and expand the fields of a bound page template. The
+unit-level behavior of each unit is verified in the tests of that unit (see the verification documents of *Theme*,
+*BuiltInTheme*, *ThemeLayers*, *ThemeBinder*, *PageTemplate*, and *FieldTemplate*). No mocks are used. The subsystem
+tests use the YAML reader of the Project subsystem as a real collaborator and read theme text rather than files, so they
+bind text and do not use a file scope; reading theme files and their `extends` chains through a file scope is verified
+in the tests of the ThemeLayers unit.
 
 ### Test Environment
 
@@ -80,8 +80,8 @@ and severity) or that stops a usable theme from being produced, or a field that 
 - `ThemingSubsystem_Binder_UnknownKeyAndBadValue_AreReportedAndThemeStillBinds`: an unknown key is a warning, a size
   that is not a number is an error, the good key applies, and the bad value keeps the built-in size.
 - `ThemingSubsystem_Binder_Diagnostics_NameSourceLineHintSeverityAndCountOfEachProblem`: a misspelled section is a
-  warning at its line with the closest key, a key of a later release is a warning of its own code, wrong values are errors
-  with their lines, and a bad margin that two templates inherit is reported once.
+  warning at its line with the closest key, a key of a later release is a warning of its own code, wrong values are
+  errors with their lines, and a bad margin that two templates inherit is reported once.
 
 #### Page Templates and Fields
 
