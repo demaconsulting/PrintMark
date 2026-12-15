@@ -19,7 +19,7 @@ public class FigureRenderingTests
     ///     twice is embedded once.
     /// </summary>
     [Fact]
-    public void FigureRendering_Image_OpaquePng_OneImageObjectNoSoftMask()
+    public void PdfRenderer_Render_FigureImage_OpaquePng_OneImageObjectNoSoftMask()
     {
         // Arrange
         using var workspace = new FigureWorkspace();
@@ -37,7 +37,7 @@ public class FigureRenderingTests
     ///     Proves that a PNG with alpha is embedded with a soft mask that carries the transparency.
     /// </summary>
     [Fact]
-    public void FigureRendering_Image_PngWithAlpha_HasSoftMask()
+    public void PdfRenderer_Render_FigureImage_PngWithAlpha_HasSoftMask()
     {
         // Arrange
         using var workspace = new FigureWorkspace();
@@ -55,7 +55,7 @@ public class FigureRenderingTests
     ///     Proves that a JPEG, an SVG, and a diagram each give an image object in the file.
     /// </summary>
     [Fact]
-    public void FigureRendering_Image_JpegSvgAndDiagram_EmbeddedAsImages()
+    public void PdfRenderer_Render_FigureImage_JpegSvgAndDiagram_EmbeddedAsImages()
     {
         // Arrange
         using var workspace = new FigureWorkspace();
@@ -76,7 +76,7 @@ public class FigureRenderingTests
     ///     Proves that a figure is a Figure element with the alternative text and a Caption element next to it, in reading order.
     /// </summary>
     [Fact]
-    public void FigureRendering_Structure_FigureWithAltAndCaptionSibling()
+    public void PdfRenderer_Render_FigureStructure_FigureWithAltAndCaptionSibling()
     {
         // Arrange
         using var workspace = new FigureWorkspace();
@@ -101,7 +101,7 @@ public class FigureRenderingTests
     ///     Proves that with the caption above, the Caption element comes before the Figure element.
     /// </summary>
     [Fact]
-    public void FigureRendering_Structure_CaptionAbove_CaptionFirst()
+    public void PdfRenderer_Render_FigureStructure_CaptionAbove_CaptionFirst()
     {
         // Arrange
         using var workspace = new FigureWorkspace();
@@ -121,7 +121,7 @@ public class FigureRenderingTests
     ///     element.
     /// </summary>
     [Fact]
-    public void FigureRendering_Structure_DecorativeImage_ArtifactNoFigure()
+    public void PdfRenderer_Render_FigureStructure_DecorativeImage_ArtifactNoFigure()
     {
         // Arrange
         using var workspace = new FigureWorkspace();
@@ -142,7 +142,7 @@ public class FigureRenderingTests
     ///     transparency, and a caption above, and that all text is tagged.
     /// </summary>
     [Fact]
-    public void FigureRendering_Accessibility_CheckerFindsNothing()
+    public void PdfRenderer_Render_FigureAccessibility_CheckerFindsNothing()
     {
         // Arrange
         using var workspace = new FigureWorkspace();
@@ -166,7 +166,7 @@ public class FigureRenderingTests
     ///     and has no accessibility findings.
     /// </summary>
     [Fact]
-    public void FigureRendering_Compile_WithScope_ImageFoundNoDiagnostics()
+    public void PdfRenderer_Render_FigureCompile_WithScope_ImageFoundNoDiagnostics()
     {
         // Arrange
         using var workspace = new FigureWorkspace();
@@ -186,7 +186,7 @@ public class FigureRenderingTests
     ///     and positions, and that the document is still produced.
     /// </summary>
     [Fact]
-    public void FigureRendering_Compile_BadPictures_DiagnosticsAndStillAPdf()
+    public void PdfRenderer_Render_FigureCompile_BadPictures_DiagnosticsAndStillAPdf()
     {
         // Arrange
         using var workspace = new FigureWorkspace();
@@ -209,7 +209,7 @@ public class FigureRenderingTests
     ///     Proves that compiling without a scope draws diagrams, and reports a file image as unavailable instead of throwing.
     /// </summary>
     [Fact]
-    public void FigureRendering_Compile_WithoutScope_DiagramWorksFileImageReported()
+    public void PdfRenderer_Render_FigureCompile_WithoutScope_DiagramWorksFileImageReported()
     {
         // Act
         var bytes = new PrintMarkCompiler().Compile(
@@ -228,7 +228,7 @@ public class FigureRenderingTests
     ///     (the way the command-line tool compiles Markdown files), including from a subfolder.
     /// </summary>
     [Fact]
-    public void FigureRendering_Compile_ImageScopeOption_ReadsFilesNextToMarkdown()
+    public void PdfRenderer_Render_FigureCompile_ImageScopeOption_ReadsFilesNextToMarkdown()
     {
         // Arrange
         using var workspace = new FigureWorkspace();
@@ -248,7 +248,7 @@ public class FigureRenderingTests
     ///     Proves that the same input gives the same bytes, with diagrams and pictures with transparency in it.
     /// </summary>
     [Fact]
-    public void FigureRendering_Compile_SameInput_SameBytes()
+    public void PdfRenderer_Render_FigureCompile_SameInput_SameBytes()
     {
         // Arrange
         using var workspace = new FigureWorkspace();
@@ -267,7 +267,7 @@ public class FigureRenderingTests
     ///     Proves that the figure style of a theme reaches the rendered file: the label of the caption.
     /// </summary>
     [Fact]
-    public void FigureRendering_Theme_LabelReachesPdf()
+    public void PdfRenderer_Render_FigureTheme_LabelReachesPdf()
     {
         // Arrange
         using var workspace = new FigureWorkspace();

@@ -597,6 +597,39 @@ public class ProgramTests
     }
 
     /// <summary>
+    ///     Test that the usage text states what <c>--strict</c> covers instead of "Treat warnings as errors", and that it
+    ///     names the legacy <c>--result</c> alias of <c>--results</c>.
+    /// </summary>
+    [Fact]
+    public void Program_Run_WithHelpFlag_DescribesStrictScopeAndResultAlias()
+    {
+        // Arrange: capture console output
+        var originalOut = Console.Out;
+        try
+        {
+            using var outWriter = new StringWriter();
+            Console.SetOut(outWriter);
+            using var context = Context.Create(["--help"]);
+
+            // Act
+            Program.Run(context);
+
+            // Assert: the strict line lists the findings it covers, the vague wording is gone, and the alias is listed
+            var output = outWriter.ToString();
+            var strictLine = output.Split('\n').Single(line => line.TrimStart().StartsWith("--strict", StringComparison.Ordinal));
+            Assert.Contains("links", strictLine);
+            Assert.Contains("errors", strictLine);
+            Assert.DoesNotContain("Treat warnings as errors", output);
+            Assert.Contains("--result <file>", output);
+            Assert.Contains("Legacy alias for --results", output);
+        }
+        finally
+        {
+            Console.SetOut(originalOut);
+        }
+    }
+
+    /// <summary>
     ///     Test that Run hands a project file to the compile command, which writes the PDF file that the project names.
     /// </summary>
     [Fact]

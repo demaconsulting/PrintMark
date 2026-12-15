@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using DemaConsulting.FileScope;
 using DemaConsulting.PdfKit;
 using DemaConsulting.PrintMark.Layout;
 using DemaConsulting.PrintMark.Project;
@@ -273,6 +274,12 @@ public class RenderingSubsystemTests
         Assert.Equal(string.Concat(codeLines), code.GetText().Trim());
 
         // Assert: each element has content on exactly the pages where layout placed lines of it
+
+        /// <summary>
+        ///     Finds the zero-based pages on which layout placed lines of one kind of structure element.
+        /// </summary>
+        /// <param name="kind">The kind of structure element.</param>
+        /// <returns>The zero-based page indexes, in page order.</returns>
         List<int> PagesOf(StructureKind kind) => layout.Pages
             .Where(page => page.Items.OfType<PlacedText>().Any(t => t.Node?.Kind == kind))
             .Select(page => page.Number - 1)
@@ -346,6 +353,12 @@ public class RenderingSubsystemTests
 
         // Assert: each area is described by the linked text of its own line (the line that the area follows in the layout)
         var items = layout.Pages[0].Items;
+
+        /// <summary>
+        ///     Finds the linked text that describes a clickable area: the text of the runs of the line that the area follows.
+        /// </summary>
+        /// <param name="area">The clickable area of the layout.</param>
+        /// <returns>The trimmed text of the runs that belong to the link of the area.</returns>
         string DescriptionOf(PlacedLink area)
         {
             var index = 0;
@@ -392,6 +405,11 @@ public class RenderingSubsystemTests
             {
                 Assert.Equal("Pagination", RenderingReadback.ArtifactType(l));
             });
+            /// <summary>
+            ///     Joins the text of the artifact glyphs that have one subtype.
+            /// </summary>
+            /// <param name="subtype">The artifact subtype, <c>Header</c> or <c>Footer</c>.</param>
+            /// <returns>The text of the glyphs with that subtype, in drawing order.</returns>
             string TextOf(string subtype) =>
                 string.Concat(artifacts.Where(l => RenderingReadback.ArtifactSubtype(l) == subtype).Select(l => l.Text));
             Assert.Equal("Test", TextOf("Header"));
@@ -831,5 +849,313 @@ public class RenderingSubsystemTests
         var drawn = letters[^1].Origin.X + run.Face.Font.MeasureWidth(letters[^1].Text!, run.Size, false) - letters[0].Origin.X;
         Assert.Equal(run.Width, drawn, 0.01);
         Assert.True(run.Width < FontLibrary.Default.Resolve("Liberation Sans", false, false).Measure("AVATAR", run.Size) - 0.05);
+    }
+
+    /// <summary>
+    ///     Proves for every glyph of a kerned word that its drawn position is the one that layout measured: the start
+    ///     of a glyph is the width of the text up to and including it, less its own advance.
+    /// </summary>
+    [Fact]
+    public void RenderingSubsystem_Render_KernedLayout_PlacesEveryGlyphWhereLayoutMeasured()
+    {
+        // Arrange
+        var fonts = new FontLibrary(kerning: true);
+        var layout = Paginator.Paginate(Doc(Para("AVATAR")), DefaultTheme(), fonts, "T");
+        var run = ContentOf(layout.Pages[0])[0].Runs[0];
+
+        // Act
+        using var pdf = Open(layout);
+
+        // Assert: the glyphs of the word, in order, each at the measured distance from the start of the run
+        var letters = pdf.Letters(0).Where(l => !string.IsNullOrWhiteSpace(l.Text) && !RenderingReadback.IsArtifact(l)).Take(run.Text.Length).ToList();
+        Assert.Equal(run.Text.Length, letters.Count);
+        for (var i = 0; i < letters.Count; i++)
+        {
+            var upTo = run.Face.Measure(run.Text[..(i + 1)], run.Size);
+            var own = run.Face.Measure(run.Text[i..(i + 1)], run.Size);
+            Assert.Equal(run.X + upTo - own, letters[i].Origin.X, 0.01);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that the embedded subset holds only the glyphs that the document uses: the font program of a document
+    ///     of two letters is smaller than that of a document that uses the whole alphabet in the same face.
+    /// </summary>
+    [Fact]
+    public void RenderingSubsystem_Render_Fonts_SubsetExcludesGlyphsThatNoTextUses()
+    {
+        // Arrange: the same face, with two letters in one document and the whole alphabet in the other
+        var small = LayOut(Doc(Para("ab")));
+        var large = LayOut(Doc(Para("abcdefghijklmnopqrstuvwxyz ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789")));
+
+        // Act
+        using var smallPdf = Open(small);
+        using var largePdf = Open(large);
+
+        // Assert: both use one face, and the font program with fewer glyphs is smaller
+        static int ProgramSize(PdfReadback pdf) => pdf.Letters(0)
+            .Where(l => !RenderingReadback.IsArtifact(l))
+            .Select(l => l.Font.Program!.GetData(pdf.Document).Length)
+            .Distinct()
+            .Single();
+        var smallSize = ProgramSize(smallPdf);
+        var largeSize = ProgramSize(largePdf);
+        Assert.True(smallSize < largeSize, $"The subset for two letters ({smallSize} bytes) must be smaller than the subset for the alphabet ({largeSize} bytes).");
+        Assert.Equal(["a", "b"], smallPdf.Letters(0).Where(l => !RenderingReadback.IsArtifact(l) && !string.IsNullOrEmpty(l.Text) && char.IsLetter(l.Text[0])).Select(l => l.Text!).ToArray());
+    }
+
+    /// <summary>
+    ///     Proves that each PDF/A-3 level that is asked for is identified next to the PDF/UA identification, and that the
+    ///     file passes both checkers.
+    /// </summary>
+    [Theory]
+    [InlineData(PdfAConformance.A3a, "A")]
+    [InlineData(PdfAConformance.A3b, "B")]
+    [InlineData(PdfAConformance.A3u, "U")]
+    public void RenderingSubsystem_Render_PdfALevels_AreIdentifiedWithPdfUa(PdfAConformance level, string letter)
+    {
+        // Arrange
+        var layout = LayOut(MixedDocument());
+
+        // Act
+        using var pdf = Open(layout, RenderingTestSupport.Settings() with { PdfA = level });
+
+        // Assert
+        var info = pdf.Document.GetXmpInfo();
+        Assert.Equal((3, letter), (info?.PdfA?.Part ?? 0, info?.PdfA?.Conformance));
+        Assert.Equal(1, info?.PdfUaPart);
+        Assert.Empty(PdfAChecker.Check(pdf.Document));
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves that a document without a PDF/A level carries no PDF/A identification but still the PDF/UA one.
+    /// </summary>
+    [Fact]
+    public void RenderingSubsystem_Render_NoPdfALevel_IdentifiesPdfUaOnly()
+    {
+        // Arrange / Act
+        using var pdf = Open(LayOut(Doc(Para("Plain."))));
+
+        // Assert
+        Assert.Null(pdf.Document.GetXmpInfo()?.PdfA);
+        Assert.Equal(1, pdf.Document.GetXmpInfo()?.PdfUaPart);
+    }
+
+    /// <summary>
+    ///     Proves that every attachment is embedded under its name with its media type, description, relationship, a
+    ///     valid checksum, and the fixed date of the settings as creation and modification date.
+    /// </summary>
+    [Fact]
+    public void RenderingSubsystem_Render_Attachments_WriteMetadataChecksumAndFixedDate()
+    {
+        // Arrange
+        var date = new DateTimeOffset(2026, 11, 30, 12, 30, 15, TimeSpan.Zero);
+        var content = System.Text.Encoding.UTF8.GetBytes("# A\n");
+        var settings = RenderingTestSupport.Settings() with
+        {
+            PdfA = PdfAConformance.A3b,
+            AttachmentDate = date,
+            Attachments = [new AttachmentFile("source/a.md", content, "text/markdown", "The source of the document", PdfAssociatedFileRelationship.Source)]
+        };
+
+        // Act
+        using var pdf = Open(LayOut(Doc(Para("Text."))), settings);
+
+        // Assert
+        var file = Assert.Single(pdf.Document.EmbeddedFiles);
+        Assert.Equal(("source/a.md", "text/markdown", "The source of the document", "Source"), (file.Name, file.MediaType, file.Description, file.Relationship?.ToString()));
+        Assert.Equal((date, date), (file.Created, file.Modified));
+        Assert.True(file.VerifyCheckSum());
+        Assert.Equal(content, file.GetBytes().ToArray());
+    }
+
+    /// <summary>
+    ///     Proves that a link to a heading becomes a clickable area that goes to the named destination of the heading on
+    ///     its later page, and that a link to a destination that the document does not have is reported and written
+    ///     as text without a link.
+    /// </summary>
+    [Fact]
+    public void RenderingSubsystem_Render_InternalLinks_GoToTheirPagesAndMissingTargetsAreReported()
+    {
+        // Arrange: a link to the heading on a later page, and a link to nothing
+        var good = new Link(string.Empty, [new TextRun("to Beta")]) { Destination = "s1#beta" };
+        var bad = new Link(string.Empty, [new TextRun("to nothing")]) { Destination = "s1#missing" };
+        var layout = LayOut(Doc(
+            ParaOf(good, new TextRun(" and "), bad),
+            Para(Words(900)),
+            new Heading(1, [new TextRun("Beta")], "beta", Source, 1) { Anchor = "beta", Destination = "s1#beta" },
+            Para("End.")));
+
+        // Act
+        var rendered = PdfRenderer.Render(layout, RenderingTestSupport.Settings());
+        using var pdf = PdfReadback.Open(rendered.Bytes);
+
+        // Assert: one working link, to the later page; the other is a warning and plain text
+        var link = Assert.Single(pdf.Links(0));
+        var destination = Assert.IsType<PdfGoToAction>(link.Action).Destination;
+        Assert.Equal("s1#beta", destination?.Name);
+        Assert.True(destination?.IsResolved);
+        Assert.True(destination?.PageIndex > 0);
+        Assert.Contains("Beta", pdf.Text(destination.PageIndex.GetValueOrDefault()), StringComparison.Ordinal);
+        var warning = Assert.Single(rendered.Diagnostics, d => d.Code == DiagnosticCodes.LinkNotWritten);
+        Assert.Equal(DiagnosticSeverity.Warning, warning.Severity);
+        Assert.Contains("s1#missing", warning.Message, StringComparison.Ordinal);
+        Assert.Contains("to nothing", pdf.Text(0), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that an empty signature field is added at every signature line that layout marks, and that each one is
+    ///     reachable through the structure as a form element.
+    /// </summary>
+    [Fact]
+    public void RenderingSubsystem_Render_SignatureFields_AreWidgetsWithFormElements()
+    {
+        // Arrange: two signature lines in the cells of one table row
+        var table = new StructureNode(StructureKind.Table, null);
+        var row = new StructureNode(StructureKind.TableRow, table);
+        var first = new StructureNode(StructureKind.TableCell, row);
+        var second = new StructureNode(StructureKind.TableCell, row);
+        var layout = RenderingTestSupport.Layout([
+            new PlacedSignatureField(new Area(100, 200, 150, 30), "Signer-1", first),
+            new PlacedSignatureField(new Area(300, 200, 150, 30), "Signer-2", second)]);
+
+        // Act
+        using var pdf = RenderingTestSupport.Render(layout, out var rendered);
+
+        // Assert: two widgets at the rectangles of the layout, two form elements, and no finding
+        var widgets = pdf.Document.Pages[0].GetAnnotations().Where(annotation => annotation.Subtype?.Value == "Widget").ToList();
+        Assert.Equal([100, 300], widgets.Select(widget => Math.Round(widget.Rectangle.Left)).ToArray());
+        Assert.Equal(2, RenderingReadback.Structure(pdf).Count(element => RenderingReadback.TypeOf(element) == "Form"));
+        Assert.Empty(rendered.Diagnostics);
+    }
+
+    /// <summary>
+    ///     Proves that a figure is drawn as a figure element with its alternative text, that a picture without an element
+    ///     is an artifact, and that the file stays accessible.
+    /// </summary>
+    [Fact]
+    public void RenderingSubsystem_Render_Figures_HaveAlternativeTextOrAreArtifacts()
+    {
+        // Arrange
+        var figure = new StructureNode(StructureKind.Figure, null, alt: "Build pipeline");
+        var image = PdfImage.FromPng(TestImages.Png(40, 20));
+        var layout = RenderingTestSupport.Layout([
+            new PlacedImage(new Area(72, 100, 200, 100), image, figure),
+            new PlacedImage(new Area(72, 300, 100, 50), image, null)]);
+
+        // Act
+        using var pdf = RenderingTestSupport.Render(layout, out _);
+
+        // Assert
+        var figures = RenderingReadback.Structure(pdf).Where(element => RenderingReadback.TypeOf(element) == "Figure").ToList();
+        Assert.Equal("Build pipeline", Assert.Single(figures).AlternateDescription);
+        Assert.Equal(2, pdf.Operators(0).Count(op => op == "Do"));
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves that a Markdown table is tagged as a table with head, body, rows, and cells (also an empty one), that
+    ///     its header cells head their columns, that a cell that spans columns records the span, and that its fills and
+    ///     borders are artifacts.
+    /// </summary>
+    [Fact]
+    public void RenderingSubsystem_Render_Tables_AreTaggedWithHeadsSpansAndArtifactBorders()
+    {
+        // Arrange
+        const string markdown = "# Tables\n\nTable: Results\n\n| Name | Qty |\n|:--|--:|\n| apple | 3 |\n| pear |  |\n\n"
+            + "+-----+-----+\n| a   | b   |\n+=====+=====+\n| wide      |\n+-----+-----+\n";
+
+        // Act
+        var bytes = new PrintMarkCompiler().Compile([new MarkdownSource("t.md", markdown)], out var result);
+        using var pdf = PdfReadback.Open(bytes);
+
+        // Assert: the structure types, the empty cell, the column scope, and the span
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        var types = RenderingReadback.Structure(pdf).Select(RenderingReadback.TypeOf).ToList();
+        Assert.Equal(2, types.Count(type => type == "Table"));
+        Assert.Contains("THead", types);
+        Assert.Contains("TBody", types);
+        Assert.Equal(4, types.Count(type => type == "TH"));
+        Assert.True(types.Count(type => type == "TD") >= 5);
+        Assert.Matches(new Regex(@"/Scope\s*/Column", RegexOptions.None, TimeSpan.FromSeconds(5)), pdf.Raw);
+        Assert.Matches(new Regex(@"/ColSpan\s+2", RegexOptions.None, TimeSpan.FromSeconds(5)), pdf.Raw);
+
+        // Assert: fills and borders are layout artifacts, and the file is accessible
+        Assert.All(RenderingReadback.Rectangles(pdf, 0), rectangle => Assert.Equal("Layout", rectangle.ArtifactType));
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves that a table of contents and a list of tables are tagged as tables of contents whose entries are items
+    ///     with links to the places they name, for a project compiled end to end.
+    /// </summary>
+    [Fact]
+    public void RenderingSubsystem_Render_TableOfContents_IsTaggedWithItemsAndLinks()
+    {
+        // Arrange: a project with a table of contents and a list of tables
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.WriteText("a.md", "# Intro\n\nText.\n\n## Scope\n\nTable: Results\n\n| a |\n|---|\n| 1 |\n");
+        folder.WriteText("printmark.yaml", "printmark: 1\ntoc: {depth: 2}\nparts:\n  - {id: toc, kind: toc}\n  - {id: lot, kind: list-of-tables}\n  - {id: body, files: [a.md]}\n");
+        var project = PrintMarkProject.Load(folder.Scope, "printmark.yaml");
+
+        // Act
+        var bytes = new PrintMarkCompiler().Compile(project, out _);
+        using var pdf = PdfReadback.Open(bytes);
+
+        // Assert: two tables of contents, items with a link each, and no finding
+        var elements = pdf.Elements;
+        Assert.Equal(2, elements.Count(element => element.Type == "TOC"));
+        var items = elements.Where(element => element.Type == "TOCI").ToList();
+        Assert.Equal(3, items.Count);
+        for (var i = 0; i < elements.Count; i++)
+        {
+            if (elements[i].Type == "TOCI")
+            {
+                Assert.Equal("Link", elements[i + 1].Type);
+            }
+        }
+
+        Assert.True(Enumerable.Range(0, pdf.PageCount).Sum(page => pdf.Links(page).Count) >= 3);
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves the variants of page layer decoration through the subsystem: a picture and a text block are artifacts
+    ///     clipped to their box, opacity and rotation are applied, and a layer behind the content is drawn before it and
+    ///     one in front of it after it.
+    /// </summary>
+    [Fact]
+    public void RenderingSubsystem_Render_PageLayerVariants_AreArtifactsWithOpacityRotationAndOrder()
+    {
+        // Arrange: a rotated translucent picture behind the body, a translucent text block in front of it
+        var image = PdfImage.FromPng(TestImages.Png(40, 20));
+        var picture = new PlacedPicture(new Area(100, 100, 200, 100), false, 0.5, 30, image, new Area(100, 100, 200, 100));
+        var frontLine = new PlacedText(new Area(100, 300, 200, 20), 315, [RenderingTestSupport.Run("Front", 100)], 0, ItemRole.Decoration, null);
+        var block = new PlacedTextBlock(new Area(100, 300, 200, 20), true, 0.3, 0, [frontLine], false);
+        var body = RenderingTestSupport.Line(new StructureNode(StructureKind.Paragraph, null), 400, 0, RenderingTestSupport.Run("Body"));
+
+        // Act
+        using var pdf = RenderingTestSupport.Render(RenderingTestSupport.Layout([body, picture, block]), out _);
+
+        // Assert: clipped, translucent, and the picture's image is drawn inside an artifact sequence
+        var operators = pdf.Operators(0);
+        Assert.Equal(2, operators.Count(op => op == "W"));
+        Assert.Equal(2, operators.Count(op => op == "gs"));
+        var imageIndex = operators.ToList().IndexOf("Do");
+        var beforeImage = operators.Take(imageIndex).ToList();
+        Assert.True(beforeImage.LastIndexOf("BDC") > beforeImage.LastIndexOf("EMC"));
+
+        // Assert: rotated by 30 degrees
+        var matrices = pdf.Document.Pages[0].GetContentOperations().Where(operation => operation.Operator == "cm")
+            .Select(operation => operation.Operands.Select(operand => ((DemaConsulting.PdfKit.Objects.PdfNumber)operand).ToDouble()).ToArray()).ToList();
+        Assert.Contains(matrices, m => Math.Abs(m[0] - Math.Cos(Math.PI / 6)) < 0.001 && Math.Abs(m[1] - Math.Sin(Math.PI / 6)) < 0.001);
+
+        // Assert: the body comes before the layer in front, and the layer text is an artifact
+        var letters = pdf.Letters(0);
+        var text = string.Concat(letters.Select(letter => letter.Text));
+        Assert.True(text.IndexOf("Body", StringComparison.Ordinal) < text.IndexOf("Front", StringComparison.Ordinal));
+        Assert.Equal("Front", string.Concat(letters.Where(RenderingReadback.IsArtifact).Select(letter => letter.Text)));
+        Assert.Empty(pdf.AccessibilityIssues);
     }
 }
