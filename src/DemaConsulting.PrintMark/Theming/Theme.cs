@@ -464,8 +464,8 @@ internal static class ThemeCollections
 
     /// <summary>
     ///     Copies a dictionary into an immutable snapshot that nothing outside the theme can change. The key comparison
-    ///     of a supplied <see cref="Dictionary{TKey, TValue}"/> or frozen dictionary is kept; any other source is
-    ///     compared ordinally.
+    ///     of a supplied <see cref="Dictionary{TKey, TValue}"/> or frozen dictionary is kept; any other source uses the
+    ///     ordinal comparison.
     /// </summary>
     /// <typeparam name="TValue">The value type.</typeparam>
     /// <param name="source">The dictionary to copy.</param>
