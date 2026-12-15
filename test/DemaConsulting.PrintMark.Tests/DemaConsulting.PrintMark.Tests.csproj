@@ -48,7 +48,7 @@
   <!-- File access: the library and the tool read and write through FileScope, so the tests use the same package for
        their scratch folders and link fixtures; the version must match src/DemaConsulting.PrintMark. -->
   <ItemGroup>
-    <PackageReference Include="DemaConsulting.FileScope" Version="0.1.0-beta.4" />
+    <PackageReference Include="DemaConsulting.FileScope" Version="0.1.0-beta.5" />
   </ItemGroup>
   <!-- Code Analysis Dependencies -->
   <ItemGroup>
