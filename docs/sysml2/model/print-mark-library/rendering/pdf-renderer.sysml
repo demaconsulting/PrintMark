@@ -3,7 +3,7 @@ package PrintMarkLibrary_PdfRenderer {
     private import ScalarValues::*;
 
     attribute def RenderSettings {
-        doc /* The metadata and options of one rendering: title and language are never empty; the author, subject, and creation date are optional. */
+        doc /* The metadata and options of one rendering: title and language are never empty; the author, subject, and creation date are optional; the PDF/A level and the attachments are optional. */
         attribute title : String;
         attribute author : String [0..1];
         attribute 'subject' : String [0..1];
@@ -12,6 +12,12 @@ package PrintMarkLibrary_PdfRenderer {
         // The creation date as an ISO 8601 date and time; absent so that the output does not depend on the clock
         attribute creationDate : String [0..1];
         attribute compressStreams : Boolean;
+        // The PDF/A-3 conformance level (a, b, or u); absent for no PDF/A identification
+        attribute pdfALevel : String [0..1];
+        // The files to embed, as names; the content is not modeled
+        attribute attachments : String [0..*];
+        // The creation and modification date recorded for the embedded files; absent for none
+        attribute attachmentDate : String [0..1];
     }
 
     attribute def RenderedPdf {
@@ -21,22 +27,29 @@ package PrintMarkLibrary_PdfRenderer {
     }
 
     part def PdfRenderer {
-        doc /* The entry point of the rendering subsystem: creates the PDF document with its metadata, draws every page of the layout (text, justified text, panels, rules, underlines, link areas) with the embedded fonts, marks header, footer, and decoration as artifacts, and saves the bytes. The supporting RenderSettings and RenderedPdf types are part of this unit. */
+        doc /* The entry point of the rendering subsystem: creates the PDF document with its metadata (and the PDF/A-3 identification when asked), draws every page of the layout (text, justified and kerned text, panels, rules, underlines, link areas, layer decoration, pictures, signature fields) with the embedded fonts, writes bookmarks, named destinations, page labels, and attachments, marks header, footer, and decoration as artifacts, and saves the bytes. The supporting RenderSettings and RenderedPdf types are part of this unit. */
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.PrintMark/Rendering/PdfRenderer.cs");
-            testFiles = ("test/DemaConsulting.PrintMark.Tests/Rendering/PdfRendererTests.cs");
+            testFiles = (
+                "test/DemaConsulting.PrintMark.Tests/Rendering/PdfRendererTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Rendering/PdfRendererKerningTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Rendering/PdfAAttachmentTests.cs");
             designFiles = ("docs/design/print-mark-library/rendering/pdf-renderer.md");
             verificationFiles = ("docs/verification/print-mark-library/rendering/pdf-renderer.md");
             requirementFiles = ("docs/reqstream/print-mark-library/rendering/pdf-renderer.yaml");
         }
 
-        // The structure tree comes from the tagger, the boxes and fonts to draw from the page layout, the colors from
-        // the theme, and the PDF content from PdfKit
+        // The structure tree comes from the tagger, the boxes and fonts to draw from the page layout and the font
+        // library, the colors from the theme, the numbering styles of the page labels and the files to embed from the
+        // project file, the diagnostics from the compiler, and the PDF content (including bookmarks, destinations, page
+        // labels, attachments, PDF/A, and signature fields) from PdfKit
         dependency PdfRenderer to PrintMarkLibrary_StructureTagger::StructureTagger;
         dependency PdfRenderer to PrintMarkLibrary_PageLayout::PageLayout;
         dependency PdfRenderer to PrintMarkLibrary_FontLibrary::FontLibrary;
         dependency PdfRenderer to PrintMarkLibrary_Theme::Theme;
+        dependency PdfRenderer to PrintMarkLibrary_ProjectFile::ProjectFile;
+        dependency PdfRenderer to PrintMarkLibrary_Compiler::Compiler;
         dependency PdfRenderer to SharedPackages::PdfKit;
     }
 }

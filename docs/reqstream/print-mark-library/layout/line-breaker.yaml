@@ -2,8 +2,9 @@
 # Software Unit Requirements for LineBreaker
 #
 # These requirements describe what the LineBreaker unit must do: break styled text into lines that fit a width, honor
-# explicit breaks, wrap what is too long, widen spaces for justification, and wrap preformatted text. Each is a child of
-# the Layout subsystem requirement it helps satisfy.
+# explicit breaks and zero-width break places, wrap what is too long, widen spaces for justification, measure the
+# natural widths of text, and wrap preformatted and highlighted text. Each is a child of the Layout subsystem
+# requirement it helps satisfy.
 
 sections:
   - title: PrintMarkLibrary Requirements
@@ -140,3 +141,35 @@ sections:
                   - LineBreaker_WrapPreformatted_EmptyText_ReturnsOneEmptyLine
                   - LineBreaker_WrapPreformatted_LongText_CutsBetweenCharactersAndKeepsEverything
                   - LineBreaker_WrapPreformatted_NullArguments_ThrowArgumentNullException
+
+              - id: PrintMark-LineBreaker-ZeroWidthBreaks
+                title: >-
+                  The LineBreaker shall allow a line to break at a zero-width space and shall not draw it.
+                justification: |
+                  Generated reports and long identifiers need a place to wrap without a visible character; authors and
+                  tools insert zero-width spaces for that purpose.
+                tests:
+                  - LineBreaker_Break_ZeroWidthSpace_AllowsBreakAndIsNotDrawn
+
+              - id: PrintMark-LineBreaker-NaturalWidths
+                title: >-
+                  The LineBreaker shall give for a text the narrowest width at which it can be set without breaking a
+                  word (the widest unbreakable chunk) and the widest width it can take (the longest line that only the
+                  author's line breaks end).
+                justification: |
+                  Table layout has to divide the width of a page between columns; below the narrowest width a word would
+                  be cut, and above the widest width the space is wasted, so both are needed to size a column.
+                tests:
+                  - LineBreaker_NaturalWidths_ChunksAndForcedBreaks_GiveNarrowestAndWidest
+
+              - id: PrintMark-LineBreaker-StyledPreformattedWrap
+                title: >-
+                  The LineBreaker shall wrap a line of preformatted text that is made of pieces in different styles
+                  (highlighted code) after the last space that follows text when the line is too long, or between
+                  characters when it has no such space, keeping every character and every style, making continuation
+                  lines narrower by a hanging indent, and keeping the line whole when wrapping is switched off.
+                justification: |
+                  Highlighted code must keep its colors and every character, yet read well when it wraps: breaking at
+                  spaces keeps words together, and the hanging indent shows that a line continues.
+                tests:
+                  - LineBreaker_WrapStyled_LongLine_KeepsEveryCharacterAndBreaksAfterSpaces

@@ -4,7 +4,7 @@ package PrintMarkLibrary_RenderingSubsystem {
     private import SoftwareItemMetadata::*;
 
     part def RenderingSubsystem {
-        doc /* Turns the pages of positioned content that layout produced into a tagged PDF file: draws the pages, records the structure of the document as tags, makes links clickable, marks page decoration as artifacts, embeds the fonts, writes the metadata, and gives reproducible output. */
+        doc /* Turns the pages of positioned content that layout produced into a tagged PDF file: draws the pages (each with its own size) and the text (also kerned), records the structure of the document as tags (including tables, figures, and tables of contents), makes links clickable, writes bookmarks, named destinations, and page labels, marks page decoration as artifacts, embeds the fonts, attachments, and signature fields, identifies the file as PDF/A-3 when asked, writes the metadata, and gives reproducible output. */
 
         metadata info : SoftwareInfo {
             testFiles = (
