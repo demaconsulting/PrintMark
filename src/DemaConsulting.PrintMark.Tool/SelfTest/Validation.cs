@@ -41,7 +41,16 @@ internal static class Validation
     ///     extension is unsupported, <c>context.WriteError</c> is also called, resulting in a
     ///     non-zero exit code.
     /// </remarks>
-    public static void Run(Context context)
+    public static void Run(Context context) => Run(context, ScratchPrefix);
+
+    /// <summary>
+    ///     Runs self-validation tests with scratch folders whose names start with a given prefix.
+    /// </summary>
+    /// <param name="context">The context containing command line arguments and program state.</param>
+    /// <param name="scratchPrefix">The prefix of the names of the scratch folders of the self-tests; a caller that
+    /// needs to observe exactly the folders of its own run passes a prefix that no other run uses.</param>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="context"/> is null.</exception>
+    internal static void Run(Context context, string scratchPrefix)
     {
         // Validate input
         ArgumentNullException.ThrowIfNull(context);
@@ -56,10 +65,10 @@ internal static class Validation
         };
 
         // Run core functionality tests
-        RunVersionTest(context, testResults);
-        RunHelpTest(context, testResults);
-        RunCompileSampleTest(context, testResults);
-        RunDeterministicOutputTest(context, testResults);
+        RunVersionTest(context, testResults, scratchPrefix);
+        RunHelpTest(context, testResults, scratchPrefix);
+        RunCompileSampleTest(context, testResults, scratchPrefix);
+        RunDeterministicOutputTest(context, testResults, scratchPrefix);
 
         // Calculate totals
         var totalTests = testResults.Results.Count;
@@ -172,14 +181,15 @@ internal static class Validation
     /// </summary>
     /// <param name="context">The context for output.</param>
     /// <param name="testResults">The test results collection.</param>
-    private static void RunVersionTest(Context context, DemaConsulting.TestResults.TestResults testResults)
+    /// <param name="scratchPrefix">The prefix of the names of the scratch folders.</param>
+    private static void RunVersionTest(Context context, DemaConsulting.TestResults.TestResults testResults, string scratchPrefix)
     {
         var startTime = DateTime.UtcNow;
         var test = CreateTestResult("PrintMark_VersionDisplay");
 
         try
         {
-            using var scratch = ScratchDirectory.Create(ScratchPrefix);
+            using var scratch = ScratchDirectory.Create(scratchPrefix);
             var logFile = scratch.PathOf("version-test.log");
 
             // Build command line arguments
@@ -244,14 +254,15 @@ internal static class Validation
     /// </summary>
     /// <param name="context">The context for output.</param>
     /// <param name="testResults">The test results collection.</param>
-    private static void RunHelpTest(Context context, DemaConsulting.TestResults.TestResults testResults)
+    /// <param name="scratchPrefix">The prefix of the names of the scratch folders.</param>
+    private static void RunHelpTest(Context context, DemaConsulting.TestResults.TestResults testResults, string scratchPrefix)
     {
         var startTime = DateTime.UtcNow;
         var test = CreateTestResult("PrintMark_HelpDisplay");
 
         try
         {
-            using var scratch = ScratchDirectory.Create(ScratchPrefix);
+            using var scratch = ScratchDirectory.Create(scratchPrefix);
             var logFile = scratch.PathOf("help-test.log");
 
             // Build command line arguments
@@ -339,18 +350,19 @@ internal static class Validation
     /// </summary>
     /// <param name="context">The context for output.</param>
     /// <param name="testResults">The test results collection.</param>
+    /// <param name="scratchPrefix">The prefix of the names of the scratch folders.</param>
     /// <remarks>
     ///     The test passes when the tool exits with 0, writes a file that starts with the PDF signature, reports
     ///     at least one page, and reports no warning (so the accessibility check of the library found nothing).
     /// </remarks>
-    private static void RunCompileSampleTest(Context context, DemaConsulting.TestResults.TestResults testResults)
+    private static void RunCompileSampleTest(Context context, DemaConsulting.TestResults.TestResults testResults, string scratchPrefix)
     {
         var startTime = DateTime.UtcNow;
         var test = CreateTestResult("PrintMark_CompileSample");
 
         try
         {
-            using var scratch = ScratchDirectory.Create(ScratchPrefix);
+            using var scratch = ScratchDirectory.Create(scratchPrefix);
 
             // Compile the sample through the tool itself and keep what it said in a log file
             var (exitCode, pdfPath, log) = CompileSample(scratch, "sample");
@@ -395,19 +407,20 @@ internal static class Validation
     /// </summary>
     /// <param name="context">The context for output.</param>
     /// <param name="testResults">The test results collection.</param>
+    /// <param name="scratchPrefix">The prefix of the names of the scratch folders.</param>
     /// <remarks>
     ///     The two files must be identical byte for byte: the output of the tool depends on its input and options
     ///     only, never on the clock or the machine. Both runs happen in one process on one runtime; the compressed
     ///     bytes of equivalent output can differ between runtimes, so no comparison across runtimes is made.
     /// </remarks>
-    private static void RunDeterministicOutputTest(Context context, DemaConsulting.TestResults.TestResults testResults)
+    private static void RunDeterministicOutputTest(Context context, DemaConsulting.TestResults.TestResults testResults, string scratchPrefix)
     {
         var startTime = DateTime.UtcNow;
         var test = CreateTestResult("PrintMark_DeterministicOutput");
 
         try
         {
-            using var scratch = ScratchDirectory.Create(ScratchPrefix);
+            using var scratch = ScratchDirectory.Create(scratchPrefix);
 
             // Compile the same sample twice, into two files
             var (firstExit, firstPdf, _) = CompileSample(scratch, "first");

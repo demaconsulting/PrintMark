@@ -404,23 +404,24 @@ public class ValidationTests
     [Fact]
     public void Validation_Run_ScratchFolders_AreRemovedAndWorkingDirectoryIsUntouched()
     {
-        // Arrange: the entries of the working directory and the scratch folders of earlier runs
+        // Arrange: the entries of the working directory, and a scratch-folder prefix that only this run uses, so that
+        // the self-validations of other tests and processes running at the same time cannot be mistaken for this one
         using var scratch = ScratchDirectory.Create("printmark_test_");
         var workingEntries = Directory.GetFileSystemEntries(Directory.GetCurrentDirectory()).ToHashSet(StringComparer.Ordinal);
-        var scratchBefore = Directory.GetDirectories(Path.GetTempPath(), "printmark_validation_*").ToHashSet(StringComparer.Ordinal);
+        var ownPrefix = $"printmark_validation_{Guid.NewGuid():N}_";
         var trxFile = scratch.PathOf("file.trx");
         var logFile = scratch.PathOf("file.log");
 
         // Act: run the self-validation with a log and a results file, the only two files the user names
         using (var context = Context.Create(["--silent", "--log", logFile, "--results", trxFile]))
         {
-            Validation.Run(context);
+            Validation.Run(context, ownPrefix);
             Assert.Equal(0, context.ExitCode);
         }
 
-        // Assert: no new entry in the working directory, no scratch folder left, and the two named files exist
+        // Assert: no new entry in the working directory, no scratch folder of this run left, and the two named files exist
+        Assert.Empty(Directory.GetDirectories(Path.GetTempPath(), ownPrefix + "*"));
         Assert.All(Directory.GetFileSystemEntries(Directory.GetCurrentDirectory()), entry => Assert.Contains(entry, workingEntries));
-        Assert.All(Directory.GetDirectories(Path.GetTempPath(), "printmark_validation_*"), entry => Assert.Contains(entry, scratchBefore));
         Assert.True(File.Exists(trxFile));
         Assert.True(File.Exists(logFile));
     }

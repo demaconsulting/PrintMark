@@ -1,3 +1,4 @@
+using System.Runtime.Versioning;
 using DemaConsulting.FileScope;
 using DemaConsulting.PrintMark.Layout;
 using DemaConsulting.PrintMark.Theming;
@@ -19,6 +20,47 @@ public class ImageLibraryPictureTests
         new(path, null, extension ?? System.IO.Path.GetExtension(path).ToLowerInvariant(), null, null, null);
 
     private static PictureRef Text(string text, string extension) => new(null, text, extension, null, null, null);
+
+    /// <summary>
+    ///     Makes an existing file unreadable for the current process in the way the operating system offers: an exclusive
+    ///     lock on Windows (where a lock is enforced), no permissions on Linux and macOS (where .NET locks are only
+    ///     advisory). The test is skipped when the process can read the file anyway (for example when running as root).
+    /// </summary>
+    /// <param name="path">The full path of the file.</param>
+    /// <returns>An object that undoes the change when disposed.</returns>
+    private static IDisposable MakeUnreadable(string path)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None);
+        }
+
+        var original = System.IO.File.GetUnixFileMode(path);
+        System.IO.File.SetUnixFileMode(path, UnixFileMode.None);
+        var restore = new RestoreMode(path, original);
+        try
+        {
+            using var probe = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return restore;
+        }
+
+        restore.Dispose();
+        Assert.Skip("The process can read a file without permissions (it runs with elevated privileges).");
+        return restore;
+    }
+
+    /// <summary>
+    ///     Restores the permissions of a file when disposed.
+    /// </summary>
+    [UnsupportedOSPlatform("windows")]
+    private sealed class RestoreMode(string path, UnixFileMode mode) : IDisposable
+    {
+        /// <inheritdoc />
+        public void Dispose() => System.IO.File.SetUnixFileMode(path, mode);
+    }
 
     /// <summary>
     ///     Proves that a raster format that a PDF file cannot embed as it is (a 24-bit BMP) is decoded to pixels and is usable.
@@ -601,7 +643,7 @@ public class ImageLibraryPictureTests
         scratch.Write("docs/pic.png", TestImages.Png(10, 10));
         scratch.Write("assets/pic.png", TestImages.Png(20, 20));
         var library = new ImageLibrary(scratch.Scope, ["assets"]);
-        using var locked = new FileStream(scratch.PathOf("docs/pic.png"), FileMode.Open, FileAccess.Read, FileShare.None);
+        using var locked = MakeUnreadable(scratch.PathOf("docs/pic.png"));
 
         // Act
         var found = library.TryGetPicture(File("pic.png"), "docs/a.md", null, Style, out var picture, out var problem);
@@ -622,7 +664,7 @@ public class ImageLibraryPictureTests
         using var scratch = ScratchDirectory.Create("printmark_test_");
         scratch.Write("docs/pic.png", TestImages.Png(10, 10));
         var library = new ImageLibrary(scratch.Scope, ["assets"]);
-        using var locked = new FileStream(scratch.PathOf("docs/pic.png"), FileMode.Open, FileAccess.Read, FileShare.None);
+        using var locked = MakeUnreadable(scratch.PathOf("docs/pic.png"));
 
         // Act
         var found = library.TryGetPicture(File("pic.png"), "docs/a.md", null, Style, out _, out var problem);
