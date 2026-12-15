@@ -30,7 +30,10 @@ theme file (bookmark and contents settings and their diagnostics) is verified wi
 ### Test Environment
 
 The tests create scratch folders for the projects they compile and remove them when they finish. The sample project
-tests read the `samples` folder of the repository and do nothing when it cannot be found.
+tests read the `samples` folder of the repository. They are the declared acceptance evidence, so a checkout without
+that folder is a setup error: the tests fail with a message that names the missing prerequisite, and
+`NavigationSubsystem_SampleProject_Prerequisite_IsPresentInTheCheckout` states the prerequisite as a test of its own.
+They never pass silently without the samples.
 
 ### Acceptance Criteria
 
@@ -57,8 +60,18 @@ output that differs between two compilations of the same input is a failure.
   with the destination and no address.
 - `NavigationSubsystem_Parse_FileOutsideDocument_BecomesAddressOrWarning`: an address under the base address, or a
   report and plain text without one.
+- `NavigationSubsystem_Parse_FileOutsideDocumentWithoutBase_ReportsAndKeepsTheLinkText`,
+  `NavigationSubsystem_Parse_FileOutsideRootFolder_ReportsAndKeepsTheLinkText`: with no base address, and with a file
+  outside the root folder under a base address, the link is reported with PM0006 and the text of the link stays in the
+  paragraph; a link to a file inside the root folder of the same document gets its address.
+- `NavigationSubsystem_Parse_RelativePathWithDotSegments_ResolvesAgainstTheLinkingFile`: paths with `./` and `..`
+  segments resolve against the folder of the linking file.
+- `NavigationSubsystem_Parse_LinkToFileWithoutAnchor_GoesToTheFirstHeadingOfThatFile`: a link to a file goes to its
+  first heading, and a link to a file with no heading is reported.
 - `NavigationSubsystem_Parse_MissingTarget_WarnsAndStrictModeReportsError`: three kinds of missing target give PM0028 as
   warnings, and as errors in strict mode.
+- `NavigationSubsystem_Parse_MissingTarget_KeepsTheOriginalLinkText`: the text of each broken link is in the paragraph,
+  in lenient and in strict mode.
 
 #### Destinations and Bookmarks
 
@@ -75,6 +88,9 @@ output that differs between two compilations of the same input is a failure.
 - `NavigationSubsystem_Captions_Rows_CarryLabelAndText`: navigation marks carry the printed label and the plain text.
 - `NavigationSubsystem_Compile_Navigation_IsDeterministic`: two compilations give the same bytes, also when the files
   have other names.
+- `NavigationSubsystem_Parse_DestinationNames_AreUniqueAndIndependentOfFileNames`: the destination names of the
+  headings of two files with the same headings are all different, and the same content under other file names gives
+  the same names.
 - `NavigationSubsystem_Layout_NumberedHeadings_OutlineHasNumberAndText`,
   `NavigationSubsystem_Layout_UnnumberedHeadings_OutlineHasTextOnly`: the outline with and without heading numbers.
 - `NavigationSubsystem_Layout_BookmarkDepthAndSwitch_LimitTheOutline`: the depth and the switch of the theme limit the
@@ -101,6 +117,8 @@ output that differs between two compilations of the same input is a failure.
   a list of tables compiles to a PDF file with the lists first, working links, and the outline.
 - `NavigationSubsystem_TocLayout_Entries_ListHeadingsUpToDepth`: the headings up to the depth are listed, three by
   default.
+- `NavigationSubsystem_TocLayout_Entries_ThemeDepthLimitsEntriesAndPartDepthWins`: the depth that the theme sets limits
+  the entries when the part names none, and the depth of the part wins over the theme.
 - `NavigationSubsystem_TocLayout_Title_DefaultsAndOverride`: the titles are Contents, List of Figures, and List of
   Tables, and a title of the part wins.
 - `NavigationSubsystem_TocLayout_Title_ComesFromTheme`: the title of the theme is used when the part names none.
@@ -135,7 +153,8 @@ output that differs between two compilations of the same input is a failure.
 - `NavigationSubsystem_TocSettling_RomanFrontRun_ShowsArabicLabelsOfContent`: the contents pages are numbered in roman
   and list the arabic labels of the content.
 - `NavigationSubsystem_TocSettling_TooFewPasses_ReportsUnstableAndStillLaysOut`: with one pass allowed the layout is
-  complete and PM0029 is reported; with the default it is not.
+  complete (the same page count, every entry in order, a printed label on every entry, and a destination for every
+  heading) and PM0029 is reported; with the default it is not.
 - `NavigationSubsystem_TocSettling_SameInput_SameLayout`: the same input gives the same layout.
 - `NavigationSubsystem_TocSettling_TocAfterContent_ListsAndLabelsAreRight`: a table of contents that follows the content
   lists the real labels.

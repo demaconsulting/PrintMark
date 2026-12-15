@@ -891,6 +891,27 @@ public class ThemingSubsystemTests
     }
 
     /// <summary>
+    ///     Proves that the page masters that parts use when they name none are the built-in body, cover, table of
+    ///     contents, and back cover masters, with no master of its own for blank pages, and that a theme can name others.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_PageTemplate_Defaults_NameBodyCoverTocAndBackCover()
+    {
+        // Arrange
+        const string yaml = "defaults: {parts: {content: main, cover: front, toc: contents, back-cover: back}, blank-template: blank}\n";
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var builtIn = ThemeBinder.Bind(ThemeLayers.BuiltIn(), []);
+        var themed = BindOverBuiltIn(yaml, diagnostics);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.Equal(new ThemeDefaults("body", "cover", "toc", null, "back-cover"), builtIn.Defaults);
+        Assert.Equal(new ThemeDefaults("main", "front", "contents", "blank", "back"), themed.Defaults);
+    }
+
+    /// <summary>
     ///     A field context that supplies the page fields of a test, as the page painter does for real pages.
     /// </summary>
     private sealed class PageFields(MetaMap metadata) : FieldContext(metadata)

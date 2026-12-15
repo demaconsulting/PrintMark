@@ -155,6 +155,37 @@ sections:
                   - ThemeBinder_Bind_Templates_InheritAndReportUnknownParent
                   - ThemeBinder_Bind_TemplateCycleAndNonMap_AreErrors
 
+              - id: PrintMark-ThemeBinder-NegativeMargins
+                title: >-
+                  The ThemeBinder shall report a negative margin, written in points, in a unit, or as a percentage, as
+                  an error that names the source and the line, and shall keep the margin that the template had.
+                justification: |
+                  A negative margin would grow the content frame beyond the page edge and break the layout of every
+                  page of the template.
+                tests:
+                  - ThemeBinder_Bind_NegativeMargin_IsErrorAndKeepsTheDefaultMargin
+                  - ThemeBinder_Bind_NegativeMarginAmongOthers_KeepsTheValidOnes
+
+              - id: PrintMark-ThemeBinder-InheritsShape
+                title: >-
+                  The ThemeBinder shall report an inherits value that is not text as an error and shall give the
+                  template the baseline that it has without inherits, instead of losing the values of the default
+                  template.
+                justification: |
+                  A wrong-shaped inherits value is a mistake of the author; the template must still be a usable page
+                  master with the defaults.
+                tests:
+                  - ThemeBinder_Bind_InheritsOfWrongShape_IsErrorAndKeepsTheDefaultBaseline
+
+              - id: PrintMark-ThemeBinder-ContentNone
+                title: >-
+                  The ThemeBinder shall bind content none of a page template as a template without flowing content,
+                  and any other content setting as a template with flowing content.
+                justification: |
+                  A cover made only of layers needs a page master that says it has no flowing content.
+                tests:
+                  - ThemeBinder_Bind_ContentNone_MarksTheTemplateAsWithoutFlowingContent
+
               - id: PrintMark-ThemeBinder-ProblemsReportedOnce
                 title: >-
                   The ThemeBinder shall report a problem in a page template that other templates inherit once, not

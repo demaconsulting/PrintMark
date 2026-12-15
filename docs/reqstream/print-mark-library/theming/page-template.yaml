@@ -3,8 +3,8 @@
 #
 # These requirements describe what the PageTemplate unit must provide: the description of a page master (its size,
 # margins, header and footer, and layers), the content frame that the margins leave, the choice of the header and footer
-# row for a page, heading numbers, and the defaults for parts that name no template. Each is a child of the Theming
-# subsystem requirement it helps satisfy.
+# row for a page, heading numbers, and the defaults for parts that name no template. Each describes one observable
+# behavior and is a child of the Theming subsystem requirement it helps satisfy.
 
 sections:
   - title: PrintMarkLibrary Requirements
@@ -16,30 +16,60 @@ sections:
               - id: PrintMark-PageTemplate-Master
                 title: >-
                   The PageTemplate shall describe a named page master by its page size, margins, header, footer, text
-                  style and distances of the header and footer from the page edges, and shall allow a master to have
-                  no flowing content, as a cover has.
+                  style and distances of the header and footer from the page edges.
                 justification: |
                   Covers, signatory pages, revision pages, tables of contents, body pages, landscape pages and
                   appendices differ in their size, margins and furniture; one description for all of them lets a theme
-                  offer as many masters as a document needs, and a master without content lets an artistic cover be
-                  made only of layers.
+                  offer as many masters as a document needs.
                 tests:
                   - PageTemplate_Master_CarriesGeometrySlotsAndFurniture
+
+              - id: PrintMark-PageTemplate-MasterWithoutContent
+                title: >-
+                  The PageTemplate shall allow a page master to have no flowing content, as a cover has, and still
+                  describe its frame.
+                justification: |
+                  A master without content lets an artistic cover be made only of layers.
+                tests:
                   - PageTemplate_Master_WithoutContent_StillHasFrame
+
+              - id: PrintMark-PageTemplate-Immutability
+                title: >-
+                  The PageTemplate shall keep its own read-only copy of the collections it is given (the lines of a
+                  cell, the paragraphs of a text layer, the groups and columns of a signatories layer, and the layers
+                  of a master), so that changing the source collection afterwards, or through the value that is read,
+                  does not change it.
+                justification: |
+                  A page master is shared by every page of every compilation that uses its theme; a collection that a
+                  caller could change afterwards would change pages that were already laid out.
+                tests:
+                  - PageTemplate_Collections_SourceListsChangedAfterwards_DoNotReachTheValues
+                  - PageTemplate_Collections_WithExpressionAndNull_AreCopiedOrRejected
 
               - id: PrintMark-PageTemplate-ContentFrame
                 title: >-
                   The PageTemplate shall compute the content frame of a page as the page less its top, right, bottom,
-                  and left margins and the gutter, accepting margins in points, millimeters, inches, and percentages
-                  of the page, and shall leave a frame of no size when the margins exceed the page.
+                  and left margins and the gutter.
                 justification: |
-                  Text is broken into lines at the width of the frame and into pages at its height; margins written
-                  in the units that designers use must give one consistent frame, and margins that are too large must
-                  not produce a negative size that layout would have to guard against.
+                  Text is broken into lines at the width of the frame and into pages at its height.
                 tests:
                   - PageTemplate_Frame_PlainMargins_IsPageMinusMarginsOnEverySide
+
+              - id: PrintMark-PageTemplate-FrameUnits
+                title: >-
+                  The PageTemplate shall accept margins in points, millimeters, inches, and percentages of the page.
+                justification: |
+                  Margins written in the units that designers use must give one consistent frame.
+                tests:
                   - PageTemplate_Frame_PercentMargins_AreTakenOfThePage
                   - PageTemplate_Frame_PhysicalUnits_AreConvertedToPoints
+
+              - id: PrintMark-PageTemplate-FrameOverflow
+                title: >-
+                  The PageTemplate shall leave a frame of no size when the margins exceed the page.
+                justification: |
+                  Margins that are too large must not produce a negative size that layout would have to guard against.
+                tests:
                   - PageTemplate_Frame_MarginsLargerThanPage_LeaveEmptyFrame
 
               - id: PrintMark-PageTemplate-MirroredMargins
@@ -57,70 +87,130 @@ sections:
               - id: PrintMark-PageTemplate-HeaderFooterSlots
                 title: >-
                   The PageTemplate shall describe a header and a footer as rows of a left, a center, and a right cell
-                  for odd pages, even pages, and the first page of a part, where a cell has lines of field text, an
-                  optional text style, an optional badge behind the text, and an optional rule below it, and where a
-                  header or footer also has a style and a rule on the content side.
+                  for odd pages, even pages, and the first page of a part, where a cell has lines of field text and an
+                  optional text style, and where a header or footer also has a style and a rule on the content side.
                 justification: |
                   Running headers and footers carry the document number, title, version, section, and page number in
-                  places that depend on the page; three places per row, a row per kind of page, and the accents that
-                  corporate templates use cover those designs without a separate mechanism for each.
+                  places that depend on the page; three places per row and a row per kind of page cover the designs
+                  of corporate templates.
+                tests:
+                  - PageTemplate_Master_CarriesGeometrySlotsAndFurniture
+                  - PageTemplate_Master_FooterSlotModel_ChoosesOddEvenFirstAndBothSides
+
+              - id: PrintMark-PageTemplate-CellAccents
+                title: >-
+                  The PageTemplate shall let a cell of a header or footer have an optional badge behind the text and an
+                  optional rule below it.
+                justification: |
+                  Corporate templates use a badge for the section and a line under a cell.
                 tests:
                   - PageTemplate_Master_CarriesGeometrySlotsAndFurniture
 
               - id: PrintMark-PageTemplate-SlotSelection
                 title: >-
                   The PageTemplate shall choose the odd row for a right-hand page and the even row for a left-hand
-                  page, shall use the row of the first page of a part for that page when it has one and otherwise the
-                  row of its side, shall give the first page of a part no row when the first page is suppressed, and
-                  shall give a page no row when its side has none.
+                  page.
                 justification: |
-                  Designs commonly differ on the first page of a part (no header under a title) and between facing
-                  pages; a single, predictable rule for which row applies keeps what a reader sees on a page
-                  independent of how the document was split into parts.
+                  Designs commonly differ between facing pages; a single, predictable rule for which row applies keeps
+                  what a reader sees on a page independent of how the document was split into parts.
                 tests:
                   - PageTemplate_RowFor_BodyPages_FollowTheSide
+                  - PageTemplate_Master_FooterSlotModel_ChoosesOddEvenFirstAndBothSides
+
+              - id: PrintMark-PageTemplate-FirstSlot
+                title: >-
+                  The PageTemplate shall use the row of the first page of a part for that page when it has one and
+                  otherwise the row of its side.
+                justification: |
+                  Designs commonly differ on the first page of a part, for example with no header under a title.
+                tests:
                   - PageTemplate_RowFor_FirstRow_IsUsedOnFirstPagesOnly
                   - PageTemplate_RowFor_FirstWithoutOwnRow_FallsBackToTheSideRow
+
+              - id: PrintMark-PageTemplate-SuppressedFirst
+                title: >-
+                  The PageTemplate shall give the first page of a part no row when the first page is suppressed.
+                justification: |
+                  A title page that must carry no running text needs a way to say so.
+                tests:
                   - PageTemplate_RowFor_SuppressedFirst_HasNoRowOnFirstPagesOnly
+
+              - id: PrintMark-PageTemplate-SideWithoutRow
+                title: >-
+                  The PageTemplate shall give a page no row when its side has none.
+                justification: |
+                  A side without a row must not borrow the row of the other side.
+                tests:
                   - PageTemplate_RowFor_SideWithoutRow_ReturnsNull
 
               - id: PrintMark-PageTemplate-Layers
                 title: >-
                   The PageTemplate shall describe the layers of a page master in painting order, as backgrounds,
-                  rectangles, lines, images such as logos, text such as watermarks, and signatory blocks, each placed
-                  in the page or in the content frame by its edges or by an anchor, and each optionally restricted to
-                  right-hand or left-hand pages, made conditional on a field, and given an opacity.
+                  rectangles, lines, rows, rules, images such as logos, text such as watermarks, and signatory
+                  blocks, each placed in the page or in the content frame by its edges or by an anchor.
                 justification: |
                   Backgrounds, logos, watermarks, and cover approval blocks are what make a document look like the
-                  organization's; describing them as ordered layers with a place and conditions lets a theme build
-                  such pages without any change to the program.
+                  organization's; describing them as ordered layers with a place lets a theme build such pages
+                  without any change to the program.
                 tests:
                   - PageTemplate_Layers_KeepOrderPlacementConditionAndOpacity
+                  - PageTemplate_Layers_LineRowAndRuleLayers_KeepPlacementAndOrder
+
+              - id: PrintMark-PageTemplate-LayerConditions
+                title: >-
+                  The PageTemplate shall let each layer be restricted to right-hand or left-hand pages, be conditional
+                  on a field, and have an opacity.
+                justification: |
+                  A logo on recto pages only, a watermark while a draft field is set, and a faint band are common
+                  needs of page artwork.
+                tests:
+                  - PageTemplate_Layers_KeepOrderPlacementConditionAndOpacity
+                  - PageTemplate_Layers_LineRowAndRuleLayers_KeepPlacementAndOrder
 
               - id: PrintMark-PageTemplate-HeadingNumbers
                 title: >-
                   The PageTemplate shall format the number of a heading from the section counters according to a
                   format and a depth, showing no number when numbering is off or the heading is deeper than the
-                  depth, and shall number a heading with dotted numbers when the format has no place for its depth.
+                  depth.
                 justification: |
                   Technical documents number their sections in different ways; a format with a depth limit covers
-                  them, and a fallback keeps a heading from showing no number or a broken one because of an
-                  incomplete format.
+                  them.
                 tests:
                   - PageTemplate_HeadingNumbers_FormatAndDepth_AreHonored
                   - PageTemplate_HeadingNumbers_FormatText_IsKeptUpToTheDepthOfTheHeading
-                  - PageTemplate_HeadingNumbers_FormatWithoutPlaceholderOfDepth_FallsBackToDottedNumber
                   - PageTemplate_HeadingNumbers_Default_IsOffAndDottedSixLevels
+
+              - id: PrintMark-PageTemplate-HeadingNumbersFallback
+                title: >-
+                  The PageTemplate shall number a heading with dotted numbers when the format has no place for its
+                  depth.
+                justification: |
+                  A fallback keeps a heading from showing no number or a broken one because of an incomplete format.
+                tests:
+                  - PageTemplate_HeadingNumbers_FormatWithoutPlaceholderOfDepth_FallsBackToDottedNumber
 
               - id: PrintMark-PageTemplate-Defaults
                 title: >-
                   The PageTemplate shall name the page masters for body, cover, table of contents, and back cover
-                  parts that name none, shall have no master of its own for inserted blank pages unless a theme names
-                  one, and shall default the typographic switches to kerning on, ragged right text, and two widow and
-                  two orphan lines.
+                  parts that name none.
                 justification: |
-                  A project that does not choose a master for each part still needs a sensible result, and a theme
-                  that says nothing about typography must give the same result every time.
+                  A project that does not choose a master for each part still needs a sensible result.
                 tests:
                   - PageTemplate_Defaults_PartTemplates_NameTheBuiltInMasters
+
+              - id: PrintMark-PageTemplate-BlankDefault
+                title: >-
+                  The PageTemplate shall have no master of its own for inserted blank pages unless a theme names one.
+                justification: |
+                  A blank page inserted by a start rule follows the page before it unless the theme says otherwise.
+                tests:
+                  - PageTemplate_Defaults_PartTemplates_NameTheBuiltInMasters
+
+              - id: PrintMark-PageTemplate-TypographyDefaults
+                title: >-
+                  The PageTemplate shall default the typographic switches to kerning on, ragged right text, and two
+                  widow and two orphan lines.
+                justification: |
+                  A theme that says nothing about typography must give the same result every time.
+                tests:
                   - PageTemplate_Defaults_Typography_IsKerningRaggedRightAndTwoLineControl

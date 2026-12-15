@@ -228,18 +228,24 @@ public class ThemeTests
     }
 
     /// <summary>
-    ///     Proves that every style family of a theme returns the values that it was created with.
+    ///     Proves that the text and code styles of a theme (body text, code, and inline code) return the values that
+    ///     they were created with, together with the other families that the same theme carries.
     /// </summary>
     [Fact]
     public void Theme_Styles_EveryStyleFamily_ReturnsTheValuesSupplied()
     {
-        // Arrange / Act: a theme built by hand from distinct values
+        // Arrange
         var theme = MakeTheme(bullets: ["*", "-"]);
 
+        // Act
+        var body = theme.Body;
+        var code = theme.Code;
+        var inlineCode = theme.InlineCode;
+
         // Assert: body text, code, inline code, link, quotation, list, rule, and furniture carry their values
-        Assert.Equal(("Family", 10.0, 1.2, 8.0), (theme.Body.Text.Family, theme.Body.Text.Size, theme.Body.Text.LineHeight, theme.Body.SpaceAfter));
-        Assert.Equal((5.0, 9.0), (theme.Code.Padding, theme.Code.SpaceAfter));
-        Assert.Equal(("Mono", 0.9, (Rgb?)null), (theme.InlineCode.Family, theme.InlineCode.SizeScale, theme.InlineCode.Background));
+        Assert.Equal(("Family", 10.0, 1.2, 8.0), (body.Text.Family, body.Text.Size, body.Text.LineHeight, body.SpaceAfter));
+        Assert.Equal((5.0, 9.0), (code.Padding, code.SpaceAfter));
+        Assert.Equal(("Mono", 0.9, (Rgb?)null), (inlineCode.Family, inlineCode.SizeScale, inlineCode.Background));
         Assert.True(theme.Link.Underline);
         Assert.Equal((3.0, 18.0, 8.0), (theme.Quote.BarWidth, theme.Quote.Indent, theme.Quote.SpaceAfter));
         Assert.Equal((20.0, 2.0, 8.0), (theme.List.Indent, theme.List.TightItemSpacing, theme.List.LooseItemSpacing));
@@ -247,6 +253,62 @@ public class ThemeTests
         Assert.Equal((1.0, 10.0, 10.0), (theme.Rule.Thickness, theme.Rule.SpaceBefore, theme.Rule.SpaceAfter));
         Assert.Equal((null, null, 36.0, 36.0), (theme.Furniture.Header, theme.Furniture.Footer, theme.Furniture.HeaderDistance, theme.Furniture.FooterDistance));
         Assert.False(theme.NumberHeadings);
+    }
+
+    /// <summary>
+    ///     Proves that the link and quotation styles of a theme return the values that they were created with.
+    /// </summary>
+    [Fact]
+    public void Theme_Styles_LinksAndQuotations_ReturnTheValuesSupplied()
+    {
+        // Arrange
+        var theme = MakeTheme();
+
+        // Act
+        var link = theme.Link;
+        var quote = theme.Quote;
+
+        // Assert
+        Assert.True(link.Underline);
+        Assert.Equal(new Rgb(0, 0, 0), link.Color);
+        Assert.Equal((new Rgb(0, 0, 0), 3.0, 18.0, 0.0, 8.0), (quote.TextColor, quote.BarWidth, quote.Indent, quote.SpaceBefore, quote.SpaceAfter));
+    }
+
+    /// <summary>
+    ///     Proves that the list and rule styles of a theme return the values that they were created with.
+    /// </summary>
+    [Fact]
+    public void Theme_Styles_ListsAndRules_ReturnTheValuesSupplied()
+    {
+        // Arrange
+        var theme = MakeTheme(bullets: ["*", "-"]);
+
+        // Act
+        var list = theme.List;
+        var rule = theme.Rule;
+
+        // Assert
+        Assert.Equal((20.0, 2.0, 8.0, 0.0, 8.0), (list.Indent, list.TightItemSpacing, list.LooseItemSpacing, list.SpaceBefore, list.SpaceAfter));
+        Assert.Equal(["*", "-"], list.Bullets);
+        Assert.Equal((1.0, 10.0, 10.0), (rule.Thickness, rule.SpaceBefore, rule.SpaceAfter));
+    }
+
+    /// <summary>
+    ///     Proves that the running header and footer style of a theme returns the values that it was created with.
+    /// </summary>
+    [Fact]
+    public void Theme_Styles_RunningHeaderAndFooter_ReturnTheValuesSupplied()
+    {
+        // Arrange
+        var theme = MakeTheme();
+
+        // Act
+        var furniture = theme.Furniture;
+
+        // Assert
+        Assert.Null(furniture.Header);
+        Assert.Null(furniture.Footer);
+        Assert.Equal((36.0, 36.0, 10.0), (furniture.HeaderDistance, furniture.FooterDistance, furniture.Text.Size));
     }
 
     /// <summary>

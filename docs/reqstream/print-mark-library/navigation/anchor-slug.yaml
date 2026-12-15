@@ -3,7 +3,8 @@
 #
 # These requirements describe what the AnchorSlug unit must provide: the anchors that headings own, made by the rules
 # that GitHub applies so that links written for a repository viewer work in the PDF file, and the lookup of a heading
-# from an anchor as a link wrote it. Each is a child of the Navigation subsystem requirement it helps satisfy.
+# from an anchor as a link wrote it. Each is a child of the Navigation subsystem requirement it helps satisfy and
+# describes one observable behavior.
 
 sections:
   - title: PrintMarkLibrary Requirements
@@ -16,67 +17,146 @@ sections:
                 title: >-
                   The AnchorSlug shall make the anchor of a heading from its text by the GitHub rules: the text in
                   lower case, with letters, digits, combining marks, underscores, and hyphens kept, spaces and tabs
-                  turned into hyphens, every other character dropped, and a fixed anchor when nothing is left.
+                  turned into hyphens, and every other character dropped.
                 justification: |
                   Authors write links such as `#getting-started` for the repository viewer. Using the same rules makes
-                  those links work unchanged in the PDF file, and a fixed fallback means every heading can be a target.
+                  those links work unchanged in the PDF file.
                 tests:
                   - AnchorSlug_Slug_HeadingText_FollowsGitHubRules
                   - AnchorSlug_Slug_NonAsciiLetter_IsKeptInLowerCase
                   - AnchorSlug_Slug_CombiningMark_IsKept
+
+              - id: PrintMark-AnchorSlug-SlugUnicode
+                title: >-
+                  The AnchorSlug shall treat a letter, a digit, or a mark outside the Basic Multilingual Plane, and an
+                  enclosing mark, like any other letter, digit, or mark, and shall never keep or drop half of a
+                  character that UTF-16 writes as two code units.
+                justification: |
+                  Headings in many scripts and with mathematical letters use characters outside the Basic
+                  Multilingual Plane. Walking the text by code units would drop them or leave half a character in the
+                  anchor, and a link written for the repository viewer would not find the heading.
+                tests:
+                  - AnchorSlug_Slug_SupplementaryAndEnclosingCharacters_AreKept
+                  - AnchorSlug_Slug_SupplementarySymbol_IsDroppedWhole
+
+              - id: PrintMark-AnchorSlug-SlugFallback
+                title: >-
+                  The AnchorSlug shall give a heading whose text has nothing that a slug keeps a fixed anchor.
+                justification: |
+                  A heading made only of punctuation or symbols must still be a link target.
+                tests:
                   - AnchorSlug_Slug_NothingToKeep_GivesFallbackAnchor
+
+              - id: PrintMark-AnchorSlug-ArgumentChecks
+                title: >-
+                  The AnchorSlug shall reject a missing heading text, whether it is slugged, split, or added.
+                justification: |
+                  A missing text is a programming error of the caller and would otherwise fail later with a less
+                  helpful failure.
+                tests:
                   - AnchorSlug_Slug_NullText_ThrowsArgumentNullException
+                  - AnchorSlug_Add_NullText_ThrowsArgumentNullException
 
               - id: PrintMark-AnchorSlug-CustomIdentifier
                 title: >-
                   The AnchorSlug shall take an identifier written as number sign and name in braces at the end of a
                   heading, optionally followed by more attributes, as the anchor of that heading instead of its
-                  automatic anchor, shall leave other braces in the text alone, and shall not give the same
-                  identifier to two headings of a file.
+                  automatic anchor.
                 justification: |
-                  An author needs a stable anchor that survives rewording of the heading. Braces that are not an
-                  identifier are heading text, and an identifier that two headings share would make the link target
-                  ambiguous.
+                  An author needs a stable anchor that survives rewording of the heading.
                 tests:
                   - AnchorSlug_SplitCustomId_TrailingAttribute_IsSplitOff
                   - AnchorSlug_Add_CustomIdentifier_ReplacesSlugButSlugStillResolves
+
+              - id: PrintMark-AnchorSlug-OtherBraces
+                title: >-
+                  The AnchorSlug shall leave braces that are not an identifier at the end of a heading in the text of
+                  the heading.
+                justification: |
+                  Braces in a heading are heading text unless they are an identifier; treating them as an identifier
+                  would cut words out of the heading.
+                tests:
+                  - AnchorSlug_SplitCustomId_OtherBraces_AreHeadingText
+
+              - id: PrintMark-AnchorSlug-UniqueAnchors
+                title: >-
+                  The AnchorSlug shall not give the same anchor to two headings of a file: a repeated custom
+                  identifier, and an automatic anchor that equals a custom identifier of the file, are replaced by a
+                  numbered anchor that no other heading has.
+                justification: |
+                  An anchor that two headings share would make a link target ambiguous and would define one named
+                  destination twice, whichever heading wrote its identifier first.
+                tests:
                   - AnchorSlug_Add_RepeatedCustomIdentifier_FallsBackToAutomaticAnchor
+                  - AnchorSlug_Add_CustomIdentifierBeforeSameAutomaticSlug_KeepsAnchorsUnique
+                  - AnchorSlug_Add_MixedCustomAndAutomaticHeadings_AllDestinationsAreUnique
+                  - AnchorSlug_Add_CustomIdentifierOfEarlierAutomaticAnchor_FallsBackToFreeAnchor
 
               - id: PrintMark-AnchorSlug-DuplicateNumbering
                 title: >-
                   The AnchorSlug shall give the second and later headings of a file with the same automatic anchor a
-                  numeric suffix that counts the repeats, as GitHub does, independently for each file, and the
-                  numbering shall not depend on whether another heading has a custom identifier.
+                  numeric suffix that counts the repeats, as GitHub does.
                 justification: |
                   Links such as `#intro-1` written for the repository viewer must find the same heading in the PDF
-                  file, and two files of one document must not disturb each other's numbering.
+                  file.
                 tests:
                   - AnchorSlug_Add_RepeatedText_NumbersTheRepeats
+
+              - id: PrintMark-AnchorSlug-NumberingPerFile
+                title: >-
+                  The AnchorSlug shall number the repeated headings of each file independently of the other files.
+                justification: |
+                  Two files of one document must not disturb each other's numbering, because a link written for one
+                  file is read in that file.
+                tests:
                   - AnchorSlug_Add_SameTitleInTwoFiles_HasNoSuffix
+
+              - id: PrintMark-AnchorSlug-NumberingIndependentOfIdentifiers
+                title: >-
+                  The AnchorSlug shall count a heading that has a custom identifier among the repeats of its automatic
+                  anchor, so that the numbers of the other headings do not depend on who wrote an identifier.
+                justification: |
+                  Adding an identifier to one heading must not renumber the anchors that links to other headings use.
+                tests:
+                  - AnchorSlug_Add_HeadingWithCustomIdentifier_StillCountsInTheNumbering
 
               - id: PrintMark-AnchorSlug-AnchorLookup
                 title: >-
                   The AnchorSlug shall find the heading that a link anchor names: by the anchor exactly, then by the
-                  automatic anchor of a heading that has a custom identifier, then ignoring case, and shall report
-                  when no heading has the anchor.
+                  automatic anchor of a heading that has a custom identifier, then ignoring case.
                 justification: |
                   Authors type anchors by hand, in another case, or from the automatic form of a heading that later
-                  got an identifier; being forgiving in this order finds the intended heading without ambiguity, and
-                  reporting a miss lets the caller warn about the broken link.
+                  got an identifier; being forgiving in this order finds the intended heading without ambiguity.
                 tests:
                   - AnchorSlug_Add_CustomIdentifier_ReplacesSlugButSlugStillResolves
                   - AnchorSlug_Add_RepeatedText_NumbersTheRepeats
 
+              - id: PrintMark-AnchorSlug-AnchorMiss
+                title: >-
+                  The AnchorSlug shall report that no heading has an anchor when none has it.
+                justification: |
+                  Reporting a miss lets the caller warn about the broken link instead of guessing a target.
+                tests:
+                  - AnchorSlug_TryFind_UnknownAnchor_IsNotFound
+
               - id: PrintMark-AnchorSlug-DestinationNames
                 title: >-
                   The AnchorSlug shall name the destination of a heading by the prefix of its file and its anchor, so
-                  that the same anchor in two files gives two different names, and shall report the destination of
-                  the first heading of a file, or none when the file has no heading.
+                  that the same anchor in two files gives two different names.
                 justification: |
                   A PDF file has one namespace for named destinations while headings of different files may share an
                   anchor. A prefix that identifies the file by its position, not its name, keeps the names unique and
-                  the output the same wherever the files are stored; the first heading is where a link to a whole file
-                  goes.
+                  the output the same wherever the files are stored.
                 tests:
                   - AnchorSlug_DestinationName_PrefixAndAnchor_AreJoinedPerFile
                   - AnchorSlug_Add_RepeatedText_NumbersTheRepeats
+
+              - id: PrintMark-AnchorSlug-FirstHeading
+                title: >-
+                  The AnchorSlug shall report the destination of the first heading of a file, or none when the file has
+                  no heading.
+                justification: |
+                  The first heading is where a link to a whole file goes.
+                tests:
+                  - AnchorSlug_First_FirstHeadingOrNone
+                  - AnchorSlug_DestinationName_PrefixAndAnchor_AreJoinedPerFile

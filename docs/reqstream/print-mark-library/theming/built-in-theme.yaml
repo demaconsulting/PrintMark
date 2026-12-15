@@ -158,6 +158,37 @@ sections:
                   - BuiltInTheme_ThemeFile_BoundAsTheme_EqualsCodeBuiltTheme
                   - BuiltInTheme_ThemeFile_Text_IsAValidThemeFileNamedDefault
 
+              - id: PrintMark-BuiltInTheme-ExtendsDefault
+                title: >-
+                  The BuiltInTheme shall let a theme that declares extends default inherit every value that it does not
+                  give, including the page templates, through the normal loading of a theme.
+                justification: |
+                  A short theme file that extends the default must still describe a complete look.
+                tests:
+                  - BuiltInTheme_ExtendsDefault_ThemeText_InheritsEveryValueItDoesNotGive
+
+              - id: PrintMark-BuiltInTheme-TocAndCodeContrast
+                title: >-
+                  The BuiltInTheme shall give the table of contents title and entry styles, the code text, and every
+                  code token color a contrast ratio of at least 4.5 to 1 against their background, the code background
+                  for code.
+                justification: |
+                  Contents lists and highlighted code are read as much as running text and need the same readability.
+                tests:
+                  - BuiltInTheme_Create_TocStylesAndCodeTokens_ProvideReadableDefaults
+
+              - id: PrintMark-BuiltInTheme-PageMasters
+                title: >-
+                  The BuiltInTheme file shall define only the default, body, cover, and table of contents masters, so
+                  that signatory, revision, appendix, and other content parts use the body master, and a landscape or
+                  appendix master is one that a theme defines and that inherits the furniture of the default or body
+                  master.
+                justification: |
+                  Every kind of part needs a master; the body master serves the content-like parts, and a theme that
+                  wants a landscape page adds a master without restating the furniture.
+                tests:
+                  - BuiltInTheme_PageMasters_ContentLikePartsUseBodyAndLandscapeIsThemeDefined
+
               - id: PrintMark-BuiltInTheme-PageTemplates
                 title: >-
                   The BuiltInTheme file shall define page templates for body pages, the cover, and the table of

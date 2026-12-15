@@ -264,6 +264,80 @@ public class AnchorSlugTests
     }
 
     /// <summary>
+    ///     Proves that braces that are not an identifier at the end of the heading (braces inside the text, an
+    ///     attribute without an identifier, and an unclosed brace) stay in the heading text and give no identifier.
+    /// </summary>
+    [Theory]
+    [InlineData("Use {braces} inside", "Use {braces} inside")]
+    [InlineData("Title {.class}", "Title {.class}")]
+    [InlineData("Title {#}", "Title {#}")]
+    [InlineData("Title {#open", "Title {#open")]
+    public void AnchorSlug_SplitCustomId_OtherBraces_AreHeadingText(string text, string expectedText)
+    {
+        // Act
+        var (rest, id) = AnchorSlug.SplitCustomId(text);
+
+        // Assert
+        Assert.Equal(expectedText, rest);
+        Assert.Null(id);
+    }
+
+    /// <summary>
+    ///     Proves that a heading with a custom identifier still counts in the numbering of the automatic anchors, so
+    ///     that who wrote an identifier does not change the numbers of the other headings.
+    /// </summary>
+    [Fact]
+    public void AnchorSlug_Add_HeadingWithCustomIdentifier_StillCountsInTheNumbering()
+    {
+        // Arrange
+        var table = new AnchorTable("a.md");
+
+        // Act
+        var anchors = new[] { "Intro", "Intro {#start}", "Intro" }.Select(text => table.Add(text).Anchor).ToList();
+
+        // Assert: the third heading is the third "Intro", whatever the second one is called
+        Assert.Equal(["intro", "start", "intro-2"], anchors);
+    }
+
+    /// <summary>
+    ///     Proves that an anchor that no heading has is not found, in the exact form, the automatic form, and ignoring case.
+    /// </summary>
+    [Fact]
+    public void AnchorSlug_TryFind_UnknownAnchor_IsNotFound()
+    {
+        // Arrange
+        var table = new AnchorTable("a.md");
+        table.Add("Intro");
+
+        // Act
+        var found = table.TryFind("outro", out var destination);
+
+        // Assert
+        Assert.False(found);
+        Assert.Equal(string.Empty, destination);
+    }
+
+    /// <summary>
+    ///     Proves that the destination of the first heading of the file is the one that was added first, whatever its
+    ///     anchor, and that a file without a heading has none.
+    /// </summary>
+    [Fact]
+    public void AnchorSlug_First_FirstHeadingOrNone()
+    {
+        // Arrange
+        var table = new AnchorTable("s1");
+
+        // Act
+        var before = table.First;
+        table.Add("Zebra {#z}");
+        table.Add("Apple");
+
+        // Assert
+        Assert.Null(before);
+        Assert.Equal("s1#z", table.First);
+    }
+
+    /// <summary>
     ///     Proves that the same title in two files gets no suffix in either, because the numbering is per file.
     /// </summary>
     [Fact]

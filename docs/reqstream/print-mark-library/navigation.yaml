@@ -4,10 +4,11 @@
 # These requirements describe what the Navigation subsystem must provide so that a reader can move through a document
 # and so that links written for a repository viewer work in the PDF file: heading anchors, links between the files of a
 # document, bookmarks and named destinations, numbered captions, and the table of contents and lists of figures and
-# tables with their settled page numbers. Each is a child of the system requirement it helps satisfy. Where a unit of
-# the subsystem implements the behavior the requirement links down to the unit requirements of the AnchorSlug and
-# LinkTargets units; the lists, bookmarks, and page numbers are produced by the layout and rendering stages and are
-# verified here at subsystem level only.
+# tables with their settled page numbers. Each describes one observable behavior and is a child of the system
+# requirement it helps satisfy (the requirements that were split out of one requirement have the same system
+# requirement as the one they came from). Where a unit of the subsystem implements the behavior the requirement links
+# down to the unit requirements of the AnchorSlug and LinkTargets units; the lists, bookmarks, and page numbers are
+# produced by the layout and rendering stages and are verified here at subsystem level only.
 
 sections:
   - title: PrintMarkLibrary Requirements
@@ -17,57 +18,118 @@ sections:
           - id: PrintMark-Navigation-HeadingAnchors
             title: >-
               The Navigation subsystem shall give every heading of a document an anchor that follows the GitHub rules,
-              numbering repeats of a heading within its file, letting an identifier written after the heading replace
-              the automatic anchor, and finding a heading from an anchor as a link wrote it.
+              numbering the repeats of a heading within its file.
             justification: |
               Documents are written for a repository viewer first. Links that work there by the automatic anchors must
-              work in the PDF file without being rewritten, and an author needs a stable identifier to keep a link
-              working when a heading is reworded.
+              work in the PDF file without being rewritten.
+            tests:
+              - NavigationSubsystem_Parse_Headings_GetGitHubAnchorsWithNumberedRepeatsAndCustomIds
+            children:
+              - PrintMark-AnchorSlug-Slug
+              - PrintMark-AnchorSlug-SlugUnicode
+              - PrintMark-AnchorSlug-SlugFallback
+              - PrintMark-AnchorSlug-ArgumentChecks
+              - PrintMark-AnchorSlug-DuplicateNumbering
+              - PrintMark-AnchorSlug-NumberingPerFile
+              - PrintMark-AnchorSlug-NumberingIndependentOfIdentifiers
+
+          - id: PrintMark-Navigation-CustomAnchors
+            title: >-
+              The Navigation subsystem shall let an identifier written after a heading replace the automatic anchor
+              of that heading, and shall leave other braces at the end of a heading in its text.
+            justification: |
+              An author needs a stable identifier to keep a link working when a heading is reworded.
             tests:
               - NavigationSubsystem_Parse_Headings_GetGitHubAnchorsWithNumberedRepeatsAndCustomIds
               - NavigationSubsystem_Compile_CustomIdentifier_NamesTheDestination
             children:
-              - PrintMark-AnchorSlug-Slug
               - PrintMark-AnchorSlug-CustomIdentifier
-              - PrintMark-AnchorSlug-DuplicateNumbering
+              - PrintMark-AnchorSlug-OtherBraces
+
+          - id: PrintMark-Navigation-AnchorLookup
+            title: >-
+              The Navigation subsystem shall find a heading from an anchor as a link wrote it, exactly, by the
+              automatic anchor of a heading that has an identifier, or ignoring case, and shall report an anchor that
+              no heading has.
+            justification: |
+              Authors type anchors by hand, in another case, or from the automatic form of a heading that later got an
+              identifier; a miss must be reported so that the broken link is found.
+            tests:
+              - NavigationSubsystem_Parse_LinksBetweenFiles_ResolveToHeadingDestinations
+              - NavigationSubsystem_Parse_MissingTarget_WarnsAndStrictModeReportsError
+            children:
               - PrintMark-AnchorSlug-AnchorLookup
+              - PrintMark-AnchorSlug-AnchorMiss
 
           - id: PrintMark-Navigation-FileLinks
             title: >-
               The Navigation subsystem shall turn a link to another input file of the document, to a heading of it by
-              an anchor, or to a heading of the same file, into a jump inside the PDF file, resolving paths relative to
-              the linking file and sending a link to a file without an anchor to the first heading of that file.
+              an anchor, or to a heading of the same file, into a jump inside the PDF file.
             justification: |
               A document made of several Markdown files is read as one PDF file, so the links the files hold between
-              each other must keep working as jumps in that file, wherever the files are in the folder tree.
+              each other must keep working as jumps in that file.
             tests:
               - NavigationSubsystem_Parse_LinksBetweenFiles_ResolveToHeadingDestinations
               - NavigationSubsystem_Compile_CrossFileLink_GoesToNamedDestinationOnTheRightPage
               - NavigationSubsystem_Layout_LinkToDestination_HasNodeWithDestination
             children:
               - PrintMark-LinkTargets-FindSource
-              - PrintMark-AnchorSlug-AnchorLookup
-              - PrintMark-AnchorSlug-DestinationNames
+              - PrintMark-LinkTargets-FindSourceCase
+
+          - id: PrintMark-Navigation-RelativeFileLinks
+            title: >-
+              The Navigation subsystem shall resolve the path of a link to another file relative to the file that holds
+              the link, also when the path has dot segments, wherever the files are in the folder tree.
+            justification: |
+              Authors write links between files as their editors do, relative to the file they are in, with parent
+              segments; the same link must find the same file wherever the files are stored.
+            tests:
+              - NavigationSubsystem_Parse_RelativePathWithDotSegments_ResolvesAgainstTheLinkingFile
+              - NavigationSubsystem_Parse_LinksBetweenFiles_ResolveToHeadingDestinations
+
+          - id: PrintMark-Navigation-FileLinkDefaultTarget
+            title: >-
+              The Navigation subsystem shall send a link to a file without an anchor to the first heading of that file.
+            justification: |
+              A link to a whole file has no anchor; the start of the file is the natural target.
+            tests:
+              - NavigationSubsystem_Parse_LinkToFileWithoutAnchor_GoesToTheFirstHeadingOfThatFile
+            children:
+              - PrintMark-AnchorSlug-FirstHeading
 
           - id: PrintMark-Navigation-ExternalLinks
             title: >-
               The Navigation subsystem shall turn a link to a file that is not part of the document into an address
-              under a configured base address, relative to the root folder of the document, and shall report the link
-              and keep its text when no base address is configured or the file lies outside the root folder.
+              under a configured base address, relative to the root folder of the document.
             justification: |
               Documents link to source code and other files of the repository that the PDF file does not contain. A
-              base address lets the reader open them on the web; without one the link cannot work and the author must
-              be told rather than given a dead link.
+              base address lets the reader open them on the web.
             tests:
               - NavigationSubsystem_Parse_FileOutsideDocument_BecomesAddressOrWarning
             children:
               - PrintMark-LinkTargets-ExternalAddress
+              - PrintMark-LinkTargets-ExternalFragment
+              - PrintMark-LinkTargets-ExternalPathNormalization
               - PrintMark-LinkTargets-BaseUrlValidation
+
+          - id: PrintMark-Navigation-ExternalLinkFallback
+            title: >-
+              The Navigation subsystem shall report a link to a file that is not part of the document, and keep the
+              text of the link, when no base address is configured or the file lies outside the root folder.
+            justification: |
+              Without a base address, or outside the root folder, the link cannot work and the author must be told
+              rather than given a dead link; the text still has to read.
+            tests:
+              - NavigationSubsystem_Parse_FileOutsideDocument_BecomesAddressOrWarning
+              - NavigationSubsystem_Parse_FileOutsideDocumentWithoutBase_ReportsAndKeepsTheLinkText
+              - NavigationSubsystem_Parse_FileOutsideRootFolder_ReportsAndKeepsTheLinkText
+            children:
+              - PrintMark-LinkTargets-NoAddress
 
           - id: PrintMark-Navigation-StrictLinks
             title: >-
               The Navigation subsystem shall report a link to an anchor or file heading that does not exist, with the
-              code PM0028, as a warning, and as an error when strict mode is selected, and shall keep the link text.
+              code PM0028, as a warning, and as an error when strict mode is selected.
             justification: |
               A broken link is a defect of the document. A warning lets the author see it while drafting, and strict
               mode lets a build refuse to publish a document with a link that goes nowhere.
@@ -75,128 +137,266 @@ sections:
               - NavigationSubsystem_Parse_MissingTarget_WarnsAndStrictModeReportsError
             children:
               - PrintMark-LinkTargets-Settings
+              - PrintMark-LinkTargets-DefaultTargets
               - PrintMark-LinkTargets-Arguments
+
+          - id: PrintMark-Navigation-MissingTargetText
+            title: >-
+              The Navigation subsystem shall keep the text of a link whose target does not exist, in lenient and in
+              strict mode.
+            justification: |
+              The sentence around a broken link must still read, and the report names the link.
+            tests:
+              - NavigationSubsystem_Parse_MissingTarget_KeepsTheOriginalLinkText
 
           - id: PrintMark-Navigation-NamedDestinations
             title: >-
-              The Navigation subsystem shall define a named destination at every heading and at every captioned table
-              and figure, at the heading or the caption (at the picture when the caption of a figure is below it),
-              with names that are unique in the document and do not depend on the names of the files.
+              The Navigation subsystem shall define a named destination at every heading.
             justification: |
-              Links, the table of contents, and the lists of figures and tables all jump to a destination. Names
-              that do not depend on file names make the same content give the same PDF file wherever it is stored.
+              Links, the table of contents, and the bookmarks all jump to a destination.
             tests:
               - NavigationSubsystem_Layout_Headings_DefineOneDestinationEach
               - NavigationSubsystem_Layout_HeadingWithoutAnchor_GetsGeneratedDestination
+
+          - id: PrintMark-Navigation-CaptionDestinations
+            title: >-
+              The Navigation subsystem shall define a named destination at every captioned table and figure, at the
+              caption, or at the picture when the caption of a figure is below it.
+            justification: |
+              The lists of figures and tables, and links to a caption, must land where the reader sees the figure or
+              table, whichever side the caption is on.
+            tests:
               - NavigationSubsystem_Captions_Table_CaptionAbove_DefinesDestinationAtCaption
-              - NavigationSubsystem_Captions_FigureAndTable_AreCountedSeparately
               - NavigationSubsystem_Captions_Figure_CaptionBelow_DefinesDestinationAtPicture
+
+          - id: PrintMark-Navigation-DestinationNames
+            title: >-
+              The Navigation subsystem shall give the named destinations of a document names that are unique in the
+              document and do not depend on the names of the files.
+            justification: |
+              Names that do not depend on file names make the same content give the same PDF file wherever it is
+              stored, and unique names keep every link going to one place.
+            tests:
+              - NavigationSubsystem_Parse_DestinationNames_AreUniqueAndIndependentOfFileNames
               - NavigationSubsystem_Compile_Navigation_IsDeterministic
+              - NavigationSubsystem_Captions_FigureAndTable_AreCountedSeparately
             children:
               - PrintMark-AnchorSlug-DestinationNames
+              - PrintMark-AnchorSlug-UniqueAnchors
 
           - id: PrintMark-Navigation-Bookmarks
             title: >-
               The Navigation subsystem shall write the headings of the document as PDF bookmarks, in order and nested
-              by level, with the heading number when headings are numbered, each going to the page of its heading,
-              within the depth and open level that the theme sets, none at all when the theme turns bookmarks off, and
-              without an entry for the table of contents itself.
+              by level, with the heading number when headings are numbered, each going to the page of its heading.
             justification: |
-              Bookmarks are how a reader of a long PDF file finds a chapter without paging through it. The theme
-              decides how deep and how open they are, and a document that does not want them must be able to leave
-              them out without losing its links.
+              Bookmarks are how a reader of a long PDF file finds a chapter without paging through it.
             tests:
               - NavigationSubsystem_Layout_NumberedHeadings_OutlineHasNumberAndText
               - NavigationSubsystem_Layout_UnnumberedHeadings_OutlineHasTextOnly
-              - NavigationSubsystem_Layout_BookmarkDepthAndSwitch_LimitTheOutline
               - NavigationSubsystem_Compile_Headings_WriteOutlineWithNumbersAndPages
-              - NavigationSubsystem_Render_BookmarksDisabled_WritesNoOutline
-              - NavigationSubsystem_TocRendering_Outline_HasNoTocEntry
               - NavigationSubsystem_SampleProject_Compile_IsCleanAndNavigable
+
+          - id: PrintMark-Navigation-BookmarkDepth
+            title: >-
+              The Navigation subsystem shall limit the bookmarks to the depth, and open them to the level, that the
+              theme sets.
+            justification: |
+              The theme decides how deep and how open the outline is.
+            tests:
+              - NavigationSubsystem_Layout_BookmarkDepthAndSwitch_LimitTheOutline
+
+          - id: PrintMark-Navigation-BookmarksOff
+            title: >-
+              The Navigation subsystem shall write no bookmarks when the theme turns bookmarks off.
+            justification: |
+              A document that does not want an outline must be able to leave it out without losing its links.
+            tests:
+              - NavigationSubsystem_Render_BookmarksDisabled_WritesNoOutline
+
+          - id: PrintMark-Navigation-BookmarksWithoutToc
+            title: >-
+              The Navigation subsystem shall write no bookmark for the table of contents itself.
+            justification: |
+              A bookmark to the contents page among the chapters it lists would be noise in the outline.
+            tests:
+              - NavigationSubsystem_TocRendering_Outline_HasNoTocEntry
 
           - id: PrintMark-Navigation-CaptionNumbering
             title: >-
               The Navigation subsystem shall number the captioned figures, tables, and code listings of a document in
-              order, each kind in a series of its own, with the label that the theme gives, and shall record for each
-              caption its printed label and its plain text for the lists.
+              order, each kind in a series of its own, with the label that the theme gives.
             justification: |
               Numbered captions let text refer to a figure or table by number; separate series keep a table from
-              taking the number of a figure; and the lists can only be generated from captions that carry their label
-              and text.
+              taking the number of a figure.
             tests:
               - NavigationSubsystem_Captions_FigureAndTable_AreCountedSeparately
-              - NavigationSubsystem_Captions_Rows_CarryLabelAndText
               - NavigationSubsystem_Compile_ListsAndCaptions_AreNumberedAndLinked
+
+          - id: PrintMark-Navigation-CaptionRecords
+            title: >-
+              The Navigation subsystem shall record for each caption its printed label and its plain text for the
+              lists.
+            justification: |
+              The lists can only be generated from captions that carry their label and text.
+            tests:
+              - NavigationSubsystem_Captions_Rows_CarryLabelAndText
 
           - id: PrintMark-Navigation-ListsOfFiguresAndTables
             title: >-
               The Navigation subsystem shall generate, on request, a list of figures and a list of tables that name
-              each captioned figure or table with its number, the page label of its page, and a link to it, and shall
-              report an empty list.
+              each captioned figure or table with its number, the page label of its page, and a link to it.
             justification: |
               A reader of a technical document looks for a figure or table by its caption. A generated list stays
-              correct when the document changes, and an empty list is more likely a mistake than a wish.
+              correct when the document changes.
             tests:
               - NavigationSubsystem_TocLayout_ListOfTables_ShowsCaptionsWithPages
               - NavigationSubsystem_TocLayout_ListOfFigures_ListsFiguresWithOrWithoutNumber
-              - NavigationSubsystem_TocLayout_NothingToList_TitleOnlyWithInfo
               - NavigationSubsystem_TocRendering_Project_TocAndListOfTables_CompileEndToEnd
               - NavigationSubsystem_Compile_ListsAndCaptions_AreNumberedAndLinked
+
+          - id: PrintMark-Navigation-EmptyLists
+            title: >-
+              The Navigation subsystem shall report a requested list of figures or tables that has nothing to list.
+            justification: |
+              An empty list is more likely a mistake than a wish.
+            tests:
+              - NavigationSubsystem_TocLayout_NothingToList_TitleOnlyWithInfo
 
           - id: PrintMark-Navigation-TableOfContents
             title: >-
               The Navigation subsystem shall generate, on request, a table of contents that lists the headings down to
-              the depth that the part or the theme sets, with the heading numbers in an aligned column, an indent for
-              each level, a leader from the title to the right-aligned page label, a title that the part, the theme,
-              or the default gives, and entries that never split across pages.
+              the depth that the part or the theme sets, the depth of the part winning over that of the theme.
             justification: |
-              A table of contents is the first thing a reader of a long document looks for. Aligned numbers, indents,
-              and leaders make it readable, and an entry split across pages would hide where it leads.
+              A table of contents is the first thing a reader of a long document looks for; the depth decides how
+              long it is.
             tests:
               - NavigationSubsystem_TocLayout_Entries_ListHeadingsUpToDepth
+              - NavigationSubsystem_TocLayout_Entries_ThemeDepthLimitsEntriesAndPartDepthWins
+
+          - id: PrintMark-Navigation-TocTitle
+            title: >-
+              The Navigation subsystem shall give the table of contents a title that the part, the theme, or the
+              default gives, in that order of precedence.
+            justification: |
+              Documents in other languages and with other conventions need their own title.
+            tests:
               - NavigationSubsystem_TocLayout_Title_DefaultsAndOverride
               - NavigationSubsystem_TocLayout_Title_ComesFromTheme
-              - NavigationSubsystem_TocLayout_Indent_FollowsLevel
+
+          - id: PrintMark-Navigation-TocNumbers
+            title: >-
+              The Navigation subsystem shall show the heading numbers of the table of contents in an aligned column.
+            justification: |
+              Aligned numbers make a numbered contents list readable.
+            tests:
               - NavigationSubsystem_TocLayout_Numbers_FormAlignedColumn
+
+          - id: PrintMark-Navigation-TocIndent
+            title: >-
+              The Navigation subsystem shall indent each level of the table of contents more than the level above it.
+            justification: |
+              The indent shows the structure of the document at a glance.
+            tests:
+              - NavigationSubsystem_TocLayout_Indent_FollowsLevel
+
+          - id: PrintMark-Navigation-TocLeaders
+            title: >-
+              The Navigation subsystem shall draw a leader from the title of an entry of the table of contents to its
+              right-aligned page label, with the leader that the theme gives, and shall wrap a long title with the
+              label on the last line.
+            justification: |
+              The leader leads the eye from the title to the page label, and a long title must not push the label out
+              of line.
+            tests:
               - NavigationSubsystem_TocLayout_Leader_EndsAtOnePlaceAndLabelsAreRightAligned
               - NavigationSubsystem_TocLayout_Leader_FollowsTheme
               - NavigationSubsystem_TocLayout_LongTitle_WrapsWithLabelOnLastLine
+
+          - id: PrintMark-Navigation-TocEntriesIntact
+            title: >-
+              The Navigation subsystem shall never split an entry of the table of contents across pages.
+            justification: |
+              An entry split across pages would hide where it leads.
+            tests:
               - NavigationSubsystem_TocLayout_Entries_NeverSplitAcrossPages
+
+          - id: PrintMark-Navigation-GeneratedPartSpacing
+            title: >-
+              The Navigation subsystem shall let generated parts that follow each other share a page unless one asks
+              for a new page, and shall leave room above the title of a generated part that follows another.
+            justification: |
+              A contents list followed by a list of tables reads as one front matter block; a part that asks for a
+              new page must get one.
+            tests:
               - NavigationSubsystem_TocLayout_ConsecutiveGeneratedParts_ShareAPageUnlessNewPageRequested
               - NavigationSubsystem_TocLayout_TitleAfterGeneratedPart_HasSpaceAbove
 
           - id: PrintMark-Navigation-TocLinks
             title: >-
               The Navigation subsystem shall make every entry of the table of contents and of the lists a link, over
-              the whole line, to the destination of its heading or caption, shall mark up the entries so that the file
-              passes the accessibility check, and shall give the generated pages the table of contents page template.
+              the whole line, to the destination of its heading or caption.
             justification: |
-              An entry that cannot be followed is only half useful on screen, and assistive technology needs the
-              entries marked as a list of links. The page template lets a theme decide whether these pages carry
-              running text.
+              An entry that cannot be followed is only half useful on screen.
             tests:
-              - NavigationSubsystem_TocRendering_Structure_IsTocItemLinkAndAccessible
               - NavigationSubsystem_TocRendering_Links_GoToHeadingsAndCoverTheWholeEntry
-              - NavigationSubsystem_TocRendering_Template_NoFurnitureByDefaultAndOverridable
               - NavigationSubsystem_TocRendering_Render_IsDeterministic
               - NavigationSubsystem_TocRendering_Project_TocAndListOfTables_CompileEndToEnd
               - NavigationSubsystem_SampleProject_Compile_IsCleanAndNavigable
 
+          - id: PrintMark-Navigation-TocAccessibility
+            title: >-
+              The Navigation subsystem shall mark up the entries of the table of contents and of the lists so that
+              the file passes the accessibility check.
+            justification: |
+              Assistive technology needs the entries marked as a list of links.
+            tests:
+              - NavigationSubsystem_TocRendering_Structure_IsTocItemLinkAndAccessible
+
+          - id: PrintMark-Navigation-TocPageTemplate
+            title: >-
+              The Navigation subsystem shall give the generated pages the table of contents page template.
+            justification: |
+              The page template lets a theme decide whether these pages carry running text.
+            tests:
+              - NavigationSubsystem_TocRendering_Template_NoFurnitureByDefaultAndOverridable
+
           - id: PrintMark-Navigation-TocPageNumbers
             title: >-
               The Navigation subsystem shall print in the table of contents and the lists the page labels that the
-              pages really have, also when the table of contents shifts the content by its own pages, when the front
-              pages are numbered differently from the content, and when the table of contents follows the content; it
-              shall repeat the layout until the labels settle and report, with the code PM0029, a table that does not
-              settle in the allowed number of passes while still giving a complete layout.
+              pages really have, also when the table of contents shifts the content by its own pages.
             justification: |
               A table of contents takes pages and so changes the pages of what it lists. A wrong page number is worse
-              than none, so the numbers must be the real ones, and a table that cannot settle must say so instead of
-              printing numbers that are silently wrong.
+              than none, so the numbers must be the real ones.
             tests:
               - NavigationSubsystem_TocLayout_PageLabels_AreThoseOfTheHeadingPages
               - NavigationSubsystem_TocSettling_MultiPageToc_PrintsRealLabels
-              - NavigationSubsystem_TocSettling_RomanFrontRun_ShowsArabicLabelsOfContent
-              - NavigationSubsystem_TocSettling_TooFewPasses_ReportsUnstableAndStillLaysOut
               - NavigationSubsystem_TocSettling_SameInput_SameLayout
+
+          - id: PrintMark-Navigation-TocFrontPageLabels
+            title: >-
+              The Navigation subsystem shall print the page labels of the content in the table of contents when the
+              front pages are numbered differently from the content.
+            justification: |
+              A table of contents in a roman front run lists pages of the content, which are numbered in arabic.
+            tests:
+              - NavigationSubsystem_TocSettling_RomanFrontRun_ShowsArabicLabelsOfContent
+
+          - id: PrintMark-Navigation-TocAfterContent
+            title: >-
+              The Navigation subsystem shall print the real page labels when the table of contents follows the
+              content.
+            justification: |
+              A table of contents at the end of a document lists pages that were laid out before it.
+            tests:
               - NavigationSubsystem_TocSettling_TocAfterContent_ListsAndLabelsAreRight
+
+          - id: PrintMark-Navigation-TocUnstable
+            title: >-
+              The Navigation subsystem shall repeat the layout until the page labels settle and shall report, with
+              the code PM0029, a table that does not settle in the allowed number of passes while still giving a
+              complete layout with every entry and destination.
+            justification: |
+              A table that cannot settle must say so instead of printing numbers that are silently wrong, and must
+              not lose entries.
+            tests:
+              - NavigationSubsystem_TocSettling_TooFewPasses_ReportsUnstableAndStillLaysOut
