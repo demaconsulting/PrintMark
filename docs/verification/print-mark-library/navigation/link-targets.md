@@ -1,0 +1,41 @@
+### LinkTargets Verification
+
+This document describes the unit-level verification strategy for the `LinkTargets` unit.
+
+#### Verification Approach
+
+The unit is verified by unit tests in `Navigation/LinkTargetsTests.cs`. Tests that need a file scope create the files in
+a scratch folder and use a real `Scope` over it, because finding an input by its real path is the behavior to prove;
+tests of the names-only behavior and of the address functions need no files. One test parses two files with the targets
+to prove that the parser resolves a link through them, which is how the unit is used. The `FileScope` package and the
+`MarkdownSource` of the compiler are documented dependencies and are used for real. Nothing is mocked.
+
+#### Test Environment
+
+A scratch folder is created for the tests that use a scope and removed when they finish. The test that proves
+case-insensitive matching runs only on Windows, where the file system ignores case.
+
+#### Acceptance Criteria
+
+All scenarios below pass on every target framework. An input that is not found under another spelling of its path, a
+file outside the document that is taken for an input, an address that is wrongly built or made for a file outside the
+root folder, a base address that is wrongly accepted or refused, or a setting that is lost is a failure.
+
+#### Test Scenarios
+
+- `LinkTargets_TryFindSource_DotSegments_FindsInput`: a path with a parent segment finds the input; a file that is not
+  an input is not found.
+- `LinkTargets_TryFindSource_OtherCaseOnWindows_FindsInput`: on Windows a link written in another case finds the input.
+- `LinkTargets_ForNames_NormalizedNames_FindsInput`: without a scope the normalized names are compared, and the targets
+  without file knowledge find nothing.
+- `LinkTargets_Parse_ScopeBased_ResolvesLinkAcrossFolders`: a link between files of different folders is resolved by the
+  parser through the targets, with no diagnostics.
+- `LinkTargets_MakeUrl_RootFolder_StripsRootAndRefusesOutside`: the root folder is stripped from the address, a file
+  outside it gets none, and targets without a base address make none.
+- `LinkTargets_MakeUrl_SpecialCharactersAndEscapingPaths_EscapedOrRefused`: a space in a segment is escaped, and an
+  empty path or one that climbs out of the folder gets no address.
+- `LinkTargets_IsValidBaseUrl_Text_AcceptsWebAddressesOnly`: web addresses are accepted; other schemes, relative text,
+  and null are not.
+- `LinkTargets_ForNames_Settings_AreKept`: the base address, root folder, and strict setting are read back, and the
+  targets without file knowledge have none of them.
+- `LinkTargets_ForNames_NullSources_ThrowsArgumentNullException`: a missing list of inputs is rejected.

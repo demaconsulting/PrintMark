@@ -1,0 +1,105 @@
+---
+# Software Unit Requirements for CodeHighlighter
+#
+# These requirements describe what the CodeHighlighter unit must provide: coloring of code by cutting it into kinds of
+# text for C#, PowerShell, JSON, YAML, and XML, without dependencies and without ever changing the text. Each is a child
+# of the PrintMarkLibrary system requirement it helps satisfy.
+
+sections:
+  - title: PrintMarkLibrary Requirements
+    sections:
+      - title: CodeHighlighter Requirements
+        requirements:
+          - id: PrintMark-CodeHighlighter-Languages
+            title: >-
+              The CodeHighlighter shall recognize C#, PowerShell, JSON, YAML, and XML by the names, abbreviations, and
+              file extensions that authors write after a code fence, in any case and with or without a leading dot,
+              and shall treat any other or missing language as plain code with no tokens.
+            justification: |
+              Authors write the language as they know it (cs, ps1, yml, csproj); accepting those names lets existing
+              Markdown be highlighted unchanged, and an unknown language must leave the code as written instead of
+              being guessed at.
+            tests:
+              - CodeHighlighter_Canonical_MapsAliases
+              - CodeHighlighter_Tokenize_UnknownLanguage_ReturnsNull
+
+          - id: PrintMark-CodeHighlighter-CSharp
+            title: >-
+              The CodeHighlighter shall classify the keywords, types, strings (including interpolated and verbatim
+              ones), comments, numbers, directives, and attributes of C# code.
+            justification: |
+              These are the classes of text that a reader uses to scan C# code; coloring them is what makes a listing
+              in a technical document easier to read.
+            tests:
+              - CodeHighlighter_Tokenize_CSharp_FindsLexicalClasses
+
+          - id: PrintMark-CodeHighlighter-PowerShell
+            title: >-
+              The CodeHighlighter shall classify the variables, parameters, operators, commands, types, comments, and
+              strings of PowerShell code.
+            justification: |
+              Build and release documentation shows PowerShell scripts; their commands, variables, and parameters
+              are what a reader looks for.
+            tests:
+              - CodeHighlighter_Tokenize_PowerShell_FindsLexicalClasses
+
+          - id: PrintMark-CodeHighlighter-Json
+            title: >-
+              The CodeHighlighter shall classify the property names, string values, numbers, and constants of JSON,
+              and shall distinguish a property name from a string value.
+            justification: |
+              In JSON the difference between a name and a value is the structure that a reader looks at, and
+              nothing else in the text shows it.
+            tests:
+              - CodeHighlighter_Tokenize_Json_SeparatesPropertiesFromValues
+
+          - id: PrintMark-CodeHighlighter-Yaml
+            title: >-
+              The CodeHighlighter shall classify the comments, keys, quoted strings, numbers, constants, anchors, and
+              block scalars of YAML, and shall end a block scalar where the text is no longer indented under it.
+            justification: |
+              Configuration and theme files are YAML; showing keys apart from values, and a block of text as one
+              value, matches how a reader understands such a file.
+            tests:
+              - CodeHighlighter_Tokenize_Yaml_FindsKeysValuesAndBlocks
+
+          - id: PrintMark-CodeHighlighter-Xml
+            title: >-
+              The CodeHighlighter shall classify the elements, attributes, attribute values, comments,
+              processing instructions, and CDATA sections of XML.
+            justification: |
+              Project and configuration files are XML; tag names, attributes, and values are what a reader scans
+              for.
+            tests:
+              - CodeHighlighter_Tokenize_Xml_FindsMarkup
+
+          - id: PrintMark-CodeHighlighter-LineTokens
+            title: >-
+              The CodeHighlighter shall deliver the tokens of code line by line, one list for each line of the code
+              including empty lines, and shall give every line that a multi-line comment or string covers the kind
+              of that comment or string.
+            justification: |
+              Code is laid out and numbered line by line, so each line must be colored on its own, even when the
+              construct that colors it started on an earlier line.
+            tests:
+              - CodeHighlighter_Tokenize_MultilineConstructs_ColorEachLine
+              - CodeHighlighter_Tokenize_Lines_OneListPerLineAndNoLineFeedInTokens
+
+          - id: PrintMark-CodeHighlighter-TextPreserved
+            title: >-
+              The CodeHighlighter shall never fail on, add to, or remove anything from the code, so that the tokens
+              of each line joined together are exactly that line, even for incomplete or unusual code.
+            justification: |
+              A highlighter that is only approximate must still show what the author wrote; a listing with a lost
+              character or a failure on an unfinished string would be worse than no highlighting.
+            tests:
+              - CodeHighlighter_Tokenize_AnyInput_ReproducesEveryLine
+
+          - id: PrintMark-CodeHighlighter-ArgumentChecks
+            title: >-
+              The CodeHighlighter shall reject missing code, and shall treat empty code as one empty line.
+            justification: |
+              Missing code is a programming error in the caller, whereas an empty listing is legitimate and must
+              produce an empty line like any other.
+            tests:
+              - CodeHighlighter_Tokenize_NullText_ThrowsArgumentNullException

@@ -99,7 +99,7 @@ public class MarkdownParserLinkTests
     public void MarkdownParser_Parse_AnchorVariants_StillResolve()
     {
         // Act
-        var result = ParseAll(("a.md", "# My Heading {#custom}\n\n[x](#MY-HEADING) [y](#custom) [z](#my%2Dheading)\n"));
+        var result = ParseAll(("a.md", "# My Heading {#custom}\n\n[x](#MY-HEADING) [y](#custom) [z](#m%79-heading)\n"));
 
         // Assert
         var links = LinksOf(result);

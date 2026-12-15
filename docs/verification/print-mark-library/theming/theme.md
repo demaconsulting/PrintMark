@@ -6,7 +6,10 @@ This document describes the unit-level verification strategy for the `Theme` uni
 
 The unit is verified by unit tests in `Theming/ThemeTests.cs`. The tests build a small `Theme` by hand (with distinct
 values for each heading level, so that reads can be told apart) and do not use `BuiltInTheme`, so that they depend only
-on the unit under test. Nothing is mocked.
+on the unit under test and on its documented dependency: the token kinds of `CodeHighlighter` and the page side of
+`PageTemplate`, used as values. Nothing is mocked. The defaults of the sections that a theme file can add (tables,
+figures, navigation, signatories, revisions, admonitions, and code tokens) are verified by reading them from a theme
+that sets nothing; the way that a theme file sets them is verified with the `ThemeBinder` unit.
 
 #### Test Environment
 
@@ -16,8 +19,10 @@ No setup beyond the standard test runner.
 
 All scenarios below pass on every target framework. A wrong content area, a style that does not carry its supplied
 values, a heading style of the wrong level, a level or a heading count other than six that is accepted, a color text
-that is not exactly #RRGGBB and is accepted, a theme that changes when a list that was supplied for it is changed, or a
-variant that changes its original is a failure.
+that is not exactly #RRGGBB and is accepted, a length that is converted wrongly or that is accepted from text that is
+not a length, a theme that changes when a list that was supplied for it is changed, a variant that changes its original,
+two themes that are equal although one section differs, a default that is missing or wrong, an admonition name that has
+no style, or a color of the default token palette that is not readable on the code panel is a failure.
 
 #### Test Scenarios
 
@@ -37,6 +42,9 @@ variant that changes its original is a failure.
 - `Theme_ListStyle_Bullets_AreCopiedReadOnlyAndNeverEmpty`: the bullets are copied, read-only, and never empty or null.
 - `Theme_Equality_SameValuesInSeparateLists_IsEqual`: themes and list styles from separate equal lists are equal with
   equal hash codes, and a different entry in either list makes them unequal.
+- `Theme_Equality_AnyStyleSectionDiffers_IsNotEqual`: a variant that differs in typography, heading numbers, defaults,
+  table, caption, figure, navigation, custom styles, fonts, or admonitions is unequal to the theme and to the other
+  variants, and two themes with equal custom styles in separate collections are equal with equal hash codes.
 - `Theme_WithExpression_ProducesVariantAndLeavesOriginalUnchanged`: a variant with justified body and numbered headings
   carries the changes and the original keeps its values.
 - `Theme_Rgb_FromHex_ValidText_ReturnsComponents`: black, white, and a lower-case color parse to their components.
@@ -44,4 +52,41 @@ variant that changes its original is a failure.
   rejected.
 - `Theme_Rgb_FromHex_Null_ThrowsArgumentNullException`: null is rejected.
 - `Theme_Rgb_ContrastRatio_ExtremesAndSymmetry`: black on white is 21, a color against itself is 1, the order of the
-  arguments does not matter, and a mid grey on white is close to 4.5.
+  arguments does not matter, and a mid gray on white is close to 4.5.
+- `Theme_Length_Parse_ConvertsUnitsToPoints`: 12, 12pt, 1in, 25.4mm, 2.54cm, and 50% (of 200 points) convert to 12, 12,
+  72, 72, 72, and 100 points.
+- `Theme_Length_TryParse_InvalidText_ReturnsFalse`: empty text, words, a unit without a number, a number with an unknown
+  unit, and values that are not finite are not lengths.
+- `Theme_Length_ToPoints_PercentAndEm_UseTheirReferences`: a length keeps the unit it was written in, a percentage is
+  taken of the reference given, and an em is taken of the font size (11 points when none is given).
+- `Theme_BlockStyle_PagePlacement_DefaultsToNoneAndCarriesWhatIsGiven`: a block style starts no page and keeps no block
+  by default, and a variant carries a right-hand page start and a keep-with-next.
+- `Theme_FindText_BuiltInAndCustomNames_ReturnTheTextStyle`: the names furn, body, code, and h1 to h6 give the text
+  style of their part, a custom style wins even under a built-in name, and unknown names (including h0, h7, and h) give
+  none.
+- `Theme_TocStyles_NotNamed_FollowHeadingAndBodyStyles`: the contents title follows the first heading style with room
+  below and no page start, level 1 entries are bold with room above, deeper entries follow the body, levels outside 1 to
+  6 use the nearest level, and a named style is used instead.
+- `Theme_EffectiveTable_NoTableStyle_FollowsBodyText`: a theme without a table style has the default that follows the
+  body family and color (header, stripes, lines, caption position, numbering, and label), and a style that is set is
+  the one in effect, for the caption too.
+- `Theme_TableStyle_For_NullBodyText_ThrowsArgumentNullException`: the default table and caption styles need a body
+  text style.
+- `Theme_Figure_Default_CentersNumberedFiguresWithCaptionBelow`: centered, 80 percent of the content height, numbered
+  caption below, spacing, and 300 dpi.
+- `Theme_Navigation_Default_HasOutlineAndDottedContents`: bookmarks for six levels with the first open, and a dotted
+  table of contents three levels deep.
+- `Theme_Signatories_Default_HasGroupsColumnsAndInvisibleAnchors`: authors, reviewers (not shown when empty), and
+  approvers; five columns of which two are lines; headers; white anchors; no signature fields.
+- `Theme_Revisions_Default_HasFourColumnsOldestFirst`: the title, the key, four columns, the text for none, and the
+  order.
+- `Theme_SignatoryStyle_Equals_ComparesListsByContent`: a copy of the columns is equal with an equal hash code, one
+  column fewer is unequal, and a theme with another signatory or revision style is unequal.
+- `Theme_FindAdmonition_NamesAndAliases_ReturnStyleAndTitle`: the five names have their own styles and titles with
+  different bars, aliases give the style and title of the name they stand for, and every title is readable on its fill.
+- `Theme_FindAdmonition_UnknownName_UsesNoteStyleWithCapitalizedName`: a name without a style takes the note style of
+  the theme with a title made from the name, and the styles that a theme adds or changes are used.
+- `Theme_TokenColors_Default_IsReadableAndUsedWhenNoPaletteIsGiven`: code without a palette uses the default one, nine
+  kinds of token have a color that reaches 4.5 to 1 on the code panel, and plain text and punctuation have none.
+- `Theme_CodeStyle_TokenPaletteAndDefaults_AreReturned`: each kind of token returns the color given for it, the values
+  given for highlight, line numbers, and caption are in effect, and the defaults apply otherwise.

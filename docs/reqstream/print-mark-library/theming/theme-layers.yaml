@@ -1,0 +1,127 @@
+---
+# Software Unit Requirements for ThemeLayers
+#
+# These requirements describe what the ThemeLayers unit must provide: the theme as trees of keys that can be layered,
+# from the built-in theme through the theme files of a project and the overrides of a document to the command line,
+# with the files and fonts that a theme names found where the theme names them. Each is a child of the Theming
+# subsystem requirement it helps satisfy.
+
+sections:
+  - title: PrintMarkLibrary Requirements
+    sections:
+      - title: Theming Requirements
+        sections:
+          - title: ThemeLayers Requirements
+            requirements:
+              - id: PrintMark-ThemeLayers-BuiltInLayer
+                title: >-
+                  The ThemeLayers shall provide the built-in theme as the lowest layer of every theme, in the same
+                  form as any theme file.
+                justification: |
+                  Every theme starts from the default look; layering needs the default in the form of the layers that
+                  are put on top of it.
+                tests:
+                  - ThemeLayers_BuiltIn_ReturnsTreeOfTheDefaultTheme
+
+              - id: PrintMark-ThemeLayers-Merge
+                title: >-
+                  The ThemeLayers shall merge layers from the lowest to the highest so that maps merge by key, a
+                  scalar or a list of a higher layer replaces the one below, the keyword none removes whatever the
+                  lower layers have at that place, and a layer that is missing is skipped.
+                justification: |
+                  A layer must be able to change one key of a deeply nested value without restating the rest, and to
+                  remove a thing that a lower layer defined, such as a header.
+                tests:
+                  - ThemeLayers_Layer_MapsMergeByKeyAndScalarsReplace
+                  - ThemeLayers_Layer_ListReplacesLowerList
+                  - ThemeLayers_Layer_NoneReplacesLowerNode
+                  - ThemeLayers_Layer_MissingLayers_AreSkipped
+
+              - id: PrintMark-ThemeLayers-PageLayers
+                title: >-
+                  The ThemeLayers shall merge the layers of a page template by their id, so that a higher layer with the
+                  id of a lower one changes it (for example switching it off) and any other layer is added.
+                justification: |
+                  A project theme that wants to hide the logo of the default template should not have to restate
+                  all the layers of that template.
+                tests:
+                  - ThemeLayers_Layer_PageLayersWithSameId_MergeOverTheLowerLayer
+
+              - id: PrintMark-ThemeLayers-Precedence
+                title: >-
+                  The ThemeLayers shall give the layers this order of precedence, from the lowest: the built-in theme,
+                  the theme files of the project, the theme files of the command line, the overrides of the project,
+                  and the options of the command line, with each level overriding the levels below it and an option
+                  of the command line counting only when it is given.
+                justification: |
+                  A document must come out the same way for the same inputs, and a person who runs a command with an
+                  option expects it to win over the files, while an option that was not given must change nothing.
+                tests:
+                  - ThemeLayers_Layer_FiveLevels_HigherLevelWins
+
+              - id: PrintMark-ThemeLayers-CommandLineOptions
+                title: >-
+                  The ThemeLayers shall turn the command-line options for the page size, justification, and heading
+                  numbers into a layer that sets only the options that were given, and no layer when none was given.
+                justification: |
+                  The command line is the place to adjust one value of a document without editing its theme.
+                tests:
+                  - ThemeLayers_CommandLine_Options_SetOnlyWhatIsGiven
+                  - ThemeLayers_CommandLine_NoOptions_ReturnsNull
+
+              - id: PrintMark-ThemeLayers-HeadingNumbers
+                title: >-
+                  The ThemeLayers shall turn the heading numbering that a project asks for, with an optional depth, into
+                  a layer, so that the project can switch numbering on without a theme file.
+                justification: |
+                  Numbered headings are a common wish that should not need a theme file.
+                tests:
+                  - ThemeLayers_HeadingNumbers_DepthGivenOrNot_SetsEnabledAndDepth
+
+              - id: PrintMark-ThemeLayers-ThemeFiles
+                title: >-
+                  The ThemeLayers shall read a theme from text or from a file through the file scope, drop the keys
+                  of the header from the tree, and report a problem, giving no tree, for a file that is missing, that
+                  does not start with the header of this version, that is not a map of keys, or that the YAML reader
+                  rejects.
+                justification: |
+                  Theme files are written by people; every way in which one can be unusable must be named rather than
+                  leaving a half-read theme, and the version header lets the format change later.
+                tests:
+                  - ThemeLayers_FromText_HeaderAndShape_AreChecked
+                  - ThemeLayers_LoadFile_GoodAndBadFiles_GiveTreeOrProblem
+
+              - id: PrintMark-ThemeLayers-Extends
+                title: >-
+                  The ThemeLayers shall let a theme file extend the built-in theme by the name default or another
+                  theme file by a path relative to the file that names it, starting from the parent and changing only
+                  what the file names.
+                justification: |
+                  Organizations keep a base theme and derive the themes of their documents from it.
+                tests:
+                  - ThemeLayers_LoadFile_Extends_StartsFromTheParentTheme
+
+              - id: PrintMark-ThemeLayers-ExtendsLimits
+                title: >-
+                  The ThemeLayers shall report a theme cycle, giving no tree, for themes that extend each other, for a
+                  theme that extends itself, and for a chain of more than eight themes.
+                justification: |
+                  A chain that never ends must not hang or exhaust a compilation; a limit on its depth also keeps a
+                  mistake from loading an unbounded number of files.
+                tests:
+                  - ThemeLayers_LoadFile_ExtendsCycle_IsThemeCycle
+                  - ThemeLayers_LoadFile_ExtendsChainDepth_IsLimited
+
+              - id: PrintMark-ThemeLayers-ResourcePaths
+                title: >-
+                  The ThemeLayers shall find the font files and the images of page templates that a theme names first
+                  beside the theme file that names them and then in the resource folders of the project, leave a path
+                  that has a field in it for the time the page is made, and keep each path relative to the file that
+                  named it when themes are layered.
+                justification: |
+                  A theme is moved together with its fonts and images, and shared resources live in project folders; a
+                  path must keep working however the layers were combined.
+                tests:
+                  - ThemeLayers_LoadFile_FontPaths_AreFoundBesideTheFileThenInResourceFolders
+                  - ThemeLayers_LoadFile_FontPathOfExtendedTheme_StaysRelativeToItsOwnFile
+                  - ThemeLayers_LoadFile_ImagePaths_AreFoundBesideTheFileAndFieldPathsAreKept

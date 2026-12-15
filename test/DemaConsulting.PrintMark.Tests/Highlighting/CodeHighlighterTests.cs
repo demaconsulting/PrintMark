@@ -31,6 +31,10 @@ public class CodeHighlighterTests
     [InlineData("JSON", "json")]
     [InlineData("csproj", "xml")]
     [InlineData("xml", "xml")]
+    [InlineData(".cs", "csharp")]
+    [InlineData("  YAML ", "yaml")]
+    [InlineData("svg", "xml")]
+    [InlineData("jsonc", "json")]
     [InlineData("text", null)]
     [InlineData("klingon", null)]
     [InlineData("", null)]
@@ -44,6 +48,33 @@ public class CodeHighlighterTests
     [Fact]
     public void CodeHighlighter_Tokenize_UnknownLanguage_ReturnsNull() =>
         Assert.Null(CodeHighlighter.Tokenize("text", "anything"));
+
+    /// <summary>
+    ///     Proves that missing code is rejected and that an empty text is one empty line.
+    /// </summary>
+    [Fact]
+    public void CodeHighlighter_Tokenize_NullText_ThrowsArgumentNullException()
+    {
+        // Act / Assert
+        Assert.Throws<ArgumentNullException>(() => CodeHighlighter.Tokenize("cs", null!));
+        Assert.Empty(Assert.Single(CodeHighlighter.Tokenize("cs", string.Empty)!));
+    }
+
+    /// <summary>
+    ///     Proves that the result has one list of tokens for each line, an empty list for an empty line, and no token with
+    ///     a line feed in it.
+    /// </summary>
+    [Fact]
+    public void CodeHighlighter_Tokenize_Lines_OneListPerLineAndNoLineFeedInTokens()
+    {
+        // Act
+        var lines = CodeHighlighter.Tokenize("json", "{\n\n  \"a\": 1\n}")!;
+
+        // Assert
+        Assert.Equal(4, lines.Count);
+        Assert.Empty(lines[1]);
+        Assert.DoesNotContain(lines.SelectMany(line => line), token => token.Text.Contains('\n', StringComparison.Ordinal));
+    }
 
     /// <summary>
     ///     Proves that C# keywords, types, strings, comments, numbers, directives, and attributes get their kinds.

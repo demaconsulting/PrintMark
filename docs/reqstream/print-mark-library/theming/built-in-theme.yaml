@@ -2,9 +2,10 @@
 # Software Unit Requirements for BuiltInTheme
 #
 # These requirements describe what the BuiltInTheme unit must provide: the default appearance for each supported page
-# size. Each is a child of the Theming subsystem requirement it helps satisfy, and each states one criterion that one
-# unit test can show. The bundled fonts themselves (runtime OTS) are used by the FontLibrary unit of the Layout
-# subsystem, whose requirements link to the OTS requirements.
+# size, with defaults for every kind of content, and the same appearance as a theme file that other themes extend. Each
+# is a child of the Theming subsystem requirement it helps satisfy, and each states one criterion that one unit test
+# can show. The bundled fonts themselves (runtime OTS) are used by the FontLibrary unit of the Layout subsystem, whose
+# requirements link to the OTS requirements.
 
 sections:
   - title: PrintMarkLibrary Requirements
@@ -132,3 +133,39 @@ sections:
                   document, so that the output is the same everywhere.
                 tests:
                   - BuiltInTheme_Create_TextStyles_UseBundledFamilies
+
+              - id: PrintMark-BuiltInTheme-ContentDefaults
+                title: >-
+                  The BuiltInTheme shall give defaults for tables and their captions, figures, the outline and table of
+                  contents, signatory blocks, the revision history, admonitions, and typography, so that a document
+                  that configures none of them still looks finished, with the table, caption, and admonition text
+                  readable on its background.
+                justification: |
+                  The default document must be complete without a theme file: a table, a figure, or a note in it
+                  must look as finished and be as readable as a paragraph.
+                tests:
+                  - BuiltInTheme_Create_ContentStyles_ProvideReadableDefaultsForEveryKindOfContent
+
+              - id: PrintMark-BuiltInTheme-ThemeFile
+                title: >-
+                  The BuiltInTheme shall also be available as a theme file named default, which a theme can extend,
+                  and when read as a theme the file shall describe the same page, text, code, quotation, list, rule,
+                  link, and running text as the default theme for US Letter, without a problem.
+                justification: |
+                  Themes are written as files layered over the default; the default must therefore exist as a file
+                  that gives exactly the look that documents get when no theme is named.
+                tests:
+                  - BuiltInTheme_ThemeFile_BoundAsTheme_EqualsCodeBuiltTheme
+                  - BuiltInTheme_ThemeFile_Text_IsAValidThemeFileNamedDefault
+
+              - id: PrintMark-BuiltInTheme-PageTemplates
+                title: >-
+                  The BuiltInTheme file shall define page templates for body pages, the cover, and the table of
+                  contents, of which body pages carry the document title as header and "Page N of M" as footer, and
+                  the cover and the table of contents carry neither, and shall name them as the templates that parts
+                  use when they name none.
+                justification: |
+                  A cover and a table of contents look better without a running header and page footer, while
+                  every other page of a printed document needs them; parts must find a template without being told.
+                tests:
+                  - BuiltInTheme_ThemeFile_PageTemplates_PutFurnitureOnBodyPagesOnly

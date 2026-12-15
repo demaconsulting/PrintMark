@@ -2,19 +2,20 @@
 
 ![Theming Structure](ThemingView.svg)
 
-The BuiltInTheme unit creates the default theme for each supported paper size. Its source file is
-`Theming/BuiltInTheme.cs`.
+The BuiltInTheme unit creates the default theme for each supported paper size, and holds the same default as a theme
+file. Its source files are `Theming/BuiltInTheme.cs` and `Theming/BuiltInThemeYaml.cs`.
 
 #### Purpose
 
 A document must look finished and be readable without any configuration. The unit holds the default appearance as code,
-so it is reviewed and tested like any other behavior.
+so it is reviewed and tested like any other behavior, and as a theme file named `default`, so that every theme can be
+layered over it and a theme file can extend it.
 
 #### Data Model
 
-The unit is a static class with no state. It defines three public constants naming the bundled font families
-(`Liberation Sans`, `Liberation Serif`, `Liberation Mono`) and two private constants (the one-inch page margin of 72
-points and the half-inch distance of the running header and footer from the page edge).
+The unit has two static classes with no state. `BuiltInTheme` defines three public constants naming the bundled font
+families (`Liberation Sans`, `Liberation Serif`, `Liberation Mono`) and two private constants (the one-inch page margin
+of 72 points and the half-inch distance of the running header and footer from the page edge).
 
 | Aspect | Default |
 | --- | --- |
@@ -24,11 +25,25 @@ points and the half-inch distance of the running header and footer from the page
 | Code | Mono, 10 points, shaded panel, 6 points padding |
 | Inline code | Mono at 0.9 of the surrounding size, no panel |
 | Links | blue, underlined |
-| Quotations | grey text, grey bar 3 points wide, 18 points indent |
+| Quotations | gray text, gray bar 3 points wide, 18 points indent |
 | Lists | 20 points indent, bullets for three levels, 2 points between tight items and 8 between loose items |
-| Rule | light grey, 0.75 points |
+| Rule | light gray, 0.75 points |
 | Header and footer | `{title}` at the left, `Page {page} of {pages}` centered, Sans 9 points, 36 points from the edge |
 | Options | headings unnumbered; justification is not set here |
+
+The values of the other kinds of content (tables and captions, figures, navigation, signatories, revisions,
+admonitions, code token colors, and typography) are not set by `Create`: the theme has the defaults that the *Theme
+Design* describes, so that the default document has a style for everything and the two sources of the default cannot
+differ. The theme made by `Create` has no page templates; they exist in the theme file.
+
+`BuiltInThemeYaml` is a static class with two public constants: `Name`, the name `default` that a theme file writes in
+`extends` to start from the built-in theme, and `Text`, the built-in theme written as a theme file. The file has a
+palette (ink, muted, running, link, panel, hairline, bar), the typography switches (kerning on, not justified, two widow
+and two orphan lines), the heading number format, the styles named above with the same values as `Create`, the part
+templates (`body` for content, `cover`, and `toc`), and the page templates. The `default` page template is Letter,
+portrait, with one-inch margins and the running text style at 36 points from the edges, the document title at the left
+of the header, and "Page N of M" centered in the footer; the `body` template is the same, and the `cover` and `toc`
+templates have neither header nor footer.
 
 #### Key Methods
 
@@ -41,19 +56,32 @@ the code text against its panel). Precondition: `pageSize` is a defined value; o
 `ArgumentOutOfRangeException`. Postcondition: the result is complete (six heading styles, a footer, at least one bullet)
 and equal in value to the result of any other call with the same size.
 
+The theme file is not computed: `Text` is a constant. Its agreement with `Create` is not enforced by construction; a
+unit test binds the file as a theme and compares every part of the look with the result of `Create` for Letter, and a
+second test reads the text as a theme file. Layering and binding of the file are the job of *ThemeLayers Design* and
+*ThemeBinder Design*.
+
 #### Error Handling
 
 An undefined `PageSize` is rejected with `ArgumentOutOfRangeException`; there is no fallback because a guessed page
 would give wrong output silently. The hexadecimal constants are fixed, so `FromHex` cannot fail at run time (a typo
-would fail every test).
+would fail every test). The theme file is a constant that is read at run time by the layering; a mistake in it makes the
+layering raise an exception that says the built-in theme is not valid, and the tests of this unit fail on it first.
 
 #### Dependencies
 
 - **Theme**: the value types it constructs and `Rgb.FromHex`.
+- **Compiler**: the public `PageSize` enumeration that selects the paper size; see *Compiler Design*.
 - **Liberation Fonts** (runtime OTS): the family names refer to the bundled fonts; see *Liberation Fonts Integration
   Design*.
 
+The source of the unit uses nothing else. The theme file is read by *ThemeLayers Design* and typed by *ThemeBinder
+Design* (with the page template values of *PageTemplate Design*), so the unit tests that check the file read it through
+those units; this is a dependency of the verification, not of the source.
+
 #### Callers
 
-The compiler stage calls `Create` with the page size of the compilation and derives variants from the result for
-options.
+The compiler stage and the project loader call `Create` with the page size of the compilation and derive variants from
+the result for options. `ThemeBinder` uses the result as the baseline of values that a theme does not give, and the
+font library uses the family name constants. `ThemeLayers` reads `BuiltInThemeYaml.Text` as the lowest layer of every
+theme and uses `BuiltInThemeYaml.Name` to resolve `extends: default`.

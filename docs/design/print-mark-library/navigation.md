@@ -1,0 +1,72 @@
+## Navigation
+
+![Navigation Structure](NavigationView.svg)
+
+The Navigation subsystem lets a reader move through a document and lets links written for a repository viewer work in
+the PDF file. Its source folder is `Navigation/`. It owns the rules that name things (the anchors of headings and the
+names of destinations) and the knowledge of which files make up the document; the lists, bookmarks, and page numbers
+that rest on those names are produced by the layout and rendering stages.
+
+### Overview
+
+The subsystem has two units:
+
+- **AnchorSlug**: the GitHub-compatible anchor of a heading, the `{#id}` custom identifier, and `AnchorTable`, which
+  hands out unique anchors for the headings of one file in document order and finds a heading from an anchor.
+- **LinkTargets**: the set of input files of the document, with the base address, root folder, and strict-mode setting
+  that decide what a link to a file or anchor that cannot be followed does.
+
+The behavior that the reader sees is spread over several stages, and this subsystem is the place where it is described
+and verified as a whole:
+
+- **Anchors and links.** The parser (see *MarkdownParser Design*) numbers headings with one `AnchorTable` for each
+  input file, in the order of the files, and resolves each link with `LinkTargets` and the tables: a link to an anchor
+  of the same file, a link to another input file (with or without an anchor), or a link to a file outside the document.
+  Its results are the `Destination` of a heading or link and the diagnostics.
+- **Destinations and bookmarks.** The paginator (see *Paginator Design*) defines one named destination for each heading
+  and each caption and builds the outline from the headings; the renderer (see *PdfRenderer Design*) writes them as
+  named destinations, bookmarks, and link annotations.
+- **Captions and lists.** The block layouter (see *BlockLayouter Design*) numbers captions of figures, tables, and code
+  listings (each kind in its own series) and records those of figures and tables as navigation marks (`NavMark`); the
+  same stage lays out the table of contents and the lists of figures and tables from those marks.
+- **Settled page numbers.** The paginator repeats the layout of a document with a table of contents until the page
+  labels that the table prints are the labels the pages really have.
+
+### Interfaces
+
+Exposed (internal to the assembly): `AnchorSlug.Slug`, `AnchorSlug.SplitCustomId`, `AnchorTable`, `LinkTargets` with its
+factories (`ForScope`, `ForNames`, `None`), `TryFindSource`, `MakeUrl`, and `IsValidBaseUrl`.
+
+Consumed: the sources and the file scope of the Compiler and Shared packages (`MarkdownSource` for the names of the
+inputs and `FileScope` for real paths). The destinations and navigation marks that the other stages produce are
+described in their own designs.
+
+The destination name of a heading is the prefix of its file (`s1`, `s2`, and so on, the position of the file in the
+document) joined with its anchor by a number sign, so that names are unique in the document and the output does not
+depend on how the files are named. Destinations of captions are named by kind and number (`pm:table-1`,
+`pm:figure-1`).
+
+### Design
+
+The subsystem keeps the naming rules in two small pure units and leaves the placement to the stages that know geometry,
+so that no stage needs to know how another one names things.
+
+Anchors follow the GitHub rules so that a link that works in the repository viewer works in the PDF file. The automatic
+anchor of a heading is numbered for repeats within its file whether or not another heading has a custom identifier, so
+that adding an identifier somewhere does not renumber the other headings. A link may use the exact anchor, the automatic
+anchor of a heading that has a custom identifier, or the anchor in another case.
+
+Links are resolved against the input files, not against the file system. A file is an input when its real path (through
+the file scope) or, without a scope, its normalized name matches an input. A link to an input becomes a jump to a
+destination; a link to a file that is not an input becomes a web address under the base address when there is one and
+the file lies under the root folder, or is reported and written as text otherwise; a link whose anchor or file heading
+cannot be found is reported with the code PM0028 as a warning, or as an error in strict mode, and its text is kept.
+
+The table of contents and the lists are generated parts: their entries are links to destinations, and their page
+labels come from a layout pass in which the generated pages are already counted. Because the table changes the pages of
+what it lists, the paginator lays the document out again with the labels of the previous pass until the printed labels
+equal the real ones, up to a limit of passes; a document that does not settle gets the labels of the last pass and a
+warning with the code PM0029.
+
+The two units do not call each other. Both are pure after construction, so the subsystem needs no state of its own
+beyond the tables and targets that the parser creates for one compilation, no initialization, and no disposal.

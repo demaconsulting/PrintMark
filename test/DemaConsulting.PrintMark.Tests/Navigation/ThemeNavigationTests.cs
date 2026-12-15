@@ -52,12 +52,12 @@ public class ThemeNavigationTests
     {
         // Act
         var diagnostics = new List<Diagnostic>();
-        var theme = Bind("navigation:\n  bookmarks:\n    depth: 9\n    colour: red\n  nonsense: {}\n", diagnostics);
+        var theme = Bind("navigation:\n  bookmarks:\n    depth: 9\n    tint: red\n  nonsense: {}\n", diagnostics);
 
         // Assert
         Assert.True(diagnostics.Count >= 3);
         Assert.Contains(diagnostics, d => d.Message.Contains("depth", StringComparison.Ordinal));
-        Assert.Contains(diagnostics, d => d.Message.Contains("colour", StringComparison.Ordinal));
+        Assert.Contains(diagnostics, d => d.Message.Contains("tint", StringComparison.Ordinal));
         Assert.Equal(6, theme.Navigation.Bookmarks.Depth);
     }
 
@@ -89,11 +89,11 @@ public class ThemeNavigationTests
     {
         // Act
         var diagnostics = new List<Diagnostic>();
-        var theme = Bind("navigation:\n  toc:\n    depth: 2\n    leader: \"_\"\n    indent: 20\n    page-gap: 10\n    title: Inhalt\n", diagnostics);
+        var theme = Bind("navigation:\n  toc:\n    depth: 2\n    leader: \"_\"\n    indent: 20\n    page-gap: 10\n    title: Overview\n", diagnostics);
 
         // Assert
         Assert.Empty(diagnostics);
-        Assert.Equal(new TocStyle(2, "_", 20, 10, "Inhalt"), theme.Navigation.Toc);
+        Assert.Equal(new TocStyle(2, "_", 20, 10, "Overview"), theme.Navigation.Toc);
     }
 
     /// <summary>
@@ -104,12 +104,12 @@ public class ThemeNavigationTests
     {
         // Act
         var diagnostics = new List<Diagnostic>();
-        var theme = Bind("navigation:\n  toc:\n    leader: \"..\"\n    depth: 9\n    colour: red\n", diagnostics);
+        var theme = Bind("navigation:\n  toc:\n    leader: \"..\"\n    depth: 9\n    tint: red\n", diagnostics);
 
         // Assert
         Assert.True(diagnostics.Count >= 3);
         Assert.Contains(diagnostics, d => d.Message.Contains("leader", StringComparison.Ordinal));
-        Assert.Contains(diagnostics, d => d.Message.Contains("colour", StringComparison.Ordinal));
+        Assert.Contains(diagnostics, d => d.Message.Contains("tint", StringComparison.Ordinal));
         Assert.Equal(TocStyle.Default, theme.Navigation.Toc);
     }
 

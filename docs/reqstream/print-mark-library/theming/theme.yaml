@@ -2,7 +2,9 @@
 # Software Unit Requirements for Theme
 #
 # These requirements describe what the Theme unit must provide: the typed values that describe page geometry, the
-# appearance of content, and color. Each is a child of the Theming subsystem requirement it helps satisfy.
+# appearance of content (text, headings, code and its highlighting, tables, figures, admonitions, navigation, and the
+# signatory and revision blocks), lengths, and color. Each is a child of the Theming subsystem requirement it helps
+# satisfy.
 
 sections:
   - title: PrintMarkLibrary Requirements
@@ -81,3 +83,139 @@ sections:
                   A contrast measure lets themes be checked for readability instead of judged by eye.
                 tests:
                   - Theme_Rgb_ContrastRatio_ExtremesAndSymmetry
+
+              - id: PrintMark-Theme-Lengths
+                title: >-
+                  The Theme shall express a length together with its unit (points, millimeters, centimeters, inches, a
+                  percentage of a reference length, or a multiple of the font size), shall read text such as 12, 12pt,
+                  0.5in, 10mm, 2.54cm, 45%, or 1.5em as a length and reject any other text, and shall convert a length
+                  to points.
+                justification: |
+                  Theme authors write margins, distances, and sizes in the units that suit them; keeping the unit until
+                  a length is used lets a percentage be taken of the page or the frame where it applies, and a strict
+                  reader keeps a typo in a length from passing unnoticed.
+                tests:
+                  - Theme_Length_Parse_ConvertsUnitsToPoints
+                  - Theme_Length_TryParse_InvalidText_ReturnsFalse
+                  - Theme_Length_ToPoints_PercentAndEm_UseTheirReferences
+
+              - id: PrintMark-Theme-BlockPlacement
+                title: >-
+                  The Theme shall let the style of a block say that blocks of that style start a new page, start on a
+                  right-hand or on a left-hand page, or stay on the page of the block after them, and shall by
+                  default ask for none of these.
+                justification: |
+                  Chapter headings that start a page or a right-hand page are a common wish of authors of printed
+                  documents, but a plain document must flow without forced breaks.
+                tests:
+                  - Theme_BlockStyle_PagePlacement_DefaultsToNoneAndCarriesWhatIsGiven
+
+              - id: PrintMark-Theme-NamedStyles
+                title: >-
+                  The Theme shall find the text style of a style name: a custom style of the theme, the running text,
+                  the body, a heading level, or code, with a custom style taking precedence and an unknown name having
+                  none. It shall give the table of contents a title style and an entry style for each level that
+                  follow the headings and the body text unless the theme names them.
+                justification: |
+                  Themes add styles of their own for page furniture and special parts, and generated parts such as the
+                  table of contents need a look even when the theme says nothing about them.
+                tests:
+                  - Theme_FindText_BuiltInAndCustomNames_ReturnTheTextStyle
+                  - Theme_TocStyles_NotNamed_FollowHeadingAndBodyStyles
+
+              - id: PrintMark-Theme-CodeStyles
+                title: >-
+                  The Theme shall describe how highlighted code looks: a color for each kind of token (keywords, types,
+                  strings, comments, numbers, directives, properties, tags, variables, and punctuation), the fill of
+                  highlighted lines, the color of line numbers, and the numbering and label of code captions, with a
+                  default palette that is readable on the light code panel when the theme gives none.
+                justification: |
+                  Highlighted code is only useful if every kind of token has a color a theme can change, and it must be
+                  readable without configuration.
+                tests:
+                  - Theme_TokenColors_Default_IsReadableAndUsedWhenNoPaletteIsGiven
+                  - Theme_CodeStyle_TokenPaletteAndDefaults_AreReturned
+
+              - id: PrintMark-Theme-Admonitions
+                title: >-
+                  The Theme shall describe the box of each kind of admonition (note, tip, important, warning, caution,
+                  and any kind the theme adds) with a fill, a border, a bar, and a title, shall find the style of a
+                  kind by its name or by an alias such as info or danger, and shall use the note style with a title
+                  made from the name for a kind that has none.
+                justification: |
+                  Authors mark notes and warnings with names of their own choosing; a box must be drawn for every
+                  name, with the look of the closest known kind, instead of failing.
+                tests:
+                  - Theme_FindAdmonition_NamesAndAliases_ReturnStyleAndTitle
+                  - Theme_FindAdmonition_UnknownName_UsesNoteStyleWithCapitalizedName
+
+              - id: PrintMark-Theme-TableStyles
+                title: >-
+                  The Theme shall describe how tables and their captions look (cell text, header, stripes, lines,
+                  padding, width, spacing, repeated header, caption position, numbering, and label), and shall give a
+                  default table and caption style that follow the body text when the theme sets none.
+                justification: |
+                  Tables are part of ordinary documents and must look consistent with the text around them without
+                  extra configuration, while a theme must be able to restyle every visible part of them.
+                tests:
+                  - Theme_EffectiveTable_NoTableStyle_FollowsBodyText
+                  - Theme_TableStyle_For_NullBodyText_ThrowsArgumentNullException
+
+              - id: PrintMark-Theme-FigureStyle
+                title: >-
+                  The Theme shall describe how figures look (alignment, the tallest picture, caption position,
+                  numbering, label, spacing, and the resolution at which drawn pictures are made), with a default that
+                  centers a figure, limits it to 80 percent of the content height, and numbers a caption below it.
+                justification: |
+                  Pictures differ greatly in size and shape; a limit on their height and a resolution for drawn pictures
+                  keep a page readable and the file size under control.
+                tests:
+                  - Theme_Figure_Default_CentersNumberedFiguresWithCaptionBelow
+
+              - id: PrintMark-Theme-NavigationStyle
+                title: >-
+                  The Theme shall describe the outline (bookmarks) of the PDF file (whether it exists, the deepest
+                  heading level, and the level shown expanded) and the table of contents (depth, leader, indent, gap
+                  before the page label, and title), with a default that has bookmarks for every level and a dotted
+                  table of contents three levels deep.
+                justification: |
+                  Readers of long documents depend on bookmarks and a table of contents; how deep they go and how they
+                  look is a matter of taste that a theme must control.
+                tests:
+                  - Theme_Navigation_Default_HasOutlineAndDottedContents
+
+              - id: PrintMark-Theme-SignatoryStyle
+                title: >-
+                  The Theme shall describe the signatory blocks (the groups of signers with their headings and what
+                  to print for an empty group, the columns, the row height, the signature line, the invisible
+                  anchors for an e-signature service, and the optional signature fields), with a default of authors,
+                  reviewers, and approvers, five columns, and anchors on, and shall compare two such descriptions by
+                  their content.
+                justification: |
+                  Documents that are signed list who signs; the groups and columns differ between organizations, and
+                  an e-signature service needs anchors in the text to place its fields.
+                tests:
+                  - Theme_Signatories_Default_HasGroupsColumnsAndInvisibleAnchors
+                  - Theme_SignatoryStyle_Equals_ComparesListsByContent
+
+              - id: PrintMark-Theme-RevisionStyle
+                title: >-
+                  The Theme shall describe the revision history table (its title, the metadata entry it is read from,
+                  the columns, the text for no revision, and whether the newest revision comes first), with a default
+                  of revision, date, description, and author, oldest first.
+                justification: |
+                  A revision history is a standard part of controlled documents, and its columns differ between
+                  organizations.
+                tests:
+                  - Theme_Revisions_Default_HasFourColumnsOldestFirst
+
+              - id: PrintMark-Theme-ValueEquality
+                title: >-
+                  The Theme shall be equal to another theme when every section has equal values, comparing lists and
+                  named collections by their content, and shall be unequal when any section differs.
+                justification: |
+                  Callers decide whether two themes give the same output, and one theme serves many compilations;
+                  equality by content makes that decision independent of how a theme was assembled.
+                tests:
+                  - Theme_Equality_SameValuesInSeparateLists_IsEqual
+                  - Theme_Equality_AnyStyleSectionDiffers_IsNotEqual

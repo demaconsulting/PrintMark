@@ -33,7 +33,7 @@ public class SampleProjectTests
     [InlineData("technical-build-notes", true)]
     [InlineData("manual-badge", true)]
     [InlineData("book-chapters", false)]
-    public void SampleProject_Compile_IsCleanAndNavigable(string sample, bool hasContents)
+    public void NavigationSubsystem_SampleProject_Compile_IsCleanAndNavigable(string sample, bool hasContents)
     {
         // Arrange
         var samples = FindSamples();

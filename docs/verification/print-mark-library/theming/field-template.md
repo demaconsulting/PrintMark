@@ -1,0 +1,61 @@
+### FieldTemplate Verification
+
+This document describes the unit-level verification strategy for the `FieldTemplate` unit.
+
+#### Verification Approach
+
+The unit is verified by unit tests in `Theming/FieldTemplateTests.cs`. The tests build a small metadata tree from YAML
+text with the metadata reader and expand templates against it with real contexts. The late fields that the layout stage
+supplies are provided by two small contexts derived from the base context inside the test class (one that supplies the
+page and the number of pages, one that answers every late field with its own name), so the unit is verified without the
+layout stage. Nothing is mocked.
+
+#### Test Environment
+
+No setup beyond the standard test runner.
+
+#### Acceptance Criteria
+
+All scenarios below pass on every target framework. A field that expands to a wrong value, a default that is used when
+the field has a value or is not used when it is missing, a missing or malformed field that is not reported with the
+documented severity and code, a page field that is not taken from the context or that a metadata key can replace, a
+literal brace that is lost, a filter that changes the literal text, or a null argument that is accepted is a failure.
+
+#### Test Scenarios
+
+##### Fields
+
+- `FieldTemplate_Expand_FieldsAndPaths_ExpandFromMetadata`: text without fields is unchanged and `{title}`, `{version}`,
+  and a nested path expand from the metadata.
+- `FieldTemplate_Expand_StandardDocumentFields_ExpandFromMetadata`: the document number, version, title, date, and a
+  custom key expand together.
+- `FieldTemplate_Expand_WildcardAndList_JoinWithComma`: a wildcard path and a list expand to all values joined with a
+  comma and a space.
+- `FieldTemplate_Expand_Default_AppliesWhenMissingOrEmpty`: a default applies to a missing and to an empty value, not to
+  a present one, and an empty default is silent.
+- `FieldTemplate_Expand_DoubledBraces_AreLiteral`: doubled braces are single literal braces.
+- `FieldTemplate_Expand_Filter_AppliesToValuesOnly`: the filter changes the values and not the text around them.
+
+##### Missing and malformed fields
+
+- `FieldTemplate_Expand_MissingField_ReportsInfoOrWarningWhenStrict`: a missing field expands to nothing with an
+  information diagnostic that has the source and line, a warning when strict, and nothing for a deliberately empty
+  value.
+- `FieldTemplate_Expand_UnknownPartField_ReportsMissingField`: a part field that the part does not have is reported
+  like a missing field.
+- `FieldTemplate_Expand_BadSyntax_IsPm0016`: an unclosed field, a stray closing brace, an empty name, and an empty path
+  segment are each reported as one error.
+- `FieldTemplate_Expand_NullArguments_ThrowArgumentNullException`: a missing template, context, or list of diagnostics
+  is rejected.
+
+##### Part and page fields
+
+- `FieldTemplate_Expand_LateContext_SuppliesLateFieldsAndPartFields`: a derived context supplies the page and the number
+  of pages, and the part fields are static.
+- `FieldTemplate_Expand_EveryLateField_IsSuppliedByTheContext`: all eight late field names are answered by the context.
+- `FieldTemplate_Expand_LateFieldName_TakesPrecedenceOverMetadata`: a metadata key named like a page field does not
+  replace it.
+- `FieldTemplate_Expand_LateFieldInStaticContext_IsPm0016`: the page, number of pages, section, physical page, and part
+  fields are errors where the pages are not known, and expand to nothing.
+- `FieldTemplate_Context_Defaults_HaveNoPartFieldsAndAreNotStrict`: a context made without part fields has none, is not
+  strict, and knows no late field.

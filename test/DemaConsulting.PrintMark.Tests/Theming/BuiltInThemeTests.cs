@@ -252,4 +252,120 @@ public class BuiltInThemeTests
         Assert.Equal(letter.NumberHeadings, a4.NumberHeadings);
         Assert.Equal(letter, a4 with { Page = letter.Page });
     }
+
+    /// <summary>
+    ///     Proves that the content styles that need no configuration follow the body text, use bundled families, and
+    ///     have readable colors: tables, captions, figures, navigation, signatories, revisions, and admonitions.
+    /// </summary>
+    [Fact]
+    public void BuiltInTheme_Create_ContentStyles_ProvideReadableDefaultsForEveryKindOfContent()
+    {
+        // Arrange
+        var theme = BuiltInTheme.Create(PageSize.Letter);
+        var table = theme.EffectiveTable;
+        var caption = theme.EffectiveCaption;
+
+        // Assert: table and caption text follow the body family, and the text is readable on its fills and on paper
+        Assert.Equal(theme.Body.Text.Family, table.Text.Family);
+        Assert.Contains(caption.Block.Text.Family, BundledFamilies);
+        Assert.True(Rgb.ContrastRatio(table.Text.Color, table.HeaderFill ?? Rgb.White) >= 4.5);
+        Assert.True(Rgb.ContrastRatio(table.Text.Color, table.StripeFill ?? Rgb.White) >= 4.5);
+        Assert.True(Rgb.ContrastRatio(caption.Block.Text.Color, Rgb.White) >= 4.5);
+
+        // Assert: figures are centered with a numbered caption below, and the typography is the standard one
+        Assert.Equal((TextAlignment.Center, CaptionPosition.Below, true), (theme.Figure.Align, theme.Figure.CaptionPosition, theme.Figure.Number));
+        Assert.Equal(Typography.Default, theme.Typography);
+        Assert.True(theme.Typography.Kerning);
+        Assert.False(theme.Typography.Justify);
+
+        // Assert: bookmarks are on, and the signatory and revision tables have their standard content
+        Assert.True(theme.Navigation.Bookmarks.Enabled);
+        Assert.Equal(["authors", "reviewers", "approvers"], theme.Signatories.Groups.Select(group => group.Id));
+        Assert.Equal(["version", "date", "description", "author"], theme.Revisions.Columns.Select(column => column.Field));
+
+        // Assert: the five kinds of admonition are styled with a title that is readable on the fill of the box
+        Assert.Equal(["caution", "important", "note", "tip", "warning"], theme.Admonitions.Keys.OrderBy(name => name, StringComparer.Ordinal));
+        Assert.All(theme.Admonitions.Values, style => Assert.True(Rgb.ContrastRatio(style.TitleColor, style.Fill) >= 4.5));
+    }
+
+    /// <summary>
+    ///     Proves that the built-in theme written as a theme file describes exactly the look of the theme that is made
+    ///     in code, so that either gives the same output.
+    /// </summary>
+    [Fact]
+    public void BuiltInTheme_ThemeFile_BoundAsTheme_EqualsCodeBuiltTheme()
+    {
+        // Arrange: the theme file bound on its own, as the bottom layer of every theme is
+        var diagnostics = new List<Diagnostic>();
+        var expected = BuiltInTheme.Create(PageSize.Letter);
+
+        // Act
+        var theme = ThemeBinder.Bind(ThemeLayers.Layer([ThemeLayers.BuiltIn()]), diagnostics);
+
+        // Assert: no problem, and every part of the look is equal
+        Assert.Empty(diagnostics);
+        Assert.Equal(expected.Body, theme.Body);
+        Assert.Equal(expected.Headings, theme.Headings);
+        Assert.Equal(expected.Code, theme.Code);
+        Assert.Equal(expected.InlineCode, theme.InlineCode);
+        Assert.Equal(expected.Link, theme.Link);
+        Assert.Equal(expected.Quote, theme.Quote);
+        Assert.Equal(expected.List, theme.List);
+        Assert.Equal(expected.Rule, theme.Rule);
+        Assert.Equal(expected.Furniture.Text, theme.Furniture.Text);
+        Assert.Equal(expected.Furniture.HeaderDistance, theme.Furniture.HeaderDistance);
+        Assert.Equal(expected.Furniture.FooterDistance, theme.Furniture.FooterDistance);
+        Assert.Equal(expected.Page, theme.Page);
+        Assert.Equal(expected.NumberHeadings, theme.NumberHeadings);
+        Assert.Equal(expected.Typography, theme.Typography);
+    }
+
+    /// <summary>
+    ///     Proves that the theme file of the built-in theme is a valid theme file that a theme can extend by the name
+    ///     <c>default</c>.
+    /// </summary>
+    [Fact]
+    public void BuiltInTheme_ThemeFile_Text_IsAValidThemeFileNamedDefault()
+    {
+        // Arrange
+        var diagnostics = new List<Diagnostic>();
+
+        // Act: read the text the way any theme text is read
+        var tree = ThemeLayers.FromText(BuiltInThemeYaml.Text, "built-in", diagnostics);
+
+        // Assert: no problem, the name is the one that a theme writes to extend it, and the tree has the styles
+        Assert.Empty(diagnostics);
+        Assert.Equal("default", BuiltInThemeYaml.Name);
+        Assert.NotNull(tree);
+        Assert.NotNull(tree.Find("styles"));
+        Assert.NotNull(tree.Find("page-templates"));
+    }
+
+    /// <summary>
+    ///     Proves that the page templates of the theme file put the running title and the page number on body pages and
+    ///     leave them off the cover and the table of contents, and that parts use those templates by default.
+    /// </summary>
+    [Fact]
+    public void BuiltInTheme_ThemeFile_PageTemplates_PutFurnitureOnBodyPagesOnly()
+    {
+        // Arrange / Act
+        var theme = ThemeBinder.Bind(ThemeLayers.Layer([ThemeLayers.BuiltIn()]), []);
+        var templates = theme.Templates;
+
+        // Assert: the default and body templates have the title as header and "Page N of M" as footer
+        Assert.Equal(["{title}"], templates["default"].Header?.Odd?.Left?.Lines);
+        Assert.Equal(["Page {page} of {pages}"], templates["default"].Footer?.Odd?.Center?.Lines);
+        Assert.NotNull(templates["body"].Header);
+        Assert.NotNull(templates["body"].Footer);
+
+        // Assert: the cover and the table of contents have neither header nor footer
+        Assert.Null(templates["cover"].Header);
+        Assert.Null(templates["cover"].Footer);
+        Assert.Null(templates["toc"].Header);
+        Assert.Null(templates["toc"].Footer);
+
+        // Assert: the templates that parts use when they name none, and the page of the default template
+        Assert.Equal(("body", "cover", "toc"), (theme.Defaults.ContentTemplate, theme.Defaults.CoverTemplate, theme.Defaults.TocTemplate));
+        Assert.Equal((612.0, 792.0), (templates["default"].Geometry.Width, templates["default"].Geometry.Height));
+    }
 }

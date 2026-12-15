@@ -24,7 +24,7 @@ public class TocSettlingTests
     ///     for the first, a middle, and the last heading.
     /// </summary>
     [Fact]
-    public void TocSettling_MultiPageToc_PrintsRealLabels()
+    public void NavigationSubsystem_TocSettling_MultiPageToc_PrintsRealLabels()
     {
         // Act
         var layout = TocTestSupport.Lay([TocTestSupport.Generated(depth: 1), TocTestSupport.Body(TocTestSupport.Chapters(200))]);
@@ -50,7 +50,7 @@ public class TocSettlingTests
     ///     are numbered in roman.
     /// </summary>
     [Fact]
-    public void TocSettling_RomanFrontRun_ShowsArabicLabelsOfContent()
+    public void NavigationSubsystem_TocSettling_RomanFrontRun_ShowsArabicLabelsOfContent()
     {
         // Arrange
         var runs = new Dictionary<string, RunSpec>
@@ -80,7 +80,7 @@ public class TocSettlingTests
     ///     gives a complete layout.
     /// </summary>
     [Fact]
-    public void TocSettling_TooFewPasses_ReportsUnstableAndStillLaysOut()
+    public void NavigationSubsystem_TocSettling_TooFewPasses_ReportsUnstableAndStillLaysOut()
     {
         // Arrange
         PartInput[] parts = [TocTestSupport.Generated(depth: 1), TocTestSupport.Body(TocTestSupport.Chapters(60))];
@@ -100,7 +100,7 @@ public class TocSettlingTests
     ///     Proves that a document with a table of contents is laid out the same way every time.
     /// </summary>
     [Fact]
-    public void TocSettling_SameInput_SameLayout()
+    public void NavigationSubsystem_TocSettling_SameInput_SameLayout()
     {
         // Arrange
         PartInput[] parts = [TocTestSupport.Generated(), TocTestSupport.Body(TocTestSupport.Chapters(70, sections: true))];
@@ -119,7 +119,7 @@ public class TocSettlingTests
     ///     and a table of contents after the content (at the end) is laid out too.
     /// </summary>
     [Fact]
-    public void TocSettling_TocAfterContent_ListsAndLabelsAreRight()
+    public void NavigationSubsystem_TocSettling_TocAfterContent_ListsAndLabelsAreRight()
     {
         // Arrange
         PartInput[] parts = [TocTestSupport.Body(TocTestSupport.Chapters(12), index: 0), TocTestSupport.Generated(index: 1)];

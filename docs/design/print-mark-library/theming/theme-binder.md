@@ -1,0 +1,102 @@
+### ThemeBinder
+
+![Theming Structure](ThemingView.svg)
+
+The ThemeBinder unit types a merged theme tree: it reads every key of the tree that a theme file can use, checks it, and
+produces a complete `Theme`, reporting every problem as a diagnostic with its place. Its source file is
+`Theming/ThemeBinder.cs`.
+
+#### Purpose
+
+Theme files are written by people, so a theme must load even when it has a mistake, and the author must be told exactly
+what is wrong. The unit is the second half of building a theme: the first half (see *ThemeLayers Design*) reads and
+layers YAML trees without typing any value, and this unit types the result once, so that a layer can change one key of a
+deeply nested value without restating the rest. A key that is missing or wrong keeps the value of the built-in theme, so
+the result is always a usable theme.
+
+#### Data Model
+
+The unit is a sealed class with a private constructor and one public static method, `Bind`. One instance serves one
+call and holds the list that receives the diagnostics, the typed binder of the YAML reader unit, the palette (names to
+colors), the custom font families (names to `FontSpec`, compared without regard to case), and the baseline: the built-in
+theme for US Letter, from which every value that the tree does not give is taken. Nothing is kept between calls, so the
+class is safe to use from many threads at once.
+
+The keys that are honored are listed per section of the theme file:
+
+- **Top level**: `printmark-theme`, `extends`, `name`, `palette`, `fonts`, `typography`, `heading-numbers`,
+  `navigation`, `signatories`, `revisions`, `styles`, `defaults`, and `page-templates`.
+- **`palette` and `fonts`**: named colors written `#RRGGBB`; a font family with the font files `regular`, `bold`,
+  `italic`, and `bold-italic`.
+- **`typography` and `heading-numbers`**: `kerning`, `justify`, `widows`, and `orphans`; `enabled`, `format`, and
+  `depth`.
+- **`navigation`**: `bookmarks` (`enabled`, `depth`, `open-depth`) and `toc` (`depth`, `leader`, `indent`, `page-gap`,
+  `title`).
+- **`signatories` and `revisions`**: groups, columns, row height, line, anchors, and signature fields; title, key,
+  columns, and order.
+- **`styles`**: `body`, `h1` to `h6`, `code` (with `tokens`), `quote`, `list`, `rule`, `link`, `table`, `caption`,
+  `figure`, `admonitions`, `toc-title`, `toc-1` to `toc-6`, and any other name as a custom style.
+- **`defaults`**: `parts` (`content`, `cover`, `back-cover`, `toc`) and `blank-template`.
+- **`page-templates`**: templates with `inherits`, size, margins, distances, content, header and footer, background,
+  and layers.
+
+Text style keys are `font`, `size`, `color`, `line-height`, `bold`, and `italic`; block styles add `space-before`,
+`space-after`, `align`, `keep-with-next`, and `start` (`any`, `next`, `recto`, or `verso`). The page template keys are
+bound into the values that *PageTemplate Design* describes.
+
+The diagnostics that the unit reports:
+
+| Code | Severity | When |
+| --- | --- | --- |
+| `PM0012` (`ProjectFileProblem`) | Error | A value that is wrong: out of range, not the offered choice, wrong shape |
+| `PM0013` (`UnknownKey`) | Warning | A key that is not known, with the place and the closest known key |
+| `PM0017` (`LaterFeature`) | Warning | A key that a later release honors (such as `letter-spacing`, `text-transform`) |
+| `PM0018` (`FontProblem`) | Error | A font family that is neither bundled nor defined under `fonts` |
+| `PM0020` (`ThemeCycle`) | Error | Page templates that inherit each other |
+| `PM0023` (`UnknownTemplate`) | Error | A template that inherits a template that is not defined |
+
+#### Key Methods
+
+##### ThemeBinder.Bind(tree, diagnostics)
+
+Types the merged tree and returns the theme. In order: the top-level keys are checked (a key that is not known, other
+than one that starts with the free-form prefix `x-`, is a warning with a suggestion); the palette and fonts are read
+first, because later values refer to them; then typography, heading numbers, navigation, signatories, and revisions are
+read; then the `styles`, which apply to the baseline one style at a time. The table and caption styles and the styles
+of the table of contents are read last of the styles, because they follow the body text and the headings, which must be
+final by then. When the typography switches justification on, the body text is justified. The `defaults` and the page
+templates follow; the `default` template, when there is one, also gives the page (size and margins) and the distances
+of the running header and footer.
+
+Values are read with a few helpers that all behave the same way: a number must be in the range of its key, a length
+must parse and be in range, a color is `#RRGGBB` or the name of a palette color written `$name`, and a font family
+must be bundled (any case) or defined. A value that cannot be used is reported at its node (source and line) and the
+baseline value stays. Page template inheritance merges the tree of the parent with the tree of the template (using the
+merge of the layering unit), and a template without `inherits` inherits `default`. Because a template that inherits a
+template binds the problems of its parent again, `Bind` removes duplicate diagnostics that it added, keeping the first
+of each.
+
+#### Error Handling
+
+The unit never throws for a problem in the tree: it reports a diagnostic and continues, so one pass finds every problem.
+A tree of the wrong shape (a text where a map is needed) is an error at that node and is ignored. The theme that is
+returned is valid whatever the tree contains. Only a null argument would raise an exception, which is a programming
+error.
+
+#### Dependencies
+
+- **YamlReader**: the node types (`YamlMap`, `YamlSequence`, `YamlScalar`) and the typed binder that checks the shape of
+  a node, reports it, and warns about unknown keys with a suggestion; see *YamlReader Design*.
+- **Theme**: the value types that the unit produces.
+- **BuiltInTheme**: the baseline theme for the values that a tree does not give.
+- **PageTemplate**: the page template, slot, rule, and layer values that the page template keys are bound into.
+- **ThemeLayers**: the merge of two nodes, used to resolve the inheritance of templates and the `all` and side rows of
+  headers and footers.
+- **FontLibrary**: the names of the bundled families, to accept or reject a family.
+- **Compiler**: `Diagnostic`, `DiagnosticCodes`, and `PageSize`; see *Compiler Design*.
+
+#### Callers
+
+The project loader (`ProjectLoader`) binds the layers of a project theme, and the compiler binds the theme of a
+compilation after it adds the layer of the command-line options (see *ThemeLayers Design*). Tests that need a theme from
+text use the same two steps.

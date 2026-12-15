@@ -60,7 +60,7 @@ public class FieldTemplateTests
     public void FieldTemplate_Expand_Default_AppliesWhenMissingOrEmpty()
     {
         // Act
-        var result = Expand("{docrev|A}|{subtitle|S}|{title|T}|{docrev|}", out var diagnostics);
+        var result = Expand("{edition|A}|{subtitle|S}|{title|T}|{edition|}", out var diagnostics);
 
         // Assert: missing and none-empty use the default; present keeps its value; an empty default is silent
         Assert.Equal("A|S|Guide|", result);
@@ -170,6 +170,114 @@ public class FieldTemplateTests
     }
 
     /// <summary>
+    ///     Proves that the fields of a document that headers and footers show expand from the metadata, and that any other
+    ///     key of the metadata is a field too.
+    /// </summary>
+    [Fact]
+    public void FieldTemplate_Expand_StandardDocumentFields_ExpandFromMetadata()
+    {
+        // Arrange
+        var metadata = Load("""
+            title: Guide
+            docnumber: DOC-42
+            version: "1.2"
+            date: "2026-01-31"
+            customer: Acme
+            """);
+
+        // Act
+        var result = Expand("{docnumber}-{version} | {title} | {date} | {customer}", out var diagnostics, new FieldContext(metadata));
+
+        // Assert
+        Assert.Equal("DOC-42-1.2 | Guide | 2026-01-31 | Acme", result);
+        Assert.Empty(diagnostics);
+    }
+
+    /// <summary>
+    ///     Proves that every page field is taken from the context that knows the pages, so that a header can show the page,
+    ///     the number of pages, and the section.
+    /// </summary>
+    [Fact]
+    public void FieldTemplate_Expand_EveryLateField_IsSuppliedByTheContext()
+    {
+        // Arrange
+        var context = new EchoContext(Meta);
+
+        // Act
+        var result = Expand("{page}|{page.number}|{pages}|{pages.total}|{physical-page}|{section}|{section-number}|{part}", out var diagnostics, context);
+
+        // Assert
+        Assert.Equal("<page>|<page.number>|<pages>|<pages.total>|<physical-page>|<section>|<section-number>|<part>", result);
+        Assert.Empty(diagnostics);
+    }
+
+    /// <summary>
+    ///     Proves that a page field is not taken from a metadata key of the same name.
+    /// </summary>
+    [Fact]
+    public void FieldTemplate_Expand_LateFieldName_TakesPrecedenceOverMetadata()
+    {
+        // Arrange
+        var metadata = Load("title: Guide\npage: from-metadata\n");
+
+        // Act
+        var result = Expand("{page}", out var diagnostics, new LateContext(metadata, new Dictionary<string, string>()));
+
+        // Assert
+        Assert.Equal("3", result);
+        Assert.Empty(diagnostics);
+    }
+
+    /// <summary>
+    ///     Proves that a part field that the part does not have expands to nothing and is reported like a missing field.
+    /// </summary>
+    [Fact]
+    public void FieldTemplate_Expand_UnknownPartField_ReportsMissingField()
+    {
+        // Arrange
+        var context = new FieldContext(Meta, new Dictionary<string, string> { ["id"] = "intro" });
+
+        // Act
+        var result = Expand("{part.id}/{part.other}", out var diagnostics, context);
+
+        // Assert
+        Assert.Equal("intro/", result);
+        Assert.Equal(DiagnosticCodes.MissingField, Assert.Single(diagnostics).Code);
+    }
+
+    /// <summary>
+    ///     Proves that a context made without part fields has none and is not strict.
+    /// </summary>
+    [Fact]
+    public void FieldTemplate_Context_Defaults_HaveNoPartFieldsAndAreNotStrict()
+    {
+        // Act
+        var context = new FieldContext(Meta);
+
+        // Assert
+        Assert.Empty(context.Part);
+        Assert.False(context.Strict);
+        Assert.False(context.TryGetLateField("page", out var value));
+        Assert.Equal(string.Empty, value);
+    }
+
+    /// <summary>
+    ///     Proves that a missing template, context, or list of diagnostics is rejected.
+    /// </summary>
+    [Fact]
+    public void FieldTemplate_Expand_NullArguments_ThrowArgumentNullException()
+    {
+        // Arrange
+        var context = new FieldContext(Meta);
+        var diagnostics = new List<Diagnostic>();
+
+        // Act / Assert
+        Assert.Throws<ArgumentNullException>(() => FieldTemplate.Expand(null!, context, diagnostics));
+        Assert.Throws<ArgumentNullException>(() => FieldTemplate.Expand("x", null!, diagnostics));
+        Assert.Throws<ArgumentNullException>(() => FieldTemplate.Expand("x", context, null!));
+    }
+
+    /// <summary>
     ///     A context that knows the late fields, as the page layout step will supply.
     /// </summary>
     private sealed class LateContext(MetaMap metadata, IReadOnlyDictionary<string, string> part) : FieldContext(metadata, part)
@@ -183,6 +291,18 @@ public class FieldTemplateTests
                 _ => string.Empty
             };
             return value.Length > 0;
+        }
+    }
+
+    /// <summary>
+    ///     A context that answers every late field with its own name in angle brackets.
+    /// </summary>
+    private sealed class EchoContext(MetaMap metadata) : FieldContext(metadata)
+    {
+        public override bool TryGetLateField(string name, out string value)
+        {
+            value = "<" + name + ">";
+            return true;
         }
     }
 }
