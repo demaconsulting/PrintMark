@@ -391,6 +391,28 @@ public class PageLayerPainterTests
     }
 
     /// <summary>
+    ///     Proves that an image layer with a valid interlaced PNG (which the PDF library cannot embed as it is, and which
+    ///     CanvasNet decodes) is drawn like the picture of a figure, instead of being left out with PM0019.
+    /// </summary>
+    [Fact]
+    public void PageLayerPainter_Paint_ImageLayerWithInterlacedPng_IsDrawn()
+    {
+        // Arrange
+        using var scratch = DemaConsulting.FileScope.ScratchDirectory.Create("printmark_test_");
+        File.WriteAllBytes(Path.Join(scratch.Path, "lace.png"), TestImages.PngInterlaced(37, 21));
+        using var scope = DemaConsulting.FileScope.Scope.Trusted(scratch.Path);
+        var theme = ThemeWithLayers("      - {id: logo, kind: image, src: lace.png, box: {left: 50, top: 100, width: 200, height: 100}}\n");
+
+        // Act
+        var layout = LayWithImages(theme, scope);
+
+        // Assert
+        Assert.DoesNotContain(layout.Diagnostics, d => d.Code == DiagnosticCodes.ImageProblem);
+        var picture = Assert.Single(layout.Pages[0].Items.OfType<PlacedPicture>());
+        Assert.Equal(new Area(50, 100, 200, 100), picture.Bounds);
+    }
+
+    /// <summary>
     ///     Proves that an image layer with a PNG that cannot be decoded at all (a damaged one) is reported as a warning with the same reason as for a figure, and the layer is left out.
     /// </summary>
     [Fact]

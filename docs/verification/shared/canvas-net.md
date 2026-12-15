@@ -48,12 +48,17 @@ and the bar fill of Vega-Lite), and each with a size of its own. Tested by
 
 **Raster Formats** (`PrintMark-Shared-CanvasNet-RasterPictures`): a PNG, a JPEG, a GIF, a BMP, and a TIFF picture, each
 of another size, are decoded to a drawing of the width and height of the picture. The GIF, BMP, and TIFF files are built
-from scratch by the test and the JPEG file is a small fixture that CanvasNet wrote. Tested by
-`CanvasNet_Render_RasterFormats_DecodeToPixelsOfThePictureSize`.
+from scratch by the test and the JPEG file is a small fixture that CanvasNet wrote. A valid PNG file with Adam7
+interlacing, which the PDF library does not embed, is decoded to a drawing of its size as well. Tested by
+`CanvasNet_Render_RasterFormats_DecodeToPixelsOfThePictureSize` and
+`CanvasNet_Render_InterlacedPng_DecodesEveryPixelToItsPosition`.
 
 **Raster Color** (`PrintMark-Shared-CanvasNet-RasterColor`): every pixel of the PNG (with and without alpha), GIF, BMP,
 and TIFF pictures of the solid color (200, 40, 60) is exactly that color and fully opaque, and every pixel of the JPEG
-picture is within three levels of it. Tested by `CanvasNet_Render_RasterFormats_KeepTheColorOfEveryPixel`.
+picture is within three levels of it. Every pixel of an interlaced PNG file of 11 by 9 pixels, which has a color of its
+own at each position and is built from scratch by the test, is decoded with its color and full opacity at its own
+position. Tested by `CanvasNet_Render_RasterFormats_KeepTheColorOfEveryPixel` and
+`CanvasNet_Render_InterlacedPng_DecodesEveryPixelToItsPosition`.
 
 **Raster Alpha** (`PrintMark-Shared-CanvasNet-RasterAlpha`): a PNG file whose pixels have the color (200, 40, 60) and
 the alpha 128 is decoded with exactly that color and alpha in every pixel, an opaque PNG file and a BMP file with the

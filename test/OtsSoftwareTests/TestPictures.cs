@@ -77,6 +77,65 @@ internal static class TestPictures
     }
 
     /// <summary>
+    ///     The red, green, and blue of the pixel at a position of the picture that <see cref="PngInterlaced"/> writes: every
+    ///     pixel has a color of its own, so that a pixel in the wrong place can be seen.
+    /// </summary>
+    /// <param name="x">The column of the pixel.</param>
+    /// <param name="y">The row of the pixel.</param>
+    /// <returns>The red, green, and blue levels.</returns>
+    public static byte[] InterlacedPixel(int x, int y) => [(byte)(10 + (x * 17)), (byte)(20 + (y * 29)), (byte)(30 + (x * 3) + (y * 5))];
+
+    /// <summary>
+    ///     Writes a valid PNG file of 8-bit RGB pixels that uses Adam7 interlacing: the seven passes each hold
+    ///     the pixels of their own grid, and the pixel at a position has the color of <see cref="InterlacedPixel"/>.
+    /// </summary>
+    /// <param name="width">The width in pixels, at least 5 so that every pass holds pixels together with <paramref name="height"/>.</param>
+    /// <param name="height">The height in pixels, at least 5.</param>
+    /// <returns>The file bytes.</returns>
+    public static byte[] PngInterlaced(int width, int height)
+    {
+        (int X, int Y, int Dx, int Dy)[] passes = [(0, 0, 8, 8), (4, 0, 8, 8), (0, 4, 4, 8), (2, 0, 4, 4), (0, 2, 2, 4), (1, 0, 2, 2), (0, 1, 1, 2)];
+        using var raw = new MemoryStream();
+        foreach (var (x0, y0, dx, dy) in passes)
+        {
+            if (x0 >= width || y0 >= height)
+            {
+                continue;
+            }
+
+            for (var y = y0; y < height; y += dy)
+            {
+                // Each row of a pass starts with its filter type, 0 for none
+                raw.WriteByte(0);
+                for (var x = x0; x < width; x += dx)
+                {
+                    raw.Write(InterlacedPixel(x, y));
+                }
+            }
+        }
+
+        using var compressed = new MemoryStream();
+        using (var zlib = new ZLibStream(compressed, CompressionLevel.Optimal, true))
+        {
+            zlib.Write(raw.ToArray());
+        }
+
+        var header = new byte[13];
+        BinaryPrimitives.WriteInt32BigEndian(header.AsSpan(0), width);
+        BinaryPrimitives.WriteInt32BigEndian(header.AsSpan(4), height);
+        header[8] = 8;
+        header[9] = (byte)PngColor.Rgb;
+        header[12] = 1;
+
+        using var file = new MemoryStream();
+        file.Write([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
+        Chunk(file, "IHDR", header);
+        Chunk(file, "IDAT", compressed.ToArray());
+        Chunk(file, "IEND", []);
+        return file.ToArray();
+    }
+
+    /// <summary>
     ///     Damages a PNG file by flipping a bit of the checksum of its header chunk.
     /// </summary>
     /// <param name="png">A PNG file made by <see cref="Png"/>.</param>

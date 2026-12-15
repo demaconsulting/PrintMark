@@ -41,8 +41,8 @@ sections:
 
           - id: PrintMark-Shared-CanvasNet-RasterPictures
             title: >-
-              CanvasNet shall decode a PNG, JPEG, GIF, BMP, or TIFF picture into pixels of the width and height of the
-              picture.
+              CanvasNet shall decode a PNG (including one with Adam7 interlacing), JPEG, GIF, BMP, or TIFF picture into
+              pixels of the width and height of the picture.
             justification: |
               Pictures come in many formats, and the document must be able to use any of the formats that PrintMark
               accepts. The files that the PDF library cannot embed as they are are decoded by CanvasNet, so the
@@ -50,18 +50,21 @@ sections:
             tags: [shared]
             tests:
               - CanvasNet_Render_RasterFormats_DecodeToPixelsOfThePictureSize
+              - CanvasNet_Render_InterlacedPng_DecodesEveryPixelToItsPosition
 
           - id: PrintMark-Shared-CanvasNet-RasterColor
             title: >-
-              CanvasNet shall keep the red, green, and blue levels of every pixel of a decoded PNG, GIF, BMP, or TIFF
-              picture exactly, and of a decoded JPEG picture within the loss of that format, and shall decode a picture
-              without an alpha channel as fully opaque.
+              CanvasNet shall keep the red, green, and blue levels of every pixel of a decoded PNG (also an interlaced
+              one, with every pixel at its own position), GIF, BMP, or TIFF picture exactly, and of a decoded JPEG
+              picture within the loss of that format, and shall decode a picture without an alpha channel as fully
+              opaque.
             justification: |
               A figure must show the colors that its author chose. The levels of the channels are the observable result
               of the decoding; a swapped or shifted channel would change the colors of every picture without any error.
             tags: [shared]
             tests:
               - CanvasNet_Render_RasterFormats_KeepTheColorOfEveryPixel
+              - CanvasNet_Render_InterlacedPng_DecodesEveryPixelToItsPosition
 
           - id: PrintMark-Shared-CanvasNet-RasterAlpha
             title: >-
