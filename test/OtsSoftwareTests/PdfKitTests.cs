@@ -565,8 +565,9 @@ public class PdfKitTests
 
     /// <summary>
     ///     Proves that a plain PNG file is accepted with its size, that the kinds of PNG file that PdfKit does not embed as
-    ///     they are are refused with the error code of their reason (an alpha channel and interlacing), that a damaged file
-    ///     is refused as malformed, and that pixels that were decoded elsewhere can be made an image.
+    ///     they are are refused with the error code of their reason (an alpha channel, interlacing, and a palette with
+    ///     partly transparent entries), that a damaged file is refused as malformed, and that pixels that were decoded
+    ///     elsewhere can be made an image.
     /// </summary>
     [Fact]
     public void PdfKit_Image_PngFiles_AcceptsPlainPngAndRefusesTheRestWithErrorCodes()
@@ -575,12 +576,14 @@ public class PdfKitTests
         var plain = TestPictures.Png(10, 6, TestPictures.PngColor.Rgb);
         var translucent = TestPictures.Png(10, 6, TestPictures.PngColor.Rgba, 128);
         var interlaced = TestPictures.Png(10, 6, TestPictures.PngColor.Rgb, interlaced: true);
+        var partlyTransparentPalette = TestPictures.PngPalette(10, 6, [128, 255]);
         var damaged = TestPictures.WithBadChecksum(plain);
 
         // Act
         var image = PdfImage.FromPng(plain);
         var alpha = Assert.Throws<PdfUnsupportedFeatureException>(() => PdfImage.FromPng(translucent));
         var adam7 = Assert.Throws<PdfUnsupportedFeatureException>(() => PdfImage.FromPng(interlaced));
+        var palette = Assert.Throws<PdfUnsupportedFeatureException>(() => PdfImage.FromPng(partlyTransparentPalette));
         Assert.Throws<PdfFormatException>(() => PdfImage.FromPng(damaged));
         var pixels = new byte[10 * 6 * 4];
         var fromPixels = PdfImage.FromPixels(pixels, 10, 6, PdfPixelFormat.Rgba32);
@@ -589,7 +592,51 @@ public class PdfKitTests
         Assert.Equal((10, 6), (image.Width, image.Height));
         Assert.Equal(PdfErrorCodes.ImagePngAlpha, alpha.Code);
         Assert.Equal(PdfErrorCodes.ImagePngInterlaced, adam7.Code);
+        Assert.Equal(PdfErrorCodes.ImagePngPaletteTransparency, palette.Code);
         Assert.Equal((10, 6), (fromPixels.Width, fromPixels.Height));
+    }
+
+    /// <summary>
+    ///     Proves that a plain PNG file and a palette PNG file are embedded as they are: after the document is saved and
+    ///     read back, each image has the size, the bit depth, and the color space of its file (RGB, or an indexed palette),
+    ///     the Flate filter, and the encoded data of the file byte for byte, and a palette whose entry 0 is fully
+    ///     transparent carries a color key mask for that entry.
+    /// </summary>
+    [Fact]
+    public void PdfKit_Image_PngFiles_AreEmbeddedAsTheyAreAndReadBackFromTheSavedDocument()
+    {
+        // Arrange: a plain RGB file, a palette file, and a palette file whose entry 0 is fully transparent
+        var files = new (byte[] Png, int Width, int Height, string ColorSpace, bool ColorKey)[]
+        {
+            (TestPictures.Png(10, 6, TestPictures.PngColor.Rgb), 10, 6, "DeviceRGB", false),
+            (TestPictures.PngPalette(8, 4), 8, 4, "Indexed", false),
+            (TestPictures.PngPalette(6, 5, [0, 255]), 6, 5, "Indexed", true)
+        };
+        using var document = PdfDocument.Create();
+        var page = document.AddPage(PdfPageSize.Letter);
+        var content = page.BeginContent();
+        for (var i = 0; i < files.Length; i++)
+        {
+            content.DrawImage(PdfImage.FromPng(files[i].Png), 72, 100 + (i * 100), 100, 60);
+        }
+
+        content.Finish();
+
+        // Act: save, read back, and list the images of the page
+        using var reopened = PdfDocument.Open(document.ToArray(new PdfSaveOptions { CompressStreams = false }));
+        var images = PdfImageExtractor.Extract(reopened.Pages[0], new PdfImageExtractionOptions(), TestContext.Current.CancellationToken);
+
+        // Assert: one image for each file, each with the properties of its file and the encoded data of the file
+        Assert.Equal(files.Length, images.Count);
+        foreach (var file in files)
+        {
+            var image = Assert.Single(images, candidate => candidate.Width == file.Width && candidate.Height == file.Height);
+            Assert.Equal(8, image.BitsPerComponent);
+            Assert.Equal(file.ColorSpace, image.ColorSpaceName?.Value);
+            Assert.Equal(["FlateDecode"], image.Filters.Select(filter => filter.Value));
+            Assert.Equal(TestPictures.ImageData(file.Png), image.EncodedData.ToArray());
+            Assert.Equal(file.ColorKey, image.ColorKeyMask is not null);
+        }
     }
 
     /// <summary>
@@ -707,6 +754,37 @@ public class PdfKitTests
     }
 
     /// <summary>
+    ///     Proves that the PDF/A checker reports a deliberately non-conformant document: a document that claims PDF/A-3
+    ///     but draws text with a standard font that is not embedded is reported as a font that is not embedded, and a
+    ///     document that has no PDF/A identification at all is reported as a missing identification.
+    /// </summary>
+    [Fact]
+    public void PdfKit_PdfA3_NonConformantDocuments_AreReportedByTheChecker()
+    {
+        // Arrange: a document that claims PDF/A-3 with a standard font, and a document with no identification
+        using var claimed = PdfDocument.Create();
+        claimed.StructureBuilder.Language = "en-US";
+        var claimedContent = claimed.AddPage(PdfPageSize.Letter).BeginContent();
+        claimedContent.BeginText().SetFont(PdfStandardFont.Helvetica, 11).MoveText(72, 700).ShowText("text").EndText();
+        claimedContent.Finish();
+        claimed.EnablePdfA(PdfAConformance.A3u);
+        using var unidentified = PdfDocument.Create();
+        unidentified.AddPage(PdfPageSize.Letter);
+
+        // Act
+        using var claimedReopened = PdfDocument.Open(claimed.ToArray());
+        using var unidentifiedReopened = PdfDocument.Open(unidentified.ToArray());
+        var claimedIssues = PdfAChecker.Check(claimedReopened);
+        var unidentifiedIssues = PdfAChecker.Check(unidentifiedReopened);
+
+        // Assert: the checker names each problem with a kind and a message
+        var font = Assert.Single(claimedIssues, issue => issue.Kind == PdfAIssueKind.FontNotEmbedded);
+        Assert.Contains("Helvetica", font.Message, StringComparison.Ordinal);
+        Assert.Contains(unidentifiedIssues, issue => issue.Kind == PdfAIssueKind.MissingIdentification);
+        Assert.All(claimedIssues.Concat(unidentifiedIssues), issue => Assert.False(string.IsNullOrWhiteSpace(issue.Message)));
+    }
+
+    /// <summary>
     ///     Proves that an empty signature field can be added to a page with a name and a rectangle, that it is a widget
     ///     annotation of a signature field on that page (so that a later signer can sign it), and that a second field of the
     ///     same name is refused.
@@ -726,11 +804,14 @@ public class PdfKitTests
         var bytes = document.ToArray(new PdfSaveOptions { CompressStreams = false });
         using var reopened = PdfDocument.Open(bytes);
 
-        // Assert: one widget, on the second page only, at the rectangle, and the field is a signature field with its name
+        // Assert: one widget, on the second page only, at the given rectangle (all four sides), and the field is a
+        // signature field with its name
         Assert.Empty(reopened.Pages[0].GetAnnotations());
         var widget = Assert.Single(reopened.Pages[1].GetAnnotations());
         Assert.Equal("Widget", widget.Subtype?.Value);
         Assert.Equal(72, widget.Rectangle.Left, 0.01);
+        Assert.Equal(100, widget.Rectangle.Bottom, 0.01);
+        Assert.Equal(272, widget.Rectangle.Right, 0.01);
         Assert.Equal(130, widget.Rectangle.Top, 0.01);
         var raw = Encoding.Latin1.GetString(bytes);
         Assert.Contains("/FT /Sig", raw, StringComparison.Ordinal);

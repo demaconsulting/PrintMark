@@ -35,18 +35,24 @@ is not larger or whose content differs, or two files that should be identical an
 
 ### Test Scenarios
 
-**Embedded Fonts** (`PrintMark-Shared-PdfKit-EmbeddedFonts`): fonts load (and PdfKit would refuse a font whose license
-forbids embedding), coverage is reported per character, and text widths are measured and scale with the size. Tested by
-`LiberationFonts_Load_EachFace_LoadsAsEmbeddableSubsettableFont`,
-`LiberationFonts_Coverage_EachFace_CoversLatinPunctuationAndBullets`,
-`LiberationFonts_Coverage_UncoveredCharacters_AreReportedUnmapped`, and
+**Embedded Fonts** (`PrintMark-Shared-PdfKit-EmbeddedFonts`): the bundled TrueType fonts load as fonts that can be embedded
+and subset (and PdfKit would refuse a font whose license forbids embedding). Tested by
+`LiberationFonts_Load_EachFace_LoadsAsEmbeddableSubsettableFont`.
+
+**Font Coverage** (`PrintMark-Shared-PdfKit-FontCoverage`): coverage is reported per character, and the characters that a
+font lacks are reported as unmapped. Tested by `LiberationFonts_Coverage_EachFace_CoversLatinPunctuationAndBullets` and
+`LiberationFonts_Coverage_UncoveredCharacters_AreReportedUnmapped`.
+
+**Text Width** (`PrintMark-Shared-PdfKit-TextWidth`): text widths are measured and scale with the size. Tested by
 `LiberationFonts_Metrics_Widths_ScaleWithSize`.
 
 **Font Subsets** (`PrintMark-Shared-PdfKit-FontSubsets`): a saved document holds an embedded subset of each font that it
-uses (one tagged font program per face, much smaller than the font file), and the text is extracted again. Tested by
-`LiberationFonts_Embed_EachFace_IsSavedAsSubsetOfTheFace`,
-`LiberationFonts_Embed_AllFaces_SavedDocumentHoldsOneSubsetPerFace`, and
-`LiberationFonts_Embed_AllFaces_TextIsExtractableFromSavedDocument`.
+uses (one tagged font program per face, much smaller than the font file). Tested by
+`LiberationFonts_Embed_EachFace_IsSavedAsSubsetOfTheFace` and
+`LiberationFonts_Embed_AllFaces_SavedDocumentHoldsOneSubsetPerFace`.
+
+**Text Extraction** (`PrintMark-Shared-PdfKit-TextExtraction`): the text that was drawn with the embedded fonts is
+extracted again from the saved document. Tested by `LiberationFonts_Embed_AllFaces_TextIsExtractableFromSavedDocument`.
 
 **Page Content** (`PrintMark-Shared-PdfKit-PageContent`): pages have the requested media box, text appears at the
 positions drawn (the letters read back have the expected positions), position adjustments move the following words by
@@ -139,10 +145,16 @@ that the whole file is far smaller than the font. Tested by
 `PdfKit_FontSubsets_OpenTypeFontWithCffOutlines_IsKernedAndEmbeddedAsSubset`,
 `PdfRenderer_Render_CffFont_KernedAndSubsettable`, and `ThemedProject_CustomCffFont_IsSubsetWithoutDiagnostic`.
 
-**PNG Images** (`PrintMark-Shared-PdfKit-PngImages`): a plain PNG file is accepted with its size, a file with an alpha
-channel and an interlaced file are refused with the error code of their reason, a file with a damaged checksum is
-refused as malformed, and decoded pixels make an image. The PNG files are built by the test from scratch. Tested by
+**PNG Images** (`PrintMark-Shared-PdfKit-PngImages`): a plain PNG file is accepted with its size; a file with an alpha
+channel, an interlaced file, and a palette file with a partly transparent entry are refused with the error code of
+their reason (`image.png-alpha`, `image.png-interlaced`, and `image.png-palette-transparency`); a file with a damaged
+checksum is refused as malformed; and decoded pixels make an image. A plain RGB file, a palette file, and a palette file
+whose entry 0 is fully transparent are drawn on a page and the saved document is read back with the image extractor of
+PdfKit: each image has the size, the bit depth 8, the color space (`DeviceRGB` or `Indexed`), and the `FlateDecode`
+filter of its file, its encoded data equals the `IDAT` data of the file byte for byte (the pass-through), and the
+fully transparent palette entry is a color key mask. The PNG files are built by the test from scratch. Tested by
 `PdfKit_Image_PngFiles_AcceptsPlainPngAndRefusesTheRestWithErrorCodes`,
+`PdfKit_Image_PngFiles_AreEmbeddedAsTheyAreAndReadBackFromTheSavedDocument`,
 `ImageLibrary_TryGetPicture_PngSubset_PassesThroughWhatPdfKitTakesAndDecodesTheRest`, and
 `ImageLibrary_TryGetPicture_DamagedPng_ReportedAsDamaged`.
 
@@ -162,11 +174,15 @@ with a prefix give each of seven pages the expected label. Tested by
 **Embedded Files** (`PrintMark-Shared-PdfKit-EmbeddedFiles`) and **PDF/A-3** (`PrintMark-Shared-PdfKit-PdfA3`): a file
 is embedded with its name, media type, description, relationship, and fixed dates; read back it has the same bytes and a
 valid checksum; the document that carries it is identified as PDF/A-3 with the level asked for, keeps its PDF/UA
-identification, and passes the PDF/A checker. Tested by
+identification, and passes the PDF/A checker. A document that claims PDF/A-3 but draws text with a standard font that is
+not embedded is reported by the checker as a font that is not embedded (kind `FontNotEmbedded`, naming the font), and a
+document with no PDF/A identification is reported as a missing identification (kind `MissingIdentification`). Tested by
 `PdfKit_Attachments_EmbeddedFileAndPdfA3_AreReadBackAndPassTheChecker`,
-`Attachments_Sources_AreEmbeddedAsAssociatedFiles`, and `PdfA_Level_IdentifiesTheFileAndPassesTheCheckers`.
+`PdfKit_PdfA3_NonConformantDocuments_AreReportedByTheChecker`, `Attachments_Sources_AreEmbeddedAsAssociatedFiles`, and
+`PdfA_Level_IdentifiesTheFileAndPassesTheCheckers`.
 
 **Signature Fields** (`PrintMark-Shared-PdfKit-SignatureFields`): an empty signature field is a widget on the page that
-it was added to, at its rectangle, is a signature field with its name, and a second field of the same name is refused.
+it was added to, at its rectangle (left, bottom, right, and top all read back as given), is a signature field with its
+name, and a second field of the same name is refused.
 Tested by `PdfKit_Signing_EmptySignatureField_IsAWidgetOnThePageAndNamesAreUnique` and
 `PrintMarkLibrary_SignatureFields_Enabled_AreOnTheSignatureLinesAndTagged`.

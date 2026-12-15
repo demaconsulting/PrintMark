@@ -8,11 +8,11 @@ package.
 
 ### Advertised Features Consumed
 
-- **Embedded fonts** (`PrintMark-Shared-PdfKit-EmbeddedFonts`): loading TrueType font files (`PdfEmbeddedFont.Load`),
-  reporting whether a font maps a character (`TryGetGlyphId`, `CanEncode`), and measuring the width of text at a size
-  (`MeasureWidth`).
-- **Font subsets** (`PrintMark-Shared-PdfKit-FontSubsets`): writing the glyphs that a document shows as an embedded
-  subset of each font, with a mapping back to text, so that the text can be extracted again.
+- **Embedded fonts** (`PrintMark-Shared-PdfKit-EmbeddedFonts`, `-FontCoverage`, and `-TextWidth`): loading TrueType font
+  files (`PdfEmbeddedFont.Load`), reporting whether a font maps a character (`TryGetGlyphId`, `CanEncode`), and measuring
+  the width of text at a size (`MeasureWidth`).
+- **Font subsets** (`PrintMark-Shared-PdfKit-FontSubsets` and `-TextExtraction`): writing the glyphs that a document
+  shows as an embedded subset of each font, with a mapping back to text, so that the text can be extracted again.
 - **Page content** (`PrintMark-Shared-PdfKit-PageContent`): creating a document and pages of a given media box, and
   drawing text at exact positions (text objects, fonts, colors, and text with explicit position adjustments between its
   parts) and filled rectangles.
@@ -54,7 +54,9 @@ package.
   subsetting), reading its pair kerning (including `GPOS`), and embedding the used glyphs as a subset of the CFF
   program.
 - **PNG images** (`PrintMark-Shared-PdfKit-PngImages`): `PdfImage.FromPng` embeds a PNG file of its documented subset
-  as it is; it refuses the files outside the subset with a `PdfUnsupportedFeatureException` whose `Code` names the
+  as it is (pixel data passed through unchanged, with the size, bit depth, and color space of the file); a palette whose
+  entries are fully transparent or fully opaque is accepted, the fully transparent range becoming a color key mask; it
+  refuses the files outside the subset with a `PdfUnsupportedFeatureException` whose `Code` names the
   reason (`ImagePngAlpha`, `ImagePngInterlaced`, `ImagePngPaletteTransparency`, `ImageUnsupported`) and a damaged file
   with a `PdfFormatException`; `PdfImage.FromPixels` makes an image from decoded RGBA pixels. PrintMark sends a
   refused file to the renderer of the CanvasNet package for the reasons that pixels can cure, and reports a damaged or

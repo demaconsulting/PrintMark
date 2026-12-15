@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.IO.Compression;
+using System.Text;
 
 namespace OtsSoftwareTests;
 
@@ -267,6 +268,84 @@ internal static class TestPictures
         "lJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcF" +
         "BAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJma" +
         "oqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDxqiiivkj+0D//2Q==");
+
+    /// <summary>
+    ///     The two palette entries (red, green, blue each) of the files that <see cref="PngPalette"/> writes.
+    /// </summary>
+    public static readonly byte[] PaletteEntries = [200, 40, 60, 10, 20, 30];
+
+    /// <summary>
+    ///     Writes a PNG file with a palette (color type 3, 8 bits for each index) whose pixels alternate between the two
+    ///     entries of <see cref="PaletteEntries"/>, with an optional transparency chunk.
+    /// </summary>
+    /// <param name="width">The width in pixels.</param>
+    /// <param name="height">The height in pixels.</param>
+    /// <param name="transparency">The alpha of each palette entry for a <c>tRNS</c> chunk, or null for none.</param>
+    /// <returns>The file bytes.</returns>
+    public static byte[] PngPalette(int width, int height, byte[]? transparency = null)
+    {
+        using var raw = new MemoryStream();
+        for (var y = 0; y < height; y++)
+        {
+            // Each row starts with its filter type, 0 for none, followed by one palette index for each pixel
+            raw.WriteByte(0);
+            for (var x = 0; x < width; x++)
+            {
+                raw.WriteByte((byte)(x % 2));
+            }
+        }
+
+        using var compressed = new MemoryStream();
+        using (var zlib = new ZLibStream(compressed, CompressionLevel.Optimal, true))
+        {
+            zlib.Write(raw.ToArray());
+        }
+
+        var header = new byte[13];
+        BinaryPrimitives.WriteInt32BigEndian(header.AsSpan(0), width);
+        BinaryPrimitives.WriteInt32BigEndian(header.AsSpan(4), height);
+        header[8] = 8;
+        header[9] = 3;
+
+        using var file = new MemoryStream();
+        file.Write([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
+        Chunk(file, "IHDR", header);
+        Chunk(file, "PLTE", PaletteEntries);
+        if (transparency is not null)
+        {
+            Chunk(file, "tRNS", transparency);
+        }
+
+        Chunk(file, "IDAT", compressed.ToArray());
+        Chunk(file, "IEND", []);
+        return file.ToArray();
+    }
+
+    /// <summary>
+    ///     Returns the data of the <c>IDAT</c> chunks of a PNG file, joined: the compressed pixel data that a reader that
+    ///     passes the file through must keep byte for byte.
+    /// </summary>
+    /// <param name="png">A PNG file.</param>
+    /// <returns>The joined data of the image data chunks.</returns>
+    public static byte[] ImageData(byte[] png)
+    {
+        using var data = new MemoryStream();
+
+        // The signature takes 8 bytes; each chunk is 4 bytes of length, 4 of type, the data, and 4 of checksum
+        var offset = 8;
+        while (offset < png.Length)
+        {
+            var length = BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(offset));
+            if (Encoding.ASCII.GetString(png, offset + 4, 4) == "IDAT")
+            {
+                data.Write(png, offset + 8, length);
+            }
+
+            offset += 12 + length;
+        }
+
+        return data.ToArray();
+    }
 
     /// <summary>
     ///     Writes one PNG chunk: length, type, data, and the checksum of type and data.
