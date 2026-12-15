@@ -13,14 +13,17 @@ under the OTS tools).
   proportions kept.
 - **Diagrams** (`PrintMark-Shared-CanvasNet-Diagrams`): the same call draws the text of a Mermaid, a PlantUML, or a
   Vega-Lite diagram, chosen by the extension of the file name that the caller passes (`.mmd`, `.puml`, `.vl.json`).
-- **Raster pictures** (`PrintMark-Shared-CanvasNet-RasterPictures`): the same call decodes the raster formats (PNG,
-  JPEG, GIF, BMP, TIFF) into pixels with their alpha channel; PrintMark uses it for the files that PdfKit does not
-  embed as they are.
+- **Raster pictures** (`PrintMark-Shared-CanvasNet-RasterPictures`, `-RasterColor`, and `-RasterAlpha`): the same call
+  decodes the raster formats (PNG, JPEG, GIF, BMP, TIFF) into pixels of the size of the picture, with the red, green,
+  and blue of every pixel kept (a JPEG within the loss of that format) and, for a PNG picture, its alpha channel;
+  PrintMark uses it for the files that PdfKit does not embed as they are.
 - **Pixel limit** (`PrintMark-Shared-CanvasNet-PixelLimit`): `ViewerRenderOptions.MaxDecodedPixels` refuses a picture
-  with more pixels than the limit.
-- **Error reporting** (`PrintMark-Shared-CanvasNet-ErrorReporting`): a source that cannot be drawn raises a
-  `ViewerException` with a `Code`, a `Message`, a `Location`, and a `Hint`; the result of a successful call also lists
-  notes of the renderer (`Diagnostics`) that did not stop the drawing.
+  with more pixels than the limit, with an exception and no drawing, and draws a picture that has exactly as many.
+- **Error reporting** (`PrintMark-Shared-CanvasNet-ErrorReporting`, `-ErrorLocation`, and `-Diagnostics`): a source that
+  cannot be drawn raises a `ViewerException` with a `Code` and a `Message`; a source with a syntax error also carries a
+  `Location` (file, line, and column) and, where the package has advice, a `Hint`; the result of a successful call
+  also lists notes of the renderer (`Diagnostics`) that did not stop the drawing, such as an embedded picture that could
+  not be loaded.
 
 The package can also draw other formats (PDF, Office drawings, OpenSCAD, MathML), edit and compare images, and offers
 help cards about its formats. PrintMark does not use these features and does not claim them.

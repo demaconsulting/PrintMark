@@ -30,7 +30,9 @@ performs no I/O and needs no disposal. `Program.Main` calls `HelpCommand.Default
 the package builds the catalog only when the first argument is `help`.
 
 The tool project references the package directly, because only a project with its own package reference embeds cards;
-the test project receives the test helpers through its project reference to the tool. The package is stable, so the
+the test project receives the test helpers through its project reference to the tool, and the OTS test project
+(`test/OtsSoftwareTests`) references the package directly to prove the help command, the validator, and the example
+runner with cards held in memory. The package is stable, so the
 project file pins its exact version; upgrading it requires re-running the help tests and a review of this design.
 
 The root topic index prints the header `Help topics (printmark help <topic>):` followed by one `id  description` row

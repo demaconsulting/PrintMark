@@ -17,30 +17,56 @@ sections:
         requirements:
           - id: PrintMark-Shared-PdfKit-EmbeddedFonts
             title: >-
-              PdfKit shall load TrueType font files, shall report which characters a font covers, and shall report
-              how wide text is at a given size.
+              PdfKit shall load TrueType font files as fonts that can be embedded and subset.
             justification: |
-              PrintMark measures text to break lines and checks coverage before drawing. Both are PdfKit
-              functionality that PrintMark does not reimplement.
+              PrintMark draws every text with an embedded font. Loading the font files is PdfKit functionality that
+              PrintMark does not reimplement.
             tags: [shared]
             tests:
               - LiberationFonts_Load_EachFace_LoadsAsEmbeddableSubsettableFont
+
+          - id: PrintMark-Shared-PdfKit-FontCoverage
+            title: >-
+              PdfKit shall report which characters a loaded font covers, and shall report the characters that it does
+              not cover as unmapped.
+            justification: |
+              PrintMark checks coverage before drawing, so that a character that the font lacks becomes a diagnostic
+              and not a missing glyph. This is PdfKit functionality that PrintMark does not reimplement.
+            tags: [shared]
+            tests:
               - LiberationFonts_Coverage_EachFace_CoversLatinPunctuationAndBullets
               - LiberationFonts_Coverage_UncoveredCharacters_AreReportedUnmapped
+
+          - id: PrintMark-Shared-PdfKit-TextWidth
+            title: >-
+              PdfKit shall report how wide text is at a given size, in proportion to the size.
+            justification: |
+              PrintMark measures text to break lines and to justify them. This is PdfKit functionality that PrintMark
+              does not reimplement.
+            tags: [shared]
+            tests:
               - LiberationFonts_Metrics_Widths_ScaleWithSize
 
           - id: PrintMark-Shared-PdfKit-FontSubsets
             title: >-
-              PdfKit shall write the glyphs that a document uses as an embedded subset of each font, from which
-              the text can be extracted again.
+              PdfKit shall write the glyphs that a document uses as an embedded subset of each font.
             justification: |
-              Embedded fonts make the output independent of installed fonts, subsets keep it small, and extractable
-              text is part of an accessible document. All of this is PdfKit functionality that PrintMark does not
-              reimplement.
+              Embedded fonts make the output independent of installed fonts, and subsets keep it small. This is PdfKit
+              functionality that PrintMark does not reimplement.
             tags: [shared]
             tests:
               - LiberationFonts_Embed_EachFace_IsSavedAsSubsetOfTheFace
               - LiberationFonts_Embed_AllFaces_SavedDocumentHoldsOneSubsetPerFace
+
+          - id: PrintMark-Shared-PdfKit-TextExtraction
+            title: >-
+              PdfKit shall write text drawn with an embedded font so that the text can be extracted again from the saved
+              document.
+            justification: |
+              Extractable text is part of an accessible document and of a searchable one. This is PdfKit functionality
+              that PrintMark does not reimplement.
+            tags: [shared]
+            tests:
               - LiberationFonts_Embed_AllFaces_TextIsExtractableFromSavedDocument
 
           - id: PrintMark-Shared-PdfKit-PageContent
@@ -53,6 +79,7 @@ sections:
               writes the PDF content, including the adjustments with which justified text is spaced.
             tags: [shared]
             tests:
+              - PdfKit_PageContent_PagesTextAdjustmentsAndRectangles_AreWrittenAsDrawn
               - PdfRenderer_Render_TextLine_DrawsTextAtLayoutPosition
               - PdfRenderer_Render_JustifiedLine_WidensEachSpaceByExtraSpace
               - PdfRenderer_Render_FillAndRule_AreDrawnAsArtifactRectangles
@@ -107,6 +134,7 @@ sections:
               uses both features and does not write annotation dictionaries itself.
             tags: [shared]
             tests:
+              - PdfKit_LinkAnnotations_UriLinkInsideLinkElement_IsReadBackWithAddressDescriptionAndRectangle
               - PdfRenderer_Render_Link_HasAnnotationInsideLinkElement
               - PdfRenderer_Render_WrappedLink_IsOneElementWithAnAreaPerLine
               - PrintMarkLibrary_Hyperlinks_AbsoluteLink_ProducesLinkAnnotation
@@ -121,6 +149,7 @@ sections:
               supplies the values and PdfKit writes them in the formats the standards require.
             tags: [shared]
             tests:
+              - PdfKit_DocumentMetadata_InformationLanguageAndXmp_AreReadBackAsGiven
               - PdfRenderer_Render_Metadata_IsWrittenToInfoAndXmp
               - PdfRenderer_Render_NoOptionalMetadata_WritesNoDatesAndNoOptionalFields
               - PrintMarkLibrary_Metadata_Options_AreWrittenToInfoAndXmp
@@ -197,9 +226,12 @@ sections:
 
           - id: PrintMark-Shared-PdfKit-PngImages
             title: >-
-              PdfKit shall embed a PNG file of its documented subset as it is, shall refuse a PNG file that it does not
-              embed as it is (with an alpha channel, interlaced, or with palette transparency) with an error code of the
-              reason, shall refuse a damaged PNG file as malformed, and shall make an image from decoded RGBA pixels.
+              PdfKit shall embed a PNG file of its documented subset (RGB, gray, and palette color types, without an
+              alpha channel, not interlaced, and with at most fully transparent or fully opaque palette entries) as it
+              is, so that the saved document holds the pixel data of the file unchanged with the size, bit depth, and
+              color space of the file, shall refuse a PNG file that it does not embed as it is (with an alpha channel,
+              interlaced, or with partly transparent palette entries) with an error code of the reason, shall refuse a
+              damaged PNG file as malformed, and shall make an image from decoded RGBA pixels.
             justification: |
               Passing a plain PNG file through keeps pictures exact and small. PrintMark sends the other files to the
               renderer of CanvasNet and decides by the error code, never by guessing, so the codes of the reasons and
@@ -207,6 +239,7 @@ sections:
             tags: [shared]
             tests:
               - PdfKit_Image_PngFiles_AcceptsPlainPngAndRefusesTheRestWithErrorCodes
+              - PdfKit_Image_PngFiles_AreEmbeddedAsTheyAreAndReadBackFromTheSavedDocument
               - ImageLibrary_TryGetPicture_PngSubset_PassesThroughWhatPdfKitTakesAndDecodesTheRest
               - ImageLibrary_TryGetPicture_DamagedPng_ReportedAsDamaged
 
@@ -272,13 +305,14 @@ sections:
             tags: [shared]
             tests:
               - PdfKit_Attachments_EmbeddedFileAndPdfA3_AreReadBackAndPassTheChecker
+              - PdfKit_PdfA3_NonConformantDocuments_AreReportedByTheChecker
               - PdfA_Level_IdentifiesTheFileAndPassesTheCheckers
 
           - id: PrintMark-Shared-PdfKit-SignatureFields
             title: >-
               PdfKit (the signing package) shall add an empty signature field with a name to a page at a given
-              rectangle, as a widget annotation of a signature field that a later signer can sign, and shall refuse a
-              second field of the same name.
+              rectangle (all four sides), as a widget annotation of a signature field that a later signer can sign, and
+              shall refuse a second field of the same name.
             justification: |
               Documents that are signed after they are produced need the fields to sign in the file, in the place that
               the layout reserved for the signature. The signing itself is done by the signer, never by PrintMark.

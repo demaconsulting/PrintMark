@@ -6,23 +6,23 @@ for this OTS item are defined in the ReviewMark OTS Software Requirements docume
 ### Required Functionality
 
 DemaConsulting.ReviewMark reads the `.reviewmark.yaml` configuration and the review evidence store
-to produce a review plan and review report documenting file review coverage and currency. It runs in
-the same CI pipeline that produces the TRX test results, so a successful pipeline run is evidence
-that ReviewMark executed without error.
+and writes a review plan and a review report documenting file review coverage and currency. It runs
+in the same CI pipeline that produces the TRX test results.
 
 ### Verification Approach
 
 ReviewMark is verified by two complementary layers of evidence. First, the CI pipeline runs
 `reviewmark --validate --results artifacts/reviewmark-self-validation.trx`, which exercises
 ReviewMark's built-in self-validation suite against test review configurations and records
-results for ReqStream.
+results for ReqStream. The self-validation scenarios below are the requirement evidence.
 
 Second, the pipeline invokes ReviewMark to generate
 `docs/code_review_plan/generated/plan.md` and `docs/code_review_report/generated/report.md`.
-PrintMark compiles each to PDF; if either file were absent or malformed, the compilation would
-fail or the document would be incomplete. FileAssert asserts the content of both PDF files
-(`PrintMark_ReviewPlanPdf`, `PrintMark_ReviewReportPdf`). A CI build failure at any step is
-evidence that ReviewMark did not produce the required review documents.
+PrintMark compiles each to PDF, and FileAssert asserts the content of both PDF files
+(`PrintMark_ReviewPlanPdf`, `PrintMark_ReviewReportPdf`). These assertions are downstream integration
+evidence. The CI invocation does not pass `--enforce` yet (enforcement is pending the review evidence on the
+`reviews` branch), so the integration run does not prove review currency; enforcement is verified by the
+`ReviewMark_Enforce` self-validation scenario only.
 
 ### Test Scenarios
 
@@ -42,7 +42,7 @@ report from a test configuration and evidence store.
 
 **Expected**: Exits 0 and produces a non-empty review report.
 
-**Requirement coverage**: `PrintMark-OTS-ReviewMark`.
+**Requirement coverage**: `PrintMark-OTS-ReviewMark-Report`.
 
 #### ReviewMark_IndexScan
 
@@ -92,7 +92,8 @@ semantic error in the test definition that contains known errors.
 
 ### Requirements Coverage
 
-- **`PrintMark-OTS-ReviewMark`**: ReviewMark_ReviewPlanGeneration, ReviewMark_ReviewReportGeneration
+- **`PrintMark-OTS-ReviewMark`**: ReviewMark_ReviewPlanGeneration
+- **`PrintMark-OTS-ReviewMark-Report`**: ReviewMark_ReviewReportGeneration
 - **`PrintMark-OTS-ReviewMark-IndexScan`**: ReviewMark_IndexScan
 - **`PrintMark-OTS-ReviewMark-Enforce`**: ReviewMark_Enforce
 - **`PrintMark-OTS-ReviewMark-Elaborate`**: ReviewMark_Elaborate

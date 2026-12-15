@@ -38,10 +38,12 @@ sections:
 
           - id: PrintMark-OTS-YamlDotNet-SourceMarks
             title: >-
-              YamlDotNet shall report the line and the column where each event starts.
+              YamlDotNet shall report the one-based line and column where each event starts, for scalar, collection,
+              document, and stream events.
             justification: |
               A problem in a file is reported with the line that caused it, so that the author finds it without
-              searching.
+              searching. Collection and document events are positions that diagnostics of structure (a missing
+              section, a second document) refer to, so every kind of event must carry its position.
             tags: [ots]
             tests:
               - YamlDotNet_Parse_Events_CarryTheLineAndColumnWhereTheyStart
@@ -69,11 +71,14 @@ sections:
 
           - id: PrintMark-OTS-YamlDotNet-SyntaxErrors
             title: >-
-              YamlDotNet shall refuse malformed YAML text with an exception, and, for a syntax error that it detects,
-              with the position of the problem.
+              YamlDotNet shall refuse malformed YAML text with an exception: a YamlException that carries the one-based
+              line and column where the problem starts for a syntax error that it detects (an unclosed quote, a tab used
+              for indentation, or an inconsistent indentation), and an InvalidOperationException that carries no
+              position for an unclosed flow collection.
             justification: |
               A file with a syntax error is reported as a diagnostic of the project, with the line when there is one,
-              and never ends the run with an unexpected failure.
+              and never ends the run with an unexpected failure. The reader needs to know which exception carries a
+              position and which does not, so that it reports a line only when it has one.
             tags: [ots]
             tests:
               - YamlDotNet_Parse_MalformedText_ThrowsExceptionWithPosition

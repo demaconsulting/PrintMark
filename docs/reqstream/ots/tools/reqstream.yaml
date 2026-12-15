@@ -9,27 +9,75 @@ sections:
       - title: ReqStream Requirements
         requirements:
           - id: PrintMark-OTS-ReqStream
-            title: ReqStream shall enforce that every requirement is linked to passing test evidence.
+            title: >-
+              ReqStream shall exit with a non-zero code in enforcement mode when a requirement is not linked to passing
+              test evidence.
             justification: |
-              DemaConsulting.ReqStream processes requirements.yaml and the TRX test-result files to
-              produce a requirements report, justifications document, and traceability matrix. When
-              run with --enforce, it exits with a non-zero code if any requirement lacks test evidence,
-              making unproven requirements a build-breaking condition. A successful pipeline run with
-              --enforce proves all requirements are covered and that ReqStream is functioning.
+              DemaConsulting.ReqStream processes requirements.yaml and the TRX test-result files. When run with
+              --enforce, it exits with a non-zero code if any requirement lacks passing test evidence, making unproven
+              requirements a build-breaking condition. The other outputs that the pipeline consumes (reports, trace
+              matrix, tag filtering, and orphan detection) have requirements of their own, so a regression in one of
+              them cannot pass the traceability gate unnoticed.
             tags: [ots]
             tests:
               - ReqStream_RequirementsProcessing
-              - ReqStream_TraceMatrix
-              - ReqStream_ReportExport
-              - ReqStream_TagsFiltering
               - ReqStream_EnforcementMode
-          - id: PrintMark-OTS-ReqStream-Lint
-            title: ReqStream shall identify and report issues in requirements files when run in lint mode.
+
+          - id: PrintMark-OTS-ReqStream-Report
+            title: >-
+              ReqStream shall export a requirements report and a justifications document as Markdown files.
             justification: |
-              DemaConsulting.ReqStream provides a lint mode that checks requirements YAML files for
-              structural and semantic issues such as duplicate IDs, missing fields, and broken
-              references. Running lint in CI provides early detection of requirements authoring errors
-              before enforcement and report-generation steps execute.
+              The Requirements document of the release is compiled from the requirements report and the justifications
+              document that ReqStream writes with --report and --justifications. A wrong or missing export leaves the
+              controlled Requirements document incomplete.
+            tags: [ots]
+            tests:
+              - ReqStream_ReportExport
+
+          - id: PrintMark-OTS-ReqStream-TraceMatrix
+            title: >-
+              ReqStream shall generate a Markdown trace matrix that links each requirement to its test results.
+            justification: |
+              The Trace Matrix document of the release is compiled from the matrix that ReqStream writes with --matrix
+              from the requirements and the TRX test-result files. It is the evidence that every requirement is
+              covered by a passing test.
+            tags: [ots]
+            tests:
+              - ReqStream_TraceMatrix
+
+          - id: PrintMark-OTS-ReqStream-Filter
+            title: >-
+              ReqStream shall restrict a report to the requirements that carry the tags given with --filter.
+            justification: |
+              Tags select the requirements of a report, so a filter that returns requirements without the given tags
+              (or omits the tagged ones) would put wrong content into a controlled document.
+            tags: [ots]
+            tests:
+              - ReqStream_TagsFiltering
+
+          - id: PrintMark-OTS-ReqStream-Orphan
+            title: >-
+              ReqStream shall report each requirement that no root-tagged requirement reaches through its children links
+              as an orphan, and shall exit with a non-zero code on an orphan when run with --lint --enforce.
+            justification: |
+              The lint gate of the repository (lint.ps1 runs 'dotnet reqstream --lint --enforce --requirements
+              requirements.yaml') relies on orphan detection to make a requirement without a need that drives it a
+              build-breaking condition. The orphan gate is separate from the test-evidence enforcement of the
+              pipeline.
+            tags: [ots]
+            tests:
+              - ReqStream_OrphanDetection
+
+          - id: PrintMark-OTS-ReqStream-Lint
+            title: >-
+              ReqStream shall report in lint mode, one line per problem, a requirements file that has a YAML syntax
+              error, an unknown key, a missing or blank id or title, a duplicate id, a children id that does not exist
+              or forms a loop, or a missing or circular include, and shall exit with code 1 when it reports an error.
+            justification: |
+              DemaConsulting.ReqStream provides a lint mode that checks requirements YAML files for structural and
+              reference problems. The issue classes are the ones that the tool documents for lint mode; running lint in
+              CI provides early detection of requirements authoring errors before enforcement and report-generation
+              steps execute.
             tags: [ots]
             tests:
               - ReqStream_Lint

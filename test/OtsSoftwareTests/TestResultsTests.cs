@@ -50,8 +50,28 @@ public class TestResultsTests
     }
 
     /// <summary>
+    ///     Proves that the TRX serializer writes a well-formed document with a test run root element and exactly one
+    ///     result element for each test.
+    /// </summary>
+    [Fact]
+    public void TestResults_Trx_Serialize_WritesWellFormedRunWithOneResultPerTest()
+    {
+        // Arrange
+        var results = CreateResults();
+
+        // Act: serialize and parse as XML
+        var text = TrxSerializer.Serialize(results);
+        var document = XDocument.Parse(text);
+
+        // Assert: a test run root element and one result element for each of the three tests
+        Assert.Equal("TestRun", document.Root?.Name.LocalName);
+        Assert.Equal(3, document.Descendants().Count(element => element.Name.LocalName == "UnitTestResult"));
+    }
+
+    /// <summary>
     ///     Proves that the TRX serializer writes a well-formed document with a test run root element and a result for
-    ///     every test, and that each result keeps its name, outcome, and duration.
+    ///     every test, and that each result keeps its name, outcome (Passed or Failed, the outcomes of a self-validation
+    ///     run), and duration.
     /// </summary>
     [Fact]
     public void TestResults_Trx_Serialize_WritesWellFormedRunWithNamesOutcomesAndDurations()
@@ -84,9 +104,49 @@ public class TestResultsTests
     }
 
     /// <summary>
+    ///     Proves that the JUnit serializer writes a well-formed document with a test suites root element and exactly one
+    ///     test case for each test.
+    /// </summary>
+    [Fact]
+    public void TestResults_JUnit_Serialize_WritesWellFormedSuitesWithOneCasePerTest()
+    {
+        // Arrange
+        var results = CreateResults();
+
+        // Act: serialize and parse as XML
+        var text = JUnitSerializer.Serialize(results);
+        var document = XDocument.Parse(text);
+
+        // Assert: a test suites root element and one test case for each of the three tests
+        Assert.Equal("testsuites", document.Root?.Name.LocalName);
+        Assert.Equal(3, document.Descendants("testcase").Count());
+    }
+
+    /// <summary>
+    ///     Proves that a failed test is written with a failure element, that no error element is written for it (the
+    ///     error element is the outcome of an aborted or timed-out test), and that the passed tests have neither.
+    /// </summary>
+    [Fact]
+    public void TestResults_JUnit_Serialize_FailedTest_WritesFailureElementAndNoErrorElement()
+    {
+        // Arrange
+        var results = CreateResults();
+
+        // Act: serialize and parse as XML
+        var document = XDocument.Parse(JUnitSerializer.Serialize(results));
+
+        // Assert: only the failed test has a failure element, with its message, and no element is an error
+        var cases = document.Descendants("testcase").ToList();
+        Assert.Equal([0, 1, 0], cases.Select(element => element.Elements("failure").Count()));
+        Assert.Empty(document.Descendants("error"));
+        var failure = Assert.Single(cases[1].Elements("failure"));
+        Assert.Contains("The output was not a PDF file.", failure.ToString(), StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Proves that the JUnit serializer writes a well-formed document with a test suites root element and a test
     ///     case for every test, with a failure element on the failed test only, and that each test keeps its name,
-    ///     outcome, and duration.
+    ///     outcome (Passed or Failed, the outcomes of a self-validation run), and duration.
     /// </summary>
     [Fact]
     public void TestResults_JUnit_Serialize_WritesWellFormedSuitesWithNamesOutcomesAndDurations()
@@ -99,14 +159,15 @@ public class TestResultsTests
         var document = XDocument.Parse(text);
         var roundTrip = JUnitSerializer.Deserialize(text);
 
-        // Assert: the root element, one test case per test, and a failure element only on the failed test
+        // Assert: the root element, one test case per test, a failure element only on the failed test, and no error element
         Assert.Equal("testsuites", document.Root?.Name.LocalName);
         var cases = document.Descendants("testcase").ToList();
         Assert.Equal(3, cases.Count);
         Assert.Equal(
             results.Results.Select(result => result.Name),
             cases.Select(element => (string?)element.Attribute("name")));
-        Assert.Equal([false, true, false], cases.Select(element => element.Elements("failure").Any() || element.Elements("error").Any()));
+        Assert.Equal([false, true, false], cases.Select(element => element.Elements("failure").Any()));
+        Assert.DoesNotContain(cases, element => element.Elements("error").Any());
         Assert.Equal(
             [1.5, 0.25, 0.0],
             cases.Select(element => double.Parse((string)element.Attribute("time")!, CultureInfo.InvariantCulture)));

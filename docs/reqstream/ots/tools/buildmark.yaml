@@ -9,12 +9,17 @@ sections:
       - title: BuildMark Requirements
         requirements:
           - id: PrintMark-OTS-BuildMark
-            title: BuildMark shall generate build-notes documentation from GitHub Actions metadata.
+            title: >-
+              BuildMark shall write a Markdown build-notes report for a given build version from the repository
+              Git history and the issues and pull requests of its GitHub origin.
             justification: |
-              DemaConsulting.BuildMark queries the GitHub API to capture workflow run details and
-              renders them as a markdown build-notes document included in the release artifacts.
-              It runs as part of the same CI pipeline that produces the TRX test results, so a
-              successful pipeline run is evidence that BuildMark executed without error.
+              DemaConsulting.BuildMark reads the version tags and commit history of the clone, asks the GitHub
+              API (authenticated with the token of the CI job) for the issues and pull requests of the origin
+              repository, routes them into report sections, and writes the report as a Markdown file for the
+              release artifacts. The requirement states the observable result: a Markdown report with the
+              version information and the sections of changes, bugs fixed, and dependency updates. BuildMark
+              also runs its built-in self-validation in the same CI pipeline that produces the TRX test
+              results, and that self-validation is the evidence for the requirement.
             tags: [ots]
             tests:
               - BuildMark_MarkdownReportGeneration
@@ -22,3 +27,4 @@ sections:
               - BuildMark_IssueTracking
               - BuildMark_KnownIssuesReporting
               - BuildMark_RulesRouting
+              - BuildMark_BuildNotesReport

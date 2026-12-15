@@ -472,6 +472,126 @@ public class PdfKitTests
     }
 
     /// <summary>
+    ///     Proves the page content features: pages have the media box of the size that was asked for, text is drawn at the
+    ///     position given, an explicit position adjustment between two parts of a text moves the following letters by the
+    ///     adjustment, and a filled rectangle is written with its color at the given position.
+    /// </summary>
+    [Fact]
+    public void PdfKit_PageContent_PagesTextAdjustmentsAndRectangles_AreWrittenAsDrawn()
+    {
+        // Arrange: an A4 page and a Letter page; on the Letter page one line without and one line with an adjustment of
+        // one em (1000 thousandths of the font size) after the first word, and a red rectangle
+        using var document = PdfDocument.Create();
+        document.AddPage(PdfPageSize.A4);
+        var letter = document.AddPage(PdfPageSize.Letter);
+        var content = letter.BeginContent();
+        content.BeginText().SetFont(Sans, 12).MoveText(72, 700).ShowText("one two").EndText();
+        content.BeginText().SetFont(Sans, 12).MoveText(72, 650)
+            .ShowText(PdfTextItem.FromString("one "), PdfTextItem.FromDouble(-1000), PdfTextItem.FromString("two")).EndText();
+        content.SetFillColor(PdfColor.FromRgb(1, 0, 0)).Rectangle(100, 100, 50, 20).Fill();
+        content.Finish();
+
+        // Act
+        using var reopened = PdfDocument.Open(document.ToArray(new PdfSaveOptions { CompressStreams = false }));
+        var letters = PdfTextExtractor.Extract(reopened.Pages[1], null, TestContext.Current.CancellationToken).Letters;
+        var operations = reopened.Pages[1].GetContentOperations().ToList();
+
+        // Assert: the sizes of the pages in points
+        Assert.Equal((595.28, 841.89), (Math.Round(reopened.Pages[0].MediaBox.Width, 2), Math.Round(reopened.Pages[0].MediaBox.Height, 2)));
+        Assert.Equal((612.0, 792.0), (reopened.Pages[1].MediaBox.Width, reopened.Pages[1].MediaBox.Height));
+
+        // Assert: the first letter of each line starts at the left position given, and the lines are 50 points apart
+        var plain = letters.Where(letter => Math.Abs(letter.Bounds.Bottom - 700) < 5).ToList();
+        var adjusted = letters.Where(letter => Math.Abs(letter.Bounds.Bottom - 650) < 5).ToList();
+        Assert.Equal("one two", string.Concat(plain.Select(letter => letter.Text)));
+        Assert.Equal("one two", string.Concat(adjusted.Select(letter => letter.Text)));
+        Assert.InRange(plain[0].Bounds.Left, 71, 74);
+        Assert.InRange(adjusted[0].Bounds.Left, 71, 74);
+
+        // Assert: the adjustment moves the second word to the right by exactly one em (12 points)
+        var shift = adjusted[^1].Bounds.Left - plain[^1].Bounds.Left;
+        Assert.Equal(12.0, shift, 0.1);
+
+        // Assert: the filled rectangle is written with its position, its size, and its fill color
+        var rectangle = Assert.Single(operations, operation => operation.Operator == "re");
+        Assert.Contains("100 100 50 20", rectangle.ToString(), StringComparison.Ordinal);
+        Assert.Contains(operations, operation => operation.Operator == "rg" && operation.ToString().StartsWith("1 0 0", StringComparison.Ordinal));
+        Assert.Contains(operations, operation => operation.Operator == "f");
+    }
+
+    /// <summary>
+    ///     Proves that a link annotation opens its address, carries its description, lies at the rectangle that it was
+    ///     given, and is part of the link element of the logical structure, so that the checker has nothing to report.
+    /// </summary>
+    [Fact]
+    public void PdfKit_LinkAnnotations_UriLinkInsideLinkElement_IsReadBackWithAddressDescriptionAndRectangle()
+    {
+        // Arrange: a document with a link element that holds one annotation
+        var bytes = Build(new Spec());
+
+        // Act
+        using var reopened = PdfDocument.Open(bytes);
+        var link = Assert.Single(reopened.Pages[0].GetAnnotations().OfType<PdfLinkAnnotation>());
+        var element = Assert.Single(
+            PdfLogicalStructure.Read(reopened, null, TestContext.Current.CancellationToken).EnumerateElements(),
+            candidate => candidate.StandardType?.Value == "Link");
+
+        // Assert: the address, the description, and the rectangle
+        Assert.Equal("https://example.com/", Assert.IsType<PdfUriAction>(link.Action).Uri);
+        Assert.Equal("the site", link.Contents);
+        Assert.Equal((72, 655, 300, 672), (link.Rectangle.Left, link.Rectangle.Bottom, link.Rectangle.Right, link.Rectangle.Top));
+
+        // Assert: the annotation is part of the link element, which holds the text of the link, so nothing is reported
+        Assert.Contains(Sample, element.GetText(), StringComparison.Ordinal);
+        Assert.DoesNotContain(PdfUaIssueKind.UnreferencedAnnotation, CheckKinds(bytes));
+    }
+
+    /// <summary>
+    ///     Proves that the document information (title, author, subject, keywords, producer, and both dates), the language,
+    ///     and the XMP metadata with the PDF/UA identification and the title are written and read back as given, and that
+    ///     the preference to show the title is set.
+    /// </summary>
+    [Fact]
+    public void PdfKit_DocumentMetadata_InformationLanguageAndXmp_AreReadBackAsGiven()
+    {
+        // Arrange: a document with every field of the information dictionary, a language, and PDF/UA
+        var date = new DateTimeOffset(2026, 11, 30, 12, 0, 0, TimeSpan.Zero);
+        using var document = PdfDocument.Create();
+        document.Info.Title = "The title";
+        document.Info.Author = "The author";
+        document.Info.Subject = "The subject";
+        document.Info.Keywords = "alpha, beta";
+        document.Info.Producer = "PrintMark OTS tests";
+        document.Info.CreationDate = date;
+        document.Info.ModificationDate = date;
+        document.StructureBuilder.Language = "en-US";
+        document.StructureBuilder.EnablePdfUa("The title");
+        document.StructureBuilder.BeginElement(PdfStandardStructureType.Document).End();
+        document.AddPage(PdfPageSize.Letter);
+
+        // Act
+        var bytes = document.ToArray();
+        using var reopened = PdfDocument.Open(bytes);
+        var xmp = reopened.GetXmpInfo();
+
+        // Assert: the information dictionary and the language
+        Assert.Equal(
+            ["The title", "The author", "The subject", "alpha, beta", "PrintMark OTS tests"],
+            [reopened.Info.Title, reopened.Info.Author, reopened.Info.Subject, reopened.Info.Keywords, reopened.Info.Producer]);
+        Assert.Equal((date, date), (reopened.Info.CreationDate, reopened.Info.ModificationDate));
+        Assert.Equal("en-US", reopened.Language);
+
+        // Assert: the XMP metadata carries the title and the PDF/UA identification
+        Assert.NotNull(xmp);
+        Assert.Equal("The title", xmp.Title);
+        Assert.Equal(1, xmp.PdfUaPart);
+
+        // Assert: the preference to show the title is set, so the checker does not report it
+        Assert.DoesNotContain(PdfUaIssueKind.DisplayTitleNotSet, CheckKinds(bytes));
+        Assert.DoesNotContain(PdfUaIssueKind.MissingTitle, CheckKinds(bytes));
+    }
+
+    /// <summary>
     ///     Reads one embedded font file of the test assembly.
     /// </summary>
     /// <param name="fileName">The file name with its extension.</param>
@@ -565,8 +685,9 @@ public class PdfKitTests
 
     /// <summary>
     ///     Proves that a plain PNG file is accepted with its size, that the kinds of PNG file that PdfKit does not embed as
-    ///     they are are refused with the error code of their reason (an alpha channel and interlacing), that a damaged file
-    ///     is refused as malformed, and that pixels that were decoded elsewhere can be made an image.
+    ///     they are are refused with the error code of their reason (an alpha channel, interlacing, and a palette with
+    ///     partly transparent entries), that a damaged file is refused as malformed, and that pixels that were decoded
+    ///     elsewhere can be made an image.
     /// </summary>
     [Fact]
     public void PdfKit_Image_PngFiles_AcceptsPlainPngAndRefusesTheRestWithErrorCodes()
@@ -575,12 +696,14 @@ public class PdfKitTests
         var plain = TestPictures.Png(10, 6, TestPictures.PngColor.Rgb);
         var translucent = TestPictures.Png(10, 6, TestPictures.PngColor.Rgba, 128);
         var interlaced = TestPictures.Png(10, 6, TestPictures.PngColor.Rgb, interlaced: true);
+        var partlyTransparentPalette = TestPictures.PngPalette(10, 6, [128, 255]);
         var damaged = TestPictures.WithBadChecksum(plain);
 
         // Act
         var image = PdfImage.FromPng(plain);
         var alpha = Assert.Throws<PdfUnsupportedFeatureException>(() => PdfImage.FromPng(translucent));
         var adam7 = Assert.Throws<PdfUnsupportedFeatureException>(() => PdfImage.FromPng(interlaced));
+        var palette = Assert.Throws<PdfUnsupportedFeatureException>(() => PdfImage.FromPng(partlyTransparentPalette));
         Assert.Throws<PdfFormatException>(() => PdfImage.FromPng(damaged));
         var pixels = new byte[10 * 6 * 4];
         var fromPixels = PdfImage.FromPixels(pixels, 10, 6, PdfPixelFormat.Rgba32);
@@ -589,7 +712,51 @@ public class PdfKitTests
         Assert.Equal((10, 6), (image.Width, image.Height));
         Assert.Equal(PdfErrorCodes.ImagePngAlpha, alpha.Code);
         Assert.Equal(PdfErrorCodes.ImagePngInterlaced, adam7.Code);
+        Assert.Equal(PdfErrorCodes.ImagePngPaletteTransparency, palette.Code);
         Assert.Equal((10, 6), (fromPixels.Width, fromPixels.Height));
+    }
+
+    /// <summary>
+    ///     Proves that a plain PNG file and a palette PNG file are embedded as they are: after the document is saved and
+    ///     read back, each image has the size, the bit depth, and the color space of its file (RGB, or an indexed palette),
+    ///     the compression filter, and the encoded data of the file byte for byte, and a palette whose entry 0 is fully
+    ///     transparent carries a color key mask for that entry.
+    /// </summary>
+    [Fact]
+    public void PdfKit_Image_PngFiles_AreEmbeddedAsTheyAreAndReadBackFromTheSavedDocument()
+    {
+        // Arrange: a plain RGB file, a palette file, and a palette file whose entry 0 is fully transparent
+        var files = new (byte[] Png, int Width, int Height, string ColorSpace, bool ColorKey)[]
+        {
+            (TestPictures.Png(10, 6, TestPictures.PngColor.Rgb), 10, 6, "DeviceRGB", false),
+            (TestPictures.PngPalette(8, 4), 8, 4, "Indexed", false),
+            (TestPictures.PngPalette(6, 5, [0, 255]), 6, 5, "Indexed", true)
+        };
+        using var document = PdfDocument.Create();
+        var page = document.AddPage(PdfPageSize.Letter);
+        var content = page.BeginContent();
+        for (var i = 0; i < files.Length; i++)
+        {
+            content.DrawImage(PdfImage.FromPng(files[i].Png), 72, 100 + (i * 100), 100, 60);
+        }
+
+        content.Finish();
+
+        // Act: save, read back, and list the images of the page
+        using var reopened = PdfDocument.Open(document.ToArray(new PdfSaveOptions { CompressStreams = false }));
+        var images = PdfImageExtractor.Extract(reopened.Pages[0], new PdfImageExtractionOptions(), TestContext.Current.CancellationToken);
+
+        // Assert: one image for each file, each with the properties of its file and the encoded data of the file
+        Assert.Equal(files.Length, images.Count);
+        foreach (var file in files)
+        {
+            var image = Assert.Single(images, candidate => candidate.Width == file.Width && candidate.Height == file.Height);
+            Assert.Equal(8, image.BitsPerComponent);
+            Assert.Equal(file.ColorSpace, image.ColorSpaceName?.Value);
+            Assert.Single(image.Filters);
+            Assert.Equal(TestPictures.ImageData(file.Png), image.EncodedData.ToArray());
+            Assert.Equal(file.ColorKey, image.ColorKeyMask is not null);
+        }
     }
 
     /// <summary>
@@ -707,6 +874,37 @@ public class PdfKitTests
     }
 
     /// <summary>
+    ///     Proves that the PDF/A checker reports a deliberately non-conformant document: a document that claims PDF/A-3
+    ///     but draws text with a standard font that is not embedded is reported as a font that is not embedded, and a
+    ///     document that has no PDF/A identification at all is reported as a missing identification.
+    /// </summary>
+    [Fact]
+    public void PdfKit_PdfA3_NonConformantDocuments_AreReportedByTheChecker()
+    {
+        // Arrange: a document that claims PDF/A-3 with a standard font, and a document with no identification
+        using var claimed = PdfDocument.Create();
+        claimed.StructureBuilder.Language = "en-US";
+        var claimedContent = claimed.AddPage(PdfPageSize.Letter).BeginContent();
+        claimedContent.BeginText().SetFont(PdfStandardFont.Helvetica, 11).MoveText(72, 700).ShowText("text").EndText();
+        claimedContent.Finish();
+        claimed.EnablePdfA(PdfAConformance.A3u);
+        using var unidentified = PdfDocument.Create();
+        unidentified.AddPage(PdfPageSize.Letter);
+
+        // Act
+        using var claimedReopened = PdfDocument.Open(claimed.ToArray());
+        using var unidentifiedReopened = PdfDocument.Open(unidentified.ToArray());
+        var claimedIssues = PdfAChecker.Check(claimedReopened);
+        var unidentifiedIssues = PdfAChecker.Check(unidentifiedReopened);
+
+        // Assert: the checker names each problem with a kind and a message
+        var font = Assert.Single(claimedIssues, issue => issue.Kind == PdfAIssueKind.FontNotEmbedded);
+        Assert.Contains("Helvetica", font.Message, StringComparison.Ordinal);
+        Assert.Contains(unidentifiedIssues, issue => issue.Kind == PdfAIssueKind.MissingIdentification);
+        Assert.All(claimedIssues.Concat(unidentifiedIssues), issue => Assert.False(string.IsNullOrWhiteSpace(issue.Message)));
+    }
+
+    /// <summary>
     ///     Proves that an empty signature field can be added to a page with a name and a rectangle, that it is a widget
     ///     annotation of a signature field on that page (so that a later signer can sign it), and that a second field of the
     ///     same name is refused.
@@ -726,11 +924,14 @@ public class PdfKitTests
         var bytes = document.ToArray(new PdfSaveOptions { CompressStreams = false });
         using var reopened = PdfDocument.Open(bytes);
 
-        // Assert: one widget, on the second page only, at the rectangle, and the field is a signature field with its name
+        // Assert: one widget, on the second page only, at the given rectangle (all four sides), and the field is a
+        // signature field with its name
         Assert.Empty(reopened.Pages[0].GetAnnotations());
         var widget = Assert.Single(reopened.Pages[1].GetAnnotations());
         Assert.Equal("Widget", widget.Subtype?.Value);
         Assert.Equal(72, widget.Rectangle.Left, 0.01);
+        Assert.Equal(100, widget.Rectangle.Bottom, 0.01);
+        Assert.Equal(272, widget.Rectangle.Right, 0.01);
         Assert.Equal(130, widget.Rectangle.Top, 0.01);
         var raw = Encoding.Latin1.GetString(bytes);
         Assert.Contains("/FT /Sig", raw, StringComparison.Ordinal);

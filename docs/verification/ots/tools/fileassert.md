@@ -5,23 +5,31 @@ for this OTS item are defined in the FileAssert OTS Software Requirements docume
 
 ### Required Functionality
 
-DemaConsulting.FileAssert validates PDF documents produced during the build, asserting
-that each document exists and contains expected content. It provides evidence that PrintMark
-produced the documents and independently confirms file assertion is functioning. Self-validation proves
-the tool itself is operational before ReqStream consumes the results.
+DemaConsulting.FileAssert asserts, from a configuration file, that the generated files (PDF documents, SVG diagrams, and
+NuGet packages) exist in the expected number and contain the expected content, exits with code 1 when an assertion
+fails, and writes the test outcomes as a results file. It provides evidence that PrintMark produced the documents and
+independently confirms file assertion is functioning. Self-validation proves the tool itself is operational before
+ReqStream consumes the results.
 
 ### Verification Approach
 
 FileAssert is verified by two complementary layers of evidence. First, the CI pipeline runs
-`fileassert --validate --results artifacts/fileassert-self-validation.trx` after all documents
-have been generated, exercising FileAssert's built-in self-validation suite and recording
-functional test results for ReqStream.
+`fileassert --validate --results artifacts/fileassert-self-validation.trx` in the build-docs job after the document
+assertions and before the requirements report, exercising FileAssert's built-in self-validation suite (one test for each
+kind of check) and recording functional test results for ReqStream. The self-validation scenarios below are the
+requirement evidence.
 
-Second, FileAssert is used throughout the pipeline to validate every generated document before ReqStream runs — Build
-Notes, Code Quality, Review Plan, Review Report, Design, Verification, User Guide, Requirements, and Trace Matrix. If
-FileAssert were non-functional, these validation steps would fail or produce incorrect results, causing
-`reqstream --enforce` to report missing test coverage and fail the build. A passing CI build therefore constitutes
-transitive evidence that FileAssert correctly asserted document content at each stage of the pipeline.
+Second, FileAssert is used throughout the pipeline to validate the generated outputs. These assertions are integration
+evidence, and they run in two groups:
+
+- **Before ReqStream**: the SonarScanner analysis and the NuGet packages in the build job, and in the build-docs job the
+  Build Notes, Code Quality, Review Plan, Review Report, Design, Verification, and User Guide documents. Their results
+  are in the TRX files that `reqstream --enforce` reads.
+- **After ReqStream**: the Requirements and Trace Matrix documents, which ReqStream and PrintMark can only produce after
+  the report step. These assertions confirm the final outputs and run after the traceability gate.
+
+If FileAssert were non-functional, the assertion steps would fail or produce incorrect results, so a passing CI build is
+also transitive evidence that FileAssert asserted document content at each stage of the pipeline.
 
 ### Test Scenarios
 
@@ -34,24 +42,63 @@ results containing both passing and failing outcomes.
 
 **Requirement coverage**: `PrintMark-OTS-FileAssert`.
 
-#### FileAssert_Exists
+#### FileAssert_File
 
-**Scenario**: FileAssert self-validation exercises a test configuration using a glob pattern to
-assert file existence.
+**Scenario**: FileAssert self-validation runs a test configuration that uses a glob pattern and an expected file count
+to assert file existence, once for a present and once for a missing file.
 
-**Expected**: Passes when the specified file is present.
+**Expected**: Passes when the specified file is present in the expected number and fails when it is missing.
+
+**Requirement coverage**: `PrintMark-OTS-FileAssert`.
+
+#### FileAssert_Text
+
+**Scenario**: FileAssert self-validation runs a test configuration that uses a `contains` assertion to verify file
+content, once for present and once for absent text.
+
+**Expected**: Passes when the specified content is present and fails when it is absent.
 
 **Requirement coverage**: `PrintMark-OTS-FileAssert`.
 
-#### FileAssert_Contains
+#### FileAssert_Html
 
-**Scenario**: FileAssert self-validation exercises a test configuration using a `contains` assertion
-to verify file content.
+**Scenario**: FileAssert self-validation runs a test configuration that counts the elements of an HTML document with an
+XPath query.
 
-**Expected**: Passes when the specified content is present.
+**Expected**: Passes when the element count matches the expected count.
 
 **Requirement coverage**: `PrintMark-OTS-FileAssert`.
+
+#### FileAssert_Pdf
+
+**Scenario**: FileAssert self-validation runs a test configuration that checks the metadata, the page count, and the
+page text of a PDF file.
+
+**Expected**: Passes when the metadata, the page count, and the text meet the assertions.
+
+**Requirement coverage**: `PrintMark-OTS-FileAssert`.
+
+#### FileAssert_Xml
+
+**Scenario**: FileAssert self-validation runs a test configuration that counts the elements of an XML document with an
+XPath query (the same mechanism as the SVG check that the generated diagrams are well-formed documents).
+
+**Expected**: Passes when the element count matches the expected count.
+
+**Requirement coverage**: `PrintMark-OTS-FileAssert-Xml`.
+
+#### FileAssert_Zip
+
+**Scenario**: FileAssert self-validation runs a test configuration that checks the entries of a zip archive with the
+same assertions as files.
+
+**Expected**: Passes when the expected entries are present.
+
+**Requirement coverage**: `PrintMark-OTS-FileAssert-Zip`.
 
 ### Requirements Coverage
 
-- **`PrintMark-OTS-FileAssert`**: FileAssert_Results, FileAssert_Exists, FileAssert_Contains
+- **`PrintMark-OTS-FileAssert`**: FileAssert_Results, FileAssert_File, FileAssert_Text, FileAssert_Html,
+  FileAssert_Pdf
+- **`PrintMark-OTS-FileAssert-Xml`**: FileAssert_Xml
+- **`PrintMark-OTS-FileAssert-Zip`**: FileAssert_Zip

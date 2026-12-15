@@ -19,18 +19,88 @@ public class CanvasNetTests
         "<circle cx=\"100\" cy=\"50\" r=\"30\" fill=\"#ffffff\"/></svg>";
 
     /// <summary>
-    ///     Draws a source and returns the pixel size and the first pixel of the result.
+    ///     A drawn surface: its size and its pixels as straight (not premultiplied) RGBA bytes, row by row.
+    /// </summary>
+    /// <param name="Width">The width in pixels.</param>
+    /// <param name="Height">The height in pixels.</param>
+    /// <param name="Pixels">The pixels, four bytes (red, green, blue, alpha) each.</param>
+    private sealed record Drawing(int Width, int Height, byte[] Pixels)
+    {
+        /// <summary>
+        ///     Gets the red, green, blue, and alpha of the pixel at the top left.
+        /// </summary>
+        public byte[] TopLeft => Pixels[..4];
+
+        /// <summary>
+        ///     Counts the pixels that have exactly the given color and are fully opaque.
+        /// </summary>
+        /// <param name="red">The red level.</param>
+        /// <param name="green">The green level.</param>
+        /// <param name="blue">The blue level.</param>
+        /// <returns>The number of pixels of that color.</returns>
+        public int CountOpaque(byte red, byte green, byte blue)
+        {
+            var count = 0;
+            for (var i = 0; i < Pixels.Length; i += 4)
+            {
+                if (Pixels[i] == red && Pixels[i + 1] == green && Pixels[i + 2] == blue && Pixels[i + 3] == 255)
+                {
+                    count++;
+                }
+            }
+
+            return count;
+        }
+
+        /// <summary>
+        ///     Counts the distinct RGBA colors of the drawing.
+        /// </summary>
+        /// <returns>The number of distinct colors.</returns>
+        public int DistinctColors()
+        {
+            var colors = new HashSet<uint>();
+            for (var i = 0; i < Pixels.Length; i += 4)
+            {
+                colors.Add(BitConverter.ToUInt32(Pixels, i));
+            }
+
+            return colors.Count;
+        }
+    }
+
+    /// <summary>
+    ///     Draws a source and returns the pixel size and all pixels of the result.
     /// </summary>
     /// <param name="source">The bytes of the source file.</param>
     /// <param name="fileName">The name of the file, whose extension names the kind of source.</param>
     /// <param name="width">The wanted width in pixels, or null for the natural width of the source.</param>
-    /// <returns>The width and height, and the red, green, blue, and alpha of the pixel at the top left.</returns>
-    private static (int Width, int Height, byte[] TopLeft) Draw(byte[] source, string fileName, int? width = null)
+    /// <returns>The drawing.</returns>
+    private static Drawing Draw(byte[] source, string fileName, int? width = null)
     {
         using var stream = new MemoryStream(source, false);
         using var rendered = CanvasNetViewer.Render(stream, fileName, new ViewerRenderOptions { Width = width });
         var surface = rendered.Surface;
-        return (surface.Width, surface.Height, surface.GetRowSpanBytes(0)[..4].ToArray());
+        var pixels = new byte[surface.Width * surface.Height * 4];
+        for (var y = 0; y < surface.Height; y++)
+        {
+            surface.GetRowSpanBytes(y)[..(surface.Width * 4)].CopyTo(pixels.AsSpan(y * surface.Width * 4));
+        }
+
+        return new Drawing(surface.Width, surface.Height, pixels);
+    }
+
+    /// <summary>
+    ///     Asserts that every pixel of a drawing is the given red, green, blue, and alpha.
+    /// </summary>
+    /// <param name="drawing">The drawing.</param>
+    /// <param name="expected">The expected red, green, blue, and alpha of every pixel.</param>
+    private static void AssertSolid(Drawing drawing, byte[] expected)
+    {
+        Assert.Equal(drawing.Width * drawing.Height * 4, drawing.Pixels.Length);
+        for (var i = 0; i < drawing.Pixels.Length; i += 4)
+        {
+            Assert.Equal(expected, drawing.Pixels[i..(i + 4)]);
+        }
     }
 
     /// <summary>
@@ -40,9 +110,12 @@ public class CanvasNetTests
     [Fact]
     public void CanvasNet_Render_Svg_DrawsPixelsAtRequestedWidthKeepingProportions()
     {
+        // Arrange: the bytes of a picture of 200 by 100 units
+        var source = Encoding.UTF8.GetBytes(Svg);
+
         // Act
-        var natural = Draw(Encoding.UTF8.GetBytes(Svg), "picture.svg");
-        var wide = Draw(Encoding.UTF8.GetBytes(Svg), "picture.svg", 800);
+        var natural = Draw(source, "picture.svg");
+        var wide = Draw(source, "picture.svg", 800);
 
         // Assert: the drawing has the size of the picture, or the width asked for with the same proportions
         Assert.Equal((200, 100), (natural.Width, natural.Height));
@@ -54,7 +127,8 @@ public class CanvasNetTests
 
     /// <summary>
     ///     Proves that the sources of diagrams (Mermaid, PlantUML, and Vega-Lite) are drawn to pixels from their text, so
-    ///     that a Markdown fence of such a diagram can become a picture.
+    ///     that a Markdown fence of such a diagram can become a picture: each drawing is not blank, has the distinctive
+    ///     fill color of its renderer, and differs from the drawings of the other two.
     /// </summary>
     [Fact]
     public void CanvasNet_Render_DiagramSources_DrawMermaidPlantUmlAndVegaLite()
@@ -68,38 +142,111 @@ public class CanvasNetTests
             "\"mark\":\"bar\",\"encoding\":{\"x\":{\"field\":\"a\",\"type\":\"nominal\"},\"y\":{\"field\":\"b\",\"type\":\"quantitative\"}}}";
 
         // Act
-        var diagrams = new[]
-        {
-            Draw(Encoding.UTF8.GetBytes(mermaid), "flow.mmd"),
-            Draw(Encoding.UTF8.GetBytes(plantUml), "sequence.puml"),
-            Draw(Encoding.UTF8.GetBytes(vegaLite), "chart.vl.json")
-        };
+        var flow = Draw(Encoding.UTF8.GetBytes(mermaid), "flow.mmd");
+        var sequence = Draw(Encoding.UTF8.GetBytes(plantUml), "sequence.puml");
+        var chart = Draw(Encoding.UTF8.GetBytes(vegaLite), "chart.vl.json");
 
-        // Assert: each source gives a drawing with pixels
-        Assert.All(diagrams, diagram => Assert.True(diagram.Width > 20 && diagram.Height > 20));
+        // Assert: each source gives a drawing of a useful size with many colors (shapes, lines, and anti-aliased text),
+        // so it is not blank
+        Assert.All(new[] { flow, sequence, chart }, diagram =>
+        {
+            Assert.True(diagram.Width > 20 && diagram.Height > 20);
+            Assert.True(diagram.DistinctColors() > 50);
+        });
+
+        // The distinctive fill of each renderer: the node fill of Mermaid, the participant fill of PlantUML, and the bar
+        // fill of Vega-Lite
+        Assert.True(flow.CountOpaque(0xEC, 0xEC, 0xFF) > 1000);
+        Assert.True(sequence.CountOpaque(0xE2, 0xE2, 0xF0) > 1000);
+        Assert.True(chart.CountOpaque(0x4C, 0x78, 0xA8) > 1000);
+
+        // The three drawings differ from each other in size
+        Assert.Equal(3, new[] { flow, sequence, chart }.Select(diagram => (diagram.Width, diagram.Height)).Distinct().Count());
     }
 
     /// <summary>
     ///     Proves that raster pictures that the PDF library cannot embed as they are (a PNG with an alpha channel) and
-    ///     formats that it does not read at all (a BMP) are decoded to pixels of the size of the picture, with the color of
-    ///     the picture and the alpha channel that it had.
+    ///     formats that it does not read at all (a BMP) are decoded to pixels of the size of the picture, with the color
+    ///     of every pixel and the alpha channel that the picture had.
     /// </summary>
     [Fact]
     public void CanvasNet_Render_RasterPictures_DecodesPngWithAlphaAndBmpToPixels()
     {
-        // Act
-        var translucent = Draw(TestPictures.Png(8, 4, TestPictures.PngColor.Rgba, 128), "picture.png");
-        var opaque = Draw(TestPictures.Png(8, 4, TestPictures.PngColor.Rgb), "picture.png");
-        var bitmap = Draw(TestPictures.Bmp(6, 3), "picture.bmp");
+        // Arrange: a half transparent PNG, an opaque PNG, and a BMP, all of the solid color (200, 40, 60)
+        var translucentSource = TestPictures.Png(8, 4, TestPictures.PngColor.Rgba, 128);
+        var opaqueSource = TestPictures.Png(8, 4, TestPictures.PngColor.Rgb);
+        var bitmapSource = TestPictures.Bmp(6, 3);
 
-        // Assert: the size of the picture, the color of its pixels, and the alpha that the picture had
+        // Act
+        var translucent = Draw(translucentSource, "picture.png");
+        var opaque = Draw(opaqueSource, "picture.png");
+        var bitmap = Draw(bitmapSource, "picture.bmp");
+
+        // Assert: the size of the picture, and in every pixel the complete color and the alpha that the picture had
         Assert.Equal((8, 4), (translucent.Width, translucent.Height));
         Assert.Equal((8, 4), (opaque.Width, opaque.Height));
         Assert.Equal((6, 3), (bitmap.Width, bitmap.Height));
-        Assert.InRange(opaque.TopLeft[0], 198, 202);
-        Assert.InRange(translucent.TopLeft[3], 126, 130);
-        Assert.Equal(255, opaque.TopLeft[3]);
-        Assert.InRange(bitmap.TopLeft[0], 198, 202);
+        AssertSolid(translucent, [200, 40, 60, 128]);
+        AssertSolid(opaque, [200, 40, 60, 255]);
+        AssertSolid(bitmap, [200, 40, 60, 255]);
+    }
+
+    /// <summary>
+    ///     Proves that each raster format that PrintMark accepts (PNG, JPEG, GIF, BMP, and TIFF) is decoded to pixels of
+    ///     the width and height of the picture.
+    /// </summary>
+    [Fact]
+    public void CanvasNet_Render_RasterFormats_DecodeToPixelsOfThePictureSize()
+    {
+        // Arrange: one picture of each format, every one of another size
+        var pictures = new (byte[] Source, string Name, int Width, int Height)[]
+        {
+            (TestPictures.Png(8, 4, TestPictures.PngColor.Rgb), "picture.png", 8, 4),
+            (TestPictures.Jpeg8By4(), "picture.jpg", 8, 4),
+            (TestPictures.Gif(7, 5), "picture.gif", 7, 5),
+            (TestPictures.Bmp(6, 3), "picture.bmp", 6, 3),
+            (TestPictures.Tiff(5, 3), "picture.tif", 5, 3)
+        };
+
+        // Act
+        var drawings = pictures.Select(picture => Draw(picture.Source, picture.Name)).ToList();
+
+        // Assert: each drawing has the size of its picture
+        Assert.Equal(pictures.Select(p => (p.Width, p.Height)), drawings.Select(d => (d.Width, d.Height)));
+    }
+
+    /// <summary>
+    ///     Proves that each raster format that PrintMark accepts keeps the red, green, and blue of every pixel, and that a
+    ///     picture without an alpha channel is fully opaque. The JPEG format is lossy, so its levels may differ by a few.
+    /// </summary>
+    [Fact]
+    public void CanvasNet_Render_RasterFormats_KeepTheColorOfEveryPixel()
+    {
+        // Arrange: one picture of each format in the solid color (200, 40, 60)
+        var lossless = new (byte[] Source, string Name)[]
+        {
+            (TestPictures.Png(8, 4, TestPictures.PngColor.Rgb), "picture.png"),
+            (TestPictures.Png(8, 4, TestPictures.PngColor.Rgba), "picture.png"),
+            (TestPictures.Gif(7, 5), "picture.gif"),
+            (TestPictures.Bmp(6, 3), "picture.bmp"),
+            (TestPictures.Tiff(5, 3), "picture.tif")
+        };
+
+        // Act
+        var drawings = lossless.Select(picture => Draw(picture.Source, picture.Name)).ToList();
+        var jpeg = Draw(TestPictures.Jpeg8By4(), "picture.jpg");
+
+        // Assert: the exact color and full opacity in every pixel of the lossless formats
+        Assert.All(drawings, drawing => AssertSolid(drawing, [200, 40, 60, 255]));
+
+        // The JPEG pixels are within three levels of the color and fully opaque
+        for (var i = 0; i < jpeg.Pixels.Length; i += 4)
+        {
+            Assert.InRange(jpeg.Pixels[i], 197, 203);
+            Assert.InRange(jpeg.Pixels[i + 1], 37, 43);
+            Assert.InRange(jpeg.Pixels[i + 2], 57, 63);
+            Assert.Equal(255, jpeg.Pixels[i + 3]);
+        }
     }
 
     /// <summary>
@@ -118,6 +265,30 @@ public class CanvasNetTests
             CanvasNetViewer.Render(stream, "picture.png", new ViewerRenderOptions { MaxDecodedPixels = 100 }));
         Assert.False(string.IsNullOrWhiteSpace(failure.Code));
         Assert.False(string.IsNullOrWhiteSpace(failure.Message));
+    }
+
+    /// <summary>
+    ///     Proves the boundary of the pixel limit: a picture that has exactly as many pixels as the limit is drawn, and
+    ///     the same picture is refused, with no drawing returned, when the limit is one pixel lower.
+    /// </summary>
+    [Fact]
+    public void CanvasNet_Render_PixelLimit_AtTheLimitDrawsAndOneBelowRefuses()
+    {
+        // Arrange: a picture of 8 by 4 pixels, 32 in all
+        var picture = TestPictures.Png(8, 4, TestPictures.PngColor.Rgba);
+
+        // Act: the limit equals the number of pixels
+        using var atLimit = new MemoryStream(picture, false);
+        using var drawn = CanvasNetViewer.Render(atLimit, "picture.png", new ViewerRenderOptions { MaxDecodedPixels = 32 });
+
+        // Assert: the picture is drawn in full
+        Assert.Equal((8, 4), (drawn.Surface.Width, drawn.Surface.Height));
+
+        // Act / Assert: with the limit one pixel lower the call throws, so no drawing is returned
+        using var belowLimit = new MemoryStream(picture, false);
+        var failure = Assert.Throws<ViewerException>(() =>
+            CanvasNetViewer.Render(belowLimit, "picture.png", new ViewerRenderOptions { MaxDecodedPixels = 31 }));
+        Assert.False(string.IsNullOrWhiteSpace(failure.Code));
     }
 
     /// <summary>
@@ -140,5 +311,60 @@ public class CanvasNetTests
             Assert.False(string.IsNullOrWhiteSpace(failure.Code), name);
             Assert.False(string.IsNullOrWhiteSpace(failure.Message), name);
         }
+    }
+
+    /// <summary>
+    ///     Proves that a source error carries the location of the problem in the source (the file, the line, and the
+    ///     column) and, where the package has advice, a hint, which PrintMark puts into its diagnostic so that the author
+    ///     can find and fix the problem.
+    /// </summary>
+    [Fact]
+    public void CanvasNet_Render_SourceErrors_CarryLocationAndHint()
+    {
+        // Arrange: a damaged vector picture, a text that is not a Mermaid diagram, and a Vega-Lite chart that is cut off
+        var sources = new (string Text, string Name, string Code, int Line, int Column)[]
+        {
+            ("<svg xmlns=\"http://www.w3.org/2000/svg\"><rect", "bad.svg", "corrupt-input", 1, 46),
+            ("this is ->>> not a (diagram", "bad.mmd", "mermaid-error", 1, 1),
+            ("{\"mark\": 5", "bad.vl.json", "vega-lite-error", 1, 11)
+        };
+
+        // Act / Assert: the code and the exact position of each error
+        foreach (var (text, name, code, line, column) in sources)
+        {
+            using var stream = new MemoryStream(Encoding.UTF8.GetBytes(text), false);
+            var failure = Assert.Throws<ViewerException>(() => CanvasNetViewer.Render(stream, name, new ViewerRenderOptions()));
+            Assert.Equal(code, failure.Code);
+            Assert.NotNull(failure.Location);
+            Assert.Equal((name, line, column), (failure.Location.File, failure.Location.Line, failure.Location.Column));
+        }
+
+        // Act / Assert: an error with advice carries the hint
+        using var diagram = new MemoryStream(Encoding.UTF8.GetBytes(sources[1].Text), false);
+        var advised = Assert.Throws<ViewerException>(() => CanvasNetViewer.Render(diagram, "bad.mmd", new ViewerRenderOptions()));
+        Assert.Contains("type keyword", advised.Hint, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a successful drawing lists the notes of the renderer about what it did not draw, so that PrintMark
+    ///     can report them: a picture that an SVG embeds and that cannot be loaded is a warning and the rest is drawn.
+    /// </summary>
+    [Fact]
+    public void CanvasNet_Render_UnresolvedPicture_ListsDiagnosticAndDrawsTheRest()
+    {
+        // Arrange: an SVG with a red background and an embedded picture that cannot be found
+        const string source =
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\">" +
+            "<rect width=\"20\" height=\"20\" fill=\"#ff0000\"/><image href=\"missing.png\" width=\"10\" height=\"10\"/></svg>";
+        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(source), false);
+
+        // Act
+        using var rendered = CanvasNetViewer.Render(stream, "picture.svg", new ViewerRenderOptions());
+
+        // Assert: the drawing exists, and one note names the picture that was not drawn
+        Assert.Equal((20, 20), (rendered.Surface.Width, rendered.Surface.Height));
+        var note = Assert.Single(rendered.Diagnostics);
+        Assert.Equal("svg-image-unresolved", note.Code);
+        Assert.Contains("missing.png", note.Message, StringComparison.Ordinal);
     }
 }

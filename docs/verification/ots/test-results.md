@@ -5,8 +5,10 @@ OTS item are defined in the TestResults OTS Software Requirements document (`doc
 
 ### Required Functionality
 
-TestResults (`PrintMark-OTS-TestResults-Trx` and `PrintMark-OTS-TestResults-JUnit`) shall serialize the self-validation
-results of the tool to well-formed TRX and JUnit XML documents that keep the name, outcome, and duration of each test.
+TestResults (`PrintMark-OTS-TestResults-Trx`, `PrintMark-OTS-TestResults-Trx-Fields`, `PrintMark-OTS-TestResults-JUnit`,
+`PrintMark-OTS-TestResults-JUnit-Fields`, and `PrintMark-OTS-TestResults-JUnit-Failure`) shall serialize the
+self-validation results of the tool to well-formed TRX and JUnit XML documents that keep the name, outcome (Passed or
+Failed), and duration of each test.
 
 ### Verification Approach
 
@@ -27,24 +29,35 @@ in-memory strings.
 ### Acceptance Criteria
 
 All scenarios below pass on every target framework. A document that is not well-formed XML, that lacks its root element
-(`<TestRun` for TRX, `<testsuites` for JUnit), that loses or changes the name, outcome, or duration of a test, or a
-results file that is not written by the tool is a failure.
+(`<TestRun` for TRX, `<testsuites` for JUnit), that loses or changes the name, outcome, or duration of a test, that
+writes an error element for a failed test, or a results file that is not written by the tool is a failure. The outcomes
+covered are `Passed` and `Failed`, the outcomes of a self-validation run.
 
 ### Test Scenarios
 
-**TRX Results**: A collection of results serializes to a TRX test run whose `UnitTestResult` elements carry the test
-names, the outcomes `Passed` and `Failed`, and the durations, and the deserializer returns the same values. A
-self-validation run with a `.trx` results path writes a TRX test run. This scenario is tested by
-`TestResults_Trx_Serialize_WritesWellFormedRunWithNamesOutcomesAndDurations`,
+**TRX Document**: A collection of three results serializes to a TRX test run with a `TestRun` root element and exactly
+one `UnitTestResult` element for each test. A self-validation run with a `.trx` results path writes a TRX test run. This
+scenario is tested by `TestResults_Trx_Serialize_WritesWellFormedRunWithOneResultPerTest`,
 `Validation_Run_WithTrxResultsFile_WritesTrxFile`, and
 `PrintMarkTool_ValidateWithTrxResults_Requested_GeneratesTrxFile`.
 
-**JUnit Results**: A collection of results serializes to a JUnit document whose test cases carry the test names and the
-durations in seconds, with a failure element on the failed test only, and the deserializer returns the same names,
-outcomes, and durations. A self-validation run with a `.xml` results path writes a JUnit document. This scenario is
-tested by `TestResults_JUnit_Serialize_WritesWellFormedSuitesWithNamesOutcomesAndDurations`,
+**TRX Fields**: The `UnitTestResult` elements carry the test names, the outcomes `Passed` and `Failed`, and the
+durations, and the deserializer returns the same values and the error message of the failed test. This scenario is
+tested by `TestResults_Trx_Serialize_WritesWellFormedRunWithNamesOutcomesAndDurations`.
+
+**JUnit Document**: A collection of three results serializes to a JUnit document with a `testsuites` root element and
+exactly one `testcase` element for each test. A self-validation run with a `.xml` results path writes a JUnit document.
+This scenario is tested by `TestResults_JUnit_Serialize_WritesWellFormedSuitesWithOneCasePerTest`,
 `Validation_Run_WithXmlResultsFile_WritesXmlFile`, and
 `PrintMarkTool_ValidateWithXmlResults_Requested_GeneratesJUnitFile`.
+
+**JUnit Fields**: The test cases carry the test names and the durations in seconds, a failure element on the failed test
+only, and no error element, and the deserializer returns the same names, outcomes, and durations. This scenario is
+tested by `TestResults_JUnit_Serialize_WritesWellFormedSuitesWithNamesOutcomesAndDurations`.
+
+**JUnit Failure**: The failed test is written with a failure element that carries its error message, there is no error
+element in the document, and the passed tests have neither. This scenario is tested by
+`TestResults_JUnit_Serialize_FailedTest_WritesFailureElementAndNoErrorElement`.
 
 The choice of the format by extension, the error for an unsupported extension, and the handling of write errors are
 behaviors of the Validation unit, not of the package, and are verified by the tests of that unit.

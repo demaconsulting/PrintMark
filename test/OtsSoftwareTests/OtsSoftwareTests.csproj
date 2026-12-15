@@ -63,6 +63,9 @@
     <PackageReference Include="DemaConsulting.FileScope" Version="0.1.0-beta.4" />
     <!-- Used by the tool to write its self-validation results; the version must match src/DemaConsulting.PrintMark.Tool. -->
     <PackageReference Include="DemaConsulting.TestResults" Version="1.10.0" />
+    <!-- DemaConsulting.HelpCards is a runtime OTS item of the tool, used here to prove its help command, validator, and
+         example runner with cards held in memory; the version must match src/DemaConsulting.PrintMark.Tool. -->
+    <PackageReference Include="DemaConsulting.HelpCards" Version="0.1.0" />
   </ItemGroup>
 
   <!-- The bundled Liberation Fonts files, embedded unmodified from the library sources so the tests read exactly the
