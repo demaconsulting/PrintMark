@@ -37,8 +37,9 @@ sections:
                   merge keys, null values (an empty value, a tilde, or the word null, with the advice to write none),
                   keys that are not text, duplicate keys in one map, and a second document that has content.
                 justification: |
-                  These constructs make a value depend on text elsewhere in the file, or give a key two meanings. Rejecting
-                  them keeps a reviewed file equal to what is built and closes the way for alias expansion attacks.
+                  These constructs make a value depend on text elsewhere in the file, or give a key two meanings.
+                  Rejecting them keeps a reviewed file equal to what is built and closes the way for alias expansion
+                  attacks.
                 tests:
                   - YamlReader_Read_NullValue_IsRejectedWithAdvice
                   - YamlReader_Read_ForbiddenConstruct_IsRejected
@@ -51,8 +52,8 @@ sections:
                   than 32 levels, or has more than 50 000 nodes, with a diagnostic, accepting nesting exactly at the
                   limit.
                 justification: |
-                  A file from outside the organization must not be able to make a build run out of memory or stack; fixed
-                  limits that are far above any real project file are cheap and easy to state.
+                  A file from outside the organization must not be able to make a build run out of memory or stack;
+                  fixed limits that are far above any real project file are cheap and easy to state.
                 tests:
                   - YamlReader_Read_VeryDeepNesting_IsRejectedByDepthCap
                   - YamlReader_Read_DepthAtLimit_AcceptedAndOneMoreRejected
@@ -66,8 +67,8 @@ sections:
                   exception, with a line offset and a severity that the caller chooses, so that front matter inside a
                   Markdown file reports the line in that file.
                 justification: |
-                  A mistake in a file is data, not a programming error: the author needs the file and line, and a failure
-                  to read one optional block must not stop the build.
+                  A mistake in a file is data, not a programming error: the author needs the file and line, and a
+                  failure to read one optional block must not stop the build.
                 tests:
                   - YamlReader_Read_MalformedFlowCollection_IsReportedNotThrown
                   - YamlReader_Read_WithOffsetAndWarningSeverity_ShiftsLinesAndSeverity

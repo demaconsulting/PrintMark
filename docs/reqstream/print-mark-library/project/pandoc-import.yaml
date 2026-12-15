@@ -19,8 +19,8 @@ sections:
                   to heading numbers, so that a documentation set builds with the same files, title, and metadata as
                   before, and refuse defaults without input files.
                 justification: |
-                  The point of the import is that an existing definition keeps working; metadata must keep its meaning, and
-                  a definition without input has nothing to build.
+                  The point of the import is that an existing definition keeps working; metadata must keep its
+                  meaning, and a definition without input has nothing to build.
                 tests:
                   - PandocImport_Parse_DocumentationDefinition_ImportsWithExpectedDiagnostics
                   - PandocImport_TitleText_DocumentationSet_ProvidesFrontMatterMetadata
@@ -33,7 +33,8 @@ sections:
                   with table-of-contents or toc (and use toc-depth as its depth), add none when they say false, and
                   refuse a depth outside 1 to 6.
                 justification: |
-                  Pandoc builds a table of contents from two keys; the import must give the reader the same front matter.
+                  Pandoc builds a table of contents from two keys; the import must give the reader the same front
+                  matter.
                 tests:
                   - PandocImport_Parse_TableOfContentsAndDepth_MakeTocPartBeforeBody
                   - PandocImport_Parse_TocForms_AreHandled

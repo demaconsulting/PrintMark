@@ -228,8 +228,9 @@ sections:
               file outside the document as a link to that address followed by the path of the file, and otherwise report
               the link and write its text without a link.
             justification: |
-              A document that is read as a PDF file cannot follow a path to a source file, but it can follow an address of
-              the repository that holds it; without a base address the reader must be told that the link is lost.
+              A document that is read as a PDF file cannot follow a path to a source file, but it can follow an
+              address of the repository that holds it; without a base address the reader must be told that the link is
+              lost.
             tests:
               - PrintMarkCompiler_Compile_LinkBaseUrl_MakesLinksToOtherFilesAbsolute
 

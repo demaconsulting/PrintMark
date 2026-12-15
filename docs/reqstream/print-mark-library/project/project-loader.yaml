@@ -64,8 +64,8 @@ sections:
                   when pages are laid out, expands to an invalid path, or is also an input file, report a missing field,
                   and use an output path from the command line exactly as given.
                 justification: |
-                  A title or version is data from a file; it must not be able to write outside the project folder or over a
-                  source file, whatever characters it holds.
+                  A title or version is data from a file; it must not be able to write outside the project folder or
+                  over a source file, whatever characters it holds.
                 tests:
                   - ProjectLoader_Load_OutputTemplate_ExpandsAndSanitizesFieldValues
                   - ProjectLoader_SanitizeFileNamePart_Value_IsHarmless
@@ -89,8 +89,8 @@ sections:
                   the scope refuses or that cannot be read as an error that names the file, load the files that are
                   permitted, and throw no exception for a refusal.
                 justification: |
-                  The caller decides what a project may read; a refusal is the expected answer to an untrusted project and
-                  must be reported, not crash the build.
+                  The caller decides what a project may read; a refusal is the expected answer to an untrusted project
+                  and must be reported, not crash the build.
                 tests:
                   - ProjectLoader_Load_WithinScope_RefusesFilesOutsideRoots
 
@@ -113,8 +113,8 @@ sections:
                   name given), give an extra file the relationship supplement unless it names one, and report a name
                   that is used twice and a file that cannot be read as errors.
                 justification: |
-                  Embedded files must be the files that were used, found again by a stable name, and one name must not hide
-                  another file.
+                  Embedded files must be the files that were used, found again by a stable name, and one name must not
+                  hide another file.
                 tests:
                   - ProjectLoader_Load_Attachments_ReadFilesWithUniqueNames
 
@@ -124,7 +124,7 @@ sections:
                   example a language that is not a language tag) as errors of the project, without throwing, and still
                   return a project that has errors.
                 justification: |
-                  The caller decides what to do with a project that has errors; an exception would hide the other problems
-                  that were found.
+                  The caller decides what to do with a project that has errors; an exception would hide the other
+                  problems that were found.
                 tests:
                   - ProjectLoader_Load_UnusableProjectFiles_ReportErrors

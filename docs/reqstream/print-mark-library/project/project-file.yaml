@@ -32,9 +32,9 @@ sections:
                   text ${.} standing for the folder of the file itself), normalize it to forward slashes, keep a rooted
                   path as written for the file scope to judge, and refuse an empty or malformed path with an error.
                 justification: |
-                  A project must build the same on every machine and from any working folder, and messages must not depend
-                  on the platform; whether a path may be read is the decision of the caller's file scope, not of the
-                  project.
+                  A project must build the same on every machine and from any working folder, and messages must not
+                  depend on the platform; whether a path may be read is the decision of the caller's file scope, not
+                  of the project.
                 tests:
                   - ProjectFile_Parse_CompleteFile_BindsAllKeysAndResolvesPaths
                   - ProjectFile_Paths_Resolve_RelativeTokenAndEmpty
@@ -107,8 +107,8 @@ sections:
                   absolute http or https address, with the project folder as the folder that paths are appended relative
                   to.
                 justification: |
-                  A link target made from a base address must be an address that a reader can follow; a relative text would
-                  produce links that go nowhere.
+                  A link target made from a base address must be an address that a reader can follow; a relative text
+                  would produce links that go nowhere.
                 tests:
                   - ProjectFile_Parse_LinkBaseUrl_IsReadAndValidated
 
@@ -137,8 +137,8 @@ sections:
                   The ProjectFile shall refuse, with an error at the place of the problem, a format version other than
                   1, a value of the wrong shape or outside the allowed words, and a project without content.
                 justification: |
-                  A project that is not what this version of the library understands must stop the build instead of giving a
-                  document that looks plausible and is wrong.
+                  A project that is not what this version of the library understands must stop the build instead of
+                  giving a document that looks plausible and is wrong.
                 tests:
                   - ProjectFile_Parse_Mistakes_AreErrors
 
@@ -147,7 +147,7 @@ sections:
                   The ProjectFile shall warn about a key that it does not know, with the line of the key and the nearest
                   known key, and ignore free-form keys that start with x- without a report.
                 justification: |
-                  A mistyped key would otherwise silently leave a setting at its default; free-form keys let teams add their
-                  own notes without noise.
+                  A mistyped key would otherwise silently leave a setting at its default; free-form keys let teams add
+                  their own notes without noise.
                 tests:
                   - ProjectFile_Parse_UnknownKey_WarnsWithSuggestion
