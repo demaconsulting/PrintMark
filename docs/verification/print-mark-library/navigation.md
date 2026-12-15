@@ -103,6 +103,12 @@ output that differs between two compilations of the same input is a failure.
 - `NavigationSubsystem_SampleProject_Compile_IsCleanAndNavigable`: the sample projects compile without warnings,
   pass the accessibility check, have an outline, and those with contents have links on the contents page and in the
   text.
+- `NavigationSubsystem_SampleProject_TechnicalBuildNotes_FooterShowsTemplateIdentity`: the technical build notes sample
+  compiles with no diagnostic above information, and on every page that has the footer the template number and revision
+  from the constants of its theme are on a line below the confidentiality line, in the cell that is on the other side
+  from "Page N of M" (the left cell on odd pages and the right cell on even pages), with the page number on the line of
+  the template (the bottom of the row). This is an acceptance check of the sample; the requirements for theme constants
+  are verified at the library, Theming, Layout, and Project levels.
 
 #### Lists and Table of Contents
 

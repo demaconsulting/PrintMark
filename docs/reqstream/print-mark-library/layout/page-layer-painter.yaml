@@ -184,3 +184,40 @@ sections:
                 tests:
                   - PageLayerPainter_Paint_HeaderFirstNone_FirstPageHasNoTextAndNoRule
                   - PageLayerPainter_Paint_FooterFirstNone_FirstPageHasNoRule
+
+              - id: PrintMark-PageLayerPainter-CellValign
+                title: >-
+                  The PageLayerPainter shall place each cell of a header or footer row at the top, in the middle, or at
+                  the bottom of the height of the row (the height of its tallest cell), as the alignment of the cell,
+                  else of its row, else top says, moving the box, the lines, and the rule of the cell as one block,
+                  and shall place a row without alignment exactly as a row aligned at the top.
+                justification: |
+                  A page number must stand on the last line of a taller neighbor without padding lines, a cell with a
+                  badge must keep its background, text, and rule together, and a theme that does not use the feature
+                  must not change.
+                tests:
+                  - PageLayerPainter_Paint_FooterCellsOfDifferentHeight_AlignTopMiddleBottom
+                  - PageLayerPainter_Paint_BottomAlignedCellWithBoxAndRule_MovesAsOneBlock
+                  - PageLayerPainter_Paint_NoValign_IsIdenticalToTopAlignment
+
+              - id: PrintMark-PageLayerPainter-CellValignTagging
+                title: >-
+                  The PageLayerPainter shall keep, for an aligned cell, the header or footer role of its text, the
+                  decoration role of its box and rule, and the extent of its row, so that the alignment moves only the
+                  position of the items.
+                justification: |
+                  Running text and its decoration are artifacts of the page; an alignment must not make them content of
+                  the document or change the space that the furniture reserves.
+                tests:
+                  - PageLayerPainter_Paint_CellValign_KeepsHeaderFooterRoleAndRowExtent
+
+              - id: PrintMark-PageLayerPainter-ThemeConstantLayerSources
+                title: >-
+                  The PageLayerPainter shall expand {theme.name} in the source of an image layer, in the condition of a
+                  layer, and in the text of a layer, with the constants of the theme, so that a constant chooses the
+                  picture, switches the layer, and fills its text.
+                justification: |
+                  The painter expands every field that a layer reads with the field context of the page; the constants
+                  must be readable in the three places where a layer reads fields, not only in its text.
+                tests:
+                  - PageLayerPainter_Paint_ThemeConstants_ExpandInImageSourceConditionAndText

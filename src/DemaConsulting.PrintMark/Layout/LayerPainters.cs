@@ -33,6 +33,7 @@ internal sealed class PageFieldContext : FieldContext
     /// <param name="pagesTotal">The number of pages in the file.</param>
     /// <param name="section">The text of the current section heading, or empty.</param>
     /// <param name="sectionNumber">The number of the current section heading, or empty.</param>
+    /// <param name="constants">The theme constants by name without the <c>theme.</c> prefix, or null for none.</param>
     public PageFieldContext(
         MetaMap metadata,
         IReadOnlyDictionary<string, string> part,
@@ -41,8 +42,9 @@ internal sealed class PageFieldContext : FieldContext
         int pagesInRun,
         int pagesTotal,
         string section,
-        string sectionNumber)
-        : base(metadata, part, strict)
+        string sectionNumber,
+        IReadOnlyDictionary<string, string>? constants = null)
+        : base(metadata, part, strict, constants)
     {
         var invariant = CultureInfo.InvariantCulture;
         _late = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -351,6 +353,12 @@ internal static class LayerPainters
     /// <summary>
     ///     Paints the row of a header or footer: the cells with their boxes and cell rules.
     /// </summary>
+    /// <remarks>
+    ///     The row is as high as its tallest cell. Each cell is a block (its box, its lines of text, and its cell rule)
+    ///     that stands at the top of the row, in the middle of it, or at the bottom of it, as the <c>valign</c> of the
+    ///     cell, else of the row, else top says. Only the position of the block changes: the extent of the row, the
+    ///     widths, and the artifact roles of the placed items stay the same.
+    /// </remarks>
     /// <param name="layer">The row layer.</param>
     /// <param name="template">The template of the page.</param>
     /// <param name="frame">The content frame of the page.</param>
@@ -434,12 +442,22 @@ internal static class LayerPainters
             var padding = box?.Padding ?? new Insets(0, 0, 0, 0);
             var linesHeight = lines.Count * lineHeight;
             var boxHeight = Math.Max(box?.Height ?? 0, linesHeight + padding.Top + padding.Bottom);
+
+            // The whole block of the cell (box, text, and cell rule) moves down inside the row height as one: nothing
+            // for top (the default), half of the free height for middle, all of it for bottom
+            var freeHeight = rowHeight - BlockHeight(cell, style, lines.Count);
+            var cellTop = top + ((cell.Valign ?? layer.Row.Valign ?? ContentValign.Top) switch
+            {
+                ContentValign.Middle => freeHeight / 2,
+                ContentValign.Bottom => freeHeight,
+                _ => 0
+            });
             if (box is { Background: { } background })
             {
-                items.Add(new PlacedShape(new Area(outerX, top, outer, boxHeight), false, 1, 0, background, null, 0, box.Radius));
+                items.Add(new PlacedShape(new Area(outerX, cellTop, outer, boxHeight), false, 1, 0, background, null, 0, box.Radius));
             }
 
-            var textTop = top + (box is null ? 0 : padding.Top + Math.Max(0, (boxHeight - padding.Top - padding.Bottom - linesHeight) / 2));
+            var textTop = cellTop + (box is null ? 0 : padding.Top + Math.Max(0, (boxHeight - padding.Top - padding.Bottom - linesHeight) / 2));
             for (var k = 0; k < lines.Count; k++)
             {
                 var text = FitToWidth(lines[k], face, style.Size, outer - (box is null ? 0 : padding.Left + padding.Right));
@@ -460,7 +478,7 @@ internal static class LayerPainters
 
             if (cell.Rule is { } rule)
             {
-                var y = top + boxHeight + CellRuleGap;
+                var y = cellTop + boxHeight + CellRuleGap;
                 if (rule.Style == RuleLineStyle.Single)
                 {
                     items.Add(new PlacedRule(new Area(outerX, y, outer, rule.Thickness), rule.Color));

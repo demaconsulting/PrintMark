@@ -890,6 +890,228 @@ public class LayoutSubsystemTests
     }
 
     /// <summary>
+    ///     Proves that a footer with a two-line cell, a theme constant on its second line, and a bottom-aligned page number
+    ///     puts the page number on the second line, on the bottom line of the footer, on odd and on even pages, and that
+    ///     the footer stays inside the page and outside the content.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_Paginate_FooterWithValign_PlacesPageNumberOnSecondLine()
+    {
+        // Arrange
+        var theme = TemplateTheme("""
+            constants: {pn: OI-TPL-2207, rev: D}
+            page-templates:
+              default:
+                size: letter
+                margins: {top: 72, bottom: 72, left: 72, right: 72}
+                footer-distance: 36
+                footer:
+                  all: none
+                  odd:
+                    valign: bottom
+                    left: ["Confidential", "Template: {theme.pn} Rev {theme.rev}"]
+                    right: "Page {page} of {pages}"
+                  even:
+                    valign: bottom
+                    left: "Page {page} of {pages}"
+                    right: ["Confidential", "Template: {theme.pn} Rev {theme.rev}"]
+            """);
+        PartInput[] parts =
+        [
+            new PartInput("a", 0, null, false, Doc(Para("First page."))),
+            new PartInput("b", 1, null, false, Doc(Para("Second page."))) { Start = PartStart.Next }
+        ];
+
+        // Act
+        var layout = PaginateParts(parts, theme);
+
+        // Assert
+        Assert.Equal(2, layout.PageCount);
+        foreach (var (page, pageText) in new[] { (layout.Pages[0], "Page 1 of 2"), (layout.Pages[1], "Page 2 of 2") })
+        {
+            var footer = page.Items.OfType<PlacedText>().Where(text => text.Role == ItemRole.Footer).ToList();
+            var number = footer.Single(text => text.Text == pageText);
+            var first = footer.Single(text => text.Text == "Confidential");
+            var second = footer.Single(text => text.Text == "Template: OI-TPL-2207 Rev D");
+            Assert.Equal(3, footer.Count);
+            Assert.Equal(second.Bounds.Y, number.Bounds.Y, 0.001);
+            Assert.Equal(792 - 36, number.Bounds.Bottom, 0.001);
+            Assert.True(first.Bounds.Bottom <= second.Bounds.Y + 0.001, "the first line stands above the second");
+        }
+
+        // Assert: the page number is at the right edge on odd pages and at the left edge on even pages
+        Assert.Equal(540, layout.Pages[0].Items.OfType<PlacedText>().Single(text => text.Text == "Page 1 of 2").Bounds.Right, 0.05);
+        Assert.Equal(72, layout.Pages[1].Items.OfType<PlacedText>().Single(text => text.Text == "Page 2 of 2").Bounds.X, 0.05);
+        Assert.DoesNotContain(layout.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+    }
+
+    /// <summary>
+    ///     Builds a theme with a footer whose left cell has three lines and whose right cell is the page number, with the
+    ///     vertical alignment of the row written as given.
+    /// </summary>
+    /// <param name="valign">The line that sets the alignment of the row (indented to the row), or empty for none.</param>
+    /// <returns>The bound theme.</returns>
+    private static Theme ThreeLineFooterTheme(string valign) =>
+        TemplateTheme(
+            "page-templates:\n  default:\n    size: letter\n    margins: {top: 72, bottom: 72, left: 72, right: 72}\n    footer-distance: 36\n"
+            + "    footer:\n      rule: {style: single, thickness: 1pt, color: \"#444444\"}\n      all:\n"
+            + valign
+            + "        left: [one, two, three]\n        right: \"Page {page}\"\n");
+
+    /// <summary>
+    ///     Proves that a cell of a footer is placed at the top, in the middle, or at the bottom of the height of its row,
+    ///     as the alignment says, and that without any alignment it is placed at the top, exactly as with top, while the
+    ///     tallest cell stays where it is.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_Paginate_FooterValign_TopMiddleBottomAndNone_PlaceTheCellInTheRow()
+    {
+        // Arrange
+        PartInput[] parts = [new PartInput("a", 0, null, false, Doc(Para("Body.")))];
+
+        // Act
+        var none = PaginateParts(parts, ThreeLineFooterTheme(string.Empty));
+        var top = PaginateParts(parts, ThreeLineFooterTheme("        valign: top\n"));
+        var middle = PaginateParts(parts, ThreeLineFooterTheme("        valign: middle\n"));
+        var bottom = PaginateParts(parts, ThreeLineFooterTheme("        valign: bottom\n"));
+
+        // Assert
+        PlacedText Footer(PageLayout layout, string text) =>
+            layout.Pages[0].Items.OfType<PlacedText>().Single(item => item.Role == ItemRole.Footer && item.Text == text);
+        foreach (var layout in new[] { none, top, middle, bottom })
+        {
+            // The tallest cell does not move, whatever the alignment of the others
+            Assert.Equal(Footer(none, "one").Bounds, Footer(layout, "one").Bounds);
+            Assert.Equal(Footer(none, "three").Bounds, Footer(layout, "three").Bounds);
+            Assert.DoesNotContain(layout.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        }
+
+        var one = Footer(none, "one").Bounds;
+        var three = Footer(none, "three").Bounds;
+        Assert.Equal(one.Y, Footer(none, "Page 1").Bounds.Y, 0.001);
+        Assert.Equal(one.Y, Footer(top, "Page 1").Bounds.Y, 0.001);
+        var number = Footer(middle, "Page 1").Bounds;
+        Assert.Equal((one.Y + three.Bottom) / 2, number.Y + (number.Height / 2), 0.5);
+        Assert.Equal(three.Bottom, Footer(bottom, "Page 1").Bounds.Bottom, 0.001);
+    }
+
+    /// <summary>
+    ///     Proves that aligning a cell moves only its position: the items keep their roles (the footer text stays running
+    ///     text, outside the content), the rule and the number of items stay, the space that the footer reserves does not
+    ///     change, so the content of the page stays where it is, and a row without alignment is the same as one at the top.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_Paginate_FooterValign_KeepsRolesRuleAndTheContentInPlace()
+    {
+        // Arrange
+        PartInput[] parts = [new PartInput("a", 0, null, false, Doc(Para(Words(900))))];
+
+        // Act
+        var none = PaginateParts(parts, ThreeLineFooterTheme(string.Empty));
+        var top = PaginateParts(parts, ThreeLineFooterTheme("        valign: top\n"));
+        var bottom = PaginateParts(parts, ThreeLineFooterTheme("        valign: bottom\n"));
+
+        // Assert
+        Assert.True(none.PageCount >= 2);
+        Assert.Equal(none.PageCount, bottom.PageCount);
+        for (var index = 0; index < none.PageCount; index++)
+        {
+            var plain = none.Pages[index];
+            var aligned = bottom.Pages[index];
+            Assert.Equal(ContentOf(plain).Select(line => (line.Text, line.Bounds)), ContentOf(aligned).Select(line => (line.Text, line.Bounds)));
+            Assert.Equal(
+                plain.Items.OfType<PlacedText>().Select(item => (item.Role, item.Text)).Order().ToList(),
+                aligned.Items.OfType<PlacedText>().Select(item => (item.Role, item.Text)).Order().ToList());
+            Assert.Equal(plain.Items.OfType<PlacedRule>().Select(rule => rule.Bounds), aligned.Items.OfType<PlacedRule>().Select(rule => rule.Bounds));
+            Assert.Equal(plain.Items.Count, aligned.Items.Count);
+            Assert.Contains(aligned.Items.OfType<PlacedText>(), item => item.Role == ItemRole.Footer && item.Text == "three");
+            Assert.Equal(plain.Items.OfType<PlacedText>().Where(item => item.Role == ItemRole.Footer).Min(item => item.Bounds.Y), aligned.Items.OfType<PlacedText>().Where(item => item.Role == ItemRole.Footer).Min(item => item.Bounds.Y), 0.001);
+            Assert.Equal(top.Pages[index].Items.OfType<PlacedText>().Select(item => item.Bounds), plain.Items.OfType<PlacedText>().Select(item => item.Bounds));
+        }
+    }
+
+    /// <summary>
+    ///     Proves that the constants of the theme are in the fields of every text that layout makes from a theme: a header
+    ///     cell, a footer cell, a text layer, a watermark, and the text of an empty signatory group.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_Paginate_ThemeConstants_ReachFurnitureTextLayersWatermarkAndEmptySignatories()
+    {
+        // Arrange
+        var theme = TemplateTheme("""
+            constants: {pn: OI-7, mark: DRAFT-X, layer: LAYER-T, reason: signed elsewhere}
+            signatories:
+              groups:
+                - {id: approvers, key: approver, heading: Approvers, empty: "N/A - {theme.reason}"}
+            page-templates:
+              default:
+                size: letter
+                margins: {top: 72, bottom: 72, left: 72, right: 72}
+                header: {all: {left: "Head {theme.pn}"}}
+                footer: {all: {center: "Foot {theme.pn}"}}
+                layers:
+                  - {id: stamp, kind: text, box: {left: 72, width: 300, top: 300, height: 40}, text: "Layer {theme.layer}"}
+                  - {id: mark, kind: watermark, text: "{theme.mark}"}
+            """);
+        PartInput[] parts =
+        [
+            new PartInput("body", 0, null, false, Doc(Para("Body text."))),
+            new PartInput("sign", 1, null, false, Doc()) { Kind = PartKind.Signatories, Start = PartStart.Next }
+        ];
+
+        // Act
+        var layout = PaginateParts(parts, theme);
+
+        // Assert
+        Assert.DoesNotContain(layout.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        var first = layout.Pages[0];
+        Assert.Equal("Head OI-7", first.Items.OfType<PlacedText>().Single(text => text.Role == ItemRole.Header).Text);
+        Assert.Equal("Foot OI-7", first.Items.OfType<PlacedText>().Single(text => text.Role == ItemRole.Footer).Text);
+        var blocks = first.Items.OfType<PlacedTextBlock>().ToList();
+        Assert.Contains(blocks, block => !block.Watermark && block.Lines.Any(line => line.Text == "Layer LAYER-T"));
+        Assert.Contains(blocks, block => block.Watermark && block.Lines.Any(line => line.Text == "DRAFT-X"));
+        Assert.Contains("N/A - signed elsewhere", string.Join(" ", layout.Pages[1].Items.OfType<PlacedText>().Select(text => text.Text)), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the constants of the theme choose the picture of an image layer (through its source) and decide
+    ///     whether a layer is on the page (through its condition): a constant that is set shows the layer, a constant that
+    ///     is not defined and has an empty default hides it, with no diagnostic above information.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_Paginate_ThemeConstants_SelectImageSourceAndLayerCondition()
+    {
+        // Arrange: two pictures of different proportions; the constant names the tall one
+        using var scratch = DemaConsulting.FileScope.ScratchDirectory.Create("printmark_test_");
+        File.WriteAllBytes(Path.Join(scratch.Path, "wide.png"), TestImages.Png(40, 20));
+        File.WriteAllBytes(Path.Join(scratch.Path, "tall.png"), TestImages.Png(20, 40));
+        using var scope = DemaConsulting.FileScope.Scope.Trusted(scratch.Path);
+        var options = LayoutOptions.Default with { Images = new ImageLibrary(scope, ["."]) };
+        var theme = TemplateTheme("""
+            constants: {logo: tall, show: yes}
+            page-templates:
+              default:
+                size: letter
+                margins: {top: 72, bottom: 72, left: 72, right: 72}
+                layers:
+                  - {id: logo, kind: image, src: "{theme.logo}.png", fit: contain, box: {left: 72, top: 100, width: 100, height: 100}}
+                  - {id: shown, kind: text, when: "{theme.show}", box: {left: 72, width: 300, top: 300, height: 40}, text: SHOWN-LAYER}
+                  - {id: hidden, kind: text, when: "{theme.off|}", box: {left: 72, width: 300, top: 400, height: 40}, text: HIDDEN-LAYER}
+            """);
+
+        // Act
+        var layout = PaginateParts([new PartInput("a", 0, null, false, Doc(Para("Body.")))], theme, options);
+
+        // Assert: the tall picture (50 x 100 in a square box), the layer with the constant, and not the other one
+        Assert.DoesNotContain(layout.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        var picture = Assert.Single(layout.Pages[0].Items.OfType<PlacedPicture>());
+        Assert.Equal((50.0, 100.0), (picture.Draw.Width, picture.Draw.Height));
+        var lines = layout.Pages[0].Items.OfType<PlacedTextBlock>().SelectMany(block => block.Lines).Select(line => line.Text).ToList();
+        Assert.Contains("SHOWN-LAYER", lines);
+        Assert.DoesNotContain("HIDDEN-LAYER", lines);
+    }
+
+    /// <summary>
     ///     Proves that content boxes carry the structure elements the renderer needs: headings with their written
     ///     level, paragraphs, lists with items, labels, and bodies, quotations, code, and links.
     /// </summary>

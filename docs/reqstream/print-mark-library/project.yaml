@@ -272,6 +272,19 @@ sections:
             children:
               - PrintMark-ProjectLoader-OutputNameCommandLine
 
+          - id: PrintMark-Project-OutputNameThemeConstants
+            title: >-
+              The Project subsystem shall let the output name of a project use the constants of the theme as
+              {theme.name}, with the characters that a file name cannot hold replaced in their values, and shall use
+              the constants as the overrides of the project and the theme files give them.
+            justification: |
+              The name of a file may carry a template identity, and a constant must be as safe in a path as any other
+              value.
+            tests:
+              - ProjectSubsystem_Load_OutputTemplate_ExpandsThemeConstants
+            children:
+              - PrintMark-ProjectLoader-OutputNameThemeConstants
+
           - id: PrintMark-Project-Attachments
             title: >-
               The Project subsystem shall read the files that a project embeds in the PDF file (the project file and the

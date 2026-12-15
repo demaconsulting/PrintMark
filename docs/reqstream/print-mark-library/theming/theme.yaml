@@ -323,3 +323,14 @@ sections:
                 tests:
                   - Theme_Equality_SameValuesInSeparateLists_IsEqual
                   - Theme_Equality_AnyStyleSectionDiffers_IsNotEqual
+
+              - id: PrintMark-Theme-Constants
+                title: >-
+                  The Theme shall hold the constants of a theme as a read-only snapshot by name (empty when there are
+                  none), unaffected by a later change of the dictionary that was supplied, and shall count them in
+                  its equality and hash code, so that two themes that differ in a constant are unequal.
+                justification: |
+                  One theme serves many compilations, so its constants must not change after it is made, and a caller
+                  that compares themes to decide whether the output is the same must see a different constant.
+                tests:
+                  - Theme_Constants_AreASnapshotAndPartOfEquality

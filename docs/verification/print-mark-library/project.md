@@ -20,7 +20,8 @@ temporary folder of the machine; they need no network.
 ### Acceptance Criteria
 
 All scenarios below pass on every target framework. A setting that does not reach the project, a metadata value from the
-wrong level, an output path outside the project folder or with a field that is known only after layout, a mistake
+wrong level, an output path outside the project folder or with a field that is known only after layout, an output name
+whose theme constant is not the one that the theme files and overrides give, a mistake
 without its file and line, an exception where a diagnostic is expected, a file read outside the roots of the scope
 (including a theme file, an attachment, or the project file itself), or hostile YAML (including a null, a tag, an
 anchor, or a size, depth, or node count over its limit) that is accepted is a failure.
@@ -80,3 +81,8 @@ of `YamlReader`, `ProjectFile`, and `ProjectLoader`, which are listed in their o
 - `ProjectSubsystem_Load_AttachmentSettings_AreCarriedAndNamesAreUnique`: the description, relationship, media type, and
   explicit name of an attachment are carried, the defaults differ between the project files and the extra files, the
   names are relative to the project folder, and two attachments with one name are an error.
+- `ProjectSubsystem_Load_OutputTemplate_ExpandsThemeConstants`: an output name with `{theme.name}` is expanded with the
+  constant of a theme file of the project, a constant of the overrides of the project wins over the file, the
+  characters of a constant that a file name cannot hold (a slash, a colon, and a double dot) are replaced so that the
+  resolved path is `Doc-a-b-c-d.pdf` for the value `a/b:c..d`, and an undefined constant with a default takes the
+  default without a diagnostic.

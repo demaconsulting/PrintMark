@@ -21,8 +21,9 @@ All scenarios below pass on every target framework. A wrong content area, a styl
 values, a heading style of the wrong level, a level or a heading count other than six that is accepted, a color text
 that is not exactly #RRGGBB and is accepted, a length that is converted wrongly or that is accepted from text that is
 not a length, a theme that changes when a list that was supplied for it is changed, a variant that changes its original,
-two themes that are equal although one section differs, a default that is missing or wrong, an admonition name that has
-no style, or a color of the default token palette that is not readable on the code panel is a failure.
+two themes that are equal although one section (or one constant) differs, a default that is missing or wrong, an
+admonition name that has no style, or a color of the default token palette that is not readable on the code panel is a
+failure.
 
 #### Test Scenarios
 
@@ -106,3 +107,7 @@ no style, or a color of the default token palette that is not readable on the co
   code style and not assumed.
 - `Theme_CodeStyle_TokenPaletteAndDefaults_AreReturned`: each kind of token returns the color given for it, the values
   given for highlight, line numbers, and caption are in effect, and the defaults apply otherwise.
+- `Theme_Constants_AreASnapshotAndPartOfEquality`: a theme has no constants by default; constants that are supplied are
+  copied (a later change of the supplied dictionary does not reach the theme, a null value is rejected, and the
+  dictionary that is read cannot be modified); two themes with the same constants are equal with the same hash code, and
+  one extra, missing, or different constant makes them unequal.

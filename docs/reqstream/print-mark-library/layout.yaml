@@ -257,6 +257,57 @@ sections:
               - PrintMark-PageLayerPainter-HeaderFooterWidths
               - PrintMark-PageLayerPainter-HeaderFooterFirstPage
 
+          - id: PrintMark-Layout-CellValign
+            title: >-
+              The Layout subsystem shall place each cell of a header or footer row at the top, in the middle, or at the
+              bottom of the height of the row, as its alignment says, moving the box, the text, and the rule of the
+              cell as one block, and drawing a row without alignment exactly as a row aligned at the top.
+            justification: |
+              A page number must sit on the last line of a taller neighbor cell without padding lines, and a theme that
+              does not use the feature must not change.
+            tests:
+              - LayoutSubsystem_Paginate_FooterWithValign_PlacesPageNumberOnSecondLine
+              - LayoutSubsystem_Paginate_FooterValign_TopMiddleBottomAndNone_PlaceTheCellInTheRow
+            children:
+              - PrintMark-PageLayerPainter-CellValign
+
+          - id: PrintMark-Layout-CellValignTagging
+            title: >-
+              The Layout subsystem shall keep, for an aligned cell, the height of the row, the space that the row
+              reserves, the roles of the placed items, and the position of the content of the page.
+            justification: |
+              The furniture must still be artifacts of the page and must not move the content, whatever the alignment of
+              its cells.
+            tests:
+              - LayoutSubsystem_Paginate_FooterValign_KeepsRolesRuleAndTheContentInPlace
+            children:
+              - PrintMark-PageLayerPainter-CellValignTagging
+
+          - id: PrintMark-Layout-ThemeConstantFields
+            title: >-
+              The Layout subsystem shall give the constants of the theme to the fields of the header and footer, the
+              text layers, the watermark, and the text of an empty signatory group.
+            justification: |
+              A template identity shown on every page, or in a watermark or an empty signatory group, must come from
+              the theme wherever running text is made.
+            tests:
+              - LayoutSubsystem_Paginate_ThemeConstants_ReachFurnitureTextLayersWatermarkAndEmptySignatories
+            children:
+              - PrintMark-Paginator-ThemeConstantFields
+
+          - id: PrintMark-Layout-ThemeConstantLayerSources
+            title: >-
+              The Layout subsystem shall give the constants of the theme to the source of an image layer and to the
+              condition of a layer, so that a constant chooses the picture and decides whether the layer is drawn.
+            justification: |
+              A theme that is built for several sites picks the logo and the layers of a site from one constant instead
+              of from one theme per site.
+            tests:
+              - LayoutSubsystem_Paginate_ThemeConstants_SelectImageSourceAndLayerCondition
+            children:
+              - PrintMark-Paginator-ThemeConstantLayerSources
+              - PrintMark-PageLayerPainter-ThemeConstantLayerSources
+
           - id: PrintMark-Layout-Fonts
             title: >-
               The Layout subsystem shall measure and draw all text with the same font faces, selecting the face by

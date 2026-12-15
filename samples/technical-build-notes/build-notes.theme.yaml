@@ -3,6 +3,9 @@ printmark-theme: 1
 name: Technical Build Notes
 extends: default
 palette: {ink: "#1A1A1A", rule: "#4B5563", accent: "#1D3557"}
+# Constants identify this template, not the document: the template part number and revision are printed in the footer
+# with {theme.template-pn} and {theme.template-rev}, beside the document identity that comes from the metadata
+constants: {template-pn: OI-TPL-2207, template-rev: D}
 typography: {kerning: true, justify: true, widows: 2, orphans: 2}
 heading-numbers: {format: "{1}.{2}.{3}", depth: 3}
 signatories:
@@ -73,11 +76,17 @@ page-templates:
       rule: {style: single, color: $rule, thickness: 1pt}
       all: none
       odd:
-        left: "{company} Proprietary, Confidential Information of {customer}"
+        valign: bottom
+        left:
+          - "{company} Proprietary, Confidential Information of {customer}"
+          - "Template: {theme.template-pn} Rev {theme.template-rev}"
         right: "Page {page} of {pages}"
       even:
+        valign: bottom
         left: "Page {page} of {pages}"
-        right: "{company} Proprietary, Confidential Information of {customer}"
+        right:
+          - "{company} Proprietary, Confidential Information of {customer}"
+          - "Template: {theme.template-pn} Rev {theme.template-rev}"
   legacy-cover:
     inherits: default
     layers:

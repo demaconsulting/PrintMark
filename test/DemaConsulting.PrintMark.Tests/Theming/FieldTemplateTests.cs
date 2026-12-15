@@ -375,4 +375,147 @@ public class FieldTemplateTests
             return true;
         }
     }
+
+    /// <summary>
+    ///     The theme constants of the tests.
+    /// </summary>
+    private static readonly Dictionary<string, string> Constants = new()
+    {
+        ["template-pn"] = "OI-TPL-2207",
+        ["template.rev"] = "D",
+        ["blank"] = string.Empty,
+        ["braces"] = "{title} and {{x}}",
+        ["slashed"] = "a/b:c"
+    };
+
+    private static FieldContext WithConstants(bool strict = false, MetaMap? metadata = null) =>
+        new(metadata ?? Meta, null, strict, Constants);
+
+    /// <summary>
+    ///     Proves that a theme constant expands, that a default is not used for a defined constant, that literal braces
+    ///     around it still work, and that nothing is reported.
+    /// </summary>
+    [Fact]
+    public void FieldTemplate_Expand_ThemeConstant_ExpandsWithDefaultAndLiteralBraces()
+    {
+        // Act
+        var result = Expand("{{{theme.template-pn}}} Rev {theme.template.rev|X} {theme.nothing|none yet}", out var diagnostics, WithConstants());
+
+        // Assert
+        Assert.Equal("{OI-TPL-2207} Rev D none yet", result);
+        Assert.Empty(diagnostics);
+    }
+
+    /// <summary>
+    ///     Proves that a name with the prefix theme. always reads the constants and never the metadata, and that a
+    ///     metadata value at the same path is reported as a warning with the bad-field code.
+    /// </summary>
+    [Fact]
+    public void FieldTemplate_Expand_ThemePrefix_NeverReadsMetadataAndWarnsWhenShadowed()
+    {
+        // Arrange: the metadata has a map named theme with a child that is also a constant, and one that is not
+        var metadata = Load("title: Guide\ntheme:\n  template-pn: FROM-METADATA\n  other: from-metadata\n");
+
+        // Act
+        var shadowed = Expand("{theme.template-pn}", out var shadowedDiagnostics, WithConstants(metadata: metadata));
+        var notAConstant = Expand("[{theme.other}]", out var otherDiagnostics, WithConstants(metadata: metadata));
+
+        // Assert: the constant wins with a warning; the metadata child is not readable through the prefix
+        Assert.Equal("OI-TPL-2207", shadowed);
+        var warning = Assert.Single(shadowedDiagnostics);
+        Assert.Equal((DiagnosticCodes.BadField, DiagnosticSeverity.Warning), (warning.Code, warning.Severity));
+        Assert.Equal(("t.yaml", 7), (warning.Source, warning.Line ?? 0));
+        Assert.Contains("theme.template-pn", warning.Message, StringComparison.Ordinal);
+        Assert.Equal("[]", notAConstant);
+        Assert.Contains(otherDiagnostics, d => d.Code == DiagnosticCodes.BadField && d.Severity == DiagnosticSeverity.Warning);
+        Assert.Contains(otherDiagnostics, d => d.Code == DiagnosticCodes.MissingField);
+    }
+
+    /// <summary>
+    ///     Proves that the bare name theme is still a metadata key, and that a map named theme in the metadata is not
+    ///     reachable through the constants.
+    /// </summary>
+    [Fact]
+    public void FieldTemplate_Expand_BareThemeKey_StillReadsMetadata()
+    {
+        // Arrange
+        var metadata = Load("theme: Dark\n");
+
+        // Act
+        var result = Expand("{theme}", out var diagnostics, WithConstants(metadata: metadata));
+
+        // Assert
+        Assert.Equal("Dark", result);
+        Assert.Empty(diagnostics);
+    }
+
+    /// <summary>
+    ///     Proves that a missing constant expands to nothing with a missing-field Info (Warning when strict) that
+    ///     names the constant and how to define it.
+    /// </summary>
+    [Fact]
+    public void FieldTemplate_Expand_MissingThemeConstant_ReportsPm0015InfoOrWarningWhenStrict()
+    {
+        // Act
+        var normal = Expand("a{theme.nothing}b", out var normalDiagnostics, WithConstants());
+        Expand("{theme.nothing}", out var strictDiagnostics, WithConstants(strict: true));
+        Expand("{theme.template}", out var groupDiagnostics, WithConstants());
+
+        // Assert
+        Assert.Equal("ab", normal);
+        var info = Assert.Single(normalDiagnostics);
+        Assert.Equal((DiagnosticCodes.MissingField, DiagnosticSeverity.Info), (info.Code, info.Severity));
+        Assert.Equal(("t.yaml", 7), (info.Source, info.Line ?? 0));
+        Assert.Contains("theme constant", info.Message, StringComparison.Ordinal);
+        Assert.Contains("constants", info.Message, StringComparison.Ordinal);
+        Assert.Equal(DiagnosticSeverity.Warning, Assert.Single(strictDiagnostics).Severity);
+
+        // A group of dotted names is not itself a value
+        Assert.Equal(DiagnosticCodes.MissingField, Assert.Single(groupDiagnostics).Code);
+    }
+
+    /// <summary>
+    ///     Proves that a constant that is deliberately empty is silent and takes the default.
+    /// </summary>
+    [Fact]
+    public void FieldTemplate_Expand_EmptyConstant_IsSilentAndTakesTheDefault()
+    {
+        // Act
+        var plain = Expand("[{theme.blank}]", out var plainDiagnostics, WithConstants());
+        var withDefault = Expand("[{theme.blank|D}]", out var defaultDiagnostics, WithConstants());
+
+        // Assert
+        Assert.Equal("[]", plain);
+        Assert.Empty(plainDiagnostics);
+        Assert.Equal("[D]", withDefault);
+        Assert.Empty(defaultDiagnostics);
+    }
+
+    /// <summary>
+    ///     Proves that the value of a constant is literal text: braces inside it are not expanded again.
+    /// </summary>
+    [Fact]
+    public void FieldTemplate_Expand_ConstantValueWithBraces_IsNotReExpanded()
+    {
+        // Act
+        var result = Expand("{theme.braces}", out var diagnostics, WithConstants());
+
+        // Assert
+        Assert.Equal("{title} and {{x}}", result);
+        Assert.Empty(diagnostics);
+    }
+
+    /// <summary>
+    ///     Proves that the value filter of the caller applies to the value of a constant but not to the literal text.
+    /// </summary>
+    [Fact]
+    public void FieldTemplate_Expand_ConstantWithFilter_FilterAppliesToValue()
+    {
+        // Act
+        var result = Expand("a/{theme.slashed}", out var diagnostics, WithConstants(), value => value.Replace('/', '-').Replace(':', '-'));
+
+        // Assert
+        Assert.Equal("a/a-b-c", result);
+        Assert.Empty(diagnostics);
+    }
 }

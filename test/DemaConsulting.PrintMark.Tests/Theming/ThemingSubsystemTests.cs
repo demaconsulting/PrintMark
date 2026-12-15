@@ -941,6 +941,208 @@ public class ThemingSubsystemTests
     }
 
     /// <summary>
+    ///     Proves that the constants of a theme layer like the rest of the theme (a higher layer wins by name) and that
+    ///     no document metadata, not even a key with the name of a constant, changes them.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_Constants_LayerAndAreNotChangedByMetadata()
+    {
+        // Arrange: a theme file layer and a project overrides layer on top of the built-in theme, and metadata that tries
+        // to set the same names (as a top-level key, as a map named theme, and as a dotted key)
+        var diagnostics = new List<Diagnostic>();
+        var file = ThemeLayers.FromText("printmark-theme: 1\nconstants: {template-pn: OI-TPL-2207, template-rev: D}\n", "t.yaml", diagnostics)!;
+        var overrides = ThemeLayers.FromText("printmark-theme: 1\nconstants: {template-rev: E}\n", "overrides", diagnostics)!;
+        var theme = ThemeBinder.Bind(ThemeLayers.Layer([ThemeLayers.BuiltIn(), file, overrides]), diagnostics);
+        var metadata = MetaMap.Empty
+            .With("template-pn", new MetaScalar("FROM-METADATA"))
+            .With("theme", MetaMap.Empty.With("template-rev", new MetaScalar("FROM-METADATA")));
+
+        // Act
+        var context = new FieldContext(metadata, null, false, theme.Constants);
+        var expanded = FieldTemplate.Expand("{theme.template-pn} Rev {theme.template-rev} / {template-pn}", context, diagnostics);
+
+        // Assert: the overrides win over the file, the metadata never wins over a constant, and the metadata key that is
+        // read through its own name is still the metadata value
+        Assert.Equal(["template-pn", "template-rev"], theme.Constants.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal("OI-TPL-2207 Rev E / FROM-METADATA", expanded);
+        Assert.Equal(DiagnosticSeverity.Warning, Assert.Single(diagnostics).Severity);
+    }
+
+    /// <summary>
+    ///     Proves that the prefix theme. reads the constants of the theme even when the metadata has a map named theme,
+    ///     that the bare name theme stays a metadata key, and that a constant that is not defined is reported as a
+    ///     missing field.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_Fields_ThemeNamespace_WinsOverMetadataKeyTheme()
+    {
+        // Arrange
+        var diagnostics = new List<Diagnostic>();
+        var theme = BindOverBuiltIn("constants: {pn: X}\n", diagnostics);
+        var metadata = MetaMap.Empty.With("theme", MetaMap.Empty.With("pn", new MetaScalar("M")).With("other", new MetaScalar("O")));
+        var context = new FieldContext(metadata, null, false, theme.Constants);
+
+        // Act
+        var constant = FieldTemplate.Expand("{theme.pn}", context, diagnostics);
+        var bare = FieldTemplate.Expand("{theme}", context, diagnostics);
+        var hidden = FieldTemplate.Expand("{theme.other}", context, diagnostics);
+
+        // Assert: the constant wins with a PM0016 warning; the bare key is the metadata; the metadata child is hidden
+        Assert.Equal("X", constant);
+        Assert.Equal("M, O", bare);
+        Assert.Equal(string.Empty, hidden);
+        Assert.Equal(2, diagnostics.Count(d => d is { Code: DiagnosticCodes.BadField, Severity: DiagnosticSeverity.Warning }));
+        Assert.Contains(diagnostics, d => d is { Code: DiagnosticCodes.MissingField, Severity: DiagnosticSeverity.Info });
+    }
+
+    /// <summary>
+    ///     Proves that a theme file binds the vertical alignment of the cells of a footer, from the footer, the row, and
+    ///     the cell, into the page template.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_PageTemplate_CellValign_BindsFromFooterRowAndCell()
+    {
+        // Arrange
+        const string yaml = """
+            page-templates:
+              default:
+                footer:
+                  all: none
+                  odd:
+                    valign: bottom
+                    left: ["Confidential", "Template {theme.pn}"]
+                    right: {text: "Page {page}", valign: top}
+
+            """;
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var template = BindOverBuiltIn(yaml, diagnostics).Templates["default"];
+
+        // Assert
+        Assert.Empty(diagnostics);
+        var row = template.Footer!.RowFor(PageSide.Recto, PageRole.Body)!;
+        Assert.Equal(ContentValign.Bottom, row.Valign);
+        Assert.Equal(2, row.Left!.Lines.Count);
+        Assert.Null(row.Left.Valign);
+        Assert.Equal(ContentValign.Top, row.Right!.Valign);
+    }
+
+    /// <summary>
+    ///     Proves that a theme file binds the vertical alignment at every level (cell over row, row over all, all over
+    ///     the footer itself), that middle is bound, that an absent alignment stays unset (the layout then uses top), and
+    ///     that a value that is not top, middle, or bottom is reported with the file and line of the value.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_PageTemplate_CellValign_PrecedenceMiddleDefaultAndInvalid()
+    {
+        // Arrange
+        const string yaml = """
+            page-templates:
+              default:
+                footer:
+                  valign: middle
+                  all:
+                    left: L
+                    right: {text: R, valign: bottom}
+                  odd: {valign: bottom}
+                  even:
+                    left: {text: L2, valign: top}
+                header:
+                  all:
+                    left: H
+                    valign: bottom
+              broken:
+                footer:
+                  all:
+                    left: {text: L, valign: sideways}
+                    valign: diagonal
+
+            """;
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var theme = BindOverBuiltIn(yaml, diagnostics);
+
+        // Assert: the cell wins over the row, the row over all, and all over the footer; middle is bound
+        var footer = theme.Templates["default"].Footer!;
+        Assert.Equal(ContentValign.Bottom, footer.Odd!.Valign);
+        Assert.Null(footer.Odd.Left!.Valign);
+        Assert.Equal(ContentValign.Bottom, footer.Odd.Right!.Valign);
+        Assert.Equal(ContentValign.Middle, footer.Even!.Valign);
+        Assert.Equal(ContentValign.Top, footer.Even.Left!.Valign);
+        Assert.Equal(ContentValign.Bottom, footer.Even.Right!.Valign);
+        Assert.Equal(ContentValign.Bottom, theme.Templates["default"].Header!.Odd!.Valign);
+
+        // Assert: nothing written means nothing bound, which the layout reads as top
+        var plain = BindOverBuiltIn("page-templates: {default: {footer: {all: {left: x}}}}\n", []).Templates["default"].Footer!.Odd!;
+        Assert.Null(plain.Valign);
+        Assert.Null(plain.Left!.Valign);
+
+        // Assert: both bad values are errors with the file and the line of the value, and the cell is still bound
+        var errors = diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).ToList();
+        Assert.Equal(2, errors.Count);
+        Assert.All(errors, error => Assert.Equal(DiagnosticCodes.ProjectFileProblem, error.Code));
+        Assert.All(errors, error => Assert.Contains("valign", error.Message, StringComparison.Ordinal));
+        Assert.All(errors, error => Assert.Equal(("project.theme.yaml", true), (error.Source, error.Line > 0)));
+        Assert.Equal("L", theme.Templates["broken"].Footer!.Odd!.Left!.Lines.Single());
+    }
+
+    /// <summary>
+    ///     Proves that constants are flattened to dotted names (maps and list items), that a name or a section that is not
+    ///     valid is reported with its file and line while the other constants are kept, and that a field reads a constant
+    ///     with a default, with literal braces, and through the value filter of its place, and reports one that is not
+    ///     defined.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_Constants_NestedNamesInvalidInputAndFieldRules_FollowTheRules()
+    {
+        // Arrange
+        const string yaml = """
+            constants:
+              org: {name: Acme, unit: {code: U/1}}
+              tags: [first, second]
+              empty: none
+              "bad name": x
+              ok: {"-no": y, fine: z}
+
+            """;
+        var diagnostics = new List<Diagnostic>();
+        var theme = BindOverBuiltIn(yaml, diagnostics);
+        var sectionDiagnostics = new List<Diagnostic>();
+        var broken = BindOverBuiltIn("constants: oops\n", sectionDiagnostics);
+        var context = new FieldContext(MetaMap.Empty, null, false, theme.Constants);
+        var fieldDiagnostics = new List<Diagnostic>();
+
+        // Act
+        var nested = FieldTemplate.Expand("{theme.org.name}/{theme.org.unit.code}/{theme.tags.1}[{theme.empty}]", context, fieldDiagnostics);
+        var defaulted = FieldTemplate.Expand("{theme.nothing|fallback}", context, fieldDiagnostics);
+        var literal = FieldTemplate.Expand("{{theme.org.name}} {theme.org.name}", context, fieldDiagnostics);
+        var filtered = FieldTemplate.Expand("{theme.org.unit.code}", context, fieldDiagnostics, null, null, value => value.Replace('/', '-'));
+        var missing = FieldTemplate.Expand("a{theme.nothing}b", context, fieldDiagnostics);
+
+        // Assert: the dotted names of the valid constants; the invalid name is reported and left out
+        Assert.Equal(["empty", "ok.fine", "org.name", "org.unit.code", "tags.0", "tags.1"], theme.Constants.Keys.Order(StringComparer.Ordinal));
+        var errors = diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).ToList();
+        Assert.Equal(2, errors.Count);
+        Assert.All(errors, error => Assert.Equal((DiagnosticCodes.ProjectFileProblem, "project.theme.yaml", true), (error.Code, error.Source, error.Line > 0)));
+        Assert.Contains(errors, error => error.Message.Contains("bad name", StringComparison.Ordinal));
+        Assert.Contains(errors, error => error.Message.Contains("-no", StringComparison.Ordinal));
+
+        // Assert: a section that is not a map is an error with its line and gives no constants
+        Assert.Equal((DiagnosticCodes.ProjectFileProblem, DiagnosticSeverity.Error), (Assert.Single(sectionDiagnostics).Code, sectionDiagnostics[0].Severity));
+        Assert.Empty(broken.Constants);
+
+        // Assert: the rules of every field; only the missing constant is reported, as a missing field
+        Assert.Equal("Acme/U/1/second[]", nested);
+        Assert.Equal("fallback", defaulted);
+        Assert.Equal("{theme.org.name} Acme", literal);
+        Assert.Equal("U-1", filtered);
+        Assert.Equal("ab", missing);
+        Assert.Equal(DiagnosticCodes.MissingField, Assert.Single(fieldDiagnostics).Code);
+    }
+
+    /// <summary>
     ///     A field context that supplies the page fields of a test, as the page painter does for real pages.
     /// </summary>
     private sealed class PageFields(MetaMap metadata) : FieldContext(metadata)

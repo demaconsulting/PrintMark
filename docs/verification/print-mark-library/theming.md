@@ -28,8 +28,9 @@ All scenarios below pass on every target framework. A missing style or running t
 dimension or margin that is wrong, a text color without enough contrast against the background it is drawn on, a
 difference between the two paper sizes other than the page, a command-line page size that does not replace the page
 size of a theme, a family that is not bundled, a variant that changes the default, a layer that changes a value it does
-not name or that loses against a higher layer, a problem in a theme that is not reported (with its source, line, hint,
-and severity) or that stops a usable theme from being produced, or a field that does not expand is a failure.
+not name or that loses against a higher layer, a constant that a lower layer keeps against a higher one or that the
+metadata can change or read through `{theme.name}`, a problem in a theme that is not reported (with its source, line,
+hint, and severity) or that stops a usable theme from being produced, or a field that does not expand is a failure.
 
 ### Test Scenarios
 
@@ -108,6 +109,27 @@ and severity) or that stops a usable theme from being produced, or a field that 
   information.
 - `ThemingSubsystem_Fields_DefaultsBracesAndSyntax_FollowTheRules`: a default for a missing field, literal braces, and a
   malformed field that is reported as an error.
+
+#### Theme Constants and Cell Alignment
+
+- `ThemingSubsystem_Constants_LayerAndAreNotChangedByMetadata`: constants of a theme file and of the overrides are
+  layered and bound (the overrides win by name and the others are kept), `{theme.name}` expands from them in a field
+  text, and metadata that carries values under the same names (as a key, and as a map named `theme`) does not change
+  any constant; the hidden metadata key is reported as a warning.
+- `ThemingSubsystem_Constants_NestedNamesInvalidInputAndFieldRules_FollowTheRules`: a `constants` section with nested
+  maps and a list is flattened to dotted names (`org.unit.code`, `tags.1`), `none` is an empty constant, a name that is
+  not valid and a section that is not a map are `PM0012` errors with the file and the line (the valid constants are
+  kept), and a field reads a constant with a default, with literal braces, through the value filter of its place, and
+  reports one that is not defined as a missing field (`PM0015`).
+- `ThemingSubsystem_Fields_ThemeNamespace_WinsOverMetadataKeyTheme`: a metadata map named `theme` does not reach
+  `{theme.name}`, which gives the constant and a bad-field warning, while the bare `{theme}` still reads the metadata.
+- `ThemingSubsystem_PageTemplate_CellValign_BindsFromFooterRowAndCell`: a footer whose odd row sets `valign: bottom`
+  with a two-line left cell and a right cell that sets `top` binds the alignment on the row and on the cell, and the
+  left cell carries none.
+- `ThemingSubsystem_PageTemplate_CellValign_PrecedenceMiddleDefaultAndInvalid`: the alignment of a cell wins over the
+  one of its row, the row (`odd` or `even`) over `all`, and `all` over the footer itself; `middle` is bound; a template
+  that writes none binds none (the layout reads that as top); and a value that is not `top`, `middle`, or `bottom` is a
+  `PM0012` error with the file and the line, at the cell and at the row, while the cell is still bound.
 
 #### Heading Numbers
 

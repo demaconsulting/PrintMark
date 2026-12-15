@@ -648,6 +648,102 @@ public class PaginatorTests
     }
 
     /// <summary>
+    ///     Proves that the constants of the theme reach every place that lays out field text: header and footer cells, a
+    ///     text layer, a watermark, and the empty text of a signatory group, and that a metadata value of the same name
+    ///     is not used.
+    /// </summary>
+    [Fact]
+    public void Paginator_Paginate_ThemeConstants_ReachFurnitureLayersWatermarkAndSignatoryEmpty()
+    {
+        // Arrange
+        const string yaml = """
+            printmark-theme: 1
+            constants: {pn: OI-7, mark: DRAFT-X, layer: LAYER-T, reason: signed elsewhere}
+            signatories:
+              groups:
+                - {id: approvers, key: approver, heading: Approvers, empty: "N/A - {theme.reason}"}
+            page-templates:
+              default:
+                size: letter
+                margins: {top: 72, bottom: 72, left: 72, right: 72}
+                header: {all: {left: "Head {theme.pn}"}}
+                footer: {all: {center: "Foot {theme.pn}"}}
+                layers:
+                  - {id: stamp, kind: text, box: {left: 72, width: 300, top: 300, height: 40}, text: "Layer {theme.layer}"}
+                  - {id: mark, kind: watermark, text: "{theme.mark}"}
+
+            """;
+        var diagnostics = new List<Diagnostic>();
+        var tree = ThemeLayers.FromText(yaml, "t.yaml", diagnostics)!;
+        var theme = ThemeBinder.Bind(ThemeLayers.Layer([ThemeLayers.BuiltIn(), tree]), diagnostics);
+        var metadata = MetaMap.Empty.With("title", new MetaScalar("Const")).With("theme", MetaMap.Empty.With("unrelated", new MetaScalar("x")));
+        PartInput[] parts =
+        [
+            new PartInput("body", 0, null, false, Doc(Para("Body text."))),
+            new PartInput("sign", 1, null, false, Doc()) { Kind = PartKind.Signatories, Start = PartStart.Next }
+        ];
+
+        // Act
+        var layout = Paginator.Paginate(parts, theme, FontLibrary.Default, metadata);
+
+        // Assert: nothing went wrong, and the constants are in the text of the pages
+        Assert.Empty(diagnostics);
+        Assert.DoesNotContain(layout.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        var first = layout.Pages[0];
+        Assert.Equal("Head OI-7", first.Items.OfType<PlacedText>().Single(text => text.Role == ItemRole.Header).Text);
+        Assert.Equal("Foot OI-7", first.Items.OfType<PlacedText>().Single(text => text.Role == ItemRole.Footer).Text);
+        var blocks = first.Items.OfType<PlacedTextBlock>().ToList();
+        Assert.Contains(blocks, block => !block.Watermark && block.Lines.Any(line => line.Text == "Layer LAYER-T"));
+        Assert.Contains(blocks, block => block.Watermark && block.Lines.Any(line => line.Text == "DRAFT-X"));
+        var signatures = string.Join(" ", layout.Pages[1].Items.OfType<PlacedText>().Select(text => text.Text));
+        Assert.Contains("N/A - signed elsewhere", signatures, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the paginator gives the constants of the theme to the field context of the source of an image layer
+    ///     and of the condition of a layer: the constant names the picture, and a layer whose condition reads a constant
+    ///     that is set is drawn while one whose condition reads a constant that is not defined (with an empty default)
+    ///     is not.
+    /// </summary>
+    [Fact]
+    public void Paginator_Paginate_ThemeConstants_ReachImageSourceAndLayerCondition()
+    {
+        // Arrange
+        using var scratch = DemaConsulting.FileScope.ScratchDirectory.Create("printmark_test_");
+        File.WriteAllBytes(Path.Join(scratch.Path, "wide.png"), TestImages.Png(40, 20));
+        File.WriteAllBytes(Path.Join(scratch.Path, "tall.png"), TestImages.Png(20, 40));
+        using var scope = DemaConsulting.FileScope.Scope.Trusted(scratch.Path);
+        const string yaml = """
+            printmark-theme: 1
+            constants: {logo: wide, show: yes}
+            page-templates:
+              default:
+                size: letter
+                margins: {top: 72, bottom: 72, left: 72, right: 72}
+                layers:
+                  - {id: logo, kind: image, src: "{theme.logo}.png", fit: contain, box: {left: 72, top: 100, width: 100, height: 100}}
+                  - {id: shown, kind: text, when: "{theme.show}", box: {left: 72, width: 300, top: 300, height: 40}, text: SHOWN}
+                  - {id: hidden, kind: text, when: "{theme.off|}", box: {left: 72, width: 300, top: 400, height: 40}, text: HIDDEN}
+
+            """;
+        var diagnostics = new List<Diagnostic>();
+        var theme = ThemeBinder.Bind(ThemeLayers.Layer([ThemeLayers.BuiltIn(), ThemeLayers.FromText(yaml, "t.yaml", diagnostics)!]), diagnostics);
+        var options = LayoutOptions.Default with { Images = new ImageLibrary(scope, ["."]) };
+
+        // Act
+        var layout = Paginator.Paginate([new PartInput("a", 0, null, false, Doc(Para("Body.")))], theme, FontLibrary.Default, MetaMap.Empty, false, options);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.DoesNotContain(layout.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        var picture = Assert.Single(layout.Pages[0].Items.OfType<PlacedPicture>());
+        Assert.Equal((100.0, 50.0), (picture.Draw.Width, picture.Draw.Height));
+        var lines = layout.Pages[0].Items.OfType<PlacedTextBlock>().SelectMany(block => block.Lines).Select(line => line.Text).ToList();
+        Assert.Contains("SHOWN", lines);
+        Assert.DoesNotContain("HIDDEN", lines);
+    }
+
+    /// <summary>
     ///     Proves that null arguments are rejected.
     /// </summary>
     [Fact]

@@ -130,7 +130,11 @@ one below the other from the top of the content area, moved down by the vertical
 `bottom` share the free room); the field context is made (the static fields of the metadata and the part, and the late
 fields `{page}`, `{page.number}`, `{pages}`, `{pages.total}`, `{physical-page}`, `{section}`, `{section-number}`, and
 `{part}`); the layers of the template are painted by `PageLayerPainter` (those behind the content go first in the item
-list, those in front last) and the header and footer by `LayerPainters` after the content. The headings of the page
+list, those in front last) and the header and footer by `LayerPainters` after the content. The constants of the theme
+(`theme.Constants`) are given to this field context, and to the static field context of a signatories part (the text
+shown for an empty group, taken from the theme of the part), so `{theme.name}` works in the header and footer, the text
+and image layers, the watermark, the condition of a layer, and the empty-group text; the metadata cannot supply them.
+The headings of the page
 become the entries of the outline when the theme turns bookmarks on, limited by the depth the theme sets and open down
 to the open depth. The layout carries the page labels only when the options ask for them.
 

@@ -19,7 +19,9 @@ No setup beyond the standard test runner.
 All scenarios below pass on every target framework. A field that expands to a wrong value, a default that is used when
 the field has a value or is not used when it is missing, a missing or malformed field that is not reported with the
 documented severity and code, a page field that is not taken from the context or that a metadata key can replace, a
-literal brace that is lost, a filter that changes the literal text, or a null argument that is accepted is a failure.
+literal brace that is lost, a filter that changes the literal text, a theme constant that is read from the metadata or
+that is expanded again, a metadata value that hides a constant without the warning, or a null argument that is accepted
+is a failure.
 
 #### Test Scenarios
 
@@ -67,3 +69,22 @@ literal brace that is lost, a filter that changes the literal text, or a null ar
   to nothing.
 - `FieldTemplate_Context_Defaults_HaveNoPartFieldsAndAreNotStrict`: a context made without part fields has none, is not
   strict, and knows no late field.
+
+##### Theme constants
+
+- `FieldTemplate_Expand_ThemeConstant_ExpandsWithDefaultAndLiteralBraces`: `{theme.name}` expands to the constant of the
+  context, a default is ignored when the constant has a value, and doubled braces around it stay literal.
+- `FieldTemplate_Expand_EmptyConstant_IsSilentAndTakesTheDefault`: a constant that is an empty text expands to nothing
+  without a report, and a default applies to it.
+- `FieldTemplate_Expand_ConstantValueWithBraces_IsNotReExpanded`: a constant whose value contains `{title}` expands to
+  that text as written, not to the title.
+- `FieldTemplate_Expand_ConstantWithFilter_FilterAppliesToValue`: the filter of the caller cleans the value of the
+  constant and not the text around it.
+- `FieldTemplate_Expand_ThemePrefix_NeverReadsMetadataAndWarnsWhenShadowed`: a `theme.` name is never read from the
+  metadata, and when the metadata has a value at the same path the expansion gives the constant and one bad-field
+  warning (`PM0016`).
+- `FieldTemplate_Expand_BareThemeKey_StillReadsMetadata`: a metadata key named `theme` is still read as `{theme}`, and
+  no constant answers it.
+- `FieldTemplate_Expand_MissingThemeConstant_ReportsPm0015InfoOrWarningWhenStrict`: an undefined constant expands to
+  nothing with a missing-field diagnostic (information, a warning when strict) with the source and line, and the
+  message names the constant.

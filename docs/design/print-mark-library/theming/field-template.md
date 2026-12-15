@@ -23,6 +23,7 @@ template is expanded against:
 | --- | --- |
 | `Metadata` | the metadata tree of the document |
 | `Part` | the static fields of the current part by name, without the prefix `part.` |
+| `Constants` | the constants of the theme by name, without the prefix `theme.` (empty when none are given) |
 | `Strict` | whether a missing field is reported as a warning instead of information |
 | `TryGetLateField` | virtual; supplies a field known only while pages are laid out; the base class knows none |
 | `LateFieldNames` | the names of the late fields, listed below |
@@ -35,6 +36,9 @@ The late fields are `page`, `page.number`, `pages`, `pages.total`, `physical-pag
 - `{name}` is a field; the name is a dotted path into the metadata (`author.0.name`), where `*` matches every key or
   index (`{author.*.name}`). A name that starts with `part.` is a field of the current part. Several values, a list, or
   a map expand to all their text values joined with a comma and a space.
+- `{theme.name}` is a constant of the theme; the name after the prefix is the dotted name that the theme gave (the
+  binder flattens nested maps and lists), and there is no wildcard. It is never read from the metadata. The bare name
+  `{theme}` is still an ordinary metadata key.
 - `{name|default}` uses the default when the field is missing or empty; `{name|}` is an empty default, which is silent.
 - `{{` and `}}` are literal braces.
 
@@ -50,19 +54,28 @@ of each field and not to the literal text, so that a caller that builds file nam
 Expansion of one field, in order: an expression with an empty name or an empty segment in its path is malformed; a name
 in `LateFieldNames` is asked of the context and, when the context does not know it, is an error (such a field cannot be
 used where pages are not laid out) - so a late field wins over a metadata key of the same name; a name that starts with
-`part.` is looked up in the part fields; any other name is looked up in the metadata. A path with a wildcard counts as
+`part.` is looked up in the part fields; a name that starts with `theme.` is looked up in the constants of the context
+and never in the metadata (a name that is not a constant is missing); any other name is looked up in the metadata. When
+the name starts with `theme.` and the metadata also has a value at that same path (a metadata map `theme`), the constant
+still wins and the expansion adds a warning with the code for a bad field that names the hidden metadata key. The value
+of a constant is literal text: it is not expanded again, so braces inside it stay as written and constants cannot refer
+to one another; the default, the value filter, and the doubled braces around it work as for any other field. A path with
+a wildcard counts as
 found when the wildcard matched at least one value, even when every matched value is deliberately empty; a path whose
 wildcard matches nothing is missing. A list index that is negative, beyond the list, or not a number is not found
 (nothing is thrown). A value that is found and not
 empty is the result; otherwise the default, when there is one; otherwise nothing. A field that is not found and has no
 default is reported as information (a warning when the context is strict); a value that exists but is empty (the keyword
-`none` in the metadata, or a wildcard of only such values) is a deliberate choice and is not reported.
+`none` in the metadata, or a wildcard of only such values, or a constant written as `none` or as an empty text) is a
+deliberate choice and is not reported. A constant that is not defined is reported with the code for a missing field and
+a message that names the constant and tells the author to define it under `constants` or to give a default.
 
 #### Error Handling
 
 Nothing is thrown for bad templates. A closing brace without an opening one, an opening brace that is never closed, a
 field with an empty name or path segment, and a late field used where it is not known are added to the diagnostics as
-errors with the code for a bad field, and expand to nothing (or, for an unclosed brace, end the expansion); a missing
+errors with the code for a bad field, and expand to nothing (or, for an unclosed brace, end the expansion); a theme
+constant that hides a metadata key is the same code as a warning, and the expansion still gives the constant; a missing
 field is reported with the code for a missing field. Only a null argument is an exception, because it is a programming
 error of the caller.
 
@@ -73,7 +86,7 @@ error of the caller.
 
 #### Callers
 
-`ProjectLoader` expands the output file name template with a static context and a filter that cleans file name parts.
-`Paginator` creates the static context of each part, and `PageLayerPainter` expands the text of headers, footers,
-layers, and the condition of a layer with a derived context that supplies the page fields; `BlockLayouter` expands the
-text of an empty signatory block.
+`ProjectLoader` expands the output file name template with a static context (carrying the theme constants) and a filter
+that cleans file name parts. `Paginator` creates the static context of each part, and `PageLayerPainter` expands the
+text of headers, footers, layers, and the condition of a layer with a derived context that supplies the page fields;
+both pass the constants of the theme on. `BlockLayouter` expands the text of an empty signatory block.

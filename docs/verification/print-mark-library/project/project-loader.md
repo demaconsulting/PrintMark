@@ -20,7 +20,8 @@ temporary folder of the machine.
 All scenarios pass on every target framework. A file in the wrong order, a metadata value from the wrong level, an
 output path that is unsafe, a refusal that throws, a strict project that has no errors (also when the project file
 cannot be used), a lax project that has errors, a pattern that is reported twice or not at all, a file that is
-repeated under another spelling and not found, an attachment name that depends on the working folder, or a missing
+repeated under another spelling and not found, an attachment name that depends on the working folder, a theme constant
+in the output name that is not expanded, is not cleaned, or is not the one that the overrides give, or a missing
 diagnostic is a failure.
 
 #### Test Scenarios
@@ -91,3 +92,7 @@ diagnostic is a failure.
   `ProjectLoader_CompileProject_AttachmentsAndSources_GiveIdenticalBytesFromTwoWorkingFolders` (bug B4): the embedded
   sources of a build without a project are named relative to the common folder of the inputs, and a project compiled
   from two working folders gives the same names and the same PDF bytes.
+- `ProjectLoader_Load_OutputNameWithThemeConstant_ExpandsSanitizedAndOverridesWin`: an output name with `{theme.name}`
+  takes the constant from the theme file, a constant of the overrides of the project wins over the file, a constant that
+  holds a slash or another character that a file name cannot hold is cleaned like any field value, and a metadata map
+  named `theme` changes nothing (it is reported as a warning).

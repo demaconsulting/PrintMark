@@ -363,3 +363,24 @@ sections:
                   - Paginator_Paginate_RomanFrontRun_TocShowsArabicLabelsOfContent
                   - Paginator_Paginate_TooFewTocPasses_ReportsUnstableAndStillLaysOut
                   - Paginator_Paginate_GeneratedPartsOrNone_SameInputSameLayout
+
+              - id: PrintMark-Paginator-ThemeConstantFields
+                title: >-
+                  The Paginator shall give the constants of the theme to the fields of the header and footer, the text
+                  layers, the watermark, and the text of an empty signatory group (those of the theme of the part), so
+                  that {theme.name} is expanded in each of them.
+                justification: |
+                  Constants are useful only where fields are; the paginator builds every field context of a page, so it
+                  must hand the constants of the theme over.
+                tests:
+                  - Paginator_Paginate_ThemeConstants_ReachFurnitureLayersWatermarkAndSignatoryEmpty
+
+              - id: PrintMark-Paginator-ThemeConstantLayerSources
+                title: >-
+                  The Paginator shall give the constants of the theme to the field context of the source of an image
+                  layer and of the condition of a layer, so that {theme.name} is expanded in both.
+                justification: |
+                  The field context that the paginator builds for a page is the one that the layers read, so a constant
+                  that chooses a picture or switches a layer must be in it.
+                tests:
+                  - Paginator_Paginate_ThemeConstants_ReachImageSourceAndLayerCondition

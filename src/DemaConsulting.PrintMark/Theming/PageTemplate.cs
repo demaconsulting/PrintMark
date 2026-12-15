@@ -52,7 +52,8 @@ internal enum RuleLineStyle
 }
 
 /// <summary>
-///     Where flowing content sits in the frame when it does not fill it (a later release).
+///     Where content sits in the space it does not fill: flowing content in the frame (a later release honors anything
+///     but top), and the cells of a header or footer row.
 /// </summary>
 internal enum ContentValign
 {
@@ -191,8 +192,17 @@ internal sealed record RuleSpec(RuleLineStyle Style, Rgb Color, double Thickness
 /// <param name="Style">The name of the style of the cell, or <see langword="null"/> for the style of the row.</param>
 /// <param name="Box">The box behind the text of the cell (a badge), or <see langword="null"/> for none.</param>
 /// <param name="Rule">A line under the text of the cell, or <see langword="null"/> for none.</param>
+/// <param name="Valign">
+///     Where the cell sits inside the height of its row when other cells are taller, or <see langword="null"/> for the
+///     vertical alignment of the row (which is top when it sets none).
+/// </param>
 /// <exception cref="ArgumentNullException">Thrown when <paramref name="Lines"/> is null.</exception>
-internal sealed record SlotCell(IReadOnlyList<string> Lines, string? Style, CellBox? Box = null, RuleSpec? Rule = null)
+internal sealed record SlotCell(
+    IReadOnlyList<string> Lines,
+    string? Style,
+    CellBox? Box = null,
+    RuleSpec? Rule = null,
+    ContentValign? Valign = null)
 {
     /// <summary>
     ///     Gets the lines of the cell: a private, read-only copy of the collection that was supplied.
@@ -221,7 +231,10 @@ internal sealed record CellBox(Rgb? Background, Insets Padding, double MinWidth,
 /// <param name="Left">The left cell, or null.</param>
 /// <param name="Center">The center cell, or null.</param>
 /// <param name="Right">The right cell, or null.</param>
-internal sealed record SlotRow(SlotCell? Left, SlotCell? Center, SlotCell? Right);
+/// <param name="Valign">
+///     The vertical alignment of the cells of the row that set none themselves, or <see langword="null"/> for top.
+/// </param>
+internal sealed record SlotRow(SlotCell? Left, SlotCell? Center, SlotCell? Right, ContentValign? Valign = null);
 
 /// <summary>
 ///     The header or footer of a page template: rows for odd, even, and first pages, a style, and a rule.

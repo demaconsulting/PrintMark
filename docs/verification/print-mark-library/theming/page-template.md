@@ -20,8 +20,9 @@ No setup beyond the standard test runner.
 All scenarios below pass on every target framework. A content frame that differs from the page less the margins, a
 percentage that is taken of the wrong page dimension, a frame whose width changes between recto and verso pages, a
 negative frame size, a header or footer row that is chosen for the wrong side or page role, a layer that loses its
-order, place, side, condition, or opacity, a heading number that does not follow its format and depth, or a default that
-differs from the documented one is a failure.
+order, place, side, condition, or opacity, a heading number that does not follow its format and depth, a cell or row
+that does not carry its vertical alignment (or has one that was not given), or a default that differs from the
+documented one is a failure.
 
 #### Test Scenarios
 
@@ -57,6 +58,9 @@ differs from the documented one is a failure.
 - `PageTemplate_Master_FooterSlotModel_ChoosesOddEvenFirstAndBothSides`: a footer with rows of its own for odd, even,
   and first pages gives each by side and role, and a header whose one row serves both sides gives the same row on both
   and none on a suppressed first page.
+- `PageTemplate_Master_CellValign_IsCarriedByCellAndRow`: a cell and a row carry the vertical alignment that they were
+  created with (bottom or middle), a cell or row created without one has none (null), and the choice of the row for a
+  page is not changed by it.
 - `PageTemplate_Layers_KeepOrderPlacementConditionAndOpacity`: a background, a logo restricted to recto pages, a
   conditional rotated watermark, and a signatory layer keep their order and what they were created with.
 - `PageTemplate_Layers_LineRowAndRuleLayers_KeepPlacementAndOrder`: a line layer, a row layer, and a rule layer keep

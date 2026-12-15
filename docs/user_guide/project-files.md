@@ -79,8 +79,9 @@ metadata files. A second document that has content is an error.
 
 ## Output Name
 
-The `output` key is a template. It may use the fields of the metadata (`{title}`, `{version}`, `{docnumber|draft}`),
-but not the fields that exist only while the pages are laid out (`{page}`), which are an error (`PM0016`). Each field
+The `output` key is a template. It may use the fields of the metadata (`{title}`, `{version}`, `{docnumber|draft}`) and
+the constants of the theme (`{theme.template-pn}`), but not the fields that exist only while the pages are laid out
+(`{page}`), which are an error (`PM0016`). Each field
 value is changed into a harmless file name part: path separators and the characters `<>:"/\|?*` become `-`, `..`
 becomes `-`, and a Windows device name such as `CON` gets a leading underscore. The text of the template itself must be
 relative and free of `..`. The result is joined to the folder of the project file and may not be one of the inputs.
@@ -246,6 +247,10 @@ overrides:
       footer:
         all: {right: "Page {page} of {pages}"}
 ```
+
+The `overrides` may carry `constants` as well, which is how one build changes a constant of the theme; a template
+identity such as a part number is normally left to the theme file. Document metadata cannot change a constant, but
+`overrides` can. See *Themes*.
 
 ## Default Templates
 

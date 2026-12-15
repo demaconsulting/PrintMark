@@ -22,8 +22,9 @@ internal to the assembly. Lengths are in points (1/72 inch) unless they are `Len
 
 `Theme` itself holds `Page`, `Body`, `Headings` (exactly six), `Code`, `InlineCode`, `Link`, `Quote`, `List`, `Rule`,
 `Furniture`, and `NumberHeadings`, and the sections that a theme file can add: `Typography`, `HeadingNumbers`, `Fonts`,
-`Styles` (custom named styles), `Templates`, `Defaults`, `Table`, `Caption`, `Figure`, `Navigation`, `Signatories`,
-`Revisions`, and `Admonitions`. Its parts, by source file:
+`Constants` (fixed texts by name, without the prefix `theme.`, that field templates read as `{theme.name}`; empty by
+default), `Styles` (custom named styles), `Templates`, `Defaults`, `Table`, `Caption`, `Figure`, `Navigation`,
+`Signatories`, `Revisions`, and `Admonitions`. Its parts, by source file:
 
 | File | Types and what they describe |
 | --- | --- |
@@ -74,7 +75,8 @@ Defaults. A theme that says nothing has the style that every theme starts from:
 The records are immutable, but a record that holds a collection would share it with its caller. `Theme.Headings` and
 `ListStyle.Bullets` therefore copy what they are given into a private read-only snapshot (a copy of the elements wrapped
 in a read-only list), both in the constructor and in the `init` accessor that a `with` expression uses. The dictionaries
-of a theme (`Fonts`, `Styles`, `Templates`, and `Admonitions`) are copied into frozen dictionaries the same way (keeping
+of a theme (`Fonts`, `Constants`, `Styles`, `Templates`, and `Admonitions`) are copied into frozen dictionaries the same
+way (keeping
 the key comparison of the dictionary that was supplied), the groups and columns of `SignatoryStyle` and the columns of
 `RevisionStyle` are copied into read-only lists, and the shared default tables (the default admonition styles and
 aliases, and the default groups and columns) are frozen or read-only from the start, so nothing that is read can change
@@ -83,8 +85,8 @@ keeps and later changes the list it supplied cannot reach the theme, a consumer 
 change it (the modifying calls throw `NotSupportedException`), and a variant never shares a list with the theme it came
 from, so one theme can serve any number of compilations. A null collection is rejected with `ArgumentNullException`. A
 theme compares equal to another theme when every section is equal, with the lists and the named collections compared by
-content (the generated record equality would compare references); `SignatoryStyle` and `RevisionStyle` do the same for
-their columns and groups.
+content (the generated record equality would compare references; the constants take part, so two themes that differ in
+one constant are unequal); `SignatoryStyle` and `RevisionStyle` do the same for their columns and groups.
 
 #### Key Methods
 

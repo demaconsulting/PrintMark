@@ -89,6 +89,7 @@ A field is a placeholder in a piece of text that PrintMark fills in. Fields are 
 | `{name}` | The value of the metadata key `name` |
 | `{author.0.name}` | A path into the tree: dots separate keys, and a number picks an item of a list |
 | `{author.*.name}` | Every key or item at the `*`, joined with ", " |
+| `{theme.<name>}` | A constant of the theme, see *The Constants of a Theme* |
 | `{{` and `}}` | A literal `{` and `}` |
 
 A field may have a default, which is written after a bar and is used when the value is missing or empty: `{status|-}`
@@ -98,6 +99,20 @@ reported.
 A list or a map expands to all its text values, joined with ", ". A field that is missing and has no default expands to
 nothing and is reported as a note (`PM0015`), or as a warning in strict mode, so a typo does not go unnoticed. A
 template with a brace that does not pair, or a bad field name, is an error (`PM0016`).
+
+### The Constants of a Theme
+
+A name that starts with `theme.` reads a constant of the theme, the fixed texts that the `constants` key of a theme
+holds (see *Themes*), and never reads the metadata: `{theme.template-pn}` is the constant `template-pn`. The prefix
+works in every place that reads fields, and in the `output` of a project too. A constant that is missing is reported
+like any missing field (`PM0015`), with a message that names the constant; a default works as always, as in
+`{theme.template-rev|-}`. The value of a constant is inserted as written and is not expanded again.
+
+Only the names that start with `theme.` are reserved. The bare name `{theme}` stays an ordinary key of the metadata.
+When the metadata has a key at the same path as a constant, such as a map `theme` with a child `template-pn` that
+`--meta theme.template-pn=X` creates, the constant still wins, and a warning (`PM0016`) says that the metadata key is
+not readable through the field. The metadata can never set or change a constant: front matter, a metadata file, the
+`metadata` of a project, `--meta`, and imported Pandoc metadata fill the metadata only.
 
 ### The Fields of a Page
 
@@ -146,11 +161,12 @@ layers:
 
 | Place | Which fields |
 | ------------------------------------------- | --------------------------------------------------------------- |
-| `output` of a project | The metadata, and no page fields |
-| Header and footer cells of a page template | The metadata, the part fields, and the page fields |
+| `output` of a project | The metadata and the constants of the theme, and no page fields |
+| Header and footer cells of a page template | The metadata, the constants, the part fields, and the page fields |
 | `text` of a text layer, and its `when` | The same; a layer with a `when` is drawn only when it is not empty |
 | `src` of an image layer | The same, so a picture can come from the front matter |
-| `empty` of a signature group | The metadata; see *Signatories, Revisions, and Attachments* |
+| `text` of a watermark layer | The same |
+| `empty` of a signature group | The metadata and the constants; see *Signatories, Revisions, and Attachments* |
 
 The patterns of the e-signature anchors and the names of the signature fields do not use fields; they use their own
 three placeholders `{n}`, `{group}`, and `{index}`.

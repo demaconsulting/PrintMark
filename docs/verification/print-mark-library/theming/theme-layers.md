@@ -33,7 +33,8 @@ accepted; theme text that extends another theme and is accepted; and a font or i
 theme file or in the resource folders, that loses its origin after merging, that is taken from a resource folder or
 another theme although the theme folder holds it, or a path with a field that loses its field or is not anchored to the
 folder that holds its static part; and a path of the overrides of a project that is not resolved as the path of a theme
-file, is a failure.
+file, a constant of a higher layer that does not win over the same name of a lower layer, or a constant that a lower
+layer loses although no higher layer names it, is a failure.
 
 #### Test Scenarios
 
@@ -84,3 +85,10 @@ file, is a failure.
 - `ThemeLayers_ResolveResources_FontAndImagePaths_AreResolvedAgainstFolderAndResourcePath`: the shared resolver, called
   as the project loader calls it for the overrides of a project, rewrites a font that is in the given folder and an
   image that is only in a resource folder.
+- `ThemeLayers_Layer_ConstantsAcrossFileOverridesAndExtends_HigherLayerWins`: constants of a parent theme, of the theme
+  file that extends it, and of the overrides are layered in that order: the higher layer wins by name, a name that only
+  a lower layer has is kept, and the built-in theme has no constants.
+- `ThemeLayers_Layer_ConstantNamedLayers_IsReplacedByTheHigherList`: a list that a constant holds under the name
+  `layers` (at the top of the constants and nested) is replaced by the higher list, while the `layers` of a page
+  template are still merged by `id` (the higher entry with the id of a lower one is merged over it and a new one is
+  appended).

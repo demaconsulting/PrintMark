@@ -50,10 +50,15 @@ Header and footer:
 | Type | Fields |
 | --- | --- |
 | `SlotSet` | `Style`, `Rule` (on the content side), `Odd`, `Even`, `First` (rows or null), `SuppressFirst` |
-| `SlotRow` | `Left`, `Center`, `Right` (cells or null) |
-| `SlotCell` | `Lines` (field templates), `Style`, `Box` (a badge), `Rule` (a line under the text) |
+| `SlotRow` | `Left`, `Center`, `Right` (cells or null), `Valign` (the alignment of cells that set none, or null) |
+| `SlotCell` | `Lines` (field templates), `Style`, `Box` (a badge), `Rule` (a line under the text), `Valign` (or null) |
 | `CellBox` | `Background`, `Padding`, `MinWidth`, `Width`, `Height`, `Radius` |
 | `RuleSpec` | `Style` (single or double), `Color`, `Thickness`, `Gap` |
+
+The vertical alignment of a cell (`ContentValign`, the same enumeration as the content placement) is the `Valign` of the
+cell when it has one, else the `Valign` of its row, else top. The binder fills the row `Valign` from the nearest of the
+`first`, `odd`, or `even` row, then `all`, then the `valign` written on the header or footer, so the order of
+precedence for a cell is: cell, row (`first`, `odd`, or `even` over `all`), `all`, header or footer, top.
 
 Layers: `Layer` is an abstract record whose cases are added to and never changed. Every layer has an `Id` (for
 overriding it in a derived template), `Z` (under or over the content), `On` (recto or verso only, or both), `When` (a

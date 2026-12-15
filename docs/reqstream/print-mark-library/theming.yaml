@@ -432,6 +432,68 @@ sections:
               - PrintMark-FieldTemplate-LiteralBraces
               - PrintMark-FieldTemplate-Syntax
 
+          - id: PrintMark-Theming-ThemeConstants
+            title: >-
+              The Theming subsystem shall let a theme define constants (fixed texts, by name, with nested names
+              flattened to dotted names), layered like the rest of the theme so that a higher layer, including the
+              overrides of a project, wins by name, and shall report a constants section or a constant name that is
+              not valid with its file and line.
+            justification: |
+              Text that belongs to a template, such as its number or revision, is defined once in the theme and reused
+              in every field text; it is layered like every other value so that a project can adjust it for one build.
+            tests:
+              - ThemingSubsystem_Constants_LayerAndAreNotChangedByMetadata
+              - ThemingSubsystem_Constants_NestedNamesInvalidInputAndFieldRules_FollowTheRules
+            children:
+              - PrintMark-ThemeBinder-Constants
+              - PrintMark-ThemeBinder-ConstantsInvalid
+              - PrintMark-ThemeLayers-ConstantsPrecedence
+              - PrintMark-Theme-Constants
+
+          - id: PrintMark-Theming-ThemeConstantFields
+            title: >-
+              The Theming subsystem shall let any field text read a constant of the theme as {theme.name}, with the
+              default, literal-brace, and value-filter rules of every field, using the value as literal text, and shall
+              report a constant that is not defined as a missing field.
+            justification: |
+              A constant must be usable wherever a field is, and a misspelled constant name must be found instead of
+              silently leaving a gap in a header.
+            tests:
+              - ThemingSubsystem_Constants_NestedNamesInvalidInputAndFieldRules_FollowTheRules
+            children:
+              - PrintMark-FieldTemplate-ThemeConstants
+              - PrintMark-FieldTemplate-ThemeConstantMissing
+
+          - id: PrintMark-Theming-ThemeConstantProtection
+            title: >-
+              The Theming subsystem shall resolve a field that starts with theme and a dot only from the constants of
+              the theme, never from the metadata of the document, warn when the metadata has a value at the same path,
+              and leave the field {theme}, without a dot, to the metadata.
+            justification: |
+              The identity of a template must not be changed or imitated by the document that uses it, while a
+              document that already has a metadata key named theme must keep working.
+            tests:
+              - ThemingSubsystem_Fields_ThemeNamespace_WinsOverMetadataKeyTheme
+              - ThemingSubsystem_Constants_LayerAndAreNotChangedByMetadata
+            children:
+              - PrintMark-FieldTemplate-ThemeNamespace
+
+          - id: PrintMark-Theming-CellValign
+            title: >-
+              The Theming subsystem shall let a theme give the cells of a header or footer a vertical alignment (top,
+              middle, or bottom) on the cell, on the row, on all rows, or on the header or footer itself, where the
+              cell wins over the row (first, odd, or even over all), the row over all, all over the header or footer,
+              and top is the default, and shall report any other value with its file and line.
+            justification: |
+              Authors state the alignment where it is most convenient and override it where it differs, as they do for
+              every other value of a row; a misspelled value must be found.
+            tests:
+              - ThemingSubsystem_PageTemplate_CellValign_BindsFromFooterRowAndCell
+              - ThemingSubsystem_PageTemplate_CellValign_PrecedenceMiddleDefaultAndInvalid
+            children:
+              - PrintMark-PageTemplate-CellValign
+              - PrintMark-ThemeBinder-CellValign
+
           - id: PrintMark-Theming-HeadingNumbers
             title: >-
               The Theming subsystem shall let a theme switch heading numbers on or off with a format and a depth.

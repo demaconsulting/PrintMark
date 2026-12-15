@@ -148,3 +148,41 @@ sections:
                   failing later inside a header.
                 tests:
                   - FieldTemplate_Expand_NullArguments_ThrowArgumentNullException
+
+              - id: PrintMark-FieldTemplate-ThemeConstants
+                title: >-
+                  The FieldTemplate shall replace a field written as theme, a dot, and a name with the constant of
+                  that name from the context, using its value as literal text (braces inside it are not expanded
+                  again), applying the default of the field when the constant is empty, and the value filter of the
+                  caller to it.
+                justification: |
+                  A template identity that is defined once in the theme must be usable in every text with the same
+                  rules as any other field, and a value must never be able to inject a field of its own.
+                tests:
+                  - FieldTemplate_Expand_ThemeConstant_ExpandsWithDefaultAndLiteralBraces
+                  - FieldTemplate_Expand_EmptyConstant_IsSilentAndTakesTheDefault
+                  - FieldTemplate_Expand_ConstantValueWithBraces_IsNotReExpanded
+                  - FieldTemplate_Expand_ConstantWithFilter_FilterAppliesToValue
+
+              - id: PrintMark-FieldTemplate-ThemeNamespace
+                title: >-
+                  The FieldTemplate shall resolve a field that starts with theme and a dot only from the constants of
+                  the context and never from the metadata, shall report a warning (PM0016) when the metadata has a
+                  value at the same path, and shall still read a field named theme without a dot from the metadata.
+                justification: |
+                  Document metadata must not be able to define or change what the theme says about itself, while a
+                  document that already uses a metadata key named theme must keep working.
+                tests:
+                  - FieldTemplate_Expand_ThemePrefix_NeverReadsMetadataAndWarnsWhenShadowed
+                  - FieldTemplate_Expand_BareThemeKey_StillReadsMetadata
+
+              - id: PrintMark-FieldTemplate-ThemeConstantMissing
+                title: >-
+                  The FieldTemplate shall expand a theme constant that is not defined, and has no default, to nothing
+                  and report it as information with its source and line (a warning when the context is strict), with a
+                  message that names the constant and says where to define it.
+                justification: |
+                  A misspelled constant must not go unnoticed, yet must not stop the document; the message tells the
+                  author of the theme what to do.
+                tests:
+                  - FieldTemplate_Expand_MissingThemeConstant_ReportsPm0015InfoOrWarningWhenStrict

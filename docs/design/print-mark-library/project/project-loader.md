@@ -59,7 +59,8 @@ before:
    layer is used.
 6. `ResolveOutput`: a command-line output is used as given. Otherwise the template must be relative without `..`; its
    static fields are expanded with `FieldTemplate.Expand` using the metadata (the title falls back to the first heading,
-   then the first file name) and `SanitizeFileNamePart` for each value (control and reserved characters become `-`, `..`
+   then the first file name) and the constants of the theme built in step 5 (`{theme.name}`), and `SanitizeFileNamePart`
+   for each value, a constant included (control and reserved characters become `-`, `..`
    becomes `-`, trailing dots and spaces are removed, and a reserved device name is prefixed with `_`); a late field is
    an error; the path is joined to the folder of the project and may not be an input file (compared by `IdentityKey`,
    so a link or hard link to an input counts).

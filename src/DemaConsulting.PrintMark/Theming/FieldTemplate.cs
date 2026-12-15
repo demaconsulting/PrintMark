@@ -17,6 +17,10 @@ namespace DemaConsulting.PrintMark.Theming;
 ///         <see cref="TryGetLateField"/> to supply <c>page</c>, <c>pages</c>, <c>section</c>, and the other late
 ///         fields; <see cref="FieldTemplate"/> then expands them instead of reporting an error.
 ///     </para>
+///     <para>
+///         <b>Theme constants</b> (<see cref="Constants"/>) are the values of the <c>constants</c> map of the bound
+///         theme. They are read as <c>{theme.name}</c> and come only from the theme, never from the metadata.
+///     </para>
 /// </remarks>
 internal class FieldContext
 {
@@ -34,11 +38,17 @@ internal class FieldContext
     /// <param name="metadata">The metadata tree.</param>
     /// <param name="part">The static fields of the current part by name without the <c>part.</c> prefix, or null.</param>
     /// <param name="strict">Whether a missing field is a warning instead of a note.</param>
-    public FieldContext(MetaMap metadata, IReadOnlyDictionary<string, string>? part = null, bool strict = false)
+    /// <param name="constants">The theme constants by name without the <c>theme.</c> prefix, or null for none.</param>
+    public FieldContext(
+        MetaMap metadata,
+        IReadOnlyDictionary<string, string>? part = null,
+        bool strict = false,
+        IReadOnlyDictionary<string, string>? constants = null)
     {
         Metadata = metadata;
         Part = part ?? new Dictionary<string, string>();
         Strict = strict;
+        Constants = constants ?? new Dictionary<string, string>();
     }
 
     /// <summary>
@@ -50,6 +60,11 @@ internal class FieldContext
     ///     Gets the static fields of the current part, without the <c>part.</c> prefix.
     /// </summary>
     public IReadOnlyDictionary<string, string> Part { get; }
+
+    /// <summary>
+    ///     Gets the theme constants, without the <c>theme.</c> prefix.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> Constants { get; }
 
     /// <summary>
     ///     Gets a value indicating whether a missing field is reported as a warning instead of a note.
@@ -80,6 +95,13 @@ internal class FieldContext
 ///         <c>*</c> matches every key or index (<c>{author.*.name}</c>) and several values are joined with ", ".
 ///         <c>{name|default}</c> uses the default when the field is missing or empty (<c>{edition|}</c> is "empty is fine").
 ///         <c>{{</c> and <c>}}</c> are literal braces. A list or map value expands to all its text values joined with ", ".
+///     </para>
+///     <para>
+///         Names are resolved in this order: a malformed name is an error; a late field (exact name); the prefix
+///         <c>part.</c> (the fields of the current part); the prefix <c>theme.</c> (the constants of the theme, never the
+///         metadata); otherwise a path into the metadata. The bare name <c>theme</c> is a metadata key. The value of a
+///         constant is literal text: it is not expanded again. When the metadata has a value at the same <c>theme.</c>
+///         path, the constant still wins and <see cref="DiagnosticCodes.BadField"/> is reported as a warning.
 ///     </para>
 ///     <para>
 ///         A missing field without a default expands to nothing and is reported with
@@ -201,6 +223,18 @@ internal static class FieldTemplate
             return string.Empty;
         }
 
+        const string themePrefix = "theme.";
+        var isConstant = name.StartsWith(themePrefix, StringComparison.Ordinal);
+        if (isConstant && context.Metadata.TryGet(name, out _))
+        {
+            diagnostics.Add(new Diagnostic(
+                DiagnosticSeverity.Warning,
+                DiagnosticCodes.BadField,
+                $"The field '{{{name}}}' is a theme constant; the metadata key '{name}' is not readable through it and is ignored here.",
+                source,
+                line));
+        }
+
         var value = Lookup(name, context);
         if (!string.IsNullOrEmpty(value))
         {
@@ -215,10 +249,13 @@ internal static class FieldTemplate
         // A value that exists but is empty is deliberate (the keyword none); only a value that is missing is reported
         if (value is null)
         {
+            var message = isConstant
+                ? $"The theme constant '{{{name}}}' is not defined; define it under 'constants' in the theme or write '{{{name}|default}}'."
+                : $"The field '{{{name}}}' has no value and expands to nothing; give it a value or write '{{{name}|default}}'.";
             diagnostics.Add(new Diagnostic(
                 context.Strict ? DiagnosticSeverity.Warning : DiagnosticSeverity.Info,
                 DiagnosticCodes.MissingField,
-                $"The field '{{{name}}}' has no value and expands to nothing; give it a value or write '{{{name}|default}}'.",
+                message,
                 source,
                 line));
         }
@@ -238,6 +275,12 @@ internal static class FieldTemplate
         if (name.StartsWith(partPrefix, StringComparison.Ordinal))
         {
             return context.Part.TryGetValue(name[partPrefix.Length..], out var partValue) ? partValue : null;
+        }
+
+        const string themePrefix = "theme.";
+        if (name.StartsWith(themePrefix, StringComparison.Ordinal))
+        {
+            return context.Constants.TryGetValue(name[themePrefix.Length..], out var constant) ? constant : null;
         }
 
         var segments = name.Split('.');

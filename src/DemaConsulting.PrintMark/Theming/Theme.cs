@@ -603,6 +603,19 @@ internal sealed record Theme(
     } = FrozenDictionary<string, FontSpec>.Empty;
 
     /// <summary>
+    ///     Gets the theme constants by name (without the <c>theme.</c> prefix): fixed texts that header and footer cells,
+    ///     layers, and other field templates read as <c>{theme.name}</c>. Constants come only from the theme layers and
+    ///     never from the document metadata; empty when the theme defines none. The theme keeps its own read-only copy
+    ///     of the dictionary that was supplied.
+    /// </summary>
+    /// <exception cref="ArgumentNullException">Thrown when the value that is set is null.</exception>
+    public IReadOnlyDictionary<string, string> Constants
+    {
+        get;
+        init => field = ThemeCollections.SnapshotMap(value, nameof(Constants));
+    } = FrozenDictionary<string, string>.Empty;
+
+    /// <summary>
     ///     Gets the named styles that are not one of the built-in kinds (<c>furn</c> and any custom name). The theme
     ///     keeps its own read-only copy of the dictionary that was supplied.
     /// </summary>
@@ -834,6 +847,7 @@ internal sealed record Theme(
         && Signatories.Equals(other.Signatories)
         && Revisions.Equals(other.Revisions)
         && SameEntries(Fonts, other.Fonts)
+        && SameEntries(Constants, other.Constants)
         && SameEntries(Styles, other.Styles)
         && SameEntries(Admonitions, other.Admonitions)
         && SameEntries(Templates, other.Templates);
@@ -878,6 +892,7 @@ internal sealed record Theme(
         hash.Add(Revisions);
         hash.Add(Templates.Count);
         hash.Add(Admonitions.Count);
+        hash.Add(Constants.Count);
         return hash.ToHashCode();
     }
 }
