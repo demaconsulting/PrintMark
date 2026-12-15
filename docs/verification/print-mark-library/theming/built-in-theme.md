@@ -5,8 +5,11 @@ This document describes the unit-level verification strategy for the `BuiltInThe
 #### Verification Approach
 
 The unit is verified by unit tests in `Theming/BuiltInThemeTests.cs` that create the default theme and assert on its
-values: page dimensions, typography, colors, running text, bundled families, and repeatability. The `Theme` unit and its
-`Rgb` contrast function are documented dependencies and are used for real. Nothing is mocked.
+values: page dimensions, typography, colors, running text, bundled families, defaults of every kind of content, and
+repeatability. The `Theme` unit and its `Rgb` contrast function are documented dependencies and are used for real. The
+theme file of the unit (`BuiltInThemeYaml`) is verified by reading it through `ThemeLayers` and `ThemeBinder`, the
+units that consume it, and comparing the result with the theme that `Create` returns; no other collaborator is used.
+Nothing is mocked.
 
 #### Test Environment
 
@@ -17,7 +20,9 @@ No setup beyond the standard test runner.
 All scenarios below pass on every target framework. A wrong page dimension or margin, a page size outside Letter and A4
 that is accepted, a heading that does not shrink, a code face that is not fixed-pitch, a text color below the contrast
 threshold, an unbundled family, header or footer text that is wrong or outside the margins, a value that differs between
-two calls for the same page size, or a difference between the two paper sizes other than the page is a failure.
+two calls for the same page size, a difference between the two paper sizes other than the page, a content default that
+is missing or unreadable, a theme file that has a problem or that differs from the theme made in code, or a theme file
+that gives the cover or the table of contents a header or footer, or a body page none, is a failure.
 
 #### Test Scenarios
 
@@ -44,3 +49,15 @@ two calls for the same page size, or a difference between the two paper sizes ot
   the margins.
 - `BuiltInTheme_Create_TextStyles_UseBundledFamilies`: every text style names a bundled family; code and inline code use
   the fixed-pitch family and body text uses the sans-serif family.
+- `BuiltInTheme_Create_ContentStyles_ProvideReadableDefaultsForEveryKindOfContent`: table text follows the body family,
+  the table, caption, and admonition text reaches 4.5 to 1 on its background, figures are centered with the caption
+  below, typography is the standard one, bookmarks are on, the signatory groups and revision columns are the standard
+  ones, and the five kinds of admonition are styled.
+- `BuiltInTheme_ThemeFile_BoundAsTheme_EqualsCodeBuiltTheme`: the theme file bound as a theme gives no problem and has
+  the body, headings, code, inline code, link, quotation, list, rule, running text, distances, page, heading numbering
+  switch, and typography of the theme that `Create` returns for Letter.
+- `BuiltInTheme_ThemeFile_Text_IsAValidThemeFileNamedDefault`: the text reads as a theme file without a problem, its
+  name is `default`, and the tree has styles and page templates.
+- `BuiltInTheme_ThemeFile_PageTemplates_PutFurnitureOnBodyPagesOnly`: the default and body templates have the title as
+  header and "Page N of M" as footer, the cover and table of contents have none, the part templates are body, cover, and
+  toc, and the default template is Letter.

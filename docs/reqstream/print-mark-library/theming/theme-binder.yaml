@@ -1,0 +1,201 @@
+---
+# Software Unit Requirements for ThemeBinder
+#
+# These requirements describe what the ThemeBinder unit must provide: a typed theme from a merged theme tree, in which
+# every key that the tree gives is honored, every key that it lacks or gives wrongly keeps the built-in value, and every
+# problem is reported with its place. Each is a child of the Theming subsystem requirement it helps satisfy.
+
+sections:
+  - title: PrintMarkLibrary Requirements
+    sections:
+      - title: Theming Requirements
+        sections:
+          - title: ThemeBinder Requirements
+            requirements:
+              - id: PrintMark-ThemeBinder-CompleteTheme
+                title: >-
+                  The ThemeBinder shall turn a merged theme tree into a complete theme, taking the value of the
+                  built-in theme for every key that the tree does not give, so that a tree that says nothing gives the
+                  built-in look and no problem.
+                justification: |
+                  A theme file names only what it changes; the result must still be something that layout and
+                  rendering can use without checking for missing values.
+                tests:
+                  - ThemeBinder_Bind_EmptyTree_ReturnsTheBuiltInLook
+
+              - id: PrintMark-ThemeBinder-TextStyles
+                title: >-
+                  The ThemeBinder shall bind the styles of body text, the six heading levels, code, inline code,
+                  quotations, lists, rules, links, and running text, and custom styles of any other name, changing
+                  only the values that a style names, and shall bind for a heading whether it starts a page, a
+                  right-hand page, or a left-hand page, and the styles of the table of contents.
+                justification: |
+                  Authors restyle a document by naming the few values they want to change; everything they do not
+                  name must stay as it was.
+                tests:
+                  - ThemeBinder_Bind_Styles_OverrideOnlyWhatTheyName
+                  - ThemeBinder_Bind_CustomHeadingAndTocStyles_AreBound
+
+              - id: PrintMark-ThemeBinder-Palette
+                title: >-
+                  The ThemeBinder shall bind a palette of named colors and allow a color to be written as a number sign
+                  and six hexadecimal digits or as the name of a palette color, and shall report a palette color that
+                  is badly written and a name that the palette does not define.
+                justification: |
+                  A palette lets a theme state its colors once and use them by name, and a misspelled name must not
+                  silently give a wrong color.
+                tests:
+                  - ThemeBinder_Bind_Palette_NamesColorsAndReportsBadOnes
+
+              - id: PrintMark-ThemeBinder-Fonts
+                title: >-
+                  The ThemeBinder shall bind the font families that a theme defines with their faces, allow a style to
+                  use a defined or a bundled family (whatever the case of its name), report a family that is neither,
+                  and report a defined family that has no regular face.
+                justification: |
+                  Themes bring their own typefaces, and a family name that cannot be found must be reported rather
+                  than replaced without notice.
+                tests:
+                  - ThemeBinder_Bind_Fonts_DefineFamiliesAndReportUnknownOnes
+                  - ThemeBinder_Bind_Styles_OverrideOnlyWhatTheyName
+
+              - id: PrintMark-ThemeBinder-Typography
+                title: >-
+                  The ThemeBinder shall bind the typographic switches (kerning, justification, widow lines, and orphan
+                  lines) and the numbering of headings (on or off, the format, and the depth), and shall justify body
+                  text when the theme switches justification on.
+                justification: |
+                  Justified text and numbered headings are choices made per document or per organization.
+                tests:
+                  - ThemeBinder_Bind_TypographyAndHeadingNumbers_AreBound
+
+              - id: PrintMark-ThemeBinder-Tables
+                title: >-
+                  The ThemeBinder shall bind the style of tables and of captions with every value that the style has,
+                  and shall leave a theme that names no table style without one, so that tables follow the body text.
+                justification: |
+                  Tables must be restyled by a theme as completely as text, while a theme that says nothing about
+                  tables gets tables that match its body text.
+                tests:
+                  - ThemeBinder_Bind_TableAndCaptionStyles_AreBound
+                  - ThemeBinder_Bind_BadTableValues_AreErrorsAndDefaultsKept
+
+              - id: PrintMark-ThemeBinder-Figures
+                title: >-
+                  The ThemeBinder shall bind the style of figures with every value that the style has, and shall report
+                  a value that a figure cannot have, such as a height beyond the page, a resolution that is too low,
+                  or an alignment that figures do not have.
+                justification: |
+                  A figure limit or resolution that is out of range would give a broken page or a huge file, so it
+                  must be refused where it is written.
+                tests:
+                  - ThemeBinder_Bind_FigureStyle_IsBound
+                  - ThemeBinder_Bind_BadFigureValues_AreErrorsAndDefaultsKept
+
+              - id: PrintMark-ThemeBinder-Navigation
+                title: >-
+                  The ThemeBinder shall bind the outline (bookmarks) and the table of contents of the navigation
+                  section with every value that they have, and shall report a depth, a leader, or an indent that is
+                  not valid.
+                justification: |
+                  How readers find their way in a long document is a choice of the theme, and a depth or a leader that
+                  cannot be honored must be reported.
+                tests:
+                  - ThemeBinder_Bind_NavigationSection_IsBound
+                  - ThemeBinder_Bind_BadNavigationValues_AreReportedAndDefaultsKept
+
+              - id: PrintMark-ThemeBinder-CodeTokens
+                title: >-
+                  The ThemeBinder shall bind the colors of code tokens, of highlighted lines, and of line numbers,
+                  changing only the colors that a theme names and keeping the default palette for the others.
+                justification: |
+                  A theme usually wants to change a few colors of highlighted code to match its own palette.
+                tests:
+                  - ThemeBinder_Bind_CodeTokens_OverrideColorsAndKeepTheRest
+                  - ThemeBinder_Bind_Styles_OverrideOnlyWhatTheyName
+
+              - id: PrintMark-ThemeBinder-Admonitions
+                title: >-
+                  The ThemeBinder shall bind admonition styles by name, changing the values that a theme names for a
+                  known kind and adding a style for a new name written in any case, and shall report a color that
+                  is not valid.
+                justification: |
+                  Organizations use their own kinds of notes and want them to match their colors.
+                tests:
+                  - ThemeBinder_Bind_Admonitions_ChangeAndAddStylesByName
+
+              - id: PrintMark-ThemeBinder-Signatories
+                title: >-
+                  The ThemeBinder shall bind the signatories section (the groups, the columns with their headers,
+                  widths, and alignment, the row height, the signature line, the anchors for an e-signature service,
+                  and the signature fields) and the revisions section (title, columns, and order), give the default
+                  styles for a theme without them, and report a missing group or column name, a group used twice, and
+                  a value that is not valid.
+                justification: |
+                  Signature blocks and revision tables differ between organizations, and a mistake in them would
+                  produce a block that cannot be signed or a table without meaning.
+                tests:
+                  - ThemeBinder_Bind_NoSignatoriesOrRevisions_GivesDefaultStyles
+                  - ThemeBinder_Bind_SignatoriesAndRevisionsSections_BindsAllKeys
+                  - ThemeBinder_Bind_BadSignatoryAndRevisionValues_AreReportedAndDefaultsKept
+
+              - id: PrintMark-ThemeBinder-PageTemplates
+                title: >-
+                  The ThemeBinder shall bind the page templates of a theme with the page, header, and footer of the
+                  default template as the page and running text of the theme, let a template inherit the default
+                  template or another template and change only what it names, bind the templates that parts use when
+                  they name none, report an inherited template that does not exist, and report templates that inherit
+                  each other and a template that is not a map.
+                justification: |
+                  Page masters are the way a theme describes different pages (body, cover, contents) from one
+                  description; a mistake in how they inherit must be found, not drawn as a wrong page.
+                tests:
+                  - ThemeBinder_Bind_Defaults_NameTheTemplatesOfParts
+                  - ThemeBinder_Bind_DefaultTemplate_SetsThePageAndFurnitureDistances
+                  - ThemeBinder_Bind_Templates_InheritAndReportUnknownParent
+                  - ThemeBinder_Bind_TemplateCycleAndNonMap_AreErrors
+
+              - id: PrintMark-ThemeBinder-ProblemsReportedOnce
+                title: >-
+                  The ThemeBinder shall report a problem in a page template that other templates inherit once, not
+                  once for each template that inherits it.
+                justification: |
+                  A single mistake in a base template that gave a dozen identical messages would hide the other
+                  problems of the theme.
+                tests:
+                  - ThemeBinder_Bind_ProblemInInheritedTemplate_IsReportedOnce
+
+              - id: PrintMark-ThemeBinder-ValueErrors
+                title: >-
+                  The ThemeBinder shall report a value that is wrong (a missing palette color, a number out of range,
+                  an unknown font family, a choice that is not offered, or a value of the wrong shape) as an error
+                  that names the source and the line, and shall keep the value of the built-in theme in its place.
+                justification: |
+                  A theme author must be told what is wrong and where, and the document must still be produced with
+                  a value that is known to be good.
+                tests:
+                  - ThemeBinder_Bind_BadStyleValues_AreErrorsAndKeepBuiltInValues
+                  - ThemeBinder_Bind_WrongShape_IsErrorAndIgnored
+                  - ThemeBinder_Bind_BadTypographyValues_AreErrorsAndDefaultsKept
+
+              - id: PrintMark-ThemeBinder-UnknownKeys
+                title: >-
+                  The ThemeBinder shall report a key that it does not know as a warning (PM0013) that names the key,
+                  its place, and the closest known key, shall not report a key that has the prefix x-, shall ignore
+                  the key, and shall still apply the known keys of the theme.
+                justification: |
+                  A misspelled key is the most common mistake in a theme file; silence would leave the author
+                  wondering why nothing changed, and a refusal would lose the rest of the theme.
+                tests:
+                  - ThemeBinder_Bind_UnknownKeys_AreWarningsWithSuggestionAndOthersApply
+                  - ThemeBinder_Bind_BadSignatoryAndRevisionValues_AreReportedAndDefaultsKept
+
+              - id: PrintMark-ThemeBinder-LaterFeatures
+                title: >-
+                  The ThemeBinder shall report a key that a later release of PrintMark will honor as a warning (PM0017)
+                  and ignore it, so that a theme written for a later release still loads.
+                justification: |
+                  Theme files outlive releases; a file that uses a newer key should degrade gracefully on an older
+                  release instead of failing.
+                tests:
+                  - ThemeBinder_Bind_KeysOfLaterReleases_AreWarningsAndIgnored

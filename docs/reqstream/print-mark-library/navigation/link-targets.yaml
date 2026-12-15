@@ -1,0 +1,72 @@
+---
+# Software Unit Requirements for LinkTargets
+#
+# These requirements describe what the LinkTargets unit must provide: knowing which files make up the document, so that
+# a link from one file to another can become a jump inside the PDF file, the address of a file that is outside the
+# document, and the settings that decide what a link to a missing target does. Each is a child of the Navigation
+# subsystem requirement it helps satisfy.
+
+sections:
+  - title: PrintMarkLibrary Requirements
+    sections:
+      - title: Navigation Requirements
+        sections:
+          - title: LinkTargets Requirements
+            requirements:
+              - id: PrintMark-LinkTargets-FindSource
+                title: >-
+                  The LinkTargets shall tell whether a path names one of the input files of the document and which
+                  one, so that a path with parent segments, a path written in another case on a case-insensitive
+                  file system, and a path through a symbolic link all find the same input.
+                justification: |
+                  Authors write links between Markdown files in whatever form their editor accepts. Comparing files
+                  by what they are, not by how the path was typed, turns every spelling of a link to an input into the
+                  same jump instead of a false report of a missing file.
+                tests:
+                  - LinkTargets_TryFindSource_DotSegments_FindsInput
+                  - LinkTargets_TryFindSource_OtherCaseOnWindows_FindsInput
+                  - LinkTargets_ForNames_NormalizedNames_FindsInput
+                  - LinkTargets_Parse_ScopeBased_ResolvesLinkAcrossFolders
+
+              - id: PrintMark-LinkTargets-ExternalAddress
+                title: >-
+                  The LinkTargets shall make the absolute address of a file that is not an input of the document from
+                  a base address, the path relative to the root folder, with each path segment escaped, and the
+                  fragment of the link, and shall make none when there is no base address or the file lies outside
+                  the root folder.
+                justification: |
+                  A link from a document to source code or another file of a repository can open that file on the
+                  web, but only when the base address says where it lives; a path that leaves the root folder has no
+                  place under the base address, and an unescaped segment would make an invalid address.
+                tests:
+                  - LinkTargets_MakeUrl_RootFolder_StripsRootAndRefusesOutside
+                  - LinkTargets_MakeUrl_SpecialCharactersAndEscapingPaths_EscapedOrRefused
+
+              - id: PrintMark-LinkTargets-BaseUrlValidation
+                title: >-
+                  The LinkTargets shall accept only an absolute web address (scheme http or https) as a base address.
+                justification: |
+                  A base address that is relative or has another scheme cannot produce a link that a reader can open,
+                  so it is better refused when the document is set up than found out in the PDF file.
+                tests:
+                  - LinkTargets_IsValidBaseUrl_Text_AcceptsWebAddressesOnly
+
+              - id: PrintMark-LinkTargets-Settings
+                title: >-
+                  The LinkTargets shall keep the base address, the root folder, and the strict-mode setting that it
+                  was created with so that the parser can decide what a link to a missing target does, and a set of
+                  targets made without any file knowledge shall have no base address and no strict mode.
+                justification: |
+                  Whether a missing target is a warning or an error, and where outside files live, are choices of the
+                  project, not of the parser; carrying them with the targets keeps one place that knows them.
+                tests:
+                  - LinkTargets_ForNames_Settings_AreKept
+
+              - id: PrintMark-LinkTargets-Arguments
+                title: >-
+                  The LinkTargets shall reject a missing list of input files when it is created.
+                justification: |
+                  A missing list of inputs is a programming error and would otherwise show up later as links that
+                  are all reported as missing.
+                tests:
+                  - LinkTargets_ForNames_NullSources_ThrowsArgumentNullException
