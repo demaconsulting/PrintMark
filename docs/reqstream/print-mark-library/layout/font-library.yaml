@@ -38,6 +38,9 @@ sections:
                   - PrintMark-OTS-LiberationFonts-TextExtraction
                   - PrintMark-Shared-PdfKit-EmbeddedFonts
                   - PrintMark-Shared-PdfKit-FontSubsets
+                  - PrintMark-Shared-PdfKit-FontCoverage
+                  - PrintMark-Shared-PdfKit-TextWidth
+                  - PrintMark-Shared-PdfKit-TextExtraction
 
               - id: PrintMark-FontLibrary-Measurement
                 title: >-

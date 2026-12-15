@@ -354,6 +354,7 @@ sections:
                   Creating the folder spares the user a separate step.
                 children:
                   - PrintMark-Shared-FileScope-AtomicWrite
+                  - PrintMark-Shared-FileScope-AtomicWrite-Folders
                 tests:
                   - CompileCommand_Run_OutputFolderMissing_CreatesFolder
 
@@ -368,6 +369,8 @@ sections:
                   scope achieves this (a temporary file that is moved into place) is described in the design.
                 children:
                   - PrintMark-Shared-FileScope-AtomicWrite
+                  - PrintMark-Shared-FileScope-AtomicWrite-Links
+                  - PrintMark-Shared-FileScope-AtomicWrite-Failure
                 tests:
                   - CompileCommand_Run_ExistingOutput_ReplacedOnSuccess
                   - CompileCommand_Run_OutputIsFolder_ThrowsAndLeavesNoTemporaryFile

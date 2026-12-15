@@ -24,6 +24,8 @@ sections:
                 children:
                   - PrintMark-Shared-PdfKit-PngImages
                   - PrintMark-Shared-CanvasNet-RasterPictures
+                  - PrintMark-Shared-CanvasNet-RasterColor
+                  - PrintMark-Shared-CanvasNet-RasterAlpha
                 tests:
                   - ImageLibrary_TryGetPicture_PlainPng_PassedThrough
                   - ImageLibrary_TryGetPicture_PngWithAlpha_KeepsAlpha
@@ -106,6 +108,8 @@ sections:
                   A bad picture must not stop the document, and the author needs a reason that says what to fix.
                 children:
                   - PrintMark-Shared-CanvasNet-ErrorReporting
+                  - PrintMark-Shared-CanvasNet-ErrorLocation
+                  - PrintMark-Shared-CanvasNet-Diagnostics
                 tests:
                   - ImageLibrary_TryGetPicture_MissingFile_ImageNotFound
                   - ImageLibrary_TryGetPicture_NoScope_ImageNotFound

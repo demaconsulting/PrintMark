@@ -184,8 +184,9 @@ identification, and passes the PDF/A checker. A document that claims PDF/A-3 but
 not embedded is reported by the checker as a font that is not embedded (kind `FontNotEmbedded`, naming the font), and a
 document with no PDF/A identification is reported as a missing identification (kind `MissingIdentification`). Tested by
 `PdfKit_Attachments_EmbeddedFileAndPdfA3_AreReadBackAndPassTheChecker`,
-`PdfKit_PdfA3_NonConformantDocuments_AreReportedByTheChecker`, `Attachments_Sources_AreEmbeddedAsAssociatedFiles`, and
-`PdfA_Level_IdentifiesTheFileAndPassesTheCheckers`.
+`PdfKit_PdfA3_NonConformantDocuments_AreReportedByTheChecker`,
+`PdfRenderer_Render_AttachmentsSources_AreEmbeddedAsAssociatedFiles`, and
+`PdfRenderer_Render_PdfALevel_IdentifiesTheFileAndPassesTheCheckers`.
 
 **Signature Fields** (`PrintMark-Shared-PdfKit-SignatureFields`): an empty signature field is a widget on the page that
 it was added to, at its rectangle (left, bottom, right, and top all read back as given), is a signature field with its

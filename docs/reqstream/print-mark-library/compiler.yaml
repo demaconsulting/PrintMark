@@ -73,6 +73,8 @@ sections:
               FileScope does all of this, so the library keeps no writer of its own.
             children:
               - PrintMark-Shared-FileScope-AtomicWrite
+              - PrintMark-Shared-FileScope-AtomicWrite-Links
+              - PrintMark-Shared-FileScope-AtomicWrite-Failure
             tests:
               - PrintMarkCompiler_Compile_FilePath_WritesOnlyAfterSuccess
               - PrintMarkCompiler_Compile_FilePath_Success_LeavesOnlyTheDestinationFile

@@ -388,6 +388,8 @@ sections:
                   - PrintMark-Shared-FileScope-TrustedScope
                   - PrintMark-Shared-FileScope-BaseFolder
                   - PrintMark-Shared-FileScope-LinkPolicy
+                  - PrintMark-Shared-FileScope-ScopeOptions
+                  - PrintMark-Shared-FileScope-HardLinkPolicy
                 tests:
                   - Context_Create_NoFileAccessOptions_ScopeIsTrustedOverWorkingDirectory
                   - Context_Create_FileAccessFlag_SelectsLinkMode

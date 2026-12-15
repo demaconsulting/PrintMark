@@ -815,8 +815,8 @@ sections:
           - PrintMark-Project-Attachments
           - PrintMark-Rendering-Attachments
         tests:
-          - Attachments_Sources_AreEmbeddedAsAssociatedFiles
-          - Attachments_Project_EmbedsSourcesProjectFilesAndExtraFiles
+          - PdfRenderer_Render_AttachmentsSources_AreEmbeddedAsAssociatedFiles
+          - PdfRenderer_Render_AttachmentsProject_EmbedsSourcesProjectFilesAndExtraFiles
 
       - id: PrintMark-Lib-PdfA
         title: >-
@@ -833,8 +833,8 @@ sections:
           - PrintMark-Compiler-PdfA
           - PrintMark-Rendering-PdfA
         tests:
-          - PdfA_Level_IdentifiesTheFileAndPassesTheCheckers
-          - PdfA_Default_LeavesTheOutputAsItWas
+          - PdfRenderer_Render_PdfALevel_IdentifiesTheFileAndPassesTheCheckers
+          - PdfRenderer_Render_PdfADefault_LeavesTheOutputAsItWas
 
       - id: PrintMark-Lib-CustomFonts
         title: >-

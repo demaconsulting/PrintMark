@@ -68,6 +68,7 @@ sections:
                   enabling integration with CI/CD systems that process MSTest output.
                 children:
                   - PrintMark-OTS-TestResults-Trx
+                  - PrintMark-OTS-TestResults-Trx-Fields
                 tests:
                   - Validation_Run_WithTrxResultsFile_WritesTrxFile
                   - Validation_Run_WithResultsFileInMissingFolder_WritesFile
@@ -81,6 +82,8 @@ sections:
                   enabling broad integration with CI/CD pipelines that process JUnit output.
                 children:
                   - PrintMark-OTS-TestResults-JUnit
+                  - PrintMark-OTS-TestResults-JUnit-Fields
+                  - PrintMark-OTS-TestResults-JUnit-Failure
                 tests:
                   - Validation_Run_WithXmlResultsFile_WritesXmlFile
 

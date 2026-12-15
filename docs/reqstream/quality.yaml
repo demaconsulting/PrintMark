@@ -69,6 +69,7 @@ sections:
           - PrintMark-OTS-ReviewMark-Elaborate
           - PrintMark-OTS-ReviewMark-Lint
           - PrintMark-OTS-ReviewMark-DirectoryOverride
+          - PrintMark-OTS-ReviewMark-Report
 
       - id: Quality-DocumentationGeneration
         title: >-
@@ -84,6 +85,7 @@ sections:
           disconnected from library functionality.
         children:
           - PrintMark-OTS-CanvasNet-Render
+          - PrintMark-OTS-CanvasNet-Compare
           - PrintMark-OTS-ApiMark
 
       - id: Quality-SelfHostedDocs
@@ -115,7 +117,13 @@ sections:
         children:
           - PrintMark-OTS-ReqStream
           - PrintMark-OTS-ReqStream-Lint
+          - PrintMark-OTS-ReqStream-Report
+          - PrintMark-OTS-ReqStream-TraceMatrix
+          - PrintMark-OTS-ReqStream-Filter
+          - PrintMark-OTS-ReqStream-Orphan
           - PrintMark-OTS-FileAssert
+          - PrintMark-OTS-FileAssert-Xml
+          - PrintMark-OTS-FileAssert-Zip
 
       - id: Quality-SoftwareStructureModeling
         title: The repository shall rely on SysML2Tools to lint and render software-structure models.

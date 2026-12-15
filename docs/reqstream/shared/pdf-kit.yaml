@@ -292,7 +292,7 @@ sections:
             tags: [shared]
             tests:
               - PdfKit_Attachments_EmbeddedFileAndPdfA3_AreReadBackAndPassTheChecker
-              - Attachments_Sources_AreEmbeddedAsAssociatedFiles
+              - PdfRenderer_Render_AttachmentsSources_AreEmbeddedAsAssociatedFiles
 
           - id: PrintMark-Shared-PdfKit-PdfA3
             title: >-
@@ -306,7 +306,7 @@ sections:
             tests:
               - PdfKit_Attachments_EmbeddedFileAndPdfA3_AreReadBackAndPassTheChecker
               - PdfKit_PdfA3_NonConformantDocuments_AreReportedByTheChecker
-              - PdfA_Level_IdentifiesTheFileAndPassesTheCheckers
+              - PdfRenderer_Render_PdfALevel_IdentifiesTheFileAndPassesTheCheckers
 
           - id: PrintMark-Shared-PdfKit-SignatureFields
             title: >-

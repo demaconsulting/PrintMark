@@ -273,8 +273,9 @@ projects, which are named in the requirements:
   `PageFlow_EachFile_MakesOnePartPerFileWithBlankVersos` (`PrintMark-Lib-PartTemplates`).
 - `PrintMarkLibrary_Signatories_*` and `PrintMarkLibrary_SignatureFields_Enabled_AreOnTheSignatureLinesAndTagged`
   (`PrintMark-Lib-Signatories`), and `PrintMarkLibrary_Revisions_*` (`PrintMark-Lib-RevisionHistory`).
-- `Attachments_Sources_AreEmbeddedAsAssociatedFiles` and `Attachments_Project_EmbedsSourcesProjectFilesAndExtraFiles`
-  (`PrintMark-Lib-Attachments`), and `PdfA_Level_IdentifiesTheFileAndPassesTheCheckers` and
-  `PdfA_Default_LeavesTheOutputAsItWas` (`PrintMark-Lib-PdfA`).
+- `PdfRenderer_Render_AttachmentsSources_AreEmbeddedAsAssociatedFiles` and
+  `PdfRenderer_Render_AttachmentsProject_EmbedsSourcesProjectFilesAndExtraFiles` (`PrintMark-Lib-Attachments`), and
+  `PdfRenderer_Render_PdfALevel_IdentifiesTheFileAndPassesTheCheckers` and
+  `PdfRenderer_Render_PdfADefault_LeavesTheOutputAsItWas` (`PrintMark-Lib-PdfA`).
 - `ThemedProject_CustomFont_IsLoadedAndUsed_AndBadFontIsPm0018` and
   `ThemedProject_CustomCffFont_IsSubsetWithoutDiagnostic` (`PrintMark-Lib-CustomFonts`).

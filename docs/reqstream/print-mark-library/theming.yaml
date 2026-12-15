@@ -252,6 +252,14 @@ sections:
               - PrintMark-ThemeLayers-Extends
               - PrintMark-ThemeLayers-ExtendsLimits
               - PrintMark-ThemeLayers-ResourcePaths
+              - PrintMark-ThemeLayers-MergeNone
+              - PrintMark-ThemeLayers-MergeMissingLayers
+              - PrintMark-ThemeLayers-ThemeFileProblems
+              - PrintMark-ThemeLayers-TextExtends
+              - PrintMark-ThemeLayers-ExtendsDepth
+              - PrintMark-ThemeLayers-ResourceOrigin
+              - PrintMark-ThemeLayers-ResourceFields
+              - PrintMark-ThemeLayers-ResourceOverrides
               - PrintMark-ThemeBinder-CompleteTheme
               - PrintMark-ThemeBinder-Palette
 
