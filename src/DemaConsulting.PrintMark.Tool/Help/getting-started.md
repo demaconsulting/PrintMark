@@ -111,7 +111,8 @@ other program and no network.
    ([[#project-file]]) that sets the metadata and lists the `parts`: `cover`, `toc`, `list-of-tables`,
    `list-of-figures`, `revisions`, `signatories`, and parts of Markdown `files`. A theme file (`theme: [file]` or
    `--theme`) defines the page templates with headers, footers, and fields such as `{title}` and `{page}`, the
-   layers, and the styles. The command that [[#project]] prints builds it, and the one that [[#themed]] prints adds a
+   layers, and the styles; its `constants` are fixed texts that fields read as `{theme.name}`. The command that
+   [[#project]] prints builds it, and the one that [[#themed]] prints adds a
    theme and more options. A Pandoc defaults file also works as a project.
 5. **Learn the options.** [[command-line]] lists every option, the diagnostics, and how to make the output
    reproducible.

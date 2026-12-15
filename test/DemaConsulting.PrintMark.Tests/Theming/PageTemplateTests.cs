@@ -321,6 +321,31 @@ public class PageTemplateTests
     }
 
     /// <summary>
+    ///     Proves that a header or footer cell and a row carry their vertical alignment (unset by default), and that the
+    ///     alignment does not change which row is chosen.
+    /// </summary>
+    [Fact]
+    public void PageTemplate_Master_CellValign_IsCarriedByCellAndRow()
+    {
+        // Arrange
+        var plain = new SlotCell(["a"], null);
+        var bottom = new SlotCell(["b"], null, Valign: ContentValign.Bottom);
+        var row = new SlotRow(plain, null, bottom, ContentValign.Middle);
+        var footer = new SlotSet(null, null, row, row, null, false);
+
+        // Act
+        var template = new PageTemplate("body", Page, Points(72, 72, 72, 72), new ContentSpec(ContentValign.Top), null, footer, "furn", 30, 36, []);
+
+        // Assert
+        var chosen = template.Footer!.RowFor(PageSide.Recto, PageRole.Body)!;
+        Assert.Same(row, chosen);
+        Assert.Equal(ContentValign.Middle, chosen.Valign);
+        Assert.Null(chosen.Left!.Valign);
+        Assert.Equal(ContentValign.Bottom, chosen.Right!.Valign);
+        Assert.Null(new SlotRow(plain, null, null).Valign);
+    }
+
+    /// <summary>
     ///     Proves the complete slot model of a header or footer: the footer has its own odd, even, and first rows, a
     ///     single row can serve both sides, and a first row can be suppressed, each chosen by side and role.
     /// </summary>

@@ -300,3 +300,14 @@ sections:
                   problems that were found.
                 tests:
                   - ProjectLoader_Load_UnusableProjectFiles_ReportErrors
+
+              - id: PrintMark-ProjectLoader-OutputNameThemeConstants
+                title: >-
+                  The ProjectLoader shall expand a field of the output name that starts with theme and a dot with the
+                  constants of the theme that the project builds (theme files and overrides, the overrides winning),
+                  replacing the characters that a file name cannot hold in the value like for any other field.
+                justification: |
+                  A file name may carry a template identity from the theme; the constant is data like a title and must
+                  be as safe in a path, and the theme that is used for the pages must be the one that names the file.
+                tests:
+                  - ProjectLoader_Load_OutputNameWithThemeConstant_ExpandsSanitizedAndOverridesWin

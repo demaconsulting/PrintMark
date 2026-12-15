@@ -202,3 +202,14 @@ sections:
                   is for a theme file; one rule for every tree keeps the two from drifting apart.
                 tests:
                   - ThemeLayers_ResolveResources_FontAndImagePaths_AreResolvedAgainstFolderAndResourcePath
+
+              - id: PrintMark-ThemeLayers-ConstantsPrecedence
+                title: >-
+                  The ThemeLayers shall merge the constants of the layers by name like every other map, so that a
+                  constant of a higher layer (theme file, extended theme, command-line theme file, project overrides)
+                  wins over the same name of a lower layer, and shall take no constant from the document metadata.
+                justification: |
+                  A project must be able to adjust a constant for one build, a theme that extends another must be able
+                  to redefine it, and the metadata of a document must have no way into the theme.
+                tests:
+                  - ThemeLayers_Layer_ConstantsAcrossFileOverridesAndExtends_HigherLayerWins

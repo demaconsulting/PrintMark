@@ -313,6 +313,19 @@ reads the PDF file back.
   numbers show the values of the document.
 - `PrintMarkLibrary_HeaderFields_SectionField_FollowsLevelOneHeadings` (`PrintMark-Lib-HeaderFields`): The field
   `{section}` names the level-one heading of each of three pages.
+- `PrintMarkLibrary_ThemeConstants_OverridesMayChangeAndMetadataCannot` (`PrintMark-Lib-ThemeConstants`): A theme file
+  that defines constants and a footer that shows them gives the constants in the file; the overrides of the project
+  change one of them and the footer shows the new value; metadata (front matter and the metadata of the project) that
+  holds the same names changes nothing and the footer still shows the constants, with a warning for the hidden key, and
+  the accessibility checker reports nothing.
+- `PrintMarkLibrary_ThemeConstants_FooterShowsTemplateIdentityBesideDocumentIdentity` (`PrintMark-Lib-ThemeConstants`):
+  A footer cell of two lines with the document number and revision of the metadata on the first line and the template
+  number and revision of the theme constants on the second line shows both identities on the page, the second on the
+  line below the first, with no diagnostic above information, and the accessibility checker reports nothing.
+- `PrintMarkLibrary_HeaderFooter_CellValign_BottomAlignsThePageNumber` (`PrintMark-Lib-CellAlignment`): A footer with a
+  two-line left cell and a page number in the right cell aligned at the bottom shows the page number on the second
+  line of the left cell on every page, a footer without the alignment keeps the number on the first line, and the
+  accessibility checker reports nothing.
 - `PrintMarkLibrary_PageNumbering_PageRuns_WriteLabelsAndCountPerRun` (`PrintMark-Lib-PageNumbering`): A cover and a
   preface in lower Roman numerals and a body in Arabic numerals give the labels `i,ii,1,2` in the file and "Page X of Y"
   counted per run.

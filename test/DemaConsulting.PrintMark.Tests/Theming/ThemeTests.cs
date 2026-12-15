@@ -1008,4 +1008,37 @@ public class ThemeTests
         Assert.True(plain.Number);
         Assert.Equal("Listing {n}: ", plain.Label);
     }
+
+    /// <summary>
+    ///     Proves that the constants of a theme are a private read-only copy, are empty by default, are part of equality
+    ///     and the hash code, and that a missing dictionary is rejected.
+    /// </summary>
+    [Fact]
+    public void Theme_Constants_AreASnapshotAndPartOfEquality()
+    {
+        // Arrange
+        var theme = MakeTheme();
+        var source = new Dictionary<string, string> { ["pn"] = "X" };
+        var variant = theme with { Constants = source };
+
+        // Act
+        source["pn"] = "changed";
+        source["late"] = "added";
+        var same = theme with { Constants = new Dictionary<string, string> { ["pn"] = "X" } };
+        var other = theme with { Constants = new Dictionary<string, string> { ["pn"] = "Y" } };
+
+        // Assert: empty by default, a snapshot, and not changeable through the dictionary interface
+        Assert.Empty(theme.Constants);
+        Assert.Equal(["pn"], variant.Constants.Keys);
+        Assert.Equal("X", variant.Constants["pn"]);
+        Assert.Throws<NotSupportedException>(() => ((IDictionary<string, string>)variant.Constants)["x"] = "y");
+        Assert.Throws<ArgumentNullException>(() => theme with { Constants = null! });
+
+        // Assert: part of equality and of the hash code
+        Assert.Equal(same, variant with { Constants = same.Constants });
+        Assert.NotEqual(theme, variant);
+        Assert.NotEqual(variant, other);
+        Assert.Equal(variant.GetHashCode(), same.GetHashCode());
+        Assert.NotEqual(theme.GetHashCode(), variant.GetHashCode());
+    }
 }

@@ -20,6 +20,11 @@ namespace DemaConsulting.PrintMark.Theming;
 ///         <see cref="Layer"/>.
 ///     </para>
 ///     <para>
+///         The <c>constants</c> of a theme are layered like every other key of the tree: constants of a higher layer
+///         (including the <c>overrides</c> of the project) win by name over those of a lower layer, and no layer
+///         is read from the document metadata.
+///     </para>
+///     <para>
 ///         <b>Files.</b> A theme file is read through the file scope; <c>extends</c> is the name <c>default</c> or a
 ///         path relative to the file that names it, and a cycle or a chain deeper than <see cref="MaxExtendsDepth"/> is
 ///         <see cref="DiagnosticCodes.ThemeCycle"/>. The font paths of a theme are resolved while the file is read: the

@@ -41,7 +41,7 @@ later, while the pages are laid out, stay warnings. See *Command-Line Reference*
 | `PM0013` | Warning (Error, strict) | A key is not known where it is written; it is ignored |
 | `PM0014` | Warning or Info | A key of a Pandoc defaults file has no equivalent and is ignored |
 | `PM0015` | Info (Warning, strict) | A field has no value and expands to nothing |
-| `PM0016` | Error | A field template is malformed, or uses a page field where none is known |
+| `PM0016` | Error (some Warning) | A field is malformed or uses a page field where none is known, or hides a key |
 | `PM0017` | Warning | A key belongs to a later release; it is ignored |
 | `PM0018` | Error or Info | A font file cannot be used, or is embedded whole |
 | `PM0019` | Warning | The image of a layer cannot be used; the layer is left out |
@@ -98,16 +98,22 @@ later, while the pages are laid out, stay warnings. See *Command-Line Reference*
 - `PM0012` is the general report for a file that PrintMark reads. Typical causes are invalid YAML, a rejected construct
   (an anchor, an alias, a tag, a merge key, a null value, a duplicate key), a limit that was exceeded, a wrong value, a
   missing file, a part id that is used twice, a part with no files, an input file that is listed twice, a duplicate
-  attachment name, and a part that joins an undefined page run. Read the message: it names the file and the line. A file
+  attachment name, and a part that joins an undefined page run. A bad name in the `constants` of a theme, a `constants`
+  that is not a map, and a `valign` other than `top`, `middle`, or `bottom` are reported here too. Read the message: it
+  names the file and the line. A file
   pattern that matches no file (reported once for each pattern), and a problem in a front matter block, are warnings.
 - `PM0013` names a key that is not known in the place where it is written, with the closest known key when there is one.
   Most often it is a typo. Keys that start with `x-` are never reported.
 - `PM0014` is reported for the keys of a Pandoc defaults file: a note for a key that only steers Pandoc, and a warning
   for `template`. See *Importing Pandoc Defaults Files*.
 - `PM0015` means that a field such as `{status}` has no value. Add the value to the metadata, or write
-  `{status|draft}`, or `{status|}` when empty is fine. The value `none` is empty on purpose and is not reported.
+  `{status|draft}`, or `{status|}` when empty is fine. The value `none` is empty on purpose and is not reported. The
+  same report is made for a theme constant such as `{theme.template-pn}` that the theme does not define: add it under
+  `constants` in the theme, or write a default.
 - `PM0016` is an error in the syntax of a field, such as an unpaired brace, or a page field such as `{page}` in the
-  `output` of a project. Write `{{` and `}}` for literal braces.
+  `output` of a project. Write `{{` and `}}` for literal braces. It is a warning when a field such as
+  `{theme.template-pn}` reads a theme constant and the metadata also has a key at that path: the constant wins and the
+  metadata key is ignored there. Rename or remove one of them.
 - `PM0017` is reported for a key that a later release will honor, such as `letter-spacing`, `text-transform`, and
   `content.columns`. Remove the key.
 - `PM0020` is a circular or too deep chain of `extends` of themes, or of `inherits` of page templates.

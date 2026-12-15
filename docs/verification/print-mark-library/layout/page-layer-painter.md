@@ -26,7 +26,10 @@ All scenarios below pass on every target framework. A shape in the wrong place, 
 on a page of the wrong side or without its condition, decoration in the wrong order around the content, text that is not
 wrapped, aligned, or filled with its fields, text that overflows its box without a warning, a picture that is not
 clipped or fitted as asked, a missing picture that stops the page or is not reported, a watermark that is content,
-header cells that are not left, centered, and right inside the content width, or a missing rule is a failure.
+header cells that are not left, centered, and right inside the content width, a missing rule, a cell block that is not
+placed at the top, in the middle, or at the bottom of its row as its alignment says, that falls apart (box, text, and
+rule moving by different amounts), that changes the row extent or the roles of the items, or a row without alignment
+that is not identical to a row aligned at the top is a failure.
 
 #### Test Scenarios
 
@@ -71,6 +74,18 @@ header cells that are not left, centered, and right inside the content width, or
   `PageLayerPainter_Paint_FooterFirstNone_FirstPageHasNoRule`: with `first: none` the first page of the part has neither
   the header text nor its rule (nor the footer and its rule), the second page has both, and the content starts at the
   same height on both pages.
+- `PageLayerPainter_Paint_FooterCellsOfDifferentHeight_AlignTopMiddleBottom`: in a footer whose left cell has three
+  lines, whose middle cell has one, and whose right cell has two, the cell aligned at the top (the default) stands at
+  the top of the row, the one in the middle half of the free height lower, and the one at the bottom on the last line
+  of the footer, which ends at the footer distance from the bottom edge.
+- `PageLayerPainter_Paint_BottomAlignedCellWithBoxAndRule_MovesAsOneBlock`: a bottom-aligned cell with a box and a cell
+  rule shifts its background, text, and rule by the same distance compared with the same cell at the top, and its rule
+  ends the row.
+- `PageLayerPainter_Paint_CellValign_KeepsHeaderFooterRoleAndRowExtent`: aligned cells keep the header or footer role of
+  their text with no structure element, the footer rule and the lines of the tallest cell stay where they were without
+  the alignment, a short cell moves to the last line, and the cell of a header row is placed in the middle.
+- `PageLayerPainter_Paint_NoValign_IsIdenticalToTopAlignment`: a row without any alignment and the same row with top on
+  every cell give identical items (positions included), the output that the layout had before the feature.
 - `PageLayerPainter_SignatoriesLayer_Box_DrawsBlocksWithBorderAndTagsThem`,
   `PageLayerPainter_SignatoriesLayer_BoxTooSmall_DropsRowsAndWarns`, and the other tests of
   `Layout/SignatoriesLayerTests.cs` (renamed from `PrintMarkLibrary_SignatoriesLayer_*` because they verify this unit;

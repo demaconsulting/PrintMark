@@ -1521,6 +1521,88 @@ public class PrintMarkLibraryFeatureTests
     }
 
     /// <summary>
+    ///     Proves that the constants of a theme are layered like the theme, where the overrides of the project may change
+    ///     them, and that no document metadata (project metadata, front matter, or a map named theme) changes them, the
+    ///     file being accessible in all cases.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_ThemeConstants_OverridesMayChangeAndMetadataCannot()
+    {
+        // Arrange: the theme file defines the constants; one project overrides one; the metadata tries to set them
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "---\ntheme: {rev: FRONT-MATTER}\nrev: FRONT-MATTER\n---\nBody text.\n");
+        Write(scratch, "t.yaml", "printmark-theme: 1\nconstants: {pn: PN-1, rev: A}\npage-templates:\n  default:\n    footer: {all: {left: \"Const {theme.pn} {theme.rev}\", right: \"Meta {rev|none}\"}}\n");
+        const string common = "printmark: 1\nfiles: [a.md]\ntheme: [t.yaml]\n";
+        const string metadata = "metadata: {title: Guide, rev: FROM-PROJECT, theme: {pn: FROM-PROJECT}}\n";
+
+        // Act
+        using var themed = Build(scratch, common + metadata, out var themedResult);
+        using var overridden = Build(scratch, common + "overrides: {constants: {rev: Z}}\n" + metadata, out _);
+
+        // Assert: the constants of the file; the overrides change one; the metadata changes none
+        Assert.Contains("Const PN-1 A", themed.Text(0), StringComparison.Ordinal);
+        Assert.Contains("Const PN-1 Z", overridden.Text(0), StringComparison.Ordinal);
+        Assert.Contains("Meta FROM-PROJECT", overridden.Text(0), StringComparison.Ordinal);
+        Assert.DoesNotContain("Const FROM", themed.Text(0), StringComparison.Ordinal);
+        Assert.DoesNotContain("FRONT-MATTER", themed.Text(0), StringComparison.Ordinal);
+
+        // Assert: the hidden metadata key is reported as a warning, and the files are accessible
+        Assert.Contains(themedResult.Diagnostics, d => d is { Code: DiagnosticCodes.BadField, Severity: DiagnosticSeverity.Warning } && d.Message.Contains("theme.pn", StringComparison.Ordinal));
+        Assert.Empty(themed.AccessibilityIssues);
+        Assert.Empty(overridden.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves that a footer can show the identity of the template (from the constants of the theme) beside the identity
+    ///     of the document (from the metadata), on two lines of one cell.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_ThemeConstants_FooterShowsTemplateIdentityBesideDocumentIdentity()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "Body text.\n");
+        Write(scratch, "t.yaml", "printmark-theme: 1\nconstants: {template-pn: OI-TPL-2207, template-rev: D}\npage-templates:\n  default:\n    footer:\n      all: none\n      odd:\n        left: [\"{docnumber} Rev {docrev}\", \"Template: {theme.template-pn} Rev {theme.template-rev}\"]\n");
+
+        // Act
+        using var pdf = Build(scratch, "printmark: 1\nfiles: [a.md]\ntheme: [t.yaml]\nmetadata: {title: Guide, docnumber: OCU-BN-0117, docrev: B}\n", out var result);
+
+        // Assert
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        var lines = pdf.Lines(0);
+        var document = lines.Single(line => line.Text.Contains("OCU-BN-0117 Rev B", StringComparison.Ordinal));
+        var template = lines.Single(line => line.Text.Contains("Template: OI-TPL-2207 Rev D", StringComparison.Ordinal));
+        Assert.True(template.Top > document.Top, "the template identity is on the second line");
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves that a footer whose left cell has two lines and whose right cell is aligned to the bottom puts the page
+    ///     number on the second line, and that without the alignment it stays on the first line.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_HeaderFooter_CellValign_BottomAlignsThePageNumber()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "Body text.\n");
+        const string footer = "page-templates:\n  default:\n    footer:\n      all: none\n      odd:\n{0}        left: [Confidential, \"Template X\"]\n        right: \"Page {{page}} of {{pages}}\"\n";
+        Write(scratch, "top.yaml", "printmark-theme: 1\n" + string.Format(System.Globalization.CultureInfo.InvariantCulture, footer, string.Empty));
+        Write(scratch, "bottom.yaml", "printmark-theme: 1\n" + string.Format(System.Globalization.CultureInfo.InvariantCulture, footer, "        valign: bottom\n"));
+
+        // Act
+        using var top = Build(scratch, "printmark: 1\nfiles: [a.md]\ntheme: [top.yaml]\nmetadata: {title: Guide}\n", out _);
+        using var bottom = Build(scratch, "printmark: 1\nfiles: [a.md]\ntheme: [bottom.yaml]\nmetadata: {title: Guide}\n", out _);
+
+        // Assert
+        double Top(PdfReadback pdf, string text) => pdf.Lines(0).Single(line => line.Text.Contains(text, StringComparison.Ordinal)).Top;
+        Assert.Equal(Top(top, "Confidential"), Top(top, "Page 1 of 1"), 0.5);
+        Assert.Equal(Top(bottom, "Template X"), Top(bottom, "Page 1 of 1"), 0.5);
+        Assert.True(Top(bottom, "Page 1 of 1") > Top(bottom, "Confidential") + 4, "the page number is on the second line");
+        Assert.Empty(bottom.AccessibilityIssues);
+    }
+
+    /// <summary>
     ///     Proves that a cover page and a body page of a project differ in their furniture: the page template of the cover
     ///     defines none and the body pages carry the running header and the footer, with the cover counted as page 1.
     /// </summary>

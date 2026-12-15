@@ -24,10 +24,15 @@ class is safe to use from many threads at once.
 
 The keys that are honored are listed per section of the theme file:
 
-- **Top level**: `printmark-theme`, `extends`, `name`, `palette`, `fonts`, `typography`, `heading-numbers`,
-  `navigation`, `signatories`, `revisions`, `styles`, `defaults`, and `page-templates`.
+- **Top level**: `printmark-theme`, `extends`, `name`, `palette`, `fonts`, `constants`, `typography`,
+  `heading-numbers`, `navigation`, `signatories`, `revisions`, `styles`, `defaults`, and `page-templates`.
 - **`palette` and `fonts`**: named colors written `#RRGGBB`; a font family with the font files `regular`, `bold`,
   `italic`, and `bold-italic`.
+- **`constants`**: a map of names to fixed texts that field templates read as `{theme.name}`. A scalar is the text of
+  the constant as written (numbers and words stay text; the word `none` is a deliberately empty constant); a nested map
+  or a list is flattened to dotted names, the way metadata paths are written (`template: {pn: X}` is `template.pn`,
+  a list item is its index). The word `none` for the whole map means no constants. Every name, at each level, must start
+  with a letter or digit and hold only letters, digits, `-`, and `_`.
 - **`typography` and `heading-numbers`**: `kerning`, `justify`, `widows`, and `orphans`; `enabled`, `format`, and
   `depth`.
 - **`navigation`**: `bookmarks` (`enabled`, `depth`, `open-depth`) and `toc` (`depth`, `leader`, `indent`, `page-gap`,
@@ -38,7 +43,9 @@ The keys that are honored are listed per section of the theme file:
   `figure`, `admonitions`, `toc-title`, `toc-1` to `toc-6`, and any other name as a custom style.
 - **`defaults`**: `parts` (`content`, `cover`, `back-cover`, `toc`) and `blank-template`.
 - **`page-templates`**: templates with `inherits`, size, margins, distances, content, header and footer, background,
-  and layers.
+  and layers. A header or footer has `style`, `rule`, `valign`, the rows `all`, `odd`, `even`, and `first`, and the
+  cells `left`, `center`, and `right`; a row has the three cells and `valign`; a cell has `text`, `style`, `box`,
+  `rule`, and `valign`, where `valign` is `top`, `middle`, or `bottom`.
 
 Text style keys are `font`, `size`, `color`, `line-height`, `bold`, and `italic`; block styles add `space-before`,
 `space-after`, `align`, `keep-with-next`, and `start` (`any`, `next`, `recto`, or `verso`). The page template keys are
@@ -48,7 +55,7 @@ The diagnostics that the unit reports:
 
 | Code | Severity | When |
 | --- | --- | --- |
-| `PM0012` (`ProjectFileProblem`) | Error | A value that is wrong: out of range, not the offered choice, wrong shape |
+| `PM0012` (`ProjectFileProblem`) | Error | A wrong value: out of range, not a choice, wrong shape, bad name |
 | `PM0013` (`UnknownKey`) | Warning | A key that is not known, in the file that holds it, with its line and a hint |
 | `PM0017` (`LaterFeature`) | Warning | A key that a later release honors (such as `letter-spacing`, `text-transform`) |
 | `PM0018` (`FontProblem`) | Error | A font family that is neither bundled nor defined under `fonts` |
@@ -61,7 +68,9 @@ The diagnostics that the unit reports:
 
 Types the merged tree and returns the theme. In order: the top-level keys are checked (a key that is not known, other
 than one that starts with the free-form prefix `x-`, is a warning with a suggestion); the palette and fonts are read
-first, because later values refer to them; then typography, heading numbers, navigation, signatories, and revisions are
+first, because later values refer to them; then the constants (`ReadConstants`, which flattens the `constants` map into
+the dotted names of `Theme.Constants` and reports each bad name, or a `constants` that is not a map, as `PM0012` at its
+node and leaves that entry out); then typography, heading numbers, navigation, signatories, and revisions are
 read; then the `styles`, which apply to the baseline one style at a time. The table and caption styles and the styles
 of the table of contents are read last of the styles, because they follow the body text and the headings, which must be
 final by then. When the typography switches justification on, the body text is justified. The `defaults` and the page
@@ -76,7 +85,14 @@ frame beyond the page edge): it is reported, and the margin keeps the value the 
 merges the tree of the parent with the tree of the template (using the merge of the layering unit), and a template
 without `inherits` inherits `default`; an `inherits` value that is not text is reported and the template keeps that
 baseline (the `default` template) instead of losing every inherited value. `content: none` is bound as a template
-without flowing content. The `Theme` keeps its own read-only copies of the dictionaries and lists that it is given, so
+without flowing content. The vertical alignment of header and footer cells is merged before typing, like the cells
+themselves: the `all` row starts from the cells and the `valign` written directly on the header or footer, the `odd`,
+`even`, and `first` rows are merged over it, and each row and cell may add its own `valign`; the bound `SlotCell.Valign`
+(cell) and `SlotRow.Valign` (row) are null when nothing was written, so that the painter resolves cell, then row, then
+top. A value other than `top`, `middle`, or `bottom` is `PM0012` and counts as `top`. Because the merge happens in the
+tree, a `valign` of a parent template is inherited, and `all: none` replaces the base, which drops a `valign` written
+on the header or footer itself. The `Theme` keeps its own read-only copies of the dictionaries and lists that it is
+given, so
 the binder adds the styles of the table of contents to its dictionary of styles before it hands that dictionary to the
 theme for the last time. Because a template that inherits a template binds the problems of its parent again, `Bind`
 removes duplicate diagnostics that it added, keeping the first of each.

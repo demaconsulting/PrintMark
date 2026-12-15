@@ -312,7 +312,7 @@ internal static class Paginator
                         width,
                         part.Anchors ?? signatories.Anchors.Enabled,
                         part.Groups is not null,
-                        new FieldContext(metadata, part.Fields, strict))
+                        new FieldContext(metadata, part.Fields, strict, partTheme.Constants))
                     {
                         SignatureFields = part.SignatureFields ?? signatories.Fields.Enabled
                     });
@@ -557,7 +557,7 @@ internal static class Paginator
                 ["index"] = (identity.PartIndex + 1).ToString(CultureInfo.InvariantCulture)
             };
             var inRun = counted.GetValueOrDefault((build.Run, build.Segment));
-            var fields = new PageFieldContext(metadata, part, strict, identity, inRun, total, section.Text, section.Number);
+            var fields = new PageFieldContext(metadata, part, strict, identity, inRun, total, section.Text, section.Number, theme.Constants);
             var layers = LayerPainters.Lower(template, identity.Side, identity.Role);
 
             // Decoration of the layers goes before and after the content; the furniture follows the content

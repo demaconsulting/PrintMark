@@ -36,6 +36,12 @@ The merge rules are: maps merge by key; a scalar or a list of a higher layer rep
 a template) are merged by the `id` of their entries, so that a higher entry with the id of a lower one is merged over it
 (for example `{id: logo, enabled: false}` switches the lower layer off) and any other entry is appended.
 
+The `constants` of a theme (see *ThemeBinder Design*) need no rule of their own: they are an ordinary map, so the layers
+above merge it by name and a higher layer, including the `overrides` of the project, wins over a lower one (the
+constants `{pn: A, rev: B}` under a file and `{rev: C}` in the overrides give `pn` A and `rev` C), and the keyword
+`none` for the whole map clears the constants of the lower layers. The unit reads no constant from the metadata of the
+document: metadata never enters a theme tree.
+
 #### Key Methods
 
 ##### ThemeLayers.BuiltIn()

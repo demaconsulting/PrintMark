@@ -18,8 +18,10 @@ namespace DemaConsulting.PrintMark.Theming;
 ///     <para>
 ///         Honored in this release: <c>palette</c>, <c>fonts</c>, <c>typography</c>, <c>heading-numbers</c>,
 ///         <c>styles</c> (heading, body, code, quote, list, rule, link, furniture, and custom styles),
+///         <c>constants</c> (fixed texts that fields read as <c>{theme.name}</c>),
 ///         <c>defaults.parts</c>, and <c>page-templates</c> (size, orientation, margins with mirror and gutter, style,
-///         header and footer distances, header and footer slot sets with cell boxes and rules, <c>content.valign</c> and
+///         header and footer distances, header and footer slot sets with cell boxes, rules, and vertical alignment,
+///         <c>content.valign</c> and
 ///         <c>content: none</c>, template-scoped <c>styles</c>, <c>background</c>, and <c>layers</c> of the kinds rect,
 ///         image, text, rule, and watermark). Ignored with a warning: <c>content.columns</c>,
 ///         <c>letter-spacing</c>, and <c>text-transform</c>.
@@ -31,7 +33,7 @@ internal sealed class ThemeBinder
     ///     The keys that the root of a theme file may have; any other key is reported as unknown.
     /// </summary>
     private static readonly string[] TopKeys =
-        ["printmark-theme", "extends", "name", "palette", "fonts", "typography", "heading-numbers", "navigation", "signatories", "revisions", "styles", "defaults", "page-templates"];
+        ["printmark-theme", "extends", "name", "palette", "fonts", "constants", "typography", "heading-numbers", "navigation", "signatories", "revisions", "styles", "defaults", "page-templates"];
 
     /// <summary>
     ///     The keys of a text style: font, size, color, line height, bold, and italic.
@@ -51,9 +53,19 @@ internal sealed class ThemeBinder
         ["inherits", "size", "orientation", "margins", "style", "header-distance", "footer-distance", "content", "header", "footer", "background", "styles", "layers"];
 
     /// <summary>
-    ///     The keys of a header or footer: its style, rule, and the rows and cells.
+    ///     The keys of a header or footer: its style, rule, the vertical alignment of its cells, and the rows and cells.
     /// </summary>
-    private static readonly string[] SlotKeys = ["style", "rule", "all", "odd", "even", "first", "left", "center", "right"];
+    private static readonly string[] SlotKeys = ["style", "rule", "valign", "all", "odd", "even", "first", "left", "center", "right"];
+
+    /// <summary>
+    ///     The keys of a header or footer row: the three cells and the vertical alignment of the cells of the row.
+    /// </summary>
+    private static readonly string[] RowKeys = ["left", "center", "right", "valign"];
+
+    /// <summary>
+    ///     The keys of one cell of a header or footer row.
+    /// </summary>
+    private static readonly string[] CellKeys = ["text", "style", "box", "rule", "valign"];
 
     /// <summary>
     ///     The names of the six heading styles, in level order.
@@ -127,6 +139,7 @@ internal sealed class ThemeBinder
         _binder.CheckKeys(root, TopKeys, "the theme");
         ReadPalette(root);
         ReadFonts(root);
+        var constants = ReadConstants(root);
         var typography = ReadTypography(root);
         var numbering = ReadHeadingNumbers(root);
         var navigation = ReadNavigation(root);
@@ -134,7 +147,7 @@ internal sealed class ThemeBinder
         var revisions = ReadRevisions(root);
 
         var styles = root.Find("styles")?.Value is { } stylesNode ? _binder.AsMap(stylesNode, "'styles'") : null;
-        var theme = _baseline with { Typography = typography, HeadingNumbers = numbering, NumberHeadings = numbering.Enabled, Navigation = navigation, Signatories = signatories, Revisions = revisions, Fonts = new Dictionary<string, FontSpec>(_fonts, StringComparer.OrdinalIgnoreCase) };
+        var theme = _baseline with { Typography = typography, HeadingNumbers = numbering, NumberHeadings = numbering.Enabled, Navigation = navigation, Signatories = signatories, Revisions = revisions, Constants = constants, Fonts = new Dictionary<string, FontSpec>(_fonts, StringComparer.OrdinalIgnoreCase) };
         theme = ReadStyles(theme, styles);
         if (typography.Justify)
         {
@@ -210,6 +223,75 @@ internal sealed class ThemeBinder
             _fonts[family.Key] = new FontSpec(family.Key, regular, Face("bold"), Face("italic"), Face("bold-italic"));
         }
     }
+
+    /// <summary>
+    ///     Reads the <c>constants</c> section: fixed texts that field templates read as <c>{theme.name}</c>.
+    /// </summary>
+    /// <remarks>
+    ///     A scalar is the text of the constant (the plain word <c>none</c> is a deliberately empty constant); a nested map
+    ///     or list is flattened to dotted names, the way the metadata paths of a document are written. Every name must
+    ///     start with a letter or digit and consist of letters, digits, <c>-</c>, and <c>_</c>. A bad name is reported
+    ///     and its entry is left out.
+    /// </remarks>
+    /// <param name="root">The root map of the theme.</param>
+    /// <returns>The constants by dotted name; empty when there are none.</returns>
+    private Dictionary<string, string> ReadConstants(YamlMap root)
+    {
+        var result = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (root.Find("constants")?.Value is not { } node
+            || node is YamlScalar { IsNone: true }
+            || _binder.AsMap(node, "'constants'") is not { } map)
+        {
+            return result;
+        }
+
+        FlattenConstants(map, string.Empty, result);
+        return result;
+    }
+
+    /// <summary>
+    ///     Flattens the entries of a map or list of constants into dotted names.
+    /// </summary>
+    /// <param name="node">The map or list.</param>
+    /// <param name="prefix">The dotted name of the node with a trailing dot, or empty at the top.</param>
+    /// <param name="result">Receives the constants.</param>
+    private void FlattenConstants(YamlNode node, string prefix, Dictionary<string, string> result)
+    {
+        IEnumerable<(string Name, YamlNode Value)> children = node switch
+        {
+            YamlMap map => map.Entries.Select(entry => (entry.Key, entry.Value)),
+            YamlSequence sequence => sequence.Items.Select((item, index) => (index.ToString(CultureInfo.InvariantCulture), item)),
+            _ => []
+        };
+
+        foreach (var (name, value) in children)
+        {
+            if (!IsConstantName(name))
+            {
+                _binder.Error(value, $"The constant name '{name}' is not valid; use letters, digits, '-', and '_', starting with a letter or digit.");
+                continue;
+            }
+
+            if (value is YamlScalar scalar)
+            {
+                result[prefix + name] = scalar.IsNone ? string.Empty : scalar.Value;
+            }
+            else
+            {
+                FlattenConstants(value, prefix + name + ".", result);
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Determines whether a name is valid for a theme constant.
+    /// </summary>
+    /// <param name="name">The name, one segment of a dotted name.</param>
+    /// <returns><see langword="true"/> when the name is made of letters, digits, '-', and '_' and starts with a letter or digit.</returns>
+    private static bool IsConstantName(string name) =>
+        name.Length > 0
+        && char.IsAsciiLetterOrDigit(name[0])
+        && name.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_');
 
     /// <summary>
     ///     Reads the typography switches: kerning, justification, widows, and orphans.
@@ -2274,8 +2356,9 @@ internal sealed class ThemeBinder
         }
 
         // 'all' (or cells written directly on the set) is the base of 'odd' and 'even'; a row given for odd or even
-        // is merged over it, so one cell can be changed without restating the others
-        YamlNode all = new YamlMap(map.Source, map.Line, map.Column, [.. map.Entries.Where(e => e.Key is "left" or "center" or "right")]);
+        // is merged over it, so one cell can be changed without restating the others. A 'valign' written on the set
+        // itself joins the base as the vertical alignment of every cell that sets none
+        YamlNode all = new YamlMap(map.Source, map.Line, map.Column, [.. map.Entries.Where(e => e.Key is "left" or "center" or "right" or "valign")]);
         if (map.Find("all") is { } allEntry)
         {
             all = ThemeLayers.Merge(all, allEntry.Value);
@@ -2299,8 +2382,9 @@ internal sealed class ThemeBinder
     /// <returns>The row, or <see langword="null"/> when there is none.</returns>
     private SlotRow? ReadRow(YamlMap map)
     {
-        _binder.CheckKeys(map, ["left", "center", "right"], "a header or footer row");
-        var row = new SlotRow(ReadCell(map, "left"), ReadCell(map, "center"), ReadCell(map, "right"));
+        _binder.CheckKeys(map, RowKeys, "a header or footer row");
+        ContentValign? valign = map.Find("valign") is { } valignEntry ? ReadValign(valignEntry.Value, ContentValign.Top) : null;
+        var row = new SlotRow(ReadCell(map, "left"), ReadCell(map, "center"), ReadCell(map, "right"), valign);
         return row.Left is null && row.Center is null && row.Right is null ? null : row;
     }
 
@@ -2320,10 +2404,15 @@ internal sealed class ThemeBinder
         string? style = null;
         CellBox? box = null;
         RuleSpec? rule = null;
+        ContentValign? valign = null;
         var node = entry.Value;
         if (node is YamlMap cell)
         {
-            _binder.CheckKeys(cell, ["text", "style", "box", "rule"], $"the cell '{key}'");
+            _binder.CheckKeys(cell, CellKeys, $"the cell '{key}'");
+            if (cell.Find("valign") is { } valignEntry)
+            {
+                valign = ReadValign(valignEntry.Value, ContentValign.Top);
+            }
             if (cell.Find("box") is { } boxEntry && boxEntry.Value is not YamlScalar { IsNone: true })
             {
                 box = ReadCellBox(boxEntry.Value);
@@ -2341,7 +2430,7 @@ internal sealed class ThemeBinder
         }
 
         var lines = _binder.AsTextList(node, $"the cell '{key}'");
-        return new SlotCell(lines, style, box, rule);
+        return new SlotCell(lines, style, box, rule, valign);
     }
 
     /// <summary>

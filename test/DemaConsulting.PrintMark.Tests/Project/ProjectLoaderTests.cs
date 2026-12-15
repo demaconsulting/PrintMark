@@ -205,6 +205,31 @@ public class ProjectLoaderTests
     }
 
     /// <summary>
+    ///     Proves that the output name can use the constants of the theme: the value is sanitized like any field value,
+    ///     the overrides of the project win over the theme file, and a metadata value of the same name is not used.
+    /// </summary>
+    [Fact]
+    public void ProjectLoader_Load_OutputNameWithThemeConstant_ExpandsSanitizedAndOverridesWin()
+    {
+        // Arrange: the theme file gives a hostile constant; one project overrides it; the metadata has a theme map
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "p/t.yaml", "printmark-theme: 1\nconstants: {rev: \"A/B\", kind: Spec}\n");
+        Write(scratch, "p/file.yaml", "printmark: 1\noutput: \"{theme.kind}-{theme.rev}-{title}.pdf\"\nfiles: [a.md]\ntheme: [t.yaml]\nmetadata: {title: T}\n");
+        Write(scratch, "p/over.yaml", "printmark: 1\noutput: \"{theme.kind}-{theme.rev}-{title}.pdf\"\nfiles: [a.md]\ntheme: [t.yaml]\noverrides: {constants: {rev: Z}}\nmetadata: {title: T, theme: {rev: FROM-META}}\n");
+        Write(scratch, "p/a.md", "x\n");
+
+        // Act
+        var file = Load(scratch, "p/file.yaml");
+        var over = Load(scratch, "p/over.yaml");
+
+        // Assert
+        Assert.Empty(file.Diagnostics);
+        Assert.Equal("p/Spec-A-B-T.pdf", file.ResolvedOutputPath);
+        Assert.Equal("p/Spec-Z-T.pdf", over.ResolvedOutputPath);
+        Assert.Equal(DiagnosticSeverity.Warning, Assert.Single(over.Diagnostics).Severity);
+    }
+
+    /// <summary>
     ///     Proves the sanitizer rules for field values.
     /// </summary>
     [Theory]

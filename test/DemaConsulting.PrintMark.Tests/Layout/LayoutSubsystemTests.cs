@@ -890,6 +890,62 @@ public class LayoutSubsystemTests
     }
 
     /// <summary>
+    ///     Proves that a footer with a two-line cell, a theme constant on its second line, and a bottom-aligned page number
+    ///     puts the page number on the second line, on the bottom line of the footer, on odd and on even pages, and that
+    ///     the footer stays inside the page and outside the content.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_Paginate_FooterWithValign_PlacesPageNumberOnSecondLine()
+    {
+        // Arrange
+        var theme = TemplateTheme("""
+            constants: {pn: OI-TPL-2207, rev: D}
+            page-templates:
+              default:
+                size: letter
+                margins: {top: 72, bottom: 72, left: 72, right: 72}
+                footer-distance: 36
+                footer:
+                  all: none
+                  odd:
+                    valign: bottom
+                    left: ["Confidential", "Template: {theme.pn} Rev {theme.rev}"]
+                    right: "Page {page} of {pages}"
+                  even:
+                    valign: bottom
+                    left: "Page {page} of {pages}"
+                    right: ["Confidential", "Template: {theme.pn} Rev {theme.rev}"]
+            """);
+        PartInput[] parts =
+        [
+            new PartInput("a", 0, null, false, Doc(Para("First page."))),
+            new PartInput("b", 1, null, false, Doc(Para("Second page."))) { Start = PartStart.Next }
+        ];
+
+        // Act
+        var layout = PaginateParts(parts, theme);
+
+        // Assert
+        Assert.Equal(2, layout.PageCount);
+        foreach (var (page, pageText) in new[] { (layout.Pages[0], "Page 1 of 2"), (layout.Pages[1], "Page 2 of 2") })
+        {
+            var footer = page.Items.OfType<PlacedText>().Where(text => text.Role == ItemRole.Footer).ToList();
+            var number = footer.Single(text => text.Text == pageText);
+            var first = footer.Single(text => text.Text == "Confidential");
+            var second = footer.Single(text => text.Text == "Template: OI-TPL-2207 Rev D");
+            Assert.Equal(3, footer.Count);
+            Assert.Equal(second.Bounds.Y, number.Bounds.Y, 0.001);
+            Assert.Equal(792 - 36, number.Bounds.Bottom, 0.001);
+            Assert.True(first.Bounds.Bottom <= second.Bounds.Y + 0.001, "the first line stands above the second");
+        }
+
+        // Assert: the page number is at the right edge on odd pages and at the left edge on even pages
+        Assert.Equal(540, layout.Pages[0].Items.OfType<PlacedText>().Single(text => text.Text == "Page 1 of 2").Bounds.Right, 0.05);
+        Assert.Equal(72, layout.Pages[1].Items.OfType<PlacedText>().Single(text => text.Text == "Page 2 of 2").Bounds.X, 0.05);
+        Assert.DoesNotContain(layout.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+    }
+
+    /// <summary>
     ///     Proves that content boxes carry the structure elements the renderer needs: headings with their written
     ///     level, paragraphs, lists with items, labels, and bodies, quotations, code, and links.
     /// </summary>

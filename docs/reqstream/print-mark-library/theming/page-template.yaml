@@ -214,3 +214,13 @@ sections:
                   A theme that says nothing about typography must give the same result every time.
                 tests:
                   - PageTemplate_Defaults_Typography_IsKerningRaggedRightAndTwoLineControl
+
+              - id: PrintMark-PageTemplate-CellValign
+                title: >-
+                  The PageTemplate shall let a header or footer cell and a header or footer row carry a vertical
+                  alignment (top, middle, or bottom) that is unset unless a theme gives it.
+                justification: |
+                  The painter must be able to tell a cell that was aligned from one that follows its row, so that the
+                  alignment of a row applies only to the cells that set none.
+                tests:
+                  - PageTemplate_Master_CellValign_IsCarriedByCellAndRow

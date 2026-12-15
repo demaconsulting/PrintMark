@@ -24,7 +24,8 @@ The subsystem has six units:
 - **PageTemplate**: the page master values (geometry, margins, header and footer cells, layers), heading numbers, and
   the typographic switches.
 - **FieldTemplate**: the expansion of fields (`{title}`, `{docnumber}`, `{version}`, `{date}`, `{page}`, `{pages}`,
-  `{section}`, and any metadata key) in running text, page layers, and other template text.
+  `{section}`, any metadata key, and the theme constants as `{theme.name}`) in running text, page layers, and other
+  template text.
 
 The subsystem is the single source of every presentation choice. Nothing in a theme depends on the document, so one
 theme serves any number of compilations; the values are deeply immutable (every collection that a value is given, such
@@ -68,6 +69,22 @@ The page masters bound by the binder are `PageTemplate` values that layout reads
 a master hold text with fields, which `FieldTemplate` expands where the text is used (by the page layer painter, the
 signatory layout, and the project loader). Fields that are known only when a page is placed (`{page}`, `{pages}`,
 `{section}`) are expanded with the page context; in a place that has no page they are reported (`PM0016`).
+
+The theme also carries constants: fixed texts (a template number or revision, an organization name) that a theme
+defines under `constants` and that any field text reads as `{theme.name}`. They travel with the theme and nowhere else.
+`ThemeLayers` merges the `constants` map of every layer like any other key (a higher layer, including the `overrides` of
+the project, wins by name), `ThemeBinder` flattens it into `Theme.Constants`, and the three places that build a field
+context (the paginator for page text, layers, and signatory text, and the project loader for the output name) pass the
+constants of the theme on. The document metadata only builds the metadata map, so no metadata source can change or
+define a constant; `{theme.name}` never reads the metadata, and a metadata value at the same path is ignored with a
+warning (`PM0016`). The value of a constant is literal text and is not expanded again.
+
+The cells of a header or footer row can be aligned vertically. The row is as high as its tallest cell; each cell is a
+block (box, text lines, and cell rule) that the page layer painter places at the top, in the middle, or at the bottom of
+that height, as the `valign` of the cell, else of its row (`first`, `odd`, or `even` over `all`), else of `all`, else of
+the header or footer itself, else top says. The binder merges these keys in the YAML tree before typing them, so
+inheritance and overrides work as for every other key of a row, and an absent `valign` leaves the layout exactly as it
+was.
 
 `BuiltInTheme.Create` still builds the whole default `Theme` from the page size alone, using only constants, so the
 result is the same on every machine and call; the embedded YAML text describes the same theme and a unit test keeps the

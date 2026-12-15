@@ -617,4 +617,33 @@ public class ThemeLayersTests
         Assert.Equal((DiagnosticSeverity.Error, DiagnosticCodes.ProjectFileProblem, 2), (problem.Severity, problem.Code, problem.Line));
         Assert.NotNull(accepted);
     }
+
+    /// <summary>
+    ///     Proves that the constants of a theme layer like every other key: by name through the extends chain, theme
+    ///     files, and the overrides of the project, where the higher layer wins, and a constant that no higher layer names
+    ///     is kept.
+    /// </summary>
+    [Fact]
+    public void ThemeLayers_Layer_ConstantsAcrossFileOverridesAndExtends_HigherLayerWins()
+    {
+        // Arrange: a parent file, a child file that extends it, and the overrides of a project
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "base.yaml", "printmark-theme: 1\nconstants: {a: base, b: base, c: base}\n");
+        Write(scratch, "child.yaml", "printmark-theme: 1\nextends: base.yaml\nconstants: {b: child}\n");
+        using var scope = Scope.Trusted(scratch.Path);
+        var diagnostics = new List<Diagnostic>();
+        var child = ThemeLayers.LoadFile(scope, "child.yaml", [], diagnostics);
+        var overrides = Text("constants: {c: overrides, d: overrides}\n");
+
+        // Act
+        var merged = ThemeLayers.Layer([ThemeLayers.BuiltIn(), child, overrides]);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.Equal("base", Scalar(merged, "constants", "a"));
+        Assert.Equal("child", Scalar(merged, "constants", "b"));
+        Assert.Equal("overrides", Scalar(merged, "constants", "c"));
+        Assert.Equal("overrides", Scalar(merged, "constants", "d"));
+        Assert.Null(Node(ThemeLayers.BuiltIn(), "constants"));
+    }
 }

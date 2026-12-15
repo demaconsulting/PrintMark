@@ -83,6 +83,33 @@ public class SampleProjectTests
     }
 
     /// <summary>
+    ///     Proves that the footer of the build notes sample shows the identity of the template from the constants of the
+    ///     theme on the second line of its left cell, and that "Page N of M" stands on that line (aligned to the bottom of
+    ///     the footer), on body pages.
+    /// </summary>
+    [Fact]
+    public void NavigationSubsystem_SampleProject_TechnicalBuildNotes_FooterShowsTemplateIdentity()
+    {
+        // Arrange
+        var samples = RequireSamples();
+        using var scope = Scope.Trusted();
+        var project = PrintMarkProject.Load(scope, Path.Join(samples, "technical-build-notes", "printmark.yaml"));
+
+        // Act
+        var bytes = new PrintMarkCompiler().Compile(project, out var result);
+
+        // Assert
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        using var pdf = PdfReadback.Open(bytes);
+        Assert.Contains("Template: OI-TPL-2207 Rev D", pdf.AllText, StringComparison.Ordinal);
+        var page = pdf.PageCount - 1;
+        var lines = pdf.Lines(page);
+        var template = lines.Last(line => line.Text.Contains("Template: OI-TPL-2207 Rev D", StringComparison.Ordinal));
+        var number = lines.Last(line => line.Text.Contains(" of ", StringComparison.Ordinal) && line.Text.Contains("Page", StringComparison.Ordinal));
+        Assert.Equal(template.Top, number.Top, 0.5);
+    }
+
+    /// <summary>
     ///     Proves that the build notes sample is identified as PDF/A-3u, passes the PDF/A checker, embeds its sources and
     ///     project files, and has the signature and revision pages with the anchors of all signers.
     /// </summary>

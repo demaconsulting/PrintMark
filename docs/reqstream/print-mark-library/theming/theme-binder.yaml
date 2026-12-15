@@ -232,3 +232,39 @@ sections:
                   release instead of failing.
                 tests:
                   - ThemeBinder_Bind_KeysOfLaterReleases_AreWarningsAndIgnored
+
+              - id: PrintMark-ThemeBinder-Constants
+                title: >-
+                  The ThemeBinder shall read the constants key of a theme into the constants of the theme: a scalar
+                  is the text of the constant as written, the word none is an empty constant, a nested map or a list
+                  is flattened to dotted names, and the word none for the whole map gives no constants.
+                justification: |
+                  A theme author groups related constants (a template with a number and a revision) the way metadata
+                  is grouped, and must be able to write the number 10028191 or the letter B as text without quoting.
+                tests:
+                  - ThemeBinder_Bind_Constants_NestedMapsAndListsFlatten
+                  - ThemeBinder_Bind_ConstantsNone_ClearsOrEmpties
+
+              - id: PrintMark-ThemeBinder-ConstantsInvalid
+                title: >-
+                  The ThemeBinder shall report a constants key that is not a map or none, and a constant name at any
+                  level that is empty, does not start with a letter or digit, or holds anything but letters, digits,
+                  hyphens, and underscores, as an error (PM0012) with the file and line of the node, and leave that
+                  entry out.
+                justification: |
+                  A name that cannot be written in a field (a dot, a brace, a bar, or a space) could never be read, so
+                  it must be found where it is written instead of being silently unusable.
+                tests:
+                  - ThemeBinder_Bind_ConstantsInvalid_ReportPm0012WithFileAndLine
+
+              - id: PrintMark-ThemeBinder-CellValign
+                title: >-
+                  The ThemeBinder shall read a vertical alignment (top, middle, or bottom) on a cell, on a row, on all
+                  rows, and on a header or footer, resolve it as cell over row (first, odd, or even over all) over all
+                  over the header or footer, and report any other value as an error (PM0012) with its file and line.
+                justification: |
+                  One rule for where an alignment may be written, merged in the tree like the cells themselves, keeps
+                  the alignment short to write, lets it be inherited and overridden, and keeps a typo from passing.
+                tests:
+                  - ThemeBinder_Bind_CellValign_PrecedenceCellRowAllSetLevel
+                  - ThemeBinder_Bind_BadValign_ReportsPm0012

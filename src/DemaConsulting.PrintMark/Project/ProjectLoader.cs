@@ -178,7 +178,7 @@ internal static class ProjectLoader
             images.TryGet(source, out _, out _);
         }
 
-        var outputPath = ResolveOutput(scope, model, overrides, metadata, fallbackTitle, sources, strict, diagnostics);
+        var outputPath = ResolveOutput(scope, model, overrides, theme, metadata, fallbackTitle, sources, strict, diagnostics);
 
         var themeFiles = model.ThemeFiles.Concat(overrides.ThemeFiles).ToList();
         var spec = new DocumentSpec(
@@ -648,6 +648,7 @@ internal static class ProjectLoader
     /// <param name="scope">The file scope.</param>
     /// <param name="model">The project.</param>
     /// <param name="overrides">The command-line overrides.</param>
+    /// <param name="theme">The theme, for its constants.</param>
     /// <param name="metadata">The layered metadata.</param>
     /// <param name="fallbackTitle">The title to use for fields when the metadata has none.</param>
     /// <param name="sources">The input files.</param>
@@ -658,6 +659,7 @@ internal static class ProjectLoader
         Scope scope,
         ProjectFile model,
         ProjectOverrides overrides,
+        Theme theme,
         MetaMap metadata,
         string fallbackTitle,
         IReadOnlyList<MarkdownSource> sources,
@@ -689,7 +691,7 @@ internal static class ProjectLoader
             : metadata;
         var errorsBefore = diagnostics.Count(d => d.Severity == DiagnosticSeverity.Error);
         var expanded = FieldTemplate.Expand(
-            model.Output, new FieldContext(fieldValues, null, strict), diagnostics, model.Path, null, SanitizeFileNamePart);
+            model.Output, new FieldContext(fieldValues, null, strict, theme.Constants), diagnostics, model.Path, null, SanitizeFileNamePart);
         if (diagnostics.Count(d => d.Severity == DiagnosticSeverity.Error) > errorsBefore)
         {
             return null;

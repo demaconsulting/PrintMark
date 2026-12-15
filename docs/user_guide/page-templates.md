@@ -92,6 +92,7 @@ footer:
 | ----------- | ----------------------------------------------------------------------------------------------- |
 | `style` | The style of the text of the cells; a cell may set its own; default is the `style` of the template |
 | `rule` | The line between the row and the content, see below; `none` for no line |
+| `valign` | `top` (the default), `middle`, or `bottom`: where the cells stand when they differ in height |
 | `all` | The row for every page; also written as `left`, `center`, `right` directly on the header |
 | `odd` | The row for right-hand pages, merged over `all` |
 | `even` | The row for left-hand pages, merged over `all` |
@@ -112,6 +113,7 @@ A cell is a text, a list of texts for several lines, or a map:
 | `style` | The text style of this cell |
 | `box` | A box around the cell: `background`, `padding`, `min-width`, `width`, `height`, `radius` |
 | `rule` | A line under the text of this cell, with the keys of the rule of a row |
+| `valign` | `top`, `middle`, or `bottom`: where this cell stands in the height of the row |
 
 A line whose fields all expand to nothing is dropped, and the text is kept on one line: a cell that is too wide is cut
 with an ellipsis. A cell with a `box` is how a page number gets a badge:
@@ -128,6 +130,30 @@ The `rule` has these keys:
 | `color` | The color of the line; gray by default |
 | `thickness` | The thickness, 0.1 to 50 points; the default is 0.75 for a single line and 3 for a double one |
 | `gap` | The gap between the two lines of a double rule; it is at most 80% of the thickness |
+
+### Vertical Alignment of Cells
+
+The cells of a row may differ in height: a cell of two lines is taller than a cell of one. The height of the row is that
+of the tallest cell, and `valign` says where each of the others stands in it: `top` (the default) at the top of the
+row, `middle` centered, or `bottom` at the foot. The box, the text, and the rule of a cell move together. A footer
+stands on the bottom edge of the page, so `bottom` puts the last line of every cell on the same bottom line. The
+row, its rule, and the room that it takes do not change, and neither does the tagging of the PDF file: the cells stay
+artifacts, as before.
+
+```yaml
+footer:
+  all:
+    left: ["Confidential", "Template: OI-TPL-2207 Rev D"]
+    right: "Page {page} of {pages}"
+    valign: bottom
+```
+
+The page number now stands on the second line, level with the template identity. `valign` may be written in a cell
+(`right: {text: "Page {page} of {pages}", valign: bottom}`), in a row (`all`, `odd`, `even`, or `first`), or on the
+`header` or `footer` itself as a shorthand for the base row. The most specific wins: a cell, then the row (`first`,
+`odd`, or `even` merged over `all`), then `all`, then the `valign` of the `header` or `footer`, then `top`. A `valign`
+on the `footer` itself belongs to the base that `all` merges over, so `all: none` takes it away with the rest of the
+row; write the `valign` in `odd` and `even` then. A value other than the three is an error (`PM0012`).
 
 ## Layers
 

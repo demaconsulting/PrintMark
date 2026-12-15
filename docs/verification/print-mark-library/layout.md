@@ -33,7 +33,8 @@ one that is not, a missing link rectangle, a missing structure element, a charac
 page of the wrong template or geometry, a missing or superfluous blank page, a wrong page label or running text,
 decoration that moves the content or is not behind or in front of it, a missing destination or bookmark, a table of
 contents that prints a page number that is not the real one, a kerned line that is not narrower or whose runs are not as
-wide as measured, a custom font that is not used, a layout that can be changed through its collections, or two different
+wide as measured, a custom font that is not used, a footer cell that is not aligned as the theme says or a theme
+constant that does not appear in the furniture, a layout that can be changed through its collections, or two different
 layouts for the same input is a failure.
 
 ### Test Scenarios
@@ -143,6 +144,10 @@ layouts for the same input is a failure.
   always on one page.
 - `LayoutSubsystem_TablePagination_WrappedRows_AreAtomic` (in `Layout/TablePaginationTests.cs`): sixty rows of three
   lines each, with a marker in each description, appear once in order and every row is complete and unmixed on its page.
+- `LayoutSubsystem_Paginate_FooterWithValign_PlacesPageNumberOnSecondLine`: a themed footer whose left cell has two
+  lines, the second showing a theme constant, and whose right cell is `Page {page} of {pages}` aligned at the bottom,
+  puts the page number on the same line as the second line of the left cell, on the bottom line of the footer, on an
+  odd and on an even page (where the cells swap sides), with no diagnostic above information.
 
 The evidence for the figure, table, code, and signatory requirements of the subsystem is held in
 `Layout/LayoutSubsystemContentTests.cs`, `Layout/FigureLayoutTests.cs`, and `Layout/TablePaginationTests.cs`, which are

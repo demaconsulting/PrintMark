@@ -257,6 +257,33 @@ sections:
               - PrintMark-PageLayerPainter-HeaderFooterWidths
               - PrintMark-PageLayerPainter-HeaderFooterFirstPage
 
+          - id: PrintMark-Layout-CellValign
+            title: >-
+              The Layout subsystem shall place each cell of a header or footer row at the top, in the middle, or at the
+              bottom of the height of the row, as its alignment says, moving the box, the text, and the rule of the
+              cell as one block, keeping the height of the row, the space that it reserves, and the roles of the placed
+              items, and drawing a row without alignment exactly as before.
+            justification: |
+              A page number must sit on the last line of a taller neighbor cell without padding lines, and the
+              furniture must still be artifacts of the page and must not move the content.
+            tests:
+              - LayoutSubsystem_Paginate_FooterWithValign_PlacesPageNumberOnSecondLine
+            children:
+              - PrintMark-PageLayerPainter-CellValign
+              - PrintMark-PageLayerPainter-CellValignTagging
+
+          - id: PrintMark-Layout-ThemeConstantFields
+            title: >-
+              The Layout subsystem shall give the constants of the theme to the fields of the header and footer, the
+              text and image layers, the watermark, the condition of a layer, and the text of an empty signatory group.
+            justification: |
+              A template identity shown on every page, or in a watermark or an empty signatory group, must come from
+              the theme wherever running text is made.
+            tests:
+              - LayoutSubsystem_Paginate_FooterWithValign_PlacesPageNumberOnSecondLine
+            children:
+              - PrintMark-Paginator-ThemeConstantFields
+
           - id: PrintMark-Layout-Fonts
             title: >-
               The Layout subsystem shall measure and draw all text with the same font faces, selecting the face by

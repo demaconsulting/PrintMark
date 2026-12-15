@@ -27,6 +27,9 @@ The unit is two static classes without state, `PageLayerPainter` and `LayerPaint
   it calls the layouter and forwards what the layouter reported about the text (characters replaced by a look-alike or
   a question mark) to the diagnostics of the page, so that no character is replaced without a warning.
 
+`PageFieldContext` also takes the constants of the theme (an optional last constructor argument) and hands them to the
+field context that it extends, so `{theme.name}` works in every text that is expanded with it.
+
 The layers are the types of the page template: a layer has an identifier, whether it is behind or in front of the
 content, the side it is on, a condition field, an opacity, and a box; rectangle, line, image, text, and signatories
 layers add their own settings, and the header and footer of a template are lowered to row layers and rule layers.
@@ -79,6 +82,14 @@ cells (left, center, right) of one or more lines. For each line the fields are e
 spaces so that the line stays on one line, the text is made showable through `FurnitureContext.MakeShowable`, and a line
 that is empty is dropped. The row spans the content width of the page frame (a mirrored gutter moves it), hangs from the
 top edge at the header distance or stands on the bottom edge at the footer distance, and is as high as its highest cell.
+Each cell is a block made of its box, its lines of text, and its rule; the free height of a cell is the row height less
+the height of its block (the lines at the line height of the cell style, the box padding or the fixed box height, and
+the cell rule with its gap). The cell block moves down by nothing for `top`, by half the free height for `middle`, and
+by all of it for `bottom`, where the alignment is the `valign` of the cell, else of the row, else top: the box
+background, every text line, and the cell rule are placed from the same shifted top, so the block moves as one. In a
+footer, which stands on the bottom edge, `bottom` therefore puts the last line of every cell on the bottom line of the
+footer. Only positions change: the row height, the space that is reserved, the widths, the clearing of the center cell,
+and the rule of the row are as without the alignment, and a cell without a `valign` is placed exactly as before.
 The cells share *one width budget*, the content width less a gap of 12 points between neighboring cells
 (`AllocateWidths`): when the natural widths of the cells (the width its text needs, and for a box the padding around the
 text, with a minimum or a fixed width) fit the budget each cell keeps its own; when they do not, the widest cells give
@@ -88,7 +99,8 @@ frame; the center cell is centered unless that would run into a neighbor, and th
 (`CenterClear`), which the budget always allows. A text that is wider than its cell is shortened with an ellipsis. A
 cell with a box draws its background as a shape behind the text and centers the text in it, and a cell may have a rule
 under its text. The row text becomes `PlacedText` with the role header or footer and no structure element, and rules
-become `PlacedRule`, so that the renderer draws them as page decoration. The rule of the row lies on the content side of
+become `PlacedRule`, so that the renderer draws them as page decoration (vertical alignment keeps the roles). The rule
+of the row lies on the content side of
 the row, a small padding away from the text of the row (or where the row would have been when it is empty).
 
 ##### LayerPainters.ReservedHeight(slots, template, context)

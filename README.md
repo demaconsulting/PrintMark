@@ -37,7 +37,8 @@ PrintMark provides:
 - 📄 **Markdown to PDF**: Turns Markdown into paginated, print-ready PDF files on US Letter or A4 pages
 - 📚 **Projects**: A `printmark.yaml` joins files into one document with a cover, contents, lists of tables and
   figures, a revision history, and signatories
-- 🎨 **YAML Themes**: Page templates with headers, footers, fields, covers, background layers, margins, and styles
+- 🎨 **YAML Themes**: Page templates with headers, footers, fields, theme constants, covers, background layers, margins,
+  and styles
 - 📊 **Tables, Figures, and Diagrams**: Pipe and grid tables, captioned PNG and JPEG figures, and Mermaid, PlantUML,
   Vega-Lite, and SVG diagrams
 - 💻 **Code Highlighting**: C#, PowerShell, JSON, YAML, and XML, with line numbers, highlighted lines, and captions

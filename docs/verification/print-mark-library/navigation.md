@@ -103,6 +103,9 @@ output that differs between two compilations of the same input is a failure.
 - `NavigationSubsystem_SampleProject_Compile_IsCleanAndNavigable`: the sample projects compile without warnings,
   pass the accessibility check, have an outline, and those with contents have links on the contents page and in the
   text.
+- `NavigationSubsystem_SampleProject_TechnicalBuildNotes_FooterShowsTemplateIdentity`: the technical build notes sample
+  compiles with no diagnostic above information to a footer that shows the template number and revision from the
+  constants of its theme (the evidence for `PrintMark-Lib-ThemeConstants`), with the page number on the same line.
 
 #### Lists and Table of Contents
 

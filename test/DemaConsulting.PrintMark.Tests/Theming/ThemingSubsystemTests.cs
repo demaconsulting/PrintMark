@@ -941,6 +941,94 @@ public class ThemingSubsystemTests
     }
 
     /// <summary>
+    ///     Proves that the constants of a theme layer like the rest of the theme (a higher layer wins by name) and that
+    ///     no document metadata, not even a key with the name of a constant, changes them.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_Constants_LayerAndAreNotChangedByMetadata()
+    {
+        // Arrange: a theme file layer and a project overrides layer on top of the built-in theme, and metadata that tries
+        // to set the same names (as a top-level key, as a map named theme, and as a dotted key)
+        var diagnostics = new List<Diagnostic>();
+        var file = ThemeLayers.FromText("printmark-theme: 1\nconstants: {template-pn: OI-TPL-2207, template-rev: D}\n", "t.yaml", diagnostics)!;
+        var overrides = ThemeLayers.FromText("printmark-theme: 1\nconstants: {template-rev: E}\n", "overrides", diagnostics)!;
+        var theme = ThemeBinder.Bind(ThemeLayers.Layer([ThemeLayers.BuiltIn(), file, overrides]), diagnostics);
+        var metadata = MetaMap.Empty
+            .With("template-pn", new MetaScalar("FROM-METADATA"))
+            .With("theme", MetaMap.Empty.With("template-rev", new MetaScalar("FROM-METADATA")));
+
+        // Act
+        var context = new FieldContext(metadata, null, false, theme.Constants);
+        var expanded = FieldTemplate.Expand("{theme.template-pn} Rev {theme.template-rev} / {template-pn}", context, diagnostics);
+
+        // Assert: the overrides win over the file, the metadata never wins over a constant, and the metadata key that is
+        // read through its own name is still the metadata value
+        Assert.Equal(["template-pn", "template-rev"], theme.Constants.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal("OI-TPL-2207 Rev E / FROM-METADATA", expanded);
+        Assert.Equal(DiagnosticSeverity.Warning, Assert.Single(diagnostics).Severity);
+    }
+
+    /// <summary>
+    ///     Proves that the prefix theme. reads the constants of the theme even when the metadata has a map named theme,
+    ///     that the bare name theme stays a metadata key, and that a constant that is not defined is reported as a
+    ///     missing field.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_Fields_ThemeNamespace_WinsOverMetadataKeyTheme()
+    {
+        // Arrange
+        var diagnostics = new List<Diagnostic>();
+        var theme = BindOverBuiltIn("constants: {pn: X}\n", diagnostics);
+        var metadata = MetaMap.Empty.With("theme", MetaMap.Empty.With("pn", new MetaScalar("M")).With("other", new MetaScalar("O")));
+        var context = new FieldContext(metadata, null, false, theme.Constants);
+
+        // Act
+        var constant = FieldTemplate.Expand("{theme.pn}", context, diagnostics);
+        var bare = FieldTemplate.Expand("{theme}", context, diagnostics);
+        var hidden = FieldTemplate.Expand("{theme.other}", context, diagnostics);
+
+        // Assert: the constant wins with a PM0016 warning; the bare key is the metadata; the metadata child is hidden
+        Assert.Equal("X", constant);
+        Assert.Equal("M, O", bare);
+        Assert.Equal(string.Empty, hidden);
+        Assert.Equal(2, diagnostics.Count(d => d is { Code: DiagnosticCodes.BadField, Severity: DiagnosticSeverity.Warning }));
+        Assert.Contains(diagnostics, d => d is { Code: DiagnosticCodes.MissingField, Severity: DiagnosticSeverity.Info });
+    }
+
+    /// <summary>
+    ///     Proves that a theme file binds the vertical alignment of the cells of a footer, from the footer, the row, and
+    ///     the cell, into the page template.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_PageTemplate_CellValign_BindsFromFooterRowAndCell()
+    {
+        // Arrange
+        const string yaml = """
+            page-templates:
+              default:
+                footer:
+                  all: none
+                  odd:
+                    valign: bottom
+                    left: ["Confidential", "Template {theme.pn}"]
+                    right: {text: "Page {page}", valign: top}
+
+            """;
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var template = BindOverBuiltIn(yaml, diagnostics).Templates["default"];
+
+        // Assert
+        Assert.Empty(diagnostics);
+        var row = template.Footer!.RowFor(PageSide.Recto, PageRole.Body)!;
+        Assert.Equal(ContentValign.Bottom, row.Valign);
+        Assert.Equal(2, row.Left!.Lines.Count);
+        Assert.Null(row.Left.Valign);
+        Assert.Equal(ContentValign.Top, row.Right!.Valign);
+    }
+
+    /// <summary>
     ///     A field context that supplies the page fields of a test, as the page painter does for real pages.
     /// </summary>
     private sealed class PageFields(MetaMap metadata) : FieldContext(metadata)

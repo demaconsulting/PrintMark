@@ -32,6 +32,7 @@ page-templates:
 | `extends` | `default` for the built-in theme, or the path of another theme file |
 | `palette` | Named colors |
 | `fonts` | Custom font families |
+| `constants` | Fixed texts of the theme that fields read as `{theme.name}`, see *Constants* |
 | `typography` | Kerning, justification, widow lines, and orphan lines |
 | `heading-numbers` | The format and depth of section numbers |
 | `navigation` | The bookmarks of the PDF file and the table of contents, see *Links, Contents, and Bookmarks* |
@@ -65,7 +66,8 @@ PrintMark builds the theme of a document by merging layers, from the lowest to t
 Layers are merged before anything is checked, so a layer can change one value deep in a tree without repeating the rest:
 maps merge by key, a scalar or a list replaces the value below it, and the word `none` removes whatever the lower layers
 have. A list of `layers` in a page template is merged by `id` instead of replaced: a layer with the `id` of a lower
-layer is merged over it, so `{id: banner, enabled: false}` switches a layer off, and every other layer is appended.
+layer is merged over it, so `{id: banner, enabled: false}` switches a layer off, and every other layer is appended. The
+`constants` of a theme (see *Constants*) layer the same way as the rest of the theme.
 
 ```yaml
 # base.theme.yaml
@@ -142,6 +144,51 @@ as `PM0018`:
 The `fonts` of the `overrides` key of a project work the same way, with the folder of the project file in place of the
 folder of the theme file: a face path is looked for next to the project file, then in the `resource-path`. Even so, keep
 the `fonts` of a design in a theme file, and use `overrides` for the few values that a build changes.
+
+## Constants
+
+The `constants` key holds fixed texts that belong to the theme, not to a document: the identity of a document template,
+a company name, a legal line. A field reads a constant as `{theme.name}`:
+
+```yaml
+constants:
+  template-pn: OI-TPL-2207
+  template-rev: D
+  company:
+    name: Orchid Instruments
+    legal: "Confidential, all rights reserved"
+page-templates:
+  default:
+    footer:
+      all: {left: "Template: {theme.template-pn} Rev {theme.template-rev}", right: "Page {page} of {pages}"}
+```
+
+The constant `name` under `company` is read as `{theme.company.name}`. Fields in headers, footers, the `text`, `when`,
+and `src` of layers, the `text` of a watermark, the `empty` text of a signature group, and the `output` of a project
+read constants; *Metadata and Fields* lists the places. This is how a theme carries the identity of a template, such as
+its part number and revision, while the metadata of each document carries the identity of the document.
+
+- A value is a text. A number is kept as it is written, so `10028191` and `1.0` stay as they are.
+- A map nests, and a list is numbered, as the keys of metadata are: `template: {pn: X}` is read as
+  `{theme.template.pn}`, and the first item of `legal: [A, B]` is `{theme.legal.0}`. A name that is a map or a list is
+  not a value itself, so `{theme.template}` has none.
+- The plain word `none` is a deliberately empty constant, and `constants: none` removes the constants of the layers
+  below.
+- A name uses letters, digits, `-`, and `_`, and starts with a letter or a digit. A bad name, or `constants` that is not
+  a map, is an error (`PM0012`) with the file and line, and the entry is left out.
+- A value is inserted as written. It is not expanded again, so a `{` or `}` in it is plain text and a constant cannot
+  refer to another one. The rules of a field still apply around it: `{{` and `}}` are literal braces, and
+  `{theme.subtitle|-}` prints a hyphen when the constant is missing or empty.
+
+Constants are layered like the rest of the theme: a project theme file (with the files that it extends), then the
+`--theme` files of the command line, then the `overrides` of the project, each over the one before. Maps merge by key,
+so a later layer changes one constant and keeps the others. The `overrides` of a project may change a constant for one
+build, though a template identity such as a part number is normally not changed that way. The metadata of a document
+never changes a constant: not its front matter, a metadata file, the `metadata` of a project, `--meta`, nor an imported
+Pandoc document, so a document cannot alter the identity that its template states.
+
+A constant that is not defined expands to nothing and is reported (`PM0015`) as a note, or as a warning with
+`--strict`, unless the field has a default.
 
 ## Typography
 

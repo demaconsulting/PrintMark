@@ -924,4 +924,191 @@ public class ThemeBinderTests
         Assert.Equal(15, theme.GetTocEntryStyle(1).Text.Size);
         Assert.True(theme.Styles.ContainsKey("toc-1"));
     }
+
+    /// <summary>
+    ///     Proves that the constants section is typed into the constants of the theme: scalars are text (numbers are kept
+    ///     as written), nested maps and lists flatten to dotted names, the word none is a deliberately empty constant,
+    ///     and a quoted none is the text none.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_Constants_NestedMapsAndListsFlatten()
+    {
+        // Arrange
+        const string yaml = """
+            constants:
+              template-pn: 10028191
+              rev: "1.0"
+              template: {pn: X, list: [a, b]}
+              empty: none
+              quoted-none: "none"
+
+            """;
+
+        // Act
+        var diagnostics = new List<Diagnostic>();
+        var theme = Bind(yaml, diagnostics);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.Equal(
+            new Dictionary<string, string>
+            {
+                ["template-pn"] = "10028191",
+                ["rev"] = "1.0",
+                ["template.pn"] = "X",
+                ["template.list.0"] = "a",
+                ["template.list.1"] = "b",
+                ["empty"] = string.Empty,
+                ["quoted-none"] = "none"
+            },
+            theme.Constants);
+        Assert.DoesNotContain("template", theme.Constants.Keys);
+    }
+
+    /// <summary>
+    ///     Proves that a constants section that is not a map and a bad constant name are errors with the file and line of
+    ///     the node, that the entry is skipped, and that the other constants are kept.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_ConstantsInvalid_ReportPm0012WithFileAndLine()
+    {
+        // Arrange: line 1 is the header; the names on lines 4, 5, and 6 are bad (a space, a dot, a leading dash)
+        const string yaml = """
+            constants:
+              ok: 1
+              "bad name": x
+              "has.dot": y
+              nested: {"-bad": z, good: w}
+
+            """;
+
+        // Act
+        var diagnostics = new List<Diagnostic>();
+        var theme = Bind(yaml, diagnostics);
+        var notAMapDiagnostics = new List<Diagnostic>();
+        var notAMapTheme = Bind("constants: just text\n", notAMapDiagnostics);
+        var listDiagnostics = new List<Diagnostic>();
+        Bind("constants: [a, b]\n", listDiagnostics);
+
+        // Assert: the bad names are errors at their lines and are skipped
+        var errors = Errors(diagnostics);
+        Assert.Equal(3, errors.Count);
+        Assert.All(errors, error => Assert.Equal((DiagnosticCodes.ProjectFileProblem, Source), (error.Code, error.Source)));
+        Assert.Equal([4, 5, 6], errors.Select(error => error.Line ?? 0));
+        Assert.Contains("bad name", errors[0].Message, StringComparison.Ordinal);
+        Assert.Equal(["nested.good", "ok"], theme.Constants.Keys.Order(StringComparer.Ordinal));
+
+        // Assert: a section that is not a map is an error that names it, with its line, and leaves no constants
+        var notAMap = Assert.Single(Errors(notAMapDiagnostics));
+        Assert.Equal((DiagnosticCodes.ProjectFileProblem, 2), (notAMap.Code, notAMap.Line ?? 0));
+        Assert.Contains("constants", notAMap.Message, StringComparison.Ordinal);
+        Assert.Empty(notAMapTheme.Constants);
+        Assert.Contains("list", Assert.Single(Errors(listDiagnostics)).Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that constants none gives no constants, also over the constants of a lower layer.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_ConstantsNone_ClearsOrEmpties()
+    {
+        // Arrange: a lower layer with constants and a higher layer that clears them
+        var diagnostics = new List<Diagnostic>();
+        var lower = ThemeLayers.FromText("printmark-theme: 1\nconstants: {a: 1, b: 2}\n", "lower.yaml", diagnostics)!;
+        var higher = ThemeLayers.FromText("printmark-theme: 1\nconstants: none\n", "higher.yaml", diagnostics)!;
+
+        // Act
+        var cleared = ThemeBinder.Bind(ThemeLayers.Layer([ThemeLayers.BuiltIn(), lower, higher]), diagnostics);
+        var kept = ThemeBinder.Bind(ThemeLayers.Layer([ThemeLayers.BuiltIn(), lower]), diagnostics);
+        var onlyNone = Bind("constants: none\n", diagnostics);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.Empty(cleared.Constants);
+        Assert.Equal(2, kept.Constants.Count);
+        Assert.Empty(onlyNone.Constants);
+    }
+
+    /// <summary>
+    ///     Proves the vertical alignment of header and footer cells: the cell wins over its row, the row (odd, even, first
+    ///     merged over all) over all, all over the alignment written on the footer itself, and a missing alignment
+    ///     stays unset so that the painter uses top.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_CellValign_PrecedenceCellRowAllSetLevel()
+    {
+        // Arrange
+        const string yaml = """
+            page-templates:
+              default:
+                footer:
+                  valign: middle
+                  all:
+                    left: L
+                    right: {text: R, valign: bottom}
+                  odd: {valign: bottom}
+                  even:
+                    left: {text: L2, valign: top}
+                  first: {valign: top}
+                header:
+                  all:
+                    left: H
+                    valign: bottom
+
+            """;
+
+        // Act
+        var diagnostics = new List<Diagnostic>();
+        var theme = Bind(yaml, diagnostics);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        var footer = theme.Templates["default"].Footer!;
+
+        // The odd row sets bottom itself; its left cell sets none, its right cell bottom
+        Assert.Equal(ContentValign.Bottom, footer.Odd!.Valign);
+        Assert.Null(footer.Odd.Left!.Valign);
+        Assert.Equal(ContentValign.Bottom, footer.Odd.Right!.Valign);
+
+        // The even row inherits the alignment written on the footer; its left cell overrides it with top
+        Assert.Equal(ContentValign.Middle, footer.Even!.Valign);
+        Assert.Equal(ContentValign.Top, footer.Even.Left!.Valign);
+        Assert.Equal(ContentValign.Bottom, footer.Even.Right!.Valign);
+        Assert.Equal(ContentValign.Top, footer.First!.Valign);
+
+        // The alignment of all wins over the one of the footer; a header without any has none
+        Assert.Equal(ContentValign.Bottom, theme.Templates["default"].Header!.Odd!.Valign);
+        Assert.Null(Bind("page-templates: {default: {footer: {all: {left: x}}}}\n", []).Templates["default"].Footer!.Odd!.Valign);
+    }
+
+    /// <summary>
+    ///     Proves that a vertical alignment that is not top, middle, or bottom is an error at the cell, the row, and the
+    ///     footer, and that the cell is still bound without the alignment.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_BadValign_ReportsPm0012()
+    {
+        // Arrange
+        const string yaml = """
+            page-templates:
+              default:
+                footer:
+                  all:
+                    left: {text: L, valign: sideways}
+                    valign: diagonal
+
+            """;
+
+        // Act
+        var diagnostics = new List<Diagnostic>();
+        var theme = Bind(yaml, diagnostics);
+
+        // Assert
+        var errors = Errors(diagnostics);
+        Assert.Equal(2, errors.Count);
+        Assert.All(errors, error => Assert.Equal(DiagnosticCodes.ProjectFileProblem, error.Code));
+        Assert.All(errors, error => Assert.Contains("valign", error.Message, StringComparison.Ordinal));
+        var row = theme.Templates["default"].Footer!.Odd!;
+        Assert.Equal(ContentValign.Top, row.Left!.Valign);
+    }
 }

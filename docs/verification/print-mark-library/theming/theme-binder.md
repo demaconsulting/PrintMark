@@ -23,7 +23,10 @@ nothing, a value that is not bound or that changes a value that was not named, a
 is reported without its source and line or that does not keep the built-in value, an unknown key that is not reported
 with the closest key, a free-form key that is reported, a key of a later release that is an error or that is not
 ignored, a known key that is lost because another key is unknown, an inheritance cycle or an unknown parent that is not
-reported, or a problem of an inherited template that is reported once for each template that inherits it is a failure.
+reported, or a problem of an inherited template that is reported once for each template that inherits it, a constant
+that is bound wrongly (not flattened, not kept as text), a bad constant name or a constants section that is not a map
+and is not reported with its file and line, or an alignment that does not follow the precedence of cell, row, `all`,
+and header or footer, or a bad alignment that is not reported, is a failure.
 
 #### Test Scenarios
 
@@ -98,3 +101,16 @@ reported, or a problem of an inherited template that is reported once for each t
   known keys of the theme apply.
 - `ThemeBinder_Bind_KeysOfLaterReleases_AreWarningsAndIgnored`: two style keys of later releases are two warnings with
   the later-feature code and no error, and the supported key applies.
+- `ThemeBinder_Bind_Constants_NestedMapsAndListsFlatten`: scalars are kept as written text (a number and a quoted
+  decimal), a nested map and a list are flattened to dotted names, `none` for one constant is an empty text, a quoted
+  `none` is the text, and a map that is a name of its own is not a constant.
+- `ThemeBinder_Bind_ConstantsNone_ClearsOrEmpties`: `constants: none` in a theme gives no constants, also over the
+  constants of a lower layer, without a diagnostic, while the lower layer alone keeps its constants.
+- `ThemeBinder_Bind_ConstantsInvalid_ReportPm0012WithFileAndLine`: a constants key that is a text or a list, a name with
+  a dot, a space, or a leading hyphen, and a bad name inside a nested map are each one `PM0012` error with the file and
+  line of the node, the entry is left out, and the valid constants next to it are bound.
+- `ThemeBinder_Bind_CellValign_PrecedenceCellRowAllSetLevel`: an alignment on the footer, on `all`, on `odd`, and on a
+  cell resolves as cell over row over `all` over the footer, a cell and a row without an alignment have none (so top
+  applies).
+- `ThemeBinder_Bind_BadValign_ReportsPm0012`: a value other than `top`, `middle`, or `bottom`, on a cell or a row, is
+  one `PM0012` error and counts as top.

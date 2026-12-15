@@ -486,6 +486,135 @@ public class PageLayerPainterTests
     }
 
     /// <summary>
+    ///     Lays out one page with the given footer rows (written with six spaces of indentation under the footer) and a
+    ///     footer rule, and lists the placed footer text by its text.
+    /// </summary>
+    /// <param name="footer">The keys of the footer.</param>
+    /// <returns>The page.</returns>
+    private static Page FooterPage(string footer) =>
+        Lay(ThemeWithLayers(string.Empty, "    footer-distance: 36\n    footer:\n      rule: {style: single, color: \"#444444\", thickness: 1pt}\n      all: none\n" + footer)).Pages[0];
+
+    /// <summary>
+    ///     Finds the placed footer line with a text.
+    /// </summary>
+    /// <param name="page">The page.</param>
+    /// <param name="text">The text of the line.</param>
+    /// <returns>The placed line.</returns>
+    private static PlacedText FooterLine(Page page, string text) =>
+        page.Items.OfType<PlacedText>().Single(item => item.Role == ItemRole.Footer && item.Text == text);
+
+    /// <summary>
+    ///     Proves that the cells of a footer row with different numbers of lines stand at the top, in the middle, or at the
+    ///     bottom of the row height, as the alignment of the cell says: the row is as tall as its tallest cell and the last
+    ///     line of a bottom-aligned cell is on the bottom line of the row.
+    /// </summary>
+    [Fact]
+    public void PageLayerPainter_Paint_FooterCellsOfDifferentHeight_AlignTopMiddleBottom()
+    {
+        // Arrange: a left cell of three lines (top by default), a middle cell of one line, a right cell of two lines
+        var page = FooterPage("      odd:\n        left: [L1, L2, L3]\n        center: {text: M, valign: middle}\n        right: {text: [R1, R2], valign: bottom}\n");
+
+        // Act
+        var l1 = FooterLine(page, "L1");
+        var lineHeight = l1.Bounds.Height;
+
+        // Assert: the top-aligned cell starts the row; the middle cell is centered in it; the bottom cell ends it
+        Assert.Equal(l1.Bounds.Y + lineHeight, FooterLine(page, "L2").Bounds.Y, 0.001);
+        Assert.Equal(l1.Bounds.Y + lineHeight, FooterLine(page, "M").Bounds.Y, 0.001);
+        Assert.Equal(l1.Bounds.Y + lineHeight, FooterLine(page, "R1").Bounds.Y, 0.001);
+        Assert.Equal(FooterLine(page, "L3").Bounds.Bottom, FooterLine(page, "R2").Bounds.Bottom, 0.001);
+        Assert.Equal(792 - 36, FooterLine(page, "L3").Bounds.Bottom, 0.001);
+    }
+
+    /// <summary>
+    ///     Proves that a bottom-aligned cell with a badge box and a rule under it moves as one block: the box, the text,
+    ///     and the cell rule shift down together by the free height of the row, and the baseline of the text keeps its
+    ///     place in the box.
+    /// </summary>
+    [Fact]
+    public void PageLayerPainter_Paint_BottomAlignedCellWithBoxAndRule_MovesAsOneBlock()
+    {
+        // Arrange: the same footer with the badge cell at the top and at the bottom of a three-line row
+        const string cell = "        center: {{text: B, valign: {0}, box: {{background: \"#102030\", padding: 2}}, rule: {{style: single, color: \"#444444\", thickness: 1pt}}}}\n";
+        var rows = "      odd:\n        left: [L1, L2, L3]\n";
+        var top = FooterPage(rows + string.Format(System.Globalization.CultureInfo.InvariantCulture, cell, "top"));
+        var bottom = FooterPage(rows + string.Format(System.Globalization.CultureInfo.InvariantCulture, cell, "bottom"));
+
+        // Act
+        double Shift(IEnumerable<PlacedItem> before, IEnumerable<PlacedItem> after) => after.Single().Bounds.Y - before.Single().Bounds.Y;
+        var boxShift = Shift(Shapes(top).Where(shape => shape.Fill is { } fill && fill == new Rgb(0x10, 0x20, 0x30)), Shapes(bottom).Where(shape => shape.Fill is { } fill && fill == new Rgb(0x10, 0x20, 0x30)));
+        var textShift = FooterLine(bottom, "B").Bounds.Y - FooterLine(top, "B").Bounds.Y;
+        var ruleShift = Shift(
+            top.Items.OfType<PlacedRule>().Where(rule => rule.Color == new Rgb(0x44, 0x44, 0x44) && rule.Bounds.Width < 300),
+            bottom.Items.OfType<PlacedRule>().Where(rule => rule.Color == new Rgb(0x44, 0x44, 0x44) && rule.Bounds.Width < 300));
+
+        // Assert: one shift for the whole block, and it is the free height of the row
+        Assert.True(boxShift > 1, "the block moves down");
+        Assert.Equal(boxShift, textShift, 0.001);
+        Assert.Equal(boxShift, ruleShift, 0.001);
+        var lineHeight = FooterLine(top, "L1").Bounds.Height;
+        var rowBottom = 792 - 36;
+        Assert.Equal(rowBottom, Shapes(bottom).Single(shape => shape.Fill == new Rgb(0x10, 0x20, 0x30)).Bounds.Bottom + 2 + 1, 0.001);
+        Assert.True(boxShift < 3 * lineHeight);
+    }
+
+    /// <summary>
+    ///     Proves that aligning cells changes only where the blocks stand: the text stays footer text outside the document
+    ///     structure (role footer, no structure node), the decoration stays decoration, and the extent of the row, so the
+    ///     rule above it, is the same.
+    /// </summary>
+    [Fact]
+    public void PageLayerPainter_Paint_CellValign_KeepsHeaderFooterRoleAndRowExtent()
+    {
+        // Arrange
+        const string rows = "      odd:\n        left: [L1, L2]\n        right: R\n";
+        var topPage = FooterPage(rows);
+        var bottomPage = FooterPage("      odd:\n        valign: bottom\n        left: [L1, L2]\n        right: R\n");
+        var headerPage = Lay(ThemeWithLayers(string.Empty, "    header:\n      all: none\n      odd: {valign: middle, left: [H1, H2], right: H}\n")).Pages[0];
+
+        // Assert: the roles and the missing structure node
+        var footerText = bottomPage.Items.OfType<PlacedText>().Where(item => item.Role == ItemRole.Footer).ToList();
+        Assert.Equal(3, footerText.Count);
+        Assert.All(footerText, item => Assert.Null(item.Node));
+        var headerText = headerPage.Items.OfType<PlacedText>().Where(item => item.Role == ItemRole.Header).ToList();
+        Assert.Equal(3, headerText.Count);
+        Assert.Equal(headerText.Single(item => item.Text == "H1").Bounds.Y + headerText[0].Bounds.Height, headerText.Single(item => item.Text == "H2").Bounds.Y, 0.001);
+
+        // Assert: the rule of the footer and the rows of the two lines of the tallest cell stay where they were
+        Assert.Equal(topPage.Items.OfType<PlacedRule>().Single().Bounds, bottomPage.Items.OfType<PlacedRule>().Single().Bounds);
+        Assert.Equal(FooterLine(topPage, "L1").Bounds, FooterLine(bottomPage, "L1").Bounds);
+        Assert.Equal(FooterLine(topPage, "L2").Bounds, FooterLine(bottomPage, "L2").Bounds);
+
+        // Assert: the short cell moved down to the bottom line; the cell of a header row is in the middle (one line
+        // in a two-line row, half a line below the first line)
+        Assert.Equal(FooterLine(bottomPage, "L2").Bounds.Y, FooterLine(bottomPage, "R").Bounds.Y, 0.001);
+        Assert.True(FooterLine(topPage, "R").Bounds.Y < FooterLine(bottomPage, "R").Bounds.Y);
+        var h = headerText.Single(item => item.Text == "H");
+        var h1 = headerText.Single(item => item.Text == "H1");
+        Assert.Equal(h1.Bounds.Y + (h1.Bounds.Height / 2), h.Bounds.Y, 0.001);
+    }
+
+    /// <summary>
+    ///     Proves that a row without any alignment is laid out exactly like a row of top-aligned cells: the same bounds
+    ///     for every placed item.
+    /// </summary>
+    [Fact]
+    public void PageLayerPainter_Paint_NoValign_IsIdenticalToTopAlignment()
+    {
+        // Arrange
+        const string plain = "      odd:\n        left: [L1, L2, L3]\n        center: C\n        right: {text: [R1, R2], box: {background: \"#102030\", padding: 2}}\n";
+        const string explicitTop = "      odd:\n        valign: top\n        left: [L1, L2, L3]\n        center: {text: C, valign: top}\n        right: {text: [R1, R2], valign: top, box: {background: \"#102030\", padding: 2}}\n";
+
+        // Act
+        var without = FooterPage(plain).Items.Select(item => (item.GetType(), item.Bounds)).ToList();
+        var with = FooterPage(explicitTop).Items.Select(item => (item.GetType(), item.Bounds)).ToList();
+
+        // Assert
+        Assert.NotEmpty(without);
+        Assert.Equal(without, with);
+    }
+
+    /// <summary>
     ///     Proves that when the cells of a header row are together wider than the content frame, they share one width
     ///     budget: every cell stays inside the frame, the cells keep a gap between them, and the center cell does not run
     ///     into a neighbor.

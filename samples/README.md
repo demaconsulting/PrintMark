@@ -59,11 +59,17 @@ pages and let the tool insert blank pages).
 ### technical-build-notes
 
 The classic regulated-document look. The header has two lines on each side with a double rule; the footer has a single
-rule and mirrored text with "Page X of Y" on the outer edge, counted over the whole document including the cover.
+rule and mirrored text. The confidentiality cell has two lines: the confidentiality line and the identity of the
+document template, "Template: OI-TPL-2207 Rev D". "Page X of Y", counted over the whole document including the cover,
+stands on the outer edge, and `valign: bottom` puts it on the second line, level with the template identity. The
+template part number and revision are `constants` of the theme, read as `{theme.template-pn}` and
+`{theme.template-rev}`, while the document number and revision in the header come from the project metadata, so the two
+identities stay apart.
 The cover is a plain title block with a bordered box that lists the metadata (document number, revision, author,
 reviewer, approver, date, status, customer) taken from the project metadata. Headings are numbered 1, 1.1, ... .
 Features: header and footer rows with `odd`/`even` sets, `rule: {style: double}`, mirrored margins with gutter,
-`{page}`/`{pages}`, `heading-numbers`, text and `rect` layers in the content box (`of: content`), `justify`,
+`{page}`/`{pages}`, theme `constants` read as `{theme.*}` fields, cell and row `valign` in the footer,
+`heading-numbers`, text and `rect` layers in the content box (`of: content`), `justify`,
 `styles.table` (blue header with white text, striped rows, horizontal rules), `styles.caption` and `styles.figure`,
 numbered `Table:` captions, a 26-row table that continues on the next page with its header repeated, a PNG chart at
 `{width=60%}` with an alt-text caption, and a fenced `mermaid` diagram. The "Release automation" chapter shows code

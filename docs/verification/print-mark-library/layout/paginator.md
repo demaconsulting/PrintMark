@@ -25,7 +25,8 @@ All scenarios below pass on every target framework. Content outside the content 
 that is not filled before it breaks, a heading at the end of a page, a widow or orphan where the rules allow avoiding
 it, a panel or bar with a gap, a missing link rectangle, wrong running text, a layout that differs between two runs, a
 loop or exception on oversized content, a blank page that is missing, superfluous, or numbered against the policy, a
-page with the geometry or margins of the wrong template, a wrong label, or an unreported template problem is a failure.
+page with the geometry or margins of the wrong template, a wrong label, an unreported template problem, or a theme
+constant that does not reach the text of the furniture, a layer, a watermark, or an empty signatory group is a failure.
 
 #### Test Scenarios
 
@@ -127,3 +128,6 @@ page with the geometry or margins of the wrong template, a wrong label, or an un
   table of contents prints are the real labels of the pages, also in a roman front run, an unsettled table is a warning
   that still gives a complete layout, a document without a generated part is laid out once (no warning even with a
   single pass), and the layout is repeatable.
+- `Paginator_Paginate_ThemeConstants_ReachFurnitureLayersWatermarkAndSignatoryEmpty` (in `Layout/PaginatorTests.cs`): a
+  theme with constants shows `{theme.name}` in a header cell, a footer cell, a text layer, a watermark, and the
+  empty-group text of a signatories part, with no diagnostic above information.
