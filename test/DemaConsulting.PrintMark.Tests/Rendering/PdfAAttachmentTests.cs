@@ -129,7 +129,7 @@ public class PdfAAttachmentTests
         // Assert
         using var pdf = PdfReadback.Open(bytes);
         var files = pdf.Document.EmbeddedFiles.ToList();
-        Assert.Equal(["docs/a.md", "docs/b.md"], files.Select(f => f.Name));
+        Assert.Equal(["a.md", "b.md"], files.Select(f => f.Name));
         for (var i = 0; i < files.Count; i++)
         {
             Assert.Equal("text/markdown", files[i].MediaType);

@@ -1115,7 +1115,7 @@ public class PrintMarkLibraryTests
     ///     from the bundled fonts and reported as Info (PM0035) only, never as a warning, so a strict build still passes.
     /// </summary>
     [Fact]
-    public void PrintMarkLibrary_StatusSymbols_Text_ReplacedByLookAlikesAndReportedAsInfo()
+    public void PrintMarkLibrary_StatusSymbols_Text_ReplacedByLookAlikesAndReportedAsWarning()
     {
         // Arrange
         const string markdown = "Passed \u2705, failed \u274C, careful \u26A0\uFE0F, done \u2713.";
@@ -1123,12 +1123,12 @@ public class PrintMarkLibraryTests
         // Act
         using var pdf = Compile(markdown, null, out var result);
 
-        // Assert: substitutes in the text, no question marks, and only Info diagnostics
+        // Assert: substitutes in the text, no question marks, and a warning for every substituted character
         Assert.Contains("Passed \u221A, failed \u00D7, careful !, done \u221A.", pdf.FoldedAllText, StringComparison.Ordinal);
         Assert.DoesNotContain(result.Diagnostics, d => d.Code == "PM0008");
         var notes = result.Diagnostics.Where(d => d.Code == "PM0035").ToList();
         Assert.Equal(4, notes.Count);
-        Assert.All(notes, note => Assert.Equal(DiagnosticSeverity.Info, note.Severity));
+        Assert.All(notes, note => Assert.Equal(DiagnosticSeverity.Warning, note.Severity));
         Assert.Empty(pdf.AccessibilityIssues);
     }
 

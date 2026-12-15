@@ -240,7 +240,7 @@ internal static class CompileCommand
         CompileResult result;
         try
         {
-            pdf = new PrintMarkCompiler(CreateOptions(context, creationDate)).Compile(project, out result);
+            pdf = new PrintMarkCompiler(CreateProjectOptions(context, creationDate)).Compile(project, out result);
         }
         catch (ArgumentException ex)
         {
@@ -447,6 +447,27 @@ internal static class CompileCommand
             Subject = context.Subject,
             Keywords = context.Keywords,
             Language = context.Language ?? new CompileOptions().Language,
+            PageSize = context.PageSize,
+            Justify = context.Justify,
+            NumberHeadings = context.NumberHeadings,
+            PdfA = context.PdfA,
+            AttachSources = context.AttachSources,
+            CreationDate = creationDate,
+            ImageScope = context.Files
+        };
+
+    /// <summary>
+    ///     Builds the compile options for a loaded project from the context. The language and the keywords are left
+    ///     unset (and so are the subject, title, and author given in the metadata of the project): the command-line values
+    ///     already reached the metadata of the project as its highest level (<see cref="CreateProjectOverrides"/>),
+    ///     and a value that is set here would take the place of the project's own value even when the command line gave none.
+    /// </summary>
+    /// <param name="context">The context with the command-line values.</param>
+    /// <param name="creationDate">The creation date, or <see langword="null"/> for none.</param>
+    /// <returns>The options.</returns>
+    private static CompileOptions CreateProjectOptions(Context context, DateTimeOffset? creationDate) =>
+        new()
+        {
             PageSize = context.PageSize,
             Justify = context.Justify,
             NumberHeadings = context.NumberHeadings,

@@ -74,6 +74,28 @@ public class ProjectCommandTests
     }
 
     /// <summary>
+    ///     Test that the language and the keywords of a project stay when the command line gives neither.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_ProjectWithLanguageAndKeywords_KeptWhenCommandLineGivesNone()
+    {
+        // Arrange
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.WriteText("a.md", "Text.\n");
+        var project = folder.WriteText("printmark.yaml", "printmark: 1\nfiles: [a.md]\nmetadata: {title: P, keywords: [one, two], language: de-DE}\n");
+        var output = folder.PathOf("out.pdf");
+
+        // Act
+        var result = Run(project, "-o", output);
+
+        // Assert
+        Assert.Equal(0, result.ExitCode);
+        using var document = PdfFile.Open(output);
+        Assert.Equal("de-DE", document.Language);
+        Assert.Equal("one, two", document.Info.Keywords);
+    }
+
+    /// <summary>
     ///     Test that --output is literal, and that --meta, --title, and --author override the project.
     /// </summary>
     [Fact]
