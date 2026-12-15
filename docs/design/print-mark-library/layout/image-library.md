@@ -21,7 +21,10 @@ has found, and never lets a bad picture stop the document.
   bytes (or problem) of each source of a figure, and the pictures by source and pixel width, so that a picture or a
   problem is produced once. The scope is kept for the whole compilation, because the path of an image that is only known
   when pages are laid out has to be read then; the caller must not dispose the scope before the document is compiled.
-- `ImageLibrary.None` is a library with no scope and no folders: it finds no file but draws diagrams from text.
+- `ImageLibrary.None` returns a library with no scope and no folders: it finds no file but draws diagrams from text.
+  Every call returns a new library, because a library caches what it draws and is not thread safe; one shared instance
+  would let compilations that run at the same time race on its dictionaries and would keep every diagram image alive
+  for the life of the process.
 - The kinds of source are told by the extension: vector (SVG, Mermaid, PlantUML, Vega-Lite) and raster (PNG, JPEG, GIF,
   BMP, TIFF). A PNG or JPEG is recognized by its first bytes, not by its extension.
 
@@ -34,20 +37,30 @@ The class is not thread safe; one instance serves one compilation.
 Returns the picture of a figure. It gets the bytes of the source (the text of an inline diagram, or a file): an
 extension that is not supported is a problem at once; a file is looked for next to the Markdown file named by
 `sourceName`, then in the resource folders in order, then as written, and read with the scope, so that the roots and the
-link policy of the scope apply (a refusal by the scope is remembered and reported when nothing else is found). It then
+link policy of the scope apply. Every candidate is tried: a refusal by the scope, and a file that exists but cannot be
+read, are remembered and the next place is tried; they are reported only when no candidate could be read (a file that
+exists but cannot be read is reported as "cannot be read" with the reason, in preference to a refused question or a
+plain "not found"). It then
 decodes the picture at its natural size: a PNG or JPEG that the PDF library can embed goes in unchanged (a PNG the
 library finds damaged is reported as damaged without decoding); a PNG with an alpha channel, interlacing, palette
 transparency, or an unknown critical chunk, a JPEG the library cannot embed, every other raster format, and the vector
 sources are decoded or drawn by CanvasNet into pixels. When a placed width is given and the picture is vector, the width
 in pixels that fits that width at the dots per inch of the figure style is chosen (limited by the maximum width of the
-style, by 8192 pixels, and by 16 million pixels in all), and the picture is drawn again when that differs from the
+style, by 8192 pixels, and by 16 million pixels in all: the limit on the pixels is never raised for a minimum width, so
+a very tall or very wide picture, for instance 10 by 2 million pixels, is drawn narrower than the usual minimum of 16
+pixels rather than larger than the limit; `TargetWidth`), and the picture is drawn again when that differs from the
 natural drawing by more than ten percent (a failed second drawing keeps the first). Raster pictures are never drawn
 again. Postcondition: `true` with the picture, or `false` with the problem; nothing is thrown for a bad picture.
 
 ##### ImageLibrary.TryGet(source, out image, out problem)
 
 Returns the image of a template layer by path: the path as written, then the resource folders, read through the scope
-and recognized by the first bytes (PNG or JPEG), cached by path. A problem is returned with its reason.
+(every candidate is tried, as for figures) and recognized by the first bytes (PNG or JPEG), cached by path. The bytes
+are decoded by the same routine as the pictures of figures at their natural size (`DecodeUncached`): a PNG or JPEG that
+the PDF library can embed goes in unchanged, and a PNG with an alpha channel or palette transparency, or a JPEG the
+library cannot embed, is decoded to pixels by CanvasNet and keeps its transparency, so that an image layer shows every
+file that a figure can show (an interlaced PNG cannot be decoded in either path and is reported with the same reason).
+A problem is returned with its reason.
 
 #### Error Handling
 

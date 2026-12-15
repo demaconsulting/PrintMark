@@ -189,4 +189,35 @@ public class TableLayouterTests
         Assert.Empty(widths);
         Assert.False(squeezed);
     }
+
+    /// <summary>
+    ///     Proves the documented rejection of null arguments: the cells of a measurement and the narrowest and widest widths
+    ///     of an allocation.
+    /// </summary>
+    [Fact]
+    public void TableLayouter_NullArguments_ThrowArgumentNullException()
+    {
+        // Act / Assert
+        Assert.Throws<ArgumentNullException>(() => TableLayouter.MeasureColumns(2, null!, 0));
+        Assert.Throws<ArgumentNullException>(() => TableLayouter.AllocateWidths(null!, [1.0], null, 100, false, out _));
+        Assert.Throws<ArgumentNullException>(() => TableLayouter.AllocateWidths([1.0], null!, null, 100, false, out _));
+    }
+
+    /// <summary>
+    ///     Proves how spans that reach past the last column are handled: the cell counts for the columns that exist (here
+    ///     only the last one, so it is a plain cell of that column), and a cell that starts outside the table is ignored.
+    /// </summary>
+    [Fact]
+    public void TableLayouter_MeasureColumns_SpanBeyondLastColumnOrCellOutsideTable_UsesExistingColumnsOnly()
+    {
+        // Arrange: a cell at column 1 spanning three columns of a two-column table, and cells at columns 5 and -1
+        TableLayouter.CellMeasure[] cells = [new(1, 3, 40, 60), new(5, 1, 500, 900), new(-1, 1, 500, 900)];
+
+        // Act
+        var (min, max) = TableLayouter.MeasureColumns(2, cells, 4);
+
+        // Assert: only column 1 is widened (by all the cell needs), column 0 keeps the floor, the outside cells change nothing
+        Assert.Equal([4, 40], min);
+        Assert.Equal([4, 60], max);
+    }
 }

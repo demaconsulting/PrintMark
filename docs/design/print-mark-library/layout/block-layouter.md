@@ -60,14 +60,17 @@ the blocks of one part after what was laid out before: it keeps the section numb
 diagnostics, but forgets the rows and the space pending from the previous part, and takes the width of the content
 frame, whether headings are numbered in this part, and the height of the content area (which limits the height of a
 figure). `UseTheme` switches to the theme of a page template that has its own styles for the parts that follow, and
-`Reset` forgets everything. Postcondition: rows in reading order; the diagnostics are available from `Diagnostics`.
-Between two blocks the space is the larger of the space
-below the first and above the second (`GapBefore` of the first row of the second block); lines within a block have no
-space between them. Nested content (lists and quotations) is laid out in a frame moved in from the left by the indent
-and keeping the right edge of the enclosing frame; when the indent would leave less than 36 points of width, the indent
-is reduced to what leaves 36 points (to nothing when the enclosing frame is already narrower), so that however deep the
-nesting, no marker, text, bar, or panel lies outside the content area. A list marker that would then start left of its
-frame is placed at the left edge of the frame.
+`Reset` forgets everything that belongs to the run: the rows, the diagnostics, the set of reported characters, the
+section counters, the table, figure, and listing numbers, the destination counters, the pending space, the outline, the
+number of headings without an anchor, and the style names already reported as unknown, so that an instance that is used
+again numbers and reports like a new one. Postcondition: rows in reading order; the diagnostics are available from
+`Diagnostics`. Between two blocks the space is the larger of the space below the first and above the second (`GapBefore`
+of the first row of the second block); lines within a block have no space between them. Nested content (lists and
+quotations) is laid out in a frame moved in from the left by the indent and keeping the right edge of the enclosing
+frame; when the indent would leave less than 36 points of width, the indent is reduced to what leaves 36 points (to
+nothing when the enclosing frame is already narrower), so that however deep the nesting, no marker, text, bar, or panel
+lies outside the content area. A list marker that would then start left of its frame is placed at the left edge of the
+frame.
 
 ##### Text blocks (paragraph, heading)
 
@@ -113,26 +116,30 @@ is one continuous line (nested quotations add their bars at their own indent).
 ##### Code blocks
 
 Lines are split at line feeds; tabs are expanded to stops of four columns and other white space becomes spaces;
-characters that cannot be shown are replaced. Apart from that every character, space, and blank line is kept as
-written and nothing is reflowed or trimmed. The language of the fence goes to `CodeHighlighter.Tokenize`; a language it
-does not know gives no tokens and the code is drawn in the plain code color, otherwise each token is drawn in the token
-color of the theme (a quotation color overrides them). The options of the fence apply: the font size, line numbers
-(drawn in the gutter on the first row of each source line as decoration, so that they are not part of the structure,
-counting from the first line number given), highlighted lines (the highlight color instead of the panel color), and a
-caption (see *Captions*). A line is wrapped with `LineBreaker.WrapStyled` at the frame width minus the padding (and the
-gutter): at spaces with a hanging indent of the leading white space plus two characters (at most half the width) for
-the continuation lines, and between characters where a word is longer than the line, so that a line longer than that is
-never clipped (the wrap width never falls below one point, so wrapping always ends). With `wrap=false` the size is
-reduced until the longest line fits (`ShrinkToFit`, never below 6 points); when even that is not enough the lines wrap
-after all and a warning (`PM0031`) is reported. One row is created per wrapped line (blank lines included) with a
-shaded panel across the frame width; the first row includes the padding above and the last the padding below. The group
-of rows is the whole block, which the paginator keeps continuous over page breaks.
+characters that cannot be shown are replaced. Apart from that every character, space, and blank line is kept as written
+and nothing is reflowed or trimmed. The language of the fence goes to `CodeHighlighter.Tokenize`; a language it does not
+know gives no tokens and the code is drawn in the plain code color, otherwise each token is drawn in the token color of
+the theme (a quotation color overrides them). The options of the fence apply: the font size, line numbers (drawn in the
+gutter on the first row of each source line as decoration, so that they are not part of the structure, counting from the
+first line number given), highlighted lines (the highlight color instead of the panel color), and a caption (see
+*Captions*). A line is wrapped with `LineBreaker.WrapStyled` at the frame width minus the padding (and the gutter). This
+is the one wrapping policy of code (the same at every level of the requirements): a line breaks at spaces with a hanging
+indent of the leading white space plus two characters (at most half the width) for the continuation lines, keeping words
+whole where they fit, and between characters only where a word is longer than the line, so that a line is never clipped
+(the wrap width never falls below one point, so wrapping always ends). With `wrap=false` the size is reduced until the
+longest line fits (`ShrinkToFit`, never below 6 points); when even that is not enough the lines wrap after all and a
+warning (`PM0031`) is reported. One row is created per wrapped line (blank lines included) with a shaded panel across
+the frame width; the first row includes the padding above and the last the padding below. The group of rows is the whole
+block, which the paginator keeps continuous over page breaks.
 
 ##### Admonitions
 
 An admonition is laid out as one box: a spacer row of padding above that stays with the title, the title in bold in the
 title color (the title the author gave, else the title of the style, else the capitalized name of an unknown kind,
-which uses the style of a note), the blocks inside in a frame moved in by the bar and the padding, and a spacer row
+which uses the style of a note), the blocks inside in a frame moved in by the bar and the padding (through the same
+`Indent` rule as lists and quotations, so the inner frame keeps the right edge of the box, the padding on its right is
+kept only as far as the minimum width allows, and however deeply boxes are nested nothing lies outside the content
+area), and a spacer row
 below. Border, fill, and bar are added as row fills along every row, joined so that the box is one shape down the page,
 with a line of the border on the first and the last row. All rows belong to one division element of the structure.
 
@@ -142,7 +149,10 @@ with a line of the border on the first and the last row. All rows belong to one 
 of the kind is advanced and the label (with `{n}` replaced by the number) is put in front of the text, in bold when the
 caption style says so. `CaptionNav` makes the destination of a caption (`pm:table-n` or `pm:figure-n`, counting every
 caption of the kind) so that lists of tables and figures and links can go to it; the row that starts the caption (or,
-for a figure with its caption below, the picture itself) carries it.
+for a figure with its caption below, the picture itself) carries it. A caption below its table or figure is kept
+together with it: `KeepRowsTogether` makes every row of the caption but the last keep with the next row, and the row
+before the caption already keeps with its first line, so that a page break never separates the caption from its table
+or figure or splits the caption.
 
 ##### Tables
 
@@ -213,9 +223,11 @@ A row of the rule thickness, with a rule across the frame width, and the spacing
 ##### BlockLayouter.MakeShowable(face, text, source, line)
 
 Substitutes unshowable characters through `FontLibrary.Substitute` (a look-alike symbol where the bundled fonts have
-one, else a question mark) and reports each distinct character once, at the source and line of the first place: a
-warning (`PM0008`) for a question mark and a note (`PM0035`) for a look-alike. The paginator uses it for the header and
-footer, so that a character is reported once for the whole document.
+one, else a question mark) and reports each distinct character once, at the source and line of the first place, as a
+warning: `PM0008` for a question mark and `PM0035` for a look-alike (the author wrote another character, so both are
+reported). Characters that only control where a line may break (the zero-width space) are dropped without a report;
+they are not unsupported characters. The paginator uses it, through `FurnitureContext.MakeShowable`, for the header and
+footer and the text of layers, so that a character is reported once for the whole document.
 
 #### Error Handling
 

@@ -13,11 +13,12 @@ element of the document it belongs to.
 
 #### Data Model
 
-All types are immutable. The collections that a value holds (the runs of a `PlacedText`, the items of a `Page`, the
-pages and diagnostics of a `PageLayout`) are copied into read-only snapshots when the value is created (a small helper
-in the same file does the copying and rejects a null collection), so changing the list that a producer passed in
-afterwards does not change the value. Note that a `with` expression sets the property directly and does not copy again;
-the producers do not use it on these collections.
+All types are immutable. The collections that a value holds (the runs of a `PlacedText`, the lines of a
+`PlacedTextBlock`, the items of a `Page`, the pages, diagnostics, page labels, and outline of a `PageLayout`) are copied
+into read-only snapshots when the value is created or assigned (a small helper in the same file does the copying and
+rejects a null collection; the label ranges keep `null` for a layout that writes none), so changing the list that a
+producer passed in afterwards does not change the value. Note that a `with` expression on the positional record
+parameters sets the property directly and does not copy again; the producers do not use it on these collections.
 
 - **`Area`**: left edge, top edge, width, and height in points, measured from the top-left corner of the page with the
   vertical axis pointing down; `Right` and `Bottom` are derived.
@@ -78,9 +79,10 @@ number of ancestors), `PlacedText.Text`, `PlacedText.SpaceCount`, and `PageLayou
 #### Error Handling
 
 N/A - the unit holds data and derived properties; it validates nothing except that a collection that is copied into a
-snapshot (see *Data Model*) must not be null, which raises `ArgumentNullException`. Producers (the block layouter and
-the paginator) are responsible for consistent values. The label ranges and the outline of a layout are plain
-properties that the paginator sets when it creates the layout; they are not copied again.
+snapshot (see *Data Model*) must not be null, which raises `ArgumentNullException` (the label ranges may be null, and
+the outline defaults to empty). Producers (the block layouter and
+the paginator) are responsible for consistent values. The label ranges and the outline of a layout are init properties
+that the paginator sets when it creates the layout; they are snapshots like the other collections.
 
 #### Dependencies
 

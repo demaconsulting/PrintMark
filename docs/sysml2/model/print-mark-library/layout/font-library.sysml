@@ -11,7 +11,7 @@ package PrintMarkLibrary_FontLibrary {
     }
 
     part def FontLibrary {
-        doc /* Loads the bundled Liberation fonts and the custom font files of a theme (TrueType or CFF, read through the file scope), gives the face for a family, weight, and slant, measures text with it (word by word with kerning when asked), tells which characters it can show, and replaces the characters it cannot show by a look-alike or a question mark. The supporting FontFace type and the custom font set are part of this unit. */
+        doc /* Loads the bundled Liberation fonts and the custom font files of a theme (TrueType or CFF, read through the file scope), gives the face for a family, weight, and slant (the bundled sans-serif face for a family of the theme whose fonts could not be loaded), measures text with it (word by word with kerning when asked), tells which characters it can show, and replaces the characters it cannot show by a look-alike or a question mark. The supporting FontFace type and the custom font set are part of this unit. */
 
         metadata info : SoftwareInfo {
             sourceFiles = (

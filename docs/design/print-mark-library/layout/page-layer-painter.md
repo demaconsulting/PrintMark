@@ -23,7 +23,9 @@ The unit is two static classes without state, `PageLayerPainter` and `LayerPaint
   (the last level-1 heading that starts on or before the page), and `{part}` (the identifier of the part).
 - **`FurnitureContext`**: what the painters need besides the page: the theme, the fonts, the block layouter (which makes
   text showable and lays out signatory rows), the list that receives diagnostics (the caller removes duplicates), and
-  the images that layers draw.
+  the images that layers draw. Its `MakeShowable(face, text)` is the one way furniture and layer text is made showable:
+  it calls the layouter and forwards what the layouter reported about the text (characters replaced by a look-alike or
+  a question mark) to the diagnostics of the page, so that no character is replaced without a warning.
 
 The layers are the types of the page template: a layer has an identifier, whether it is behind or in front of the
 content, the side it is on, a condition field, an opacity, and a box; rectangle, line, image, text, and signatories
@@ -35,22 +37,27 @@ layers add their own settings, and the header and footer of a template are lower
 
 Paints the layers of a page into two lists, the decoration behind the content and the decoration in front of it, each in
 the order of the layers. A layer is skipped when it names a side other than the side of the page, or when its condition
-field (`when`) expands to nothing. The box of a layer is resolved against the page or the content frame by `BoxMath`.
-Per kind:
+field (`when`) expands to nothing. The box of a layer is resolved against the page or the content frame by `BoxMath`,
+with a length in em taken against the size of the body text of the theme in force (that of the page template when it has
+its own styles). Per kind:
 
 - **Rectangle**: a `PlacedShape` with the fill, outline, outline width, corner radius, and opacity; nothing when it has
   neither fill nor outline or when its box has no area.
 - **Line**: one `PlacedShape` for a single rule, two for a double rule, horizontal when the box is wider than it is
   high and vertical otherwise, centered in its box (a missing thickness is zero).
-- **Image**: the source (with fields expanded) is looked up in the image library. A picture that cannot be found or used
-  is reported as `PM0019` (Warning) that names the layer and the template, and the layer is left out. Otherwise a
-  `PlacedPicture` clips to the box and draws the whole picture in the rectangle that `BoxMath.FitImage` gives.
+- **Image**: the source (with fields expanded) is looked up in the image library, which decodes it like the picture of a
+  figure (`ImageLibrary.TryGet`), so a PNG with an alpha channel is drawn with its transparency. A picture that cannot
+  be found or used (an interlaced PNG, a damaged file) is reported as `PM0019` (Warning) with the reason that a figure
+  would give, which names the layer and the template, and the layer is left out. Otherwise a `PlacedPicture` clips to
+  the box and draws the whole picture in the rectangle that `BoxMath.FitImage` gives.
 - **Text**: the paragraphs of the layer (each in its style, or the style of the template) have their fields expanded,
-  are made showable, split at line feeds, and broken into lines by `LineBreaker` at the width of the box less its
+  are made showable through `FurnitureContext.MakeShowable` (so that a replaced character is reported), split at line
+  feeds, and broken into lines by `LineBreaker` at the width of the box less its
   padding. The height of the box is the given height or the height of the text plus the padding; the text is placed from
   the top, middle, or bottom of the box by its vertical alignment, each paragraph aligned left, center, or right, with
   the gap of the layer between paragraphs. A line that begins at or below the bottom of the box is left out and the text
-  is clipped to the box by the renderer; when text was left out or a line is wider than the box the layer is reported as
+  is clipped to the box by the renderer; when text was left out, a line is wider than the box, or the box has no width
+  or no height at all (the text would vanish without a trace), the layer is reported as
   `PM0022` (Warning). The text is never shrunk. The lines of a layer that belongs to the document carry their own
   paragraph element (role content); a layer marked as an artifact or a watermark has role decoration and no element. An
   optional background becomes a shape behind the text. A rotated text is wrapped to the diagonal of its reference when
@@ -65,17 +72,24 @@ Per kind:
 
 `Lower` turns the header and the footer of a template into layers for one page: a row layer for the row that the side
 and role of the page select (the first-page, right-hand, or left-hand row) and a rule layer for the rule, header first,
-then footer. `Paint` paints them in that order. A row has up to three cells (left, center, right) of one or more lines.
-For each line the fields are expanded, white space is folded to single spaces so that the line stays on one line, the
-text is made showable, and a line that is empty is dropped. The row spans the content width of the page frame (a
-mirrored gutter moves it), hangs from the top edge at the header distance or stands on the bottom edge at the footer
-distance, and is as high as its highest cell. Each cell takes the width its text needs (and its box the padding around
-the text, with a minimum or a fixed width); when the row is too full the widest cell gives way first. A text that is
-wider than its cell is shortened with an ellipsis. A cell with a box draws its background as a shape behind the text and
-centers the text in it, and a cell may have a rule under its text. The row text becomes `PlacedText` with the role
-header or footer and no structure element, and rules become `PlacedRule`, so that the renderer draws them as page
-decoration. The rule of the row lies on the content side of the row, a small padding away from the text of the row (or
-where the row would have been when it is empty).
+then footer. `Paint` paints them in that order. A first page of a part whose slot is `first: none`
+(`SlotSet.SuppressFirst`) gets neither the row nor the rule of that slot (the rule belongs to the row); the height that
+the slot reserves stays, so the content starts at the same place on every page of the template. A row has up to three
+cells (left, center, right) of one or more lines. For each line the fields are expanded, white space is folded to single
+spaces so that the line stays on one line, the text is made showable through `FurnitureContext.MakeShowable`, and a line
+that is empty is dropped. The row spans the content width of the page frame (a mirrored gutter moves it), hangs from the
+top edge at the header distance or stands on the bottom edge at the footer distance, and is as high as its highest cell.
+The cells share *one width budget*, the content width less a gap of 12 points between neighboring cells
+(`AllocateWidths`): when the natural widths of the cells (the width its text needs, and for a box the padding around the
+text, with a minimum or a fixed width) fit the budget each cell keeps its own; when they do not, the widest cells give
+way first until the widths together equal the budget, and no cell goes below the minimum width of its box unless even
+the minimums do not fit (they then share the budget in proportion). The left and right cells stand at the edges of the
+frame; the center cell is centered unless that would run into a neighbor, and then moves just clear of it
+(`CenterClear`), which the budget always allows. A text that is wider than its cell is shortened with an ellipsis. A
+cell with a box draws its background as a shape behind the text and centers the text in it, and a cell may have a rule
+under its text. The row text becomes `PlacedText` with the role header or footer and no structure element, and rules
+become `PlacedRule`, so that the renderer draws them as page decoration. The rule of the row lies on the content side of
+the row, a small padding away from the text of the row (or where the row would have been when it is empty).
 
 ##### LayerPainters.ReservedHeight(slots, template, context)
 

@@ -165,28 +165,58 @@ internal static class Paginator
     private sealed record PartPlan(PartInput Part, PageTemplate Template, PageTemplate FirstTemplate, double Width, IReadOnlyList<FlowRow>? Rows, bool IsCover);
 
     /// <summary>
-    ///     One physical page while the layout is being resolved.
+    ///     One physical page while the layout is being resolved: the rows it holds, the template it uses, and how it is numbered.
     /// </summary>
     private sealed class PageBuild
     {
+        /// <summary>
+        ///     Gets the entries (rows with where they belong) placed on the page, including the repeated table header; empty for a blank page.
+        /// </summary>
         public List<Entry> Rows { get; init; } = [];
 
+        /// <summary>
+        ///     Gets the template of the page.
+        /// </summary>
         public required PageTemplate Template { get; init; }
 
+        /// <summary>
+        ///     Gets the part of the first content of the page, or <see langword="null"/> for an empty document without parts.
+        /// </summary>
         public PartInput? Part { get; init; }
 
+        /// <summary>
+        ///     Gets the role of the page: the first page of its part, a later page, or an inserted blank page.
+        /// </summary>
         public PageRole Role { get; init; }
 
+        /// <summary>
+        ///     Gets or sets the name of the page run the page is numbered in.
+        /// </summary>
         public string Run { get; set; } = MainRun;
 
+        /// <summary>
+        ///     Gets a value indicating whether the numbering of the run starts again at this page.
+        /// </summary>
         public bool Restart { get; init; }
 
+        /// <summary>
+        ///     Gets a value indicating whether the page is a blank page inserted to bring the next part to its side.
+        /// </summary>
         public bool IsBlank { get; init; }
 
+        /// <summary>
+        ///     Gets or sets a value indicating whether the page takes a number (a blank page may be left out of the count).
+        /// </summary>
         public bool Numbered { get; set; } = true;
 
+        /// <summary>
+        ///     Gets or sets the number of the page in its run; meaningful only when <see cref="Numbered"/> is set.
+        /// </summary>
         public int Number { get; set; }
 
+        /// <summary>
+        ///     Gets or sets the one-based stretch of the run since its last restart that the page belongs to.
+        /// </summary>
         public int Segment { get; set; }
     }
 
@@ -294,7 +324,11 @@ internal static class Paginator
 
         diagnostics.InsertRange(0, layouter.Diagnostics);
         var firstPart = parts.FirstOrDefault(part => !part.Kind.IsGenerated());
-        var emptyTemplate = ChooseTemplate(firstPart, theme, templates, diagnostics);
+
+        // The page that an empty document needs is the first page of its first part: the first-page template wins
+        var emptyTemplate = firstPart is null
+            ? ChooseTemplate(null, theme, templates, diagnostics)
+            : plans.First(plan => ReferenceEquals(plan.Part, firstPart)).FirstTemplate;
 
         // The destinations that a generated part can list, in document order
         var navItems = plans
@@ -834,9 +868,12 @@ internal static class Paginator
             var available = bottom - top;
 
             // The first row of a page is always placed, even if it is taller than the page, so that layout progresses;
-            // a page that continues a table starts with the repeated header, which takes its room first
+            // a page that continues a table starts with the repeated header, which takes its room first, and the row
+            // that continues the table then stands below it with its own gap (the gap is dropped only at the top of a page)
             var carry = RepeatedHeader(entries, index);
-            var used = carry.Sum(entry => entry.Row.GapBefore + entry.Row.Height) + entries[index].Row.Height;
+            var used = carry.Sum(entry => entry.Row.GapBefore + entry.Row.Height)
+                + (carry.Count > 0 ? entries[index].Row.GapBefore : 0)
+                + entries[index].Row.Height;
             var next = index + 1;
             while (next < entries.Count
                 && !entries[next].ForceBreak

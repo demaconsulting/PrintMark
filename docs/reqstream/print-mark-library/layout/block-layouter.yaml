@@ -122,22 +122,38 @@ sections:
 
               - id: PrintMark-BlockLayouter-NestingLimit
                 title: >-
-                  The BlockLayouter shall keep nested content (lists and quotations, however deeply nested) inside the
-                  content area, never leaving less than a minimum width for it, by reducing the indent when the nesting
-                  has used up the width.
+                  The BlockLayouter shall keep nested content (lists, quotations, and admonitions, however deeply
+                  nested) inside the content area, never leaving less than a minimum width for it, by reducing the
+                  indent when the nesting has used up the width, and never placing content past the right edge of the
+                  box it is in.
                 justification: |
-                  Extreme nesting must not leave no room for text, and must not push markers, text, bars, or panels past
-                  the margin where they would be cut off.
+                  Extreme nesting must not leave no room for text, and must not push markers, text, bars, boxes, or
+                  panels past the margin where they would be cut off.
                 tests:
                   - BlockLayouter_Layout_VeryDeepNesting_KeepsMinimumWidth
                   - BlockLayouter_Layout_VeryDeepNestedLists_StayInsideContentArea
+                  - BlockLayouter_Layout_VeryDeepNestedAdmonitions_StayInsideContentArea
+
+              - id: PrintMark-BlockLayouter-RunState
+                title: >-
+                  The BlockLayouter shall forget everything that belongs to one layout run when it is reset (the rows,
+                  the diagnostics, the section, table, figure, and listing numbers, the destination counters, the
+                  reported unknown styles, and the outline), so that an instance that is used again numbers and reports
+                  like a new one.
+                justification: |
+                  Numbers and the once-only reports are state of one run; a reused instance that kept some of it would
+                  continue the numbering of the earlier document and hide warnings that the new document deserves.
+                tests:
+                  - BlockLayouter_Reset_AfterRun_ClearsListingNumbersAndReportedStyles
+                  - BlockLayouter_Layout_EmptyDocumentAndRepeatedRuns_StartFromCleanState
 
               - id: PrintMark-BlockLayouter-CodeBlocks
                 title: >-
                   The BlockLayouter shall lay out a code block as one row per line in the code style, keeping every
                   character, indentation, and blank line as written (tabs are expanded to stops of four columns and
                   nothing is reflowed), wrapping a line that is longer than the space inside the panel padding at its
-                  spaces, or between characters where it has none, instead of clipping it, on a panel of the theme
+                  spaces (continuing under a hanging indent), or between characters only where a word does not fit,
+                  instead of clipping it, on a panel of the theme
                   color over the content width with the padding above the first line and below the last.
                 justification: |
                   Code must be reproduced as written; the panel marks the extent of the code and must contain the text
@@ -188,15 +204,17 @@ sections:
                   The BlockLayouter shall replace characters that the font of the text cannot show (in text, code, and
                   list markers) by a look-alike symbol where the bundled fonts have one and by a question mark
                   otherwise, and shall report each distinct character once, at the source and line of the first place
-                  where it was found: a warning for a replacement by a question mark, a note for a look-alike.
+                  where it was found, as a warning (for a replacement by a question mark and for a look-alike alike),
+                  without reporting a character that only controls where a line may break.
                 justification: |
                   Text must be showable before it is measured; the first place helps the author find and fix the
                   character, and one report per character avoids flooding the author with repeats. A look-alike keeps
-                  the text readable, so it needs a note and no warning.
+                  the text readable but is still not the character the author wrote, so it is reported too.
                 tests:
                   - BlockLayouter_Layout_UnshowableCharacters_AreReplacedAndReportedOncePerCharacter
-                  - BlockLayouter_Layout_SubstitutedSymbols_AreReportedAsInfoOncePerSymbol
+                  - BlockLayouter_Layout_SubstitutedSymbols_AreReportedAsWarningOncePerSymbol
                   - BlockLayouter_Layout_UnshowableCharactersInCodeAndBullets_AreReplaced
+                  - BlockLayouter_MakeShowable_MixedUnsupportedCharacters_WarnsOncePerDistinctCharacter
 
               - id: PrintMark-BlockLayouter-UnknownBlocks
                 title: >-
@@ -265,6 +283,7 @@ sections:
                 tests:
                   - BlockLayouter_Layout_Admonition_IsABoxWithTitleAndContent
                   - BlockLayouter_Layout_Admonition_UnknownNameAndGivenTitle
+                  - BlockLayouter_Layout_CodeAndAdmonitions_ProducesStructuredRows
 
               - id: PrintMark-BlockLayouter-TableRows
                 title: >-
@@ -338,11 +357,14 @@ sections:
               - id: PrintMark-BlockLayouter-TableCaptions
                 title: >-
                   The BlockLayouter shall lay out the caption of a table above it or below it as the theme says, with
-                  the label and the number of the table, and shall give no number to a table without a caption.
+                  the label and the number of the table, keeping every line of a caption below a table together with the
+                  last row of the table, and shall give no number to a table without a caption.
                 justification: |
-                  Numbered captions let the text refer to tables, and the lists of tables are built from them.
+                  Numbered captions let the text refer to tables, and the lists of tables are built from them; a caption
+                  that a page break splits from its table, or from its own first line, is confusing.
                 tests:
                   - BlockLayouter_Layout_TableCaption_NumberedAboveByDefaultOrBelow
+                  - BlockLayouter_Layout_TableCaptionBelow_MultiLineCaption_KeepsAllLinesTogether
 
               - id: PrintMark-BlockLayouter-FigureSize
                 title: >-
@@ -358,13 +380,15 @@ sections:
               - id: PrintMark-BlockLayouter-FigureCaptions
                 title: >-
                   The BlockLayouter shall lay out the caption of a figure with the label and number of the figure, in
-                  document order, kept with the picture, and shall give no number to a picture without a caption.
+                  document order, kept with the picture (every line of a caption below the picture stays with it), and
+                  shall give no number to a picture without a caption.
                 justification: |
-                  Figures are referred to by number, and a caption that lands on another page than its picture is
-                  confusing.
+                  Figures are referred to by number, and a caption that lands on another page than its picture, or
+                  that a page break cuts into two, is confusing.
                 tests:
                   - BlockLayouter_Layout_Figure_CaptionBelowNumberedInOrder
                   - BlockLayouter_Layout_FigureFlow_PictureKeptWithCaption
+                  - BlockLayouter_Layout_FigureFlow_MultiLineCaptionBelow_KeepsAllLinesTogether
 
               - id: PrintMark-BlockLayouter-FigureAlternatives
                 title: >-

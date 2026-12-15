@@ -25,8 +25,16 @@ namespace DemaConsulting.PrintMark.Layout;
 /// </remarks>
 internal sealed class CustomFonts
 {
+    /// <summary>
+    ///     The usable families by name (compared ignoring case), each with the faces that loaded.
+    /// </summary>
     private readonly Dictionary<string, Dictionary<(bool Bold, bool Italic), PdfEmbeddedFont>> _families =
         new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    ///     The names of the families that the theme defines but that have no usable regular face (compared ignoring case).
+    /// </summary>
+    private readonly HashSet<string> _unusable = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     ///     Gets a set with no custom fonts.
@@ -44,6 +52,14 @@ internal sealed class CustomFonts
     /// <param name="family">The family name.</param>
     /// <returns><see langword="true"/> when the family is custom.</returns>
     public bool Contains(string family) => _families.ContainsKey(family);
+
+    /// <summary>
+    ///     Determines whether the theme defines a family none of whose fonts could be used, so that the family is not
+    ///     defined (the problem was reported when it was loaded) and text in it is drawn with a bundled face.
+    /// </summary>
+    /// <param name="family">The family name (case-insensitive).</param>
+    /// <returns><see langword="true"/> when the family was defined but has no usable regular face.</returns>
+    public bool IsUnusable(string family) => _unusable.Contains(family);
 
     /// <summary>
     ///     Gets the canonical family names.
@@ -113,11 +129,24 @@ internal sealed class CustomFonts
             {
                 result._families[spec.Family] = faces;
             }
+            else
+            {
+                // Text in this family is drawn with a bundled face, so the document is still produced
+                result._unusable.Add(spec.Family);
+            }
         }
 
         return result;
     }
 
+    /// <summary>
+    ///     Reads and loads one face file, reporting what is wrong with it.
+    /// </summary>
+    /// <param name="scope">The file scope the file is read through.</param>
+    /// <param name="path">The path of the face file as written in the theme.</param>
+    /// <param name="family">The family the face belongs to, for the messages.</param>
+    /// <param name="diagnostics">Receives the problems found.</param>
+    /// <returns>The loaded font, or <see langword="null"/> when the face cannot be used.</returns>
     private static PdfEmbeddedFont? LoadFace(Scope scope, string path, string family, List<Diagnostic> diagnostics)
     {
         var name = FsPath.ToForwardSlashes(path);
@@ -163,6 +192,13 @@ internal sealed class CustomFonts
         }
     }
 
+    /// <summary>
+    ///     Creates the diagnostic for a font problem.
+    /// </summary>
+    /// <param name="severity">The severity.</param>
+    /// <param name="message">The message.</param>
+    /// <param name="source">The font file the problem belongs to.</param>
+    /// <returns>The diagnostic.</returns>
     private static Diagnostic Problem(DiagnosticSeverity severity, string message, string source) =>
         new(severity, DiagnosticCodes.FontProblem, message, source, null);
 }

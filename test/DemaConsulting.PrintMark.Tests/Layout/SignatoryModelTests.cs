@@ -9,11 +9,26 @@ namespace DemaConsulting.PrintMark.Tests.Layout;
 /// </summary>
 public class SignatoryModelTests
 {
+    /// <summary>
+    ///     Makes a text value of the metadata.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <returns>The value.</returns>
     private static MetaScalar Text(string text) => new(text);
 
+    /// <summary>
+    ///     Makes a map value of the metadata.
+    /// </summary>
+    /// <param name="entries">The keys with their values.</param>
+    /// <returns>The map.</returns>
     private static MetaMap Map(params (string Key, MetaValue Value)[] entries) =>
         new(entries.Select(entry => new KeyValuePair<string, MetaValue>(entry.Key, entry.Value)));
 
+    /// <summary>
+    ///     Makes a list value of the metadata.
+    /// </summary>
+    /// <param name="items">The items.</param>
+    /// <returns>The list.</returns>
     private static MetaList List(params MetaValue[] items) => new(items);
 
     /// <summary>
@@ -114,10 +129,53 @@ public class SignatoryModelTests
         var selected = SignatoryModel.Select(groups, ["approvers", "authors"]);
         var all = SignatoryModel.Select(groups, null);
 
-        // Assert
+        // Assert: the same groups with the same signer numbers, whichever way they are held
         Assert.Equal(["authors", "approvers"], selected.Select(group => group.Definition.Id));
         Assert.Equal(2, selected[1].Signers[0].Number);
-        Assert.Same(groups, all);
+        Assert.Equal(groups.Select(group => group.Definition.Id), all.Select(group => group.Definition.Id));
+        Assert.Equal(
+            groups.SelectMany(group => group.Signers).Select(signer => (signer.Number, signer.Fields["name"])),
+            all.SelectMany(group => group.Signers).Select(signer => (signer.Number, signer.Fields["name"])));
+    }
+
+    /// <summary>
+    ///     Proves that a null list of groups is rejected, with or without a selection, as the contract says.
+    /// </summary>
+    [Fact]
+    public void SignatoryModel_Select_NullGroups_ThrowArgumentNullException()
+    {
+        // Act / Assert
+        Assert.Throws<ArgumentNullException>(() => SignatoryModel.Select(null!, null));
+        Assert.Throws<ArgumentNullException>(() => SignatoryModel.Select(null!, ["authors"]));
+    }
+
+    /// <summary>
+    ///     Proves that resolved signers and groups cannot be changed through the collections they expose: changing the
+    ///     dictionary or list that they were made from afterwards does not change them, and they accept no change.
+    /// </summary>
+    [Fact]
+    public void SignatoryModel_Resolve_ResolvedValues_AreIsolatedFromTheirSources()
+    {
+        // Arrange
+        var fields = new Dictionary<string, string> { ["name"] = "Ann Author" };
+        var signers = new List<Signer>();
+
+        // Act
+        var signer = new Signer("authors", 1, 1, fields);
+        signers.Add(signer);
+        var group = new SignerGroup(SignatoryStyle.Default.Groups[0], signers);
+        fields["name"] = "Changed";
+        fields["role"] = "Added";
+        signers.Clear();
+
+        // Assert
+        Assert.Equal("Ann Author", signer.Fields["name"]);
+        Assert.False(signer.Fields.ContainsKey("role"));
+        Assert.Single(group.Signers);
+        Assert.False(signer.Fields is Dictionary<string, string>);
+        Assert.False(group.Signers is List<Signer>);
+        Assert.Throws<NotSupportedException>(() => ((IDictionary<string, string>)signer.Fields)["name"] = "Hacked");
+        Assert.Throws<NotSupportedException>(() => ((IList<Signer>)group.Signers).Clear());
     }
 
     /// <summary>

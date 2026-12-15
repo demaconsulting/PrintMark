@@ -466,6 +466,252 @@ public class ImageLibraryPictureTests
     }
 
     /// <summary>
+    ///     Proves that the library without files is a new instance for every call, so that compilations never share the
+    ///     caches of one library, and that many threads that each use their own no-scope library draw diagrams correctly
+    ///     at the same time.
+    /// </summary>
+    [Fact]
+    public void ImageLibrary_None_EachCall_IsAnIndependentLibraryThatConcurrentCompilationsMayUse()
+    {
+        // Arrange
+        var diagram = Text("graph LR\n  A[Start] --> B[End]\n", ".mmd");
+        var widths = new int[8];
+        var failures = new System.Collections.Concurrent.ConcurrentBag<string>();
+
+        // Act: eight "compilations" at once, each with the no-scope library it was given
+        Parallel.For(0, widths.Length, i =>
+        {
+            var library = ImageLibrary.None;
+            if (library.TryGetPicture(diagram, "doc.md", 200 + (i * 10), Style, out var picture, out var problem))
+            {
+                widths[i] = picture.PixelWidth;
+            }
+            else
+            {
+                failures.Add(problem.Message);
+            }
+        });
+
+        // Assert
+        Assert.NotSame(ImageLibrary.None, ImageLibrary.None);
+        Assert.Empty(failures);
+        Assert.All(widths, width => Assert.True(width > 0));
+    }
+
+    /// <summary>
+    ///     Proves that GIF and TIFF files, which the PDF file cannot embed as they are, are decoded to pixels with their
+    ///     size, like the other raster families.
+    /// </summary>
+    [Theory]
+    [InlineData("pic.gif")]
+    [InlineData("pic.tif")]
+    public void ImageLibrary_TryGetPicture_GifAndTiff_DecodedToPixels(string name)
+    {
+        // Arrange: a 1 by 1 picture of each family
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        scratch.Write(name, name.EndsWith(".gif", StringComparison.Ordinal) ? TinyGif() : TinyTiff());
+        var library = new ImageLibrary(scratch.Scope, []);
+
+        // Act
+        var found = library.TryGetPicture(File(name), "doc.md", null, Style, out var picture, out var problem);
+
+        // Assert
+        Assert.True(found, problem?.Message);
+        Assert.Equal((1, 1), (picture.PixelWidth, picture.PixelHeight));
+        Assert.False(picture.IsVector);
+    }
+
+    /// <summary>
+    ///     Makes a GIF file of one white pixel (a 1x1 image with a two-entry color table).
+    /// </summary>
+    /// <returns>The bytes of the file.</returns>
+    private static byte[] TinyGif() =>
+    [
+        0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0x01, 0x00, 0x01, 0x00, 0x80, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0x00, 0x00, 0x00,
+        0x21, 0xF9, 0x04, 0x01, 0x00, 0x00, 0x00, 0x00, 0x2C, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0x02,
+        0x02, 0x44, 0x01, 0x00, 0x3B
+    ];
+
+    /// <summary>
+    ///     Makes a baseline TIFF file of one red pixel (uncompressed 8-bit RGB, little endian).
+    /// </summary>
+    /// <returns>The bytes of the file.</returns>
+    private static byte[] TinyTiff()
+    {
+        using var stream = new MemoryStream();
+        using var writer = new BinaryWriter(stream);
+        writer.Write((byte)'I');
+        writer.Write((byte)'I');
+        writer.Write((ushort)42);
+        writer.Write(8u);
+
+        // The directory: 9 entries of 12 bytes, then the values that do not fit an entry
+        (ushort Tag, ushort Type, uint Count, uint Value)[] entries =
+        [
+            (256, 3, 1, 1), (257, 3, 1, 1), (258, 3, 3, 8 + 2 + (9 * 12) + 4), (259, 3, 1, 1), (262, 3, 1, 2),
+            (273, 4, 1, 8 + 2 + (9 * 12) + 4 + 6), (277, 3, 1, 3), (278, 3, 1, 1), (279, 4, 1, 3)
+        ];
+        writer.Write((ushort)entries.Length);
+        foreach (var (tag, type, count, value) in entries)
+        {
+            writer.Write(tag);
+            writer.Write(type);
+            writer.Write(count);
+            writer.Write(value);
+        }
+
+        writer.Write(0u);
+        writer.Write((ushort)8);
+        writer.Write((ushort)8);
+        writer.Write((ushort)8);
+        writer.Write(new byte[] { 255, 0, 0 });
+        return stream.ToArray();
+    }
+
+    /// <summary>
+    ///     Proves that a JPEG file that is damaged (so that neither the PDF library nor the decoder can use it) is reported
+    ///     as not decodable instead of throwing.
+    /// </summary>
+    [Fact]
+    public void ImageLibrary_TryGetPicture_MalformedJpeg_NotDecodable()
+    {
+        // Arrange: the signature of a JPEG file followed by bytes that are not
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        scratch.Write("broken.jpg", [0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x03, 0x01, 0x02, 0x03, 0x04, 0x05]);
+        var library = new ImageLibrary(scratch.Scope, []);
+
+        // Act
+        var found = library.TryGetPicture(File("broken.jpg"), "doc.md", null, Style, out _, out var problem);
+
+        // Assert
+        Assert.False(found);
+        Assert.Equal(DiagnosticCodes.ImageNotDecodable, problem.Code);
+        Assert.NotEmpty(problem.Message);
+    }
+
+    /// <summary>
+    ///     Proves that a file that exists but cannot be read is not the end of the search: the other places are still
+    ///     tried, and the picture is found where it can be read.
+    /// </summary>
+    [Fact]
+    public void ImageLibrary_TryGetPicture_UnreadableCandidate_FallsBackToTheNextPlace()
+    {
+        // Arrange: the copy next to the Markdown file is locked, the one in the resource folder is fine
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        scratch.Write("docs/pic.png", TestImages.Png(10, 10));
+        scratch.Write("assets/pic.png", TestImages.Png(20, 20));
+        var library = new ImageLibrary(scratch.Scope, ["assets"]);
+        using var locked = new FileStream(scratch.PathOf("docs/pic.png"), FileMode.Open, FileAccess.Read, FileShare.None);
+
+        // Act
+        var found = library.TryGetPicture(File("pic.png"), "docs/a.md", null, Style, out var picture, out var problem);
+
+        // Assert
+        Assert.True(found, problem?.Message);
+        Assert.Equal(20, picture.PixelWidth);
+    }
+
+    /// <summary>
+    ///     Proves that when every place that holds the file is unreadable the problem says that the file cannot be read
+    ///     (and why), not that it was not found.
+    /// </summary>
+    [Fact]
+    public void ImageLibrary_TryGetPicture_OnlyUnreadableCandidate_ReportsCannotBeRead()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        scratch.Write("docs/pic.png", TestImages.Png(10, 10));
+        var library = new ImageLibrary(scratch.Scope, ["assets"]);
+        using var locked = new FileStream(scratch.PathOf("docs/pic.png"), FileMode.Open, FileAccess.Read, FileShare.None);
+
+        // Act
+        var found = library.TryGetPicture(File("pic.png"), "docs/a.md", null, Style, out _, out var problem);
+
+        // Assert
+        Assert.False(found);
+        Assert.Equal(DiagnosticCodes.ImageNotFound, problem.Code);
+        Assert.Contains("cannot be read", problem.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the area limit of a drawn vector picture holds for extreme proportions: a picture that is far
+    ///     taller than wide is drawn narrower than the usual minimum rather than made larger than the limit of 16 million
+    ///     pixels, and an ordinary picture is still limited by the style only.
+    /// </summary>
+    [Fact]
+    public void ImageLibrary_TargetWidth_ExtremeProportions_KeepsTheAreaLimit()
+    {
+        // Arrange: a vector picture whose natural size is 10 by 2 million pixels, and a 200 by 100 one
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        scratch.WriteText("any.svg", Svg);
+        var library = new ImageLibrary(scratch.Scope, []);
+        Assert.True(library.TryGetPicture(File("any.svg"), "doc.md", null, Style, out var sample, out _));
+        var narrow = sample with { PixelWidth = 10, PixelHeight = 2_000_000 };
+        var style = Style with { MaxPixelWidth = 640 };
+
+        // Act: both placed 100 inches wide
+        var narrowWidth = ImageLibrary.TargetWidth(narrow, 100 * 72, style);
+        var ordinaryWidth = ImageLibrary.TargetWidth(sample, 100 * 72, style);
+
+        // Assert: 9 pixels across is the widest the area limit allows for 1 : 200000 (not the old minimum of 16)
+        Assert.Equal(9, narrowWidth);
+        Assert.True(narrowWidth * (long)narrowWidth * narrow.PixelHeight / narrow.PixelWidth < 16_000_000 * 1.25);
+        Assert.Equal(640, ordinaryWidth);
+    }
+
+    /// <summary>
+    ///     Proves that an image layer takes a PNG with an alpha channel, which the PDF library cannot embed as it is: it
+    ///     is decoded to pixels like the picture of a figure and keeps its transparency.
+    /// </summary>
+    [Fact]
+    public void ImageLibrary_TryGet_PngWithAlpha_IsDecodedAndKeepsAlpha()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        scratch.Write("alpha.png", TestImages.PngTranslucent(16, 8));
+        var library = new ImageLibrary(scratch.Scope, []);
+
+        // Act
+        var found = library.TryGet("alpha.png", out var image, out var problem);
+
+        // Assert
+        Assert.True(found, problem);
+        Assert.Equal((16, 8), (image.Width, image.Height));
+        Assert.True(image.HasAlpha);
+    }
+
+    /// <summary>
+    ///     Proves that an image layer treats the files the PDF library embeds as they are (a PNG without alpha, a JPEG)
+    ///     exactly as before, and that a PNG that cannot be decoded is reported with the same reason as for a figure.
+    /// </summary>
+    [Fact]
+    public void ImageLibrary_TryGet_PlainPngJpegAndInterlacedPng_PassThroughOrReportTheFigureProblem()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        scratch.Write("plain.png", TestImages.Png(12, 6));
+        scratch.Write("photo.jpg", TestImages.Jpeg(30, 20));
+        scratch.Write("lace.png", TestImages.PngInterlaced(37, 21));
+        var library = new ImageLibrary(scratch.Scope, []);
+
+        // Act
+        var plain = library.TryGet("plain.png", out var plainImage, out var plainProblem);
+        var photo = library.TryGet("photo.jpg", out var photoImage, out var photoProblem);
+        var lace = library.TryGet("lace.png", out _, out var laceProblem);
+        var laceAsFigure = library.TryGetPicture(File("lace.png"), "doc.md", null, Style, out _, out var figureProblem);
+
+        // Assert
+        Assert.True(plain, plainProblem);
+        Assert.False(plainImage.HasAlpha);
+        Assert.Equal((12, 6), (plainImage.Width, plainImage.Height));
+        Assert.True(photo, photoProblem);
+        Assert.Equal((30, 20), (photoImage.Width, photoImage.Height));
+        Assert.False(lace);
+        Assert.False(laceAsFigure);
+        Assert.Contains(figureProblem.Message, laceProblem, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Proves that a problem is remembered too: a missing file is looked for once.
     /// </summary>
     [Fact]

@@ -391,7 +391,14 @@ internal sealed record PlacedPicture(Area Bounds, bool Over, double Opacity, dou
 /// <param name="Lines">The lines; those of document content carry their structure element and role <see cref="ItemRole.Content"/>.</param>
 /// <param name="Watermark">Whether the text is decoration and is marked as a watermark.</param>
 internal sealed record PlacedTextBlock(Area Bounds, bool Over, double Opacity, double Rotate, IReadOnlyList<PlacedText> Lines, bool Watermark)
-    : PlacedDecoration(Bounds, Over, Opacity, Rotate);
+    : PlacedDecoration(Bounds, Over, Opacity, Rotate)
+{
+    /// <summary>
+    ///     Gets the lines, as a read-only snapshot of the collection that was given, so that the layout cannot change
+    ///     after it was made.
+    /// </summary>
+    public IReadOnlyList<PlacedText> Lines { get; init; } = Snapshot.Of(Lines);
+}
 
 /// <summary>
 ///     The clickable rectangle of a hyperlink on one line.
@@ -550,14 +557,32 @@ internal sealed record PageLayout(PageSetup Setup, IReadOnlyList<Page> Pages, IR
     public int PageCount => Pages.Count;
 
     /// <summary>
-    ///     Gets the ranges of the PDF page labels, or <see langword="null"/> when the document writes none (the project has
-    ///     no <c>page-runs</c>).
+    ///     The ranges of the PDF page labels as a snapshot, or <see langword="null"/> for none.
     /// </summary>
-    public IReadOnlyList<PageLabelRange>? Labels { get; init; }
+    private readonly IReadOnlyList<PageLabelRange>? _labels;
+
+    /// <summary>
+    ///     The outline entries as a snapshot.
+    /// </summary>
+    private readonly IReadOnlyList<OutlineEntry> _outline = [];
+
+    /// <summary>
+    ///     Gets the ranges of the PDF page labels, or <see langword="null"/> when the document writes none (the project has
+    ///     no <c>page-runs</c>). The ranges are a read-only snapshot of the collection that was assigned.
+    /// </summary>
+    public IReadOnlyList<PageLabelRange>? Labels
+    {
+        get => _labels;
+        init => _labels = value is null ? null : Snapshot.Of(value);
+    }
 
     /// <summary>
     ///     Gets the entries of the outline (the bookmarks) in document order; empty when the theme turns bookmarks off or
-    ///     the document has no headings.
+    ///     the document has no headings. The entries are a read-only snapshot of the collection that was assigned.
     /// </summary>
-    public IReadOnlyList<OutlineEntry> Outline { get; init; } = [];
+    public IReadOnlyList<OutlineEntry> Outline
+    {
+        get => _outline;
+        init => _outline = Snapshot.Of(value ?? []);
+    }
 }

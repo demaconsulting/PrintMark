@@ -28,8 +28,19 @@ should keep them, or a focus that does not share the free room is a failure.
 - `BoxMath_Anchor_PlacesTheBoxInwardFromThePoint`: an anchored box is centered on its axis and offsets move it inward
   from the anchor.
 - `BoxMath_AnchorCenter_IsCentered`: a box anchored at the center is placed in the middle of the reference.
-- `BoxMath_NegativeRemainder_ClampsToZero`: distances that leave no room give a size of zero, never a negative size.
+- `BoxMath_NegativeRemainder_ClampsToZero`: distances that leave no room, and negative sizes, give a size of zero on
+  either axis, never a negative size.
+- `BoxMath_NegativeOffsets_AreCountedAsZeroSoTheBoxStaysInside`: a negative distance from an edge and a negative offset
+  from an anchor (corner or center) count as zero, so the box stays inside its page or frame.
+- `BoxMath_EmLengths_UseTheFontSizeGiven`: 2 em and 3 em are 20 and 30 points at a font size of 10, 40 and 60 at 20,
+  and 22 and 33 at the default of 11.
+- `BoxMath_FitImage_Cover_FillsTheBoxKeepingProportions`: a wide and a tall picture in a square box fill it in both
+  directions, centered, with their proportions kept.
+- `BoxMath_FitImage_Contain_ShowsAllOfThePictureKeepingProportions`: the same pictures sit inside the box at the largest
+  size that fits.
+- `BoxMath_FitImage_Stretch_IsTheBox`: a stretched picture is the box whatever its proportions (and so is a picture of
+  no size).
 - `BoxMath_FitImage_CoverContainStretch`: cover scales up to fill and overflows evenly (centered), contain scales down
   and sits inside, and stretch is the box.
 - `BoxMath_FitImage_CoverFocus`: the focus chooses which part of an overflowing picture stays visible (0 is the left
-  edge, 0.5 the middle, and 1 the right edge).
+  edge, 0.5 the middle, and 1 the right edge), and a focus outside 0 to 1 counts as the nearer end.

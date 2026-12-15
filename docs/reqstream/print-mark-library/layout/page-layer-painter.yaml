@@ -34,6 +34,18 @@ sections:
                 tests:
                   - PageLayerPainter_Paint_ImageLayer_FitsThePictureInItsBox
 
+              - id: PrintMark-PageLayerPainter-PictureFormats
+                title: >-
+                  The PageLayerPainter shall draw the image of an image layer from every kind of PNG and JPEG file that
+                  a figure can show, so that a PNG with an alpha channel is drawn with its transparency, and shall
+                  report as a warning, with the reason that a figure would give, a file that cannot be decoded at all.
+                justification: |
+                  Logos with transparent backgrounds are the usual content of an image layer; refusing them because of
+                  their encoding while a figure shows them would force authors to convert artwork for no reason.
+                tests:
+                  - PageLayerPainter_Paint_ImageLayerWithAlphaPng_IsDrawnWithItsTransparency
+                  - PageLayerPainter_Paint_ImageLayerWithInterlacedPng_ReportsTheReasonOfTheFigurePath
+
               - id: PrintMark-PageLayerPainter-MissingPictures
                 title: >-
                   The PageLayerPainter shall report an image layer whose picture cannot be found or used as a warning
@@ -60,13 +72,28 @@ sections:
               - id: PrintMark-PageLayerPainter-TextOverflow
                 title: >-
                   The PageLayerPainter shall cut the text of a layer to its box and report it as a warning when the text
-                  does not fit (lines that begin below the box are left out), and shall never shrink the text to make it
+                  does not fit (lines that begin below the box are left out), shall report text that is given to a box
+                  without width or height instead of dropping it silently, and shall never shrink the text to make it
                   fit.
                 justification: |
-                  Silently shrinking or overflowing text would change the look the author designed; a clear warning lets
-                  the author make the box larger or the text shorter.
+                  Silently shrinking or overflowing text would change the look the author designed, and text that
+                  disappears because its box has no area would never be noticed; a clear warning lets the author make
+                  the box larger or the text shorter.
                 tests:
                   - PageLayerPainter_Paint_TextTooLongForItsBox_IsClippedAndReported
+                  - PageLayerPainter_Paint_TextInZeroAreaBox_IsReportedAsOverflow
+
+              - id: PrintMark-PageLayerPainter-UnshowableCharacters
+                title: >-
+                  The PageLayerPainter shall make the text of a layer and the text of the header and footer showable
+                  before it is measured and drawn, and shall pass on the report of every character that was replaced (a
+                  warning for each distinct character) to the diagnostics of the page.
+                justification: |
+                  The text of layers and furniture comes from fields that the author does not see on the page; a
+                  character that is replaced there without a warning would never be found.
+                tests:
+                  - PageLayerPainter_Paint_UnshowableCharactersInTextLayer_AreReported
+                  - PageLayerPainter_Paint_UnshowableCharactersInHeaderAndFooter_AreReported
 
               - id: PrintMark-PageLayerPainter-Watermarks
                 title: >-
@@ -108,8 +135,17 @@ sections:
                   A cover or approval page carries the signature lines in a designed place; a box that is too small must
                   be reported instead of silently hiding signers.
                 tests:
-                  - PrintMarkLibrary_SignatoriesLayer_Box_DrawsBlocksWithBorderAndTagsThem
-                  - PrintMarkLibrary_SignatoriesLayer_BoxTooSmall_DropsRowsAndWarns
+                  - PageLayerPainter_SignatoriesLayer_Box_DrawsBlocksWithBorderAndTagsThem
+                  - PageLayerPainter_SignatoriesLayer_BoxTooSmall_DropsRowsAndWarns
+
+              - id: PrintMark-PageLayerPainter-BoxUnits
+                title: >-
+                  The PageLayerPainter shall resolve a length in em in the box of a layer against the size of the body
+                  text of the theme (the theme of the page template when it has its own styles).
+                justification: |
+                  A layer that is sized in em must follow the text size of the theme it belongs to.
+                tests:
+                  - PageLayerPainter_Paint_EmLengthInBox_IsOfTheBodyTextSize
 
               - id: PrintMark-PageLayerPainter-HeaderFooterRows
                 title: >-
@@ -123,3 +159,28 @@ sections:
                   assistive technology skips and must stay inside the margins, aligned with the text block.
                 tests:
                   - PageLayerPainter_Paint_HeaderRow_PlacesCellsAndRule
+
+              - id: PrintMark-PageLayerPainter-HeaderFooterWidths
+                title: >-
+                  The PageLayerPainter shall share the content width between the cells of a header or footer row within
+                  one budget (the width less the gaps between the cells) when the cells are together wider, taking from
+                  the widest cells first and keeping the minimum width of a cell box, shall keep the center cell clear
+                  of its neighbors, and shorten a text that does not fit its cell with an ellipsis.
+                justification: |
+                  Cells that each ask for more than their share must not run into each other or out of the margins; one
+                  budget for the whole row is what guarantees that.
+                tests:
+                  - PageLayerPainter_Paint_OverfullHeaderRow_CellsStayInsideFrameWithGaps
+                  - LayerPainters_AllocateWidths_FitsShrinksWidestFirstAndHonorsMinimums
+
+              - id: PrintMark-PageLayerPainter-HeaderFooterFirstPage
+                title: >-
+                  The PageLayerPainter shall draw neither the row nor the rule of a header or footer on the first page
+                  of a part whose template switches the first-page row off, while the space that the header or footer
+                  reserves stays, so that the content starts at the same place on every page.
+                justification: |
+                  A cover or chapter opener without a header must not show the rule of one, and the text of the first
+                  page must not jump up and down between pages of one template.
+                tests:
+                  - PageLayerPainter_Paint_HeaderFirstNone_FirstPageHasNoTextAndNoRule
+                  - PageLayerPainter_Paint_FooterFirstNone_FirstPageHasNoRule

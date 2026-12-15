@@ -19,6 +19,9 @@ internal sealed partial class BlockLayouter
     /// </summary>
     private int _figureNumber;
 
+    /// <summary>
+    ///     The number of figure destinations (<c>pm:figure-n</c>) named so far; the next caption takes this plus one.
+    /// </summary>
     private int _figureDestinations;
 
     /// <summary>
@@ -93,7 +96,9 @@ internal sealed partial class BlockLayouter
         if (captionBelow)
         {
             _pending = 0;
+            var captionStart = _rows.Count;
             AppendText(captionNode!, captionItems!, captionBlock, frame, captionBlock.SpaceBefore, captionBlock.SpaceAfter, false);
+            KeepRowsTogether(captionStart);
             _pending = Math.Max(_pending, style.SpaceAfter);
         }
     }

@@ -21,21 +21,31 @@ namespace DemaConsulting.PrintMark.Layout;
 internal static class BoxMath
 {
     /// <summary>
+    ///     The font size in points that an <c>em</c> is of when the caller gives none: the default size of body text.
+    /// </summary>
+    public const double DefaultFontSize = 11;
+
+    /// <summary>
     ///     Resolves a box to a rectangle.
     /// </summary>
+    /// <remarks>
+    ///     Offsets move inward from the edge or anchor they refer to: a negative offset (which would put the box outside
+    ///     its reference) counts as zero, and sizes are never negative.
+    /// </remarks>
     /// <param name="box">The box.</param>
     /// <param name="page">The rectangle of the page, for boxes that are positioned in the page.</param>
     /// <param name="content">The content frame, for boxes that are positioned in the content.</param>
     /// <param name="autoWidth">The width to use when the box gives none, or <see langword="null"/> for what is left of the reference.</param>
     /// <param name="autoHeight">The height to use when the box gives none, or <see langword="null"/> for what is left of the reference.</param>
+    /// <param name="fontSize">The font size in points that a length in <c>em</c> is of; the size of the body text of the theme.</param>
     /// <returns>The rectangle in points from the top-left corner of the page; sizes are never negative.</returns>
-    public static Area Resolve(Box box, Area page, Area content, double? autoWidth = null, double? autoHeight = null)
+    public static Area Resolve(Box box, Area page, Area content, double? autoWidth = null, double? autoHeight = null, double fontSize = DefaultFontSize)
     {
         var reference = box.Of == BoxReference.Content ? content : page;
         return box switch
         {
-            EdgeBox edges => ResolveEdges(edges, reference, autoWidth, autoHeight),
-            AnchorBox anchored => ResolveAnchor(anchored, reference, autoWidth, autoHeight),
+            EdgeBox edges => ResolveEdges(edges, reference, autoWidth, autoHeight, fontSize),
+            AnchorBox anchored => ResolveAnchor(anchored, reference, autoWidth, autoHeight, fontSize),
             _ => reference
         };
     }
@@ -73,18 +83,38 @@ internal static class BoxMath
         return new Area(box.X + ((box.Width - width) * fx), box.Y + ((box.Height - height) * fy), width, height);
     }
 
-    private static Area ResolveEdges(EdgeBox box, Area reference, double? autoWidth, double? autoHeight)
+    /// <summary>
+    ///     Resolves a box given by its edges.
+    /// </summary>
+    /// <param name="box">The box.</param>
+    /// <param name="reference">The rectangle the box is positioned in.</param>
+    /// <param name="autoWidth">The width when the box gives none, or <see langword="null"/>.</param>
+    /// <param name="autoHeight">The height when the box gives none, or <see langword="null"/>.</param>
+    /// <param name="fontSize">The font size in points that an <c>em</c> is of.</param>
+    /// <returns>The rectangle.</returns>
+    private static Area ResolveEdges(EdgeBox box, Area reference, double? autoWidth, double? autoHeight, double fontSize)
     {
-        var (x, width) = Axis(box.Left, box.Right, box.Width, reference.Width, autoWidth);
-        var (y, height) = Axis(box.Top, box.Bottom, box.Height, reference.Height, autoHeight);
+        var (x, width) = Axis(box.Left, box.Right, box.Width, reference.Width, autoWidth, fontSize);
+        var (y, height) = Axis(box.Top, box.Bottom, box.Height, reference.Height, autoHeight, fontSize);
         return new Area(reference.X + x, reference.Y + y, width, height);
     }
 
-    private static (double Start, double Size) Axis(Length? start, Length? end, Length? size, double extent, double? auto)
+    /// <summary>
+    ///     Resolves one axis of a box given by its edges: any two of start, end, and size.
+    /// </summary>
+    /// <param name="start">The distance from the start edge, or <see langword="null"/>.</param>
+    /// <param name="end">The distance from the end edge, or <see langword="null"/>.</param>
+    /// <param name="size">The size, or <see langword="null"/>.</param>
+    /// <param name="extent">The size of the reference on this axis in points.</param>
+    /// <param name="auto">The size to use when none is given, or <see langword="null"/> for what is left.</param>
+    /// <param name="fontSize">The font size in points that an <c>em</c> is of.</param>
+    /// <returns>The position from the start of the reference and the size; the size is never negative and the offsets are never negative.</returns>
+    private static (double Start, double Size) Axis(Length? start, Length? end, Length? size, double extent, double? auto, double fontSize)
     {
-        double? s = start?.ToPoints(extent);
-        double? e = end?.ToPoints(extent);
-        double? z = size?.ToPoints(extent);
+        // An offset moves inward from its edge: a negative one would put the box outside the reference
+        double? s = start is { } startLength ? Math.Max(0, startLength.ToPoints(extent, fontSize)) : null;
+        double? e = end is { } endLength ? Math.Max(0, endLength.ToPoints(extent, fontSize)) : null;
+        double? z = size?.ToPoints(extent, fontSize);
         double position;
         double length;
         if (s is not null && e is not null)
@@ -111,12 +141,23 @@ internal static class BoxMath
         return (position, Math.Max(0, length));
     }
 
-    private static Area ResolveAnchor(AnchorBox box, Area reference, double? autoWidth, double? autoHeight)
+    /// <summary>
+    ///     Resolves a box attached to a point of its reference.
+    /// </summary>
+    /// <param name="box">The box.</param>
+    /// <param name="reference">The rectangle the box is positioned in.</param>
+    /// <param name="autoWidth">The width when the box gives none, or <see langword="null"/>.</param>
+    /// <param name="autoHeight">The height when the box gives none, or <see langword="null"/>.</param>
+    /// <param name="fontSize">The font size in points that an <c>em</c> is of.</param>
+    /// <returns>The rectangle; the offsets move inward and are never negative.</returns>
+    private static Area ResolveAnchor(AnchorBox box, Area reference, double? autoWidth, double? autoHeight, double fontSize)
     {
-        var width = Math.Max(0, box.Width?.ToPoints(reference.Width) ?? autoWidth ?? reference.Width);
-        var height = Math.Max(0, box.Height?.ToPoints(reference.Height) ?? autoHeight ?? reference.Height);
-        var dx = box.X.ToPoints(reference.Width);
-        var dy = box.Y.ToPoints(reference.Height);
+        var width = Math.Max(0, box.Width?.ToPoints(reference.Width, fontSize) ?? autoWidth ?? reference.Width);
+        var height = Math.Max(0, box.Height?.ToPoints(reference.Height, fontSize) ?? autoHeight ?? reference.Height);
+
+        // Offsets move inward from the anchor; a negative offset would leave the reference and counts as zero
+        var dx = Math.Max(0, box.X.ToPoints(reference.Width, fontSize));
+        var dy = Math.Max(0, box.Y.ToPoints(reference.Height, fontSize));
 
         var horizontal = box.Anchor switch
         {

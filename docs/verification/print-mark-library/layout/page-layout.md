@@ -31,6 +31,9 @@ it was built from changes is a failure.
   element.
 - `PageLayout_Collections_AreSnapshotsOfTheirSources`: changing the lists passed to a placed text, a page, and a layout
   afterwards does not change them, and they are read-only.
+- `PageLayout_TextBlockLabelsAndOutline_AreSnapshotsOfTheirSources`: the same for the lines of a decoration text block
+  and the page labels and outline of a layout (assigned after construction), a layout without labels keeps none, and a
+  line list cannot be modified.
 - `PageLayout_Collections_Null_ThrowsArgumentNullException`: a null collection is rejected.
 - `PageLayout_PlacedLink_Target_IsTheUriOfItsElement`: a link rectangle gives its address through its element.
 - `PageLayout_PageLayout_PagesAndSetup_AreKept`: the layout keeps its setup, pages, and diagnostics and reports the

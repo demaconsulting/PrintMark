@@ -21,6 +21,7 @@ it does not have and is not written in decimal digits, or a failure on any numbe
 #### Test Scenarios
 
 - `PageNumbering_Format_UsesTheStyle`: decimal digits, lower-case and upper-case Roman numerals (4, 9, and 1994 give the
-  subtractive forms), and lower-case and upper-case letters (1 is a, 26 is z, 27 is AA, 28 is BB, and 54 is BBB).
+  subtractive forms), and lower-case and upper-case letters (1 is a, 26 is z, 27 is aa, 28 is bb, 52 is zz, 53 is aaa,
+  and 54 is bbb, and the same in upper case: the letter repeats as in the PDF page-label convention).
 - `PageNumbering_Format_NumberOutsideTheStyleRange_UsesDecimalDigits`: 0 in Roman, -3 in letters, and 4000 in Roman
   numerals are written in digits.

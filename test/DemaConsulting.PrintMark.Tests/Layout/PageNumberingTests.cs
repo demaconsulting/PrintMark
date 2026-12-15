@@ -18,8 +18,15 @@ public class PageNumberingTests
     [InlineData("UpperRoman", 9, "IX")]
     [InlineData("LowerAlpha", 1, "a")]
     [InlineData("LowerAlpha", 26, "z")]
+    [InlineData("LowerAlpha", 27, "aa")]
+    [InlineData("LowerAlpha", 28, "bb")]
+    [InlineData("LowerAlpha", 52, "zz")]
+    [InlineData("LowerAlpha", 53, "aaa")]
+    [InlineData("LowerAlpha", 54, "bbb")]
     [InlineData("UpperAlpha", 27, "AA")]
     [InlineData("UpperAlpha", 28, "BB")]
+    [InlineData("UpperAlpha", 52, "ZZ")]
+    [InlineData("UpperAlpha", 53, "AAA")]
     [InlineData("UpperAlpha", 54, "BBB")]
     public void PageNumbering_Format_UsesTheStyle(string style, int number, string expected)
     {

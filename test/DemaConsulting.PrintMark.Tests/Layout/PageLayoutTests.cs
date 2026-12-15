@@ -142,6 +142,42 @@ public class PageLayoutTests
     }
 
     /// <summary>
+    ///     Proves that every collection a layout value owns is a snapshot, including the lines of a decoration text block
+    ///     and the page labels and outline of a layout: changing the sources, and trying to change the value through its
+    ///     own collection type, leaves the layout as it was made, and a layout without labels keeps no labels.
+    /// </summary>
+    [Fact]
+    public void PageLayout_TextBlockLabelsAndOutline_AreSnapshotsOfTheirSources()
+    {
+        // Arrange
+        var face = FontLibrary.Default.Resolve("Liberation Sans", false, false);
+        var run = new PlacedRun("mark", face, 40, new Rgb(0, 0, 0), 72, 90, false, false, null, null);
+        var lines = new List<PlacedText> { new(new Area(72, 100, 90, 40), 130, [run], 0, ItemRole.Decoration, null) };
+        var labels = new List<PageLabelRange> { new(0, PageNumberStyle.LowerRoman, null, 1) };
+        var outline = new List<OutlineEntry> { new("Intro", 1, "pm:h1") };
+
+        // Act
+        var block = new PlacedTextBlock(new Area(0, 0, 600, 800), false, 0.2, 45, lines, true);
+        var layout = new PageLayout(DefaultTheme().Page, [new Page(1, [])], []) { Labels = labels, Outline = outline };
+        var unlabeled = new PageLayout(DefaultTheme().Page, [new Page(1, [])], []) { Labels = null };
+        lines.Clear();
+        labels.Clear();
+        outline.Clear();
+
+        // Assert: the values still hold what they were given, as read-only collections
+        Assert.Single(block.Lines);
+        Assert.Equal("mark", block.Lines[0].Text);
+        Assert.Single(layout.Labels);
+        Assert.Equal("Intro", Assert.Single(layout.Outline).Title);
+        Assert.False(block.Lines is List<PlacedText>);
+        Assert.False(layout.Labels is List<PageLabelRange>);
+        Assert.False(layout.Outline is List<OutlineEntry>);
+        Assert.Throws<NotSupportedException>(() => ((IList<PlacedText>)block.Lines).Clear());
+        Assert.Null(unlabeled.Labels);
+        Assert.Empty(unlabeled.Outline);
+    }
+
+    /// <summary>
     ///     Proves that a null collection is rejected by the layout values that snapshot it.
     /// </summary>
     [Fact]

@@ -69,6 +69,9 @@ or a width that cannot be satisfied is a failure.
   content area.
 - `BlockLayouter_Layout_VeryDeepNestedLists_StayInsideContentArea`: forty nested lists with text and code keep every
   marker, text line, and panel between the left and right edges of the content area and lose no text.
+- `BlockLayouter_Layout_VeryDeepNestedAdmonitions_StayInsideContentArea`: forty nested admonition boxes keep every fill,
+  text line, and bar between the left and right edges of the content area (the text may be broken between characters in
+  the narrowest column) and lose no text.
 - `BlockLayouter_Layout_WrappedLinkOfSeveralPieces_IsOneStructureElement`: a link made of plain, bold, and code pieces
   that wraps over several lines is one link element shared by all its pieces.
 - `BlockLayouter_Layout_CodeBlock_KeepsLinesVerbatimOnPaddedPanel`: code lines, blank lines, face, panel, joins,
@@ -87,9 +90,15 @@ or a width that cannot be satisfied is a failure.
   laid out.
 - `BlockLayouter_Layout_EmptyDocumentAndRepeatedRuns_StartFromCleanState`: an empty document gives no rows, and repeated
   runs give the same rows without accumulating diagnostics.
+- `BlockLayouter_Reset_AfterRun_ClearsListingNumbersAndReportedStyles`: after a run with a captioned listing and an
+  unknown signatory style, a reset makes the listing number 1 again and the unknown style is reported again.
 - `BlockLayouter_Constructor_NullArguments_ThrowArgumentNullException`: null arguments are rejected.
-- `BlockLayouter_Layout_SubstitutedSymbols_AreReportedAsInfoOncePerSymbol`: a symbol replaced by a look-alike is
-  reported once as a note, not as a warning.
+- `BlockLayouter_Layout_SubstitutedSymbols_AreReportedAsWarningOncePerSymbol`: a symbol replaced by a look-alike is
+  reported once as a warning, like a character replaced by a question mark, and the emoji selector after it is not
+  reported.
+- `BlockLayouter_MakeShowable_MixedUnsupportedCharacters_WarnsOncePerDistinctCharacter`: a look-alike, a character
+  without look-alike, a symbol with a selector, and a zero-width space give three warnings (none for the break
+  character), each once, at the first place, over two calls.
 - `BlockLayouter_Layout_CodeOptions_SizeAndLineNumbers`: the font size of the fence applies and the line numbers count
   from the first line given, as decoration to the left of the code.
 - `BlockLayouter_Layout_HighlightedLines_UseHighlightFill`: only the highlighted lines have the highlight fill.
@@ -105,6 +114,10 @@ or a width that cannot be satisfied is a failure.
   content, border, fill, and bar on every row, one division element.
 - `BlockLayouter_Layout_Admonition_UnknownNameAndGivenTitle`: an unknown kind uses its capitalized name and a given
   title wins.
+- `BlockLayouter_Layout_CodeAndAdmonitions_ProducesStructuredRows` (in `CodeBlockTests.cs`; it was a compile-and-render
+  test and is now a unit test of the layouter): Markdown with a captioned code block with line numbers and highlighted
+  lines and two admonitions gives rows with the complete text, the numbered caption, line numbers as decoration outside
+  the structure, a code element, a division element around the admonition content, and no diagnostics.
 - `BlockLayouter_Layout_TableRows_AreTableRowsWithHeaderMarked`: the rows of a table share one flow and the header is
   marked.
 - `BlockLayouter_Layout_TableWrappedCell_RowHasOneSlicePerLineAndKeepsTogether`: a wrapped cell makes one row per line,
@@ -133,6 +146,8 @@ or a width that cannot be satisfied is a failure.
 - `BlockLayouter_Layout_TableStructure_ShortRowPaddedSpanRecorded`: a short row is padded and a span is recorded.
 - `BlockLayouter_Layout_TableCaption_NumberedAboveByDefaultOrBelow`: the caption of a table is above or below as the
   style says, numbered, and a table without a caption takes no number.
+- `BlockLayouter_Layout_TableCaptionBelow_MultiLineCaption_KeepsAllLinesTogether`: a caption of several lines below a
+  table keeps with the last table row and every caption line but the last keeps with the next one.
 - `BlockLayouter_Layout_Figure_NaturalSizeInRowOfItsHeight`: a picture has its natural size in a row of its height.
 - `BlockLayouter_Layout_Figure_WideCappedToFrameRequestedWidthHonored`: a wide picture is scaled to the frame and a
   requested width is honored.
@@ -140,6 +155,8 @@ or a width that cannot be satisfied is a failure.
   picture without a caption takes no number.
 - `BlockLayouter_Layout_FigureFlow_PictureKeptWithCaption`: with the caption below the picture row keeps with the next
   row, with the caption above the caption rows keep with the picture.
+- `BlockLayouter_Layout_FigureFlow_MultiLineCaptionBelow_KeepsAllLinesTogether`: a caption of several lines below a
+  picture: the picture row and every caption row but the last keep with the next row.
 - `BlockLayouter_Layout_Figure_DescribedHasFigureNodeDecorativeHasNone`: a described picture is a figure element with
   its text and a picture with neither text nor caption has none.
 - `BlockLayouter_Layout_Figure_MissingImageReportedAndReplacedByText`: a missing image is reported with source and line,

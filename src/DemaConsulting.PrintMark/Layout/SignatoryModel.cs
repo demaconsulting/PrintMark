@@ -11,14 +11,28 @@ namespace DemaConsulting.PrintMark.Layout;
 /// <param name="Number">The one-based number of the signer over all groups of the document, in the order of the groups of the theme.</param>
 /// <param name="Index">The one-based place of the signer in the group.</param>
 /// <param name="Fields">The values of the signer by key (<c>name</c>, <c>role</c>, <c>company</c>, and any other).</param>
-internal sealed record Signer(string Group, int Number, int Index, IReadOnlyDictionary<string, string> Fields);
+internal sealed record Signer(string Group, int Number, int Index, IReadOnlyDictionary<string, string> Fields)
+{
+    /// <summary>
+    ///     Gets the values of the signer by key, as a read-only copy of the dictionary that was given, so that the signer
+    ///     cannot change after it was resolved.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> Fields { get; init; } =
+        new System.Collections.ObjectModel.ReadOnlyDictionary<string, string>(new Dictionary<string, string>(Fields, StringComparer.Ordinal));
+}
 
 /// <summary>
 ///     A group of signers with its definition.
 /// </summary>
 /// <param name="Definition">The definition of the group in the theme.</param>
 /// <param name="Signers">The signers of the group; empty when the metadata lists none.</param>
-internal sealed record SignerGroup(SignatoryGroup Definition, IReadOnlyList<Signer> Signers);
+internal sealed record SignerGroup(SignatoryGroup Definition, IReadOnlyList<Signer> Signers)
+{
+    /// <summary>
+    ///     Gets the signers, as a read-only snapshot of the collection that was given.
+    /// </summary>
+    public IReadOnlyList<Signer> Signers { get; init; } = Snapshot.Of(Signers);
+}
 
 /// <summary>
 ///     Reads the signers of a document from its metadata and expands the anchor and field name patterns.
@@ -78,11 +92,16 @@ internal static class SignatoryModel
     /// <summary>
     ///     Selects the groups with the given identifiers, keeping their order and their numbers.
     /// </summary>
-    /// <param name="groups">All groups.</param>
+    /// <param name="groups">All groups. Must not be null.</param>
     /// <param name="ids">The identifiers wanted, or <see langword="null"/> for all groups.</param>
     /// <returns>The selected groups.</returns>
-    public static IReadOnlyList<SignerGroup> Select(IReadOnlyList<SignerGroup> groups, IReadOnlyList<string>? ids) =>
-        ids is null ? groups : groups.Where(group => ids.Contains(group.Definition.Id, StringComparer.Ordinal)).ToList();
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="groups"/> is null.</exception>
+    public static IReadOnlyList<SignerGroup> Select(IReadOnlyList<SignerGroup> groups, IReadOnlyList<string>? ids)
+    {
+        ArgumentNullException.ThrowIfNull(groups);
+
+        return ids is null ? groups : groups.Where(group => ids.Contains(group.Definition.Id, StringComparer.Ordinal)).ToList();
+    }
 
     /// <summary>
     ///     Expands the placeholders of an anchor or field name pattern for a signer.

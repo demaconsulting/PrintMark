@@ -34,13 +34,16 @@ sections:
               - id: PrintMark-PageLayout-Immutability
                 title: >-
                   The PageLayout shall keep a read-only snapshot of every collection it is given (the runs of a line,
-                  the items of a page, the pages and diagnostics of a layout), so that changing the collection that was
-                  passed in does not change the layout, and shall reject a missing collection.
+                  the lines of a block of decoration text, the items of a page, the pages and diagnostics of a layout,
+                  and the page labels and the outline of a layout), so that changing the collection that was passed in
+                  does not change the layout, shall keep a layout without page labels without them, and shall reject a
+                  missing collection.
                 justification: |
                   A layout is a contract between stages and is shared; values that could change after creation would
                   make output depend on who still holds a reference, which defeats reproducible output.
                 tests:
                   - PageLayout_Collections_AreSnapshotsOfTheirSources
+                  - PageLayout_TextBlockLabelsAndOutline_AreSnapshotsOfTheirSources
                   - PageLayout_Collections_Null_ThrowsArgumentNullException
 
               - id: PrintMark-PageLayout-Structure

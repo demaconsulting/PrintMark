@@ -14,6 +14,9 @@ internal sealed partial class BlockLayouter
     /// </summary>
     private int _tableNumber;
 
+    /// <summary>
+    ///     The number of table destinations (<c>pm:table-n</c>) named so far; the next caption takes this plus one.
+    /// </summary>
     private int _tableDestinations;
 
     /// <summary>
@@ -166,8 +169,27 @@ internal sealed partial class BlockLayouter
         if (captionBelow)
         {
             _pending = 0;
+            var captionStart = _rows.Count;
             AppendText(captionNode!, captionItems!, captionStyle.Block, frame, captionStyle.Block.SpaceBefore, captionStyle.Block.SpaceAfter, false, nav: captionNav);
+            KeepRowsTogether(captionStart);
             _pending = Math.Max(_pending, style.SpaceAfter);
+        }
+    }
+
+    /// <summary>
+    ///     Keeps the rows of a caption below its table or figure together: every row from <paramref name="start"/> on
+    ///     except the last one stays on the page of the row after it, so that a page never breaks inside the caption.
+    /// </summary>
+    /// <remarks>
+    ///     The row before the caption already stays with its first line; together this keeps the table or figure and
+    ///     the whole caption on one page.
+    /// </remarks>
+    /// <param name="start">The index of the first row of the caption in the rows produced so far.</param>
+    private void KeepRowsTogether(int start)
+    {
+        for (var i = start; i < _rows.Count - 1; i++)
+        {
+            _rows[i] = _rows[i] with { KeepWithNext = true };
         }
     }
 

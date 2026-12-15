@@ -29,6 +29,7 @@ sections:
                   - FontLibrary_Resolve_FamilyNameInOtherCase_ReturnsTheBundledFace
                   - FontLibrary_Resolve_UnknownOrNullFamily_ThrowsArgumentException
                   - FontLibrary_BundledFamilies_ListsTheThreeFamilies
+                  - FontLibrary_BundledFamilies_CallerCannotChangeTheSharedList
                 children:
                   - PrintMark-OTS-LiberationFonts-Faces
                   - PrintMark-OTS-LiberationFonts-Embedding
@@ -89,15 +90,21 @@ sections:
                 title: >-
                   The FontLibrary shall replace the status symbols that authors commonly write and that the bundled
                   fonts lack (check marks, crosses, and warning and information signs) by a look-alike that the face can
-                  show, fall back to a question mark when the face lacks the look-alike, and drop the invisible
-                  characters that only select how a symbol is shown or join or break words.
+                  show and report each such symbol as substituted, fall back to a question mark, reported as a replaced
+                  character, when the face lacks the look-alike, and drop without a report the characters that only
+                  control where a line may break and the selectors and joiners that belong to a symbol that was
+                  replaced.
                 justification: |
                   Generated reports and release notes use check marks and crosses all the time; showing a recognizable
-                  look-alike keeps them meaningful, where a question mark would suggest an error. Invisible format
-                  characters would otherwise each become a question mark in the middle of a word.
+                  look-alike keeps them meaningful, where a question mark would suggest an error, and the caller still
+                  learns that the author's character was changed. Invisible characters that only break or join would
+                  otherwise each become a question mark in the middle of a word, but an invisible character standing
+                  alone that the face cannot show is an unsupported character like any other.
                 tests:
                   - FontLibrary_Substitute_StatusSymbols_AreReplacedByLookAlikes
                   - FontLibrary_Substitute_LookAlikeMissingInFace_FallsBackToQuestionMark
+                  - FontLibrary_Substitute_StatusSymbolsWithoutLookAlikeInFace_BecomeQuestionMarksAndAreReported
+                  - FontLibrary_Substitute_InvisibleFormatCharacters_AreDroppedOnlyWhenBreakOnlyOrPartOfASymbol
 
               - id: PrintMark-FontLibrary-Kerning
                 title: >-
@@ -144,3 +151,17 @@ sections:
                   the author should know.
                 tests:
                   - FontLibrary_CustomFonts_Load_UnusableFiles_AreReportedAndTheRestLoads
+                  - FontLibrary_CustomFonts_Load_CollectionLicenseAndFormatProblems_AreReportedWithTheirSeverity
+
+              - id: PrintMark-FontLibrary-FontFallback
+                title: >-
+                  The FontLibrary shall give the bundled sans-serif face of the weight and slant asked for when text is
+                  set in a family that the theme defines but of which no font could be loaded, and shall still reject a
+                  family that is neither bundled nor defined by the theme.
+                justification: |
+                  A font file that cannot be used is reported when it is loaded; the document must still be produced, so
+                  the text of that family needs a face, while a misspelled family name that nothing defines is a mistake
+                  of the theme that has to surface.
+                tests:
+                  - FontLibrary_Resolve_FamilyWhoseFontsFailedToLoad_FallsBackToTheBundledSansFace
+                  - FontLibrary_Resolve_UnknownOrNullFamily_ThrowsArgumentException

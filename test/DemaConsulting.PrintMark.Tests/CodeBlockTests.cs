@@ -1,6 +1,4 @@
 using DemaConsulting.PrintMark.Layout;
-using DemaConsulting.PrintMark.Project;
-using DemaConsulting.PrintMark.Tests.Rendering;
 using DemaConsulting.PrintMark.Theming;
 using static DemaConsulting.PrintMark.Tests.Layout.LayoutTestSupport;
 
@@ -297,26 +295,31 @@ public class CodeBlockTests
     }
 
     /// <summary>
-    ///     Proves from the PDF file that code and admonition text can be extracted, that line numbers are not part of the
-    ///     extracted structure, and that the file passes the accessibility checker.
+    ///     Proves at the level of the layout that code and admonition blocks become rows with their text, that the
+    ///     numbered caption is kept with its code, that line numbers are decoration outside the structure, and that
+    ///     the content of an admonition lies inside a division element.
     /// </summary>
     [Fact]
-    public void PrintMarkCompiler_Compile_CodeAndAdmonitions_ProducesTaggedPdf()
+    public void BlockLayouter_Layout_CodeAndAdmonitions_ProducesStructuredRows()
     {
         // Arrange
         const string markdown = "# Title\n\n```{.cs line-numbers highlight=2 caption=\"Demo\"}\nvar a = 1;\nreturn a;\n```\n\n::: warning\nCareful *now*.\n:::\n\n::: {.note}\n- one\n- two\n:::\n";
+        var document = Parse(markdown).Document;
 
         // Act
-        var bytes = new PrintMarkCompiler().Compile([new MarkdownSource("t.md", markdown)], out var result);
+        var (rows, layouter) = Lay(document);
 
-        // Assert
-        using var pdf = PdfReadback.Open(bytes);
-        Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
-        Assert.Empty(pdf.AccessibilityIssues);
-        var text = pdf.FoldedAllText;
-        Assert.Contains("Listing 1: Demo", text, StringComparison.Ordinal);
-        Assert.Contains("var a = 1;", text, StringComparison.Ordinal);
-        Assert.Contains("Warning Careful now.", text, StringComparison.Ordinal);
-        Assert.Contains("one", text, StringComparison.Ordinal);
+        // Assert: the text is complete, only decoration (line numbers) is outside the structure, and nothing is reported
+        var texts = TextsOf(rows);
+        var content = texts.Where(text => !text.Decoration).Select(text => text.Line.Text).ToList();
+        Assert.Contains("Listing 1: Demo", content);
+        Assert.Contains("var a = 1;", content);
+        Assert.Contains("return a;", content);
+        Assert.Contains("Warning", content);
+        Assert.Contains("one", content);
+        Assert.Equal(["1", "2"], texts.Where(text => text.Decoration).Select(text => text.Line.Text));
+        Assert.Equal(StructureKind.CodeBlock, texts.Single(text => text.Line.Text == "var a = 1;").Node.Kind);
+        Assert.Equal(StructureKind.Division, texts.Single(text => text.Line.Text.StartsWith("Careful", StringComparison.Ordinal)).Node.Parent!.Kind);
+        Assert.Empty(layouter.Diagnostics);
     }
 }
