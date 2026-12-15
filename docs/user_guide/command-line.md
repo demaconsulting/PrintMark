@@ -35,9 +35,9 @@ printmark intro.md usage.md reference.md -o manual.pdf --title "User Manual" --p
 
 The folder of the output file is created when it does not exist. The PDF file is written only when the compilation has
 no error: it is written to a temporary file in the output folder and moved into place when complete, so a failed run
-leaves an existing output file as it was and leaves no partial file behind. The tool never replaces an input file: an
-output path that names one of the input files is an error, also when the two paths differ only in case, or reach the
-same file through a link.
+leaves an existing output file as it was and leaves no partial file behind. The tool never replaces an input file or the
+project file: an output path that names one of them is an error, also when the two paths differ only in case, or reach
+the same file through a link.
 
 To compile a project instead, name its project file. The project lists its own files, so Markdown files cannot be
 listed next to it, and only one project file can be given:
@@ -63,7 +63,9 @@ The `--output` option is optional for a project that sets `output`. A project fi
 The path of `--output` is used literally, relative to the working folder: no fields are expanded, even if it contains
 braces. The `output` key of a project is a template that is written relative to the project folder instead, see
 *Project Files*. One or more `--theme` files turn a list of Markdown files into a project of one content part, so the
-theme layering applies to them as well.
+theme layering applies to them as well. The themes layer in the order given, and the last one wins key by key, see
+*Themes*; a theme file that cannot be read or is not valid is an error, and a key that PrintMark does not know is a
+warning that names the file and the line (an error with `--strict`).
 
 ## Options That Set Document Values
 
@@ -78,10 +80,11 @@ These options set the document properties that a PDF reader shows, and they are 
 | `--language <tag>` | Language tag of the text, such as `en-US` or `de-DE`; default `en-US` |
 | `--meta <key=value>` | Sets a metadata value; the key may be a path such as `author.0.name`; repeatable |
 
-`--meta` splits at the first equals sign, so a value may contain one. A repeated key takes the last value. The metadata
-keys that these options set are `title`, `author`, `subject`, `keywords`, `language`, and the keys that `--meta` names,
-which are the same values that headers, footers, covers, and output names print as fields. See *Metadata and Fields*
-for the order in which the levels of metadata override each other.
+`--meta` splits at the first equals sign, so a value may contain one. A repeated key takes the last value. The option
+works for plain Markdown files and for a project alike, and its values replace the front matter of the files and the
+metadata of the project. The metadata keys that these options set are `title`, `author`, `subject`, `keywords`,
+`language`, and the keys that `--meta` names, which are the same values that headers, footers, covers, and output names
+print as fields. See *Metadata and Fields* for the order in which the levels of metadata override each other.
 
 ```bash
 printmark printmark.yaml --meta version=2.1 --meta status=Released --author "Pat Writer"
@@ -97,23 +100,32 @@ folder and extension (`docs/guide.md` gives `guide`), then `Untitled`.
 | `--page-size <size>` | `letter` or `a4`; replaces the size of the `default` page template of every theme |
 | `--justify` | Justifies the body text; overrides every theme |
 | `--number-headings` | Numbers the headings 1, 1.1, 1.1.1, and so on; overrides the project and the theme |
-| `--strict` | Treats the warnings of a project as errors, see below |
+| `--strict` | Makes unresolved links and loader warnings errors, see below |
 
 The first three are the highest level of the theme precedence, above the project and its theme files, so a build can
 always force them from the command line, and no project key or theme overrides them. Page templates other than
 `default` inherit the size of `default` unless they set their own `size`. See *Themes* for the precedence.
 
-`--strict` and `--meta` take effect when a project file or at least one `--theme` file is given. When the tool compiles
-plain Markdown files with neither, it ignores them without a message.
+`--strict` and `--meta` work for plain Markdown files as well as for a project: you need neither a project file nor a
+theme to use them.
 
 ### Strict Mode
 
-With `--strict`, or `strict: true` in the project, the problems found while the project is loaded and its files are
-read become errors: unknown keys (`PM0013`), the Pandoc `template` key (`PM0014`), file patterns
-that match nothing (`PM0012`), and the other loader warnings. A link whose heading does not exist (`PM0028`) becomes an
-error, and so does a finding of the PDF/A checker (`PM0034`). A field that has no value (`PM0015`) is a warning instead
-of a note. Warnings that are found while the pages are laid out, such as a missing image (`PM0024`), stay warnings.
-A build with an error writes no PDF file.
+With `--strict`, or `strict: true` in the project, these findings become errors, and a build with an error writes no PDF
+file and exits with code 1:
+
+- A link whose target cannot be followed (`PM0006`: a file outside the document without a `link-base-url`, an unsafe
+  scheme, or an absolute path) and a link whose heading does not exist (`PM0028`), in plain Markdown files as well as in
+  a project.
+- The warnings found while a project or a theme is loaded: an unknown key (`PM0013`), the Pandoc `template` key
+  (`PM0014`), a file pattern that matches no file (`PM0012`), and the other loader warnings.
+- A finding of the PDF/A checker (`PM0034`).
+
+A field that has no value (`PM0015`) is reported as a warning instead of a note. The warnings that are found while the
+pages are laid out stay warnings, because they depend on the content of the pages and not on the input: a picture that
+was not found (`PM0024`), a character that the fonts lack (`PM0008`, `PM0035`), text that does not fit a layer
+(`PM0022`), and the like. Without the flag, the same findings are warnings, the exit code stays 0, and the PDF file is
+written.
 
 ## Options That Choose the PDF Variant
 
@@ -174,10 +186,11 @@ still give exit code 1. The tool reports every missing input file in one run, no
 | Exit code | Meaning |
 | ---------- | ---------------------------------------------------------------------------------------- |
 | `0` | The PDF file was written (warnings do not matter), or the version, help, or validation succeeded |
-| `1` | An error of any kind: a bad argument, a missing file, a project with errors, or a failed validation |
+| `1` | An expected failure of any kind: a bad argument, a missing file, a project with errors, or a failed validation |
 
-An unexpected internal failure is printed as `Unexpected error:` and ends the process with the failure code of the
-runtime, which is not `0`.
+An unexpected internal failure, which the input did not cause, is printed as `Unexpected error:` and ends the process
+with the failure code of the runtime, which is not `0` and not `1`: it is a defect of the tool, to be reported, and not
+a mistake that you can correct.
 
 ## Reproducible Output
 
@@ -227,8 +240,10 @@ printmark --validate --results results.trx
 ```
 
 The format of the results file is chosen by its extension: `.trx` for TRX (MSTest) format, or `.xml` for JUnit format.
-The folder of the results file is created when it does not exist, and the file must not be an input file, the output
-file, or the log file. Use `--depth <#>` to set the heading level of the report (default `1`) when you embed it in a
+The folder of the results file is created when it does not exist, and the file must not be an input file, a project or
+theme file, the output file, or the log file. A results path that cannot be written, such as a folder, is an error with
+exit code 1 and leaves no partial file. Use `--depth <#>` to set the heading level of the report (default `1`) when you
+embed it in a
 larger Markdown document. The report contains the tool version, machine name, operating system version, .NET runtime
 version, time stamp, and the results of the tests. When a test fails, the tool exits with code 1. Each test has a
 stable name:
@@ -242,8 +257,10 @@ stable name:
 ## Logging and Silent Mode
 
 `--silent` suppresses console output. `--log <file>` writes the output to a log file and creates its folder when needed.
-The log file must not be one of the input files or the output file: the tool then reports an error and exits with code 1
-before it opens the log file, so no file is replaced. They combine:
+The log file must not be an input file, the project file, a file that the project names, or the output file: the tool
+then reports an error and exits with code 1 before it replaces the file. Opening a log file replaces it, so for a
+project the tool first loads the project, which tells it what the project names, and opens the log file after that;
+the messages of the loading are kept and written to the log file first. They combine:
 
 ```bash
 printmark guide.md -o guide.pdf --silent --log artifacts/logs/printmark.log
@@ -263,7 +280,7 @@ the files reproducible:
 - name: Restore the local .NET tools
   run: dotnet tool restore
 - name: Compile the document
-  run: dotnet printmark docs/user_guide/printmark.yaml --output guide.pdf --strict
+  run: dotnet tool run printmark docs/user_guide/printmark.yaml --output guide.pdf --strict
   env:
     SOURCE_DATE_EPOCH: "1700000000"
 ```

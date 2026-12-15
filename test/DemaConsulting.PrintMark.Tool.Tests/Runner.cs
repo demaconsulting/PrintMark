@@ -75,6 +75,28 @@ internal static class Runner
         out string stderr,
         string? workingDirectory,
         string program,
+        params string[] arguments) =>
+        RunWithEnvironment(out stdout, out stderr, workingDirectory, new Dictionary<string, string>(), program, arguments);
+
+    /// <summary>
+    ///     Runs the specified program in a working directory with extra environment variables, and captures standard
+    ///     output and standard error separately. The variables are set for the child process only, so the test process
+    ///     and the tests that run in parallel are not affected.
+    /// </summary>
+    /// <param name="stdout">Program standard output.</param>
+    /// <param name="stderr">Program standard error.</param>
+    /// <param name="workingDirectory">Working directory for the process, or null for the current directory.</param>
+    /// <param name="environment">The environment variables to set for the process, by name.</param>
+    /// <param name="program">Program name or path.</param>
+    /// <param name="arguments">Program arguments.</param>
+    /// <returns>Program exit code.</returns>
+    /// <exception cref="InvalidOperationException">Thrown when process fails to start.</exception>
+    public static int RunWithEnvironment(
+        out string stdout,
+        out string stderr,
+        string? workingDirectory,
+        IReadOnlyDictionary<string, string> environment,
+        string program,
         params string[] arguments)
     {
         // Construct the start information
@@ -90,6 +112,12 @@ internal static class Runner
         if (workingDirectory != null)
         {
             startInfo.WorkingDirectory = workingDirectory;
+        }
+
+        // Set the environment variables of the child process
+        foreach (var (name, value) in environment)
+        {
+            startInfo.Environment[name] = value;
         }
 
         // Add the arguments

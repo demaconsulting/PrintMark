@@ -16,10 +16,11 @@ The tool prints a diagnostic as `Severity: file:line: PM0013: message`; a diagno
 `file:line:` part. Warnings go to standard error and notes to standard output. Codes are never reused or renumbered once
 released, so scripts can match on them, and a message may be reworded between releases, so do not match on its text.
 
-In strict mode (`--strict`, or `strict: true` in a project) the warnings that are found while a project is loaded become
-errors, a link to a missing heading (`PM0028`) is an error, a finding of the PDF/A checker (`PM0034`) is an error, and
-a field without a value (`PM0015`) is a warning instead of a note. Warnings that are found later, while the pages are
-laid out, stay warnings. See *Command-Line Reference*.
+In strict mode (`--strict`, or `strict: true` in a project) an unresolved link (`PM0006`) or anchor (`PM0028`) is an
+error, in plain Markdown files as well as in a project, the warnings that are found while a project or theme is loaded
+become errors (an unknown key, a file pattern that matches no file, and the like), a finding of the PDF/A checker
+(`PM0034`) is an error, and a field without a value (`PM0015`) is a warning instead of a note. Warnings that are found
+later, while the pages are laid out, stay warnings. See *Command-Line Reference*.
 
 ## The Codes
 
@@ -30,14 +31,14 @@ laid out, stay warnings. See *Command-Line Reference*.
 | `PM0003` | Warning | An HTML block was found; only its text was written |
 | `PM0004` | Warning | An inline HTML tag was found; the tag was dropped |
 | `PM0005` | Warning | A footnote was found; its label is in square brackets |
-| `PM0006` | Warning | A link target cannot be followed; the text was written without a link |
+| `PM0006` | Warning (Error, strict) | A link target cannot be followed; the text was written without a link |
 | `PM0007` | Warning | A construct that PrintMark does not know was skipped or reduced to its text |
 | `PM0008` | Warning | A character is not in the fonts and became a question mark |
 | `PM0009` | Info | The sources have no content; the document is one blank page |
 | `PM0010` | Warning | A link could not be written as a clickable area; the text was kept |
 | `PM0011` | Warning | The accessibility check of the finished file found a problem |
 | `PM0012` | Error (some Warning) | A project, metadata, or theme file has a problem |
-| `PM0013` | Warning | A key is not known where it is written; it is ignored |
+| `PM0013` | Warning (Error, strict) | A key is not known where it is written; it is ignored |
 | `PM0014` | Warning or Info | A key of a Pandoc defaults file has no equivalent and is ignored |
 | `PM0015` | Info (Warning, strict) | A field has no value and expands to nothing |
 | `PM0016` | Error | A field template is malformed, or uses a page field where none is known |
@@ -56,10 +57,10 @@ laid out, stay warnings. See *Command-Line Reference*.
 | `PM0029` | Warning | The page numbers of a contents part did not settle |
 | `PM0030` | Info | A contents part or a list found nothing to list |
 | `PM0031` | Warning | A code block with `wrap=false` is too wide even at the smallest size |
-| `PM0032` | Warning | A signer, a signature field, or an attachment has a problem |
+| `PM0032` | Warning (Error with PDF/A) | A signer, a signature field, or an attachment has a problem |
 | `PM0033` | Info | PDF/A or an attachment needs a date and none was given |
 | `PM0034` | Warning (Error, strict) | The PDF/A checker found something in the finished file |
-| `PM0035` | Info | A symbol that the fonts lack was replaced by a look-alike |
+| `PM0035` | Warning | A symbol that the fonts lack was replaced by a look-alike |
 
 ## What to Do
 
@@ -74,7 +75,7 @@ laid out, stay warnings. See *Command-Line Reference*.
 - `PM0005` means that footnotes are not rendered. Move the note into the text, or a table.
 - `PM0006` names a link target that is not an `http`, `https`, or `mailto` address, a heading, or a file of the
   document. A link to a file outside the document needs `link-base-url` in the project, see *Links, Contents, and
-  Bookmarks*.
+  Bookmarks*. It is an error in a strict build.
 - `PM0007` is a catch-all for constructs that the parser does not know, and for Markdown that is nested more than 64
   levels deep.
 - `PM0010` is reported when a link cannot be written into the PDF file because its destination is not in the document or
@@ -86,8 +87,8 @@ laid out, stay warnings. See *Command-Line Reference*.
 
 - `PM0008` reports once for each character that no font has, such as an emoji. Replace the character, or give a theme a
   font that has it, see *Themes*.
-- `PM0035` reports once for each status symbol (check mark, cross, warning sign) that was replaced by a look-alike. It
-  is only a note.
+- `PM0035` reports once for each distinct status symbol (check mark, cross, warning sign) that was replaced by a
+  look-alike. It is a warning, like `PM0008`, because the symbol that you wrote is not the one on the page.
 - `PM0018` is an error when a font file cannot be read, is not a font, is a font collection, uses an unsupported
   feature, or has a license that forbids embedding, and when a style names a font that is neither bundled nor defined.
   As a note it says that a font whose license forbids subsetting is embedded whole, which makes the file larger.
@@ -98,7 +99,7 @@ laid out, stay warnings. See *Command-Line Reference*.
   (an anchor, an alias, a tag, a merge key, a null value, a duplicate key), a limit that was exceeded, a wrong value, a
   missing file, a part id that is used twice, a part with no files, an input file that is listed twice, a duplicate
   attachment name, and a part that joins an undefined page run. Read the message: it names the file and the line. A file
-  pattern that matches no file, and a problem in a front matter block, are warnings.
+  pattern that matches no file (reported once for each pattern), and a problem in a front matter block, are warnings.
 - `PM0013` names a key that is not known in the place where it is written, with the closest known key when there is one.
   Most often it is a typo. Keys that start with `x-` are never reported.
 - `PM0014` is reported for the keys of a Pandoc defaults file: a note for a key that only steers Pandoc, and a warning
@@ -123,8 +124,8 @@ laid out, stay warnings. See *Command-Line Reference*.
   PNG, JPEG, GIF, BMP, TIFF, SVG, Mermaid, PlantUML, and Vega-Lite.
 - `PM0026` means that the source of a diagram has an error. The source is shown as a code block. As a note it carries a
   message of the renderer that did not stop the drawing.
-- `PM0019` means that the image of a layer or a background is missing, unreadable, not a PNG or a JPEG, or a PNG that
-  cannot be embedded: one with an alpha channel, or interlaced. Convert it to an RGB PNG or a JPEG.
+- `PM0019` means that the image of a layer or a background is missing, cannot be read, is not a PNG or a JPEG, or cannot
+  be decoded or embedded. A PNG with an alpha channel or interlacing is fine. The layer is left out.
 - `PM0022` means that the text of a layer is longer than its box. PrintMark does not shrink text: make the box larger,
   or the text shorter.
 
@@ -143,8 +144,9 @@ laid out, stay warnings. See *Command-Line Reference*.
 ### Signatories, PDF/A, and Accessibility
 
 - `PM0032` covers the signature blocks and the attachments: a signer entry that is neither a name nor a map, a style
-  name that the theme does not define, a signature field name that is used twice, empty signature fields in a PDF/A
-  file, and an attachment whose name another attachment already has.
+  name that the theme does not define, a signature field name that is used twice, and an attachment whose name another
+  attachment already has. Empty signature fields in a PDF/A file are an error, because the fields cannot conform: turn
+  off `pdfa` or the fields.
 - `PM0033` is a note that the file records 1970-01-01 as its date, because PDF/A or an attachment needs one and none was
   given. Set `SOURCE_DATE_EPOCH` or a `date` in the metadata.
 - `PM0034` reports a finding of the PDF/A checker, which finds common problems but is not a full validator.
@@ -162,9 +164,17 @@ no code. They all exit with code 1 and write no PDF file:
 | `Input file '...' was not found` | An input file does not exist |
 | `Input file '...' is listed more than once` | Two names reach the same file |
 | `The output file '...' is also an input file` | The output would replace an input |
+| `The output file '...' is also the project file` | The output would replace the project file |
+| `Failed to open log file '...': ...` | The log file cannot be opened, or is an input, the project, or the output |
+| `The log file cannot be used: ...` | The log file is a file that the project names, or its output |
+| `Failed to write results file: ...` | The results file cannot be written, or is another file of the run |
 | `Only one project file can be given` | More than one project file, or Markdown files next to one |
 | `Unsupported argument '...'` | An option that the tool does not know |
 | `... requires ...` | An option without its value, or with an unusable value |
 | `Path '...' is outside the allowed roots` | The file access policy refuses a path, see *Paths and File Access* |
 | `The project '...' has errors and was not compiled` | The project has errors; they are printed above |
 | `SOURCE_DATE_EPOCH must be a whole number of seconds` | The environment variable is not a date |
+
+A line that starts with `Unexpected error:` is not one of these. It reports a defect of PrintMark, a failure that your
+input did not cause, and the process then ends with the failure code of the runtime, not with exit code 1. Report it
+with the command line that you used.

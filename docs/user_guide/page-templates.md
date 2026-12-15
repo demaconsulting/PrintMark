@@ -17,7 +17,7 @@ The `page-templates` key of a theme is a map from the name of a template to its 
 | `style` | The style of the text of the header and footer; default `furn` |
 | `header-distance` | The distance from the top edge of the page to the header, default 36 points |
 | `footer-distance` | The distance from the bottom edge of the page to the footer, default 36 points |
-| `content` | `valign`: `top` (the default), `middle`, or `bottom` for the flowing content |
+| `content` | `valign` of the flowing content, or `none` for a template without flowing content |
 | `header`, `footer` | The running header and footer, see *Headers and Footers* |
 | `background` | A page color and picture, see *Backgrounds* |
 | `layers` | Rectangles, pictures, text, rules, and signature blocks, see *Layers* |
@@ -101,8 +101,8 @@ A row that is given for `odd` or `even` merges over `all`, so one cell can chang
 merging also reaches into the template that is inherited and into the built-in theme, whose footer has a center cell
 `Page {page} of {pages}`. To remove a cell that a lower layer defines, write `center: none`. A page is right-hand when
 its position in the file is odd, unless the project sets `layout: {first-page-side: verso}`. Without `odd` and `even`,
-the row of `all` is used on every page. `first: none` leaves out the row of the first page of a part, but the rule
-stays.
+the row of `all` is used on every page. `first: none` leaves out the row of the first page of a part, and its rule with
+it; the room that the row would take stays free, so the content starts at the same place as on the other pages.
 
 A cell is a text, a list of texts for several lines, or a map:
 
@@ -215,12 +215,13 @@ that assistive technology skips.
     - {style: cover-sub, text: "{subtitle|}"}
 ```
 
-An `image` layer draws a picture of the kind PNG or JPEG: a PNG with an alpha channel or interlacing cannot be used
-here, and the layer is left out with a warning (`PM0019`); convert such a picture to a plain RGB PNG or a JPEG. The file
-is looked for relative to the theme file when it is written in a theme, then in the `resource-path`, see *Paths and File
-Access*, and `src` may contain a field such as `{part.hero}`. With `fit: cover` the picture fills the box and is cropped
-around the `focus`, which is `{x: 50%, y: 50%}` by default; `contain` shows the whole picture; `stretch` changes its
-proportions. `rotate` turns the layer by up to 360 degrees in either direction.
+An `image` layer draws a picture of the kind PNG or JPEG. A PNG may have an alpha channel (transparency) or be
+interlaced: the layer reads it the way a figure does. A picture that is missing, cannot be read or decoded, or cannot be
+embedded leaves the layer out with a warning (`PM0019`). The file is looked for relative to the theme file when it is
+written in a theme (relative to the project file when it is written in the `overrides` of a project), then in the
+`resource-path`, see *Paths and File Access*, and `src` may contain a field such as `{part.hero}`. With `fit: cover` the
+picture fills the box and is cropped around the `focus`, which is `{x: 50%, y: 50%}` by default; `contain` shows the
+whole picture; `stretch` changes its proportions. `rotate` turns the layer by up to 360 degrees in either direction.
 
 A `rect` layer draws a filled or outlined rectangle, which is how a band, a stripe, or a scrim is made:
 
@@ -250,8 +251,12 @@ only the keys that it gives.
 
 The flowing content of a part sits in the frame that the margins leave. `content: {valign: middle}` centers the content
 of each page in the frame vertically, and `bottom` puts it at the bottom, which suits a divider page with one heading.
-A `styles` key in a template changes the styles for the pages of that template only, so a divider page can have white
-text on a dark background without changing the rest of the document:
+`content: none` says that a template has no flowing content: its pages are made by their layers, as for a cover that is
+a picture with a title, and the frame is only a reference for the boxes of the layers. The key is valid, and no warning
+is given for it. It does not stop a part from flowing text into the template: Markdown content that a part places on
+such a template is still laid out in the frame, so use `content: none` for templates of parts that have no content, such
+as `kind: cover` and `kind: back-cover` parts. A `styles` key in a template changes the styles for the pages of that
+template only, so a divider page can have white text on a dark background without changing the rest of the document:
 
 ```yaml
 page-templates:
@@ -278,6 +283,7 @@ page-templates:
   splash:
     size: a4
     margins: 0
+    content: none
     header: none
     footer: none
     layers:

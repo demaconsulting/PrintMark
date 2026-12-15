@@ -6,14 +6,17 @@ sets the fonts, colors, page sizes, headers, footers, and cover design. The `pri
 `DemaConsulting.PrintMark` library do the same work, in pure C#, so a documentation build needs no Pandoc, no headless
 browser, and no WeasyPrint.
 
-The diagram below shows how the tool, or your own application, calls the library: Markdown files, a project, a theme,
-and options go in, and a tagged PDF file, the page count, and diagnostics come out. The library stages are the Markdown
-parser, the layout engine, and the PDF renderer, which are built on Markdig, the Liberation Fonts, and
-DemaConsulting.PdfKit.
+The diagram below shows how the tool, or your own application, calls the library: Markdown files, a project file, theme
+files, and options go in, and a tagged PDF file, optional PDF/A identification and attachments, the page count, and
+diagnostics come out. The Compiler runs the Project, Markdown parser, layout, and rendering stages in order, supported
+by Navigation and Theming, and they are built on Markdig, YamlDotNet, the Liberation Fonts, DemaConsulting.PdfKit,
+DemaConsulting.FileScope, and DemaConsulting.CanvasNet.
 
-![Architecture of PrintMark: the printmark tool or an application calls the Compiler of the library, which runs the
-Markdown parser, the layout engine, and the PDF renderer, and returns a tagged PDF file, the page count, and
-diagnostics](architecture.svg)
+![Architecture of PrintMark: the printmark tool or an application calls the Compiler of the library, which takes
+Markdown files, a project file, theme files, and options and runs the Project, MarkdownParser, Layout, and Rendering
+stages in order, supported by Navigation and Theming, to produce a tagged PDF file, optional PDF/A-3 identification and
+attachments, the page count, and diagnostics; Markdig, YamlDotNet, the Liberation Fonts, PdfKit, FileScope, and
+CanvasNet are the runtime dependencies](architecture.svg)
 
 ## Purpose
 
@@ -86,9 +89,11 @@ To pin the tool to one repository or to a CI pipeline, install it as a local too
 dotnet new tool-manifest
 dotnet tool install --local DemaConsulting.PrintMark.Tool
 dotnet tool restore
-dotnet printmark --version
+dotnet tool run printmark --version
 ```
 
+A local tool is started with `dotnet tool run printmark`; the examples in this guide write `printmark`, as for a global
+tool.
 To call PrintMark from your own application, add the library to a project:
 
 ```bash

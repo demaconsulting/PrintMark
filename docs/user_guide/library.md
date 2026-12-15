@@ -81,7 +81,9 @@ files and metadata to them. The `ProjectOverrides` class holds what the command 
 write to a stream and return bytes, like the overloads for sources.
 
 The diagnostics of loading are part of the `CompileResult` of a project, followed by those of the compilation. In a
-strict project the warnings of loading are already errors.
+strict project (`strict: true`, or `ProjectOverrides.Strict`) the warnings of loading are already errors, and so are an
+unresolved link (`PM0006`) or anchor (`PM0028`) in its Markdown files. Compiling Markdown sources without a project has
+no strict switch: read the severity of each diagnostic and treat the warnings that you do not accept as errors.
 
 ## Choose What the Library May Touch
 

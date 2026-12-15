@@ -163,7 +163,8 @@ return a;
 
 A bare word turns a switch on, and `=false`, `=no`, `=off`, or `=0` turns it off. Line numbers are decoration: reading
 the code aloud, or extracting its text, does not include them. Without `wrap=false`, a line that is wider than the panel
-wraps under its own indentation. With `wrap=false`, the text of the block is shrunk until the longest line fits, down to
+wraps under its own indentation: it breaks at a space, and only a word that is wider than the panel by itself is broken
+between two characters. With `wrap=false`, the text of the block is shrunk until the longest line fits, down to
 6 points. When even that is too wide, the lines wrap after all and a warning says so (`PM0031`).
 
 The built-in highlighter colors these languages, which it knows by these names (the case does not matter):
@@ -212,8 +213,8 @@ the common punctuation, and many symbols. A theme can use other TrueType or CFF 
 
 The status symbols that tools write in reports are not in the Liberation fonts, so PrintMark draws a look-alike: the
 square root sign for a check mark, the multiplication sign for a cross, `!` for the warning sign, and it drops the
-invisible emoji selector. Each replaced symbol is reported once (`PM0035`, a note). Any other character that the fonts
-do not cover, such as an emoji, is replaced by a question mark and reported once (`PM0008`).
+invisible emoji selector. Each replaced symbol is reported once (`PM0035`, a warning). Any other character that the
+fonts do not cover, such as an emoji, is replaced by a question mark and reported once (`PM0008`).
 
 The zero-width space (U+200B) is a place where a long word may break, which is useful for long file names and
 identifiers. Kerning is on by default, and justification is off.

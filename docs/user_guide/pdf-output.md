@@ -43,15 +43,17 @@ pdfa: a3u
 PrintMark writes the identification and the document-level entries that PDF/A requires, embeds every font, tags the
 structure, and records the creation and modification date. Part 3 of the standard allows the associated files that
 `attachments` embeds, so a PDF/A-3 file can carry its Markdown sources. After writing the file, the compiler asks the
-PDF/A checker of DemaConsulting.PdfKit about it and reports each finding as a warning (`PM0034`), or as an error in a
-strict project, in which case no file is written. The checker finds common problems but is not a full validator.
+PDF/A checker of DemaConsulting.PdfKit about it and reports each finding as a warning (`PM0034`), or as an error with
+`--strict` or in a strict project, in which case no file is written. The checker finds common problems but is not a full
+validator.
 
 PDF/A needs a date that is part of the file. PrintMark takes it from the `SOURCE_DATE_EPOCH` environment variable of the
 tool, or from the `date` metadata, for example `date: 2026-11-30`. When neither is given, 1970-01-01 is recorded so that
 the output stays reproducible, and a note says so (`PM0033`). Set a date for a document that people will keep.
 
-A document that combines `pdfa` with empty signature fields is reported (`PM0032`): the fields have no appearance, which
-PDF/A requires of a visible field.
+A document that combines `pdfa` with empty signature fields is an error (`PM0032`) and no PDF file is written: the
+fields have no appearance, which PDF/A requires of a visible field, so the file could not conform. Turn off `pdfa` or
+the signature fields.
 
 ## Document Properties
 
@@ -86,10 +88,10 @@ SOURCE_DATE_EPOCH=1700000000 printmark guide.md --output guide.pdf
 
 The names of the destinations in the file come from the position of a Markdown file in the document, not from its path,
 so the same content gives the same file wherever the project is stored. The names of attachments are paths relative to
-the folder in which the build runs, and every attachment carries the fixed date of the file, so run a build that embeds
-files from the same folder when you need identical bytes. Two .NET runtimes can compress the streams of a file
-differently, so the output of .NET 10
-and .NET 11 is equivalent (the same text, structure, and pages once decoded) but not necessarily byte-identical. On one
-runtime, the same input and options always give the same bytes. The self-validation test `PrintMark_DeterministicOutput`
-checks this on the machine where it runs. In the library, `CompileOptions.CompressStreams = false` gives a larger file
-that is identical on every runtime.
+the folder of the project file (or to the common folder of the Markdown files), not to the folder in which the build
+runs, and every attachment carries the fixed date of the file, so a build that embeds files gives the same bytes from
+any folder. Two .NET runtimes can compress the streams of a file differently, so the output of .NET 10 and .NET 11 is
+equivalent (the same text, structure, and pages once decoded) but not necessarily byte-identical. On one runtime, the
+same input and options always give the same bytes. The self-validation test `PrintMark_DeterministicOutput` checks this
+on the machine where it runs. In the library, `CompileOptions.CompressStreams = false` gives a larger file that is
+identical on every runtime.

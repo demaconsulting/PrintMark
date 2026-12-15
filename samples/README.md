@@ -78,7 +78,8 @@ the next page with its heading and column header repeated. The `signatories:` se
 columns and widths, the row height, the lines, and the invisible e-signature anchors (`\s1\`, `\d1\`, ... in tiny white
 text on each signature and date line; write them in single quotes in YAML). The project also sets `pdfa: a3u` (the file
 is identified as PDF/A-3u and checked with the PDF/A checker) and `attachments` (the Markdown sources and the project
-and theme files are embedded in the PDF with the relationship `Source`).
+and theme files are embedded in the PDF with the relationship `Source`, under names relative to the project folder, so
+the file is the same whatever folder the build runs in).
 
 ### manual-badge
 

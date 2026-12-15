@@ -40,6 +40,10 @@ is not printed. The block must be a map of keys. A problem in a front matter blo
 file still prints. A metadata file and a project follow the stricter rules of *The YAML That PrintMark Reads* in the
 *Project Files* chapter, and a problem there is an error.
 
+One limit applies to the `printmark` tool in this release: when it compiles plain Markdown files and none of `--meta`,
+`--theme`, and `--strict` is given, it does not read the front matter as document metadata, so the title of the PDF file
+is the first heading. Add one of those options, or compile a project, to have the front matter read.
+
 ```markdown
 ---
 title: Boot Sequence

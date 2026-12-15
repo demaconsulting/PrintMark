@@ -25,11 +25,14 @@ its address.
 The path of a link to a file is relative to the Markdown file that holds the link, and it names a file by its real path,
 so `sub/../b.md`, another letter case on Windows, and a symbolic link all name the same file. A link to a file of the
 document, with or without an anchor, becomes a jump inside the PDF file, so Markdown that links its files for a
-repository viewer works unchanged in the PDF file. A query such as `?plain=1` is ignored.
+repository viewer works unchanged in the PDF file. A query such as `?plain=1` is ignored. A link is the text that you
+wrote and nothing more: PrintMark does not append a reference such as "(Section 3.2, page 14)" to a link to another file
+or heading in this release. If the printed copy needs the section or the page, write it into the text of the link.
 
 A link to a file that is not part of the document needs a place to point at, because a printed page cannot open a file.
-Set `link-base-url` in the project to an absolute `http` or `https` address, and the path of the file, relative to the
-project folder, and its anchor, are appended to it:
+Set `link-base-url` in the project to an absolute `http` or `https` address without a query or a fragment (no `?` and no
+`#`; such an address is an error), and the path of the file, relative to the project folder, and its anchor, are
+appended to it:
 
 ```yaml
 link-base-url: https://github.com/example/orchid/blob/main/
@@ -37,8 +40,8 @@ link-base-url: https://github.com/example/orchid/blob/main/
 
 With it, `[the script](../tools/build.ps1)` in `notes/a.md` links to
 `https://github.com/example/orchid/blob/main/tools/build.ps1`. Without it, or for a file outside the project folder,
-the link text is written without a link and a warning explains why (`PM0006`). The library offers the same as
-`CompileOptions.LinkBaseUrl`.
+the link text is written without a link and a warning explains why (`PM0006`); with `--strict` it is an error. The
+library offers the same as `CompileOptions.LinkBaseUrl`.
 
 ### Anchors
 
@@ -55,8 +58,8 @@ repository viewer work in the PDF file:
 differs from an anchor only in letter case also finds the heading.
 
 A link to a heading that does not exist, to a file that has no headings, or to an anchor that is not in the file is
-reported (`PM0028`) and its text is written without a link. It is a warning, and an error in strict mode, so a build can
-refuse a document with a broken link.
+reported (`PM0028`) and its text is written without a link. It is a warning, and an error with `--strict` or `strict:
+true`, in plain Markdown files as well as in a project, so a build can refuse a document with a broken link.
 
 ### Destinations in the PDF File
 

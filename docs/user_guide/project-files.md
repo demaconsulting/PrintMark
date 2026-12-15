@@ -52,8 +52,8 @@ A project has to have content: either `parts` or the shorthand `files`, but not 
 | `toc` | The defaults `depth` (1 to 6) and `title` for the contents parts |
 | `page-runs` | The numbering sequences of the pages, see *Page Runs* |
 | `layout` | `first-page-side`: `recto` (default) or `verso` |
-| `strict` | `true` turns the warnings of a project into errors, see *Command-Line Reference* |
-| `link-base-url` | An absolute `http` or `https` address for links to files outside the document |
+| `strict` | `true` is the same as `--strict`, see *Command-Line Reference* |
+| `link-base-url` | An absolute `http` or `https` address, no query or fragment, for links outside the document |
 | `pdfa` | `none`, `a3a`, `a3b`, or `a3u`; see *PDF Output* |
 | `attachments` | Files to embed in the PDF file, see *Signatories, Revisions, and Attachments* |
 | `parts` | The parts of the document in order |
@@ -235,7 +235,8 @@ Contents, and Bookmarks*.
 
 `overrides` is a partial theme: the same keys as a theme file, without the `printmark-theme` line, applied after every
 theme file of the project and of the command line. Use it for the few values that a build changes, and keep the design
-in theme files:
+in theme files. A font or an image that it names is looked for next to the project file, then in the `resource-path`,
+whatever the folder in which the tool is started:
 
 ```yaml
 overrides:
