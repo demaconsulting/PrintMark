@@ -28,12 +28,14 @@ accepted is a failure.
 - `YamlDotNet_Parse_Scalars_ArriveAsTextWithTheirStyle` (`PrintMark-OTS-YamlDotNet-ScalarStyles`): a number, a boolean,
   an empty value, and the word `null` stay text in the plain style; the quoted `"null"` has the double quoted style;
   escapes are decoded; a literal block keeps its line breaks, and a folded block joins its lines.
-- `YamlDotNet_Parse_Events_CarryTheLineAndColumnWhereTheyStart` (`PrintMark-OTS-YamlDotNet-SourceMarks`): the positions
-  of a key and of its value on a nested line.
+- `YamlDotNet_Parse_Events_CarryTheLineAndColumnWhereTheyStart` (`PrintMark-OTS-YamlDotNet-SourceMarks`): the exact
+  one-based line and column of every event of a text with a block mapping, a block sequence, a flow mapping, and a flow
+  sequence: the stream, document, mapping, sequence, and scalar events.
 - `YamlDotNet_Parse_AnchorsAliasesTagsAndMergeKeys_AreVisibleInTheEvents` (`PrintMark-OTS-YamlDotNet-Decorations`): the
   anchor of a mapping, the alias event, the tag of a scalar, and the plain `<<` key are all visible.
 - `YamlDotNet_Parse_SeveralDocuments_ProduceOneDocumentStartEach` (`PrintMark-OTS-YamlDotNet-Documents`): a stream of
   two documents gives two document starts and two document ends.
 - `YamlDotNet_Parse_MalformedText_ThrowsExceptionWithPosition` (`PrintMark-OTS-YamlDotNet-SyntaxErrors`): an unclosed
-  quote, a tab used for indentation, an unclosed flow sequence, and an inconsistent indentation each raise an exception
-  of the YAML library, and a `YamlException` carries a line.
+  quote (line 2, column 4), a tab used for indentation (line 1, column 4), and an inconsistent indentation (line 3,
+  column 2) each raise a `YamlException` (or a subclass) with that exact start position; an unclosed flow sequence
+  raises an `InvalidOperationException` that carries no position, so the reader reports it without a line.

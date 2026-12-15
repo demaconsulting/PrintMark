@@ -97,26 +97,46 @@ public class YamlDotNetTests
     }
 
     /// <summary>
-    ///     Proves that the events carry the position where they start (a line and a column), so that a problem can be
-    ///     reported with the line of the YAML text that caused it.
+    ///     Proves that every event, the collection, document, and stream events included, carries the one-based line and
+    ///     column where it starts, so that a problem can be reported with the line of the YAML text that caused it.
     /// </summary>
     [Fact]
     public void YamlDotNet_Parse_Events_CarryTheLineAndColumnWhereTheyStart()
     {
-        // Arrange: the key of the second entry is on the third line, indented by two columns
-        const string text = "title: One\nsection:\n  depth: 3\n";
+        // Arrange: a block mapping with a block sequence that holds a flow mapping, and a flow sequence
+        const string text = "title: One\nitems:\n  - a\n  - {k: v}\nflow: [1, 2]\n";
 
         // Act
-        var scalars = Events(text).OfType<Scalar>().ToList();
-        var depth = scalars.Single(s => s.Value == "depth");
-        var three = scalars.Single(s => s.Value == "3");
+        var positions = Events(text)
+            .Select(e => (Kind: e.GetType().Name, e.Start.Line, e.Start.Column))
+            .ToList();
 
-        // Assert: positions are one-based
-        Assert.Equal((1L, 1L), (scalars[0].Start.Line, scalars[0].Start.Column));
-        Assert.Equal(3L, depth.Start.Line);
-        Assert.Equal(3L, depth.Start.Column);
-        Assert.Equal(3L, three.Start.Line);
-        Assert.True(three.Start.Column > depth.Start.Column);
+        // Assert: the exact position of every event, in order
+        (string, long, long)[] expected =
+        [
+            ("StreamStart", 1, 1),
+            ("DocumentStart", 1, 1),
+            ("MappingStart", 1, 1),
+            ("Scalar", 1, 1), // title
+            ("Scalar", 1, 8), // One
+            ("Scalar", 2, 1), // items
+            ("SequenceStart", 3, 3),
+            ("Scalar", 3, 5), // a
+            ("MappingStart", 4, 5),
+            ("Scalar", 4, 6), // k
+            ("Scalar", 4, 9), // v
+            ("MappingEnd", 4, 10),
+            ("SequenceEnd", 5, 1),
+            ("Scalar", 5, 1), // flow
+            ("SequenceStart", 5, 7),
+            ("Scalar", 5, 8), // 1
+            ("Scalar", 5, 11), // 2
+            ("SequenceEnd", 5, 12),
+            ("MappingEnd", 6, 1),
+            ("DocumentEnd", 6, 1),
+            ("StreamEnd", 6, 1)
+        ];
+        Assert.Equal(expected, positions);
     }
 
     /// <summary>
@@ -162,33 +182,33 @@ public class YamlDotNetTests
     }
 
     /// <summary>
-    ///     Proves that malformed YAML is reported by an exception that carries the position of the problem, so that the
-    ///     message can name the line; a tab used for indentation, an unclosed quote, and a key without a colon are examples.
-    ///     Some malformed flow collections raise a plain <see cref="InvalidOperationException"/> instead, which the reader
-    ///     treats the same way.
+    ///     Proves that malformed YAML is refused with an exception. A syntax error that the scanner or the parser detects
+    ///     is a <see cref="YamlException"/> (or a subclass of it) that carries the exact line and column where the problem
+    ///     starts, so that the message can name them: an unclosed quote, a tab used for indentation, and an inconsistent
+    ///     indentation are
+    ///     examples. An unclosed flow sequence raises a plain <see cref="InvalidOperationException"/> that carries no
+    ///     position, which the reader reports without a line.
     /// </summary>
     [Fact]
     public void YamlDotNet_Parse_MalformedText_ThrowsExceptionWithPosition()
     {
-        // Arrange
-        var broken = new[]
-        {
-            "a: 1\nb: \"unclosed\n",
-            "a: 1\n\tb: 2\n",
-            "a: [1, 2\nb: 3\n",
-            "a:\n  - x\n y: 1\n"
-        };
+        // Arrange: the texts with a positioned syntax error and the one-based line and column where it starts
+        (string Text, long Line, long Column)[] positioned =
+        [
+            ("a: 1\nb: \"unclosed\n", 2, 4),
+            ("a: 1\n\tb: 2\n", 1, 4),
+            ("a:\n  - x\n y: 1\n", 3, 2)
+        ];
+        const string unclosedFlow = "a: [1, 2\nb: 3\n";
 
-        // Act / Assert: each text fails while its events are read, with an exception of the YAML library
-        foreach (var text in broken)
+        // Act / Assert: each positioned error is a YamlException with its exact position
+        foreach (var (text, line, column) in positioned)
         {
-            var failure = Record.Exception(() => Events(text));
-            Assert.NotNull(failure);
-            Assert.True(failure is YamlException or InvalidOperationException, $"{failure.GetType().Name} for {text}");
-            if (failure is YamlException yaml)
-            {
-                Assert.True(yaml.Start.Line >= 1);
-            }
+            var yaml = Assert.IsAssignableFrom<YamlException>(Record.Exception(() => Events(text)));
+            Assert.Equal((line, column), (yaml.Start.Line, yaml.Start.Column));
         }
+
+        // Act / Assert: the unclosed flow sequence is an InvalidOperationException without a position
+        Assert.IsType<InvalidOperationException>(Record.Exception(() => Events(unclosedFlow)));
     }
 }
