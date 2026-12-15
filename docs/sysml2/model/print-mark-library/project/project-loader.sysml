@@ -2,7 +2,7 @@ package PrintMarkLibrary_ProjectLoader {
     private import SoftwareItemMetadata::*;
 
     part def ProjectLoader {
-        doc /* Loads a project: detects the kind of project file, reads it and everything it names through the file scope, expands the files in the order written, layers the metadata and the theme, works out a safe output path, reads the attachments, and applies strict mode. */
+        doc /* Loads a project in one staged pipeline: detects the kind of project file, reads it and everything it names through the file scope, expands the files in the order written (a file listed twice under any spelling is found by its identity), layers the metadata and the theme (the resources of the overrides are resolved against the project folder), works out a safe output path, reads the attachments with names that do not depend on the working folder, and applies strict mode, also to a project file that cannot be used. */
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.PrintMark/Project/ProjectLoader.cs");
@@ -27,7 +27,7 @@ package PrintMarkLibrary_ProjectLoader {
         dependency ProjectLoader to PrintMarkLibrary_ImageLibrary::ImageLibrary;
         dependency ProjectLoader to PrintMarkLibrary_Compiler::Compiler;
 
-        // Every file is read through the scope of the caller, and attachments use the relationship type of the PDF library
+        // Every file is read through the scope of the caller, the identity of a file (so that two spellings of one file are found) and the case rules of the platform come from the file scope package, and attachments use the relationship type of the PDF library
         dependency ProjectLoader to SharedPackages::FileScope;
         dependency ProjectLoader to SharedPackages::PdfKit;
     }

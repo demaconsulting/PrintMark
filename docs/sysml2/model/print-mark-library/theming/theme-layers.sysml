@@ -2,7 +2,7 @@ package PrintMarkLibrary_ThemeLayers {
     private import SoftwareItemMetadata::*;
 
     part def ThemeLayers {
-        doc /* Reads theme files and theme text into trees of keys and merges them in layers (built-in theme, theme files and their extends chains, overrides, command-line options), and finds the font files and images that a theme names, so that the merged tree holds paths that can be opened. */
+        doc /* Reads theme files and theme text into trees of keys and merges them in layers (built-in theme, theme files and their extends chains, overrides, command-line options), and finds the font files and images that a theme names (for theme files and for the overrides of a project, by one resolver), so that the merged tree holds paths that can be opened. */
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.PrintMark/Theming/ThemeLayers.cs");

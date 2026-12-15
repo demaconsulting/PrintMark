@@ -38,8 +38,9 @@ sections:
               - id: PrintMark-YamlReader-Rejections
                 title: >-
                   The YamlReader shall reject, with a diagnostic at the line of the construct, anchors, aliases, tags,
-                  merge keys, null values (an empty value, a tilde, or the word null, with the advice to write none),
-                  keys that are not text, duplicate keys in one map, and a second document that has content.
+                  merge keys, null values and null keys (empty, a tilde, or the word null written as null, Null, or
+                  NULL; a value gets the advice to write none), keys that are not text, duplicate keys in one map, and a
+                  second document that has content, while a quoted null word stays ordinary text.
                 justification: |
                   These constructs make a value depend on text elsewhere in the file, or give a key two meanings.
                   Rejecting them keeps a reviewed file equal to what is built and closes the way for alias expansion
@@ -48,15 +49,19 @@ sections:
                   - PrintMark-OTS-YamlDotNet-Documents
                 tests:
                   - YamlReader_Read_NullValue_IsRejectedWithAdvice
+                  - YamlReader_Read_NullKey_IsRejected
+                  - YamlReader_Read_QuotedNullKey_IsText
                   - YamlReader_Read_ForbiddenConstruct_IsRejected
                   - YamlReader_Read_DuplicateKey_IsRejectedAtSecondKey
                   - YamlReader_Read_MarkerBlock_ReadsFirstDocumentOnly
+                  - YamlReader_Read_EveryRejectionClass_ReportsPM0012WithALine
 
               - id: PrintMark-YamlReader-Limits
                 title: >-
-                  The YamlReader shall refuse text that is longer than 1 MiB before parsing it, nests collections deeper
-                  than 32 levels, or has more than 50 000 nodes, with a diagnostic, accepting nesting exactly at the
-                  limit.
+                  The YamlReader shall refuse text that is longer than 1 048 576 characters (1 MiB) before parsing it,
+                  that nests values deeper than 32 levels (the root is level 1), or that has more than 50 000 nodes
+                  (every scalar, list, and map counts), each limit being inclusive so that exactly the limit is
+                  accepted and one more is refused, with a diagnostic of code PM0012 that names the limit and the line.
                 justification: |
                   A file from outside the organization must not be able to make a build run out of memory or stack;
                   fixed limits that are far above any real project file are cheap and easy to state.
@@ -65,6 +70,8 @@ sections:
                   - YamlReader_Read_DepthAtLimit_AcceptedAndOneMoreRejected
                   - YamlReader_Read_TooManyNodes_IsRejected
                   - YamlReader_Read_TextOverSizeCap_IsRejected
+                  - YamlReader_Read_LimitsAreInclusive_ExactlyTheLimitIsAccepted
+                  - YamlReader_Read_EveryRejectionClass_ReportsPM0012WithALine
 
               - id: PrintMark-YamlReader-Diagnostics
                 title: >-
@@ -86,12 +93,14 @@ sections:
               - id: PrintMark-YamlReader-TypedAccess
                 title: >-
                   The YamlReader shall give typed access to the tree (map, list, text, true or false, a whole number in
-                  a range, and a list of text where one text counts as a list of one), report a value of the wrong shape
-                  as an error at the place of the value that names the setting, and warn about each key that is not
-                  known with the nearest known key as a suggestion, never reporting a key that starts with x- .
+                  a range, and a list of text where one text counts as a list of one), accept a number only when it is
+                  written plain (a quoted number is text and is refused), report a value of the wrong shape as an error
+                  at the place of the value that names the setting, and warn about each key that is not known with the
+                  nearest known key as a suggestion, never reporting a key that starts with x- .
                 justification: |
                   The binders of the project file and of the Pandoc defaults need one consistent way to check values and
                   keys, so that every message has the same form and a mistyped key is found with a hint.
                 tests:
                   - YamlBinder_TypedAccess_WrongShapes_AreReportedAtThePlace
+                  - YamlBinder_AsInt_QuotedNumber_IsRefusedAndPlainNumberAccepted
                   - YamlBinder_CheckKeys_UnknownKey_WarnsWithSuggestionAndSkipsFreeForm

@@ -50,19 +50,37 @@ would be a defect of the product.
 so that access is decided by the scope, and then follows its `extends`. Both check that the map starts with
 `printmark-theme: 1` and drop the keys of the header (`printmark-theme`, `extends`, `name`) from the tree. A file that
 is missing, cannot be read, has no header of this version, is not a map, or that the YAML reader rejects gives no tree
-and an error.
+and an error. Theme text has no file to resolve a name against, so `FromText` accepts only `extends: default` (the
+header is dropped as for a file); any other `extends` gives no tree and a `ProjectFileProblem` (`PM0012`) error at the
+line of the key, instead of silently losing the inheritance.
 
 `extends` is the name `default` (the built-in theme) or a path relative to the folder of the file that names it. The
 parent is loaded first and the tree of the file is merged over it, so the file changes only what it names. A theme that
 extends itself, themes that extend each other, and a chain that has reached `MaxExtendsDepth` files are errors
 (`ThemeCycle`, `PM0020`), and no tree is returned for the file that started the chain.
 
-While a file is read, the font files named under `fonts` and the images named by the `src` of the layers and the
-`image` of the backgrounds of its page templates are rewritten to a path that exists: the folder of the theme file
-first, then each resource folder of the project in order; when none has the file, the path beside the theme file is kept
-so that a later message names it. A path that has a field in it (`{part.hero}`) is left as written, because it is
-searched when pages are laid out. The rewriting is done per file, before the merge, so each path stays relative to the
-file that named it.
+##### ThemeLayers.ResolveResources(tree, scope, folder, resourcePaths)
+
+While a file is read, `LoadFile` passes its tree to `ResolveResources`, the one resolver for every tree that names a
+resource. It rewrites the font files named under `fonts` and the images named by the `src` of the layers and the
+`image` of the backgrounds of the page templates, and returns a new tree (the one passed in is not changed):
+
+- A path without a field is rewritten to a path that exists: the folder of the tree (the folder of the theme file)
+  first,
+  then each resource folder of the project in order; when none has the file, the path beside the theme file is kept so
+  that a later message names it.
+- A path that has a field in it (`{part.hero}`; the text `${.}` is not a field) cannot be tested before the pages are
+  laid out, so the field is kept and the path is anchored to the folder that holds its static folder part, that is the
+  part before the first field: the folder of the theme file first, then each resource folder, and the first folder that
+  holds the static part wins. A path with no static folder part, or one that no folder holds, is anchored to the folder
+  of the theme file. The origin of a nested theme therefore survives, and a theme finds its own images before those of
+  another theme or of a resource folder that has the same relative path.
+- The folder is a path of the file scope (empty for the base folder); a path that is not valid for the scope is left as
+  written.
+
+The rewriting is done per file, before the merge, so each path stays relative to the file that named it. The project
+loader calls `ResolveResources` for the `overrides` of a project with the folder of the project file and the resource
+path, so the fonts and images of the overrides are found by the same rule as those of a theme file.
 
 ##### ThemeLayers.Layer(layers) and Merge(lower, higher)
 
@@ -80,9 +98,10 @@ depth only when one is given, and names the project file as the source.
 #### Error Handling
 
 Problems are added to the list that the caller passes, as errors of `ProjectFileProblem` (`PM0012`) for a path that is
-not valid or cannot be read, a file that is not found, a missing or wrong header, a value that is not a map, and an
-`extends` that is not a path; and as `ThemeCycle` (`PM0020`) for a cycle or a chain that is too deep. A file that has a
-problem gives null so that the caller can go on with the other layers; the exceptions that file access can raise
+not valid or cannot be read, a file that is not found, a missing or wrong header, a value that is not a map, an
+`extends` that is not a path or, in theme text, is not `default`; and as `ThemeCycle` (`PM0020`) for a cycle or a chain
+that is too deep. A file that has a problem gives null so that the caller can go on with the other layers; the
+exceptions that file access can raise
 (`PathException`, `IOException`, `UnauthorizedAccessException`) are caught and become diagnostics. A call that checks
 whether a font or image exists never fails: access that is not allowed counts as not found.
 
@@ -98,5 +117,6 @@ whether a font or image exists never fails: access that is not allowed counts as
 #### Callers
 
 The project loader (`ProjectLoader`) builds levels 1 to 4 of the precedence for a project: the built-in layer, each
-theme file, the heading numbering, and the overrides; the compiler adds level 5 from the options of the compilation and
+theme file, the heading numbering, and the overrides (whose resource paths it resolves with `ResolveResources`); the
+compiler adds level 5 from the options of the compilation and
 layers all of them. The binder calls `Merge` to resolve the inheritance of page templates.

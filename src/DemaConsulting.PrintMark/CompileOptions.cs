@@ -208,7 +208,10 @@ public sealed class CompileOptions
     /// <value>
     ///     <see langword="null"/> (the default) to follow the project (<c>attachments.sources</c>, off when the project says nothing);
     ///     <see langword="true"/> or <see langword="false"/> overrides it. Every source is embedded as UTF-8 text with the
-    ///     relationship <c>Source</c> and the same fixed date as the PDF file, so the output stays reproducible.
+    ///     relationship <c>Source</c> and the same fixed date as the PDF file, so the output stays reproducible. A source is
+    ///     named by its path relative to the folder of the project file, or to the folder that all the sources share when
+    ///     there is no project file (a source outside that folder keeps only its file name), so the names, and the file, do
+    ///     not depend on the folder that the build runs in.
     /// </value>
     public bool? AttachSources { get; init; }
 }

@@ -20,8 +20,16 @@ temporary folder of the machine; they need no network.
 ### Acceptance Criteria
 
 All scenarios below pass on every target framework. A setting that does not reach the project, a metadata value from the
-wrong level, an output path outside the project folder, a mistake without its file and line, an exception where a
-diagnostic is expected, a file read outside the roots of the scope, or hostile YAML that is accepted is a failure.
+wrong level, an output path outside the project folder or with a field that is known only after layout, a mistake
+without its file and line, an exception where a diagnostic is expected, a file read outside the roots of the scope
+(including a theme file, an attachment, or the project file itself), or hostile YAML (including a null, a tag, an
+anchor, or a size, depth, or node count over its limit) that is accepted is a failure.
+
+The rules of the units that the subsystem tests do not reach (the YAML limits and their inclusive edge, the strict
+handling of a project file that cannot be used, the use of file identity to find a file listed twice, the report of a
+pattern that matches nothing once, attachment names that do not depend on the working folder, and the resolution of the
+font and image paths of the overrides against the project folder and the resource path) are verified in the unit tests
+of `YamlReader`, `ProjectFile`, and `ProjectLoader`, which are listed in their own verification documents.
 
 ### Test Scenarios
 
@@ -44,8 +52,31 @@ diagnostic is expected, a file read outside the roots of the scope, or hostile Y
   missing input file, a null value rejected with advice at its line, and a missing project file; none throws.
 - `ProjectSubsystem_Load_Strict_WarningsBecomeErrors`: the same project with a warning and a missing field loads in lax
   mode, and has only errors when strict is set in the file or on the command line.
+- `ProjectSubsystem_Load_Strict_FailedProjectAndPandocTemplate_AreErrors`: strict mode makes the warning for the ignored
+  Pandoc template an error (the note for another ignored key stays a note), and a project file that cannot be used
+  reports its unknown-key warning as an error when strict is asked for and as a warning otherwise.
+- `ProjectSubsystem_Load_AttachmentNames_DoNotDependOnWorkingFolder`: the same project loaded through scopes with two
+  base folders gives the same attachment names (the project file, a theme file, an extra file, and an explicit name).
+- `ProjectSubsystem_Load_YamlLimits_AreInclusiveAndNameTheLimit`: a project file of exactly 1,048,576 characters, with
+  exactly 50,000 nodes, and nested to exactly 32 levels is read without a limit problem, and one more of each gives a
+  `PM0012` error that names the limit and has a line.
 - `ProjectSubsystem_Load_ScopeRefusal_IsADiagnosticAndPermittedFilesStillLoad`: a Markdown file and a metadata file
   outside the roots of a contained scope are errors, the permitted file still loads, and the refused metadata is not
   read.
-- `ProjectSubsystem_Load_HostileYaml_IsRejectedWithDiagnostics`: an alias, a merge key, a duplicate key, nesting beyond
-  the limit, and invalid syntax each give an error of the project file with a line and no exception.
+- `ProjectSubsystem_Load_ScopeRefusal_AppliesToThemeFilesAndAttachments`: in a contained scope, a theme file and an
+  attachment outside the roots are errors that name the file, and only the permitted attachment is embedded.
+- `ProjectSubsystem_Load_RefusedProjectFile_IsAnErrorWithoutParts`: a project file outside the roots of the scope gives
+  a project with an error, no parts, and no input files, and no exception.
+- `ProjectSubsystem_Load_HostileYaml_IsRejectedWithDiagnostics`: an alias, a merge key, a duplicate key, a tag, an
+  anchor, a null value, a null key, nesting beyond the limit, more nodes than the limit, a text over the size limit,
+  and invalid syntax each give an error of the project file with a line and no exception.
+- `ProjectSubsystem_Load_OutputWithPageTimeField_IsRefusedWithoutAPath`: an output name with a field that is known only
+  after layout (`{page}`, `{pages}`) gives a `PM0016` error that names the field and no resolved path, while a name
+  with a static field is accepted.
+- `ProjectSubsystem_Load_PartSettings_ReachEveryExpandedPart`: the template, first template, run, title, depth, start,
+  and restart settings of a generated part and of a pattern expanded into several parts reach every part (the restart
+  only the first file), the page run has its style, start, blank policy, and prefix, and the heading numbering and the
+  side of the first page reach the project.
+- `ProjectSubsystem_Load_AttachmentSettings_AreCarriedAndNamesAreUnique`: the description, relationship, media type, and
+  explicit name of an attachment are carried, the defaults differ between the project files and the extra files, the
+  names are relative to the project folder, and two attachments with one name are an error.

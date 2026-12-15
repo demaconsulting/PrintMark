@@ -3,8 +3,8 @@
 #
 # These requirements describe what the MarkdownParser unit must do: turn Markdown text into the document model,
 # including tables, figures, diagrams, code fence options, admonitions, and links between the files of a document, and
-# degrade what cannot be rendered to readable text with a diagnostic. Each is a child of the system requirement it
-# helps satisfy, and links down to the OTS requirements (Markdig) it relies on.
+# degrade what cannot be rendered to readable text with a diagnostic. Each states one observable criterion, is a child
+# of the system requirement it helps satisfy, and links down to the OTS requirements (Markdig) it relies on.
 
 sections:
   - title: PrintMarkLibrary Requirements
@@ -14,16 +14,29 @@ sections:
           - id: PrintMark-MarkdownParser-Sources
             title: >-
               The MarkdownParser shall parse each source it is given on its own and concatenate the blocks of all
-              sources in the order supplied, giving an empty document for no source or for a blank source, and
-              rejecting a null list or a null source.
+              sources in the order supplied.
             justification: |
               Chapters are separate files whose link definitions and front matter belong to them alone, so each
-              is parsed independently; the document order is the order the author listed the files. Null input is
-              a programming error that must be surfaced to the caller.
+              is parsed independently; the document order is the order the author listed the files.
             tests:
               - MarkdownParser_Parse_MultipleSources_ConcatenatesInOrder
+
+          - id: PrintMark-MarkdownParser-SourcesEmpty
+            title: >-
+              The MarkdownParser shall give an empty document for no source and no blocks for a blank source.
+            justification: |
+              Empty input is valid and must not fail or produce a diagnostic by accident.
+            tests:
               - MarkdownParser_Parse_NoSources_ReturnsEmptyDocument
               - MarkdownParser_Parse_BlankText_ReturnsNoBlocks
+
+          - id: PrintMark-MarkdownParser-SourcesNull
+            title: >-
+              The MarkdownParser shall reject a null list of sources with an ArgumentNullException and a null source
+              with an ArgumentException.
+            justification: |
+              Null input is a programming error that must be surfaced to the caller.
+            tests:
               - MarkdownParser_Parse_NullSources_ThrowsArgumentNullException
               - MarkdownParser_Parse_NullElement_ThrowsArgumentException
 
@@ -57,14 +70,25 @@ sections:
 
           - id: PrintMark-MarkdownParser-HeadingIds
             title: >-
-              The MarkdownParser shall give every heading a non-empty identifier derived from its text (lower-case
-              letters, digits, and underscores, with runs of white space and hyphens as one hyphen; a heading without
-              any of those gets the identifier "heading") that is unique within the document, including across sources,
-              by appending the first free numeric suffix to a repeated identifier.
+              The MarkdownParser shall give every heading a non-empty identifier derived from its text by the same
+              algorithm as the anchor that links use (the GitHub rules: lower-case letters, digits, marks, underscores,
+              and hyphens kept, spaces as hyphens, runs of hyphens preserved, other punctuation dropped; a heading
+              without any of those gets the identifier "heading").
             justification: |
-              Every heading needs an address that later stages can use. Chapters in different files often repeat a
-              heading such as "Introduction", and a heading made only of punctuation still needs an address, so
-              uniqueness must hold across the whole document for every heading.
+              Every heading needs an address that later stages can use, and a heading made only of punctuation still
+              needs one. One algorithm for the identifier and the anchor keeps a link written for a repository viewer
+              and the identifier of the heading from disagreeing.
+            tests:
+              - MarkdownParser_Parse_HeadingIds_AreSlugsMadeUnique
+              - MarkdownParser_Parse_HeadingIdAndAnchor_UseTheSameSlugAlgorithm
+
+          - id: PrintMark-MarkdownParser-HeadingIdsUnique
+            title: >-
+              The MarkdownParser shall make the identifier of every heading unique within the document, including across
+              sources, by appending the first free numeric suffix to a repeated identifier.
+            justification: |
+              Chapters in different files often repeat a heading such as "Introduction", so uniqueness must hold across
+              the whole document for every heading, also for headings made only of punctuation.
             tests:
               - MarkdownParser_Parse_HeadingIds_AreSlugsMadeUnique
               - MarkdownParser_Parse_HeadingIds_PunctuationOnlyHeadingsAreUnique
@@ -72,34 +96,57 @@ sections:
 
           - id: PrintMark-MarkdownParser-HeadingAnchors
             title: >-
-              The MarkdownParser shall give every heading the anchor that GitHub gives it (unique within its file) or
-              the identifier that the author wrote as a trailing {#id}, which is not printed as heading text, and the
-              name of the destination in the document that links to the heading jump to.
+              The MarkdownParser shall give every heading the anchor that GitHub gives it (unique within its file) and
+              the name of the destination in the document that links to the heading jump to.
             justification: |
               Authors write links to headings the way their repository shows them, so the same anchors must work in
-              the PDF file; a custom identifier lets a heading keep its address when its text changes.
+              the PDF file.
             tests:
               - MarkdownParser_Parse_AnchorInSameFile_LinksToHeadingDestination
               - MarkdownParser_Parse_AnchorVariants_StillResolve
 
+          - id: PrintMark-MarkdownParser-HeadingCustomIds
+            title: >-
+              The MarkdownParser shall use the identifier that the author wrote as a trailing {#id} of a heading as its
+              anchor and shall not print it as heading text.
+            justification: |
+              A custom identifier lets a heading keep its address when its text changes.
+            tests:
+              - MarkdownParser_Parse_AnchorVariants_StillResolve
+
           - id: PrintMark-MarkdownParser-InlineFormatting
             title: >-
-              The MarkdownParser shall parse emphasis, strong emphasis, strikethrough, code spans, soft and hard
-              line breaks, and character escapes and entities inside a paragraph or heading, keeping nested
-              formatting and the text.
+              The MarkdownParser shall parse emphasis, strong emphasis, strikethrough, and code spans inside a
+              paragraph or heading, keeping nested formatting and the text.
             justification: |
-              Inline formatting must change only how text looks. Escapes and entities must be resolved so that
-              the printed text is what the reader is meant to see, and a hard break must remain distinguishable
-              from a wrapped line.
+              Inline formatting must change only how text looks.
             tests:
               - MarkdownParser_Parse_InlineFormatting_MapsToModelKinds
               - MarkdownParser_Parse_NestedEmphasis_KeepsNesting
-              - MarkdownParser_Parse_LineBreaks_DistinguishSoftAndHard
-              - MarkdownParser_Parse_EscapesAndEntities_AreResolvedIntoOneTextRun
             children:
               - PrintMark-OTS-Markdig-Inlines
               - PrintMark-OTS-Markdig-Strikethrough
+
+          - id: PrintMark-MarkdownParser-InlineBreaks
+            title: >-
+              The MarkdownParser shall parse soft and hard line breaks inside a paragraph or heading and keep them
+              distinguishable.
+            justification: |
+              A hard break must remain distinguishable from a wrapped line.
+            tests:
+              - MarkdownParser_Parse_LineBreaks_DistinguishSoftAndHard
+            children:
               - PrintMark-OTS-Markdig-LineBreaks
+
+          - id: PrintMark-MarkdownParser-InlineEscapes
+            title: >-
+              The MarkdownParser shall resolve character escapes and entities inside a paragraph or heading into the
+              text that the reader is meant to see.
+            justification: |
+              Escapes and entities must be resolved so that the printed text is what the author wrote.
+            tests:
+              - MarkdownParser_Parse_EscapesAndEntities_AreResolvedIntoOneTextRun
+            children:
               - PrintMark-OTS-Markdig-Entities
 
           - id: PrintMark-MarkdownParser-Lists
@@ -128,18 +175,30 @@ sections:
           - id: PrintMark-MarkdownParser-CodeBlocks
             title: >-
               The MarkdownParser shall parse fenced and indented code blocks into code blocks that hold the code text
-              as written (with line endings normalized to line feeds, trailing blank lines at the end of the block
-              removed, and all other characters, spaces, and blank lines kept) and the language, which is the first word
-              of the info string after the opening fence, or the first class of an attribute block (none for an
-              indented block or a fence without one).
+              as written (with line endings, both CRLF and a lone CR, normalized to line feeds, trailing blank lines at
+              the end of the block removed, and all other characters, spaces, and blank lines kept).
             justification: |
-              Code is reproduced as written; the language is kept so that the code can be identified and highlighted,
-              and only the first word or class is the language because the rest of an info string holds attributes.
+              Code is reproduced as written; line endings are normalized so that the text does not depend on the
+              platform that wrote the file.
+            tests:
+              - MarkdownParser_Parse_FencedCode_KeepsTextAndLanguage
+              - MarkdownParser_Parse_CodeWithWindowsLineEndings_NormalizesToLineFeeds
+              - MarkdownParser_Parse_CodeWithLoneCarriageReturns_NormalizesToLineFeeds
+            children:
+              - PrintMark-OTS-Markdig-CommonMark
+
+          - id: PrintMark-MarkdownParser-CodeLanguage
+            title: >-
+              The MarkdownParser shall give a code block the language that is the first word of the info string after
+              the opening fence, or the first class of an attribute block (none for an indented block or a fence
+              without one).
+            justification: |
+              The language is kept so that the code can be identified and highlighted, and only the first word or class
+              is the language because the rest of an info string holds attributes.
             tests:
               - MarkdownParser_Parse_FencedCode_KeepsTextAndLanguage
               - MarkdownParser_Parse_FencedCodeWithAttributes_KeepsOnlyFirstWordAsLanguage
               - MarkdownParser_Parse_IndentedAndPlainFencedCode_HaveNoLanguage
-              - MarkdownParser_Parse_CodeWithWindowsLineEndings_NormalizesToLineFeeds
             children:
               - PrintMark-OTS-Markdig-CommonMark
 
@@ -168,86 +227,160 @@ sections:
             title: >-
               The MarkdownParser shall turn links, reference links, autolinks, and bare web addresses with an
               absolute http, https, or mailto target into links with a normalized address and a link text (the
-              address itself when there is no text), and shall turn every other link whose target cannot be followed
-              into its plain text with a diagnostic, showing the target as the text when the link has none.
+              address itself when there is no text).
             justification: |
-              Only absolute web and mail addresses, and targets inside the document, can be followed from a stand-alone
-              PDF file; other schemes (such as script or file addresses) must never become active links, but their
-              text, or the target when there is no text, must not be lost.
+              Absolute web and mail addresses can be followed from a stand-alone PDF file.
             tests:
               - MarkdownParser_Parse_AbsoluteLinks_BecomeLinksWithNormalizedAddresses
               - MarkdownParser_Parse_LinkWithoutText_ShowsAddress
-              - MarkdownParser_Parse_UnsupportedLinkWithoutText_ShowsTargetAsText
               - MarkdownParser_Parse_ReferenceLink_ResolvesDefinitionAndHidesIt
-              - MarkdownParser_Parse_RelativeAndAnchorLinks_BecomeTextWithWarnings
-              - MarkdownParser_Parse_UnsafeScheme_BecomesTextWithWarning
             children:
               - PrintMark-OTS-Markdig-Inlines
               - PrintMark-OTS-Markdig-AutoLinks
               - PrintMark-OTS-Markdig-AngleAutolinks
 
+          - id: PrintMark-MarkdownParser-LinksUnsupported
+            title: >-
+              The MarkdownParser shall turn every other link whose target cannot be followed (a scheme that is not
+              http, https, or mailto, an absolute path, a path that is not valid) into its plain text with a diagnostic
+              (PM0006), showing the target as the text when the link has none.
+            justification: |
+              Other schemes (such as script or file addresses) must never become active links, but their text, or the
+              target when there is no text, must not be lost.
+            tests:
+              - MarkdownParser_Parse_RelativeAndAnchorLinks_BecomeTextWithWarnings
+              - MarkdownParser_Parse_UnsafeScheme_BecomesTextWithWarning
+              - MarkdownParser_Parse_UnsupportedLinkWithoutText_ShowsTargetAsText
+
+          - id: PrintMark-MarkdownParser-LinksStrict
+            title: >-
+              The MarkdownParser shall, in strict mode, report every link that cannot be resolved as an error (a target
+              that cannot be linked, PM0006, as well as a heading or file of the document that is not found, PM0028),
+              also for plain Markdown files, and a warning otherwise, and shall report nothing for a link that
+              resolves.
+            justification: |
+              A build that publishes controlled documents must be able to refuse a document with any broken
+              cross-reference; a strict mode that let a link to a file outside the document without a base address pass
+              would defeat that purpose.
+            tests:
+              - MarkdownParser_Parse_UnresolvedLinkTargetStrict_IsErrorAndLaxIsWarning
+              - MarkdownParser_Parse_UnknownAnchorStrict_IsError
+              - MarkdownParser_Parse_ResolvedLinksStrict_ReportNothing
+
           - id: PrintMark-MarkdownParser-CrossFileLinks
             title: >-
               The MarkdownParser shall turn a link to a heading of the same file, to a heading of another file of the
               document, or to a file of the document (which goes to its first heading), written relative to the file
-              that holds the link and possibly pointing forward, into a link to the destination of that heading; shall
-              turn a link to a file outside the document into an absolute link under the base address when one is known;
-              and shall report a target that is not found, with its source and line, as a warning (an error in strict
-              mode) and keep the link text.
+              that holds the link and possibly pointing forward, into a link to the destination of that heading.
             justification: |
-              Documents are written as many linked files. The links must work in the printed or archived document, and a
-              broken cross-reference in a controlled document must be found when it is built, not by the reader.
+              Documents are written as many linked files. The links must work in the printed or archived document.
             tests:
               - MarkdownParser_Parse_AnchorInSameFile_LinksToHeadingDestination
               - MarkdownParser_Parse_LinkToLaterFile_ResolvesAnchor
               - MarkdownParser_Parse_LinkToFile_GoesToFirstHeading
               - MarkdownParser_Parse_ParentFolderPath_ResolvesAgainstLinkingFile
               - MarkdownParser_Parse_LinksInContainers_AreResolved
-              - MarkdownParser_Parse_UnknownAnchor_WarnsAndKeepsText
-              - MarkdownParser_Parse_UnknownAnchorStrict_IsError
-              - MarkdownParser_Parse_LinkToFileWithoutHeading_Warns
+
+          - id: PrintMark-MarkdownParser-CrossFileLinksOutside
+            title: >-
+              The MarkdownParser shall turn a link to a file outside the document into an absolute link under the base
+              address when one is known, and otherwise into its text with a diagnostic (PM0006).
+            justification: |
+              A PDF file cannot follow a path to a source file, but it can follow an address of the repository that
+              holds it; without a base address the author must be told that the link is lost.
+            tests:
               - MarkdownParser_Parse_FileOutsideDocument_WithoutBaseUrl_Warns
               - MarkdownParser_Parse_FileOutsideDocument_WithBaseUrl_BecomesAbsoluteLink
               - MarkdownParser_Parse_PathOutsideRoot_StaysUnsupported
               - MarkdownParser_Parse_ExternalAndUnsafeSchemes_AreAsBefore
 
+          - id: PrintMark-MarkdownParser-CrossFileLinksNotFound
+            title: >-
+              The MarkdownParser shall report a link target that is not found among the headings and files of the
+              document, with its source and line, as a warning and keep the link text.
+            justification: |
+              A broken cross-reference must be found when the document is built, not by the reader, and the text of the
+              author must not be lost.
+            tests:
+              - MarkdownParser_Parse_UnknownAnchor_WarnsAndKeepsText
+              - MarkdownParser_Parse_LinkToFileWithoutHeading_Warns
+
           - id: PrintMark-MarkdownParser-FrontMatter
             title: >-
-              The MarkdownParser shall skip a YAML front matter block at the start of a source without reporting it, and
-              shall hand its text with the line on which it starts to the caller, so that the caller can read it as
-              metadata with correct line numbers.
+              The MarkdownParser shall skip a YAML front matter block at the start of a source without reporting it.
             justification: |
-              Front matter is metadata, not text of the document; skipping it is normal, not a problem to report, yet
-              its values are the lowest level of the document metadata, so they must not be lost.
+              Front matter is metadata, not text of the document; skipping it is normal, not a problem to report.
             tests:
               - MarkdownParser_Parse_FrontMatter_IsSkippedAndLinesStayCorrect
-              - MarkdownParser_Parse_FrontMatter_SurfacedWithOffsetAndNotPrinted
             children:
               - PrintMark-OTS-Markdig-FrontMatter
+
+          - id: PrintMark-MarkdownParser-FrontMatterSurfaced
+            title: >-
+              The MarkdownParser shall hand the text of a front matter block with the line on which it starts to the
+              caller, so that the caller can read it as metadata with correct line numbers.
+            justification: |
+              The values of the front matter are the lowest level of the document metadata, so they must not be lost.
+            tests:
+              - MarkdownParser_Parse_FrontMatter_SurfacedWithOffsetAndNotPrinted
 
           - id: PrintMark-MarkdownParser-Tables
             title: >-
               The MarkdownParser shall parse pipe tables and grid tables into tables with a header (the rows above the
-              separator or the double rule), body rows, the alignment of each column, cells that keep their inline
-              formatting and links, cells that span several columns (grid tables), and relative column widths when a
-              line of the table is long, and shall write block content inside a cell as plain text with an
-              informational diagnostic.
+              separator or the double rule), body rows, the alignment of each column, and cells that keep their inline
+              formatting and links.
             justification: |
-              Tables carry the data of technical documents. The header, alignment, spans, and widths the author wrote
-              decide how the table can be set, and content that a cell cannot hold must be reported, not lost.
+              Tables carry the data of technical documents. The header and alignment the author wrote decide how the
+              table can be set.
             tests:
               - MarkdownParser_Table_PipeTable_ReadsHeaderBodyAndAlignment
               - MarkdownParser_Table_NoAlignmentColons_DefaultAlignment
               - MarkdownParser_Table_CellFormatting_KeptAsInlines
-              - MarkdownParser_Table_GridTableColumnSpan_SpansColumns
               - MarkdownParser_Table_GridTable_ReadsHeaderAndBody
               - MarkdownParser_Table_HeaderOnly_HasNoBody
-              - MarkdownParser_Table_RelativeWidths_OnlyWhenALineIsLong
-              - MarkdownParser_Table_BlockContentInCell_PlainTextWithInfo
               - MarkdownParser_Parse_Table_BecomesTableBlockWithoutDiagnostics
             children:
               - PrintMark-OTS-Markdig-PipeTables
               - PrintMark-OTS-Markdig-GridTables
+
+          - id: PrintMark-MarkdownParser-TableColumnSpans
+            title: >-
+              The MarkdownParser shall keep the number of columns that a cell of a grid table spans.
+            justification: |
+              A cell that spans several columns changes how the table can be set; the span the author wrote must reach
+              layout.
+            tests:
+              - MarkdownParser_Table_GridTableColumnSpan_SpansColumns
+
+          - id: PrintMark-MarkdownParser-TableRowSpans
+            title: >-
+              The MarkdownParser shall write a cell that spans several rows of a grid table in its own row, because a
+              row span is not supported, and report it once with an informational diagnostic (PM0001) with its source
+              and line.
+            justification: |
+              Only column spans are promised; a row span must not lose the content of the cell, and the author must be
+              told that the table differs from what was written.
+            tests:
+              - MarkdownParser_Table_RowSpan_FallsBackToOneRowAndReportsInfo
+
+          - id: PrintMark-MarkdownParser-TableWidths
+            title: >-
+              The MarkdownParser shall give the columns of a table relative widths taken from the separator when a line
+              of the table is long.
+            justification: |
+              The author sets the widths of wide tables with the dashes of the separator (the rule of Pandoc); short
+              tables take their widths from the content.
+            tests:
+              - MarkdownParser_Table_RelativeWidths_OnlyWhenALineIsLong
+
+          - id: PrintMark-MarkdownParser-TableCellContent
+            title: >-
+              The MarkdownParser shall write block content inside a table cell as plain text with an informational
+              diagnostic.
+            justification: |
+              Content that a cell cannot hold must be reported, not lost.
+            tests:
+              - MarkdownParser_Table_BlockContentInCell_PlainTextWithInfo
 
           - id: PrintMark-MarkdownParser-TableCaptions
             title: >-
@@ -267,22 +400,43 @@ sections:
             title: >-
               The MarkdownParser shall turn an image that stands alone in a paragraph into a figure that names the
               picture file (relative to the Markdown file, with the kind taken from its extension, and percent escapes
-              decoded), with the alternative text as caption (else the title; neither means a decorative picture), the
-              width and height of the attributes that follow it, and the alternative text for readers who cannot see
-              the picture; and shall never fetch a remote image but write its alternative text with a diagnostic.
+              decoded).
             justification: |
               Figures are numbered, listed, and tagged for accessibility, so the document needs them as figures, not as
-              text. Fetching an address while compiling would make the build depend on the network and leak the source.
+              text.
+            tests:
+              - MarkdownParser_Figure_StandaloneImage_AltTextIsCaptionAndAlt
+              - MarkdownParser_Figure_NotAlone_StaysParagraph
+              - MarkdownParser_Figure_Extension_LowerCase
+
+          - id: PrintMark-MarkdownParser-FigureCaptions
+            title: >-
+              The MarkdownParser shall give a figure the alternative text as caption (else the title; neither means a
+              decorative picture) and the alternative text for readers who cannot see the picture.
+            justification: |
+              The caption is numbered and listed; the alternative text is what an assistive technology announces.
             tests:
               - MarkdownParser_Figure_StandaloneImage_AltTextIsCaptionAndAlt
               - MarkdownParser_Figure_NoAlt_TitleIsCaption
               - MarkdownParser_Figure_NoAltNoTitle_IsDecorative
               - MarkdownParser_Figure_FormattedAlt_CaptionKeepsFormatting
+
+          - id: PrintMark-MarkdownParser-FigureSizes
+            title: >-
+              The MarkdownParser shall give a figure the width and height of the attributes that follow its image.
+            justification: |
+              The author chooses the size of a picture with the attributes of Pandoc.
+            tests:
               - MarkdownParser_Figure_PandocAttributes_ReadWidthAndHeight
               - MarkdownParser_Figure_PandocAttributes_BothAndInvalid
-              - MarkdownParser_Figure_NotAlone_StaysParagraph
+
+          - id: PrintMark-MarkdownParser-FigureRemote
+            title: >-
+              The MarkdownParser shall never fetch a remote image but write its alternative text with a diagnostic.
+            justification: |
+              Fetching an address while compiling would make the build depend on the network and leak the source.
+            tests:
               - MarkdownParser_Figure_RemoteImage_NotFetchedAndReported
-              - MarkdownParser_Figure_Extension_LowerCase
 
           - id: PrintMark-MarkdownParser-InlineImages
             title: >-
@@ -301,17 +455,31 @@ sections:
             title: >-
               The MarkdownParser shall turn a fenced code block of a diagram language (Mermaid, PlantUML, or Vega-Lite)
               into a figure whose picture is the diagram text, with a caption, alternative text, and size from the
-              attributes after the language (with or without braces), and the code block as the fallback to show when
-              the diagram cannot be drawn; code blocks of every other language stay code blocks.
+              attributes after the language (with or without braces).
             justification: |
-              Diagrams written as text keep documentation reviewable and reproducible. A diagram that cannot be drawn
-              must still leave its source in the document.
+              Diagrams written as text keep documentation reviewable and reproducible.
             tests:
               - MarkdownParser_Figure_DiagramFence_BecomesFigure
               - MarkdownParser_Figure_DiagramAttributes_CaptionAndWidth
               - MarkdownParser_Figure_DiagramAltAttribute_UsedAsAlt
-              - MarkdownParser_Figure_OtherCode_Unchanged
+
+          - id: PrintMark-MarkdownParser-DiagramFallback
+            title: >-
+              The MarkdownParser shall keep the code block of a diagram as the fallback to show when the diagram cannot
+              be drawn.
+            justification: |
+              A diagram that cannot be drawn must still leave its source in the document.
+            tests:
+              - MarkdownParser_Figure_DiagramFence_BecomesFigure
               - MarkdownParser_Parse_DiagramFence_FallbackHasNoCodeOptions
+
+          - id: PrintMark-MarkdownParser-DiagramsOtherCode
+            title: >-
+              The MarkdownParser shall keep code blocks of every other language as code blocks.
+            justification: |
+              Only the languages of diagrams become figures.
+            tests:
+              - MarkdownParser_Figure_OtherCode_Unchanged
 
           - id: PrintMark-MarkdownParser-Admonitions
             title: >-
@@ -328,20 +496,36 @@ sections:
 
           - id: PrintMark-MarkdownParser-UnsupportedHtml
             title: >-
-              The MarkdownParser shall drop HTML comments (block and inline) silently, shall keep only the text of other
-              HTML blocks and of text surrounded by inline HTML tags, and shall report each such construct with a
-              diagnostic.
+              The MarkdownParser shall drop HTML comments (block and inline) silently.
             justification: |
-              HTML is not interpreted. Comments are invisible by definition, so dropping them loses nothing;
-              everything else is reported because the author may have expected it to be rendered.
+              HTML is not interpreted. Comments are invisible by definition, so dropping them loses nothing.
             tests:
-              - MarkdownParser_Parse_HtmlBlock_KeepsTextWithWarning
               - MarkdownParser_Parse_HtmlComment_IsDroppedWithoutWarning
               - MarkdownParser_Parse_InlineHtmlComment_IsDroppedWithoutWarning
-              - MarkdownParser_Parse_InlineHtml_DropsTagsKeepsTextWithWarnings
             children:
               - PrintMark-OTS-Markdig-HtmlBlocks
               - PrintMark-OTS-Markdig-InlineHtml
+
+          - id: PrintMark-MarkdownParser-UnsupportedHtmlText
+            title: >-
+              The MarkdownParser shall keep only the visible text of other HTML blocks and of text surrounded by inline
+              HTML tags, so that a greater-than sign inside a quoted attribute value does not end a tag.
+            justification: |
+              HTML is not interpreted, but its words must not be lost, and the markup of a tag must not leak into the
+              text.
+            tests:
+              - MarkdownParser_Parse_HtmlBlock_KeepsTextWithWarning
+              - MarkdownParser_Parse_InlineHtml_DropsTagsKeepsTextWithWarnings
+              - MarkdownParser_Parse_HtmlBlockWithQuotedGreaterThan_KeepsOnlyVisibleText
+
+          - id: PrintMark-MarkdownParser-UnsupportedHtmlReport
+            title: >-
+              The MarkdownParser shall report each HTML construct other than a comment with a diagnostic.
+            justification: |
+              The author may have expected the HTML to be rendered and must be told that it is not.
+            tests:
+              - MarkdownParser_Parse_HtmlBlock_KeepsTextWithWarning
+              - MarkdownParser_Parse_InlineHtml_DropsTagsKeepsTextWithWarnings
 
           - id: PrintMark-MarkdownParser-UnsupportedFootnotes
             title: >-
@@ -371,12 +555,20 @@ sections:
           - id: PrintMark-MarkdownParser-NeverFails
             title: >-
               The MarkdownParser shall return a document for any text, including malformed or excessively nested
-              Markdown, and shall report content it had to cut off.
+              Markdown.
             justification: |
               Markdown has no syntax errors, and a compiler that throws on odd input is unusable on real files.
-              Pathological nesting must be cut off and reported rather than exhaust the stack.
+              Pathological nesting must be cut off rather than exhaust the stack.
             tests:
               - MarkdownParser_Parse_OddInput_NeverThrows
               - MarkdownParser_Parse_ExcessiveNesting_IsCutOffWithWarning
             children:
               - PrintMark-OTS-Markdig-NestingLimit
+
+          - id: PrintMark-MarkdownParser-NeverFailsReport
+            title: >-
+              The MarkdownParser shall report content that it had to cut off.
+            justification: |
+              The author must be told that part of the text was not parsed as Markdown.
+            tests:
+              - MarkdownParser_Parse_ExcessiveNesting_IsCutOffWithWarning

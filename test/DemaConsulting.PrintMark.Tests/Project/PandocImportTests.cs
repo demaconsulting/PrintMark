@@ -160,7 +160,7 @@ public class PandocImportTests
     {
         // Act
         var (model, diagnostics) = Import(
-            "input-files: [a.md]\nciteproc: true\nbibliography: refs.bib\ncsl: style.csl\ninclude-in-header: h.html\ninclude-before-body: b.html\ninclude-after-body: a.html\npdf-engine: xelatex\npdf-engine-opt: -x\nfrom: markdown\nmystery-key: 1\n");
+            string.Join('\n', "input-files: [a.md]", "citeproc: true", "bibliography: refs.bib", "csl: style.csl", "include-in-header: h.html", "include-before-body: b.html", "include-after-body: a.html", "pdf-engine: xelatex", "pdf-engine-opt: -x", "from: markdown", "mystery-key: 1", string.Empty));
 
         // Assert: nine ignored keys give nine Info diagnostics and the one real unknown key gives one warning
         Assert.NotNull(model);

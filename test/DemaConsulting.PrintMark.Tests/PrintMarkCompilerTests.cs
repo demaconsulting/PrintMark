@@ -912,4 +912,54 @@ public class PrintMarkCompilerTests
         Assert.StartsWith("%PDF-", Encoding.Latin1.GetString(File.ReadAllBytes(scratch.PathOf("root/out/doc.pdf")), 0, 5), StringComparison.Ordinal);
         Assert.Throws<ArgumentNullException>(() => compiler.Compile(sources, (Scope)null!, "x.pdf"));
     }
+
+    /// <summary>
+    ///     Proves that a compilation that throws leaves a writable stream empty and open: nothing is written to it, and the
+    ///     caller can still use it.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_Compile_Stream_FailedCompilation_WritesNothingToTheStream()
+    {
+        // Arrange: two sources with one name make the compilation throw
+        using var stream = new MemoryStream();
+        MarkdownSource[] sources = [new("doc.md", "# A\n"), new("doc.md", "# B\n")];
+
+        // Act
+        Assert.Throws<ArgumentException>(() => new PrintMarkCompiler().Compile(sources, stream));
+
+        // Assert: nothing was written, and the stream is still open and writable
+        Assert.Equal(0, stream.Length);
+        Assert.True(stream.CanWrite);
+    }
+
+    /// <summary>
+    ///     Proves that the PDF file replaces a hard link at its path: the name becomes the new document and the file that
+    ///     shared its content is unchanged (skipped where the machine cannot create hard links).
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_Compile_FilePath_DestinationIsLink_ReplacesTheLinkAndLeavesItsTarget()
+    {
+        // Arrange: a hard link inside the root to a file that is also inside it
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        var other = scratch.WriteText("root/other.txt", "precious");
+        if (!scratch.CanCreateLink(LinkKind.HardLink, out var reason))
+        {
+            if (ScratchDirectory.IsLinkRequired(LinkKind.HardLink))
+            {
+                Assert.Fail(reason);
+            }
+
+            Assert.Skip(reason);
+        }
+
+        Assert.True(scratch.TryCreateLink(LinkKind.HardLink, "root/out.pdf", "root/other.txt", out _, out reason), reason);
+        using var scope = Scope.Create(new ScopeOptions { BaseDirectory = scratch.PathOf("root"), LinkMode = LinkMode.Follow, AllowHardLinks = true });
+
+        // Act
+        new PrintMarkCompiler().Compile([new MarkdownSource("doc.md", "# Title\n")], scope, "out.pdf");
+
+        // Assert: the name holds the PDF file and the other name still holds the old content
+        Assert.StartsWith("%PDF-", Encoding.Latin1.GetString(File.ReadAllBytes(scratch.PathOf("root/out.pdf")), 0, 5), StringComparison.Ordinal);
+        Assert.Equal("precious", File.ReadAllText(other));
+    }
 }

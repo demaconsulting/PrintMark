@@ -104,7 +104,7 @@ package PrintMarkLibrary_DocumentModel {
     }
 
     attribute def CodeOptions {
-        doc /* What the attributes of a code fence ask for: a font size, line numbers, highlighted lines, wrapping, and a caption. */
+        doc /* What the attributes of a code fence ask for: a font size, line numbers, highlighted lines (a private read-only copy of the list that was given), wrapping, and a caption. */
         attribute fontSize : Real [0..1];
         attribute lineNumbers : Boolean;
         attribute firstLine : Integer;
@@ -114,7 +114,7 @@ package PrintMarkLibrary_DocumentModel {
     }
 
     attribute def Admonition :> Block {
-        doc /* A box that sets a note, warning, or similar apart from the text. */
+        doc /* A box that sets a note, warning, or similar apart from the text; its blocks are a private read-only copy of the list that was given. */
         attribute kind : String;
         attribute title : String [0..1];
         attribute blocks : Block [0..*];

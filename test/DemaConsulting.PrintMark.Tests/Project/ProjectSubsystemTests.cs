@@ -362,6 +362,113 @@ public class ProjectSubsystemTests
     }
 
     /// <summary>
+    ///     Proves that the three limits of the YAML reader are inclusive through the loader: a project file of exactly
+    ///     1,048,576 characters, with nodes at exactly 50,000, and nested to exactly 32 levels is read without a limit
+    ///     problem, and one more of each is a PM0012 error that names the limit and carries a line.
+    /// </summary>
+    [Fact]
+    public void ProjectSubsystem_Load_YamlLimits_AreInclusiveAndNameTheLimit()
+    {
+        // Arrange: the nodes are the root map (1), the value of printmark (1), the files list and its entry (2), the
+        // metadata map (1), the list (1), and its items; the depth is 1 for the root and 1 more for each bracket
+        const string Head = "printmark: 1\nfiles: [a.md]\n";
+        string Nodes(int items) => Head + "metadata: {list: [" + string.Join(',', Enumerable.Repeat("1", items)) + "]}\n";
+        string Depth(int brackets) => Head + "metadata: " + new string('[', brackets) + new string(']', brackets) + "\n";
+        string Size(int length) => Head + "#" + new string('x', length - Head.Length - 1);
+        var cases = new Dictionary<string, (string Text, string Limit)>
+        {
+            ["nodes-at.yaml"] = (Nodes(YamlReader.MaxNodes - 6), string.Empty),
+            ["nodes-over.yaml"] = (Nodes(YamlReader.MaxNodes - 5), "limit of 50000 nodes"),
+            ["depth-at.yaml"] = (Depth(YamlReader.MaxDepth - 1), string.Empty),
+            ["depth-over.yaml"] = (Depth(YamlReader.MaxDepth), "limit of 32 levels"),
+            ["size-at.yaml"] = (Size(YamlReader.MaxTextLength), string.Empty),
+            ["size-over.yaml"] = (Size(YamlReader.MaxTextLength + 1), "limit of 1048576 characters")
+        };
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "x\n");
+        foreach (var (name, (text, _)) in cases)
+        {
+            Write(scratch, name, text);
+        }
+
+        // Act / Assert
+        foreach (var (name, (_, limit)) in cases)
+        {
+            var project = Load(scratch, name);
+            if (limit.Length == 0)
+            {
+                Assert.DoesNotContain(project.Diagnostics, d => d.Message.Contains("limit of", StringComparison.Ordinal));
+                continue;
+            }
+
+            var problem = Assert.Single(project.Diagnostics, d => d.Message.Contains("limit of", StringComparison.Ordinal));
+            Assert.Equal((DiagnosticSeverity.Error, DiagnosticCodes.ProjectFileProblem, name), (problem.Severity, problem.Code, problem.Source));
+            Assert.Contains(limit, problem.Message, StringComparison.Ordinal);
+            Assert.True(problem.Line > 0);
+        }
+    }
+
+    /// <summary>
+    ///     Proves decision D4 for the project as a whole: strict mode makes the ignored Pandoc template an error, a project
+    ///     file that cannot be used reports its warnings as errors too, and without strict the same files only warn.
+    /// </summary>
+    [Fact]
+    public void ProjectSubsystem_Load_Strict_FailedProjectAndPandocTemplate_AreErrors()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "x\n");
+        Write(scratch, "defaults.yaml", "input-files: [a.md]\ntemplate: t.html\nfrom: markdown\n");
+        Write(scratch, "failed-strict.yaml", "printmark: 1\nstrict: true\noutputs: x.pdf\n");
+        Write(scratch, "failed-lax.yaml", "printmark: 1\noutputs: x.pdf\n");
+
+        // Act
+        var lax = Load(scratch, "defaults.yaml");
+        var strict = Load(scratch, "defaults.yaml", new ProjectOverrides { Strict = true });
+        var failedStrict = Load(scratch, "failed-strict.yaml");
+        var failedLax = Load(scratch, "failed-lax.yaml");
+
+        // Assert: the template warning becomes an error and the Info of the other ignored key stays Info
+        Assert.False(lax.HasErrors);
+        Assert.Contains(lax.Diagnostics, d => d is { Code: DiagnosticCodes.PandocKeyIgnored, Severity: DiagnosticSeverity.Warning });
+        Assert.True(strict.HasErrors);
+        Assert.Contains(strict.Diagnostics, d => d is { Code: DiagnosticCodes.PandocKeyIgnored, Severity: DiagnosticSeverity.Error });
+        Assert.Contains(strict.Diagnostics, d => d is { Code: DiagnosticCodes.PandocKeyIgnored, Severity: DiagnosticSeverity.Info });
+        Assert.DoesNotContain(strict.Diagnostics, d => d.Severity == DiagnosticSeverity.Warning);
+
+        // Assert: a failed project file keeps its unknown-key warning under lax and has none under strict
+        Assert.Contains(failedLax.Diagnostics, d => d is { Code: DiagnosticCodes.UnknownKey, Severity: DiagnosticSeverity.Warning });
+        Assert.Contains(failedStrict.Diagnostics, d => d is { Code: DiagnosticCodes.UnknownKey, Severity: DiagnosticSeverity.Error });
+        Assert.DoesNotContain(failedStrict.Diagnostics, d => d.Severity == DiagnosticSeverity.Warning);
+    }
+
+    /// <summary>
+    ///     Proves bug B4 for the subsystem: the names of the attachments of a project do not depend on the base folder of
+    ///     the scope that the project is loaded through (the same project loaded below two base folders gives the same names).
+    /// </summary>
+    [Fact]
+    public void ProjectSubsystem_Load_AttachmentNames_DoNotDependOnWorkingFolder()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "w/p/printmark.yaml", "printmark: 1\nfiles: [a.md]\ntheme: [themes/t.yaml]\nattachments:\n  project-files: true\n  files: [data/r.csv, {path: a.md, name: copy/a.md}]\n");
+        Write(scratch, "w/p/a.md", "x\n");
+        Write(scratch, "w/p/themes/t.yaml", "printmark-theme: 1\n");
+        Write(scratch, "w/p/data/r.csv", "a\n");
+
+        // Act
+        using var wide = Scope.Trusted(scratch.Path);
+        using var narrow = Scope.Trusted(Path.Join(scratch.Path, "w", "p"));
+        var fromWide = PrintMarkProject.Load(wide, "w/p/printmark.yaml");
+        var fromNarrow = PrintMarkProject.Load(narrow, "printmark.yaml");
+
+        // Assert
+        var expected = new[] { "printmark.yaml", "themes/t.yaml", "data/r.csv", "copy/a.md" };
+        Assert.Equal(expected, fromWide.Attachments.Select(file => file.Name));
+        Assert.Equal(expected, fromNarrow.Attachments.Select(file => file.Name));
+    }
+
+    /// <summary>
     ///     Proves that an output name that uses a field that is known only after layout (<c>{page}</c>, <c>{pages}</c>) is
     ///     refused with PM0016 and no resolved path, while a static field is accepted.
     /// </summary>

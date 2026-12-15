@@ -45,6 +45,9 @@ package PrintMarkLibrary_ProjectFile {
         attribute numbered : Boolean;
         attribute title : String [0..1];
         attribute depth : Integer [0..1];
+        attribute groups : String [0..*];
+        attribute anchors : Boolean [0..1];
+        attribute signatureFields : Boolean [0..1];
     }
 
     attribute def RunSpec {
@@ -55,11 +58,28 @@ package PrintMarkLibrary_ProjectFile {
         attribute prefix : String [0..1];
     }
 
+    attribute def AttachmentEntry {
+        doc /* One extra file of the attachments key: a path, and optionally a name (a relative name, checked when the project file is read), a description, a media type, and a relationship. */
+        attribute path : String;
+        attribute name : String [0..1];
+        attribute description : String [0..1];
+        attribute mediaType : String [0..1];
+        attribute relationship : String [0..1];
+    }
+
     attribute def AttachmentSpec {
         doc /* The attachments key of a project: whether the sources and the project files are embedded, the relationship, and the extra files. */
         attribute sources : Boolean;
         attribute projectFiles : Boolean;
-        attribute files : String [0..*];
+        attribute files : AttachmentEntry [0..*];
+        attribute relationship : String;
+    }
+
+    attribute def AttachmentFile {
+        doc /* A file that was read to be embedded in the PDF file: its name (relative to the folder of the project file, or to the common folder of the inputs when there is no project file), bytes, media type, description, and relationship. */
+        attribute name : String;
+        attribute mediaType : String;
+        attribute description : String [0..1];
         attribute relationship : String;
     }
 
@@ -73,16 +93,22 @@ package PrintMarkLibrary_ProjectFile {
         attribute themeFiles : String [0..*];
         attribute resourcePath : String [0..*];
         attribute numberHeadings : Boolean;
+        attribute headingDepth : Integer [0..1];
         attribute firstPageSide : String [0..1];
         attribute strict : Boolean;
+        attribute hasPageRuns : Boolean;
+        attribute tocDepth : Integer [0..1];
+        attribute tocTitle : String [0..1];
         attribute linkBaseUrl : String [0..1];
+        attribute linkRootFolder : String;
+        attribute pdfA : String [0..1];
         attribute parts : PartSpec [0..*];
         attribute runs : RunSpec [0..*];
         attribute attachments : AttachmentSpec [0..1];
     }
 
     part def ProjectFile {
-        doc /* Binds a native project file to the model of the project (parts, page runs, heading numbers, table of contents defaults, link base address, PDF/A level, and attachments), resolves the paths in it, and reports what is wrong or unknown. */
+        doc /* Binds a native project file to the model of the project (parts, page runs, heading numbers and depth, table of contents defaults, link base address, PDF/A level, and attachments with their names checked), resolves the paths in it, and reports what is wrong or unknown; a project without usable content, an empty part identifier, and an unsafe attachment name are errors. */
 
         metadata info : SoftwareInfo {
             sourceFiles = (

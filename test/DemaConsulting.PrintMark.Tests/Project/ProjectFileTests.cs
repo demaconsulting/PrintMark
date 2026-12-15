@@ -232,6 +232,30 @@ public class ProjectFileTests
     }
 
     /// <summary>
+    ///     Proves that a rooted path is kept as written (the scope decides whether it is allowed) and that a malformed path,
+    ///     such as one with a NUL character, is refused as a problem and not thrown.
+    /// </summary>
+    [Fact]
+    public void ProjectFile_Paths_Resolve_RootedPathIsKeptAndMalformedIsRefused()
+    {
+        // Arrange
+        var rooted = OperatingSystem.IsWindows() ? "C:/data/a.md" : "/data/a.md";
+
+        // Act
+        var kept = ProjectPaths.TryResolve(rooted, "proj", "proj", out var keptPath, out _);
+        var malformed = ProjectPaths.TryResolve("bad\0name.md", "proj", "proj", out _, out var problem);
+        var (model, diagnostics) = Parse("printmark: 1\nfiles: [\"bad\\0name.md\"]\n");
+
+        // Assert
+        Assert.True(kept);
+        Assert.Equal(rooted, keptPath);
+        Assert.False(malformed);
+        Assert.Contains("not a valid path", problem, StringComparison.Ordinal);
+        Assert.Null(model);
+        Assert.Contains(diagnostics, d => d.Severity == DiagnosticSeverity.Error && d.Message.Contains("not a valid path", StringComparison.Ordinal));
+    }
+
+    /// <summary>
     ///     Proves that <c>pdfa</c> reads the four levels and rejects any other value, and that a project without it has no
     ///     level.
     /// </summary>

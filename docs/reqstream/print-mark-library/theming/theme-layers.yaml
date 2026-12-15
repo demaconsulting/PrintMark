@@ -25,16 +25,31 @@ sections:
 
               - id: PrintMark-ThemeLayers-Merge
                 title: >-
-                  The ThemeLayers shall merge layers from the lowest to the highest so that maps merge by key, a
-                  scalar or a list of a higher layer replaces the one below, the keyword none removes whatever the
-                  lower layers have at that place, and a layer that is missing is skipped.
+                  The ThemeLayers shall merge layers from the lowest to the highest so that maps merge by key and a
+                  scalar or a list of a higher layer replaces the one below.
                 justification: |
-                  A layer must be able to change one key of a deeply nested value without restating the rest, and to
-                  remove a thing that a lower layer defined, such as a header.
+                  A layer must be able to change one key of a deeply nested value without restating the rest.
                 tests:
                   - ThemeLayers_Layer_MapsMergeByKeyAndScalarsReplace
                   - ThemeLayers_Layer_ListReplacesLowerList
+
+              - id: PrintMark-ThemeLayers-MergeNone
+                title: >-
+                  The ThemeLayers shall remove, when a higher layer gives the keyword none, whatever the lower layers
+                  have at that place.
+                justification: |
+                  A layer must be able to remove a thing that a lower layer defined, such as a header, which an
+                  empty value could not express.
+                tests:
                   - ThemeLayers_Layer_NoneReplacesLowerNode
+
+              - id: PrintMark-ThemeLayers-MergeMissingLayers
+                title: >-
+                  The ThemeLayers shall skip a layer that is missing, and give an empty tree when no layer is given.
+                justification: |
+                  A theme file that could not be read or an option that was not given must not stop the other layers
+                  from being merged.
+                tests:
                   - ThemeLayers_Layer_MissingLayers_AreSkipped
 
               - id: PrintMark-ThemeLayers-PageLayers
@@ -80,18 +95,38 @@ sections:
 
               - id: PrintMark-ThemeLayers-ThemeFiles
                 title: >-
-                  The ThemeLayers shall read a theme from text or from a file through the file scope, drop the keys
-                  of the header from the tree, and report a problem, giving no tree, for a file that is missing, that
-                  does not start with the header of this version, that is not a map of keys, or that the YAML reader
-                  rejects.
+                  The ThemeLayers shall read a theme from text or from a file through the file scope and drop the keys
+                  of the header from the tree.
                 justification: |
-                  Theme files are written by people; every way in which one can be unusable must be named rather than
-                  leaving a half-read theme, and the version header lets the format change later.
+                  A theme file is read only where the file scope allows it, and the keys that describe the file are
+                  not theme settings and must not reach the merged tree.
                 children:
                   - PrintMark-Shared-FileScope-TryRead
                 tests:
                   - ThemeLayers_FromText_HeaderAndShape_AreChecked
                   - ThemeLayers_LoadFile_GoodAndBadFiles_GiveTreeOrProblem
+
+              - id: PrintMark-ThemeLayers-ThemeFileProblems
+                title: >-
+                  The ThemeLayers shall report a problem, giving no tree, for a theme file that is missing, that does
+                  not start with the header of this version, that is not a map of keys, or that the YAML reader
+                  rejects.
+                justification: |
+                  Theme files are written by people; every way in which one can be unusable must be named rather than
+                  leaving a half-read theme, and the version header lets the format change later.
+                tests:
+                  - ThemeLayers_FromText_HeaderAndShape_AreChecked
+                  - ThemeLayers_LoadFile_GoodAndBadFiles_GiveTreeOrProblem
+
+              - id: PrintMark-ThemeLayers-TextExtends
+                title: >-
+                  The ThemeLayers shall report an error, giving no tree, for theme text that extends anything other
+                  than the built-in theme named default.
+                justification: |
+                  Theme text has no file to resolve another name against; dropping the inheritance without a word
+                  would give a theme that silently lacks the values of its parent.
+                tests:
+                  - ThemeLayers_FromText_ExtendsOtherThanDefault_IsReportedAsError
 
               - id: PrintMark-ThemeLayers-Extends
                 title: >-
@@ -105,25 +140,65 @@ sections:
 
               - id: PrintMark-ThemeLayers-ExtendsLimits
                 title: >-
-                  The ThemeLayers shall report a theme cycle, giving no tree, for themes that extend each other, for a
-                  theme that extends itself, and for a chain of more than eight themes.
+                  The ThemeLayers shall report a theme cycle, giving no tree, for themes that extend each other and for
+                  a theme that extends itself.
                 justification: |
-                  A chain that never ends must not hang or exhaust a compilation; a limit on its depth also keeps a
-                  mistake from loading an unbounded number of files.
+                  A chain that never ends must not hang or exhaust a compilation.
                 tests:
                   - ThemeLayers_LoadFile_ExtendsCycle_IsThemeCycle
+
+              - id: PrintMark-ThemeLayers-ExtendsDepth
+                title: >-
+                  The ThemeLayers shall report a theme cycle, giving no tree, for a chain of more than eight themes
+                  that extend one another, and shall load a chain of eight.
+                justification: |
+                  A limit on the depth of the chain keeps a mistake from loading an unbounded number of files.
+                tests:
                   - ThemeLayers_LoadFile_ExtendsChainDepth_IsLimited
 
               - id: PrintMark-ThemeLayers-ResourcePaths
                 title: >-
                   The ThemeLayers shall find the font files and the images of page templates that a theme names first
-                  beside the theme file that names them and then in the resource folders of the project, leave a path
-                  that has a field in it for the time the page is made, and keep each path relative to the file that
-                  named it when themes are layered.
+                  beside the theme file that names them and then in the resource folders of the project.
                 justification: |
-                  A theme is moved together with its fonts and images, and shared resources live in project folders; a
-                  path must keep working however the layers were combined.
+                  A theme is moved together with its fonts and images, and shared resources live in project folders.
                 tests:
                   - ThemeLayers_LoadFile_FontPaths_AreFoundBesideTheFileThenInResourceFolders
+                  - ThemeLayers_LoadFile_ImagePaths_AreFoundBesideTheFileAndFieldPathsAreAnchored
+
+              - id: PrintMark-ThemeLayers-ResourceOrigin
+                title: >-
+                  The ThemeLayers shall keep each font and image path relative to the theme file that named it when
+                  themes are layered, so that a theme that extends another finds the resources of each in the folder
+                  of the file that names them.
+                justification: |
+                  A path must keep working however the layers were combined; a theme in one folder must not find the
+                  file of a theme in another folder that has the same relative path.
+                tests:
                   - ThemeLayers_LoadFile_FontPathOfExtendedTheme_StaysRelativeToItsOwnFile
-                  - ThemeLayers_LoadFile_ImagePaths_AreFoundBesideTheFileAndFieldPathsAreKept
+                  - ThemeLayers_LoadFile_NestedThemeFieldPaths_KeepTheFolderOfTheNamingTheme
+
+              - id: PrintMark-ThemeLayers-ResourceFields
+                title: >-
+                  The ThemeLayers shall keep the field in an image path that has a field in it for the time the page
+                  is made, and shall anchor the path to the folder that holds its static folder part: the folder of
+                  the theme file that names it first, then the resource folders of the project.
+                justification: |
+                  Which file a field chooses is known only when the page is made, but the folder of a theme-local
+                  image is known when the theme is read; without the folder the image of a nested theme could not be
+                  found, or another theme's image would be taken.
+                tests:
+                  - ThemeLayers_LoadFile_ImagePaths_AreFoundBesideTheFileAndFieldPathsAreAnchored
+                  - ThemeLayers_LoadFile_NestedThemeFieldPaths_KeepTheFolderOfTheNamingTheme
+                  - ThemeLayers_LoadFile_FieldPathInResourceFolder_IsAnchoredToTheResourceFolder
+
+              - id: PrintMark-ThemeLayers-ResourceOverrides
+                title: >-
+                  The ThemeLayers shall resolve the font and image paths of any theme tree, such as the overrides of a
+                  project, with the same rule as the theme files, against a given folder first and then the resource
+                  folders of the project.
+                justification: |
+                  A font or image that the overrides of a project name must be found where the project file is, as it
+                  is for a theme file; one rule for every tree keeps the two from drifting apart.
+                tests:
+                  - ThemeLayers_ResolveResources_FontAndImagePaths_AreResolvedAgainstFolderAndResourcePath

@@ -18,7 +18,7 @@ package PrintMarkLibrary_DocumentMetadata {
     }
 
     attribute def MetaMap :> MetaValue {
-        doc /* A map of values; the root of the metadata is always a map. The map is modeled as parallel key and value lists, in the order the keys were first added. */
+        doc /* A map of values; the root of the metadata is always a map. The map is modeled as parallel key and value lists, in the order the keys were first added; the order is a guarantee of the type, kept by an ordered collection and not by a hash table. */
         attribute entries_key : String [0..*];
         attribute entries_value : MetaValue [0..*];
     }

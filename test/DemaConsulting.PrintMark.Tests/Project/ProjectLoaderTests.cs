@@ -531,6 +531,31 @@ public class ProjectLoaderTests
     }
 
     /// <summary>
+    ///     Proves that strict mode (from the command line) makes the warning for the ignored Pandoc template an error, as it
+    ///     does for every warning of the load, while Info stays Info and the lax load only warns.
+    /// </summary>
+    [Fact]
+    public void ProjectLoader_Load_Strict_IgnoredPandocTemplate_BecomesError()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "defaults.yaml", "input-files: [a.md]\ntemplate: t.html\nfilters: [x.lua]\n");
+        Write(scratch, "a.md", "x\n");
+
+        // Act
+        var lax = Load(scratch, "defaults.yaml");
+        var strict = Load(scratch, "defaults.yaml", new ProjectOverrides { Strict = true });
+
+        // Assert
+        Assert.False(lax.HasErrors);
+        var warning = Assert.Single(lax.Diagnostics, d => d.Severity == DiagnosticSeverity.Warning);
+        Assert.Equal(DiagnosticCodes.PandocKeyIgnored, warning.Code);
+        Assert.True(strict.HasErrors);
+        Assert.Equal(DiagnosticSeverity.Error, Assert.Single(strict.Diagnostics, d => d.Message.Contains("template", StringComparison.Ordinal)).Severity);
+        Assert.Contains(strict.Diagnostics, d => d is { Code: DiagnosticCodes.PandocKeyIgnored, Severity: DiagnosticSeverity.Info });
+    }
+
+    /// <summary>
     ///     Proves bug B4 for plain files: the names of the embedded sources are relative to the common folder of the inputs,
     ///     so the same sources compiled through scopes with different base folders embed the same names and the PDF files
     ///     have the same bytes.

@@ -30,7 +30,9 @@ All public types are immutable and safe to share between threads.
   the list that is set), `Language` (default `en-US`), `PageSize`, `Justify`, `NumberHeadings`, `PdfA`, and
   `AttachSources` (all four `null` by default, so that the theme or the project decides), `CreationDate` (default
   none), `CompressStreams` (default on), `ImageScope` (the scope through which pictures are read, default none), and
-  `LinkBaseUrl` (default none).
+  `LinkBaseUrl` (default none). The options remember whether `Language` and `Keywords` were set (the internal
+  `LanguageSet` and `KeywordsSet`): a value that is set, also `en-US` or an empty list, counts as given and takes the
+  place of the project's value, while an option that is not set leaves the project's value alone.
 - `CompileResult` (record): `Diagnostics` (a read-only copy of the list given; the list and its entries must not be
   null), `PageCount` (at least 1), and `Success` (no diagnostic of severity error).
 - `MarkdownSource` (record): `Name` (not null or empty, unique within one compilation) and `Text` (not null, may be
@@ -42,7 +44,10 @@ All public types are immutable and safe to share between threads.
   *ProjectLoader Design*.
 - `ProjectOverrides` (sealed class): the command-line settings `Title`, `Author`, `Meta` (a copy), `Strict`, `Output`,
   and `ThemeFiles` (a copy).
-- `Diagnostic` (record): `Severity`, `Code`, `Message`, and the optional `Source` and `Line`.
+- `Diagnostic` (record): `Severity`, `Code`, `Message`, and the optional `Source` and `Line`. It enforces its
+  invariants when it is created and when a property is changed with a `with` expression: the code is `PM` followed by
+  four digits (`ArgumentException`), the source is null or not empty and not white space (`ArgumentException`), and the
+  line is null or at least 1 (`ArgumentOutOfRangeException`).
 - `DiagnosticSeverity` (enumeration): `Info`, `Warning`, `Error`, ordered by seriousness.
 - `PageSize` (enumeration): `Letter` and `A4`. `PdfALevel` (enumeration): `None`, `A3a`, `A3b`, `A3u`.
 - `DiagnosticCodes` (internal static class): the stable code constants `PM0001` to `PM0035`.
@@ -51,13 +56,17 @@ All public types are immutable and safe to share between threads.
 The compiler keeps a reference to its options, whose keyword list is already a copy; it has no other state, which is
 what makes one compiler safe to use from several threads.
 
-Diagnostic codes, by stage: parsing `PM0001` (table content simplified, Info), `PM0002` (image not placed or not
-fetched), `PM0003` (HTML block), `PM0004` (inline HTML), `PM0005` (footnote), `PM0006` (link target that cannot be
-followed), `PM0007` (unknown construct or nesting beyond the limit), `PM0028` (link to a heading or file that is not
-found; an error in strict mode); project and theme loading `PM0012` (a problem of a file), `PM0013` (unknown key),
-`PM0014` (Pandoc key ignored), `PM0017` (later feature), `PM0020` (theme cycle), `PM0021` to `PM0023` (page
-templates); layout `PM0008` (character that no bundled font can show), `PM0015` and `PM0016` (fields), `PM0018`
-(fonts), `PM0019` and `PM0022` (page layers), `PM0024` to `PM0027` (pictures, diagrams, and table width), `PM0029` and
+Diagnostic codes, by stage: parsing `PM0001` (table content simplified, Info: a row span is ignored so that the cell
+stays in its own row, or block content in a cell is written as plain text), `PM0002` (image replaced by its alternative
+text, Warning: inside running text, or with an empty or remote address, which is never fetched), `PM0003` (HTML block),
+`PM0004` (inline HTML), `PM0005` (footnote), `PM0006` (link target that cannot be linked; a warning, an error in strict
+mode), `PM0007` (unknown construct or nesting beyond the limit), `PM0028` (link to a heading or file that is not found;
+an error in strict mode); project and theme loading `PM0012` (a problem of a file), `PM0013` (unknown key), `PM0014`
+(Pandoc key ignored), `PM0017` (later feature), `PM0020` (theme cycle), `PM0021` (the first-page template of a part has
+another content width than the template of the part, Error), `PM0023` (unknown template); layout `PM0008` (character
+that no bundled font can show), `PM0015` and `PM0016` (fields), `PM0018`
+(fonts), `PM0019` (an image of a page layer that is missing, cannot be read, or cannot be decoded or embedded; the layer
+is left out) and `PM0022` (page layers), `PM0024` to `PM0027` (pictures, diagrams, and table width), `PM0029` and
 `PM0030` (table of contents), `PM0031` (code too wide), `PM0032` (signatories, revisions, and attachments), `PM0035`
 (symbol replaced); the compiler and renderer `PM0009` (no content, a note), `PM0010` (a link address that could not be
 written, a warning), `PM0011` (finding of the accessibility check, a warning), `PM0033` (no document date for PDF/A or
@@ -71,8 +80,9 @@ The private core that every `Compile` overload calls, for sources with or withou
 
 1. Validate the sources (see *Source validation*).
 2. Combine the options with the project: with a project, `MergeProject` gives the options whose unset title, author,
-   subject, keywords, and language come from the metadata of the project (a value in the options wins); page size,
-   justification, and heading numbers stay as given because they are the highest level of the theme precedence.
+   subject, keywords, and language come from the metadata of the project (a value in the options wins; a language or a
+   keyword list that was set, also `en-US` or an empty list, counts as given, see `LanguageSet` and `KeywordsSet`); page
+   size, justification, and heading numbers stay as given because they are the highest level of the theme precedence.
 3. Build the link targets (`LinkTargets`) from the names of the sources, or from the file scope when there is one (the
    scope of the project, the scope of the call, or `ImageScope`), with the base address (options before project) and the
    strict flag of the project; parse with `MarkdownParser.Parse(sources, links)`; start the diagnostics with those of
@@ -94,7 +104,9 @@ The private core that every `Compile` overload calls, for sources with or withou
 Postconditions: a valid PDF file is always produced for valid arguments, whatever the Markdown says; the result lists
 the diagnostics in the order of the stages. The bytes depend only on the sources, the files read, and the options (no
 clock, machine, user, or random value is read), so one runtime gives identical bytes for identical input; two runtimes
-can compress the streams differently and give equivalent but not byte-identical files.
+can compress the streams differently and give equivalent but not byte-identical files. A creation date is recorded only
+when the options give one, with the single exception of PDF/A and attachments (see *PDF/A and attachments*), which need
+a date and take a fixed one instead of the clock.
 
 #### Compile overloads
 
@@ -144,8 +156,11 @@ Validates the options and keeps a reference to them (the keyword list was copied
 changes its own list later cannot change the compiler). The invalid conditions are exactly these: a title that is not
 null but empty or white space; a language that is not a plausible tag (a language of two or three ASCII letters
 followed by parts of one to eight ASCII letters or digits separated by hyphens, surrounding white space ignored); a
-paper size that is not a defined value; a keyword that is null. A problem raises an `ArgumentException` (or
-`ArgumentOutOfRangeException` for the paper size) that names the options parameter.
+paper size that is not a defined value; a PDF/A level that is not a defined value; a link base address that is not an
+absolute `http` or `https` address (checked with `LinkTargets.IsValidBaseUrl`, so that a base such as a script or file
+address can never make a link to another file an active link to an unintended target); a keyword that is null. A
+problem raises an `ArgumentException` (or `ArgumentOutOfRangeException` for the paper size and the PDF/A level) that
+names the options parameter.
 
 #### Title
 
@@ -163,9 +178,14 @@ empty name (`ArgumentException`), and a null text (`ArgumentNullException`); an 
 #### PDF/A and attachments
 
 The level is `options.PdfA ?? project.pdfa ?? None`; with a level, the renderer records the identification and, because
-PDF/A needs dates, the date comes from `CreationDate`, else the `date` of the metadata, else 1970-01-01 with the note
-`PM0033` (so the output stays reproducible). Attachments are the Markdown sources (when
-`AttachSources ?? project attachments.sources`), named by `AttachmentFile.NameOf(source name)` and embedded once per
+PDF/A needs dates, the date comes from `CreationDate`, else the `date` of the metadata, else the fixed date 1970-01-01
+with the note `PM0033`. This fixed date is the one deliberate exception to "a creation date is recorded only when the
+caller supplies one": PDF/A and embedded files cannot do without a date, so a constant stands in for the author's
+date, and it is reported, but the clock is never read, so the output stays reproducible. Attachments are the Markdown
+sources (when `AttachSources ?? project attachments.sources`), named relative to the folder of the project file or,
+without a project file, relative to the common parent folder of the inputs (`AttachmentFile.NameIn` with
+`AttachmentFile.CommonFolder`; a file outside that folder keeps only its file name; the working folder is never used,
+so the bytes of the PDF file do not depend on where the build runs), and embedded once per
 name as UTF-8 text without a byte order mark with the relationship of the project (default `Source`), then the files
 that the project loaded; a name that is already used is left out with the warning `PM0032`. `CheckPdfA` opens the
 finished file with PdfKit, runs the PDF/A checker, and returns one diagnostic `PM0034` per finding (a warning, an error
@@ -192,8 +212,10 @@ Misuse of the API raises argument exceptions as described above, and a project w
 cannot be read, and links that cannot be written are diagnostics. Mistakes in project, metadata, and theme files are
 diagnostics of the project. Problems with a file or a stream (no permission, a path that the scope refuses, a failing
 stream) are the .NET exceptions of the operation and are not converted. Nothing is caught silently. The compiler
-itself produces diagnostics of severity error only for strict-mode link problems and PDF/A findings of a strict project;
-the severity exists so that callers (the command-line tool) can report their own errors in the same form.
+itself produces diagnostics of severity error only for strict-mode link problems (a link target that cannot be
+linked, `PM0006`, and a link target that is not found, `PM0028`; both are errors in strict mode) and PDF/A findings of
+a strict project; the severity exists so that callers (the command-line tool) can report their own errors in the same
+form.
 
 ### Dependencies
 
