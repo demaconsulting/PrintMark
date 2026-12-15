@@ -1,0 +1,141 @@
+namespace DemaConsulting.PrintMark.Theming;
+
+/// <summary>
+///     Which lines a table draws.
+/// </summary>
+internal enum TableBorders
+{
+    /// <summary>The outer top and bottom lines, a line between rows, and the header rule; no vertical lines.</summary>
+    Horizontal,
+
+    /// <summary>Every cell is boxed: all horizontal and vertical lines.</summary>
+    Grid,
+
+    /// <summary>Only a frame around the whole table (and the header rule).</summary>
+    Box,
+
+    /// <summary>No lines at all.</summary>
+    None
+}
+
+/// <summary>
+///     Where the caption of a table or figure is placed relative to it.
+/// </summary>
+internal enum CaptionPosition
+{
+    /// <summary>The caption is above the table or figure.</summary>
+    Above,
+
+    /// <summary>The caption is below the table or figure.</summary>
+    Below
+}
+
+/// <summary>
+///     How a table looks: cell text, header, stripes, lines, padding, size, and caption.
+/// </summary>
+/// <param name="Text">The text style of the cells.</param>
+/// <param name="HeaderFill">The fill of the header cells, or <see langword="null"/> for none.</param>
+/// <param name="HeaderColor">The text color of the header cells.</param>
+/// <param name="HeaderBold">Whether the header text is bold.</param>
+/// <param name="HeaderSize">The font size of the header text, or <see langword="null"/> for the size of the cells.</param>
+/// <param name="StripeFill">The fill of every second body row, or <see langword="null"/> for none.</param>
+/// <param name="BorderColor">The color of the lines between cells.</param>
+/// <param name="BorderWidth">The width of the lines between cells in points.</param>
+/// <param name="OuterBorderWidth">The width of the outer lines of the table in points.</param>
+/// <param name="HeaderRuleWidth">The width of the line under the header in points.</param>
+/// <param name="HeaderRuleColor">The color of the line under the header.</param>
+/// <param name="Borders">Which lines are drawn.</param>
+/// <param name="PaddingVertical">Space above and below the text of a cell in points.</param>
+/// <param name="PaddingHorizontal">Space left and right of the text of a cell in points.</param>
+/// <param name="FullWidth">Whether the table always fills the width (otherwise it is as wide as its content needs, at most the full width).</param>
+/// <param name="SpaceBefore">Space above the table in points.</param>
+/// <param name="SpaceAfter">Space below the table in points.</param>
+/// <param name="RepeatHeader">Whether the header is repeated on every page that continues the table.</param>
+/// <param name="CaptionPosition">Where the caption is placed.</param>
+/// <param name="Number">Whether captions are numbered.</param>
+/// <param name="Label">The label before the caption; <c>{n}</c> is replaced by the number.</param>
+internal sealed record TableStyle(
+    TextStyle Text,
+    Rgb? HeaderFill,
+    Rgb HeaderColor,
+    bool HeaderBold,
+    double? HeaderSize,
+    Rgb? StripeFill,
+    Rgb BorderColor,
+    double BorderWidth,
+    double OuterBorderWidth,
+    double HeaderRuleWidth,
+    Rgb HeaderRuleColor,
+    TableBorders Borders,
+    double PaddingVertical,
+    double PaddingHorizontal,
+    bool FullWidth,
+    double SpaceBefore,
+    double SpaceAfter,
+    bool RepeatHeader,
+    CaptionPosition CaptionPosition,
+    bool Number,
+    string Label)
+{
+    /// <summary>
+    ///     The label of a table caption when the theme gives none.
+    /// </summary>
+    public const string DefaultLabel = "Table {n}: ";
+
+    /// <summary>
+    ///     Creates the default table style for a body text style: cells in the family and color of the body text.
+    /// </summary>
+    /// <param name="body">The body text style the cells follow.</param>
+    /// <returns>The default style.</returns>
+    public static TableStyle For(TextStyle body)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+
+        var ink = body.Color;
+        return new TableStyle(
+            new TextStyle(body.Family, 9.5, false, false, ink, 1.3),
+            Rgb.FromHex("#E8ECF1"),
+            ink,
+            true,
+            null,
+            Rgb.FromHex("#F6F7F9"),
+            Rgb.FromHex("#C9CED6"),
+            0.5,
+            0.75,
+            1.0,
+            Rgb.FromHex("#1F2328"),
+            TableBorders.Horizontal,
+            3,
+            5,
+            true,
+            8,
+            12,
+            true,
+            CaptionPosition.Above,
+            true,
+            DefaultLabel);
+    }
+}
+
+/// <summary>
+///     How the caption of a table or figure looks.
+/// </summary>
+/// <param name="Block">The text style, spacing, and alignment of the caption block.</param>
+/// <param name="LabelBold">Whether the label and number ("Table 1: ") are set in bold.</param>
+/// <param name="AlignGiven">Whether the theme states the alignment (otherwise a figure caption is centered and a table caption left aligned).</param>
+internal sealed record CaptionStyle(BlockStyle Block, bool LabelBold, bool AlignGiven = false)
+{
+    /// <summary>
+    ///     Creates the default caption style for a body text style.
+    /// </summary>
+    /// <param name="body">The body text style the caption follows.</param>
+    /// <returns>The default style.</returns>
+    public static CaptionStyle For(TextStyle body)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+
+        return new CaptionStyle(
+            new BlockStyle(new TextStyle(body.Family, 9.5, false, false, Rgb.FromHex("#3F4752"), 1.3), 4, 6, TextAlignment.Left),
+            true);
+    }
+}

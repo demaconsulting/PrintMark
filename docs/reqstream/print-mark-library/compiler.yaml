@@ -2,11 +2,13 @@
 # Software Unit Requirements for Compiler
 #
 # These requirements describe what the Compiler unit must do: be the single public entry point that turns Markdown
-# sources into a PDF file by running the stages of the pipeline, take its input, output, and options in validated form,
-# report problems as diagnostics, and give reproducible output. The unit also owns the public supporting types that
-# the entry point accepts and returns (MarkdownSource, CompileOptions, PageSize, CompileResult, Diagnostic,
-# DiagnosticSeverity).
-# Each requirement is a child of the system requirement it helps satisfy.
+# sources, or a loaded project, into a PDF file by running the stages of the pipeline; take its input, output, and
+# options in validated form; combine the options with the settings of a project; deliver PDF/A identification and
+# attachments when asked; report problems as diagnostics; and give reproducible output. The unit also owns the public
+# supporting types that the entry point accepts and returns (MarkdownSource, CompileOptions, PageSize, CompileResult,
+# Diagnostic, DiagnosticSeverity, PdfALevel, PrintMarkProject, ProjectOverrides) and the parts of a project that are
+# generated from its metadata (the signatories and the revision history).
+# Each requirement states one observable criterion and is a child of the system requirement it helps satisfy.
 
 sections:
   - title: PrintMarkLibrary Requirements
@@ -16,8 +18,8 @@ sections:
           - id: PrintMark-Compiler-Pipeline
             title: >-
               The Compiler shall compile a list of Markdown sources into the bytes of one PDF file by parsing the
-              sources as one document, laying the document out with the default theme as changed by the options,
-              rendering the pages, and reporting the number of pages of the file.
+              sources as one document, laying the document out with the theme (the default theme as changed by the
+              options), rendering the pages, and reporting the number of pages of the file.
             justification: |
               The pipeline is the product: callers hand over Markdown and get a document. One entry point that runs
               the stages in order keeps the stages independent of each other and gives callers a single, stable API.
@@ -27,35 +29,94 @@ sections:
 
           - id: PrintMark-Compiler-Outputs
             title: >-
-              The Compiler shall deliver the PDF file as bytes, or to a writable stream that it leaves open and into
-              which it writes nothing when the compilation throws, and shall report problems with the stream with the
-              standard .NET exceptions.
+              The Compiler shall deliver the PDF file as bytes or to a writable stream.
             justification: |
-              Callers differ in where the document goes (memory, a response stream). The caller owns the stream, so
-              the Compiler must not close it, and a failed compilation must not leave partial output in it.
+              Callers differ in where the document goes (memory, a response stream); both forms must give the same file.
+            tests:
+              - PrintMarkCompiler_Compile_Stream_WritesFileAndLeavesStreamOpen
+
+          - id: PrintMark-Compiler-OutputStreamOpen
+            title: >-
+              The Compiler shall leave a stream that it writes the PDF file to open.
+            justification: |
+              The caller owns the stream (a response stream, a pipe) and may write more to it, so the Compiler must not
+              close it, also after a failure of the stream.
             tests:
               - PrintMarkCompiler_Compile_Stream_WritesFileAndLeavesStreamOpen
               - PrintMarkCompiler_Compile_FailingStream_ThrowsIoExceptionAndLeavesStreamOpen
 
+          - id: PrintMark-Compiler-OutputStreamErrors
+            title: >-
+              The Compiler shall report a problem with the stream that it writes the PDF file to with the standard .NET
+              exception of the stream, unchanged.
+            justification: |
+              A stream that fails is a problem of the caller's environment, not of the Markdown; the caller handles the
+              exception that the stream raised, so the Compiler adds no type of its own.
+            tests:
+              - PrintMarkCompiler_Compile_FailingStream_ThrowsIoExceptionAndLeavesStreamOpen
+
+          - id: PrintMark-Compiler-OutputStreamNoPartial
+            title: >-
+              The Compiler shall write nothing to the stream when the compilation throws.
+            justification: |
+              A failed compilation must not leave partial output in a stream that the caller may deliver as a document.
+            tests:
+              - PrintMarkCompiler_Compile_Stream_FailedCompilation_WritesNothingToTheStream
+
           - id: PrintMark-Compiler-FileOutput
             title: >-
-              The Compiler shall write a PDF file to a path through the file scope that the caller supplies, which
-              writes a temporary file in the folder of the path and moves it over the destination only when the
-              compilation and the write succeeded, creates the missing folders, and replaces a link or hard link at the
-              path instead of writing through it; on any failure it shall leave an existing destination untouched, leave
-              no temporary file, and report the problem with the standard .NET exceptions.
+              The Compiler shall write a PDF file to a path through the file scope that the caller supplies, by writing
+              a temporary file in the folder of the path and moving it over the destination only when the compilation
+              and the write succeeded.
             justification: |
-              A failed compilation or a failed write (full disk, a destination that cannot be replaced) must never
-              leave a partial or replaced document behind: a reader that opens the destination sees either the old
-              document or the complete new one, and a destination that is a link to another file never changes that
-              file. The scope of FileScope does all of this, so the library keeps no writer of its own.
+              A reader that opens the destination sees either the old document or the complete new one. The scope of
+              FileScope does all of this, so the library keeps no writer of its own.
             children:
               - PrintMark-Shared-FileScope-AtomicWrite
+              - PrintMark-Shared-FileScope-AtomicWrite-Links
+              - PrintMark-Shared-FileScope-AtomicWrite-Failure
             tests:
               - PrintMarkCompiler_Compile_FilePath_WritesOnlyAfterSuccess
               - PrintMarkCompiler_Compile_FilePath_Success_LeavesOnlyTheDestinationFile
-              - PrintMarkCompiler_Compile_FilePath_FailedWrite_LeavesDestinationUntouchedAndNoTemporaryFile
+
+          - id: PrintMark-Compiler-FileOutputFolders
+            title: >-
+              The Compiler shall create the missing folders of the path that it writes a PDF file to.
+            justification: |
+              The folders of an output such as `artifacts/docs/` commonly do not exist yet; a caller should not have to
+              create them first.
+            tests:
               - PrintMarkCompiler_Compile_FilePath_MissingFolder_CreatesFolders
+
+          - id: PrintMark-Compiler-FileOutputLinks
+            title: >-
+              The Compiler shall replace a link or hard link at the path that it writes a PDF file to instead of writing
+              through it.
+            justification: |
+              A destination that is a link to another file must never change that file.
+            children:
+              - PrintMark-Shared-FileScope-AtomicWrite
+            tests:
+              - PrintMarkCompiler_Compile_FilePath_DestinationIsLink_ReplacesTheLinkAndLeavesItsTarget
+
+          - id: PrintMark-Compiler-FileOutputFailure
+            title: >-
+              The Compiler shall, when the compilation or the write of a PDF file to a path fails, leave an existing
+              destination untouched and leave no temporary file.
+            justification: |
+              A failed compilation or a failed write (full disk, a destination that cannot be replaced) must never
+              leave a partial or replaced document behind.
+            tests:
+              - PrintMarkCompiler_Compile_FilePath_WritesOnlyAfterSuccess
+              - PrintMarkCompiler_Compile_FilePath_FailedWrite_LeavesDestinationUntouchedAndNoTemporaryFile
+
+          - id: PrintMark-Compiler-FileOutputErrors
+            title: >-
+              The Compiler shall report a problem with writing a PDF file to a path with the standard .NET exceptions.
+            justification: |
+              The standard exception types keep the failures documented without a type of the library for each.
+            tests:
+              - PrintMarkCompiler_Compile_FilePath_FailedWrite_LeavesDestinationUntouchedAndNoTemporaryFile
 
           - id: PrintMark-Compiler-OutputArgument
             title: >-
@@ -72,41 +133,88 @@ sections:
           - id: PrintMark-Compiler-Sources
             title: >-
               The Compiler shall accept Markdown as named sources whose name is not null or empty and whose text is not
-              null (empty text is allowed), that compare by value, and that can be read through a file scope from a file
-              as UTF-8 text (honoring a byte order mark) with the path as name.
+              null (empty text is allowed).
             justification: |
               A name identifies the source in diagnostics and as the fallback title, so it must exist; a missing text is
-              a programming error that must surface to the caller. Markdown files are UTF-8 in practice.
+              a programming error that must surface to the caller.
+            tests:
+              - PrintMarkCompiler_MarkdownSource_Construction_ValidatesAndComparesByValue
+
+          - id: PrintMark-Compiler-SourceValue
+            title: >-
+              The Compiler shall compare Markdown sources by value (name and text).
+            justification: |
+              Two sources with the same name and text are the same input, so callers and tests can compare them without
+              reference tricks.
+            tests:
+              - PrintMarkCompiler_MarkdownSource_Construction_ValidatesAndComparesByValue
+
+          - id: PrintMark-Compiler-SourceFiles
+            title: >-
+              The Compiler shall read a Markdown source from a file through a file scope as UTF-8 text (honoring a byte
+              order mark) with the path as the name.
+            justification: |
+              Markdown files are UTF-8 in practice, and the path that the caller gave is the name that diagnostics show.
             children:
               - PrintMark-Shared-FileScope-ReadFile
               - PrintMark-Shared-FileScope-BaseFolder
             tests:
               - PrintMarkCompiler_MarkdownSource_Construction_ValidatesAndComparesByValue
+              - MarkdownSource_FromFile_RelativePath_IsResolvedAgainstTheScopeBase
 
           - id: PrintMark-Compiler-FileScope
             title: >-
               The Compiler shall read a Markdown file and write a PDF file only through a file scope that the caller
-              supplies and owns (a null scope is rejected), resolve a relative path against the base folder of that
-              scope, let the link mode and the roots of that scope govern whether a file may be read or written (an
-              access that the scope refuses is an UnauthorizedAccessException, a malformed path an ArgumentException,
-              and a missing file a FileNotFoundException), and use no other way to touch a file.
+              supplies and owns (a null scope is rejected), and use no other way to touch a file.
             justification: |
               The caller, not the library, knows whether the Markdown tree is trusted. Taking the scope from the caller
-              puts every file under the caller's policy, now and for the files that later versions resolve relative to
-              the Markdown files, and a banned-API rule of the build keeps the library from bypassing it. The standard
-              .NET exception types keep the failures documented without a type of the library for each.
+              puts every file under the caller's policy, and a banned-API rule of the build keeps the library from
+              bypassing it.
             children:
-              - PrintMark-Shared-FileScope-LinkPolicy
-              - PrintMark-Shared-FileScope-ErrorContract
               - PrintMark-Shared-FileScope-ScratchWorkspace
               - PrintMark-Shared-FileScope-ScratchFixtures
               - PrintMark-Shared-FileScope-LinkCreation
               - PrintMark-Shared-FileScope-RequiredLinks
             tests:
-              - PrintMarkLibrary_MarkdownSource_FromFile_RelativePath_IsResolvedAgainstTheScopeBase
-              - PrintMarkLibrary_MarkdownSource_FromFile_LinkPolicyOfScope_GovernsWhichFilesAreRead
-              - PrintMarkLibrary_Compile_FilePath_ScopeGovernsOutput_RefusesOutsideRootAndNeverWritesThroughLinks
+              - MarkdownSource_FromFile_MissingMalformedOrNullArguments_ThrowStandardExceptions
+              - PrintMarkCompiler_Compile_FilePath_ScopeGovernsOutput_RefusesOutsideRootAndWritesBelowBase
               - PrintMarkCompiler_Compile_MissingOutput_ThrowsArgumentExceptionsAndWritesNothing
+
+          - id: PrintMark-Compiler-FileScopeBase
+            title: >-
+              The Compiler shall resolve a relative path of a Markdown file or of the PDF file against the base folder
+              of the file scope, never against the working folder of the process.
+            justification: |
+              The result must not depend on the folder the build happens to run in.
+            tests:
+              - MarkdownSource_FromFile_RelativePath_IsResolvedAgainstTheScopeBase
+              - PrintMarkCompiler_Compile_FilePath_ScopeGovernsOutput_RefusesOutsideRootAndWritesBelowBase
+
+          - id: PrintMark-Compiler-FileScopeRoots
+            title: >-
+              The Compiler shall let the link mode and the roots of the file scope govern whether a file may be read or
+              written, and refuse an access that the scope refuses.
+            justification: |
+              The caller decides, for every file that the library touches, which files are allowed; a path outside the
+              roots must neither be read nor written.
+            children:
+              - PrintMark-Shared-FileScope-LinkPolicy
+            tests:
+              - MarkdownSource_FromFile_RootsOfScope_GovernWhichFilesAreRead
+              - PrintMarkCompiler_Compile_FilePath_ScopeGovernsOutput_RefusesOutsideRootAndWritesBelowBase
+
+          - id: PrintMark-Compiler-FileScopeErrors
+            title: >-
+              The Compiler shall report an access that the file scope refuses as an UnauthorizedAccessException, a
+              malformed path as an ArgumentException, and a missing file as a FileNotFoundException.
+            justification: |
+              The standard .NET exception types keep the failures documented without a type of the library for each.
+            children:
+              - PrintMark-Shared-FileScope-ErrorContract
+            tests:
+              - MarkdownSource_FromFile_MissingMalformedOrNullArguments_ThrowStandardExceptions
+              - MarkdownSource_FromFile_RootsOfScope_GovernWhichFilesAreRead
+
           - id: PrintMark-Compiler-SourceList
             title: >-
               The Compiler shall reject a null list of sources with an ArgumentNullException and an empty list, a list
@@ -121,18 +229,33 @@ sections:
           - id: PrintMark-Compiler-Options
             title: >-
               The Compiler shall take its options (title, author, subject, keywords, language, paper size,
-              justification, heading numbers, creation date, and stream compression) as an immutable object whose
-              defaults are no title, author, subject, keywords, or creation date, the language en-US, US Letter, no
-              justification, no heading numbers, and compressed streams, shall keep its own read-only copy of the
-              keyword list, and shall apply the paper size, justification, heading number, and compression options to
-              the output.
+              justification, heading numbers, creation date, stream compression, PDF/A level, attaching the sources,
+              the base address for links to other files, and the file scope for pictures) as an immutable object whose
+              defaults are no title, author, subject, keywords, or creation date, the language en-US, no choice of paper
+              size, justification, heading numbers, PDF/A level, or attaching (so that the theme or the project
+              decides), and compressed streams.
             justification: |
-              A caller must be able to rely on documented defaults. A caller that changes its own list afterwards must
-              not change the output of a compiler that is in use.
+              A caller must be able to rely on documented defaults, and an option that is not given must leave the
+              decision to the theme or the project instead of overriding it.
             tests:
               - PrintMarkCompiler_CompileOptions_Defaults_AreDocumented
+
+          - id: PrintMark-Compiler-OptionsKeywordsCopy
+            title: >-
+              The Compiler shall keep its own read-only copy of the keyword list of its options.
+            justification: |
+              A caller that changes its own list afterwards must not change the output of a compiler that is in use.
+            tests:
               - PrintMarkCompiler_CompileOptions_Keywords_AreCopiedWhenSet
               - PrintMarkCompiler_Constructor_Keywords_AreCopied
+
+          - id: PrintMark-Compiler-OptionsApplied
+            title: >-
+              The Compiler shall apply the paper size, justification, heading number, and compression options to the
+              output.
+            justification: |
+              An option that has no effect on the output would be a defect that the caller cannot see.
+            tests:
               - PrintMarkCompiler_Compile_LayoutOptions_ChangeTheOutput
               - PrintMarkCompiler_Compile_CompressStreamsOff_GivesLargerFileWithSameContent
 
@@ -141,14 +264,41 @@ sections:
               The Compiler shall reject invalid options when the compiler is created, with an argument exception that
               names the options: a title that is empty or white space, a language that is not a language tag (two or
               three letters followed by hyphen-separated parts of one to eight letters or digits), a paper size that
-              is not defined, and a keyword that is null; and shall accept no options at all and surrounding white space
-              around the language tag.
+              is not defined, and a keyword that is null.
             justification: |
               A mistake in the options must be reported where it is made, before a compilation is attempted, rather than
               as a failure in the middle of the pipeline.
             tests:
               - PrintMarkCompiler_Constructor_InvalidOptions_ThrowsArgumentException
+
+          - id: PrintMark-Compiler-OptionValidationAccepted
+            title: >-
+              The Compiler shall accept no options at all and surrounding white space around the language tag.
+            justification: |
+              Calling the compiler without options is the common case and must work; a tag with stray spaces is
+              unambiguous and is recorded trimmed.
+            tests:
               - PrintMarkCompiler_Constructor_ValidOptions_AreAccepted
+
+          - id: PrintMark-Compiler-OptionValidationPdfA
+            title: >-
+              The Compiler shall reject a PDF/A level that is not a defined value with an ArgumentOutOfRangeException
+              that names the options, when the compiler is created.
+            justification: |
+              An undefined level would silently produce a file without the identification that the caller asked for.
+            tests:
+              - PrintMarkCompiler_Constructor_UndefinedPdfALevel_ThrowsArgumentOutOfRangeException
+
+          - id: PrintMark-Compiler-OptionValidationLinkBase
+            title: >-
+              The Compiler shall reject a base address for links that is not an absolute http or https address with an
+              ArgumentException that names the options, when the compiler is created, and shall accept such an address.
+            justification: |
+              A base such as a script or file address would make links to other files active links to an unintended
+              target; only a web address is a safe base.
+            tests:
+              - PrintMarkCompiler_Constructor_LinkBaseUrlNotWebAddress_ThrowsArgumentException
+              - PrintMarkCompiler_Constructor_LinkBaseUrlWebAddress_IsAccepted
 
           - id: PrintMark-Compiler-Title
             title: >-
@@ -161,21 +311,340 @@ sections:
             tests:
               - PrintMarkCompiler_Compile_Title_IsChosenInDocumentedOrder
 
+          - id: PrintMark-Compiler-ProjectCompile
+            title: >-
+              The Compiler shall compile a loaded project into the bytes of one PDF file, to a stream that it leaves
+              open, or through the file scope to a path that the caller names or else the output path of the project,
+              using the parts, metadata, theme, fonts, and settings of the project.
+            justification: |
+              A document of several parts, with its own metadata and look, is the main use of the library; the caller
+              loads the project once, sees the problems of the files, and decides whether to compile.
+            tests:
+              - PrintMarkCompiler_CompileProject_UsesMetadataAndIsReproducible
+              - PrintMarkCompiler_CompileProject_ToScopeAndStream_WritesTheFile
+              - PrintMarkCompiler_CompileProject_PandocDefinition_BuildsPdfWithMetadata
+
+          - id: PrintMark-Compiler-ProjectErrors
+            title: >-
+              The Compiler shall refuse to compile a project that has errors with an InvalidOperationException.
+            justification: |
+              A project that has errors would give a document that differs from what its author wrote, so it is refused
+              instead of compiled.
+            tests:
+              - PrintMarkCompiler_CompileProject_ProjectWithErrorsOrWarnings_ThrowsOrCarriesDiagnostics
+
+          - id: PrintMark-Compiler-ProjectArguments
+            title: >-
+              The Compiler shall reject a missing project or scope with an ArgumentNullException, and a missing output
+              path or unwritable stream with an ArgumentException, when it compiles a project.
+            justification: |
+              A missing argument is a programming error of the caller that must surface at once.
+            tests:
+              - PrintMarkCompiler_CompileProject_ProjectWithErrorsOrWarnings_ThrowsOrCarriesDiagnostics
+              - PrintMarkCompiler_CompileProject_ToScopeAndStream_WritesTheFile
+
+          - id: PrintMark-Compiler-ProjectDiagnostics
+            title: >-
+              The Compiler shall report the diagnostics of loading a project before those of compiling it.
+            justification: |
+              The author sees the problems of the files first, in the order in which the stages found them.
+            tests:
+              - PrintMarkCompiler_CompileProject_ProjectWithErrorsOrWarnings_ThrowsOrCarriesDiagnostics
+
+          - id: PrintMark-Compiler-ProjectLoading
+            title: >-
+              The Compiler shall load a project through the file scope of the caller from a project file or from a list
+              of Markdown files, with command-line overrides for the title, author, metadata values, theme files,
+              strict mode, and output path.
+            justification: |
+              The command-line tool and library callers load projects the same way.
+            tests:
+              - PrintMarkProject_LoadFiles_MarkdownFilesOnly_AreOneDocumentWithTheOverrides
+
+          - id: PrintMark-Compiler-ProjectOverridesCopy
+            title: >-
+              The Compiler shall keep its own copy of the collections that the overrides of a project are given.
+            justification: |
+              A caller that changes its dictionary or list afterwards must not change a project that was loaded with it.
+            tests:
+              - PrintMarkProject_LoadFiles_MarkdownFilesOnly_AreOneDocumentWithTheOverrides
+
+          - id: PrintMark-Compiler-ProjectLoadingArguments
+            title: >-
+              The Compiler shall reject a missing scope, path, or list of files with an argument exception when it loads
+              a project.
+            justification: |
+              A mistake of the caller is a programming error that must surface at once.
+            tests:
+              - PrintMarkProject_Load_InvalidArguments_ThrowArgumentExceptions
+
+          - id: PrintMark-Compiler-ProjectLoadingDiagnostics
+            title: >-
+              The Compiler shall report a problem with the contents of a project file as a diagnostic of the project
+              instead of throwing.
+            justification: |
+              A mistake of the author in a file is data that is shown as a diagnostic with its file and line, so that
+              one run lists every problem.
+            tests:
+              - PrintMarkProject_Load_InvalidArguments_ThrowArgumentExceptions
+
+          - id: PrintMark-Compiler-ProjectMetadata
+            title: >-
+              The Compiler shall use the metadata of a project (title, author, subject, keywords, language) for the
+              document information wherever its own options leave a value unset.
+            justification: |
+              A project describes its document once; the options need to repeat nothing of it.
+            tests:
+              - PrintMarkCompiler_CompileProject_Options_WinOverProjectMetadata
+              - PrintMarkCompiler_CompileProject_ExplicitDefaultLanguageAndEmptyKeywords_OverrideTheProject
+
+          - id: PrintMark-Compiler-ProjectMetadataPrecedence
+            title: >-
+              The Compiler shall let a value that its options set win over the project, also a language that equals the
+              default en-US and a keyword list that is empty.
+            justification: |
+              An option on the command line is the more specific and more recent wish of the person who runs the build,
+              so it must win without editing the project; an explicit default or empty value is still a wish.
+            tests:
+              - PrintMarkCompiler_CompileProject_Options_WinOverProjectMetadata
+              - PrintMarkCompiler_CompileProject_ExplicitDefaultLanguageAndEmptyKeywords_OverrideTheProject
+
+          - id: PrintMark-Compiler-PlainSourceMetadata
+            title: >-
+              The Compiler shall, when it compiles sources without a project, read their YAML front matter as the
+              metadata of the document in the way a project does (the lowest level, a later source winning over an
+              earlier one), use it for the title, author, subject, keywords, language, and date and for the fields of
+              headers and footers wherever its options leave a value unset, report a broken block as a warning at its
+              line in its file, and report a language that is not a language tag as an error.
+            justification: |
+              A Markdown file describes itself in its front matter; the same file must give the same document
+              properties whether it is compiled alone or as a part of a project, and a build that adds an option such as
+              `--strict` must not change the title of the file.
+            tests:
+              - PrintMarkCompiler_Compile_PlainSourcesFrontMatter_FillsWhatTheOptionsLeaveUnset
+              - PrintMarkCompiler_Compile_PlainSourcesFrontMatter_ProblemsAreReportedLikeInAProject
+
+          - id: PrintMark-Compiler-StrictMode
+            title: >-
+              The Compiler shall report a link to a heading or file of the document that cannot be found as an error
+              when the project is strict, so that the result is not successful, and as a warning otherwise.
+            justification: |
+              A build that publishes controlled documents must be able to refuse a document with a broken
+              cross-reference, while an author who is still writing wants to see the document with a warning.
+            tests:
+              - PrintMarkCompiler_CompileProject_Strict_UnresolvedLinkIsAnErrorOtherwiseAWarning
+
+          - id: PrintMark-Compiler-StrictModeLinkText
+            title: >-
+              The Compiler shall write the text of a link that cannot be found without a link, in strict mode and
+              otherwise.
+            justification: |
+              The text of the author must not be lost, and a link that goes nowhere must not appear active.
+            tests:
+              - PrintMarkCompiler_CompileProject_Strict_UnresolvedLinkIsAnErrorOtherwiseAWarning
+              - PrintMarkCompiler_CompileProject_Strict_UnresolvedFileLinkIsAnErrorOtherwiseAWarning
+
+          - id: PrintMark-Compiler-LinkBaseUrl
+            title: >-
+              The Compiler shall, when the options give an absolute web address as the base for links, write a link to a
+              file outside the document as a link to that address followed by the path of the file.
+            justification: |
+              A document that is read as a PDF file cannot follow a path to a source file, but it can follow an
+              address of the repository that holds it.
+            tests:
+              - PrintMarkCompiler_Compile_LinkBaseUrl_MakesLinksToOtherFilesAbsolute
+
+          - id: PrintMark-Compiler-LinkBaseUrlMissing
+            title: >-
+              The Compiler shall, when no base address for links is given, report a link to a file outside the document
+              and write its text without a link.
+            justification: |
+              Without a base address the reader must be told that the link is lost.
+            tests:
+              - PrintMarkCompiler_Compile_LinkBaseUrl_MakesLinksToOtherFilesAbsolute
+
+          - id: PrintMark-Compiler-PictureFiles
+            title: >-
+              The Compiler shall read the picture files named in the Markdown through the file scope that the options
+              give, relative to the folder of the Markdown file.
+            justification: |
+              Pictures are files of the author, so the caller who owns the policy for files must be the one who grants
+              access.
+            tests:
+              - PrintMarkCompiler_Compile_ImageScope_ReadsPicturesRelativeToTheMarkdownFile
+
+          - id: PrintMark-Compiler-PictureFilesNoScope
+            title: >-
+              The Compiler shall report a picture as not found when the options give no file scope.
+            justification: |
+              A compilation without a scope touches no file and must say why a picture is missing.
+            tests:
+              - PrintMarkCompiler_Compile_ImageScope_ReadsPicturesRelativeToTheMarkdownFile
+
+          - id: PrintMark-Compiler-PdfA
+            title: >-
+              The Compiler shall identify the PDF file as PDF/A-3 at the level (A, B, or U) that the options name, or
+              else the project names, with the options winning.
+            justification: |
+              Archival and regulated workflows need documents that identify themselves as PDF/A.
+            children:
+              - PrintMark-Shared-PdfKit-DocumentMetadata
+            tests:
+              - PrintMarkCompiler_Compile_PdfALevel_IdentifiesTheFileAndRecordsADate
+              - PrintMarkCompiler_CompileProject_PdfA_FollowsProjectAndOptionsWin
+
+          - id: PrintMark-Compiler-PdfADate
+            title: >-
+              The Compiler shall record a creation and modification date in a PDF/A file taken from the options, else
+              from the date of the metadata, else the fixed date 1970-01-01 with an informational diagnostic (PM0033),
+              and never from the clock.
+            justification: |
+              PDF/A needs dates. The identification must not make the output depend on the clock, so without a date from
+              the author the fixed date is recorded and reported; this is the one exception to the rule that a creation
+              date is recorded only when it is supplied.
+            tests:
+              - PrintMarkCompiler_Compile_PdfALevel_IdentifiesTheFileAndRecordsADate
+              - PrintMarkCompiler_Compile_PdfAWithoutDate_RecordsTheFixedDateNeverTheClock
+
+          - id: PrintMark-Compiler-PdfACheck
+            title: >-
+              The Compiler shall check a PDF/A file with the PDF/A checker of the PDF library and report each finding as
+              a warning, or as an error when the project is strict.
+            justification: |
+              A claim that the checker doubts must be visible to the author or fail a strict build.
+            tests:
+              - PrintMarkCompiler_CheckPdfA_Findings_AreWarningsOrErrorsWhenStrict
+              - PrintMarkCompiler_CompileProject_PdfAWithSignatureFields_ReportsTheErrorWithoutCheckerFindings
+
+          - id: PrintMark-Compiler-PdfANone
+            title: >-
+              The Compiler shall write no PDF/A identification when no level is named.
+            justification: |
+              A document that nobody asked to identify as PDF/A must not claim it.
+            tests:
+              - PrintMarkCompiler_Compile_PdfALevel_IdentifiesTheFileAndRecordsADate
+              - PrintMarkCompiler_CompileProject_PdfA_FollowsProjectAndOptionsWin
+
+          - id: PrintMark-Compiler-Attachments
+            title: >-
+              The Compiler shall embed the Markdown sources in the PDF file as associated files, each once under its
+              name as UTF-8 text with the media type of Markdown, when the options or the project ask for it.
+            justification: |
+              Embedding the sources makes a PDF file a self-contained record of how it was made, which regulated
+              documentation benefits from.
+            tests:
+              - PrintMarkCompiler_Compile_AttachSources_EmbedsEachSourceOnce
+
+          - id: PrintMark-Compiler-AttachmentNames
+            title: >-
+              The Compiler shall name an embedded source relative to the folder of the project file, or without a
+              project file relative to the common parent folder of the inputs (a file outside that folder keeps only its
+              file name; paths are compared as full paths, so a source that is reached through `..` is named the same
+              from every working folder), so that the bytes of the PDF file never depend on the working folder.
+            justification: |
+              The same document built in two folders must give the same file, and a name must not leak the folder
+              structure of the machine that built it.
+            tests:
+              - PrintMarkCompiler_Compile_AttachSources_EmbedsEachSourceOnce
+              - PrintMarkCompiler_Compile_AttachSourcesThroughParentFolders_NamesDoNotDependOnBaseFolder
+
+          - id: PrintMark-Compiler-AttachmentFiles
+            title: >-
+              The Compiler shall embed the files that the project lists with their own name, description, media type,
+              and relationship.
+            justification: |
+              Supporting files make the PDF file a complete record, described as the author wrote.
+            tests:
+              - PrintMarkCompiler_CompileProject_DuplicateAttachmentName_IsLeftOutWithWarning
+
+          - id: PrintMark-Compiler-AttachmentDuplicates
+            title: >-
+              The Compiler shall leave out a file whose name is already used by another attachment and report a warning.
+            justification: |
+              Two files under one name would hide one of them, so the second must be reported.
+            tests:
+              - PrintMarkCompiler_CompileProject_DuplicateAttachmentName_IsLeftOutWithWarning
+
+          - id: PrintMark-Compiler-AttachmentsNone
+            title: >-
+              The Compiler shall embed nothing when neither the options nor the project ask for attachments.
+            justification: |
+              A file that nobody asked to embed must not carry extra content.
+            tests:
+              - PrintMarkCompiler_Compile_AttachSources_EmbedsEachSourceOnce
+
+          - id: PrintMark-Compiler-GeneratedParts
+            title: >-
+              The Compiler shall produce the revision history part of a project as a titled table of the revisions
+              listed in the metadata (with its columns, newest first when the theme asks, and a statement when there is
+              none), as tagged content of the document.
+            justification: |
+              Controlled documents carry a revision history whose content lives in the metadata of the project so that
+              it is written once; generating it keeps the document and its metadata from disagreeing.
+            tests:
+              - PrintMarkCompiler_CompileProject_RevisionsAndSignatoriesParts_PrintTheMetadata
+
+          - id: PrintMark-Compiler-GeneratedSignatories
+            title: >-
+              The Compiler shall produce the signatories part of a project as a titled block of the signers listed in
+              the metadata, as tagged content of the document.
+            justification: |
+              Controlled documents carry an approval block whose content lives in the metadata of the project so that it
+              is written once.
+            tests:
+              - PrintMarkCompiler_CompileProject_RevisionsAndSignatoriesParts_PrintTheMetadata
+
           - id: PrintMark-Compiler-Diagnostics
             title: >-
-              The Compiler shall report problems as diagnostics with a severity, a stable code of the form PM and four
-              digits that is never shared by two kinds of problem, a message, and an optional source name and line, in
-              the order of the stages that found them, shall keep its own read-only copy of the diagnostics of a
-              result, and shall report a compilation as successful unless there is a diagnostic of severity error.
+              The Compiler shall report problems as diagnostics with a severity, a code of the form PM and four digits,
+              a message, and an optional source name and line.
             justification: |
               Callers and tools decide programmatically whether a result is acceptable and show the author where to
-              look; a stable code lets them match a kind of problem without parsing message text.
+              look.
             tests:
               - PrintMarkCompiler_Diagnostic_Construction_CarriesFieldsAndHasValueEquality
+
+          - id: PrintMark-Compiler-DiagnosticsInvariants
+            title: >-
+              The Compiler shall reject a diagnostic whose code is not PM and four digits, whose source is empty or
+              white space, or whose line is below 1, when it is created and when a property is changed with a
+              with-expression.
+            justification: |
+              The documented shape of a diagnostic must hold for every value that exists, so that tools can rely on it.
+            tests:
+              - PrintMarkCompiler_Diagnostic_InvalidCodeSourceOrLine_IsRejected
+
+          - id: PrintMark-Compiler-DiagnosticsCodes
+            title: >-
+              The Compiler shall never share a diagnostic code between two kinds of problem.
+            justification: |
+              A stable code lets callers match a kind of problem without parsing message text.
+            tests:
               - PrintMarkCompiler_DiagnosticCodes_AllCodes_AreWellFormedAndUnique
-              - PrintMarkCompiler_CompileResult_Success_IsFalseOnlyForErrors
-              - PrintMarkCompiler_CompileResult_Construction_ValidatesAndCopiesDiagnostics
+
+          - id: PrintMark-Compiler-DiagnosticsOrder
+            title: >-
+              The Compiler shall report diagnostics in the order of the stages that found them.
+            justification: |
+              The author reads the problems in the order in which the pipeline met them.
+            tests:
               - PrintMarkCompiler_Compile_Diagnostics_AreInStageOrder
+
+          - id: PrintMark-Compiler-DiagnosticsResultCopy
+            title: >-
+              The Compiler shall keep its own read-only copy of the diagnostics of a result.
+            justification: |
+              A caller that changes its list afterwards must not change a result that was handed out.
+            tests:
+              - PrintMarkCompiler_CompileResult_Construction_ValidatesAndCopiesDiagnostics
+
+          - id: PrintMark-Compiler-DiagnosticsSuccess
+            title: >-
+              The Compiler shall report a compilation as successful unless there is a diagnostic of severity error.
+            justification: |
+              Callers decide programmatically whether a result is acceptable; notes and warnings must not fail it.
+            tests:
+              - PrintMarkCompiler_CompileResult_Success_IsFalseOnlyForErrors
 
           - id: PrintMark-Compiler-EmptyDocument
             title: >-
@@ -201,14 +670,41 @@ sections:
 
           - id: PrintMark-Compiler-Deterministic
             title: >-
-              The Compiler shall give the same bytes for the same sources and options on the same .NET runtime, also
-              when it is used from several threads at once, shall read no clock, machine, user, or random value, and
-              shall record a creation date only when the options give one; the output of different runtimes has the
-              same decoded content but not necessarily the same bytes.
+              The Compiler shall give the same bytes for the same sources and options on the same .NET runtime; the
+              output of different runtimes has the same decoded content but not necessarily the same bytes.
             justification: |
-              Reproducible output lets documents be rebuilt and compared. A clock reading in the file, or state shared
-              between compilations, would make the same input give different files. Runtimes can compress streams
-              differently, so only the content, not the compressed bytes, can be promised across runtimes.
+              Reproducible output lets documents be rebuilt and compared. Runtimes can compress streams differently, so
+              only the content, not the compressed bytes, can be promised across runtimes.
+            tests:
+              - PrintMarkCompiler_CompileProject_UsesMetadataAndIsReproducible
+              - PrintMarkCompiler_Compile_ConcurrentCalls_GiveIdenticalOutput
+
+          - id: PrintMark-Compiler-DeterministicThreads
+            title: >-
+              The Compiler shall give identical output also when one compiler is used from several threads at once.
+            justification: |
+              State shared between compilations would make the same input give different files.
             tests:
               - PrintMarkCompiler_Compile_ConcurrentCalls_GiveIdenticalOutput
+
+          - id: PrintMark-Compiler-DeterministicInputs
+            title: >-
+              The Compiler shall read no clock, machine, user, or random value.
+            justification: |
+              A clock reading or a machine name in the file would make the same input give different files.
+            tests:
               - PrintMarkCompiler_Compile_CreationDate_IsOnlyWrittenWhenGiven
+              - PrintMarkCompiler_Compile_PdfAWithoutDate_RecordsTheFixedDateNeverTheClock
+
+          - id: PrintMark-Compiler-DeterministicDate
+            title: >-
+              The Compiler shall record a creation date only when the options give one, with the one exception that
+              PDF/A and attachments need a date: then the date of the metadata, else the fixed date 1970-01-01 (reported
+              as PM0033), is recorded and the clock is never used.
+            justification: |
+              Without a date from the author the file has no date at all, which keeps it reproducible. PDF/A and
+              embedded files cannot do without one, so a fixed date stands in, reported to the author, instead of the
+              clock.
+            tests:
+              - PrintMarkCompiler_Compile_CreationDate_IsOnlyWrittenWhenGiven
+              - PrintMarkCompiler_Compile_PdfAWithoutDate_RecordsTheFixedDateNeverTheClock

@@ -9,26 +9,40 @@ compiles Markdown into print-ready, tagged PDF documents.
 
 PrintMarkLibrary is a pipeline of independent stages that communicate only through plain, immutable data:
 
-- **Compiler (unit)**: the public entry point. It validates the sources and options, runs the stages in order, collects
-  their diagnostics, checks the finished file for accessibility problems, and delivers the PDF file. It also owns the
-  public supporting types (`MarkdownSource`, `CompileOptions`, `CompileResult`, `Diagnostic`, `DiagnosticSeverity`,
-  `PageSize`).
-- **MarkdownParser (unit)**: reads Markdown sources and builds the document model, replacing every construct that
-  cannot be rendered by readable text and a diagnostic.
+- **Compiler (unit)**: the public entry point. It validates the sources and options, loads a project through the
+  `Project` subsystem, runs the stages in order, collects their diagnostics, identifies the file as PDF/A and embeds
+  attachments when asked, checks the finished file for accessibility problems, and delivers the PDF file. It also owns
+  the public supporting types (`MarkdownSource`, `CompileOptions`, `CompileResult`, `Diagnostic`, `DiagnosticSeverity`,
+  `PageSize`, `PdfALevel`, `PrintMarkProject`, and `ProjectOverrides`).
+- **MarkdownParser (unit)**: reads Markdown sources and builds the document model (including tables, figures, code
+  options, and admonitions), replacing every construct that cannot be rendered by readable text and a diagnostic.
 - **DocumentModel (unit)**: the format-independent description of a document (blocks and inlines).
-- **Theming (subsystem)**: the typed description of page geometry and appearance (`Theme`) and the default theme for
-  each supported paper size (`BuiltInTheme`).
-- **Layout (subsystem)**: turns the document and a theme into pages of positioned content (`Paginator`), using the
-  bundled fonts (`FontLibrary`), line breaking (`LineBreaker`), and the arrangement of blocks (`BlockLayouter`); its
-  result, `PageLayout`, is the contract with the renderer.
+- **CodeHighlighter (unit)**: the dependency-free scanner that splits code into colored tokens for the layout.
+- **Project (subsystem)**: describes one document as a project: a native project file or a Pandoc defaults file is read
+  through the file scope of the caller (`YamlReader`, `ProjectFile`, `ProjectLoader`, `PandocImport`), with the
+  metadata of the document resolved by precedence (`DocumentMetadata`). Every mistake in the project files is a
+  diagnostic with a file and a line.
+- **Navigation (subsystem)**: the places that bookmarks and links go to: GitHub-compatible anchors of headings
+  (`AnchorSlug`) and the targets of links between files, with strict mode (`LinkTargets`).
+- **Theming (subsystem)**: the typed description of appearance (`Theme`), the default theme (`BuiltInTheme`), the
+  layering of the built-in theme, the themes of a project, and the overrides of the caller (`ThemeLayers`), the typing
+  of the YAML of a theme with diagnostics (`ThemeBinder`), the page templates (`PageTemplate`), and the fields of
+  headers and footers (`FieldTemplate`).
+- **Layout (subsystem)**: turns the document and a theme into pages of positioned content (`Paginator`, `PageNumbering`,
+  `PageLayerPainter`, `BoxMath`), using the fonts (`FontLibrary`), line breaking (`LineBreaker`), the arrangement of
+  blocks (`BlockLayouter`, with `TableLayouter`, `ImageLibrary`, and `SignatoryModel`); its result, `PageLayout`, is the
+  contract with the renderer.
 - **Rendering (subsystem)**: draws the pages of the layout into a tagged PDF file (`PdfRenderer`), recording the
-  structure of the document as tags (`StructureTagger`) and everything that is not content as artifacts.
+  structure of the document as tags (`StructureTagger`) and everything that is not content as artifacts, and writes the
+  outline, the named destinations, the page labels, the attachments, the PDF/A identification, and the signature
+  fields.
 
 The public types of the system are `PrintMarkCompiler`, `CompileOptions`, `CompileResult`, `MarkdownSource`,
-`Diagnostic`, `DiagnosticSeverity`, and `PageSize`, all described by *Compiler Design*. Every other type is internal, so
-that the model, theme, and the stages can evolve without an API commitment. Each source file of the system is described
-by the design document of the unit that owns it. Layout only reads the document model and the theme, and rendering only
-reads the layout, which is why those are plain immutable values.
+`Diagnostic`, `DiagnosticSeverity`, `PageSize`, `PdfALevel`, `PrintMarkProject`, and `ProjectOverrides`, all described
+by *Compiler Design*. Every other type is internal, so that the model, theme, and the stages can evolve without an API
+commitment. Each source file of the system is described by the design document of the unit that owns it. Layout only
+reads the document model and the theme, and rendering only reads the layout, which is why those are plain immutable
+values.
 
 ## External Interfaces
 
@@ -48,30 +62,51 @@ reads the layout, which is why those are plain immutable values.
   link mode and roots of the scope decide whether the file may be read; I/O and access errors surface as the standard
   .NET exceptions.
 - **`CompileOptions`** (inbound, immutable object with `init` properties): title, author, subject, keywords, language,
-  paper size, justification, heading numbers, creation date, and stream compression, all optional.
+  paper size, justification, heading numbers, creation date, stream compression, PDF/A level, attaching the sources, the
+  scope for pictures, and the base address for links, all optional.
+- **`PrintMarkProject.Load(scope, path, overrides)`** and **`PrintMarkProject.LoadFiles(scope, paths)`** (inbound,
+  method calls reading a native project file or a Pandoc defaults file, or a list of Markdown files, through the scope):
+  the result carries its diagnostics (a project with errors cannot be compiled); `ProjectOverrides` carries the settings
+  of the command line (title, author, metadata values, strict mode, output, and theme files) that win over the project.
+- **`Compile(project, ...)`** (inbound, method calls): the same three delivery forms as for sources, for a loaded
+  project; the options that are set win over the metadata of the project.
 - **`CompileResult`** and **`Diagnostic`** (outbound, immutable records): the diagnostics have a severity, a stable code
   (`PM` and four digits), a message, and an optional source name and line; the message text may change, the code does
   not.
 - **`DiagnosticSeverity`** (outbound, enumeration `Info`, `Warning`, `Error`): ordered from least to most serious.
 - **`PageSize`** (inbound, enumeration `Letter`, `A4`): only the listed values are supported.
+- **`PdfALevel`** (inbound, enumeration `None`, `A3a`, `A3b`, `A3u`): the PDF/A-3 conformance level to write.
 - **PDF file** (outbound): a tagged PDF file with embedded font subsets, the title, language, and metadata that were
-  asked for, and no date unless one was given.
+  asked for, bookmarks, named destinations, page labels, and optionally PDF/A-3 identification, attachments, and empty
+  signature fields, and no date unless one was given (the exception is PDF/A and attachments, which record the date of
+  the metadata or else the fixed date 1970-01-01, reported as PM0033, and never the clock). A PDF/A level together with
+  empty signature fields is an error and the file then carries no PDF/A identification, because an empty field has no
+  appearance.
 
-All public types are immutable and safe to share between threads.
+The result and value types of the API (`CompileResult`, `Diagnostic`, and `MarkdownSource`) are immutable, and
+`CompileOptions` and `ProjectOverrides` copy the lists that the caller gives them, so the caller cannot change them
+afterwards. One `PrintMarkCompiler` can be used from several threads at the same time and gives the same output (the
+compiler keeps no state between calls); the `Scope` that the caller supplies is governed by the guarantees of FileScope,
+and the other public types make no further promise.
 
 ## Dependencies
 
-PrintMarkLibrary has three runtime dependencies and one bundled data set, each described in its own document:
+PrintMarkLibrary has six runtime dependencies and one bundled data set, each described in its own document:
 
 - **Markdig** (runtime OTS): parses Markdown; see *Markdig Integration Design* (`docs/design/ots/markdig.md`).
+- **YamlDotNet** (runtime OTS): parses the YAML of project files, Pandoc defaults, and themes into events that the
+  project reader turns into a tree; see *YamlDotNet Integration Design* (`docs/design/ots/yaml-dot-net.md`).
 - **Liberation Fonts** (runtime OTS): the bundled typefaces that the default theme names, shipped unmodified inside the
   assembly with their license; see *Liberation Fonts Integration Design* (`docs/design/ots/liberation-fonts.md`).
-- **PdfKit** (Shared Package): writes the PDF output and loads the bundled fonts; see *PdfKit Integration Design*
-  (`docs/design/shared/pdf-kit.md`).
+- **PdfKit** (Shared Package): writes the PDF output, loads and subsets the fonts, and provides outlines, named
+  destinations, page labels, attachments, PDF/A-3, and (through `PdfKit.Signing`) empty signature fields; see *PdfKit
+  Integration Design* (`docs/design/shared/pdf-kit.md`).
 - **FileScope** (Shared Package): every file that the library reads or writes goes through a `Scope` that the caller
   creates and owns, so the base folder, the link mode, and the roots of the caller govern it; see *FileScope
   Integration Design* (`docs/design/shared/file-scope.md`). The library project enables the banned-API list of
   FileScope, so the build fails when library code uses a `System.IO` file API that bypasses a scope.
+- **CanvasNet** (Shared Package): draws SVG pictures and diagram sources (for example Mermaid) and decodes raster
+  pictures into pixels; see *CanvasNet Integration Design* (`docs/design/shared/canvas-net.md`).
 
 The package references for analyzers, SourceLink, SBOM generation, and ApiMark are private build-time assets that do
 not flow to consumers. ApiMark generates the Markdown API reference that ships in the `api/` folder of the package from
@@ -83,24 +118,34 @@ Design* (`docs/design/ots.md`).
 
 N/A - PrintMarkLibrary is a document-publishing library with no safety-critical functionality that requires risk
 control measures (IEC 62304 §5.3.3). Its quality measures are reproducible output, reporting instead of silently
-dropping unsupported content, and never emitting an active link to anything but an absolute web or mail address.
+dropping unsupported content, and never emitting an active link to anything but an absolute web or mail address or a
+destination inside the document.
 
 ## Data Flow
 
-1. **Input**: one or more `MarkdownSource` values (name and Markdown text), in document order, and the `CompileOptions`.
-2. **Validation**: the `Compiler` rejects a missing, empty, or ambiguous list of sources before anything else happens.
-3. **Parsing**: `MarkdownParser` parses each source with Markdig and converts the syntax tree to the document model,
-   producing the blocks of all sources in order plus the diagnostics found.
-4. **Theme selection**: `BuiltInTheme` produces the `Theme` for the requested `PageSize`; the options justification and
-   heading numbers are applied by deriving a variant of the theme.
-5. **Layout**: `Paginator` lays the document out with the theme and the document title: `BlockLayouter` turns the blocks
-   into rows of lines measured with the bundled fonts, and the rows are split over pages, positioned, and given the
-   running header and footer. The result is a `PageLayout` (pages of positioned boxes with their structure elements)
-   and the diagnostics of the layout, such as characters that the fonts cannot show.
-6. **Rendering**: `PdfRenderer` draws the pages with PdfKit and the `StructureTagger` records the structure; the
+1. **Input**: one or more `MarkdownSource` values (name and Markdown text), in document order, or a loaded
+   `PrintMarkProject` (the project file, the Pandoc defaults, or the list of files, read through the scope of the
+   caller), and the `CompileOptions`.
+2. **Validation**: the `Compiler` rejects a missing, empty, or ambiguous list of sources before anything else happens,
+   and a project with errors.
+3. **Project loading**: the `Project` subsystem reads the project files with the YAML reader, expands the file patterns,
+   resolves the metadata by precedence, loads the theme files and fonts, and reports every mistake with file and line.
+4. **Parsing**: `MarkdownParser` parses each source with Markdig and converts the syntax tree to the document model
+   (using the anchors and link targets of the `Navigation` subsystem), producing the blocks of all sources in order
+   plus the diagnostics found.
+5. **Theme selection**: `ThemeLayers` layers the built-in theme, the themes of the project, and the overrides of the
+   caller, and `ThemeBinder` types the result as a `Theme` for the requested `PageSize`.
+6. **Layout**: `Paginator` lays the document out with the theme, the page templates, and the document title:
+   `BlockLayouter` turns the blocks into rows of lines measured with the fonts (tables, figures, code with highlighted
+   tokens, admonitions, signatories, and contents lists included), and the rows are split over pages, numbered,
+   positioned, and given the furniture and the layers of their page template. The result is a `PageLayout` (pages of
+   positioned boxes with their structure elements, destinations, and outline) and the diagnostics of the layout.
+7. **Rendering**: `PdfRenderer` draws the pages with PdfKit and the `StructureTagger` records the structure; the
+   outline, destinations, page labels, attachments, PDF/A identification, and signature fields are written; the
    metadata is written; the result is the bytes of the PDF file and the diagnostics of rendering.
-7. **Accessibility check**: the finished bytes are opened and checked; each finding becomes a warning.
-8. **Output**: the bytes are returned, written to the stream, or written to the file through the scope of the caller
+8. **Checks**: the finished bytes are opened and checked for accessibility (and for PDF/A when asked); each finding
+   becomes a warning, or an error in strict mode.
+9. **Output**: the bytes are returned, written to the stream, or written to the file through the scope of the caller
    (which replaces the destination in one step only on success), together with the `CompileResult` (the diagnostics in
    the order of the stages, and the page count).
 
@@ -109,23 +154,36 @@ dropping unsupported content, and never emitting an active link to anything but 
 - **Determinism**: every stage is a pure function of its inputs: no clock, random values, machine names, user names, or
   locale influence the result. Identical sources and options on the same .NET runtime give byte-identical output. A
   creation date is recorded only when the caller supplies one (the command-line tool takes it from
-  `SOURCE_DATE_EPOCH`). Across runtimes the output is equivalent but not necessarily byte-identical: .NET 10 and .NET 11
+  `SOURCE_DATE_EPOCH`); the one exception is PDF/A and attachments, which need a date and then record the date of the
+  metadata, else the fixed date 1970-01-01 with an information (PM0033), so that the clock is still never used. Across
+  runtimes the output is equivalent but not necessarily byte-identical: .NET 10 and .NET 11
   can compress the streams of the file differently (both results are valid and decode to the same content), so only
   the decoded content is promised across runtimes. The library does not work around this with its own compression
   encoder.
-- **Never fail on Markdown**: Markdown has no syntax errors; unsupported constructs degrade to text and are reported.
+- **Never fail on Markdown**: Markdown has no syntax errors; unsupported constructs and unusable pictures degrade to
+  text and are reported (a comment of HTML is the one construct that is dropped without a report). Mistakes in project
+  and theme files are reported with a file and a line. A character that the bundled fonts cannot show is replaced by a
+  question mark, or by a look-alike where one is known (the status symbols of generated reports), and each distinct
+  such character is reported once as a warning; the zero-width characters that only allow or forbid a line break are
+  not reported.
 - **Code is reproduced, not reflowed**: the characters, spaces, and blank lines of a code block are kept (tabs expand to
-  four-column tab stops, and trailing blank lines at the end of the block are dropped) and no word is moved from one
-  line to another; a line wider than the content area is wrapped at the content edge between characters instead of being
+  four-column tab stops, and trailing blank lines at the end of the block are dropped); a line wider than the content
+  area is wrapped (at a space under a hanging indent where it has one, otherwise between characters) instead of being
   clipped, and a code block continues over page breaks without losing a line.
+- **Page furniture**: the default page template prints the document title and "Page N of M" on every page that uses it;
+  a page template may define none (the templates of a cover, a contents page, and a back cover), and a page of such a
+  template carries no header and no footer.
 - **Accessibility**: everything drawn is tagged content or an artifact, headings follow the outline, and the title and
-  language are always set; the result is checked with the accessibility checker of PdfKit, which finds common problems
-  and is not a conformance validator.
+  language are always set; the result is checked with the accessibility checker of PdfKit (the PDF/UA checks that
+  PdfKit implements, with the pass condition "no finding"), which finds common problems and is not a conformance
+  validator.
 - **Quality**: zero compiler warnings, documentation on every member, and every behavior linked to a requirement.
 - **Portability**: only the .NET base class library and the runtime dependencies listed above are used; there is no
   native interop and no operating-system-specific API.
-- **Not supported**: the library does not yet produce outlines, named destinations, page labels, attachments, or
-  PDF/A, and does not claim those features, although PdfKit can write them.
+- **Not supported**: multi-column layout, the "(Section x, page y)" link suffix, row spans of tables (the cell is
+  written once, in its own row, and reported with an information), pictures inside running text (replaced by their
+  alternative text and reported), and vector diagrams in the PDF file (diagrams are drawn as raster pictures) are not
+  provided.
 
 ### Platform Support
 

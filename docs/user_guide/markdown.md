@@ -1,0 +1,220 @@
+# Writing Markdown
+
+PrintMark parses CommonMark with strikethrough, autolinks, pipe tables, grid tables, fenced divs, and a YAML front
+matter block. This chapter lists what is rendered and how, and the small extensions for figures, diagrams, code blocks,
+and notes. Anything else falls back to readable text and is reported with a diagnostic, so a build never fails because
+of the content of a Markdown file.
+
+## Supported Constructs
+
+| Markdown | Rendering |
+| ------------------------------------- | ------------------------------------------------------------------------ |
+| Headings, `#` to `######` or underlined | The styles `h1` to `h6` of the theme; optional section numbers |
+| Paragraphs | Wrapped at spaces and after hyphens; justified when the theme or `--justify` asks |
+| Emphasis and strong emphasis | The italic and bold faces of the font |
+| Strikethrough | A line through the text |
+| Code spans | The fixed-pitch font of the `code` style, slightly smaller than the text |
+| Hard and soft line breaks | A hard break starts a new line; a soft break is a space |
+| Bulleted and numbered lists | Nested to any depth, with a marker for every item; a numbered list may start anywhere |
+| Block quotations | Indented with a bar, and may contain other blocks |
+| Fenced and indented code blocks | Fixed-pitch on a shaded panel, with color for a few languages |
+| Horizontal rules | A line across the text width |
+| Pipe tables and grid tables | A real table, with a themed header, stripes, borders, and a caption |
+| An image alone in a paragraph | A figure with a caption, see *Figures* |
+| A fenced `mermaid`, `plantuml`, or `vega-lite` block | A drawn diagram, see *Diagrams* |
+| A fenced div, `::: warning` | An admonition box, see *Admonitions* |
+| Links, autolinks, and bare addresses | Clickable links in the link color, see *Links, Contents, and Bookmarks* |
+
+Pagination keeps each heading on the same page as the text after it, and never leaves a single line of a paragraph alone
+at the top or the bottom of a page; the theme sets the number of widow and orphan lines. A document with no content is
+compiled into one blank page, and a note says so (`PM0009`).
+
+Tabs in code blocks are expanded to four-column tab stops, trailing blank lines at the end of a block are dropped, and
+every other space and blank line is kept as written. Words in code are never moved from one line to the next; a line
+that is wider than the panel wraps under its own indentation, or shrinks, see *Code Blocks*.
+
+## What Is Not Rendered
+
+HTML, footnotes, and some uncommon constructs fall back to text, with a diagnostic for each:
+
+| Markdown | Fallback | Code |
+| ----------------------------------- | ------------------------------------------------------------- | -------- |
+| HTML blocks | Only the text content is written | `PM0003` |
+| Inline HTML | The tag is dropped, and the text around it is kept | `PM0004` |
+| Footnotes | The label is written in square brackets, the definition as a paragraph | `PM0005` |
+| An image in running text | The alternative text is written; put the image on a line of its own | `PM0002` |
+| A remote image (`https:`) | The alternative text is written; PrintMark never fetches anything | `PM0002` |
+| Other links (a file outside the document) | The link text is written without a link | `PM0006` |
+| A construct that the parser does not know | Its text is kept when it has any | `PM0007` |
+
+A comment in HTML (`<!-- ... -->`) is dropped silently, because it is invisible by definition.
+
+## Headings
+
+Heading levels 1 to 6 take the styles `h1` to `h6`. The tags of the PDF file never skip a level and always start at
+level 1, whatever the Markdown does: a file that starts with `##`, or goes from `#` to `###`, still gets a valid heading
+structure, while the visual size follows the level that is written. Every heading is a destination that links, the
+table of contents, and the bookmarks of the PDF file use.
+
+A heading may end with a custom identifier in braces. The identifier is not part of the printed text:
+
+```markdown
+## Release Checklist {#checklist}
+```
+
+Section numbers are off unless the project or the command line turns them on, see *Project Files*. A part with
+`numbered: false` leaves its headings unnumbered.
+
+## Tables
+
+A pipe table or a grid table becomes a table. The first row is the header, and the colons in the separator row align the
+columns:
+
+```markdown
+| Step      | Time  | Note              |
+| :-------- | ----: | :---------------: |
+| Reset     | 1 ms  | Hardware          |
+| Watchdog  | 2 ms  | Starts first      |
+
+Table: Boot timing
+```
+
+A paragraph that starts with `Table:` or with a colon and a space, directly above or below a table, is its caption.
+The caption is numbered ("Table 1: Boot timing") in the order of the document, and the table is listed in a list of
+tables. A trailing `{#tbl:id}` in a caption is removed. The theme decides the colors, borders, padding, stripes, and
+whether the caption goes above or below, see *Themes*.
+
+Column widths follow the content: every column gets at least the room its longest word needs, and the rest is shared in
+proportion to how much wider each column would like to be. The `width` key of the table style decides whether a table
+always fills the content width (`full`, the default) or is only as wide as its content needs (`auto`). When the
+longest source line of a pipe table is more than 72 characters, the widths follow the number of dashes in the separator
+row, as in Pandoc. Keep the source lines short, or set the dashes on purpose. The header row repeats on every page that
+continues a table, unless the theme turns that off. Cells hold inline text. A cell that spans columns works in a grid
+table. A row span is not supported, and a list or a code block in a cell is written as plain text, both with a note
+(`PM0001`). When the columns cannot all be given the width of their longest word, the columns are squeezed and the words
+that do not fit are broken between characters (`PM0027`).
+
+## Figures
+
+A paragraph that holds one image, and nothing else but attributes in braces, is a figure. The alternative text is the
+caption, in the Pandoc way. The picture sits in the figure style of the theme, which centers it and puts a numbered
+caption below it ("Figure 1: ..."):
+
+```markdown
+![Boot timing of the control unit](images/boot-timing.png){width=60%}
+```
+
+| Attribute | Meaning |
+| ------------------- | --------------------------------------------------------------------------------- |
+| `width=60%` | The width: a percentage of the content width, a length (`3in`, `80mm`, `200pt`), or pixels |
+| `height=2in` | The height, in the same units; a percentage is of the content height |
+| `alt="text"` | The alternative text for assistive technology, when it should differ from the caption |
+
+A pixel is 0.75 point, so a bare number or a number with `px` is read at 96 pixels per inch. A picture is placed at its
+natural size, or at the size that the attributes ask for, never wider than the content and never taller than the
+`max-height` of the figure style (80% of the content height by default), and its proportions are kept. An image with
+neither alternative text nor a title is decoration: it is drawn but not tagged. Images are looked for next to the
+Markdown file that holds them, then in the `resource-path` folders, then as written, see *Paths and File Access*.
+
+These kinds of image are read: PNG, JPEG, GIF, BMP, TIFF, SVG, and the diagram sources Mermaid (`.mmd`), PlantUML
+(`.puml`), and Vega-Lite (`.vl.json`). A PNG or JPEG file that the PDF library can embed goes into the PDF file
+unchanged. Everything else, including PNG files with an alpha channel and every vector kind, is drawn into pixels
+by CanvasNet, at the resolution that fits the size on the page (300 pixels per inch by default, at most 3600 pixels
+wide, see `dpi` and `max-pixel-width` of the figure style). A picture that is not found (`PM0024`) or cannot be read
+(`PM0025`) is replaced by a line such as `[Image: Boot timing]` and a warning.
+
+## Diagrams
+
+A fenced block whose language is `mermaid`, `plantuml` (or `puml`), or `vega-lite` (or `vegalite`, `vl`) is drawn as a
+figure. The attributes after the language are the same as for images, with or without braces, and `caption` replaces the
+alternative text as the caption:
+
+````markdown
+```mermaid {caption="Build flow" width=70%}
+graph LR
+  Commit --> Build --> Test --> Release
+```
+````
+
+A diagram with an error in its source cannot be drawn: the source is shown as a code block instead, with a warning
+(`PM0026`). Notes of the renderer that do not stop the drawing are reported as `Info` with the same code. Diagrams are
+drawn into pixels today, so they are sharp at the resolution of the figure style but not vector graphics.
+
+## Code Blocks
+
+A fenced or indented block is code. The language is the first word after the opening fence, or the first class of a
+Pandoc attribute block (`{.cs ...}`). The attributes that follow style that one block:
+
+````markdown
+```csharp {font-size=8pt line-numbers highlight="2,4-5" wrap=false caption="A listing" start=10}
+var a = 1;
+return a;
+```
+````
+
+| Attribute | Meaning |
+| -------------------------- | ------------------------------------------------------------------------------- |
+| `font-size=8pt` | The font size: 3 to 72 points; also written `fontsize` or `size`; `8` and `8pt` both work |
+| `line-numbers` | Numbers the lines; also `linenumbers`, `numbers`, or the Pandoc class `.numberlines` |
+| `start=10` | The number of the first line; it also turns the numbers on (`startfrom`, `first-line`) |
+| `highlight="2,4-5"` | Gives these lines a colored background; also `hl_lines`, `hl-lines`, `highlight-lines` |
+| `wrap=false` | Keeps every line whole by shrinking the text to fit, see below; `nowrap` does the same |
+| `caption="A listing"` | A numbered caption above the block ("Listing 1: A listing") |
+
+A bare word turns a switch on, and `=false`, `=no`, `=off`, or `=0` turns it off. Line numbers are decoration: reading
+the code aloud, or extracting its text, does not include them. Without `wrap=false`, a line that is wider than the panel
+wraps under its own indentation: it breaks at a space, and only a word that is wider than the panel by itself is broken
+between two characters. With `wrap=false`, the text of the block is shrunk until the longest line fits, down to
+6 points. When even that is too wide, the lines wrap after all and a warning says so (`PM0031`).
+
+The built-in highlighter colors these languages, which it knows by these names (the case does not matter):
+
+| Language | Names after the fence |
+| ----------- | ----------------------------------------------------------------------------------- |
+| C# | `csharp`, `cs`, `c#` |
+| PowerShell | `powershell`, `ps1`, `pwsh`, `ps` |
+| JSON | `json`, `jsonc` |
+| YAML | `yaml`, `yml` |
+| XML | `xml`, `csproj`, `props`, `targets`, `xaml`, `html`, `xhtml`, `svg`, `slnx` |
+
+The highlighter is small and approximate on purpose: it recognizes keywords, types, strings, comments, numbers,
+directives, property names, and punctuation, and nothing about grammar, so unusual code may be colored imperfectly but
+is always shown exactly as written. Any other language, and a block with no language, is shown plain in the code font
+with no diagnostic. The colors of the token kinds come from the theme, see *Themes*.
+
+## Admonitions
+
+A fenced div makes a box with a colored bar, a title, and the blocks inside it. The first word after the colons is the
+kind:
+
+```markdown
+::: warning
+Do not power off the unit **during** a write.
+:::
+
+::: {.tip title="Handy"}
+- One
+- Two
+:::
+```
+
+The kinds are `note`, `tip`, `important`, `warning`, and `caution`, and the names `info`, `hint`, `attention`, `danger`,
+and `error` stand for `note`, `tip`, `important`, `caution`, and `caution`. A `title` attribute replaces the title.
+The Pandoc forms `::: {.tip}` and `::: {custom-style="Warning"}` work as well. A name that no style knows gets the
+colors of a note and its own name as the title, so `::: {custom-style="Very Bad"}` prints a box titled "Very Bad". A
+theme adds or changes a kind under `styles.admonitions`, see *Themes*.
+
+## Text and Fonts
+
+The text is set in Liberation Sans at 11 points, and code in Liberation Mono, unless the theme says otherwise. PrintMark
+bundles the Liberation Fonts and embeds the characters it uses as subsets in every PDF file, so the output does not
+depend on the fonts that are installed on the machine that compiles it. The fonts cover Latin, Greek, and Cyrillic text,
+the common punctuation, and many symbols. A theme can use other TrueType or CFF fonts, see *Themes*.
+
+The status symbols that tools write in reports are not in the Liberation fonts, so PrintMark draws a look-alike: the
+square root sign for a check mark, the multiplication sign for a cross, `!` for the warning sign, and it drops the
+invisible emoji selector. Each replaced symbol is reported once (`PM0035`, a warning). Any other character that the
+fonts do not cover, such as an emoji, is replaced by a question mark and reported once (`PM0008`).
+
+The zero-width space (U+200B) is a place where a long word may break, which is useful for long file names and
+identifiers. Kerning is on by default, and justification is off.

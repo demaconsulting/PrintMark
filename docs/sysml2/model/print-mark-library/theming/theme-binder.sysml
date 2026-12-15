@@ -1,0 +1,31 @@
+package PrintMarkLibrary_ThemeBinder {
+    private import SoftwareItemMetadata::*;
+
+    part def ThemeBinder {
+        doc /* Types a merged theme tree into a complete theme: it binds every key that a theme file can use, keeps the built-in value for every key that is missing or wrong, and reports unknown keys, keys of later releases, and wrong values as diagnostics with their place. */
+
+        metadata info : SoftwareInfo {
+            sourceFiles = ("src/DemaConsulting.PrintMark/Theming/ThemeBinder.cs");
+            testFiles = (
+                "test/DemaConsulting.PrintMark.Tests/Theming/ThemeBinderTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Theming/SignatoryThemeTests.cs");
+            designFiles = ("docs/design/print-mark-library/theming/theme-binder.md");
+            verificationFiles = ("docs/verification/print-mark-library/theming/theme-binder.md");
+            requirementFiles = ("docs/reqstream/print-mark-library/theming/theme-binder.yaml");
+        }
+
+        // The node types and the typed binder that checks keys and shapes come from the YAML reader
+        dependency ThemeBinder to PrintMarkLibrary_YamlReader::YamlReader;
+        // The typed values that the binder produces, and the baseline of values that a tree does not give
+        dependency ThemeBinder to PrintMarkLibrary_Theme::Theme;
+        dependency ThemeBinder to PrintMarkLibrary_BuiltInTheme::BuiltInTheme;
+        // Page templates, slots, rules, and layers are bound into the page template values
+        dependency ThemeBinder to PrintMarkLibrary_PageTemplate::PageTemplate;
+        // Template inheritance and header and footer rows use the merge of the layering
+        dependency ThemeBinder to PrintMarkLibrary_ThemeLayers::ThemeLayers;
+        // A font family is accepted when it is one of the bundled families
+        dependency ThemeBinder to PrintMarkLibrary_FontLibrary::FontLibrary;
+        // Diagnostics, their codes, and the page size are types of the compiler
+        dependency ThemeBinder to PrintMarkLibrary_Compiler::Compiler;
+    }
+}

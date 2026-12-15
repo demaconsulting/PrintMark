@@ -9,28 +9,30 @@ folder is `Rendering/`.
 
 The subsystem has two units:
 
-- **PdfRenderer**: the entry point. It creates the PDF document with its metadata, draws every page of the layout with
-  PdfKit (text, justified text, panels, rules, underlines, link areas), and saves the bytes. It also owns the choice of
-  what is content and what is decoration.
+- **PdfRenderer**: the entry point. It creates the PDF document with its metadata (and the PDF/A-3 identification when
+  asked), draws every page of the layout with PdfKit (text, justified and kerned text, panels, rules, underlines, link
+  areas, pictures, layer decoration, signature fields), writes the bookmarks, named destinations, and page labels,
+  embeds the attachments, and saves the bytes. It also owns the choice of what is content and what is decoration.
 - **StructureTagger**: builds the structure tree of the tagged file. For each box that the renderer is about to draw it
   makes the matching structure elements the open ones, so that the content is recorded inside the right elements, in
   the right order.
 
 Everything that is specific to PDF is here and nowhere else. The renderer reads the `PageLayout` (positions, fonts,
 colors, and structure elements) and knows nothing about Markdown, themes, or line breaking; layout knows nothing about
-PDF. Every drawn thing is either tagged (text, in the element layout gave it) or an artifact (panels, bars, rules,
-underlines, strike-through lines, and the running header and footer), which is what lets the file pass the accessibility
-checker without untagged content.
+PDF. Every drawn thing is either tagged (text, pictures of figures, and signature fields, in the element layout gave it)
+or an artifact (panels, bars, rules, underlines, strike-through lines, table fills and borders, layer decoration, and
+the running header and footer), which is what lets the file pass the accessibility checker without untagged content.
 
 ### Interfaces
 
 Exposed (internal to the assembly): `PdfRenderer.Render(layout, settings)` returning `RenderedPdf` (the bytes and the
-diagnostics), `RenderSettings` (title, author, subject, keywords, language, creation date, stream compression), and
-`StructureTagger` for the renderer and the tests.
+diagnostics), `RenderSettings` (title, author, subject, keywords, language, creation date, stream compression, the PDF/A
+level, and the files to attach with their date), and `StructureTagger` for the renderer and the tests.
 
 Consumed: `PageLayout` and its items and structure nodes (Layout), the `Rgb` color (Theming), `FontFace` (Layout, for
-the embedded font that layout measured with), `Diagnostic` and its codes, and PdfKit (Shared Package) for documents,
-pages, content, the structure tree, annotations, and metadata.
+the embedded font that layout measured with and its kerning setting), the page number styles and the attachment type
+(Project), `Diagnostic` and its codes, and PdfKit (Shared Package) for documents, pages, content, the structure tree,
+annotations, outlines, named destinations, page labels, embedded files, PDF/A, signature fields, and metadata.
 
 ### Design
 
@@ -39,14 +41,16 @@ The diagram below shows which unit uses which, and what the units use of the lay
 ![Rendering Dependencies](RenderingDependenciesView.svg)
 
 `PdfRenderer.Render` creates a PDF document, writes the metadata (see the *PdfRenderer Design*), and creates the
-`StructureTagger`, which opens the document element. For each page of the layout it adds a PDF page of the layout's size
-and draws the items in list order, which for content is also reading order. Fills and rules become artifact rectangles.
-A line of content is drawn in stretches: the runs that belong to one link form one stretch and the other runs form
-stretches of the line's own element. Before a stretch is drawn the renderer asks the tagger to enter its element, then
-draws the stretch inside that element's marked content. The tagger compares the path of the element (from the outermost
-element to the element itself) with the elements that are open, ends the open elements that are not on the path, and
-begins the missing ones from the outside in, so an element that spans lines or pages is entered again and again but
-created once. After the last page the tagger ends every element so that the document can be saved.
+`StructureTagger`, which opens the document element. For each page of the layout it adds a PDF page of the size of the
+page (its own size when it has one, otherwise the size of the layout) and draws the items in list order, which for
+content is also reading order. Fills and rules become artifact rectangles. A line of content is drawn in stretches: the
+runs that belong to one link form one stretch and the other runs form stretches of the line's own element. Before a
+stretch is drawn the renderer asks the tagger to enter its element, then draws the stretch inside that element's marked
+content. The tagger compares the path of the element (from the outermost element to the element itself) with the
+elements that are open, ends the open elements that are not on the path, and begins the missing ones from the outside
+in, so an element that spans lines or pages is entered again and again but created once. After the last page the
+renderer writes the named destinations, the outline, and the page labels, and the tagger ends every element so that the
+document can be saved.
 
 The result of the order of operations is the reading order of the file: the children of a structure element are the
 elements and the marked-content sequences in the order they were created, which is why elements are created lazily, when

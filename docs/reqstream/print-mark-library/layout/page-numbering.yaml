@@ -1,0 +1,34 @@
+---
+# Software Unit Requirements for PageNumbering
+#
+# These requirements describe what the PageNumbering unit must do: write a page number in the style of a page run, in
+# the same forms that the page labels of a PDF reader use. Each is a child of the Layout subsystem requirement it helps
+# satisfy.
+
+sections:
+  - title: PrintMarkLibrary Requirements
+    sections:
+      - title: Layout Requirements
+        sections:
+          - title: PageNumbering Requirements
+            requirements:
+              - id: PrintMark-PageNumbering-Styles
+                title: >-
+                  The PageNumbering unit shall write a page number as decimal digits, as lower-case or upper-case Roman
+                  numerals, or as lower-case or upper-case letters (a to z, then aa to zz, then aaa), as the page run
+                  asks.
+                justification: |
+                  Books number the front matter in Roman numerals, the body in digits, and appendices in letters; the
+                  printed number must have the same form as the label that a PDF reader shows for the page.
+                tests:
+                  - PageNumbering_Format_UsesTheStyle
+
+              - id: PrintMark-PageNumbering-OutOfRange
+                title: >-
+                  The PageNumbering unit shall write a number that a style cannot express (below one, or above 3999 for
+                  Roman numerals) as decimal digits instead of failing.
+                justification: |
+                  A page can never be left without a number because a document is long or a run restarts oddly; digits
+                  are always readable.
+                tests:
+                  - PageNumbering_Format_NumberOutsideTheStyleRange_UsesDecimalDigits

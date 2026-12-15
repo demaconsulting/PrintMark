@@ -1,0 +1,467 @@
+using System.Globalization;
+using DemaConsulting.PrintMark.Theming;
+
+namespace DemaConsulting.PrintMark.Layout;
+
+/// <summary>
+///     Table layout of the block layouter: turns a table into rows, one row per line of the tallest cell of each table
+///     row, so that the paginator can keep table rows whole and still split a row that is taller than a page.
+/// </summary>
+internal sealed partial class BlockLayouter
+{
+    /// <summary>
+    ///     The number of numbered table captions so far; the number of the next one is this plus one.
+    /// </summary>
+    private int _tableNumber;
+
+    /// <summary>
+    ///     The number of table destinations (<c>pm:table-n</c>) named so far; the next caption takes this plus one.
+    /// </summary>
+    private int _tableDestinations;
+
+    /// <summary>
+    ///     One cell of a table as it is laid out.
+    /// </summary>
+    /// <param name="Node">The structure element of the cell.</param>
+    /// <param name="Column">The zero-based first column of the cell.</param>
+    /// <param name="Span">The number of columns of the cell.</param>
+    /// <param name="Items">The flat inline content of the cell.</param>
+    private sealed record CellPlan(StructureNode Node, int Column, int Span, List<IInlineItem> Items);
+
+    /// <summary>
+    ///     One row of a table as it is laid out.
+    /// </summary>
+    /// <param name="IsHeader">Whether the row is a header row.</param>
+    /// <param name="BodyIndex">The zero-based index among the body rows (0 for a header row).</param>
+    /// <param name="Cells">The cells, left to right, covering every column.</param>
+    /// <param name="Group">The structure cells of the row in reading order.</param>
+    private sealed record RowPlan(bool IsHeader, int BodyIndex, List<CellPlan> Cells, TableRowGroup Group);
+
+    /// <summary>
+    ///     Lays out a table with its caption.
+    /// </summary>
+    /// <param name="table">The table.</param>
+    /// <param name="frame">Where the table is placed.</param>
+    /// <param name="parent">The enclosing structure element.</param>
+    private void LayoutTable(TableBlock table, Frame frame, StructureNode? parent)
+    {
+        var style = _theme.EffectiveTable;
+        var captionStyle = _theme.EffectiveCaption;
+        var padHorizontal = style.PaddingHorizontal;
+
+        var tableNode = new StructureNode(StructureKind.Table, parent);
+        var headNode = table.Header.Count > 0 ? new StructureNode(StructureKind.TableHead, tableNode) : null;
+        var bodyNode = table.Body.Count > 0 ? new StructureNode(StructureKind.TableBody, tableNode) : null;
+
+        // Text styles of body and header cells
+        var headerText = style.Text with
+        {
+            Bold = style.HeaderBold || style.Text.Bold,
+            Color = style.HeaderColor,
+            Size = style.HeaderSize ?? style.Text.Size
+        };
+        var bodyRun = CreateRunStyle(style.Text, frame.TextColor);
+        var headerRun = CreateRunStyle(headerText, null);
+
+        // Plan every row: cell nodes, flat content, and padding cells for columns a short row does not reach
+        var columnCount = Math.Max(
+            table.Columns.Count,
+            table.Header.Concat(table.Body).Select(row => row.Cells.Sum(cell => Math.Max(cell.ColumnSpan, 1))).DefaultIfEmpty(0).Max());
+        if (columnCount == 0)
+        {
+            return;
+        }
+
+        var plans = new List<RowPlan>();
+        foreach (var (rows, isHeader) in new[] { (table.Header, true), (table.Body, false) })
+        {
+            for (var r = 0; r < rows.Count; r++)
+            {
+                plans.Add(PlanRow(table, rows[r], isHeader, r, isHeader ? headNode! : bodyNode!, isHeader ? headerRun : bodyRun, columnCount));
+            }
+        }
+
+        // Column widths from the content, or from the widths the source gave
+        var measures = new List<TableLayouter.CellMeasure>();
+        foreach (var cell in plans.SelectMany(plan => plan.Cells))
+        {
+            var (min, max) = LineBreaker.NaturalWidths(cell.Items);
+            measures.Add(new TableLayouter.CellMeasure(cell.Column, cell.Span, min + (2 * padHorizontal), max + (2 * padHorizontal)));
+        }
+
+        var (minWidths, maxWidths) = TableLayouter.MeasureColumns(columnCount, measures, (2 * padHorizontal) + 1);
+        var relative = table.Columns.Count == columnCount && table.Columns.All(column => column.RelativeWidth is > 0)
+            ? table.Columns.Select(column => column.RelativeWidth).ToArray()
+            : null;
+        var widths = TableLayouter.AllocateWidths(minWidths, maxWidths, relative, frame.Width, style.FullWidth, out var squeezed);
+        if (squeezed)
+        {
+            _diagnostics.Add(new Diagnostic(
+                DiagnosticSeverity.Warning,
+                DiagnosticCodes.TableTooNarrow,
+                "The columns of the table are too narrow for their longest words, so some words are broken between characters; shorten the text, use fewer columns, or a smaller table font.",
+                table.SourceName,
+                table.Line));
+        }
+
+        var columnX = new double[columnCount + 1];
+        columnX[0] = frame.X;
+        for (var i = 0; i < columnCount; i++)
+        {
+            columnX[i + 1] = columnX[i] + widths[i];
+        }
+
+        // Caption: its text, the number it takes, and where it goes
+        var captionAbove = style.CaptionPosition == CaptionPosition.Above;
+        var captionNode = table.Caption is { Count: > 0 } ? new StructureNode(StructureKind.Caption, tableNode) : null;
+        var captionLabel = string.Empty;
+        var captionItems = captionNode is null ? null : BuildCaption(table.Caption!, style.Number, style.Label, captionStyle, captionNode, table, ref _tableNumber, out captionLabel);
+        var captionNav = captionNode is null ? null : CaptionNav(NavKind.Table, table.Caption!, captionLabel);
+        if (captionItems is not null && captionAbove)
+        {
+            AppendText(
+                captionNode!,
+                captionItems,
+                captionStyle.Block,
+                frame,
+                Math.Max(style.SpaceBefore, captionStyle.Block.SpaceBefore),
+                captionStyle.Block.SpaceAfter,
+                true,
+                nav: captionNav);
+        }
+
+        var flow = new TableFlow();
+        var firstGap = captionItems is not null && captionAbove ? _pending : Math.Max(_pending, style.SpaceBefore);
+        var headerRows = new List<FlowRow>();
+        var captionBelow = captionItems is not null && !captionAbove;
+        var bodyCount = table.Body.Count;
+        for (var p = 0; p < plans.Count; p++)
+        {
+            var plan = plans[p];
+            var slices = BuildRowSlices(
+                plan,
+                p,
+                plans.Count,
+                bodyCount,
+                captionBelow,
+                style,
+                plan.IsHeader ? headerText : style.Text,
+                columnX,
+                table.Columns,
+                p == 0 ? firstGap : 0,
+                flow);
+            _rows.AddRange(slices);
+            if (plan.IsHeader)
+            {
+                headerRows.AddRange(slices);
+            }
+        }
+
+        // The repeated header is a copy that is drawn but not part of the structure
+        if (style.RepeatHeader && headerRows.Count > 0)
+        {
+            flow.RepeatHeader = headerRows
+                .Select(row => row with { GapBefore = 0, Artifact = true, RowGroup = null, KeepWithNext = true, Table = null })
+                .ToArray();
+        }
+
+        _pending = style.SpaceAfter;
+        if (captionBelow)
+        {
+            _pending = 0;
+            var captionStart = _rows.Count;
+            AppendText(captionNode!, captionItems!, captionStyle.Block, frame, captionStyle.Block.SpaceBefore, captionStyle.Block.SpaceAfter, false, nav: captionNav);
+            KeepRowsTogether(captionStart);
+            _pending = Math.Max(_pending, style.SpaceAfter);
+        }
+    }
+
+    /// <summary>
+    ///     Keeps the rows of a caption below its table or figure together: every row from <paramref name="start"/> on
+    ///     except the last one stays on the page of the row after it, so that a page never breaks inside the caption.
+    /// </summary>
+    /// <remarks>
+    ///     The row before the caption already stays with its first line; together this keeps the table or figure and
+    ///     the whole caption on one page.
+    /// </remarks>
+    /// <param name="start">The index of the first row of the caption in the rows produced so far.</param>
+    private void KeepRowsTogether(int start)
+    {
+        for (var i = start; i < _rows.Count - 1; i++)
+        {
+            _rows[i] = _rows[i] with { KeepWithNext = true };
+        }
+    }
+
+    /// <summary>
+    ///     Builds the caption content: the label with its number (when captions are numbered) and the caption text.
+    /// </summary>
+    /// <param name="caption">The caption inlines.</param>
+    /// <param name="numbered">Whether the caption takes a number.</param>
+    /// <param name="label">The label with <c>{n}</c> for the number.</param>
+    /// <param name="captionStyle">The caption style.</param>
+    /// <param name="node">The caption element.</param>
+    /// <param name="block">The block the caption belongs to.</param>
+    /// <param name="counter">The number counter, advanced when the caption takes a number.</param>
+    /// <param name="labelText">Receives the label that the caption prints; empty when it takes no number.</param>
+    /// <returns>The flat content of the caption.</returns>
+    private List<IInlineItem> BuildCaption(
+        IReadOnlyList<IInline> caption,
+        bool numbered,
+        string label,
+        CaptionStyle captionStyle,
+        StructureNode node,
+        Block block,
+        ref int counter,
+        out string labelText)
+    {
+        var text = captionStyle.Block.Text;
+        var run = CreateRunStyle(text, null);
+        var items = new List<IInlineItem>();
+        labelText = string.Empty;
+        if (numbered)
+        {
+            counter++;
+            labelText = label.Replace("{n}", counter.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal);
+            var labelRun = captionStyle.LabelBold
+                ? run with { Face = _fonts.Resolve(text.Family, true, text.Italic) }
+                : run;
+            AddText(labelText, labelRun, block, items);
+        }
+
+        Flatten(caption, run, node, block, items);
+        return items;
+    }
+
+    /// <summary>
+    ///     Makes the destination of a caption, so that a list of tables or figures (and a link) can go to it.
+    /// </summary>
+    /// <param name="kind">Table or figure.</param>
+    /// <param name="caption">The caption inlines.</param>
+    /// <param name="labelText">The label that the caption prints (empty when it takes no number).</param>
+    /// <returns>The destination mark; its name counts the captions of the kind in the document.</returns>
+    private NavMark CaptionNav(NavKind kind, IReadOnlyList<IInline> caption, string labelText)
+    {
+        var count = kind == NavKind.Table ? ++_tableDestinations : ++_figureDestinations;
+        var plain = string.Join(' ', InlineText.ToPlainText(caption).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        var name = kind == NavKind.Table ? "pm:table-" : "pm:figure-";
+        return new NavMark(kind, name + count.ToString(CultureInfo.InvariantCulture), labelText.Trim(), plain, 0);
+    }
+
+    /// <summary>
+    ///     Plans one table row: a structure element for the row and each cell, the flat content of the cells, and
+    ///     empty cells for the columns a short row does not reach.
+    /// </summary>
+    private RowPlan PlanRow(
+        TableBlock table,
+        TableRowData row,
+        bool isHeader,
+        int index,
+        StructureNode section,
+        RunStyle run,
+        int columnCount)
+    {
+        var rowNode = new StructureNode(StructureKind.TableRow, section);
+        var cellKind = isHeader ? StructureKind.TableHeaderCell : StructureKind.TableCell;
+        var cells = new List<CellPlan>();
+        var column = 0;
+        foreach (var cell in row.Cells)
+        {
+            var span = Math.Clamp(cell.ColumnSpan, 1, Math.Max(columnCount - column, 1));
+            var node = new StructureNode(cellKind, rowNode, columnSpan: span);
+            var items = new List<IInlineItem>();
+            Flatten(cell.Content, run, node, table, items);
+            cells.Add(new CellPlan(node, column, span, items));
+            column += span;
+        }
+
+        // Every row of the structure has a cell for every column
+        for (; column < columnCount; column++)
+        {
+            cells.Add(new CellPlan(new StructureNode(cellKind, rowNode), column, 1, []));
+        }
+
+        return new RowPlan(isHeader, isHeader ? 0 : index, cells, new TableRowGroup(cells.Select(cell => cell.Node).ToArray()));
+    }
+
+    /// <summary>
+    ///     Builds the rows of one table row: one per line of its tallest cell, each carrying the fills, lines, and text of that line.
+    /// </summary>
+    private List<FlowRow> BuildRowSlices(
+        RowPlan plan,
+        int rowIndex,
+        int rowTotal,
+        int bodyCount,
+        bool captionBelow,
+        TableStyle style,
+        TextStyle text,
+        double[] columnX,
+        IReadOnlyList<TableColumnInfo> columns,
+        double gapBefore,
+        TableFlow flow)
+    {
+        var padV = style.PaddingVertical;
+        var padH = style.PaddingHorizontal;
+        var tableX = columnX[0];
+        var tableWidth = columnX[^1] - tableX;
+        var lineHeight = text.LineHeight * text.Size;
+        var baseline = _fonts.Resolve(text.Family, text.Bold, text.Italic).BaselineOffset(text.Size, lineHeight);
+
+        // Wrap every cell to its width; the row is as tall as its tallest cell
+        var wrapped = new List<IReadOnlyList<TextLine>>(plan.Cells.Count);
+        foreach (var cell in plan.Cells)
+        {
+            var cellWidth = columnX[cell.Column + cell.Span] - columnX[cell.Column];
+            wrapped.Add(LineBreaker.Break(cell.Items, Math.Max(cellWidth - (2 * padH), 1), false));
+        }
+
+        var count = Math.Max(1, wrapped.Max(lines => lines.Count));
+
+        var isLastRow = rowIndex == rowTotal - 1;
+        var isFirstRow = rowIndex == 0;
+        var lastHeader = plan.IsHeader && bodyCount > 0 && rowIndex == rowTotal - bodyCount - 1;
+        (double Width, Rgb Color)? bottomLine = null;
+        if (style.Borders != TableBorders.None)
+        {
+            if (isLastRow)
+            {
+                bottomLine = (style.OuterBorderWidth, style.BorderColor);
+            }
+            else if (lastHeader)
+            {
+                bottomLine = (style.HeaderRuleWidth, style.HeaderRuleColor);
+            }
+            else if (style.Borders is TableBorders.Horizontal or TableBorders.Grid)
+            {
+                bottomLine = (style.BorderWidth, style.BorderColor);
+            }
+        }
+
+        var fill = plan.IsHeader ? style.HeaderFill : null;
+        if (!plan.IsHeader && plan.BodyIndex % 2 == 1)
+        {
+            fill = style.StripeFill;
+        }
+        var slices = new List<FlowRow>(count);
+        for (var s = 0; s < count; s++)
+        {
+            var first = s == 0;
+            var last = s == count - 1;
+            var height = lineHeight + (first ? padV : 0) + (last ? padV : 0);
+            var items = new List<IRowItem>();
+            if (fill is { } color)
+            {
+                items.Add(new RowFill(tableX, tableWidth, color, JoinsPrevious: !first));
+            }
+
+            AddBorders(items, style, new HashSet<int>(plan.Cells.Select(cell => cell.Column)), columnX, height, first && isFirstRow, last ? bottomLine : null);
+
+            // Text of this line of every cell; an empty cell is anchored on the first line so that it exists in the structure
+            for (var c = 0; c < plan.Cells.Count; c++)
+            {
+                var cell = plan.Cells[c];
+                var lines = wrapped[c];
+                var cellX = columnX[cell.Column];
+                var cellWidth = columnX[cell.Column + cell.Span] - cellX;
+                var hasText = lines.Any(line => line.Segments.Count > 0);
+                if (!hasText)
+                {
+                    if (first)
+                    {
+                        items.Add(new RowCellAnchor(cellX, cellWidth, cell.Node));
+                    }
+
+                    continue;
+                }
+
+                if (s < lines.Count)
+                {
+                    var align = ColumnAlignment(columns, cell.Column);
+                    var x = cellX + padH + AlignmentOffset(align, cellWidth - (2 * padH), lines[s].Width);
+                    items.Add(new RowText(x, first ? padV : 0, lineHeight, baseline, lines[s], cell.Node));
+                }
+            }
+
+            // A row is kept whole: all its lines stay together, and the header stays with the first body row
+            var keep = !last || (plan.IsHeader && !isLastRow) || (isLastRow && captionBelow);
+            var groupLine = !plan.IsHeader && last ? plan.BodyIndex : 0;
+            var groupCount = !plan.IsHeader && last ? bodyCount : 1;
+            slices.Add(new FlowRow(first ? gapBefore : 0, height, items, keep, groupLine, groupCount)
+            {
+                Table = flow,
+                IsTableHeader = plan.IsHeader,
+                RowGroup = plan.Group
+            });
+        }
+
+        return slices;
+    }
+
+    /// <summary>
+    ///     Adds the lines of a table to one line of a row.
+    /// </summary>
+    private static void AddBorders(
+        List<IRowItem> items,
+        TableStyle style,
+        IReadOnlySet<int> edges,
+        double[] columnX,
+        double height,
+        bool topOfTable,
+        (double Width, Rgb Color)? bottomLine)
+    {
+        if (style.Borders == TableBorders.None)
+        {
+            return;
+        }
+
+        var tableX = columnX[0];
+        var tableWidth = columnX[^1] - tableX;
+        var outer = style.OuterBorderWidth;
+        var inner = style.BorderWidth;
+
+        // The lines along the rows: the top edge of the table and the line under this row
+        if (topOfTable && outer > 0)
+        {
+            items.Add(new RowBox(tableX, 0, tableWidth, outer, style.BorderColor));
+        }
+
+        if (bottomLine is { Width: > 0 } bottom)
+        {
+            items.Add(new RowBox(tableX, height - bottom.Width, tableWidth, bottom.Width, bottom.Color));
+        }
+
+        // Vertical lines: the frame, and the lines between columns for a grid (not across a spanning cell)
+        if (style.Borders is TableBorders.Grid or TableBorders.Box)
+        {
+            if (outer > 0)
+            {
+                items.Add(new RowBox(tableX, 0, outer, height, style.BorderColor));
+                items.Add(new RowBox(tableX + tableWidth - outer, 0, outer, height, style.BorderColor));
+            }
+
+            if (style.Borders == TableBorders.Grid && inner > 0)
+            {
+                for (var c = 1; c < columnX.Length - 1; c++)
+                {
+                    if (edges.Contains(c))
+                    {
+                        items.Add(new RowBox(columnX[c] - (inner / 2), 0, inner, height, style.BorderColor));
+                    }
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Gets the alignment of the text in a column.
+    /// </summary>
+    private static TextAlignment ColumnAlignment(IReadOnlyList<TableColumnInfo> columns, int column) =>
+        column < columns.Count
+            ? columns[column].Align switch
+            {
+                ColumnAlign.Center => TextAlignment.Center,
+                ColumnAlign.Right => TextAlignment.Right,
+                _ => TextAlignment.Left
+            }
+            : TextAlignment.Left;
+}

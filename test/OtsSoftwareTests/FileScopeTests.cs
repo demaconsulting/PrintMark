@@ -116,6 +116,52 @@ public class FileScopeTests
     }
 
     /// <summary>
+    ///     Proves that a text content, a byte content, and a stream that a callback fills each replace the content of an
+    ///     existing file in one step, so that the file holds the new content and nothing else is left in the folder.
+    /// </summary>
+    [Fact]
+    public void FileScope_Write_ExistingFile_ReplacesContentFromTextBytesAndStream()
+    {
+        // Arrange: an existing output with content that is longer than every replacement
+        using var scratch = ScratchDirectory.Create(Prefix);
+        var output = scratch.WriteText("out.bin", "a long old content");
+
+        // Act / Assert: the text form replaces the content
+        scratch.Scope.WriteAllText(output, "text");
+        Assert.Equal("text", File.ReadAllText(output));
+
+        // Act / Assert: the byte form replaces the content
+        scratch.Scope.WriteFile(output, [1, 2, 3]);
+        Assert.Equal([1, 2, 3], File.ReadAllBytes(output));
+
+        // Act / Assert: the streaming form replaces the content, and the folder holds only the output
+        scratch.Scope.Write(output, stream => stream.Write("streamed"u8));
+        Assert.Equal("streamed", File.ReadAllText(output));
+        Assert.Equal([output], Directory.GetFileSystemEntries(scratch.Path));
+    }
+
+    /// <summary>
+    ///     Proves that a text content, a byte content, and a stream that a callback fills each create the missing folders
+    ///     of a destination that does not exist yet.
+    /// </summary>
+    [Fact]
+    public void FileScope_Write_MissingFolders_AreCreatedForTextBytesAndStream()
+    {
+        // Arrange: a scratch folder with no subfolder
+        using var scratch = ScratchDirectory.Create(Prefix);
+
+        // Act
+        scratch.Scope.WriteAllText("one/two/text.txt", "text");
+        scratch.Scope.WriteFile("three/bytes.bin", [1, 2, 3]);
+        scratch.Scope.Write("four/five/stream.txt", stream => stream.Write("streamed"u8));
+
+        // Assert: each file is below the folders that were created for it
+        Assert.Equal("text", File.ReadAllText(scratch.PathOf("one/two/text.txt")));
+        Assert.Equal([1, 2, 3], File.ReadAllBytes(scratch.PathOf("three/bytes.bin")));
+        Assert.Equal("streamed", File.ReadAllText(scratch.PathOf("four/five/stream.txt")));
+    }
+
+    /// <summary>
     ///     Proves that an output and a log replace a hard link at their path as a name and never write through it, so
     ///     the other name of the file keeps its content.
     /// </summary>
@@ -157,8 +203,9 @@ public class FileScopeTests
         var log = scratch.WriteText("run.log", "old entry\n");
         var folder = scratch.CreateFolder("a-folder");
 
-        // Act / Assert: a folder at the path is refused and nothing changes
-        Assert.ThrowsAny<Exception>(() => scratch.Scope.CreateOrReplace(folder));
+        // Act / Assert: a folder at the path is refused as not a regular file and nothing changes
+        var refusal = Assert.Throws<PathAccessException>(() => scratch.Scope.CreateOrReplace(folder));
+        Assert.Equal(PathFault.NotRegularFile, refusal.Fault);
         Assert.True(Directory.Exists(folder));
         Assert.Equal("old entry\n", File.ReadAllText(log));
 
@@ -166,6 +213,38 @@ public class FileScopeTests
         using (var stream = scratch.Scope.CreateOrReplace(log))
         {
             Assert.Equal(0, new FileInfo(log).Length);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that an entry that is written and flushed to a log is readable from a new handle after the writer was
+    ///     abandoned (never closed or disposed), which is what a crash leaves behind, and that the file holds every entry
+    ///     that was flushed before.
+    /// </summary>
+    [Fact]
+    public void FileScope_CreateOrReplace_FlushedEntriesWithoutDispose_AreReadableFromANewHandle()
+    {
+        // Arrange: a log that is opened and written to entry by entry, and never closed by the test body
+        using var scratch = ScratchDirectory.Create(Prefix);
+        var log = scratch.Path + Path.DirectorySeparatorChar + "run.log";
+        var stream = scratch.Scope.CreateOrReplace(log);
+        try
+        {
+            // Act: write two entries and flush each one, then abandon the writer without disposing it
+            stream.Write("first entry\n"u8);
+            stream.Flush();
+            stream.Write("second entry\n"u8);
+            stream.Flush();
+
+            // Assert: a new handle on the same file reads both entries while the abandoned writer is still open
+            using var reopened = new FileStream(log, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var reader = new StreamReader(reopened, Encoding.UTF8);
+            Assert.Equal("first entry\nsecond entry\n", reader.ReadToEnd());
+        }
+        finally
+        {
+            // The scratch folder cannot be deleted while the writer is open
+            stream.Dispose();
         }
     }
 
@@ -243,6 +322,69 @@ public class FileScopeTests
     }
 
     /// <summary>
+    ///     Proves that the options of a scope are validated when the scope is created: roots are refused for the follow
+    ///     mode, at least one root is required for the within and block modes, and a root must be an existing folder.
+    /// </summary>
+    [Fact]
+    public void FileScope_ScopeOptions_InvalidCombinations_AreRefusedWhenTheScopeIsCreated()
+    {
+        // Arrange: a folder that can be a root
+        using var scratch = ScratchDirectory.Create(Prefix);
+        var root = scratch.CreateFolder("root");
+
+        // Act
+        var followWithRoots = Assert.Throws<PathException>(() =>
+            Scope.Create(new ScopeOptions { BaseDirectory = root, LinkMode = LinkMode.Follow, Roots = ["."] }));
+        var withinWithoutRoots = Assert.Throws<PathException>(() =>
+            Scope.Create(new ScopeOptions { BaseDirectory = root, LinkMode = LinkMode.Within }));
+        var blockWithoutRoots = Assert.Throws<PathException>(() =>
+            Scope.Create(new ScopeOptions { BaseDirectory = root, LinkMode = LinkMode.Block }));
+        var missingRoot = Assert.Throws<PathException>(() =>
+            Scope.Create(new ScopeOptions { BaseDirectory = root, LinkMode = LinkMode.Block, Roots = ["missing"] }));
+
+        // Assert: the stable fault of each refusal
+        Assert.Equal(PathFault.InvalidOption, followWithRoots.Fault);
+        Assert.Equal(PathFault.InvalidOption, withinWithoutRoots.Fault);
+        Assert.Equal(PathFault.InvalidOption, blockWithoutRoots.Fault);
+        Assert.Equal(PathFault.NotFound, missingRoot.Fault);
+    }
+
+    /// <summary>
+    ///     Proves that a contained scope (within or block) refuses to read a file that has more than one hard link, unless
+    ///     the options allow it, and that a scope that follows links reads it.
+    /// </summary>
+    [Fact]
+    public void FileScope_ContainedModes_FileWithSeveralHardLinks_IsRefusedUnlessAllowed()
+    {
+        // Arrange: a file inside a root with a second hard link to it
+        using var scratch = ScratchDirectory.Create(Prefix);
+        scratch.WriteText("root/real.md", "content");
+        var link = CreateLink(scratch, LinkKind.HardLink, "root/hard.md", "root/real.md");
+        var root = scratch.PathOf("root");
+
+        // Act / Assert: both contained modes refuse the file with the hard-link fault
+        foreach (var mode in new[] { LinkMode.Within, LinkMode.Block })
+        {
+            using var contained = Scope.Contained(root, ["."], mode);
+            Assert.Equal(PathFault.HardLinkRefused, Assert.Throws<PathAccessException>(() => contained.ReadAllText(link)).Fault);
+
+            // Act / Assert: the same scope reads the file when the options allow hard links
+            using var allowed = Scope.Create(new ScopeOptions
+            {
+                BaseDirectory = root,
+                LinkMode = mode,
+                Roots = ["."],
+                AllowHardLinks = true
+            });
+            Assert.Equal("content", allowed.ReadAllText(link));
+        }
+
+        // Act / Assert: a scope that follows links reads the file
+        using var follow = Scope.Trusted(root);
+        Assert.Equal("content", follow.ReadAllText(link));
+    }
+
+    /// <summary>
     ///     Proves that the existence check answers for a file, a folder, and a missing path, and answers a refused path
     ///     with the decision instead of an exception.
     /// </summary>
@@ -267,6 +409,84 @@ public class FileScopeTests
         Assert.False(decision.IsAllowed);
         Assert.Equal(PathFault.OutsideRoots, decision.Fault);
         Assert.False(string.IsNullOrWhiteSpace(decision.Message));
+    }
+
+    /// <summary>
+    ///     Proves that the reads that do not throw return the whole content of a file as bytes or as text (a byte order
+    ///     mark honored), and answer a missing file and a path that the scope refuses with a decision that names the
+    ///     reason, so that a caller can report the problem as a diagnostic without catching exceptions.
+    /// </summary>
+    [Fact]
+    public void FileScope_TryReadAllBytesAndText_FileMissingAndRefused_ReturnContentOrDecision()
+    {
+        // Arrange: a file with a byte order mark, and a contained scope that refuses a path outside its root
+        using var scratch = ScratchDirectory.Create(Prefix);
+        var file = scratch.Write("root/chapter.md", [0xEF, 0xBB, 0xBF, 0x23, 0x20, 0xC3, 0xA9]);
+        scratch.WriteText("outside.md", "outside");
+        using var contained = Scope.Contained(scratch.PathOf("root"), ["."], LinkMode.Within);
+
+        // Act / Assert: the content of a file below the root
+        Assert.True(contained.TryReadAllBytes(file, out var bytes, out var decision));
+        Assert.Equal(7, bytes?.Length);
+        Assert.True(decision.IsAllowed);
+        Assert.True(contained.TryReadAllText(file, out var text, out _));
+        Assert.Equal("# \u00E9", text);
+
+        // Act / Assert: a path outside the root is a decision that names the reason, and no content
+        Assert.False(contained.TryReadAllBytes(scratch.PathOf("outside.md"), out bytes, out decision));
+        Assert.Null(bytes);
+        Assert.Equal(PathFault.OutsideRoots, decision.Fault);
+        Assert.False(string.IsNullOrWhiteSpace(decision.Message));
+        Assert.False(contained.TryReadAllText(scratch.PathOf("outside.md"), out text, out decision));
+        Assert.False(decision.IsAllowed);
+
+        // Act / Assert: a missing file below the root is also answered without an exception, with the stable fault and
+        // a decision that is not allowed, for the bytes and for the text
+        var missing = Path.Join(scratch.PathOf("root"), "missing.md");
+        Assert.False(contained.TryReadAllBytes(missing, out bytes, out decision));
+        Assert.Null(bytes);
+        Assert.False(decision.IsAllowed);
+        Assert.Equal(PathFault.NotFound, decision.Fault);
+        Assert.False(string.IsNullOrWhiteSpace(decision.Message));
+        Assert.False(contained.TryReadAllText(missing, out text, out decision));
+        Assert.Null(text);
+        Assert.False(decision.IsAllowed);
+        Assert.Equal(PathFault.NotFound, decision.Fault);
+        Assert.False(string.IsNullOrWhiteSpace(decision.Message));
+    }
+
+    /// <summary>
+    ///     Proves that a glob pattern lists the files that it matches below the base folder, in a fixed order that does not
+    ///     depend on the order in which the files were created, that a pattern that matches nothing gives no match, and that
+    ///     a folder that is a link leading out of the roots of a contained scope is not entered.
+    /// </summary>
+    [Fact]
+    public void FileScope_Glob_PatternsBelowTheBase_ListMatchesInAFixedOrderAndDoNotEnterEscapingLinks()
+    {
+        // Arrange: files created out of order, a text file, a nested file, and a link to a folder outside the root
+        using var scratch = ScratchDirectory.Create(Prefix);
+        scratch.WriteText("root/chapters/02-second.md", "two");
+        scratch.WriteText("root/chapters/01-first.md", "one");
+        scratch.WriteText("root/chapters/notes.txt", "notes");
+        scratch.WriteText("root/chapters/appendix/03-third.md", "three");
+        scratch.WriteText("outside/secret.md", "secret");
+        CreateLink(scratch, FolderKind, "root/to-outside", "outside");
+        using var root = Scope.Contained(scratch.PathOf("root"), ["."], LinkMode.Within);
+        string Relative(GlobResult result) => string.Join(
+            ";", result.Matches.Select(match => Path.GetRelativePath(scratch.PathOf("root"), match.FullPath).Replace('\\', '/')));
+
+        // Act
+        var flat = root.Glob(PatternList.Of("chapters/*.md"), GlobOptions.Default);
+        var deep = root.Glob(PatternList.Of("**/*.md"), GlobOptions.Default);
+        var none = root.Glob(PatternList.Of("chapters/*.rst"), GlobOptions.Default);
+
+        // Assert: a fixed order, nested files for a double star, and nothing for a pattern that matches nothing
+        Assert.Equal("chapters/01-first.md;chapters/02-second.md", Relative(flat));
+        Assert.Equal("chapters/01-first.md;chapters/02-second.md;chapters/appendix/03-third.md", Relative(deep));
+        Assert.Empty(none.Matches);
+
+        // Assert: the link that leaves the roots is not entered, so the file behind it is not matched
+        Assert.DoesNotContain(deep.Matches, match => match.FullPath.EndsWith("secret.md", StringComparison.Ordinal));
     }
 
     /// <summary>
@@ -319,7 +539,11 @@ public class FileScopeTests
             Assert.NotEqual(other.Path, scratch.Path);
             Assert.Equal(scratch.PathOf("real/file.txt"), scratch.Scope.Resolve("real/file.txt"), PathIdentity.Comparer);
             Assert.Throws<PathException>(() => scratch.PathOf("../escape.txt"));
-            Assert.Throws<PathException>(() => scratch.TryCreateLink(LinkKind.HardLink, "bad.txt", "../outside.txt", out _, out _));
+
+            // A link target that leaves the workspace is an invalid argument that throws; only a refusal of the machine
+            // to create the kind of link is answered with a reason
+            Assert.Equal(PathFault.Escapes, Assert.Throws<PathException>(() =>
+                scratch.TryCreateLink(LinkKind.HardLink, "bad.txt", "../outside.txt", out _, out _)).Fault);
         }
 
         // Assert: the workspace is gone, and the other workspace is untouched

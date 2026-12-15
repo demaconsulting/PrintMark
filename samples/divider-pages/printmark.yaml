@@ -1,0 +1,19 @@
+---
+printmark: 1
+output: divider-pages.pdf
+language: en-GB
+metadata:
+  title: The Build Pipeline Handbook
+  subtitle: From a first commit to a signed release
+  author: Meridian Platform Team
+  company: Meridian Labs
+  edition: First edition
+theme: [divider.theme.yaml]
+parts:
+  - {id: cover, kind: cover, template: cover}
+  - {id: divider-1, files: [1-divider.md], template: divider-teal, start: next}
+  - {id: foundations, files: [1-foundations.md], start: next}
+  - {id: divider-2, files: [2-divider.md], template: divider-indigo, start: next}
+  - {id: pipelines, files: [2-pipelines.md], start: next}
+  - {id: divider-3, files: [3-divider.md], template: divider-amber, start: next}
+  - {id: releases, files: [3-releases.md], start: next}

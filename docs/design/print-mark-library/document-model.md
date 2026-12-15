@@ -17,30 +17,57 @@ concern it.
 All model types are immutable records in the `DemaConsulting.PrintMark` namespace and internal to the assembly.
 Collections are exposed as read-only lists, and each type takes its own copy of every collection it is given: in the
 constructor and when a variant is derived with `with` (a record's `init` accessor copies the list that is set), and an
-attribute bag is copied into a frozen dictionary. A producer that changes its own list after handing it over therefore
-cannot change the model, so a model that one stage hands to the next cannot change underneath it. The copies are made by
-the internal helper `ReadOnlyCopy` in the same file.
+attribute bag is copied into a frozen dictionary. This includes the lists that are easy to overlook: the
+`Highlight` ranges of `CodeOptions` and the `Blocks` of an `Admonition`, which keep a private backing field that is
+filled by `ReadOnlyCopy` in the constructor and in the `init` accessor, exactly as the lists of the other types. A
+producer that changes its own list after handing it over therefore cannot change the model, so a model that one stage
+hands to the next cannot change underneath it. The copies are made by the internal helper `ReadOnlyCopy` in the same
+file.
 
 | Type | Kind | Fields |
 | --- | --- | --- |
-| `Document` | Root | `SourceNames` (in order), `Blocks` (all top-level blocks, in reading order) |
-| `Block` | Abstract base | `SourceName`, `Line` (one-based), `Attributes` (optional extension attributes, empty) |
-| `Heading` | Block | `Level` (1 to 6, as written), `Content` (inlines), `Id` (unique, non-empty, from the text) |
-| `Paragraph` | Block | `Content` (inlines) |
+| `Document` | Root | `SourceNames`, `Blocks` |
+| `Block` | Abstract base | `SourceName`, `Line`, `Attributes` |
+| `Heading` | Block | `Level`, `Content`, `Id`, `Anchor`, `Destination` |
+| `Paragraph` | Block | `Content` |
 | `ListBlock` | Block | `Ordered`, `StartNumber`, `Tight`, `Items` |
-| `ListItem` | Block | `Blocks` (so items can hold paragraphs, nested lists, and code) |
+| `ListItem` | Block | `Blocks` |
 | `BlockQuote` | Block | `Blocks` |
-| `CodeBlock` | Block | `Text` (lines joined by line feeds), `Language` (first word of the info string, or null) |
+| `CodeBlock` | Block | `Text`, `Language`, `Options` |
+| `CodeOptions` | Value | `FontSize`, `LineNumbers`, `FirstLine`, `Highlight`, `Wrap`, `Caption` |
+| `Admonition` | Block | `Kind`, `Title`, `Blocks` |
 | `ThematicBreak` | Block | none |
+| `TableBlock` | Block | `Columns`, `Header`, `Body`, `Caption` |
+| `FigureBlock` | Block | `Picture`, `Alt`, `Caption`, `Fallback` |
 | `IInline` | Interface | `PlainText` |
 | `TextRun`, `CodeSpan` | Inline | `Text` |
-| `Emphasis`, `Strong`, `Strikethrough` | Inline | `Content` (inlines) |
-| `Link` | Inline | `Uri` (normalized absolute address), `Content` |
+| `Emphasis`, `Strong`, `Strikethrough` | Inline | `Content` |
+| `Link` | Inline | `Uri`, `Destination`, `Content` |
 | `SoftBreak`, `HardBreak` | Inline | none |
 
+What the fields hold:
+
+- `Block.Line` is one-based, and `Attributes` is an optional bag of extension attributes that is empty by default.
+- `Heading.Level` is 1 to 6 as written; `Id` is unique and non-empty, made from the text; `Anchor` and `Destination` are
+  optional (see *Destinations* below).
+- `CodeBlock.Text` has its lines joined by line feeds; `Language` is null when none was written; `Options` (a
+  `CodeOptions`) is null when the fence had no attributes that code blocks use. `CodeOptions.Highlight` is a list of
+  `LineRange` values (both ends included, counted from 1), and `Wrap` is null for the default.
+- `Admonition.Kind` is lower case and `Title` is null for the title of the style.
+- `TableBlock.Columns` holds a `TableColumnInfo` (a `ColumnAlign` and an optional relative width) for each column;
+  `Header` and `Body` are lists of `TableRowData`, each a list of `TableCellData` (inline
+  content and a `ColumnSpan` of at least one); `Caption` is a list of inlines, or null.
+- `FigureBlock.Picture` is a `PictureRef` (a file `Path`, or the inline diagram `Text`; the `Extension` that gives the
+  kind; the `Title`; the requested `Width` and `Height`); `Caption` is empty for a figure without a caption; `Fallback`
+  is the code block of a diagram that cannot be drawn, else null.
+- `Link.Uri` is the normalized absolute address, empty for an internal link; `Destination` names the destination of a
+  heading of the document and is null for a link to an address.
+- Destinations: a heading carries the `Anchor` that links use to name it (the GitHub slug, or a custom identifier) and
+  the name of its `Destination`; both are null for a heading that was not made by the parser.
 The model has no report types of its own; the stages report problems with the `Diagnostic` of the Compiler unit.
-Invariants: a block's line is at least one; a heading's level is 1 to 6; a link's address is an absolute `http`,
-`https`, or `mailto` address in ASCII form.
+Invariants: a block's line is at least one; a heading's level is 1 to 6; a link has either an absolute `http`, `https`,
+or `mailto` address in ASCII form or a destination; a table has at least one row; a table cell spans at least one
+column.
 
 ### Key Methods
 
@@ -49,8 +76,8 @@ Invariants: a block's line is at least one; a heading's level is 1 to 6; a link'
 Returns the text a reader would see for a list of inlines, ignoring formatting: the concatenation of the `PlainText` of
 each inline in order. Text and code spans return their text, formatting and links return the plain text of their
 content, and a soft or hard break returns a single space so that words on either side stay apart. Precondition:
-`inlines` is not null. Used for heading identifiers, the title of a document, and the text fallbacks of unsupported
-constructs.
+`inlines` is not null. Used for heading identifiers, the title of a document, captions, alternative text, and the text
+fallbacks of unsupported constructs.
 
 #### Derivation with `with`
 
@@ -66,8 +93,10 @@ rather than re-checked in every constructor, because the types are internal and 
 
 ### Dependencies
 
-N/A - the unit uses only the .NET base class library. (`FrozenDictionary` provides the shared empty attribute bag.)
+The unit uses the .NET base class library, and the `Length` value of the Theme unit for the requested size of a picture.
+(`FrozenDictionary` provides the shared empty attribute bag.)
 
 ### Callers
 
-`MarkdownParser` creates the model. Later stages (layout, rendering, and the compiler) read it.
+`MarkdownParser` creates the model; `GeneratedParts` of the Compiler unit creates the model of a revision history. Later
+stages (layout, rendering, and the compiler) read it.

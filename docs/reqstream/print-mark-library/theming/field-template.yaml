@@ -1,0 +1,150 @@
+---
+# Software Unit Requirements for FieldTemplate
+#
+# These requirements describe what the FieldTemplate unit must provide: the expansion of text that contains fields, such
+# as the title, document number, version, date, page, number of pages, and section, in headers, footers, layers, and
+# file names. Each is a child of the Theming subsystem requirement it helps satisfy.
+
+sections:
+  - title: PrintMarkLibrary Requirements
+    sections:
+      - title: Theming Requirements
+        sections:
+          - title: FieldTemplate Requirements
+            requirements:
+              - id: PrintMark-FieldTemplate-MetadataFields
+                title: >-
+                  The FieldTemplate shall replace a field written in braces with the value of the metadata key of that
+                  name, such as the title, document number, version, or date or any key that the document defines,
+                  reading a nested value by its dotted path and leaving text outside the braces unchanged.
+                justification: |
+                  Headers, footers, and file names must show what the document says about itself; any key must be
+                  usable so that organizations are not limited to a fixed list of fields.
+                tests:
+                  - FieldTemplate_Expand_FieldsAndPaths_ExpandFromMetadata
+                  - FieldTemplate_Expand_StandardDocumentFields_ExpandFromMetadata
+
+              - id: PrintMark-FieldTemplate-MultipleValues
+                title: >-
+                  The FieldTemplate shall expand a field that names a list, or a path with a wildcard, to all of its
+                  values joined with a comma and a space.
+                justification: |
+                  Documents have several authors and keywords; a header must be able to show all of them without the
+                  author of the theme knowing how many there are.
+                tests:
+                  - FieldTemplate_Expand_WildcardAndList_JoinWithComma
+
+              - id: PrintMark-FieldTemplate-Defaults
+                title: >-
+                  The FieldTemplate shall use the default written after a bar in a field when the field is missing or
+                  empty, shall use the value when the field has one, and shall expand a field with an empty default to
+                  nothing without a report.
+                justification: |
+                  A theme is reused for documents that do not all define every key; a default, or an empty default,
+                  lets one theme serve them without noise for the fields that are meant to be optional.
+                tests:
+                  - FieldTemplate_Expand_Default_AppliesWhenMissingOrEmpty
+
+              - id: PrintMark-FieldTemplate-LiteralBraces
+                title: >-
+                  The FieldTemplate shall expand a doubled brace to one literal brace.
+                justification: |
+                  Text that must show a brace needs a way to say so, or a header could never contain one.
+                tests:
+                  - FieldTemplate_Expand_DoubledBraces_AreLiteral
+
+              - id: PrintMark-FieldTemplate-MissingFields
+                title: >-
+                  The FieldTemplate shall expand a field that has no value and no default to nothing and shall report
+                  it as information with its source and line, or as a warning when the context is strict.
+                justification: |
+                  A misspelled key must not go unnoticed, yet it must not stop the document either; strict projects
+                  can turn it into a warning.
+                tests:
+                  - FieldTemplate_Expand_MissingField_ReportsInfoOrWarningWhenStrict
+                  - FieldTemplate_Expand_UnknownPartField_ReportsMissingField
+
+              - id: PrintMark-FieldTemplate-DeliberateEmpty
+                title: >-
+                  The FieldTemplate shall not report a field whose value exists and is deliberately empty, including a
+                  wildcard path whose matched values are all deliberately empty, and shall report a wildcard path that
+                  matches nothing as a missing field.
+                justification: |
+                  A key that was emptied on purpose is not a mistake, while a path that finds nothing is.
+                tests:
+                  - FieldTemplate_Expand_Default_AppliesWhenMissingOrEmpty
+                  - FieldTemplate_Expand_WildcardOfOnlyEmptyValues_IsDeliberateAndSilent
+                  - FieldTemplate_Expand_WildcardMatchingNothingOrMixed_ReportsOnlyTheMissing
+
+              - id: PrintMark-FieldTemplate-BadListIndex
+                title: >-
+                  The FieldTemplate shall treat a path with a negative, out-of-range, or non-numeric list index as a
+                  field that is not there: it expands to nothing and is reported as a missing field, without throwing.
+                justification: |
+                  A typing mistake in a path must give a report that names the field, not a failure inside layout.
+                tests:
+                  - FieldTemplate_Expand_BadListIndex_IsMissingFieldAndExpandsToNothing
+
+              - id: PrintMark-FieldTemplate-PartFields
+                title: >-
+                  The FieldTemplate shall provide the fields of the part that is being built, written with the prefix
+                  part and a dot, as values that are known before pages are laid out.
+                justification: |
+                  A header that shows the part, or its own front matter, needs those values next to the metadata of
+                  the document.
+                tests:
+                  - FieldTemplate_Expand_LateContext_SuppliesLateFieldsAndPartFields
+                  - FieldTemplate_Context_Defaults_HaveNoPartFieldsAndAreNotStrict
+
+              - id: PrintMark-FieldTemplate-PageFields
+                title: >-
+                  The FieldTemplate shall expand the page, page number, number of pages, total pages, physical page,
+                  section, section number, and part fields from the context that knows the pages, and shall prefer
+                  those fields over metadata keys of the same name.
+                justification: |
+                  Page numbers, "Page x of y", and the running section title are the fields that headers and footers
+                  exist to show; they are only known while pages are laid out, so they come from the layout, and a
+                  metadata key must not be able to disguise them.
+                tests:
+                  - FieldTemplate_Expand_LateContext_SuppliesLateFieldsAndPartFields
+                  - FieldTemplate_Expand_EveryLateField_IsSuppliedByTheContext
+                  - FieldTemplate_Expand_LateFieldName_TakesPrecedenceOverMetadata
+
+              - id: PrintMark-FieldTemplate-PageFieldsOnlyWhereKnown
+                title: >-
+                  The FieldTemplate shall report a page field that is used where the pages are not known, such as in an
+                  output file name, as an error and expand it to nothing.
+                justification: |
+                  A file name containing a page number cannot be right; reporting it early tells the author of the
+                  theme or project what is wrong instead of producing a misleading name.
+                tests:
+                  - FieldTemplate_Expand_LateFieldInStaticContext_IsPm0016
+
+              - id: PrintMark-FieldTemplate-Syntax
+                title: >-
+                  The FieldTemplate shall report a field that is not closed, a closing brace without an opening one,
+                  and a field with an empty name or an empty part in its path, as an error.
+                justification: |
+                  A misplaced brace silently dropping or garbling text in every header of a document is hard to see;
+                  reporting it where it is written lets the author fix it.
+                tests:
+                  - FieldTemplate_Expand_BadSyntax_IsPm0016ErrorWithEmptyExpansion
+
+              - id: PrintMark-FieldTemplate-ValueFilter
+                title: >-
+                  The FieldTemplate shall apply a filter that the caller supplies to the values of fields, and not to
+                  the text around them.
+                justification: |
+                  A caller that builds file names must clean the values (a title with a slash) without altering the
+                  separators that the author wrote.
+                tests:
+                  - FieldTemplate_Expand_Filter_AppliesToValuesOnly
+
+              - id: PrintMark-FieldTemplate-ArgumentChecks
+                title: >-
+                  The FieldTemplate shall reject a missing template, context, or list for diagnostics.
+                justification: |
+                  A caller that forgets an argument has made a programming error; failing at once is better than
+                  failing later inside a header.
+                tests:
+                  - FieldTemplate_Expand_NullArguments_ThrowArgumentNullException

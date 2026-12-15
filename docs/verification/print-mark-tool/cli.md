@@ -7,7 +7,9 @@ This document describes the subsystem-level verification strategy for the Cli su
 The `Cli` subsystem is verified by integration tests defined in `CliSubsystemTests.cs`. Each test exercises
 `Context.Create`, `Program.Run`, and (for compilations) `CompileCommand.Run` together, treating them as the observable
 subsystem interface. Tests pass controlled argument arrays and assert on captured console output, file-system
-side-effects, and exit codes. `Validation` (part of the `SelfTest` subsystem) and the PrintMark library execute their
+side-effects, and exit codes; the PDF files that the compilation scenarios write are read back with PdfKit (metadata,
+page size, PDF/A identification, and embedded files). `Validation` (part of the `SelfTest` subsystem) and the PrintMark
+library execute their
 real logic in the scenarios that exercise the `--validate` and compilation paths; no mocking is applied at any level.
 
 The help command is verified through `HelpCommand.Create`, which writes to in-memory writers.
@@ -30,10 +32,17 @@ fails it when `FILESCOPE_REQUIRE_LINKS=1` (CI).
   and layout option of the command line applied; warnings go to standard error without changing the exit code of 0,
   and errors (a missing input, a rejected option value, a bad `SOURCE_DATE_EPOCH`) go to standard error with exit code
   1 and no PDF file.
+- A project file given with `--project` or as a YAML argument is compiled, and the output, title, author, subject,
+  keywords, language, and `--meta` values of the command line win over the project.
+- A `--theme` file is applied, and a page size given with `--page-size` beats the theme only when it is given.
+- `--strict` turns the warnings of a project into errors (exit code 1, no PDF file), and the same project without the
+  flag succeeds with a warning.
+- `--pdfa` makes the file identify itself with the level, and `--attach-sources` embeds the Markdown sources.
 - Failures of the `help` command are covered by the `HelpCommand` unit tests and by the system tests, which run the
   tool as a process.
-- A log file that is an input file or the output file, and an output file that is an input file, are refused with an
-  `Error:` line on standard error and exit code 1, and none of the files is modified.
+- A log file that is an input file, a project file, an input that a project lists, or the output file, and an output
+  file that is an input file or the project file, are refused with an `Error:` line on standard error and exit code 1,
+  and none of the files is modified.
 - The file access options reach the file scope of every file: with `--file-access block` the compile command refuses an
   input reached through a link, writes nothing, and exits with 1, while the default follows the link.
 
@@ -129,7 +138,87 @@ that the compile command reads. This scenario is tested by
 `CliSubsystem_FileAccess_ContextAndCompileCommand_BlockRefusesLinkedInput`.
 
 **CliSubsystem_CompileDiagnostics_WarningsAndErrors_UseStderrAndExitCodes**: A Markdown file with a construct that the
-library cannot render is compiled, and then a missing input file is named; the warning is written to standard error
-with exit code 0 and the PDF file is written, while the missing file is written to standard error as an error with exit
-code 1, confirming the split between warnings and errors across `Context` and `CompileCommand`. This scenario is tested
-by `CliSubsystem_CompileDiagnostics_WarningsAndErrors_UseStderrAndExitCodes`.
+library cannot render (a block of raw HTML, which gives the warning `PM0003`) is compiled, and then a missing input file
+is named; the warning is written to standard error with exit code 0 and the PDF file is written, while the missing file
+is written to standard error as an error with exit code 1, confirming the split between warnings and errors across
+`Context` and `CompileCommand`. This scenario is tested by
+`CliSubsystem_CompileDiagnostics_WarningsAndErrors_UseStderrAndExitCodes`.
+
+**CliSubsystem_ProjectFlow_ContextAndCompileCommand_CompilesProjectWithOverrides**: A project file in a subfolder, which
+lists one Markdown file, names its own output with a field, and sets a title, an author, and a version, is compiled
+through `Context.Create` and `CompileCommand.Run` as given, and then with `--project`, `-o`, `--title`, `--author`,
+`--subject`, `--keywords`, `--language`, and `--meta version=2`; the first run writes the file that the project names
+and carries the author of the project, and the second writes the file named on the command line, which carries the
+title, author, subject, keywords, and language of the command line and the text of the Markdown file, confirming that
+the project options parsed by `Context` reach the compilation and win over the project. This scenario is tested by
+`CliSubsystem_ProjectFlow_ContextAndCompileCommand_CompilesProjectWithOverrides`.
+
+**CliSubsystem_ThemeFlow_ContextAndCompileCommand_AppliesThemeUnlessPageSizeGiven**: A Markdown file is compiled with a
+`--theme` file that sets A5 pages, and again with `--page-size letter`; the first file has A5 pages (419.53 points
+wide) and the second has US Letter pages (612 points wide), confirming that the theme file reaches the compilation and
+that a page size that was given beats it. This scenario is tested by
+`CliSubsystem_ThemeFlow_ContextAndCompileCommand_AppliesThemeUnlessPageSizeGiven`.
+
+**CliSubsystem_StrictFlow_ContextAndCompileCommand_WarningBecomesError**: `Program.Main` is run for a project with an
+unknown key (a warning), without and with `--strict`; the first run writes a `Warning:` on standard error, exits with 0,
+and writes the PDF file, and the second writes an `Error:`, exits with 1, and writes no file, confirming strict mode
+across `Context`, `CompileCommand`, and `Program`. This scenario is tested by
+`CliSubsystem_StrictFlow_ContextAndCompileCommand_WarningBecomesError`.
+
+**CliSubsystem_PdfAFlow_ContextAndCompileCommand_IdentifiesFileAndEmbedsSources**: A Markdown file is compiled plainly
+and with `--pdfa a3u --attach-sources`; the plain file has no PDF/A identification and no embedded file, and the second
+file identifies itself as PDF/A-3 with conformance `U` and embeds the Markdown source, confirming that both options
+reach the compilation. This scenario is tested by
+`CliSubsystem_PdfAFlow_ContextAndCompileCommand_IdentifiesFileAndEmbedsSources`.
+
+**CliSubsystem_CompileFlow_TwoFilesAndNewOutputFolder_JoinsInOrderCreatesFolderAndReplacesOutput**: `Program.Main` is
+run with two Markdown files named in the reverse of their alphabetical order and an output below folders that do not
+exist; the folders are created and the file is written, then a stale file is put at the output path and the run is
+repeated; the stale file is replaced by a PDF file, and the text of the first named file comes before the text of the
+second. This scenario is tested by
+`CliSubsystem_CompileFlow_TwoFilesAndNewOutputFolder_JoinsInOrderCreatesFolderAndReplacesOutput`.
+
+**CliSubsystem_MetaFlow_PlainFiles_ReachesPdfMetadataOnly**: A plain Markdown file (no project, no theme) is compiled
+without and with `--meta subject=...`; the subject is in the information dictionary of the second file only, and the
+title of both files is the same. This scenario is tested by `CliSubsystem_MetaFlow_PlainFiles_ReachesPdfMetadataOnly`.
+
+**CliSubsystem_FrontMatterFlow_PlainFiles_ReachesPdfMetadataWithAndWithoutOptions**: A plain Markdown file whose front
+matter names a title and an author is compiled with no option, with `--strict`, and with `--meta`; every file carries
+the title and the author of the front matter. This scenario is tested by
+`CliSubsystem_FrontMatterFlow_PlainFiles_ReachesPdfMetadataWithAndWithoutOptions`.
+
+**CliSubsystem_MetaFlow_Project_OverriddenValueIsInPdf**: A project with a subject is compiled without and with
+`--meta subject=...`; the first file has the subject of the project and the second the subject of the option. This
+scenario is tested by `CliSubsystem_MetaFlow_Project_OverriddenValueIsInPdf`.
+
+**CliSubsystem_JustifyFlow_OnlyLayoutChanges**: A long paragraph is compiled without and with `--justify`; the title and
+author of the two files are the same and their bytes differ, so the option changes the layout and nothing else. This
+scenario is tested by `CliSubsystem_JustifyFlow_OnlyLayoutChanges`.
+
+**CliSubsystem_StrictFlow_PlainFiles_BrokenLinkBecomesError**: `Program.Main` is run for a plain Markdown file with a
+link to a heading that does not exist, without and with `--strict`; the first run writes a `Warning:` and the file, the
+second writes an `Error:` with code `PM0028`, exits with 1, and writes no file. This scenario is tested by
+`CliSubsystem_StrictFlow_PlainFiles_BrokenLinkBecomesError`.
+
+**CliSubsystem_CompileErrors_DuplicateInputAndBadOptionValues_ExitOneAndKeepOutput**: `Program.Main` is run with a file
+named twice and with an unknown page size, an unknown PDF/A level, a `--depth` of 9, a `--meta` without a value, an
+unknown `--file-access` value, and a `--keywords` without a value; each writes an `Error:` line and exits with 1, the
+duplicate is reported as `is listed more than once`, and the existing output file keeps its content. This scenario is
+tested by `CliSubsystem_CompileErrors_DuplicateInputAndBadOptionValues_ExitOneAndKeepOutput`.
+
+**CliSubsystem_ThemeFlow_RepeatedThemes_LastWinsAndBeatsProjectTheme**: A project with a theme of A5 pages is compiled
+alone, with one extra A4 theme, and with an A4 theme and a Letter theme in both orders; the pages are A5, A4, Letter,
+and A4, so the themes layer in the order given, the last wins, and they beat the theme of the project. This scenario is
+tested by `CliSubsystem_ThemeFlow_RepeatedThemes_LastWinsAndBeatsProjectTheme`.
+
+**CliSubsystem_FileAccess_AllowRoot_OutputAndLogMustBeInsideRoot**: With `--allow-root` for the folder of the input, an
+output inside the root is written; an output outside the root, and a log file outside the root, are refused with exit
+code 1 and nothing is created; `--file-access follow` together with `--allow-root` is an error that names
+`--allow-root`. This scenario is tested by `CliSubsystem_FileAccess_AllowRoot_OutputAndLogMustBeInsideRoot`.
+
+**CliSubsystem_FileProtection_Main_LogIsProjectFileInputOrOutputOrOutputIsProjectFile_ReportsErrorAndKeepsFiles**:
+`Program.Main` is run for a project with one input and an existing output, with the `--log` file named as the project
+file, as the input that the project lists, and as the output that the project names, and with the output named as the
+project file; each exits with 1 with an error that says project file or log file, and the project file, the input, and
+the output keep their content (the log of a project run is opened only after the comparison). This scenario is tested by
+`CliSubsystem_FileProtection_Main_LogIsProjectFileInputOrOutputOrOutputIsProjectFile_ReportsErrorAndKeepsFiles`.

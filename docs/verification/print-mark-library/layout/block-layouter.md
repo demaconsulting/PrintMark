@@ -4,23 +4,35 @@ This document describes the unit-level verification strategy for the `BlockLayou
 
 #### Verification Approach
 
-The unit is verified by unit tests in `Layout/BlockLayouterTests.cs` that lay out small documents, built directly from
-the document model (using the helpers of `Layout/LayoutTestSupport.cs`), with the built-in theme or a variant of it, and
-assert on the rows: positions inside the content area, line texts, styles, spacing, group information for page breaks,
-structure elements, and diagnostics. `LineBreaker`, `FontLibrary`, the theme, and the document model are documented
-dependencies and are used for real; a private block type that the unit does not know is defined in the tests to prove
-the fallback. Nothing is mocked.
+The unit is verified by unit tests that lay out small documents, built directly from the document model (using the
+helpers of `Layout/LayoutTestSupport.cs`) or parsed from short Markdown text, with the built-in theme or a variant of
+it, and assert on the rows: positions inside the content area, line texts, styles, spacing, group information for page
+breaks, structure elements, and diagnostics. The tests are in `Layout/BlockLayouterTests.cs` (text, headings, lists,
+quotations, rules, spacing, characters that cannot be shown), `CodeBlockTests.cs` (code options, wrapping, highlighting,
+captions, and admonitions; the same file also holds tests of the parser, the theme binder, and the compiler, which are
+verified as their own units), `Layout/TableLayoutTests.cs` (tables), `Layout/BlockLayouterFigureTests.cs` (figures; the
+files and diagrams come from a scratch folder through `Layout/FigureTestSupport.cs`), and
+`Layout/BlockLayouterSignatoryTests.cs` (signatory blocks, with signers resolved by `SignatoryModel`).
+`LineBreaker`, `FontLibrary`, `TableLayouter`, `ImageLibrary`, `SignatoryModel`, `CodeHighlighter`, the theme, and the
+document model are documented dependencies and are used for real; a private block type that the unit does not know is
+defined in the tests to prove the fallback. Nothing is mocked. The tests that run the paginator over whole documents
+(`LayoutSubsystem_*` in `Layout/TablePaginationTests.cs`, `Layout/FigureLayoutTests.cs`, and
+`Layout/LayoutSubsystemContentTests.cs`) verify the Layout subsystem, not this unit.
 
 #### Test Environment
 
-No setup beyond the standard test runner.
+No setup beyond the standard test runner. The figure tests write image files into a scratch directory that the tests
+delete.
 
 #### Acceptance Criteria
 
 All scenarios below pass on every target framework. A line, marker, bar, or panel outside the content area (also at
 extreme nesting), a wrong style or text color, wrong indentation or marker, a bar or panel with a gap, wrong spacing
 between blocks, a missing or wrongly nested structure element (including a link split into several elements), a
-character that is not replaced or reported once, or a failure on an unknown block is a failure.
+character that is not replaced or reported once, a failure on an unknown block, a table whose rows lack a cell for a
+column, a header that does not stay with its first row, a picture larger than its frame, a missing or unusable picture
+that is not reported, an approval block without its lines, anchors, or fields as asked, or a missing report for a style
+or a width that cannot be satisfied is a failure.
 
 #### Test Scenarios
 
@@ -57,6 +69,9 @@ character that is not replaced or reported once, or a failure on an unknown bloc
   content area.
 - `BlockLayouter_Layout_VeryDeepNestedLists_StayInsideContentArea`: forty nested lists with text and code keep every
   marker, text line, and panel between the left and right edges of the content area and lose no text.
+- `BlockLayouter_Layout_VeryDeepNestedAdmonitions_StayInsideContentArea`: forty nested admonition boxes keep every fill,
+  text line, and bar between the left and right edges of the content area (the text may be broken between characters in
+  the narrowest column) and lose no text.
 - `BlockLayouter_Layout_WrappedLinkOfSeveralPieces_IsOneStructureElement`: a link made of plain, bold, and code pieces
   that wraps over several lines is one link element shared by all its pieces.
 - `BlockLayouter_Layout_CodeBlock_KeepsLinesVerbatimOnPaddedPanel`: code lines, blank lines, face, panel, joins,
@@ -75,4 +90,96 @@ character that is not replaced or reported once, or a failure on an unknown bloc
   laid out.
 - `BlockLayouter_Layout_EmptyDocumentAndRepeatedRuns_StartFromCleanState`: an empty document gives no rows, and repeated
   runs give the same rows without accumulating diagnostics.
+- `BlockLayouter_Reset_AfterRun_ClearsListingNumbersAndReportedStyles`: after a run with a captioned listing and an
+  unknown signatory style, a reset makes the listing number 1 again and the unknown style is reported again.
 - `BlockLayouter_Constructor_NullArguments_ThrowArgumentNullException`: null arguments are rejected.
+- `BlockLayouter_Layout_SubstitutedSymbols_AreReportedAsWarningOncePerSymbol`: a symbol replaced by a look-alike is
+  reported once as a warning, like a character replaced by a question mark, and the emoji selector after it is not
+  reported.
+- `BlockLayouter_MakeShowable_MixedUnsupportedCharacters_WarnsOncePerDistinctCharacter`: a look-alike, a character
+  without look-alike, a symbol with a selector, and a zero-width space give three warnings (none for the break
+  character), each once, at the first place, over two calls.
+- `BlockLayouter_Layout_CodeOptions_SizeAndLineNumbers`: the font size of the fence applies and the line numbers count
+  from the first line given, as decoration to the left of the code.
+- `BlockLayouter_Layout_HighlightedLines_UseHighlightFill`: only the highlighted lines have the highlight fill.
+- `BlockLayouter_Layout_Highlighting_UsesThemeTokenColors`: a known language gets the token colors of the theme and an
+  unknown one the plain code color.
+- `BlockLayouter_Layout_LongLine_WrapsAtSpacesWithHangingIndent`: a long line wraps at spaces with whole words and the
+  continuation is indented.
+- `BlockLayouter_Layout_NoWrap_ShrinksToFitOrWarns`: with wrapping off the text shrinks to fit one row, or wraps with a
+  warning when it cannot.
+- `BlockLayouter_Layout_Caption_IsNumberedAboveTheCode`: listing captions are numbered, above the code, kept with it,
+  and unnumbered when the theme says so.
+- `BlockLayouter_Layout_Admonition_IsABoxWithTitleAndContent`: spacer rows, bold title in the title color, indented
+  content, border, fill, and bar on every row, one division element.
+- `BlockLayouter_Layout_Admonition_UnknownNameAndGivenTitle`: an unknown kind uses its capitalized name and a given
+  title wins.
+- `BlockLayouter_Layout_CodeAndAdmonitions_ProducesStructuredRows` (in `CodeBlockTests.cs`; it was a compile-and-render
+  test and is now a unit test of the layouter): Markdown with a captioned code block with line numbers and highlighted
+  lines and two admonitions gives rows with the complete text, the numbered caption, line numbers as decoration outside
+  the structure, a code element, a division element around the admonition content, and no diagnostics.
+- `BlockLayouter_Layout_TableRows_AreTableRowsWithHeaderMarked`: the rows of a table share one flow and the header is
+  marked.
+- `BlockLayouter_Layout_TableWrappedCell_RowHasOneSlicePerLineAndKeepsTogether`: a wrapped cell makes one row per line,
+  kept together, with the other cells on the first row.
+- `BlockLayouter_Layout_TableHeader_KeepsWithFirstBodyRow`: the header stays with the first body row.
+- `BlockLayouter_Layout_TableAlignment_RightAndCenter_PlacedInColumn`: right and centered cells are placed in their
+  column.
+- `BlockLayouter_Layout_TablePadding_MovesTextAndAddsHeight`: the padding moves the text and adds to the height.
+- `BlockLayouter_Layout_TableWidth_FullFillsFrameAutoFitsContent`: a full-width table fills the frame and an automatic
+  one fits its content.
+- `BlockLayouter_Layout_TableWidth_ShortColumnsStayShortLongColumnGetsTheRest`: short columns keep their width and the
+  long cell gets the rest.
+- `BlockLayouter_Layout_TableWidth_RelativeWidthsHonored`: the relative widths of the source are followed.
+- `BlockLayouter_Layout_TableTooNarrow_ReportsAndFillsFrame`: squeezed columns are reported and the table fills the
+  frame.
+- `BlockLayouter_Layout_TableColumnSpan_NoLineAcrossSpanningCell`: a spanning cell starts at its column and has no
+  line across it.
+- `BlockLayouter_Layout_TableFills_HeaderAndStripes`: the header fill and the stripe on every second row.
+- `BlockLayouter_Layout_TableBorders_ModesDrawTheirLines`: each border mode draws the lines it names.
+- `BlockLayouter_Layout_TableHeaderRule_UsesItsWidthAndColor`: the line under the header has its own width and color.
+- `BlockLayouter_Layout_TableHeaderText_BoldInHeaderColor`: header cells are bold in the header color.
+- `BlockLayouter_Layout_TableCellInlines_FormattingAndLinks`: formatting and links in a cell keep their styles and
+  elements.
+- `BlockLayouter_Layout_TableStructure_EveryRowHasAllCellsEmptyOnesAnchored`: every row has a cell for every column and
+  the elements nest as table, head, body, row, and cell.
+- `BlockLayouter_Layout_TableStructure_ShortRowPaddedSpanRecorded`: a short row is padded and a span is recorded.
+- `BlockLayouter_Layout_TableCaption_NumberedAboveByDefaultOrBelow`: the caption of a table is above or below as the
+  style says, numbered, and a table without a caption takes no number.
+- `BlockLayouter_Layout_TableCaptionBelow_MultiLineCaption_KeepsAllLinesTogether`: a caption of several lines below a
+  table keeps with the last table row and every caption line but the last keeps with the next one.
+- `BlockLayouter_Layout_Figure_NaturalSizeInRowOfItsHeight`: a picture has its natural size in a row of its height.
+- `BlockLayouter_Layout_Figure_WideCappedToFrameRequestedWidthHonored`: a wide picture is scaled to the frame and a
+  requested width is honored.
+- `BlockLayouter_Layout_Figure_CaptionBelowNumberedInOrder`: captions are numbered in order below their pictures, and a
+  picture without a caption takes no number.
+- `BlockLayouter_Layout_FigureFlow_PictureKeptWithCaption`: with the caption below the picture row keeps with the next
+  row, with the caption above the caption rows keep with the picture.
+- `BlockLayouter_Layout_FigureFlow_MultiLineCaptionBelow_KeepsAllLinesTogether`: a caption of several lines below a
+  picture: the picture row and every caption row but the last keep with the next row.
+- `BlockLayouter_Layout_Figure_DescribedHasFigureNodeDecorativeHasNone`: a described picture is a figure element with
+  its text and a picture with neither text nor caption has none.
+- `BlockLayouter_Layout_Figure_MissingImageReportedAndReplacedByText`: a missing image is reported with source and line,
+  a line of text names it, and the failed figure takes no number.
+- `BlockLayouter_Layout_Figure_CorruptImageReportedAndReplacedByText`: a file that is not an image is reported as not
+  decodable and replaced by text.
+- `BlockLayouter_Layout_Figure_InvalidDiagramReportedAndSourceShown`: a diagram that cannot be drawn is reported and its
+  source shown as code.
+- `BlockLayouter_BuildSignatoryRows_Group_HeadingHeaderAndOneRowPerSigner`: heading, column header, and one row per
+  signer with a signature line and a date line each.
+- `BlockLayouter_BuildSignatoryRows_Title_PrintedAboveTheGroups`: a title is printed above the groups.
+- `BlockLayouter_BuildSignatoryRows_EmptyGroups_PrintedOnlyWhenShownOrNamed`: an empty group prints its empty text only
+  when shown when empty or when the surface names its groups.
+- `BlockLayouter_BuildSignatoryRows_Anchors_OnBothLinesOfEverySignerInOrder`: anchors on both lines of every signer in
+  order, and none when off.
+- `BlockLayouter_BuildSignatoryRows_SignatureFields_OnePerSignerOnlyWhenAsked`: a named field per signer only when
+  asked.
+- `BlockLayouter_BuildSignatoryRows_Group_FlowCarriesArtifactCopiesOfHeadings`: the rows of a group share a flow with
+  artifact copies of the heading and header, none when repeating is off.
+- `BlockLayouter_BuildSignatoryRows_UndefinedStyle_ReportedOnceAndBodyUsed`: an undefined style falls back to the body
+  style with one warning.
+- `BlockLayouter_BuildSignatoryRows_VeryNarrowWidth_ReportsTableTooNarrow`: columns that cannot hold their words are
+  reported.
+- `BlockLayouter_AppendSignatories_AfterHeading_ReturnsHeadingAndBlocks`: appended blocks keep the heading laid out
+  before them.
+- `BlockLayouter_BuildSignatoryRows_NullRequest_ThrowsArgumentNullException`: a null request is rejected.

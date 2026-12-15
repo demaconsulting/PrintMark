@@ -119,6 +119,20 @@ internal sealed record Heading(
         get => _content;
         init => _content = ReadOnlyCopy.Of(value);
     }
+
+    /// <summary>
+    ///     Gets the anchor other text links to: the GitHub-style slug of the heading text, unique within its source, or
+    ///     the custom identifier written as a trailing <c>{#id}</c>; <see langword="null"/> for a heading that was not
+    ///     made by the parser.
+    /// </summary>
+    public string? Anchor { get; init; }
+
+    /// <summary>
+    ///     Gets the name of the destination of the heading in the document, which links jump to; <see langword="null"/> for
+    ///     a heading that was not made by the parser. The name identifies the source by its position, not by its name, so
+    ///     that the same content gives the same file wherever it is stored.
+    /// </summary>
+    public string? Destination { get; init; }
 }
 
 /// <summary>
@@ -242,11 +256,83 @@ internal sealed record BlockQuote(
 /// <param name="Language">The language named after the opening fence, or <see langword="null"/> when none was given.</param>
 /// <param name="SourceName">Name of the source the code came from.</param>
 /// <param name="Line">One-based line number where the code block starts.</param>
+/// <param name="Options">What the fence attributes ask for, or <see langword="null"/> for none.</param>
 internal sealed record CodeBlock(
     string Text,
     string? Language,
     string SourceName,
-    int Line) : Block(SourceName, Line);
+    int Line,
+    CodeOptions? Options = null) : Block(SourceName, Line);
+
+/// <summary>
+///     A range of line numbers of a code block, counted from 1; both ends are included.
+/// </summary>
+/// <param name="From">The first line.</param>
+/// <param name="To">The last line.</param>
+internal sealed record LineRange(int From, int To);
+
+/// <summary>
+///     What the attributes of a code fence ask for, such as <c>{.csharp font-size=8pt line-numbers highlight=3-5}</c>.
+/// </summary>
+/// <param name="FontSize">The font size in points that replaces the one of the theme, or <see langword="null"/>.</param>
+/// <param name="LineNumbers">Whether the lines are numbered.</param>
+/// <param name="FirstLine">The number of the first line when lines are numbered.</param>
+/// <param name="Highlight">The lines (as numbered by <paramref name="FirstLine"/>) that stand out on a colored background.</param>
+/// <param name="Wrap">Whether long lines wrap (<see langword="true"/>), or are made to fit by shrinking (<see langword="false"/>); <see langword="null"/> for the default (wrap).</param>
+/// <param name="Caption">The caption text, or <see langword="null"/> for none.</param>
+internal sealed record CodeOptions(
+    double? FontSize,
+    bool LineNumbers,
+    int FirstLine,
+    IReadOnlyList<LineRange> Highlight,
+    bool? Wrap,
+    string? Caption)
+{
+    /// <summary>
+    ///     The copied highlighted line ranges.
+    /// </summary>
+    private readonly IReadOnlyList<LineRange> _highlight = ReadOnlyCopy.Of(Highlight);
+
+    /// <summary>
+    ///     Gets the lines (as numbered by <c>FirstLine</c>) that stand out on a colored background: a read-only copy, so
+    ///     changing the list that was passed in later does not change the model.
+    /// </summary>
+    public IReadOnlyList<LineRange> Highlight
+    {
+        get => _highlight;
+        init => _highlight = ReadOnlyCopy.Of(value);
+    }
+}
+
+/// <summary>
+///     A box that sets a note, warning, or similar apart from the text (a fenced div of Pandoc).
+/// </summary>
+/// <param name="Kind">The lower-case name that selects the style (<c>note</c>, <c>warning</c>, and so on).</param>
+/// <param name="Title">The title the author gave, or <see langword="null"/> for the title of the style.</param>
+/// <param name="Blocks">The content.</param>
+/// <param name="SourceName">Name of the source the box came from.</param>
+/// <param name="Line">One-based line number where the box starts.</param>
+internal sealed record Admonition(
+    string Kind,
+    string? Title,
+    IReadOnlyList<Block> Blocks,
+    string SourceName,
+    int Line) : Block(SourceName, Line)
+{
+    /// <summary>
+    ///     The copied blocks.
+    /// </summary>
+    private readonly IReadOnlyList<Block> _blocks = ReadOnlyCopy.Of(Blocks);
+
+    /// <summary>
+    ///     Gets the content: a read-only copy, so changing the list that was passed in later does not change the model.
+    /// </summary>
+    public IReadOnlyList<Block> Blocks
+    {
+        get => _blocks;
+        init => _blocks = ReadOnlyCopy.Of(value);
+    }
+}
 
 /// <summary>
 ///     A horizontal rule separating parts of the document.
@@ -254,6 +340,197 @@ internal sealed record CodeBlock(
 /// <param name="SourceName">Name of the source the rule came from.</param>
 /// <param name="Line">One-based line number of the rule.</param>
 internal sealed record ThematicBreak(string SourceName, int Line) : Block(SourceName, Line);
+
+/// <summary>
+///     How the text of a table column is aligned, as the table source states it.
+/// </summary>
+internal enum ColumnAlign
+{
+    /// <summary>The source states no alignment; the table style decides (left).</summary>
+    Default,
+
+    /// <summary>Left aligned.</summary>
+    Left,
+
+    /// <summary>Centered.</summary>
+    Center,
+
+    /// <summary>Right aligned.</summary>
+    Right
+}
+
+/// <summary>
+///     What the source says about one column of a table.
+/// </summary>
+/// <param name="Align">The alignment of the cells of the column.</param>
+/// <param name="RelativeWidth">The width of the column as a fraction of the table (0 to 1), or <see langword="null"/> to size the column by its content.</param>
+internal sealed record TableColumnInfo(ColumnAlign Align, double? RelativeWidth);
+
+/// <summary>
+///     One cell of a table row.
+/// </summary>
+/// <param name="Content">The inline content of the cell; paragraphs of the cell are separated by hard breaks.</param>
+/// <param name="ColumnSpan">The number of columns the cell spans, at least 1.</param>
+internal sealed record TableCellData(IReadOnlyList<IInline> Content, int ColumnSpan)
+{
+    /// <summary>
+    ///     The copied inline content.
+    /// </summary>
+    private readonly IReadOnlyList<IInline> _content = ReadOnlyCopy.Of(Content);
+
+    /// <summary>
+    ///     Gets the inline content of the cell.
+    /// </summary>
+    public IReadOnlyList<IInline> Content
+    {
+        get => _content;
+        init => _content = ReadOnlyCopy.Of(value);
+    }
+}
+
+/// <summary>
+///     One row of a table.
+/// </summary>
+/// <param name="Cells">The cells of the row, left to right; a row may have fewer cells than the table has columns.</param>
+internal sealed record TableRowData(IReadOnlyList<TableCellData> Cells)
+{
+    /// <summary>
+    ///     The copied cells.
+    /// </summary>
+    private readonly IReadOnlyList<TableCellData> _cells = ReadOnlyCopy.Of(Cells);
+
+    /// <summary>
+    ///     Gets the cells of the row.
+    /// </summary>
+    public IReadOnlyList<TableCellData> Cells
+    {
+        get => _cells;
+        init => _cells = ReadOnlyCopy.Of(value);
+    }
+}
+
+/// <summary>
+///     A table with an optional header, body rows, and an optional caption.
+/// </summary>
+/// <param name="Columns">What the source says about each column.</param>
+/// <param name="Header">The header rows (usually one, possibly none).</param>
+/// <param name="Body">The body rows.</param>
+/// <param name="Caption">The caption inline content as written (without a label or number), or <see langword="null"/> for none.</param>
+/// <param name="SourceName">Name of the source the table came from.</param>
+/// <param name="Line">One-based line number where the table starts.</param>
+internal sealed record TableBlock(
+    IReadOnlyList<TableColumnInfo> Columns,
+    IReadOnlyList<TableRowData> Header,
+    IReadOnlyList<TableRowData> Body,
+    IReadOnlyList<IInline>? Caption,
+    string SourceName,
+    int Line) : Block(SourceName, Line)
+{
+    /// <summary>
+    ///     The copied columns.
+    /// </summary>
+    private readonly IReadOnlyList<TableColumnInfo> _columns = ReadOnlyCopy.Of(Columns);
+
+    /// <summary>
+    ///     The copied header rows.
+    /// </summary>
+    private readonly IReadOnlyList<TableRowData> _header = ReadOnlyCopy.Of(Header);
+
+    /// <summary>
+    ///     The copied body rows.
+    /// </summary>
+    private readonly IReadOnlyList<TableRowData> _body = ReadOnlyCopy.Of(Body);
+
+    /// <summary>
+    ///     The copied caption.
+    /// </summary>
+    private readonly IReadOnlyList<IInline>? _caption = Caption is null ? null : ReadOnlyCopy.Of(Caption);
+
+    /// <summary>
+    ///     Gets what the source says about each column.
+    /// </summary>
+    public IReadOnlyList<TableColumnInfo> Columns
+    {
+        get => _columns;
+        init => _columns = ReadOnlyCopy.Of(value);
+    }
+
+    /// <summary>
+    ///     Gets the header rows.
+    /// </summary>
+    public IReadOnlyList<TableRowData> Header
+    {
+        get => _header;
+        init => _header = ReadOnlyCopy.Of(value);
+    }
+
+    /// <summary>
+    ///     Gets the body rows.
+    /// </summary>
+    public IReadOnlyList<TableRowData> Body
+    {
+        get => _body;
+        init => _body = ReadOnlyCopy.Of(value);
+    }
+
+    /// <summary>
+    ///     Gets the caption inline content, or <see langword="null"/> for a table without a caption.
+    /// </summary>
+    public IReadOnlyList<IInline>? Caption
+    {
+        get => _caption;
+        init => _caption = value is null ? null : ReadOnlyCopy.Of(value);
+    }
+}
+
+/// <summary>
+///     Where the picture of a figure comes from and how large the author asked for it to be.
+/// </summary>
+/// <param name="Path">The path of the file as written (relative to the Markdown file), or <see langword="null"/> for a diagram written inline.</param>
+/// <param name="Text">The source text of an inline diagram (a fenced code block), or <see langword="null"/> for a file.</param>
+/// <param name="Extension">The kind of the picture as a file extension with the dot, in lower case (<c>.png</c>, <c>.svg</c>, <c>.mmd</c>, <c>.puml</c>, <c>.vl.json</c>).</param>
+/// <param name="Title">The title of the image as written in Markdown, or <see langword="null"/>.</param>
+/// <param name="Width">The requested width (a percentage is of the content width), or <see langword="null"/> for the natural size.</param>
+/// <param name="Height">The requested height (a percentage is of the content height), or <see langword="null"/>.</param>
+internal sealed record PictureRef(
+    string? Path,
+    string? Text,
+    string Extension,
+    string? Title,
+    Theming.Length? Width,
+    Theming.Length? Height);
+
+/// <summary>
+///     A picture on a line of its own, with an optional caption: an image paragraph or a diagram code block.
+/// </summary>
+/// <param name="Picture">The picture and its requested size.</param>
+/// <param name="Alt">The alternative text for readers who cannot see the picture; empty for a decorative picture.</param>
+/// <param name="Caption">The caption (the text that gets a number and the label), or an empty list for a figure without a caption.</param>
+/// <param name="Fallback">For a diagram written inline: the code block to show when the diagram cannot be rendered; otherwise <see langword="null"/>.</param>
+/// <param name="SourceName">Name of the source the figure came from.</param>
+/// <param name="Line">One-based line number where the figure starts.</param>
+internal sealed record FigureBlock(
+    PictureRef Picture,
+    string Alt,
+    IReadOnlyList<IInline> Caption,
+    CodeBlock? Fallback,
+    string SourceName,
+    int Line) : Block(SourceName, Line)
+{
+    /// <summary>
+    ///     The copied caption.
+    /// </summary>
+    private readonly IReadOnlyList<IInline> _caption = ReadOnlyCopy.Of(Caption);
+
+    /// <summary>
+    ///     Gets the caption inline content; empty for a figure without a caption.
+    /// </summary>
+    public IReadOnlyList<IInline> Caption
+    {
+        get => _caption;
+        init => _caption = ReadOnlyCopy.Of(value);
+    }
+}
 
 /// <summary>
 ///     An inline element: a piece of text or formatting inside a heading, paragraph, or similar block.
@@ -383,6 +660,12 @@ internal sealed record Link(string Uri, IReadOnlyList<IInline> Content) : IInlin
         get => _content;
         init => _content = ReadOnlyCopy.Of(value);
     }
+
+    /// <summary>
+    ///     Gets the name of the destination inside the document that the link goes to (<c>source#anchor</c>); the
+    ///     <see cref="Uri"/> is then empty. <see langword="null"/> for a link to an address.
+    /// </summary>
+    public string? Destination { get; init; }
 
     /// <inheritdoc/>
     public string PlainText => InlineText.ToPlainText(Content);

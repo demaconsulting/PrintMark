@@ -1,0 +1,122 @@
+### ThemeLayers
+
+![Theming Structure](ThemingView.svg)
+
+The ThemeLayers unit reads theme files and theme text into trees of keys and merges those trees in layers: the first
+half of building a theme, which works on YAML trees before any value is typed. Its source file is
+`Theming/ThemeLayers.cs`.
+
+#### Purpose
+
+A document's theme is the result of several sources: the built-in default, the theme files of a project, theme files of
+the command line, the overrides that a project states, and a few command-line options. The unit turns each source into a
+tree and merges the trees in a fixed order, so that a source can change one key of a deeply nested value without
+restating the rest. It also finds the files that a theme names (the theme files it extends, fonts, and images) so that
+the merged tree holds paths that can be opened whichever file named them. Typing the merged tree is the job of the
+*ThemeBinder Design*.
+
+#### Data Model
+
+The unit is a static class with no state. A tree is a `YamlMap` of the YAML reader unit (see *YamlReader Design*), which
+keeps the source and line of every node, so that a problem in a merged tree is still reported at the place where the
+key was written. Two public constants belong to the unit: `MaxExtendsDepth` (8, the longest chain of `extends` that is
+followed) and `CommandLineSource` (`command line`, the source that is named for the layer of command-line options).
+
+The precedence of the layers, from the lowest to the highest, is fixed by the order in which callers pass them to
+`Layer`:
+
+1. the built-in `default` theme;
+2. the theme files of the project, in order, each with its `extends` chain first;
+3. the theme files of the command line, in order;
+4. the heading numbering of the project, and the `overrides` of the project;
+5. the command-line options for the page size, justification, and heading numbers, which count only when they are given.
+
+The merge rules are: maps merge by key; a scalar or a list of a higher layer replaces the one below; the keyword `none`
+(a plain scalar) replaces whatever the lower layers have at that place; and the lists named `layers` (the page layers of
+a template) are merged by the `id` of their entries, so that a higher entry with the id of a lower one is merged over it
+(for example `{id: logo, enabled: false}` switches the lower layer off) and any other entry is appended.
+
+#### Key Methods
+
+##### ThemeLayers.BuiltIn()
+
+Reads the text of the built-in theme (see *BuiltInTheme Design*) into a tree. The text is a constant, so the result is
+the same for every call; a text that does not read raises `InvalidOperationException` that names the problem, because it
+would be a defect of the product.
+
+##### ThemeLayers.FromText(text, name, diagnostics) and LoadFile(scope, path, resourcePaths, diagnostics)
+
+`FromText` reads theme text. `LoadFile` reads a theme file through the file scope (see *FileScope Integration Design*),
+so that access is decided by the scope, and then follows its `extends`. Both check that the map starts with
+`printmark-theme: 1` and drop the keys of the header (`printmark-theme`, `extends`, `name`) from the tree. A file that
+is missing, cannot be read, has no header of this version, is not a map, or that the YAML reader rejects gives no tree
+and an error. Theme text has no file to resolve a name against, so `FromText` accepts only `extends: default` (the
+header is dropped as for a file); any other `extends` gives no tree and a `ProjectFileProblem` (`PM0012`) error at the
+line of the key, instead of silently losing the inheritance.
+
+`extends` is the name `default` (the built-in theme) or a path relative to the folder of the file that names it. The
+parent is loaded first and the tree of the file is merged over it, so the file changes only what it names. A theme that
+extends itself, themes that extend each other, and a chain that has reached `MaxExtendsDepth` files are errors
+(`ThemeCycle`, `PM0020`), and no tree is returned for the file that started the chain.
+
+##### ThemeLayers.ResolveResources(tree, scope, folder, resourcePaths)
+
+While a file is read, `LoadFile` passes its tree to `ResolveResources`, the one resolver for every tree that names a
+resource. It rewrites the font files named under `fonts` and the images named by the `src` of the layers and the
+`image` of the backgrounds of the page templates, and returns a new tree (the one passed in is not changed):
+
+- A path without a field is rewritten to a path that exists: the folder of the tree (the folder of the theme file)
+  first,
+  then each resource folder of the project in order; when none has the file, the path beside the theme file is kept so
+  that a later message names it.
+- A path that has a field in it (`{part.hero}`; the text `${.}` is not a field) cannot be tested before the pages are
+  laid out, so the field is kept and the path is anchored to the folder that holds its static folder part, that is the
+  part before the first field: the folder of the theme file first, then each resource folder, and the first folder that
+  holds the static part wins. A path with no static folder part, or one that no folder holds, is anchored to the folder
+  of the theme file. The origin of a nested theme therefore survives, and a theme finds its own images before those of
+  another theme or of a resource folder that has the same relative path.
+- The folder is a path of the file scope (empty for the base folder); a path that is not valid for the scope is left as
+  written.
+
+The rewriting is done per file, before the merge, so each path stays relative to the file that named it. The project
+loader calls `ResolveResources` for the `overrides` of a project with the folder of the project file and the resource
+path, so the fonts and images of the overrides are found by the same rule as those of a theme file.
+
+##### ThemeLayers.Layer(layers) and Merge(lower, higher)
+
+`Layer` merges a sequence of layers from the lowest to the highest and skips layers that are null (a file that could not
+be read, or a missing option layer); no layer gives an empty tree. `Merge` applies the merge rules above to two nodes
+and is also used by the binder to resolve template inheritance.
+
+##### ThemeLayers.CommandLine(pageSize, justify, numberHeadings) and HeadingNumbers(source, depth)
+
+`CommandLine` builds the top layer from the options that were given (the paper size as the size of the `default` page
+template, the justification as `typography.justify`, and the heading numbering as `heading-numbers.enabled`) and returns
+null when none was given. `HeadingNumbers` builds the layer with which a project switches heading numbering on, with the
+depth only when one is given, and names the project file as the source.
+
+#### Error Handling
+
+Problems are added to the list that the caller passes, as errors of `ProjectFileProblem` (`PM0012`) for a path that is
+not valid or cannot be read, a file that is not found, a missing or wrong header, a value that is not a map, an
+`extends` that is not a path or, in theme text, is not `default`; and as `ThemeCycle` (`PM0020`) for a cycle or a chain
+that is too deep. A file that has a problem gives null so that the caller can go on with the other layers; the
+exceptions that file access can raise
+(`PathException`, `IOException`, `UnauthorizedAccessException`) are caught and become diagnostics. A call that checks
+whether a font or image exists never fails: access that is not allowed counts as not found.
+
+#### Dependencies
+
+- **YamlReader**: `YamlReader.Read` and the node types; see *YamlReader Design*.
+- **ProjectFile**: the path helpers (`ProjectPaths`) that resolve a path against a folder and normalize it.
+- **BuiltInTheme**: `BuiltInThemeYaml.Text`, the lowest layer, and `BuiltInThemeYaml.Name`, the name `default`.
+- **FileScope** (Shared Package): the scope through which files are checked and read; see *FileScope Integration
+  Design*.
+- **Compiler**: `Diagnostic`, `DiagnosticCodes`, and `PageSize`; see *Compiler Design*.
+
+#### Callers
+
+The project loader (`ProjectLoader`) builds levels 1 to 4 of the precedence for a project: the built-in layer, each
+theme file, the heading numbering, and the overrides (whose resource paths it resolves with `ResolveResources`); the
+compiler adds level 5 from the options of the compilation and
+layers all of them. The binder calls `Merge` to resolve the inheritance of page templates.

@@ -1,0 +1,18 @@
+---
+printmark: 1
+output: "{title}.pdf"
+language: en-GB
+metadata:
+  title: Halcyon Field Tablet Guide
+  docnumber: HMW-FT-0007
+  version: "2.1"
+  docrev: C
+  company: Halcyon Maps Ltd
+  company-address: [Halcyon Maps Ltd, 14 Quay Lane, Bristol]
+  customer: Northern District Surveys
+  author: Halcyon Maps Documentation Team
+theme: [../../themes/build-notes.theme.yaml]
+heading-numbers: {enabled: true, depth: 3}
+parts:
+  - {id: title, files: [title-page.md], template: titlepage}
+  - {id: guide, files: [../../plain/field-tablet.md], start: next}

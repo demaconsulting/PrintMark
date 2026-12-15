@@ -4,7 +4,7 @@ package SharedPackages {
     doc /* Shared Packages: software packages produced by other repositories of the same program and consumed by PrintMarkLibrary and PrintMarkTool as dependencies. */
 
     part def PdfKit {
-        doc /* Shared Package: DemaConsulting.PdfKit.Core, which writes the PDF output and loads, measures, and embeds the fonts. */
+        doc /* Shared Package: DemaConsulting.PdfKit.Core and DemaConsulting.PdfKit.Signing, which write the PDF output (text with kerning, fonts including CFF subsets, PNG and pixel images, tagged structure, outlines, named destinations, page labels, embedded files, PDF/A-3, and empty signature fields). */
 
         metadata info : SoftwareInfo {
             designFiles = ("docs/design/shared/pdf-kit.md");
@@ -13,8 +13,18 @@ package SharedPackages {
         }
     }
 
+    part def CanvasNetPackage {
+        doc /* Shared Package: DemaConsulting.CanvasNet.Viewer, which draws SVG pictures and Mermaid, PlantUML, and Vega-Lite diagrams, and decodes raster pictures, into pixels. */
+
+        metadata info : SoftwareInfo {
+            designFiles = ("docs/design/shared/canvas-net.md");
+            verificationFiles = ("docs/verification/shared/canvas-net.md");
+            requirementFiles = ("docs/reqstream/shared/canvas-net.yaml");
+        }
+    }
+
     part def FileScope {
-        doc /* Shared Package: DemaConsulting.FileScope, the file and path access of the library and the tool: a caller-chosen scope with a base folder, a link mode (follow, within, or block), and roots; whole-file reads, atomic output writes, a crash-safe log stream, existence checks, real-path reporting and file identity, and scratch workspaces with link creation for the tests and the self-validation. */
+        doc /* Shared Package: DemaConsulting.FileScope, the file and path access of the library and the tool: a caller-chosen scope with a base folder, a link mode (follow, within, or block), and roots; whole-file reads (also non-throwing), glob matching, atomic output writes, a crash-safe log stream, existence checks, real-path reporting and file identity, and scratch workspaces with link creation for the tests and the self-validation. */
 
         metadata info : SoftwareInfo {
             designFiles = ("docs/design/shared/file-scope.md");

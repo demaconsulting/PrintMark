@@ -1,0 +1,83 @@
+### PageTemplate Verification
+
+This document describes the unit-level verification strategy for the `PageTemplate` unit.
+
+#### Verification Approach
+
+The unit is verified by unit tests in `Theming/PageTemplateTests.cs`. The tests create the values of the unit by hand
+(margins, slot sets, layers, and page masters) and call the rules that belong to them (`Margins.Frame`,
+`SlotSet.RowFor`, `HeadingNumbering.FormatNumber`), so that they depend only on the unit under test and on the value
+types of the Theme unit that it uses (colors, lengths, insets). They do not use the theme file binder, the built-in
+theme, or the layout stage, and nothing is mocked. Reading theme files into these values is verified with the
+ThemeBinder unit, and the use of the values by layout with the Paginator and PageLayerPainter units.
+
+#### Test Environment
+
+No setup beyond the standard test runner.
+
+#### Acceptance Criteria
+
+All scenarios below pass on every target framework. A content frame that differs from the page less the margins, a
+percentage that is taken of the wrong page dimension, a frame whose width changes between recto and verso pages, a
+negative frame size, a header or footer row that is chosen for the wrong side or page role, a layer that loses its
+order, place, side, condition, or opacity, a heading number that does not follow its format and depth, or a default that
+differs from the documented one is a failure.
+
+#### Test Scenarios
+
+##### Content frame
+
+- `PageTemplate_Frame_PlainMargins_IsPageMinusMarginsOnEverySide`: on a 600 by 800 page, margins of 50, 40, 60, and 30
+  with a gutter of 10 give a frame at 40, 50 of 520 by 690 on recto and on verso.
+- `PageTemplate_Frame_PercentMargins_AreTakenOfThePage`: percentages of the width are used for left and right, and
+  percentages of the height for top and bottom.
+- `PageTemplate_Frame_PhysicalUnits_AreConvertedToPoints`: an inch and 25.4 millimeters are both 72 points.
+- `PageTemplate_Frame_MarginsLargerThanPage_LeaveEmptyFrame`: margins that exceed the page give a frame of width and
+  height zero.
+- `PageTemplate_Frame_MirroredMargins_ShiftFrameOnVersoAndKeepWidth`: an inside of 90 (margin and gutter) and an outside
+  of 36 put the frame at 90 on recto and at 36 on verso, with equal width and height.
+
+##### Header and footer rows
+
+- `PageTemplate_RowFor_BodyPages_FollowTheSide`: odd row on recto, even row on verso, for body and blank pages.
+- `PageTemplate_RowFor_FirstRow_IsUsedOnFirstPagesOnly`: the first row is chosen for first pages of both sides and no
+  other page.
+- `PageTemplate_RowFor_FirstWithoutOwnRow_FallsBackToTheSideRow`: a first page without its own row gets the odd or even
+  row.
+- `PageTemplate_RowFor_SuppressedFirst_HasNoRowOnFirstPagesOnly`: a suppressed first page has no row; other pages keep
+  theirs.
+- `PageTemplate_RowFor_SideWithoutRow_ReturnsNull`: a side without a row has none and does not borrow the other.
+
+##### Page master and layers
+
+- `PageTemplate_Master_CarriesGeometrySlotsAndFurniture`: a master created with a header of left, center, and right
+  cells, a style, a rule, a badge, and distances returns all of them.
+- `PageTemplate_Master_WithoutContent_StillHasFrame`: a master with no flowing content keeps its margins and the frame
+  that they give.
+- `PageTemplate_Master_FooterSlotModel_ChoosesOddEvenFirstAndBothSides`: a footer with rows of its own for odd, even,
+  and first pages gives each by side and role, and a header whose one row serves both sides gives the same row on both
+  and none on a suppressed first page.
+- `PageTemplate_Layers_KeepOrderPlacementConditionAndOpacity`: a background, a logo restricted to recto pages, a
+  conditional rotated watermark, and a signatory layer keep their order and what they were created with.
+- `PageTemplate_Layers_LineRowAndRuleLayers_KeepPlacementAndOrder`: a line layer, a row layer, and a rule layer keep
+  their order, place, side, condition, opacity, rule look, and whether they hang from the bottom edge.
+- `PageTemplate_Collections_SourceListsChangedAfterwards_DoNotReachTheValues`: the lines of a cell, the paragraphs of a
+  text layer, the groups and columns of a signatories layer, and the layers of a master are copies: changing the source
+  lists afterwards does not change them, and the exposed lists throw when changed through their list interface.
+- `PageTemplate_Collections_WithExpressionAndNull_AreCopiedOrRejected`: a list given through a `with` expression is
+  copied, absent group and column lists stay absent, and a missing list of lines or layers is rejected.
+
+##### Heading numbers and defaults
+
+- `PageTemplate_HeadingNumbers_FormatAndDepth_AreHonored`: the format `{1}.{2}` with depth 2 gives 3, then 3.2, and no
+  number at depth 3.
+- `PageTemplate_HeadingNumbers_FormatText_IsKeptUpToTheDepthOfTheHeading`: text around placeholders is kept and nothing
+  after the placeholder of the depth is shown.
+- `PageTemplate_HeadingNumbers_FormatWithoutPlaceholderOfDepth_FallsBackToDottedNumber`: a format without the
+  placeholder of the depth gives dotted numbers.
+- `PageTemplate_HeadingNumbers_Default_IsOffAndDottedSixLevels`: the default is off, six levels deep, and dotted when
+  switched on.
+- `PageTemplate_Defaults_Typography_IsKerningRaggedRightAndTwoLineControl`: kerning on, justification off, two widow and
+  two orphan lines.
+- `PageTemplate_Defaults_PartTemplates_NameTheBuiltInMasters`: body, cover, toc, and back-cover are the default masters,
+  and there is no blank master.

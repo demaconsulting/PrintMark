@@ -2,6 +2,9 @@ package PrintMarkLibrary {
     public import PrintMarkLibrary_Compiler::*;
     public import PrintMarkLibrary_MarkdownParser::*;
     public import PrintMarkLibrary_DocumentModel::*;
+    public import PrintMarkLibrary_CodeHighlighter::*;
+    public import PrintMarkLibrary_ProjectSubsystem::*;
+    public import PrintMarkLibrary_NavigationSubsystem::*;
     public import PrintMarkLibrary_ThemingSubsystem::*;
     public import PrintMarkLibrary_LayoutSubsystem::*;
     public import PrintMarkLibrary_RenderingSubsystem::*;
@@ -21,7 +24,10 @@ package PrintMarkLibrary {
         metadata info : SoftwareInfo {
             testFiles = (
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryTests.cs",
-                "test/DemaConsulting.PrintMark.Tests/PdfReadback.cs");
+                "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryFeatureTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/PdfReadback.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/SignatoryTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/SignatureFieldTests.cs");
             designFiles = ("docs/design/print-mark-library.md");
             verificationFiles = ("docs/verification/print-mark-library.md");
             requirementFiles = ("docs/reqstream/print-mark-library.yaml", "docs/reqstream/print-mark-library/platform-requirements.yaml");
@@ -30,14 +36,19 @@ package PrintMarkLibrary {
         part compiler : Compiler;
         part markdownParser : MarkdownParser;
         part documentModel : DocumentModel;
+        part codeHighlighter : CodeHighlighter;
+        part project : ProjectSubsystem;
+        part navigation : NavigationSubsystem;
         part theming : ThemingSubsystem;
         part layout : LayoutSubsystem;
         part renderingSubsystem : RenderingSubsystem;
 
         // Runtime OTS items and Shared Packages are parts of the system only
         part markdig : Markdig;
+        part yamlDotNet : YamlDotNet;
         part liberationFonts : LiberationFonts;
         part pdfKit : PdfKit;
         part fileScope : FileScope;
+        part canvasNet : CanvasNetPackage;
     }
 }

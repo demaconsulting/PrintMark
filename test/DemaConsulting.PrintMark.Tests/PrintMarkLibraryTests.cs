@@ -581,7 +581,8 @@ public class PrintMarkLibraryTests
         Assert.Equal("last", rows[^1].Text);
         var wrapped = rows.Skip(1).Take(rows.Count - 2).ToList();
         Assert.True(wrapped.Count > 1, "The long line must wrap onto several rows");
-        Assert.Equal(longLine.TrimEnd(), string.Concat(wrapped.Select(row => row.Text)));
+        // Code wraps after a space where it can, and the space at the end of a row is not extracted
+        Assert.Equal(longLine.TrimEnd().Replace(" ", string.Empty, StringComparison.Ordinal), string.Concat(wrapped.Select(row => row.Text)).Replace(" ", string.Empty, StringComparison.Ordinal));
 
         // Assert: one row pitch everywhere, one blank row before and two blank rows after the long line
         var pitch = wrapped[1].Top - wrapped[0].Top;
@@ -710,33 +711,37 @@ public class PrintMarkLibraryTests
     }
 
     /// <summary>
-    ///     Proves that a front matter block is consumed and not printed.
+    ///     Proves that a front matter block is consumed and not printed: its text is not in the body of the document (the
+    ///     title that it gives is the document title, so the running header may show it, but the block is never content).
     /// </summary>
     [Fact]
     public void PrintMarkLibrary_FrontMatter_Block_NotPrinted()
     {
-        // Arrange
-        const string markdown = "---\ntitle: Secret Metadata\nkeywords: hidden\n---\n\nVisible text.\n";
+        // Arrange: a block with the title, which becomes the title of the document, and a key that nothing prints
+        const string markdown = "---\ntitle: Secret Metadata\nkeywords: hidden\nnote: Not Shown\n---\n\nVisible text.\n";
 
         // Act
         using var pdf = Compile(markdown);
 
-        // Assert
+        // Assert: the body has only the visible text, and no key or value of the block is printed anywhere else
         var text = pdf.FoldedAllText;
         Assert.Contains("Visible text.", text, StringComparison.Ordinal);
-        Assert.DoesNotContain("Secret Metadata", text, StringComparison.Ordinal);
+        Assert.DoesNotContain(pdf.Elements, e => e.Text.Contains("Secret Metadata", StringComparison.Ordinal) || e.Text.Contains("hidden", StringComparison.Ordinal));
         Assert.DoesNotContain("hidden", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Not Shown", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("title:", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("---", text, StringComparison.Ordinal);
     }
 
     /// <summary>
-    ///     Proves that a document with a table, an image, an HTML block, and a footnote still compiles to a PDF file, with
-    ///     a warning for each construct and its text kept.
+    ///     Proves that a document with an image, an HTML block, and a footnote still compiles to a PDF file, with
+    ///     a warning for each construct and its text kept, and that a table next to them compiles without a warning.
     /// </summary>
     [Fact]
     public void PrintMarkLibrary_UnsupportedConstructs_TableImageHtml_WarnAndStillProducePdf()
     {
         // Arrange
-        const string markdown = "| Name | Value |\n| --- | --- |\n| a | 1 |\n\n![Alternative text](pic.png)\n\n<div>Raw html</div>\n\nInline <span>spanned</span> text and <!-- hidden --> comment.\n\nNote[^1].\n\n[^1]: Footnote text.\n";
+        const string markdown = "| Name | Value |\n| --- | --- |\n| a | 1 |\n\nA picture ![Alternative text](pic.png) in text.\n\n<div>Raw html</div>\n\nInline <span>spanned</span> text and <!-- hidden --> comment.\n\nNote[^1].\n\n[^1]: Footnote text.\n";
 
         // Act
         using var pdf = Compile(markdown, null, out var result);
@@ -745,14 +750,13 @@ public class PrintMarkLibraryTests
         Assert.True(result.Success);
         Assert.All(result.Diagnostics, d => Assert.Equal(DiagnosticSeverity.Warning, d.Severity));
         var codes = result.Diagnostics.Select(d => d.Code).ToList();
-        Assert.Contains("PM0001", codes);
+        Assert.DoesNotContain("PM0001", codes);
         Assert.Contains("PM0002", codes);
         Assert.Contains("PM0003", codes);
         Assert.Equal(2, codes.Count(code => code == "PM0004"));
         Assert.Contains("PM0005", codes);
-        Assert.Equal("doc.md", result.Diagnostics.First(d => d.Code == "PM0001").Source);
         var text = pdf.FoldedAllText;
-        foreach (var expected in new[] { "Name | Value", "a | 1", "Alternative text", "Raw html", "Inline spanned text and comment.", "Note[1].", "[1] Footnote text." })
+        foreach (var expected in new[] { "Name Value", "a 1", "Alternative text", "Raw html", "Inline spanned text and comment.", "Note[1].", "[1] Footnote text." })
         {
             Assert.Contains(expected, text, StringComparison.Ordinal);
         }
@@ -768,11 +772,11 @@ public class PrintMarkLibraryTests
     [Fact]
     public void PrintMarkLibrary_Diagnostics_SeveralSources_NameSourceAndLineOfEachConstruct()
     {
-        // Arrange: a clean first source, and a second source with a table, an image, and an inline tag on known lines
+        // Arrange: a clean first source, and a second source with an HTML block, an image, and an inline tag on known lines
         MarkdownSource[] sources =
         [
             new("one.md", "# One\n\nClean text.\n"),
-            new("two.md", "# Two\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\nsee ![alt](x.png)\nand <b>bold</b>\n")
+            new("two.md", "# Two\n\n<div>block</div>\n\nsee ![alt](x.png)\nand <b>bold</b>\n")
         ];
 
         // Act
@@ -782,10 +786,10 @@ public class PrintMarkLibraryTests
         var found = result.Diagnostics.Select(d => (d.Code, d.Source, d.Line)).ToList();
         Assert.Equal(
             [
-                ("PM0001", "two.md", (int?)3),
-                ("PM0002", "two.md", 7),
-                ("PM0004", "two.md", 8),
-                ("PM0004", "two.md", 8)
+                ("PM0003", "two.md", (int?)3),
+                ("PM0002", "two.md", 5),
+                ("PM0004", "two.md", 6),
+                ("PM0004", "two.md", 6)
             ],
             found);
     }
@@ -987,7 +991,8 @@ public class PrintMarkLibraryTests
             Assert.True(l.Left >= Margin - Slack, $"left {l.Left}");
             Assert.True(l.Right <= LetterWidth - Margin + Slack, $"right {l.Right}");
         });
-        Assert.Equal(word + code, string.Concat(content.Select(l => l.Text)));
+        // Code wraps after a space where it can, and the space at the end of a row is not extracted
+        Assert.Equal((word + code).Replace(" ", string.Empty, StringComparison.Ordinal), string.Concat(content.Select(l => l.Text)).Replace(" ", string.Empty, StringComparison.Ordinal));
     }
 
     /// <summary>
@@ -1094,7 +1099,7 @@ public class PrintMarkLibraryTests
     public void PrintMarkLibrary_UnencodableCharacters_Text_ReplacedByQuestionMarkAndReported()
     {
         // Arrange: a character without a glyph used twice, and a second one used once
-        const string markdown = "Done \u2713 and again \u2713 plus \u2714 end.";
+        const string markdown = "Done \u2603 and again \u2603 plus \u2604 end.";
 
         // Act
         using var pdf = Compile(markdown, null, out var result);
@@ -1104,8 +1109,31 @@ public class PrintMarkLibraryTests
         var warnings = result.Diagnostics.Where(d => d.Code == "PM0008").ToList();
         Assert.Equal(2, warnings.Count);
         Assert.All(warnings, w => Assert.Equal(DiagnosticSeverity.Warning, w.Severity));
-        Assert.Contains(warnings, w => w.Message.Contains("2713", StringComparison.OrdinalIgnoreCase));
-        Assert.Contains(warnings, w => w.Message.Contains("2714", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(warnings, w => w.Message.Contains("2603", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(warnings, w => w.Message.Contains("2604", StringComparison.OrdinalIgnoreCase));
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves that status symbols from generated reports (check mark, cross, warning sign) are printed as substitutes
+    ///     from the bundled fonts and that every distinct substituted character is reported once as a warning (PM0035),
+    ///     never as the error of an unsupported character.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_StatusSymbols_Text_ReplacedByLookAlikesAndReportedAsWarning()
+    {
+        // Arrange
+        const string markdown = "Passed \u2705, failed \u274C, careful \u26A0\uFE0F, done \u2713.";
+
+        // Act
+        using var pdf = Compile(markdown, null, out var result);
+
+        // Assert: substitutes in the text, no question marks, and a warning for every substituted character
+        Assert.Contains("Passed \u221A, failed \u00D7, careful !, done \u221A.", pdf.FoldedAllText, StringComparison.Ordinal);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code == "PM0008");
+        var notes = result.Diagnostics.Where(d => d.Code == "PM0035").ToList();
+        Assert.Equal(4, notes.Count);
+        Assert.All(notes, note => Assert.Equal(DiagnosticSeverity.Warning, note.Severity));
         Assert.Empty(pdf.AccessibilityIssues);
     }
 
@@ -1268,7 +1296,7 @@ public class PrintMarkLibraryTests
         using var stream = new MemoryStream();
 
         // Act / Assert: sources
-        Assert.Throws<ArgumentNullException>(() => compiler.Compile(null!, stream));
+        Assert.Throws<ArgumentNullException>(() => compiler.Compile((IReadOnlyList<MarkdownSource>)null!, stream));
         Assert.Throws<ArgumentException>(() => compiler.Compile([], stream));
         Assert.Throws<ArgumentException>(() => compiler.Compile([null!], stream));
         Assert.Throws<ArgumentException>(() => compiler.Compile([new("a.md", "1"), new("a.md", "2")], stream));

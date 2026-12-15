@@ -13,7 +13,7 @@ sections:
       - id: PrintMark-Tool-CompileFiles
         title: >-
           The tool shall compile the Markdown files named on the command line, in the order given, into one PDF
-          file.
+          file, with no project file needed.
         tags: [system]
         justification: |
           This is the purpose of the tool: a user lists the chapters of a document and gets one print-ready PDF
@@ -39,6 +39,7 @@ sections:
           Creating the folder is the conventional behavior of command-line tools.
         children:
           - PrintMark-Cli-OutputFile
+          - PrintMark-Cli-OutputReplace
         tests:
           - PrintMarkTool_CompileFile_Provided_WritesPdf
           - PrintMarkTool_OutputFolder_Missing_CreatesFolder
@@ -54,6 +55,7 @@ sections:
           output only on success gives both.
         children:
           - PrintMark-Cli-OutputFile
+          - PrintMark-Cli-OutputReplace
           - PrintMark-Cli-CompileErrors
         tests:
           - PrintMarkTool_MissingInputFile_Provided_ReportsErrorAndReturnsOne
@@ -62,36 +64,41 @@ sections:
 
       - id: PrintMark-Tool-InputProtected
         title: >-
-          The tool shall refuse to write the output file when it is the same file as an input file, and shall leave
-          the input unchanged.
+          The tool shall refuse to write the output file when it is the same file as an input file or as the project
+          file, and shall leave that file unchanged.
         tags: [system]
         justification: |
-          Writing the PDF file over a Markdown source would destroy the source of the document. Two names can
-          reach one file (a path that differs only in letter case on a case-insensitive volume, a symbolic link, a
-          junction, or a hard link), so the comparison asks the file system, through FileScope, and not only the text
-          of the paths.
+          Writing the PDF file over a Markdown source or over the project file would destroy the source of the
+          document. Two names can reach one file (a path that differs only in letter case on a case-insensitive
+          volume, a symbolic link, a junction, or a hard link), so the comparison asks the file system, through
+          FileScope, and not only the text of the paths.
         children:
           - PrintMark-Cli-CompileErrors
           - PrintMark-Cli-InputProtected
         tests:
           - PrintMarkTool_OutputIsInput_Provided_ReportsErrorAndKeepsInput
           - PrintMarkTool_OutputIsHardLinkToInput_Provided_ReportsErrorAndKeepsInput
+          - PrintMarkTool_ProjectFiles_LogOrOutputIsAFileOfTheProject_ReportsErrorAndKeepsFiles
 
       - id: PrintMark-Tool-LogProtected
         title: >-
-          The tool shall refuse to use a log file that is the same file as an input file or as the output file, with an
-          `Error:` message and exit code 1, and shall leave both files unchanged.
+          The tool shall refuse to use a log file that is the same file as an input file, the project file, a file of
+          the project, or the output file, with an `Error:` message and exit code 1, and shall leave those files
+          unchanged.
         tags: [system]
         justification: |
           The log file is opened, which replaces whatever is at its path, before the inputs and the output are
           validated, so `--log input.md` would erase the source of the document and `--log out.pdf` would collide with
-          the PDF file. The same comparison as for the output file applies: two names can reach one file through a
-          link, a hard link, or a letter-case variant.
+          the PDF file. For a project the files are known only after the project is loaded, so the log file is opened
+          after that and compared with the project file, every file that the project names, and the output file. The
+          same comparison as for the output file applies: two names can reach one file through a link, a hard link, or a
+          letter-case variant.
         children:
           - PrintMark-Cli-LogProtected
         tests:
           - PrintMarkTool_LogIsInput_Provided_ReportsErrorAndKeepsInput
           - PrintMarkTool_LogIsOutput_Provided_ReportsErrorAndKeepsOutput
+          - PrintMarkTool_ProjectFiles_LogOrOutputIsAFileOfTheProject_ReportsErrorAndKeepsFiles
 
       - id: PrintMark-Tool-ResultsProtected
         title: >-
@@ -101,32 +108,45 @@ sections:
         justification: |
           A results file replaces whatever is at its path, so `--results input.xml` would erase the source of a run that
           names it as an input. The same comparison as for the log file applies: two names can reach one file through a
-          link, a hard link, or a letter-case variant.
+          link, a hard link, or a letter-case variant, so the system tests cover each of the three kinds of file and a
+          hard link, which needs no privilege.
         children:
           - PrintMark-SelfTest-ResultsProtected
         tests:
           - PrintMarkTool_ResultsIsInput_Provided_ReportsErrorAndKeepsInput
+          - PrintMarkTool_ResultsIsOutput_Provided_ReportsErrorAndKeepsOutput
+          - PrintMarkTool_ResultsIsLog_Provided_ReportsErrorAndKeepsLog
+          - PrintMarkTool_ResultsIsHardLinkToOutput_Provided_ReportsErrorAndKeepsOutput
 
       - id: PrintMark-Tool-FileAccess
         title: >-
           The tool shall let the user choose how symbolic links and junctions are treated with `--file-access`
           (`follow`, the default, `within`, or `block`) and the folders that files may be in with `--allow-root`, shall
-          apply the choice to every file that it reads or writes, and shall report a mistake in the options before it
-          reads any input.
+          apply the choice to every file that it reads or writes (the Markdown files, the files of a project, the theme
+          files, the PDF file, the log file, and the results file), shall refuse a file that the choice does not allow
+          before it writes anything, and shall report a mistake in the options before it reads any input.
         tags: [system]
         justification: |
           The person who runs the tool, not its author, decides whether a link may be followed. By default the tool acts
           with the permissions of that person and follows links, as before. Build servers and agent hosts that compile
           untrusted trees choose `within` or `block`, so that a link planted in the tree cannot make the tool read or
           overwrite a file outside it. The options and their values are the shared command-line contract of the tools
-          of DEMA Consulting, and are provided by FileScope.
+          of DEMA Consulting, and are provided by FileScope. The system tests cover every class of file: the inputs, the
+          project and theme files, and each of the three outputs, with a path outside the roots and with a path through
+          a link.
         children:
           - PrintMark-Cli-FileAccess
         tests:
           - PrintMarkTool_FileAccessDefault_InputThroughLinkedFolder_WritesPdf
+          - PrintMarkTool_FileAccessDefault_OutputLogResultsThroughLinkedFolder_WritesFiles
           - PrintMarkTool_FileAccessBlock_InputThroughLinkedFolder_ReportsErrorAndWritesNothing
+          - PrintMarkTool_FileAccessBlock_OutputLogResultsThroughLinkedFolder_AreRefusedAndWriteNothing
           - PrintMarkTool_FileAccessWithin_LinkInsideAndOutsideRoot_FollowsOnlyInside
+          - PrintMarkTool_FileAccessWithin_OutputLogResultsOutsideRoot_AreRefusedBeforeAnyWrite
+          - PrintMarkTool_FileAccessWithin_InputOutsideRoot_IsRefused
+          - PrintMarkTool_FileAccessWithin_ThemeOutsideRoot_IsRefused
           - PrintMarkTool_FileAccessOptions_Mistakes_ReportErrorBeforeReadingInputs
+
       - id: PrintMark-Tool-Title
         title: The tool shall set the title of the document to the value of the `--title` option.
         tags: [system]
@@ -139,11 +159,13 @@ sections:
           - PrintMarkTool_TitleOption_Provided_SetsPdfTitle
 
       - id: PrintMark-Tool-PageSize
-        title: The tool shall lay the document out on US Letter pages by default and on A4 pages with `--page-size a4`.
+        title: >-
+          The tool shall lay the document out on the paper size of the theme (US Letter by default) and on A4 pages with
+          `--page-size a4` or on US Letter pages with `--page-size letter`.
         tags: [system]
         justification: |
           Documents are printed on the paper of the reader's region. Letter and A4 cover the regions that the
-          tool serves.
+          tool serves, and an explicit option of the user wins over the theme.
         children:
           - PrintMark-Cli-PageSize
         tests:
@@ -160,8 +182,188 @@ sections:
           language is needed to read it aloud correctly.
         children:
           - PrintMark-Cli-CompileOptions
+          - PrintMark-Cli-Meta
+          - PrintMark-Cli-ProjectOverrides
         tests:
           - PrintMarkTool_MetadataOptions_Provided_WrittenToPdf
+
+      - id: PrintMark-Tool-DocumentProperties
+        title: >-
+          The tool shall set any metadata key of the document with `--meta key=value`, for Markdown files and for a
+          project alike, and let the values of `--title`, `--author`, `--subject`, `--keywords`, and `--language` and of
+          `--meta` win over the metadata of the project and of the Markdown files.
+        tags: [system]
+        justification: |
+          A build knows what the files cannot: the version, the date, and the number of the build. Command-line values
+          that win over the project let the same project produce each release without editing a file. A build of a few
+          Markdown files, with no project, needs the same values, so `--meta` must not depend on a project file.
+        children:
+          - PrintMark-Cli-CompileOptions
+          - PrintMark-Cli-Meta
+        tests:
+          - PrintMarkTool_NativeProject_GlobAndMeta_CompilesInOrderReproducibly
+          - PrintMarkTool_MetaOption_PlainFiles_ReachesPdfAndBeatsFrontMatter
+
+      - id: PrintMark-Tool-FrontMatter
+        title: >-
+          The tool shall read the YAML front matter of the Markdown files as the metadata of the document (the lowest
+          level) whether or not `--meta`, `--theme`, `--strict`, or a project is given, so that the title, author, and
+          subject of a file reach the PDF file in every build.
+        tags: [system]
+        justification: |
+          A file that says its title and author in its front matter would otherwise print a different document when an
+          option is added to the command line. The same file must give the same properties in a plain build and in a
+          project.
+        children:
+          - PrintMark-Cli-FrontMatter
+        tests:
+          - PrintMarkTool_PlainFiles_FrontMatter_IsReadWithAndWithoutProjectOptions
+
+      - id: PrintMark-Tool-Project
+        title: >-
+          The tool shall compile a document from a native project file or a Pandoc defaults file given with `--project`
+          or as the only input, in the order and with the parts, metadata, themes, and output name that it states, with
+          the options of the command line applied over it.
+        tags: [system]
+        justification: |
+          Controlled documents consist of many files and many settings that belong together. Compiling from the project
+          file makes the command short, the build repeatable, and the same project usable by the library and the tool.
+        children:
+          - PrintMark-Program-Project
+          - PrintMark-Cli-Project
+          - PrintMark-Cli-ProjectOverrides
+          - PrintMark-Cli-ProjectRefusal
+        tests:
+          - PrintMarkTool_NativeProject_GlobAndMeta_CompilesInOrderReproducibly
+          - PrintMarkTool_PandocDefaults_WorkingFolderPathsAndStrict_WarnsOrFails
+          - PrintMarkTool_Project_PatternMatchingNothing_IsReportedOnce
+
+      - id: PrintMark-Tool-Theme
+        title: >-
+          The tool shall style the document with the theme files given with `--theme` (more than once to layer them, the
+          last one winning key by key), over the built-in theme and the themes of the project.
+        tags: [system]
+        justification: |
+          An organization keeps its look in a theme file. Choosing the theme from the command line lets one project be
+          built in several looks (for example a draft and a release) and lets plain Markdown files use a theme without a
+          project file. Layering lets a theme for one document refine the theme of an organization, so the system tests
+          check the order and that a value that the later theme does not give stays.
+        children:
+          - PrintMark-Cli-Theme
+        tests:
+          - PrintMarkTool_ThemeOption_Provided_StylesTheDocumentAndReportsBadThemes
+          - PrintMarkTool_ThemeOption_Repeated_LayersInOrderAndLastWins
+
+      - id: PrintMark-Tool-ThemeProblems
+        title: >-
+          The tool shall report a theme file that cannot be read or is not valid as an error, with exit code 1 and no
+          PDF file, and an unknown key in a theme as a warning that names the theme file that holds the key and its
+          line, which `--strict` makes an error.
+        tags: [system]
+        justification: |
+          A theme that cannot be used would give a document that does not look as intended, so it stops the build. An
+          unknown key is most often a typo that the rest of the theme survives: the document is still written, the
+          warning names the file and the closest known key, and a build that must be clean adds `--strict`.
+        children:
+          - PrintMark-Cli-Theme
+        tests:
+          - PrintMarkTool_ThemeOption_Provided_StylesTheDocumentAndReportsBadThemes
+          - PrintMarkTool_ThemeOption_BadFiles_ReportErrorsAndStrictFailsOnUnknownKeys
+          - PrintMarkTool_ThemeOption_Repeated_UnknownKeyNamesTheFileThatHoldsIt
+
+      - id: PrintMark-Tool-PdfA
+        title: >-
+          The tool shall write a PDF/A-3 file of the level that `--pdfa` names (`a3a`, `a3b`, or `a3u`, in any letter
+          case), and shall report a value that is not a level.
+        tags: [system]
+        justification: |
+          Archives and regulators accept long-term documents in PDF/A, so the choice must be available to a build
+          without editing the project. The three levels differ in what the file promises (appearance, Unicode text, a
+          tagged structure), so each is identified in its own way and each is checked.
+        children:
+          - PrintMark-Cli-PdfA
+        tests:
+          - PrintMarkTool_PdfAAndAttachSourcesOptions_Provided_IdentifyFileAndEmbedSources
+          - PrintMarkTool_PdfALevel_Provided_IdentifiesTheLevel
+
+      - id: PrintMark-Tool-PdfASignatureFields
+        title: >-
+          The tool shall report a PDF/A level together with empty signature fields as an error, with exit code 1 and no
+          PDF file.
+        tags: [system]
+        justification: |
+          An empty signature field has no appearance, which PDF/A requires of every visible field, so the file could not
+          conform. The tool does not write a file that would look like an archive file and be refused by a validator
+          later.
+        children:
+          - PrintMark-Cli-PdfA
+        tests:
+          - PrintMarkTool_PdfAWithSignatureFields_Provided_ReportsErrorAndWritesNothing
+
+      - id: PrintMark-Tool-AttachSources
+        title: >-
+          The tool shall embed the Markdown source files in the PDF file when `--attach-sources` is given.
+        tags: [system]
+        justification: |
+          A record that carries its own source can be rebuilt and audited without a search for the files; the choice
+          must
+          be available to a build without editing the project.
+        children:
+          - PrintMark-Cli-AttachSources
+        tests:
+          - PrintMarkTool_PdfAAndAttachSourcesOptions_Provided_IdentifyFileAndEmbedSources
+
+      - id: PrintMark-Tool-AttachmentNames
+        title: >-
+          The tool shall name an embedded file by its path relative to the folder of the project file (an extra file
+          outside that folder, also one that is reached through `..`, by its file name only), or, for Markdown
+          files without a project, relative to the folder that holds all of them, so that the PDF file does not depend
+          on the folder in which the tool is started.
+        tags: [system]
+        justification: |
+          A file that embeds `docs/a.md` when the build runs in the repository root and `a.md` when it runs in `docs/`
+          would differ between two builds of the same document, which defeats a reproducible build and the comparison of
+          the two files. A name that depends on the project alone is the same on every machine.
+        children:
+          - PrintMark-Cli-AttachSources
+        tests:
+          - PrintMarkTool_AttachSources_FromTwoWorkingFolders_NamesAreRelativeAndBytesIdentical
+          - PrintMarkTool_AttachFiles_ReachedThroughParentFolder_NamesAndBytesIdentical
+
+      - id: PrintMark-Tool-Strict
+        title: >-
+          The tool shall, with `--strict` (or `strict: true` in a project), treat an unresolved link or anchor of the
+          Markdown files, and the warnings found while a project or theme is loaded (such as an unknown or ignored key
+          or a file pattern that matches no file), as errors, exit with code 1, and write no PDF file, for Markdown
+          files with no project as well as for a project, and shall keep exit code 0 for the same warnings without the
+          flag.
+        tags: [system]
+        justification: |
+          A build that must be clean must be able to fail on a link that points nowhere, which would otherwise be
+          printed as plain text and found by a reader. The check must not depend on whether the document is described by
+          a project file, because the same Markdown files are compiled either way.
+        children:
+          - PrintMark-Cli-Strict
+        tests:
+          - PrintMarkTool_PandocDefaults_WorkingFolderPathsAndStrict_WarnsOrFails
+          - PrintMarkTool_Strict_PlainFilesUnresolvedLinkAndAnchor_WarnsOrFails
+          - PrintMarkTool_Strict_ProjectKey_UnresolvedAnchorFailsWithoutTheOption
+          - PrintMarkTool_Project_PatternMatchingNothing_IsReportedOnce
+
+      - id: PrintMark-Tool-StrictLayout
+        title: >-
+          The tool shall leave a warning that is found while the pages are laid out, such as a picture that was not
+          found, a warning with `--strict`, with exit code 0 and the PDF file written.
+        tags: [system]
+        justification: |
+          Strict mode makes the problems of the input errors: the links, the keys, and the files that the author can fix
+          before the pages exist. The layout of the pages is decided by the content and may warn about a picture or a
+          table that the author chose knowingly, so those warnings stay warnings and the scope of `--strict` is exactly
+          stated.
+        children:
+          - PrintMark-Cli-Strict
+        tests:
+          - PrintMarkTool_Strict_LayoutTimeWarning_StaysAWarning
 
       - id: PrintMark-Tool-Layout
         title: The tool shall justify the body text when `--justify` is given.
@@ -219,6 +421,9 @@ sections:
           A build must fail for an error, and a document with an error must not be mistaken for a good one.
         children:
           - PrintMark-Cli-CompileErrors
+          - PrintMark-Cli-ProjectRefusal
+          - PrintMark-Cli-OptionErrors
+          - PrintMark-Cli-ErrorDiagnostics
         tests:
           - PrintMarkTool_MissingInputFile_Provided_ReportsErrorAndReturnsOne
           - PrintMarkTool_ErrorDiagnostics_Silent_StillReturnsOne
@@ -315,6 +520,7 @@ sections:
           - PrintMark-Cli-Help
         tests:
           - PrintMarkTool_HelpFlag_Provided_OutputsUsageInformation
+          - PrintMarkTool_Help_ListsProjectOptions
 
       - id: PrintMark-Tool-HelpTopics
         title: The tool shall list its help topics when run with the `help` command.
@@ -332,12 +538,13 @@ sections:
 
       - id: PrintMark-Tool-HelpUnknownTopic
         title: >-
-          The tool shall exit with code 1, like every other failure, and write the error on the error output when
-          the `help` command names an unknown topic or is given a wrong argument.
+          The tool shall exit with code 1, like every other expected failure, and write the error on the error output
+          when the `help` command names an unknown topic or is given a wrong argument.
         tags: [system]
         justification: |
           Scripts and AI agents must be able to tell a mistyped topic from a successful answer. One failure code
-          for the whole tool keeps the contract simple: 0 for success and 1 for every failure.
+          for all expected failures keeps the contract simple: 0 for success and 1 for a failure that the user can
+          correct.
         children:
           - PrintMark-Program-HelpCommand
           - PrintMark-HelpCommand-Errors
@@ -403,6 +610,7 @@ sections:
           - PrintMark-SelfTest-Qualification
           - PrintMark-SelfTest-CompileChecks
           - PrintMark-SelfTest-DeterministicOutput
+          - PrintMark-SelfTest-FailureReported
         tests:
           - PrintMarkTool_ValidateFlag_Provided_RunsValidation
 
@@ -431,14 +639,16 @@ sections:
 
       - id: PrintMark-Tool-ErrorHandling
         title: >-
-          The tool shall exit with code 1 when an argument is not recognized; 0 means success and 1 means failure
-          for every run of the tool.
+          The tool shall exit with code 1 when an argument is not recognized; 0 means success and 1 means failure for
+          every expected failure of the tool, and an unexpected defect is the one exception
+          (`PrintMark-Tool-UnexpectedErrors`).
         tags: [system]
         justification: |
           A failure code enables CI/CD pipelines to detect and surface misconfiguration failures automatically.
-          The one rule of the exit codes is documented once for the whole tool: 0 for success, 1 for every
-          failure, including a failed `help` command; only an unexpected defect ends the process with the
-          crash code of the runtime.
+          The one rule of the exit codes is documented once for the whole tool: 0 for success, 1 for every expected
+          failure (a bad argument, a failed compilation, a file that cannot be written, a failed `help` command), and
+          the crash code of the runtime for an unexpected defect, which must stay visible as a defect and is not
+          mistaken for a failure that the user can correct.
         children:
           - PrintMark-Program-ExitCode
           - PrintMark-Cli-ExitCode
@@ -483,6 +693,8 @@ sections:
           code 1 is kept for the failures that the user can correct.
         children:
           - PrintMark-Program-UnexpectedErrors
+        tests:
+          - PrintMarkTool_UnexpectedError_Raised_ReportsUnexpectedErrorAndCrashesWithRuntimeCode
 
       - id: PrintMark-Tool-OutputFolder
         title: >-
@@ -560,6 +772,7 @@ sections:
           - PrintMark-SelfTest-ResultsOutput
         tests:
           - PrintMarkTool_ResultsFlag_FolderCannotBeCreated_ReportsError
+          - PrintMarkTool_ResultsFlag_TargetIsFolder_ReportsErrorAndWritesNothing
 
       - id: PrintMark-Tool-ResultAlias
         title: The tool shall accept `--result` as a legacy alias for `--results`.

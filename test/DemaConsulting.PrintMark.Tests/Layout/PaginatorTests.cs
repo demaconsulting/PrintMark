@@ -1,4 +1,5 @@
 using DemaConsulting.PrintMark.Layout;
+using DemaConsulting.PrintMark.Project;
 using DemaConsulting.PrintMark.Theming;
 using static DemaConsulting.PrintMark.Tests.Layout.LayoutTestSupport;
 
@@ -21,7 +22,7 @@ public class PaginatorTests
     private static Theme ShortPageTheme(double height)
     {
         var theme = DefaultTheme();
-        return theme with { Page = new PageSetup(612, height, new Margins(50, 72, 50, 72)) };
+        return theme with { Page = new PageSetup(612, height, new Insets(50, 72, 50, 72)) };
     }
 
     /// <summary>
@@ -617,7 +618,7 @@ public class PaginatorTests
     public void Paginator_Paginate_UnshowableCharacterInTitleAndText_IsReplacedAndReportedOnce()
     {
         // Act
-        var layout = Paginator.Paginate(Doc(Para("text \u2713")), DefaultTheme(), FontLibrary.Default, "Report \u2713");
+        var layout = Paginator.Paginate(Doc(Para("text \u2603")), DefaultTheme(), FontLibrary.Default, "Report \u2603");
 
         // Assert
         Assert.Equal("Report ?", layout.Pages[0].Items.OfType<PlacedText>().Single(text => text.Role == ItemRole.Header).Text);
@@ -658,5 +659,299 @@ public class PaginatorTests
         Assert.Throws<ArgumentNullException>(() => Paginator.Paginate(Doc(), null!, FontLibrary.Default, "t"));
         Assert.Throws<ArgumentNullException>(() => Paginator.Paginate(Doc(), theme, null!, "t"));
         Assert.Throws<ArgumentNullException>(() => Paginator.Paginate(Doc(), theme, FontLibrary.Default, null!));
+    }
+
+    // ----- destinations, link targets, and the settling of generated pages -----
+
+    /// <summary>
+    ///     Makes a heading that carries the anchor and destination that the parser gives it.
+    /// </summary>
+    /// <param name="level">The level.</param>
+    /// <param name="text">The text.</param>
+    /// <param name="anchor">The anchor of the heading.</param>
+    /// <returns>The heading.</returns>
+    private static Heading Anchored(int level, string text, string anchor) =>
+        new(level, [new TextRun(text)], anchor, Source, 1) { Anchor = anchor, Destination = "s1#" + anchor };
+
+    /// <summary>
+    ///     Lays out blocks with a theme.
+    /// </summary>
+    /// <param name="theme">The theme.</param>
+    /// <param name="blocks">The blocks of the document.</param>
+    /// <returns>The layout.</returns>
+    private static PageLayout LayOut(Theme theme, params Block[] blocks) => Layout(Doc(blocks), theme);
+
+    /// <summary>
+    ///     Makes the default theme with numbered headings and, optionally, changed navigation settings.
+    /// </summary>
+    /// <param name="navigation">A change of the navigation settings, or <see langword="null"/> for the defaults.</param>
+    /// <returns>The theme.</returns>
+    private static Theme NumberedTheme(Func<NavigationStyle, NavigationStyle>? navigation = null)
+    {
+        var theme = DefaultTheme() with { NumberHeadings = true };
+        return navigation is null ? theme : theme with { Navigation = navigation(theme.Navigation) };
+    }
+
+    /// <summary>
+    ///     Proves that every heading defines one destination at the top of its row, on the page the heading is on, and
+    ///     at the height of its text.
+    /// </summary>
+    [Fact]
+    public void Paginator_Paginate_Headings_DefineOneDestinationEach()
+    {
+        // Arrange: a heading near the end of a long first section, so that the second heading is on a later page
+        var blocks = new List<Block> { Anchored(1, "Intro", "intro"), Para(Words(40)) };
+        blocks.AddRange(Enumerable.Range(0, 60).Select(i => (Block)Para(Words(60), i + 2)));
+        blocks.Add(Anchored(1, "Later", "later"));
+
+        // Act
+        var layout = LayOut(DefaultTheme(), [.. blocks]);
+
+        // Assert
+        var destinations = layout.Pages
+            .SelectMany((page, index) => page.Items.OfType<PlacedDestination>().Select(destination => (Page: index, Destination: destination)))
+            .ToList();
+        Assert.Equal(["s1#intro", "s1#later"], destinations.Select(entry => entry.Destination.Name));
+        Assert.Equal(0, destinations[0].Page);
+        Assert.True(destinations[1].Page > 0);
+        var heading = ContentOf(layout.Pages[destinations[1].Page]).First(text => text.Text.Contains("Later", StringComparison.Ordinal));
+        Assert.Equal(heading.Bounds.Y, destinations[1].Destination.Bounds.Y, 0.01);
+    }
+
+    /// <summary>
+    ///     Proves that a heading the parser did not give an anchor still gets a destination of its own.
+    /// </summary>
+    [Fact]
+    public void Paginator_Paginate_HeadingWithoutAnchor_GetsGeneratedDestination()
+    {
+        // Act
+        var layout = LayOut(DefaultTheme(), Head(1, "One"), Head(2, "Two"));
+
+        // Assert
+        var names = layout.Pages.SelectMany(page => page.Items.OfType<PlacedDestination>()).Select(destination => destination.Name).ToList();
+        Assert.Equal(["heading-1", "heading-2"], names);
+    }
+
+    /// <summary>
+    ///     Proves that the outline lists the headings in order with their numbers, a gap-free depth, and only the top
+    ///     level open.
+    /// </summary>
+    [Fact]
+    public void Paginator_Paginate_NumberedHeadings_OutlineHasNumberAndText()
+    {
+        // Act
+        var layout = LayOut(NumberedTheme(), Anchored(1, "Intro", "intro"), Anchored(2, "Part", "part"), Anchored(3, "Deep", "deep"), Anchored(1, "Next", "next"));
+
+        // Assert
+        Assert.Equal(["1 Intro", "1.1 Part", "1.1.1 Deep", "2 Next"], layout.Outline.Select(entry => entry.Title));
+        Assert.Equal([1, 2, 3, 1], layout.Outline.Select(entry => entry.Depth));
+        Assert.Equal([true, false, false, true], layout.Outline.Select(entry => entry.IsOpen));
+        Assert.Equal(["s1#intro", "s1#part", "s1#deep", "s1#next"], layout.Outline.Select(entry => entry.Dest));
+    }
+
+    /// <summary>
+    ///     Proves that the outline shows the plain text when headings are not numbered.
+    /// </summary>
+    [Fact]
+    public void Paginator_Paginate_UnnumberedHeadings_OutlineHasTextOnly()
+    {
+        // Act
+        var layout = LayOut(DefaultTheme(), Anchored(1, "Intro", "intro"), Anchored(2, "Part", "part"));
+
+        // Assert
+        Assert.Equal(["Intro", "Part"], layout.Outline.Select(entry => entry.Title));
+    }
+
+    /// <summary>
+    ///     Proves that the depth limit of the theme drops deeper headings from the outline but not their destinations,
+    ///     and that the outline can be turned off.
+    /// </summary>
+    [Fact]
+    public void Paginator_Paginate_BookmarkDepthAndSwitch_LimitTheOutline()
+    {
+        // Arrange
+        Block[] blocks = [Anchored(1, "A", "a"), Anchored(2, "B", "b"), Anchored(3, "C", "c")];
+
+        // Act
+        var limited = LayOut(NumberedTheme(n => n with { Bookmarks = n.Bookmarks with { Depth = 2, OpenDepth = 2 } }), blocks);
+        var off = LayOut(NumberedTheme(n => n with { Bookmarks = n.Bookmarks with { Enabled = false } }), blocks);
+
+        // Assert
+        Assert.Equal(["1 A", "1.1 B"], limited.Outline.Select(entry => entry.Title));
+        Assert.Equal([true, true], limited.Outline.Select(entry => entry.IsOpen));
+        Assert.Equal(3, limited.Pages.SelectMany(page => page.Items.OfType<PlacedDestination>()).Count());
+        Assert.Empty(off.Outline);
+        Assert.Equal(3, off.Pages.SelectMany(page => page.Items.OfType<PlacedDestination>()).Count());
+    }
+
+    /// <summary>
+    ///     Proves that a link to a place inside the document becomes a link rectangle whose element names the
+    ///     destination instead of an address.
+    /// </summary>
+    [Fact]
+    public void Paginator_Paginate_LinkToDestination_HasNodeWithDestination()
+    {
+        // Arrange
+        var link = new Link(string.Empty, [new TextRun("the intro")]) { Destination = "s1#intro" };
+
+        // Act
+        var layout = LayOut(DefaultTheme(), Anchored(1, "Intro", "intro"), ParaOf(new TextRun("See "), link, new TextRun(".")));
+
+        // Assert
+        var area = Assert.Single(layout.Pages.SelectMany(page => page.Items.OfType<PlacedLink>()));
+        Assert.Equal("s1#intro", area.Node.Dest);
+        Assert.Null(area.Node.Uri);
+        Assert.Equal(StructureKind.Link, area.Node.Kind);
+    }
+
+    /// <summary>
+    ///     Makes a generated part (a table of contents or a list) of a document.
+    /// </summary>
+    /// <param name="kind">The kind of the part.</param>
+    /// <param name="run">The page run of the part.</param>
+    /// <param name="index">The index of the part.</param>
+    /// <returns>The part.</returns>
+    private static PartInput GeneratedPart(PartKind kind = PartKind.Toc, string run = "main", int index = 0) =>
+        new("toc" + index, index, null, false, new Document([], [])) { Kind = kind, Depth = 1, Run = run };
+
+    /// <summary>
+    ///     Makes a content part of numbered chapters, each with one paragraph.
+    /// </summary>
+    /// <param name="chapters">The number of chapters.</param>
+    /// <param name="index">The index of the part.</param>
+    /// <param name="run">The page run of the part.</param>
+    /// <param name="restart">Whether the numbering of the run restarts at the part.</param>
+    /// <returns>The part.</returns>
+    private static PartInput ChaptersPart(int chapters, int index = 1, string run = "main", bool restart = false)
+    {
+        var blocks = new List<Block>();
+        for (var i = 1; i <= chapters; i++)
+        {
+            blocks.Add(new Heading(1, [new TextRun($"Chapter {i}")], $"c{i}", Source, i) { Anchor = $"c{i}", Destination = $"s1#c{i}" });
+            blocks.Add(Para($"Text of chapter {i}."));
+        }
+
+        return new PartInput("body", index, null, false, Doc([.. blocks])) { Run = run, Restart = restart };
+    }
+
+    /// <summary>
+    ///     Lays out parts with the default theme.
+    /// </summary>
+    /// <param name="parts">The parts.</param>
+    /// <param name="options">The layout options, or <see langword="null"/> for the defaults.</param>
+    /// <returns>The layout.</returns>
+    private static PageLayout LayParts(IReadOnlyList<PartInput> parts, LayoutOptions? options = null) =>
+        Paginator.Paginate(parts, DefaultTheme(), FontLibrary.Default, MetaMap.Empty.With("title", new MetaScalar("Test")), false, options);
+
+    /// <summary>
+    ///     Gets the labels that the chapters of the body really have, by the text of the chapter heading.
+    /// </summary>
+    /// <param name="layout">The layout.</param>
+    /// <returns>The page label by chapter text.</returns>
+    private static Dictionary<string, string> RealChapterLabels(PageLayout layout) =>
+        layout.Pages
+            .Where(page => page.Identity!.PartId == "body")
+            .SelectMany(page => ContentOf(page).Where(line => line.Text.StartsWith("Chapter ", StringComparison.Ordinal)).Select(line => (line.Text, page.Identity!.Label)))
+            .ToDictionary(entry => entry.Text, entry => entry.Label);
+
+    /// <summary>
+    ///     Gets the chapter and the page label that the lines of the generated pages print.
+    /// </summary>
+    /// <param name="layout">The layout.</param>
+    /// <returns>The printed label by chapter text, without the title line.</returns>
+    private static Dictionary<string, string> PrintedChapterLabels(PageLayout layout) =>
+        layout.Pages
+            .Where(page => page.Identity!.PartId.StartsWith("toc", StringComparison.Ordinal))
+            .SelectMany(page => ContentOf(page))
+            .Where(line => line.Runs.Count > 1)
+            .ToDictionary(line => line.Runs[0].Text, line => line.Runs[^1].Text);
+
+    /// <summary>
+    ///     Proves that a table of contents of several pages shifts the content by its pages and prints the real labels
+    ///     of the chapters, the first, a middle one, and the last.
+    /// </summary>
+    [Fact]
+    public void Paginator_Paginate_MultiPageToc_PrintsRealLabels()
+    {
+        // Act
+        var layout = LayParts([GeneratedPart(), ChaptersPart(200)]);
+
+        // Assert
+        var tocPages = layout.Pages.Count(page => page.Identity!.PartId == "toc0");
+        Assert.True(tocPages >= 3);
+        var real = RealChapterLabels(layout);
+        Assert.Equal((tocPages + 1).ToString(System.Globalization.CultureInfo.InvariantCulture), real["Chapter 1"]);
+        var printed = PrintedChapterLabels(layout);
+        Assert.Equal(200, printed.Count);
+        Assert.All(printed, entry => Assert.Equal(real[entry.Key], entry.Value));
+        Assert.DoesNotContain(layout.Diagnostics, d => d.Code == DiagnosticCodes.TableOfContentsUnstable);
+    }
+
+    /// <summary>
+    ///     Proves that a table of contents in a roman front run shows the arabic labels of the content while its own
+    ///     pages are numbered in roman.
+    /// </summary>
+    [Fact]
+    public void Paginator_Paginate_RomanFrontRun_TocShowsArabicLabelsOfContent()
+    {
+        // Arrange
+        var runs = new Dictionary<string, RunSpec>
+        {
+            ["front"] = new(PageNumberStyle.LowerRoman, 1, BlankPolicy.Count),
+            ["main"] = new(PageNumberStyle.Arabic, 1, BlankPolicy.Count)
+        };
+
+        // Act
+        var layout = LayParts([GeneratedPart(run: "front"), ChaptersPart(50, run: "main", restart: true)], new LayoutOptions(runs, PageSide.Recto, true));
+
+        // Assert
+        Assert.Equal(["i", "ii"], layout.Pages.Where(page => page.Identity!.PartId == "toc0").Select(page => page.Identity!.Label));
+        var real = RealChapterLabels(layout);
+        Assert.Equal("1", real["Chapter 1"]);
+        Assert.All(PrintedChapterLabels(layout), entry => Assert.Equal(real[entry.Key], entry.Value));
+        Assert.NotNull(layout.Labels);
+    }
+
+    /// <summary>
+    ///     Proves that a table of contents that cannot settle within the allowed passes is reported as a warning and still
+    ///     gives a complete layout, while the same document settles with the default number of passes.
+    /// </summary>
+    [Fact]
+    public void Paginator_Paginate_TooFewTocPasses_ReportsUnstableAndStillLaysOut()
+    {
+        // Arrange
+        PartInput[] parts = [GeneratedPart(), ChaptersPart(60)];
+
+        // Act
+        var unstable = LayParts(parts, LayoutOptions.Default with { MaxTocPasses = 1 });
+        var normal = LayParts(parts);
+
+        // Assert
+        var warning = Assert.Single(unstable.Diagnostics, d => d.Code == DiagnosticCodes.TableOfContentsUnstable);
+        Assert.Equal(DiagnosticSeverity.Warning, warning.Severity);
+        Assert.Equal(normal.PageCount, unstable.PageCount);
+        Assert.DoesNotContain(normal.Diagnostics, d => d.Code == DiagnosticCodes.TableOfContentsUnstable);
+    }
+
+    /// <summary>
+    ///     Proves that a document with a generated part is laid out the same way every time, and that a document
+    ///     without one is laid out once (no pass reports instability).
+    /// </summary>
+    [Fact]
+    public void Paginator_Paginate_GeneratedPartsOrNone_SameInputSameLayout()
+    {
+        // Arrange
+        PartInput[] withToc = [GeneratedPart(), ChaptersPart(70)];
+        PartInput[] without = [ChaptersPart(70, index: 0)];
+
+        // Act
+        var first = LayParts(withToc);
+        var second = LayParts(withToc);
+        var plain = LayParts(without, LayoutOptions.Default with { MaxTocPasses = 1 });
+
+        // Assert
+        Assert.Equal(ContentLines(first), ContentLines(second));
+        Assert.Equal(first.PageCount, second.PageCount);
+        Assert.DoesNotContain(plain.Diagnostics, d => d.Code == DiagnosticCodes.TableOfContentsUnstable);
     }
 }

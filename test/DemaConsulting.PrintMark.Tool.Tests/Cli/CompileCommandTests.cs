@@ -41,7 +41,7 @@ public class CompileCommandTests
     /// <summary>
     ///     A document with a table, which the compiler cannot render and reports as a warning.
     /// </summary>
-    private const string TableDocument = "# Table\n\n| a | b |\n|---|---|\n| 1 | 2 |\n";
+    private const string TableDocument = "# Table\n\n<div>block</div>\n";
 
     /// <summary>
     ///     The result of running the command: exit code, standard output, and standard error.
@@ -411,7 +411,7 @@ public class CompileCommandTests
 
         // Assert: the warning names the file, the line, and the code; the PDF file is written; the exit code is 0
         Assert.Equal(0, result.ExitCode);
-        Assert.Matches(@"Warning: .*table\.md:3: PM0001: ", result.Error);
+        Assert.Matches(@"Warning: .*table\.md:3: PM0003: ", result.Error);
         Assert.DoesNotContain("Warning", result.Output);
         Assert.True(PdfFile.HasPdfSignature(output));
     }
@@ -437,7 +437,7 @@ public class CompileCommandTests
         Assert.Equal(string.Empty, result.Output);
         var logText = File.ReadAllText(log);
         Assert.Contains("Warning: ", logText);
-        Assert.Contains("PM0001", logText);
+        Assert.Contains("PM0003", logText);
         Assert.Contains("Wrote ", logText);
         Assert.True(PdfFile.HasPdfSignature(output));
     }

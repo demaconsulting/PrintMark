@@ -1,6 +1,9 @@
+using System.Globalization;
 using DemaConsulting.FileScope;
 using DemaConsulting.PdfKit;
 using DemaConsulting.PrintMark.Layout;
+using DemaConsulting.PrintMark.Navigation;
+using DemaConsulting.PrintMark.Project;
 using DemaConsulting.PrintMark.Rendering;
 using DemaConsulting.PrintMark.Theming;
 
@@ -20,8 +23,8 @@ namespace DemaConsulting.PrintMark;
 ///         and any finding is reported as a warning.
 ///     </para>
 ///     <para>
-///         <b>Problems.</b> Markdown has no syntax errors, and constructs that PrintMark cannot render (tables, images,
-///         HTML, footnotes) are replaced by readable text and reported in <see cref="CompileResult.Diagnostics"/>; a
+///         <b>Problems.</b> Markdown has no syntax errors, and constructs that PrintMark cannot render (HTML, footnotes, images
+///         inside running text, pictures that cannot be read or drawn) are replaced by readable text and reported in <see cref="CompileResult.Diagnostics"/>; a
 ///         compilation never fails because of the content of the Markdown. Programming errors are reported with
 ///         exceptions: a null or empty list of sources, a null source, two sources with the same name, and invalid
 ///         options throw <see cref="ArgumentException"/> (or a subclass). Problems with files and streams surface as the
@@ -38,7 +41,9 @@ namespace DemaConsulting.PrintMark;
 ///     <para>
 ///         <b>Reproducible output.</b> The same sources and options always give the same bytes on the same .NET runtime:
 ///         nothing depends on the clock, the machine, the user, or random values, and a creation date is recorded only
-///         when the options supply one. Two runtimes can compress the streams of the file differently, so the output of
+///         when the options supply one (or the <c>date</c> metadata does, for PDF/A and attachments). PDF/A and embedded
+///         files need a date: without any, the fixed date 1970-01-01 is recorded and reported as PM0033; the clock is
+///         never used. Two runtimes can compress the streams of the file differently, so the output of
 ///         two runtimes is equivalent (the same decoded content) but not necessarily byte-identical; see
 ///         <see cref="CompileOptions.CompressStreams"/>.
 ///     </para>
@@ -60,6 +65,7 @@ namespace DemaConsulting.PrintMark;
 /// }
 /// </code>
 /// </example>
+#pragma warning disable S4136 // The shared pipeline sits between the overloads for sources and the overloads for projects
 public sealed class PrintMarkCompiler
 {
     /// <summary>
@@ -85,9 +91,10 @@ public sealed class PrintMarkCompiler
     ///     The options of every compilation of this compiler, or <see langword="null"/> for the defaults.
     /// </param>
     /// <exception cref="ArgumentException">
-    ///     Thrown when the title is empty or white space, the language is not a valid language tag, or a keyword is null.
+    ///     Thrown when the title is empty or white space, the language is not a valid language tag, a keyword is null, or
+    ///     the link base address is not an absolute http or https address.
     /// </exception>
-    /// <exception cref="ArgumentOutOfRangeException">Thrown when the page size is not a defined value.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when the page size or the PDF/A level is not a defined value.</exception>
     public PrintMarkCompiler(CompileOptions? options = null)
     {
         _options = options ?? new CompileOptions();
@@ -105,11 +112,22 @@ public sealed class PrintMarkCompiler
                 nameof(options));
         }
 
-        if (!Enum.IsDefined(_options.PageSize))
+        if (_options.PageSize is { } pageSize && !Enum.IsDefined(pageSize))
         {
-            throw new ArgumentOutOfRangeException(nameof(options), _options.PageSize, "Unknown page size.");
+            throw new ArgumentOutOfRangeException(nameof(options), pageSize, "Unknown page size.");
         }
 
+        if (_options.PdfA is { } pdfA && !Enum.IsDefined(pdfA))
+        {
+            throw new ArgumentOutOfRangeException(nameof(options), pdfA, "Unknown PDF/A level.");
+        }
+
+        if (_options.LinkBaseUrl is not null && !LinkTargets.IsValidBaseUrl(_options.LinkBaseUrl))
+        {
+            throw new ArgumentException(
+                $"The link base address must be an absolute http or https address such as 'https://example.com/repo/blob/main/', not '{_options.LinkBaseUrl}'.",
+                nameof(options));
+        }
         if (_options.Keywords.Any(keyword => keyword is null))
         {
             throw new ArgumentException("The keywords must be a list without null entries.", nameof(options));
@@ -177,7 +195,8 @@ public sealed class PrintMarkCompiler
         ArgumentNullException.ThrowIfNull(scope);
         ArgumentException.ThrowIfNullOrWhiteSpace(outputPath);
 
-        var bytes = Compile(sources, out var result);
+        // The scope that writes the PDF file also reads the images of the Markdown (next to the Markdown file)
+        var bytes = CompileCore(sources, null, scope, out var result);
         scope.WriteFile(outputPath, bytes);
         return result;
     }
@@ -192,13 +211,42 @@ public sealed class PrintMarkCompiler
     /// <exception cref="ArgumentException">
     ///     Thrown when <paramref name="sources"/> is empty, contains null, or contains two sources with the same name.
     /// </exception>
-    public byte[] Compile(IReadOnlyList<MarkdownSource> sources, out CompileResult result)
+    public byte[] Compile(IReadOnlyList<MarkdownSource> sources, out CompileResult result) =>
+        CompileCore(sources, null, null, out result);
+
+    /// <summary>
+    ///     Runs the pipeline for sources, optionally with the settings of a loaded project.
+    /// </summary>
+    /// <param name="sources">The sources in document order.</param>
+    /// <param name="project">The project whose theme, fonts, metadata, and parts apply, or <see langword="null"/>.</param>
+    /// <param name="scope">The scope that image files of the Markdown are read through when there is no project, or <see langword="null"/> for none.</param>
+    /// <param name="result">Receives the diagnostics and the page count.</param>
+    /// <returns>The bytes of the PDF file.</returns>
+    private byte[] CompileCore(IReadOnlyList<MarkdownSource> sources, PrintMarkProject? project, Scope? scope, out CompileResult result)
     {
         ValidateSources(sources);
 
         // Stage 1: Markdown to the document model
-        var parsed = MarkdownParser.Parse(sources);
+        var options = project is null ? _options : MergeProject(project);
+        var linkScope = project?.LinkScope ?? scope ?? _options.ImageScope;
+        var baseUrl = options.LinkBaseUrl ?? project?.Model?.LinkBaseUrl;
+        var rootFolder = project?.Model?.LinkRootFolder ?? string.Empty;
+        var strictLinks = project?.Spec.Strict ?? false;
+        var links = linkScope is null
+            ? LinkTargets.ForNames(sources, baseUrl, rootFolder, strictLinks)
+            : LinkTargets.ForScope(sources, linkScope, baseUrl, rootFolder, strictLinks);
+        var parsed = MarkdownParser.Parse(sources, links);
         var diagnostics = new List<Diagnostic>(parsed.Diagnostics);
+
+        // Plain sources have no project to layer the metadata, so the front matter of the sources is the whole metadata (the
+        // lowest level of a project, read the same way); the options still win over it, as they win over a project
+        var plainMetadata = MetaMap.Empty;
+        if (project is null)
+        {
+            plainMetadata = DocumentMetadata.Layer(DocumentMetadata.FrontMatterLevels(parsed.FrontMatter, diagnostics));
+            options = MergeMetadata(DocumentMetadata.ToPdfInfo(plainMetadata), diagnostics);
+        }
+
         if (parsed.Document.Blocks.Count == 0)
         {
             diagnostics.Add(new Diagnostic(
@@ -209,28 +257,294 @@ public sealed class PrintMarkCompiler
                 null));
         }
 
-        // Stage 2: the document model to pages, with the built-in theme changed by the options
-        var title = ResolveTitle(parsed.Document, sources);
-        var layout = Paginator.Paginate(parsed.Document, CreateTheme(), FontLibrary.Default, title);
+        // Stage 2: the theme (built-in, project layers, then the options that were given), then the document model to pages
+        var title = ResolveTitle(parsed.Document, sources, options.Title);
+        var themeDiagnostics = new List<Diagnostic>();
+        var themeTree = ThemeLayers.Layer([project?.ThemeTree ?? ThemeLayers.BuiltIn(), ThemeLayers.CommandLine(options.PageSize, options.Justify, options.NumberHeadings)]);
+        var theme = ThemeBinder.Bind(themeTree, themeDiagnostics);
+        if (project is null)
+        {
+            // A project reported the problems of its theme when it was loaded
+            diagnostics.AddRange(themeDiagnostics);
+        }
+
+        var fonts = new FontLibrary(theme.Typography.Kerning, project?.CustomFonts);
+        var metadata = (project?.Metadata ?? plainMetadata).With("title", new MetaScalar(title));
+        var imageScope = scope ?? _options.ImageScope;
+        var images = imageScope is null ? ImageLibrary.None : new ImageLibrary(imageScope, []);
+        var layoutOptions = project is null
+            ? LayoutOptions.Default with { Images = images }
+            : CreateLayoutOptions(project);
+        var layout = Paginator.Paginate(CreateParts(parsed, project, theme, metadata), theme, fonts, metadata, project?.Spec.Strict ?? false, layoutOptions);
         diagnostics.AddRange(layout.Diagnostics);
 
         // Stage 3: pages to the PDF file
+        var pdfa = options.PdfA ?? project?.Model?.PdfA ?? PdfALevel.None;
+        var attachments = CollectAttachments(sources, project, options, linkScope, diagnostics);
+        var documentDate = options.CreationDate;
+        if (documentDate is null && (pdfa != PdfALevel.None || attachments.Count > 0))
+        {
+            documentDate = DocumentDate(metadata, diagnostics);
+        }
+
         var settings = new RenderSettings(
             title,
-            _options.Author,
-            _options.Subject,
-            _options.Keywords,
-            _options.Language,
-            _options.CreationDate,
-            _options.CompressStreams);
+            options.Author,
+            options.Subject,
+            options.Keywords,
+            options.Language,
+            pdfa == PdfALevel.None ? options.CreationDate : documentDate,
+            options.CompressStreams,
+            ToConformance(pdfa),
+            attachments,
+            attachments.Count > 0 ? documentDate : null);
         var rendered = PdfRenderer.Render(layout, settings);
         diagnostics.AddRange(rendered.Diagnostics);
 
-        // Stage 4: ask the accessibility checker about the finished file and pass its findings on
+        // Stage 4: ask the accessibility checker (and, for PDF/A, the PDF/A checker) about the finished file and pass its findings on.
+        // A file that the renderer refused to identify as PDF/A (empty signature fields) makes no claim, so the PDF/A checker
+        // would only repeat the error that was reported with its own findings
         diagnostics.AddRange(CheckAccessibility(rendered.Bytes));
+        if (pdfa != PdfALevel.None && !PdfRenderer.RefusesPdfA(layout))
+        {
+            diagnostics.AddRange(CheckPdfA(rendered.Bytes, project?.Spec.Strict ?? false));
+        }
 
         result = new CompileResult(diagnostics, layout.PageCount);
         return rendered.Bytes;
+    }
+
+    /// <summary>
+    ///     Derives the page runs, the side of the first page, and the page label switch from a project.
+    /// </summary>
+    /// <param name="project">The project.</param>
+    /// <returns>The layout options.</returns>
+    private static LayoutOptions CreateLayoutOptions(PrintMarkProject project)
+    {
+        var side = project.Model?.FirstPageSide == "verso" ? PageSide.Verso : PageSide.Recto;
+        return new LayoutOptions(project.Spec.Runs, side, project.Model?.HasPageRuns == true) { Images = project.Images };
+    }
+
+    /// <summary>
+    ///     Splits the document into the parts that the paginator lays out.
+    /// </summary>
+    /// <param name="parsed">The parsed document and its front matter.</param>
+    /// <param name="project">The project, or <see langword="null"/> for one part with everything.</param>
+    /// <param name="theme">The theme, which gives the titles and columns of the signatories and revision parts.</param>
+    /// <param name="metadata">The metadata, which lists the signers and the revisions.</param>
+    /// <returns>The parts in order.</returns>
+    private static List<PartInput> CreateParts(ParseResult parsed, PrintMarkProject? project, Theme theme, MetaMap metadata)
+    {
+        var document = parsed.Document;
+        if (project is null)
+        {
+            return [new PartInput("body", 0, null, false, document)];
+        }
+
+        var parts = new List<PartInput>();
+        var chapter = 0;
+        foreach (var part in project.Spec.Parts)
+        {
+            // A generated part has no files; its rows come from the headings and captions of the document
+            var names = new HashSet<string>(part.Sources, StringComparer.Ordinal);
+            var blocks = part.Kind.IsGenerated() || part.Kind is PartKind.Signatories or PartKind.Revisions
+                ? []
+                : document.Blocks.Where(block => names.Contains(block.SourceName)).ToList();
+            var fields = part.Kind == PartKind.Content ? PartFields(part, blocks, parsed.FrontMatter, ++chapter) : new Dictionary<string, string>();
+            var partDocument = part.Kind switch
+            {
+                PartKind.Signatories => GeneratedParts.Signatories(part, theme),
+                PartKind.Revisions => GeneratedParts.Revisions(part, theme, metadata),
+                _ => new Document(part.Sources, blocks)
+            };
+            var defined = part.Kind is PartKind.Signatories or PartKind.Revisions;
+            parts.Add(new PartInput(part.Id, parts.Count, part.Template, part.Start == PartStart.Next, partDocument)
+            {
+                Kind = part.Kind,
+                FirstTemplate = part.FirstTemplate,
+                Start = part.Start,
+                Run = part.Run,
+                Restart = part.Restart,
+                Numbered = part.Numbered && !defined,
+                Title = part.Title,
+                Depth = part.Depth,
+                Fields = fields,
+                Groups = part.Groups,
+                Anchors = part.Anchors,
+                SignatureFields = part.SignatureFields
+            });
+        }
+
+        return parts;
+    }
+
+    /// <summary>
+    ///     Works out the static fields of a content part: its front matter (later files win), plus <c>chapter</c> (the
+    ///     number among the content parts), <c>file</c> (the name of its first file without folder and extension), and
+    ///     <c>title</c> (the front matter title, else the first level-1 heading, else the file name).
+    /// </summary>
+    private static Dictionary<string, string> PartFields(PartSpec part, List<Block> blocks, IReadOnlyList<FrontMatter> frontMatter, int chapter)
+    {
+        var merged = MetaMap.Empty;
+        var ignored = new List<Diagnostic>();
+        foreach (var front in frontMatter.Where(front => part.Sources.Contains(front.Source, StringComparer.Ordinal)))
+        {
+            var root = YamlReader.Read(front.Text, front.Source, ignored, front.LineOffset, DiagnosticSeverity.Warning);
+            merged = merged.Merge(DocumentMetadata.FromRoot(root, ignored, DiagnosticSeverity.Warning));
+        }
+
+        var fields = new Dictionary<string, string>(merged.Flatten(), StringComparer.Ordinal);
+        var file = part.Sources.Count > 0 ? Path.GetFileNameWithoutExtension(part.Sources[0]) : string.Empty;
+        fields["chapter"] = chapter.ToString(CultureInfo.InvariantCulture);
+        fields["file"] = file;
+        if (!fields.TryGetValue("title", out var title) || string.IsNullOrWhiteSpace(title))
+        {
+            var heading = blocks.OfType<Heading>().FirstOrDefault(block => block.Level == 1);
+            var text = heading is null
+                ? string.Empty
+                : string.Join(' ', InlineText.ToPlainText(heading.Content).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+            fields["title"] = text.Length > 0 ? text : file;
+        }
+
+        return fields;
+    }
+
+    /// <summary>
+    ///     Compiles a loaded project into a PDF file and writes it to a stream.
+    /// </summary>
+    /// <param name="project">The project; must have no errors. See <see cref="PrintMarkProject.HasErrors"/>.</param>
+    /// <param name="output">The stream that receives the PDF file; must be writable. The stream is not closed.</param>
+    /// <returns>The diagnostics of loading and compiling, and the page count.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="project"/> or <paramref name="output"/> is null.</exception>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="output"/> cannot be written to.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when the project has errors.</exception>
+    /// <exception cref="IOException">Thrown when writing to <paramref name="output"/> fails.</exception>
+    public CompileResult Compile(PrintMarkProject project, Stream output)
+    {
+        ArgumentNullException.ThrowIfNull(output);
+        if (!output.CanWrite)
+        {
+            throw new ArgumentException("The output stream cannot be written to.", nameof(output));
+        }
+
+        var bytes = Compile(project, out var result);
+        output.Write(bytes, 0, bytes.Length);
+        return result;
+    }
+
+    /// <summary>
+    ///     Compiles a loaded project into a PDF file and writes it through a file scope.
+    /// </summary>
+    /// <param name="project">The project; must have no errors. See <see cref="PrintMarkProject.HasErrors"/>.</param>
+    /// <param name="scope">The file scope through which the file is written. The caller owns it.</param>
+    /// <param name="outputPath">
+    ///     The path of the PDF file, or <see langword="null"/> to use <see cref="PrintMarkProject.ResolvedOutputPath"/>.
+    /// </param>
+    /// <returns>The diagnostics of loading and compiling, and the page count.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="project"/> or <paramref name="scope"/> is null.</exception>
+    /// <exception cref="ArgumentException">Thrown when there is no output path or it is malformed.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when the project has errors.</exception>
+    /// <exception cref="UnauthorizedAccessException">Thrown when the scope refuses the path.</exception>
+    /// <exception cref="IOException">Thrown when the file cannot be written.</exception>
+    public CompileResult Compile(PrintMarkProject project, Scope scope, string? outputPath = null)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        ArgumentNullException.ThrowIfNull(scope);
+
+        var path = outputPath ?? project.ResolvedOutputPath;
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            throw new ArgumentException("The project has no output path; name one in the project or pass it.", nameof(outputPath));
+        }
+
+        var bytes = Compile(project, out var result);
+        scope.WriteFile(path, bytes);
+        return result;
+    }
+
+    /// <summary>
+    ///     Compiles a loaded project into a PDF file and returns its bytes.
+    /// </summary>
+    /// <remarks>
+    ///     The metadata of the project supplies the title, author, subject, keywords, and language wherever this
+    ///     compiler's options leave them unset, and heading numbers are on when either the options or the project ask for them.
+    /// </remarks>
+    /// <param name="project">The project; must have no errors. See <see cref="PrintMarkProject.HasErrors"/>.</param>
+    /// <param name="result">Receives the diagnostics of loading and compiling, and the page count.</param>
+    /// <returns>The bytes of the PDF file.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="project"/> is null.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when the project has errors.</exception>
+    public byte[] Compile(PrintMarkProject project, out CompileResult result)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        if (project.HasErrors)
+        {
+            throw new InvalidOperationException("The project has errors and cannot be compiled; see PrintMarkProject.Diagnostics.");
+        }
+
+        var bytes = CompileCore(project.Sources, project, null, out var compiled);
+        result = new CompileResult([.. project.Diagnostics, .. compiled.Diagnostics], compiled.PageCount);
+        return bytes;
+    }
+
+    /// <summary>
+    ///     Derives the options of a project compilation: the options of this compiler, with the metadata of the project
+    ///     filling what the options leave unset. The page size, justification, and heading numbers stay as given (or not
+    ///     given), because they are the highest level of the theme precedence and count only when given.
+    /// </summary>
+    /// <param name="project">The project.</param>
+    /// <returns>The options.</returns>
+    private CompileOptions MergeProject(PrintMarkProject project) => MergeInfo(project.Info);
+
+    /// <summary>
+    ///     Derives the options of a compilation from the document information of the metadata: the options of this
+    ///     compiler, with the information filling what the options leave unset.
+    /// </summary>
+    /// <param name="info">The document information of the metadata (of a project, or of the front matter of plain sources).</param>
+    /// <returns>The options.</returns>
+    private CompileOptions MergeInfo(PdfInfo info) =>
+        new()
+        {
+            Title = _options.Title ?? info.Title,
+            Author = _options.Author ?? info.Author,
+            Subject = _options.Subject ?? info.Subject,
+            Keywords = _options.KeywordsSet ? _options.Keywords : info.Keywords,
+            Language = _options.LanguageSet || info.Language is null
+                ? _options.Language
+                : info.Language,
+            PageSize = _options.PageSize,
+            Justify = _options.Justify,
+            NumberHeadings = _options.NumberHeadings,
+            CreationDate = _options.CreationDate,
+            PdfA = _options.PdfA,
+            AttachSources = _options.AttachSources,
+            CompressStreams = _options.CompressStreams,
+            ImageScope = _options.ImageScope,
+            LinkBaseUrl = _options.LinkBaseUrl
+        };
+
+    /// <summary>
+    ///     Derives the options of a compilation of plain sources from the metadata of their front matter, and reports a
+    ///     language that is not a language tag the way a project does (the language of the options was checked when the
+    ///     compiler was created).
+    /// </summary>
+    /// <param name="info">The document information of the front matter.</param>
+    /// <param name="diagnostics">Receives the problem with the language, when there is one.</param>
+    /// <returns>The options.</returns>
+    private CompileOptions MergeMetadata(PdfInfo info, List<Diagnostic> diagnostics)
+    {
+        if (info.Language is not null && !IsLanguageTag(info.Language))
+        {
+            diagnostics.Add(new Diagnostic(
+                DiagnosticSeverity.Error,
+                DiagnosticCodes.ProjectFileProblem,
+                $"'{info.Language}' is not a language tag such as 'en-US'.",
+                null,
+                null));
+            info = info with { Language = null };
+        }
+
+        return MergeInfo(info);
     }
 
     /// <summary>
@@ -269,7 +583,7 @@ public sealed class PrintMarkCompiler
     /// </summary>
     /// <param name="tag">The text to test.</param>
     /// <returns><see langword="true"/> for a plausible tag such as <c>en</c>, <c>en-US</c>, or <c>zh-Hans-CN</c>.</returns>
-    private static bool IsLanguageTag(string? tag)
+    internal static bool IsLanguageTag(string? tag)
     {
         if (string.IsNullOrWhiteSpace(tag))
         {
@@ -286,28 +600,18 @@ public sealed class PrintMarkCompiler
     }
 
     /// <summary>
-    ///     Derives the theme of this compilation from the built-in theme and the options.
-    /// </summary>
-    /// <returns>The theme.</returns>
-    private Theme CreateTheme()
-    {
-        var theme = BuiltInTheme.Create(_options.PageSize);
-        var body = _options.Justify ? theme.Body with { Alignment = TextAlignment.Justify } : theme.Body;
-        return theme with { Body = body, NumberHeadings = _options.NumberHeadings };
-    }
-
-    /// <summary>
     ///     Chooses the title: the option, else the first level-1 heading, else the name of the first source, else a
     ///     placeholder, because a document needs a title to be accessible.
     /// </summary>
     /// <param name="document">The parsed document.</param>
     /// <param name="sources">The sources.</param>
+    /// <param name="requested">The title that the options or the project asks for, or <see langword="null"/>.</param>
     /// <returns>A title that is not empty.</returns>
-    private string ResolveTitle(Document document, IReadOnlyList<MarkdownSource> sources)
+    private static string ResolveTitle(Document document, IReadOnlyList<MarkdownSource> sources, string? requested)
     {
-        if (!string.IsNullOrWhiteSpace(_options.Title))
+        if (!string.IsNullOrWhiteSpace(requested))
         {
-            return _options.Title.Trim();
+            return requested.Trim();
         }
 
         var heading = document.Blocks.OfType<Heading>().FirstOrDefault(block => block.Level == 1);
@@ -322,6 +626,120 @@ public sealed class PrintMarkCompiler
 
         var name = Path.GetFileNameWithoutExtension(sources[0].Name);
         return string.IsNullOrWhiteSpace(name) ? UntitledDocument : name;
+    }
+
+    /// <summary>
+    ///     Maps the public PDF/A level to the one of the PDF library.
+    /// </summary>
+    private static PdfAConformance? ToConformance(PdfALevel level) =>
+        level switch
+        {
+            PdfALevel.A3a => PdfAConformance.A3a,
+            PdfALevel.A3b => PdfAConformance.A3b,
+            PdfALevel.A3u => PdfAConformance.A3u,
+            _ => null
+        };
+
+    /// <summary>
+    ///     Collects the files to embed: the Markdown sources when asked for, then the files of the project.
+    /// </summary>
+    /// <param name="sources">The sources.</param>
+    /// <param name="project">The project, or <see langword="null"/> for plain sources.</param>
+    /// <param name="options">The options that apply.</param>
+    /// <param name="scope">
+    ///     The scope that the names of the sources are paths of, or <see langword="null"/> when the sources are in memory.
+    ///     With a scope the names are made from full paths, so they do not depend on the base folder of the scope.
+    /// </param>
+    /// <param name="diagnostics">Receives problems.</param>
+    private static List<AttachmentFile> CollectAttachments(
+        IReadOnlyList<MarkdownSource> sources,
+        PrintMarkProject? project,
+        CompileOptions options,
+        Scope? scope,
+        List<Diagnostic> diagnostics)
+    {
+        var attachments = new List<AttachmentFile>();
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        if (options.AttachSources ?? project?.Model?.Attachments?.Sources ?? false)
+        {
+            // Names are relative to the folder of the project file, or to the common folder of the inputs when there is no
+            // project file, so that the bytes of the PDF file never depend on the folder the build runs in
+            var folder = project?.Model is { Path.Length: > 0 } model
+                ? AttachmentFile.FullPath(scope, model.Folder)
+                : AttachmentFile.CommonFolder(sources.Select(source => AttachmentFile.FullPath(scope, source.Name)));
+            var relationship = project?.Model?.Attachments?.Relationship ?? PdfAssociatedFileRelationship.Source;
+            foreach (var source in sources)
+            {
+                var name = AttachmentFile.NameIn(folder, AttachmentFile.FullPath(scope, source.Name));
+                if (names.Add(name))
+                {
+                    attachments.Add(new AttachmentFile(name, new System.Text.UTF8Encoding(false).GetBytes(source.Text), AttachmentFile.MediaTypeOf(name), "Markdown source", relationship));
+                }
+            }
+        }
+
+        foreach (var file in project?.Attachments ?? [])
+        {
+            if (names.Add(file.Name))
+            {
+                attachments.Add(file);
+            }
+            else
+            {
+                diagnostics.Add(new Diagnostic(
+                    DiagnosticSeverity.Warning,
+                    DiagnosticCodes.SignatoryProblem,
+                    $"The attachment '{file.Name}' has the name of another attachment and was left out.",
+                    null,
+                    null));
+            }
+        }
+
+        return attachments;
+    }
+
+    /// <summary>
+    ///     Gets the date that PDF/A and the attachments record when the options give none: the <c>date</c> metadata, else
+    ///     1970-01-01 (so that the output stays reproducible), which is reported.
+    /// </summary>
+    private static DateTimeOffset DocumentDate(MetaMap metadata, List<Diagnostic> diagnostics)
+    {
+        if (metadata.TryGet("date", out var value)
+            && value is MetaScalar scalar
+            && DateTimeOffset.TryParse(scalar.Text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var parsed))
+        {
+            return parsed;
+        }
+
+        diagnostics.Add(new Diagnostic(
+            DiagnosticSeverity.Info,
+            DiagnosticCodes.NoDocumentDate,
+            "PDF/A and attachments need a document date and none was given (use SOURCE_DATE_EPOCH or a 'date' in the metadata); 1970-01-01 is recorded to keep the output reproducible.",
+            null,
+            null));
+        return DateTimeOffset.UnixEpoch;
+    }
+
+    /// <summary>
+    ///     Reads a finished file with the PDF/A checker of the PDF library.
+    /// </summary>
+    /// <param name="pdf">The bytes of the PDF file. Must not be null.</param>
+    /// <param name="strict">Whether a finding is an error instead of a warning.</param>
+    /// <returns>One diagnostic for each finding; none when the checker finds nothing.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="pdf"/> is null.</exception>
+    internal static IReadOnlyList<Diagnostic> CheckPdfA(byte[] pdf, bool strict)
+    {
+        ArgumentNullException.ThrowIfNull(pdf);
+
+        using var document = PdfDocument.Open(pdf);
+        return PdfAChecker.Check(document)
+            .Select(issue => new Diagnostic(
+                strict ? DiagnosticSeverity.Error : DiagnosticSeverity.Warning,
+                DiagnosticCodes.PdfAFinding,
+                $"PDF/A check: {issue.Message}",
+                null,
+                null))
+            .ToList();
     }
 
     /// <summary>

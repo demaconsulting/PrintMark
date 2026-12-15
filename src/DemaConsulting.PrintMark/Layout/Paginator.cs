@@ -1,42 +1,137 @@
 using System.Globalization;
-using System.Text;
+using DemaConsulting.PrintMark.Project;
 using DemaConsulting.PrintMark.Theming;
 
 namespace DemaConsulting.PrintMark.Layout;
 
 /// <summary>
-///     Places the rows of a document on pages and adds the running header and footer: the entry point of the layout
-///     stage.
+///     One part of a document as the paginator receives it: its identity, the page template it asks for, whether it
+///     must start a new page, and its content.
+/// </summary>
+/// <param name="Id">The identifier of the part.</param>
+/// <param name="Index">The zero-based index of the part.</param>
+/// <param name="Template">The name of the page template, or <see langword="null"/> for the default of the theme.</param>
+/// <param name="StartsNewPage">Whether the part starts on a new page (<c>start: next</c>) instead of following the previous part.</param>
+/// <param name="Document">The content of the part.</param>
+internal sealed record PartInput(string Id, int Index, string? Template, bool StartsNewPage, Document Document)
+{
+    /// <summary>
+    ///     Gets the kind of the part: content flows from the document, a cover is one page of its template with no content.
+    /// </summary>
+    public PartKind Kind { get; init; } = PartKind.Content;
+
+    /// <summary>
+    ///     Gets the name of the page template of the first page of the part, or <see langword="null"/> for the template of the part.
+    /// </summary>
+    public string? FirstTemplate { get; init; }
+
+    /// <summary>
+    ///     Gets where the part starts; <c>StartsNewPage</c> means <see cref="PartStart.Next"/> when this is <see cref="PartStart.Any"/>.
+    /// </summary>
+    public PartStart Start { get; init; } = PartStart.Any;
+
+    /// <summary>
+    ///     Gets the name of the page run that the part joins.
+    /// </summary>
+    public string Run { get; init; } = "main";
+
+    /// <summary>
+    ///     Gets the title of a generated part (table of contents or list), or <see langword="null"/> for the default.
+    /// </summary>
+    public string? Title { get; init; }
+
+    /// <summary>
+    ///     Gets the deepest heading level that a table of contents lists, or <see langword="null"/> for the default of the theme.
+    /// </summary>
+    public int? Depth { get; init; }
+
+    /// <summary>
+    ///     Gets a value indicating whether the numbering of the run restarts at this part.
+    /// </summary>
+    public bool Restart { get; init; }
+
+    /// <summary>
+    ///     Gets a value indicating whether the headings of the part take section numbers.
+    /// </summary>
+    public bool Numbered { get; init; } = true;
+
+    /// <summary>
+    ///     Gets the static fields of the part (<c>{part.title}</c>, ...), besides <c>id</c> and <c>index</c>.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> Fields { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>
+    ///     Gets the identifiers of the signatory groups that a signatories part shows, or <see langword="null"/> for all groups.
+    /// </summary>
+    public IReadOnlyList<string>? Groups { get; init; }
+
+    /// <summary>
+    ///     Gets whether a signatories part writes the e-signature anchors, or <see langword="null"/> for the setting of the theme.
+    /// </summary>
+    public bool? Anchors { get; init; }
+
+    /// <summary>
+    ///     Gets whether a signatories part writes PDF signature fields, or <see langword="null"/> for the setting of the theme.
+    /// </summary>
+    public bool? SignatureFields { get; init; }
+}
+
+/// <summary>
+///     What the paginator needs to know about the document besides its parts and theme.
+/// </summary>
+/// <param name="Runs">The page runs by name.</param>
+/// <param name="FirstPageSide">The side of the first physical page.</param>
+/// <param name="WriteLabels">Whether the layout carries PDF page labels (when the project defines page runs).</param>
+internal sealed record LayoutOptions(IReadOnlyDictionary<string, RunSpec> Runs, PageSide FirstPageSide, bool WriteLabels)
+{
+    /// <summary>
+    ///     Gets the defaults: one arabic run <c>main</c>, physical page 1 is a right-hand page, no page labels.
+    /// </summary>
+    public static LayoutOptions Default { get; } = new(
+        new Dictionary<string, RunSpec> { ["main"] = new(PageNumberStyle.Arabic, 1, BlankPolicy.Count) },
+        PageSide.Recto,
+        false);
+
+    /// <summary>
+    ///     Gets the images that the layers draw; <see langword="null"/> for none.
+    /// </summary>
+    public ImageLibrary? Images { get; init; }
+
+    /// <summary>
+    ///     Gets the number of layout passes after which the page numbers of a table of contents are given up as unstable.
+    /// </summary>
+    public int MaxTocPasses { get; init; } = 5;
+}
+
+/// <summary>
+///     Places the rows of a document on pages and adds the page furniture: the entry point of the layout stage.
 /// </summary>
 /// <remarks>
 ///     <para>
-///         The paginator exists to hold every decision about where pages end: how much room a page has, which rows may
-///         be separated, and what repeats on every page. It asks <see cref="BlockLayouter"/> for the rows of the
-///         document and then fills pages top to bottom.
+///         The paginator holds every decision about where pages end: how much room a page has, which rows may be
+///         separated, and what repeats on every page. It works in two passes. <b>Pass 1</b> (flow) asks
+///         <see cref="BlockLayouter"/> for the rows of each part (the width comes from the page template of the part),
+///         joins the parts into one stream of rows, and fills pages top to bottom, recording which heading starts on
+///         which page. <b>Pass 2</b> (resolve) gives every page its <see cref="PageIdentity"/>, computes the late fields
+///         (<c>{page}</c>, <c>{pages}</c>, <c>{section}</c>, ...) from what pass 1 recorded, places the rows at the
+///         position that the side of the page gives the content frame (a mirrored gutter moves it), and paints the header
+///         and footer with <see cref="LayerPainters"/>. Pass 1 never reads a late field, so there is no cycle.
 ///     </para>
 ///     <para>
 ///         A page break goes as late as possible, but never between a row and the next one when the row asks to stay with
-///         it (headings), and never so that a paragraph leaves fewer than two lines at the bottom of a page or at the top
-///         of the next one (orphans and widows). When no such position exists on a page, the rule gives way and the
-///         page breaks where the content stops fitting, so that every row is placed and layout always ends.
+///         it (headings), and never so that a paragraph leaves fewer lines than the theme's orphan and widow settings at
+///         the bottom or the top of a page. When no such position exists on a page the rule gives way, so that every row
+///         is placed and layout always ends. A part with <c>start: next</c>, a part with another page template than the
+///         one before it, and a heading whose style says <c>start: next</c> start a new page.
 ///     </para>
 ///     <para>
-///         The function is pure: the same document, theme, fonts, and title always give the same layout. This is what
-///         allows a caller that needs page numbers (a table of contents) to run it twice.
+///         A theme without page templates (the shape of the theme that existed before page templates) is laid out through
+///         a template made from its <c>Page</c> and <c>Furniture</c>, so there is one code path. The function is pure: the
+///         same input always gives the same layout.
 ///     </para>
 /// </remarks>
 internal static class Paginator
 {
-    /// <summary>
-    ///     The least number of lines of a paragraph that may stay at the bottom of a page (orphan control).
-    /// </summary>
-    private const int MinimumOrphanLines = 2;
-
-    /// <summary>
-    ///     The least number of lines of a paragraph that may move to the top of the next page (widow control).
-    /// </summary>
-    private const int MinimumWidowLines = 2;
-
     /// <summary>
     ///     Tolerance in points when testing whether a row still fits, so that rounding cannot push a row that fits
     ///     exactly to the next page.
@@ -44,12 +139,89 @@ internal static class Paginator
     private const double Tolerance = 0.001;
 
     /// <summary>
-    ///     The ellipsis that marks running text that was shortened to fit.
+    ///     Tolerance in points when comparing the content widths of the templates of one part.
     /// </summary>
-    private const string Ellipsis = "\u2026";
+    private const double WidthTolerance = 0.01;
 
     /// <summary>
-    ///     Lays a document out as pages.
+    ///     The name of the main page run, the only one in this release.
+    /// </summary>
+    private const string MainRun = "main";
+
+    /// <summary>
+    ///     One row with where it belongs.
+    /// </summary>
+    /// <remarks>
+    ///     <paramref name="Template"/> is the template of the page that this row would start (the first row of a part takes
+    ///     the first-page template of the part); <paramref name="StartSide"/> merges the start rule of the part (for its
+    ///     first row) with the start rule of the heading style, so both together cause one break and at most one blank page.
+    /// </remarks>
+    private sealed record Entry(FlowRow Row, PartInput Part, PageTemplate Template, bool ForceBreak, bool FirstOfPart, PageSide? StartSide);
+
+    /// <summary>
+    ///     One part with what pass 1 decided about it: the templates, the content width, and the rows of a content or cover
+    ///     part (<see langword="null"/> for a generated part, whose rows depend on the page labels).
+    /// </summary>
+    private sealed record PartPlan(PartInput Part, PageTemplate Template, PageTemplate FirstTemplate, double Width, IReadOnlyList<FlowRow>? Rows, bool IsCover);
+
+    /// <summary>
+    ///     One physical page while the layout is being resolved: the rows it holds, the template it uses, and how it is numbered.
+    /// </summary>
+    private sealed class PageBuild
+    {
+        /// <summary>
+        ///     Gets the entries (rows with where they belong) placed on the page, including the repeated table header; empty for a blank page.
+        /// </summary>
+        public List<Entry> Rows { get; init; } = [];
+
+        /// <summary>
+        ///     Gets the template of the page.
+        /// </summary>
+        public required PageTemplate Template { get; init; }
+
+        /// <summary>
+        ///     Gets the part of the first content of the page, or <see langword="null"/> for an empty document without parts.
+        /// </summary>
+        public PartInput? Part { get; init; }
+
+        /// <summary>
+        ///     Gets the role of the page: the first page of its part, a later page, or an inserted blank page.
+        /// </summary>
+        public PageRole Role { get; init; }
+
+        /// <summary>
+        ///     Gets or sets the name of the page run the page is numbered in.
+        /// </summary>
+        public string Run { get; set; } = MainRun;
+
+        /// <summary>
+        ///     Gets a value indicating whether the numbering of the run starts again at this page.
+        /// </summary>
+        public bool Restart { get; init; }
+
+        /// <summary>
+        ///     Gets a value indicating whether the page is a blank page inserted to bring the next part to its side.
+        /// </summary>
+        public bool IsBlank { get; init; }
+
+        /// <summary>
+        ///     Gets or sets a value indicating whether the page takes a number (a blank page may be left out of the count).
+        /// </summary>
+        public bool Numbered { get; set; } = true;
+
+        /// <summary>
+        ///     Gets or sets the number of the page in its run; meaningful only when <see cref="Numbered"/> is set.
+        /// </summary>
+        public int Number { get; set; }
+
+        /// <summary>
+        ///     Gets or sets the one-based stretch of the run since its last restart that the page belongs to.
+        /// </summary>
+        public int Segment { get; set; }
+    }
+
+    /// <summary>
+    ///     Lays a document out as pages with the page template of the theme (or its <c>Page</c> and <c>Furniture</c>).
     /// </summary>
     /// <param name="document">The document to lay out. Must not be null.</param>
     /// <param name="theme">The theme that provides the page geometry and styles. Must not be null.</param>
@@ -62,54 +234,619 @@ internal static class Paginator
     public static PageLayout Paginate(Document document, Theme theme, FontLibrary fonts, string title)
     {
         ArgumentNullException.ThrowIfNull(document);
-        ArgumentNullException.ThrowIfNull(theme);
-        ArgumentNullException.ThrowIfNull(fonts);
         ArgumentNullException.ThrowIfNull(title);
 
-        // Step 1: measure and arrange every block as rows, independent of the pages
-        var layouter = new BlockLayouter(theme, fonts);
-        var rows = layouter.Layout(document);
-
-        // Step 2: decide which rows go on which page
-        var area = ContentArea(theme);
-        var pageRows = SplitIntoPages(rows, area.Bottom - area.Top);
-
-        // Step 3: position the rows of each page and add the running header and footer
-        var pages = new List<Page>(pageRows.Count);
-        for (var i = 0; i < pageRows.Count; i++)
-        {
-            var items = PlaceRows(pageRows[i], theme.Page, area.Top);
-            AddRunningText(items, theme, fonts, layouter, title, i + 1, pageRows.Count);
-            pages.Add(new Page(i + 1, items));
-        }
-
-        return new PageLayout(theme.Page, pages, layouter.Diagnostics);
+        var metadata = MetaMap.Empty.With("title", new MetaScalar(title));
+        return Paginate([new PartInput("body", 0, null, false, document)], theme, fonts, metadata);
     }
 
     /// <summary>
-    ///     Computes the vertical extent of the content area: the page between its margins, shortened where the running
-    ///     header or footer would otherwise reach into it.
+    ///     Lays the parts of a document out as pages.
     /// </summary>
-    /// <param name="theme">The theme.</param>
-    /// <returns>The distances of the top and bottom edges of the content area from the top of the page.</returns>
-    private static (double Top, double Bottom) ContentArea(Theme theme)
+    /// <param name="parts">The content parts in order. Must not be null.</param>
+    /// <param name="theme">The theme. Must not be null.</param>
+    /// <param name="fonts">The fonts to measure with. Must not be null.</param>
+    /// <param name="metadata">The metadata that the static fields of the furniture are filled from. Must not be null.</param>
+    /// <param name="strict">Whether a missing field is a warning instead of a note.</param>
+    /// <param name="options">The page runs, the side of the first page, and whether page labels are written; <see langword="null"/> for the defaults.</param>
+    /// <returns>The pages and the diagnostics found.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when an argument is null.</exception>
+    public static PageLayout Paginate(
+        IReadOnlyList<PartInput> parts,
+        Theme theme,
+        FontLibrary fonts,
+        MetaMap metadata,
+        bool strict = false,
+        LayoutOptions? options = null)
     {
-        var page = theme.Page;
-        var top = page.Margins.Top;
-        var bottom = page.Height - page.Margins.Bottom;
+        ArgumentNullException.ThrowIfNull(parts);
+        ArgumentNullException.ThrowIfNull(theme);
+        ArgumentNullException.ThrowIfNull(fonts);
+        ArgumentNullException.ThrowIfNull(metadata);
 
-        // Reserve the space that header and footer occupy, in case they were placed so close to the content that the
-        // margin alone would not keep them apart
-        var furniture = theme.Furniture;
-        var lineHeight = furniture.Text.LineHeight * furniture.Text.Size;
-        if (furniture.Header is not null)
+        options ??= LayoutOptions.Default;
+        var layouter = new BlockLayouter(theme, fonts, options.Images);
+        layouter.Reset();
+        var diagnostics = new List<Diagnostic>();
+        var context = new FurnitureContext(theme, fonts, layouter, diagnostics, options.Images);
+        IReadOnlyDictionary<string, PageTemplate> templates = theme.Templates.Count == 0
+            ? new Dictionary<string, PageTemplate>(StringComparer.Ordinal) { ["default"] = LegacyTemplate(theme) }
+            : theme.Templates;
+
+        // Pass 1: the plan of each part (template, width, and the rows of content and cover parts, laid out once so that
+        // section and caption numbers run once); the rows of generated parts follow from the labels of the pages
+        var plans = new List<PartPlan>();
+        foreach (var part in parts)
         {
-            top = Math.Max(top, furniture.HeaderDistance + lineHeight);
+            var template = ChooseTemplate(part, theme, templates, diagnostics);
+            var firstTemplate = part.FirstTemplate is null ? template : ChooseNamed(part, part.FirstTemplate, templates, diagnostics);
+            var width = template.Margins.Frame(template.Geometry, PageSide.Recto).Width;
+            if (Math.Abs(firstTemplate.Margins.Frame(firstTemplate.Geometry, PageSide.Recto).Width - width) > WidthTolerance)
+            {
+                diagnostics.Add(new Diagnostic(
+                    DiagnosticSeverity.Error,
+                    DiagnosticCodes.GeometryMismatch,
+                    $"The first-page template '{firstTemplate.Name}' of part '{part.Id}' has another content width than the template '{template.Name}' of the part; the templates of one part must have the same content width (their heights and top and bottom margins may differ).",
+                    null,
+                    null));
+            }
+
+            var isCover = part.Kind is PartKind.Cover or PartKind.BackCover;
+            var isGenerated = part.Kind.IsGenerated();
+            IReadOnlyList<FlowRow>? rows = null;
+            if (isCover)
+            {
+                rows = [new FlowRow(0, 0, [], false, 0, 1)];
+            }
+            else if (!isGenerated)
+            {
+                var partTheme = template.ScopedTheme ?? theme;
+                rows = ContinueWith(layouter, partTheme, part, width, ContentHeightOf(template, firstTemplate, context));
+                if (part.Kind == PartKind.Signatories)
+                {
+                    var signatories = partTheme.Signatories;
+                    var groups = SignatoryModel.Select(SignatoryModel.Resolve(signatories, metadata, diagnostics), part.Groups);
+                    rows = layouter.AppendSignatories(new SignatoryRequest(
+                        groups,
+                        signatories.Columns,
+                        width,
+                        part.Anchors ?? signatories.Anchors.Enabled,
+                        part.Groups is not null,
+                        new FieldContext(metadata, part.Fields, strict))
+                    {
+                        SignatureFields = part.SignatureFields ?? signatories.Fields.Enabled
+                    });
+                }
+            }
+
+            plans.Add(new PartPlan(part, template, firstTemplate, width, rows, isCover));
         }
 
-        if (furniture.Footer is not null)
+        diagnostics.InsertRange(0, layouter.Diagnostics);
+        var firstPart = parts.FirstOrDefault(part => !part.Kind.IsGenerated());
+
+        // The page that an empty document needs is the first page of its first part: the first-page template wins
+        var emptyTemplate = firstPart is null
+            ? ChooseTemplate(null, theme, templates, diagnostics)
+            : plans.First(plan => ReferenceEquals(plan.Part, firstPart)).FirstTemplate;
+
+        // The destinations that a generated part can list, in document order
+        var navItems = plans
+            .Where(plan => plan.Rows is not null)
+            .SelectMany(plan => plan.Rows!)
+            .Select(row => row.Nav)
+            .OfType<NavMark>()
+            .ToList();
+        var hasGenerated = plans.Any(plan => plan.Part.Kind.IsGenerated());
+
+        // The entries of all parts for the page labels that the generated parts print
+        List<Entry> BuildEntries(IReadOnlyDictionary<string, string> labels)
         {
-            bottom = Math.Min(bottom, page.Height - furniture.FooterDistance - lineHeight);
+            var entries = new List<Entry>();
+            PageTemplate? previous = null;
+            var previousWasCover = false;
+            var previousWasGenerated = false;
+            foreach (var plan in plans)
+            {
+                var part = plan.Part;
+                var template = plan.Template;
+                var isGenerated = part.Kind.IsGenerated();
+                IReadOnlyList<FlowRow> rows;
+                if (plan.Rows is { } fixedRows)
+                {
+                    rows = fixedRows;
+                }
+                else
+                {
+                    var known = layouter.Diagnostics.Count;
+                    layouter.UseTheme(template.ScopedTheme ?? theme);
+                    rows = layouter.LayoutGenerated(part.Kind, part.Title, part.Depth, navItems, labels, plan.Width);
+                    diagnostics.AddRange(layouter.Diagnostics.Skip(known));
+                }
+
+                // A cover is one page of its own; so is any part that has a first-page template or a start rule.
+                // Consecutive generated parts (a contents page and its lists) follow each other on the same page unless one asks for a new page.
+                var followsGenerated = previousWasGenerated && !(isGenerated && part.Start == PartStart.Any && !part.StartsNewPage);
+                var startsNew = part.StartsNewPage || part.Start != PartStart.Any || part.FirstTemplate is not null
+                    || plan.IsCover || previousWasCover || (isGenerated && !previousWasGenerated) || followsGenerated;
+                var partSide = part.Start switch
+                {
+                    PartStart.Recto => (PageSide?)PageSide.Recto,
+                    PartStart.Verso => PageSide.Verso,
+                    _ => null
+                };
+                for (var i = 0; i < rows.Count; i++)
+                {
+                    // The start rule of the part and that of a heading style on its first row are one rule: one break, at most one blank page
+                    var first = i == 0;
+                    var side = first ? partSide ?? rows[i].StartSide : rows[i].StartSide;
+                    var force = entries.Count > 0
+                        && ((first && (startsNew || !ReferenceEquals(previous, template)))
+                            || rows[i].StartsPage
+                            || rows[i].StartSide is not null);
+                    entries.Add(new Entry(rows[i], part, first ? plan.FirstTemplate : template, force, first, side));
+                }
+
+                if (rows.Count > 0)
+                {
+                    previous = template;
+                    previousWasCover = plan.IsCover;
+                    previousWasGenerated = isGenerated;
+                }
+            }
+
+            return entries;
+        }
+
+        // Pass 1b and 1c: the physical pages and their numbers
+        List<PageBuild> BuildPages(List<Entry> entries)
+        {
+            var pageEntries = SplitIntoPages(entries, entry => ContentArea(entry.Template, context), theme.Typography);
+
+            // Pass 1b: the physical pages; a start rule that lands on the wrong side gets a blank page in front of it
+            var builds = new List<PageBuild>();
+            if (pageEntries.Count == 0)
+            {
+                builds.Add(new PageBuild { Template = emptyTemplate, Part = firstPart, Role = PageRole.First, Run = firstPart?.Run ?? MainRun });
+            }
+
+            var blankReported = false;
+            foreach (var rows in pageEntries)
+            {
+                var head = rows[0];
+                if (head.StartSide is { } wanted && SideOf(builds.Count + 1, options.FirstPageSide) != wanted)
+                {
+                    var before = builds.Count > 0 ? builds[^1] : null;
+                    builds.Add(new PageBuild
+                    {
+                        Template = BlankTemplate(theme, templates, before?.Template ?? head.Template, diagnostics, ref blankReported),
+                        Part = before?.Part ?? head.Part,
+                        Role = PageRole.Blank,
+                        Run = before?.Run ?? head.Part.Run,
+                        IsBlank = true
+                    });
+                }
+
+                builds.Add(new PageBuild
+                {
+                    Rows = rows,
+                    Template = head.Template,
+                    Part = head.Part,
+                    Role = head.FirstOfPart ? PageRole.First : PageRole.Body,
+                    Run = head.Part.Run,
+                    Restart = head.FirstOfPart && head.Part.Restart
+                });
+            }
+
+            // Pass 1c: page numbers by run; the pages of a run (or of the stretch of it since a restart) are counted together
+            var next = new Dictionary<string, int>(StringComparer.Ordinal);
+            var segment = new Dictionary<string, int>(StringComparer.Ordinal);
+            foreach (var build in builds)
+            {
+                var spec = RunOf(options, build.Run);
+                if (!next.ContainsKey(build.Run) || build.Restart)
+                {
+                    next[build.Run] = spec.Start;
+                    segment[build.Run] = segment.GetValueOrDefault(build.Run) + 1;
+                }
+
+                build.Segment = segment[build.Run];
+                build.Numbered = !(build.IsBlank && spec.Blanks == BlankPolicy.Skip);
+                if (build.Numbered)
+                {
+                    build.Number = next[build.Run]++;
+                }
+            }
+
+            return builds;
+        }
+
+        // Settling: the page labels that a generated part prints depend on how many pages it takes, so the pages are
+        // laid out again with the labels of the last pass until the labels stop changing; a document with no
+        // generated part is laid out once
+        var settled = new Dictionary<string, string>(StringComparer.Ordinal);
+        List<PageBuild> builds;
+        var pass = 0;
+        while (true)
+        {
+            pass++;
+            builds = BuildPages(BuildEntries(settled));
+            if (!hasGenerated)
+            {
+                break;
+            }
+
+            var printed = LabelsOf(builds, options);
+            var stable = printed.Count == settled.Count && printed.All(pair => settled.TryGetValue(pair.Key, out var used) && used == pair.Value);
+            if (stable)
+            {
+                break;
+            }
+
+            if (pass >= options.MaxTocPasses)
+            {
+                diagnostics.Add(new Diagnostic(
+                    DiagnosticSeverity.Warning,
+                    DiagnosticCodes.TableOfContentsUnstable,
+                    $"The page numbers of the table of contents did not settle after {options.MaxTocPasses} passes; the numbers of the last pass are printed and some may be off by a page.",
+                    null,
+                    null));
+                break;
+            }
+
+            settled = printed;
+        }
+
+        var counted = new Dictionary<(string, int), int>();
+        foreach (var build in builds.Where(build => build.Numbered))
+        {
+            counted[(build.Run, build.Segment)] = counted.GetValueOrDefault((build.Run, build.Segment)) + 1;
+        }
+
+        // Pass 2: identity, late fields, position, furniture
+        var total = builds.Count;
+        var section = (Text: string.Empty, Number: string.Empty);
+        var pages = new List<Page>(total);
+        var labels = new List<PageLabelRange>();
+        var outline = new List<OutlineEntry>();
+        for (var index = 0; index < builds.Count; index++)
+        {
+            var build = builds[index];
+            var template = build.Template;
+            var physical = index + 1;
+            var spec = RunOf(options, build.Run);
+            var label = build.Numbered ? (spec.Prefix ?? string.Empty) + PageNumbering.Format(spec.Style, build.Number) : string.Empty;
+            var identity = new PageIdentity(
+                physical,
+                SideOf(physical, options.FirstPageSide),
+                build.Part?.Id ?? "body",
+                build.Part?.Index ?? 0,
+                build.Role,
+                build.Run,
+                build.Number,
+                label);
+            AddLabel(labels, index, build, spec);
+
+            // The current section is the last level-1 heading that starts on or before this page
+            foreach (var mark in build.Rows.Select(entry => entry.Row.Mark).Where(mark => mark is { Level: 1 }))
+            {
+                section = (mark!.Text, mark.Number ?? string.Empty);
+            }
+
+            var frame = template.Margins.Frame(template.Geometry, identity.Side);
+            var area = ContentArea(template, context);
+            var contentRows = build.Rows.Select(entry => entry.Row).ToList();
+            var items = PlaceRows(contentRows, frame.X, area.Top + ValignOffset(template, contentRows, area));
+
+            // Headings are the entries of the outline, in document order
+            if (theme.Navigation.Bookmarks.Enabled)
+            {
+                outline.AddRange(contentRows
+                    .Select(row => row.Nav)
+                    .Where(nav => nav is { Kind: NavKind.Heading } && nav.Depth <= theme.Navigation.Bookmarks.Depth)
+                    .Select(nav => new OutlineEntry(
+                        nav!.Label.Length > 0 ? nav.Label + " " + nav.Text : nav.Text,
+                        nav.Depth,
+                        nav.Dest,
+                        nav.Depth <= theme.Navigation.Bookmarks.OpenDepth)));
+            }
+
+            var part = new Dictionary<string, string>(build.Part?.Fields ?? new Dictionary<string, string>(), StringComparer.Ordinal)
+            {
+                ["id"] = identity.PartId,
+                ["index"] = (identity.PartIndex + 1).ToString(CultureInfo.InvariantCulture)
+            };
+            var inRun = counted.GetValueOrDefault((build.Run, build.Segment));
+            var fields = new PageFieldContext(metadata, part, strict, identity, inRun, total, section.Text, section.Number);
+            var layers = LayerPainters.Lower(template, identity.Side, identity.Role);
+
+            // Decoration of the layers goes before and after the content; the furniture follows the content
+            var under = new List<PlacedItem>();
+            var over = new List<PlacedItem>();
+            PageLayerPainter.Paint(template, template.Geometry, frame, identity.Side, fields, context, under, over);
+            items.AddRange(LayerPainters.Paint(layers, template, frame, fields, context));
+            items.InsertRange(0, under);
+            items.AddRange(over);
+            pages.Add(new Page(identity.PhysicalIndex, items) { Identity = identity, Geometry = template.Geometry });
+        }
+
+        var geometry = builds[0].Template.Geometry;
+        var setup = theme.Templates.Count == 0
+            ? theme.Page
+            : new PageSetup(geometry.Width, geometry.Height, theme.Page.Margins);
+        return new PageLayout(setup, pages, RemoveDuplicates(diagnostics)) { Labels = options.WriteLabels ? labels : null, Outline = outline };
+    }
+
+    /// <summary>
+    ///     Gets the label that a page prints for its number (the text of <c>{page}</c>): the number in the style of the run
+    ///     with its prefix; empty for a page that takes no number.
+    /// </summary>
+    private static string LabelOf(PageBuild build, LayoutOptions options)
+    {
+        var spec = RunOf(options, build.Run);
+        return build.Numbered ? (spec.Prefix ?? string.Empty) + PageNumbering.Format(spec.Style, build.Number) : string.Empty;
+    }
+
+    /// <summary>
+    ///     Collects the label of the page that each destination is on.
+    /// </summary>
+    private static Dictionary<string, string> LabelsOf(List<PageBuild> builds, LayoutOptions options)
+    {
+        var labels = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var build in builds)
+        {
+            var label = LabelOf(build, options);
+            foreach (var nav in build.Rows.Select(entry => entry.Row.Nav).OfType<NavMark>())
+            {
+                labels[nav.Dest] = label;
+            }
+        }
+
+        return labels;
+    }
+
+    /// <summary>
+    ///     Lays out the rows of a part with the styles of its template.
+    /// </summary>
+    private static IReadOnlyList<FlowRow> ContinueWith(BlockLayouter layouter, Theme theme, PartInput part, double width, double contentHeight)
+    {
+        layouter.UseTheme(theme);
+        return layouter.Continue(part.Document, width, part.Numbered, contentHeight);
+    }
+
+    /// <summary>
+    ///     Gets the height of the content area of the page templates of a part: the smaller one of the first page and
+    ///     the other pages, which limits the height of a figure.
+    /// </summary>
+    private static double ContentHeightOf(PageTemplate template, PageTemplate firstTemplate, FurnitureContext context)
+    {
+        var (top, bottom) = ContentArea(template, context);
+        var (firstTop, firstBottom) = ContentArea(firstTemplate, context);
+        return Math.Max(Math.Min(bottom - top, firstBottom - firstTop), 1);
+    }
+
+    /// <summary>
+    ///     Computes how far the content of a page is moved down by the <c>valign</c> of its template.
+    /// </summary>
+    private static double ValignOffset(PageTemplate template, IReadOnlyList<FlowRow> rows, (double Top, double Bottom) area)
+    {
+        if (template.Content.Valign == ContentValign.Top || rows.Count == 0)
+        {
+            return 0;
+        }
+
+        var used = rows.Select((row, i) => row.Height + (i == 0 ? 0 : row.GapBefore)).Sum();
+        var free = Math.Max(0, area.Bottom - area.Top - used);
+        return template.Content.Valign == ContentValign.Middle ? free / 2 : free;
+    }
+
+    /// <summary>
+    ///     Gets the side of a physical page.
+    /// </summary>
+    private static PageSide SideOf(int physicalIndex, PageSide firstPageSide) =>
+        (physicalIndex % 2 == 1) == (firstPageSide == PageSide.Recto) ? PageSide.Recto : PageSide.Verso;
+
+    /// <summary>
+    ///     Gets the page run of a name; a run that the project does not define counts like the default arabic run.
+    /// </summary>
+    private static RunSpec RunOf(LayoutOptions options, string name) =>
+        options.Runs.TryGetValue(name, out var spec) ? spec : LayoutOptions.Default.Runs[MainRun];
+
+    /// <summary>
+    ///     Adds the page to the ranges of the PDF page labels: a page continues the range before it when it is the next
+    ///     number in the same style and prefix.
+    /// </summary>
+    private static void AddLabel(List<PageLabelRange> labels, int index, PageBuild build, RunSpec spec)
+    {
+        PageNumberStyle? style = build.Numbered ? spec.Style : null;
+        var prefix = spec.Prefix;
+        var number = build.Numbered ? build.Number : 1;
+        if (labels.Count > 0)
+        {
+            var last = labels[^1];
+            var count = index - last.StartPageIndex;
+            var continues = last.Style == style
+                && last.Prefix == prefix
+                && (style is null || last.FirstNumber + count == number);
+            if (continues)
+            {
+                return;
+            }
+        }
+
+        labels.Add(new PageLabelRange(index, style, prefix, number));
+    }
+
+    /// <summary>
+    ///     Gets the template of an inserted blank page: the one that <c>defaults.blank-template</c> names (or a template
+    ///     named <c>blank</c>), else an empty page of the size of the page before it.
+    /// </summary>
+    private static PageTemplate BlankTemplate(
+        Theme theme,
+        IReadOnlyDictionary<string, PageTemplate> templates,
+        PageTemplate basis,
+        List<Diagnostic> diagnostics,
+        ref bool reported)
+    {
+        if (theme.Defaults.BlankTemplate is { } name)
+        {
+            if (templates.TryGetValue(name, out var named))
+            {
+                return named;
+            }
+
+            if (!reported)
+            {
+                reported = true;
+                diagnostics.Add(new Diagnostic(
+                    DiagnosticSeverity.Error,
+                    DiagnosticCodes.UnknownTemplate,
+                    $"'defaults.blank-template' names the page template '{name}', which the theme does not define; the templates are {string.Join(", ", templates.Keys.OrderBy(key => key, StringComparer.Ordinal))}.",
+                    null,
+                    null));
+            }
+        }
+        else if (templates.TryGetValue("blank", out var blank))
+        {
+            return blank;
+        }
+
+        return basis with { Name = "blank", Header = null, Footer = null, Layers = [] };
+    }
+
+    /// <summary>
+    ///     Gets a page template of a part by name, reporting a name that the theme does not define.
+    /// </summary>
+    private static PageTemplate ChooseNamed(
+        PartInput part,
+        string name,
+        IReadOnlyDictionary<string, PageTemplate> templates,
+        List<Diagnostic> diagnostics)
+    {
+        if (templates.TryGetValue(name, out var found))
+        {
+            return found;
+        }
+
+        diagnostics.Add(new Diagnostic(
+            DiagnosticSeverity.Error,
+            DiagnosticCodes.UnknownTemplate,
+            $"The part '{part.Id}' uses the page template '{name}', which the theme does not define; the templates are {string.Join(", ", templates.Keys.OrderBy(key => key, StringComparer.Ordinal))}.",
+            null,
+            null));
+        return templates.TryGetValue("default", out var fallback) ? fallback : templates.Values.First();
+    }
+
+    /// <summary>
+    ///     Makes the template that stands for the <c>Page</c> and <c>Furniture</c> of a theme without page templates.
+    /// </summary>
+    /// <param name="theme">The theme.</param>
+    /// <returns>The template.</returns>
+    private static PageTemplate LegacyTemplate(Theme theme)
+    {
+        var page = theme.Page;
+        var furniture = theme.Furniture;
+        var margins = new Margins(
+            Length.Points(page.Margins.Top),
+            Length.Points(page.Margins.Right),
+            Length.Points(page.Margins.Bottom),
+            Length.Points(page.Margins.Left),
+            Length.Zero,
+            false);
+
+        static SlotSet? Slots(RunningText? running)
+        {
+            if (running is null)
+            {
+                return null;
+            }
+
+            var cell = new SlotCell([running.Template], null);
+            var row = running.Alignment switch
+            {
+                TextAlignment.Center => new SlotRow(null, cell, null),
+                TextAlignment.Right => new SlotRow(null, null, cell),
+                _ => new SlotRow(cell, null, null)
+            };
+            return new SlotSet(null, null, row, row, null, false);
+        }
+
+        return new PageTemplate(
+            "default",
+            new PageGeometry(page.Width, page.Height),
+            margins,
+            new ContentSpec(ContentValign.Top),
+            Slots(furniture.Header),
+            Slots(furniture.Footer),
+            "furn",
+            furniture.HeaderDistance,
+            furniture.FooterDistance,
+            []);
+    }
+
+    /// <summary>
+    ///     Chooses the page template of a part.
+    /// </summary>
+    private static PageTemplate ChooseTemplate(
+        PartInput? part,
+        Theme theme,
+        IReadOnlyDictionary<string, PageTemplate> templates,
+        List<Diagnostic> diagnostics)
+    {
+        var isCover = part?.Kind is PartKind.Cover or PartKind.BackCover;
+        var name = part?.Template ?? (part?.Kind switch
+        {
+            PartKind.Cover => theme.Defaults.CoverTemplate,
+            PartKind.BackCover => theme.Defaults.BackCoverTemplate,
+            PartKind.Toc or PartKind.ListOfFigures or PartKind.ListOfTables => theme.Defaults.TocTemplate,
+            _ => theme.Defaults.ContentTemplate
+        });
+        if (templates.TryGetValue(name, out var found))
+        {
+            return found;
+        }
+
+        // The built-in default names the template 'body'; a theme that defines only 'default' still works
+        if (part?.Template is not null)
+        {
+            diagnostics.Add(new Diagnostic(
+                DiagnosticSeverity.Error,
+                DiagnosticCodes.UnknownTemplate,
+                $"The part '{part.Id}' uses the page template '{name}', which the theme does not define; the templates are {string.Join(", ", templates.Keys.OrderBy(key => key, StringComparer.Ordinal))}.",
+                null,
+                null));
+        }
+
+        var fallback = templates.TryGetValue("default", out var standard) ? standard : templates.Values.First();
+
+        // A cover with no template of its own is a page without page furniture (the built-in cover of a later release)
+        if (!isCover || part?.Template is not null)
+        {
+            return fallback;
+        }
+
+        var coverName = part!.Kind == PartKind.BackCover ? "back-cover" : "cover";
+        return fallback with { Name = coverName, Header = null, Footer = null };
+    }
+
+    /// <summary>
+    ///     Computes the vertical extent of the content area of a template: the page between its margins, shortened where
+    ///     the header or footer (with its rule) would otherwise reach into it.
+    /// </summary>
+    private static (double Top, double Bottom) ContentArea(PageTemplate template, FurnitureContext context)
+    {
+        var frame = template.Margins.Frame(template.Geometry, PageSide.Recto);
+        var top = frame.Y;
+        var bottom = frame.Y + frame.Height;
+
+        if (template.Header is not null)
+        {
+            top = Math.Max(top, template.HeaderDistance + LayerPainters.ReservedHeight(template.Header, template, context));
+        }
+
+        if (template.Footer is not null)
+        {
+            bottom = Math.Min(bottom, template.Geometry.Height - template.FooterDistance - LayerPainters.ReservedHeight(template.Footer, template, context));
         }
 
         return (top, bottom);
@@ -118,54 +855,72 @@ internal static class Paginator
     /// <summary>
     ///     Decides which rows go on which page.
     /// </summary>
-    /// <param name="rows">All rows in reading order.</param>
-    /// <param name="available">The height of the content area in points.</param>
-    /// <returns>The rows of each page in order; one empty page when there are no rows.</returns>
-    private static List<List<FlowRow>> SplitIntoPages(IReadOnlyList<FlowRow> rows, double available)
+    private static List<List<Entry>> SplitIntoPages(
+        IReadOnlyList<Entry> entries,
+        Func<Entry, (double Top, double Bottom)> areaOf,
+        Typography typography)
     {
-        var pages = new List<List<FlowRow>>();
+        var pages = new List<List<Entry>>();
         var index = 0;
-        while (index < rows.Count)
+        while (index < entries.Count)
         {
-            // The first row of a page is always placed, even if it is taller than the page, so that layout progresses
-            var used = rows[index].Height;
+            var (top, bottom) = areaOf(entries[index]);
+            var available = bottom - top;
+
+            // The first row of a page is always placed, even if it is taller than the page, so that layout progresses;
+            // a page that continues a table starts with the repeated header, which takes its room first, and the row
+            // that continues the table then stands below it with its own gap (the gap is dropped only at the top of a page)
+            var carry = RepeatedHeader(entries, index);
+            var used = carry.Sum(entry => entry.Row.GapBefore + entry.Row.Height)
+                + (carry.Count > 0 ? entries[index].Row.GapBefore : 0)
+                + entries[index].Row.Height;
             var next = index + 1;
-            while (next < rows.Count && used + rows[next].GapBefore + rows[next].Height <= available + Tolerance)
+            while (next < entries.Count
+                && !entries[next].ForceBreak
+                && used + entries[next].Row.GapBefore + entries[next].Row.Height <= available + Tolerance)
             {
-                used += rows[next].GapBefore + rows[next].Height;
+                used += entries[next].Row.GapBefore + entries[next].Row.Height;
                 next++;
             }
 
             // Rows up to (not including) 'next' fit; move the break earlier if the rules forbid breaking there
-            var end = next < rows.Count ? ChooseBreak(rows, index, next) : next;
-            pages.Add(rows.Skip(index).Take(end - index).ToList());
+            var end = next < entries.Count && !entries[next].ForceBreak ? ChooseBreak(entries, index, next, typography) : next;
+            pages.Add([.. carry, .. entries.Skip(index).Take(end - index)]);
             index = end;
-        }
-
-        // A document without content still has one (blank) page, which carries the header and footer
-        if (pages.Count == 0)
-        {
-            pages.Add([]);
         }
 
         return pages;
     }
 
     /// <summary>
+    ///     Makes the entries of the repeated header for a page that starts inside a table.
+    /// </summary>
+    /// <param name="entries">All entries.</param>
+    /// <param name="index">The index of the first entry of the page.</param>
+    /// <returns>The artifact copies of the header rows, or none when the page does not continue a table (or the table repeats no header).</returns>
+    private static List<Entry> RepeatedHeader(IReadOnlyList<Entry> entries, int index)
+    {
+        var row = entries[index].Row;
+        if (index == 0
+            || row.Table is not { RepeatHeader.Count: > 0 } flow
+            || row.IsTableHeader
+            || !ReferenceEquals(entries[index - 1].Row.Table, flow))
+        {
+            return [];
+        }
+
+        var first = entries[index];
+        return flow.RepeatHeader.Select(header => new Entry(header, first.Part, first.Template, false, false, null)).ToList();
+    }
+
+    /// <summary>
     ///     Chooses the row at which the next page starts, as late as the rules allow.
     /// </summary>
-    /// <param name="rows">All rows.</param>
-    /// <param name="first">The index of the first row of the page.</param>
-    /// <param name="limit">The index of the first row that does not fit on the page.</param>
-    /// <returns>
-    ///     The index of the first row of the next page: the latest allowed break not after <paramref name="limit"/> and
-    ///     after <paramref name="first"/>, or <paramref name="limit"/> when the rules allow none.
-    /// </returns>
-    private static int ChooseBreak(IReadOnlyList<FlowRow> rows, int first, int limit)
+    private static int ChooseBreak(IReadOnlyList<Entry> entries, int first, int limit, Typography typography)
     {
         for (var candidate = limit; candidate > first; candidate--)
         {
-            if (BreakAllowed(rows[candidate - 1]))
+            if (BreakAllowed(entries[candidate - 1].Row, typography))
             {
                 return candidate;
             }
@@ -179,9 +934,7 @@ internal static class Paginator
     /// <summary>
     ///     Determines whether a page may break after a row.
     /// </summary>
-    /// <param name="row">The last row that would stay on the page.</param>
-    /// <returns><see langword="true"/> when the break respects keep-with-next and widow and orphan control.</returns>
-    private static bool BreakAllowed(FlowRow row)
+    private static bool BreakAllowed(FlowRow row, Typography typography)
     {
         if (row.KeepWithNext)
         {
@@ -191,21 +944,21 @@ internal static class Paginator
         // A break inside a paragraph (or code block) must leave enough lines on both sides
         var linesAbove = row.GroupLine + 1;
         var linesBelow = row.GroupLineCount - linesAbove;
-        return linesBelow == 0 || (linesAbove >= MinimumOrphanLines && linesBelow >= MinimumWidowLines);
+        return linesBelow == 0 || (linesAbove >= typography.Orphans && linesBelow >= typography.Widows);
     }
 
     /// <summary>
     ///     Positions the rows of one page and converts them to placed items.
     /// </summary>
-    /// <param name="rows">The rows of the page.</param>
-    /// <param name="setup">The page geometry.</param>
-    /// <param name="top">The distance of the content area from the top of the page.</param>
-    /// <returns>The items in drawing order: for each row its panels, rules, and text, in reading order.</returns>
-    private static List<PlacedItem> PlaceRows(List<FlowRow> rows, PageSetup setup, double top)
+    internal static List<PlacedItem> PlaceRows(List<FlowRow> rows, double left, double top)
     {
         var items = new List<PlacedItem>();
-        var left = setup.Margins.Left;
         var cursor = top;
+
+        // The text of a table row is drawn cell by cell (not line by line) so that each cell is one element of the
+        // structure; the lines of a row are collected here until the row ends
+        var pending = new List<(int Order, int Sequence, RowItemAt Item)>();
+        TableRowGroup? pendingGroup = null;
 
         for (var i = 0; i < rows.Count; i++)
         {
@@ -213,6 +966,18 @@ internal static class Paginator
             var row = rows[i];
             var gap = i == 0 ? 0 : row.GapBefore;
             var rowTop = cursor + gap;
+
+            // A destination marks the top of the row for links and bookmarks; it draws nothing
+            if (row.Nav is { } nav && !row.Artifact)
+            {
+                items.Add(new PlacedDestination(new Area(left, rowTop, 0, row.Height), nav.Dest));
+            }
+
+            if (!ReferenceEquals(row.RowGroup, pendingGroup))
+            {
+                FlushRowText(items, pending, left);
+                pendingGroup = row.RowGroup;
+            }
 
             // Panels and rules go first so that the text of the row is drawn on top of them
             foreach (var item in row.Items)
@@ -223,34 +988,78 @@ internal static class Paginator
                         var joins = fill.JoinsPrevious && i > 0;
                         var fillTop = joins ? rowTop - gap : rowTop;
                         items.Add(new PlacedFill(
-                            new Box(left + fill.X, fillTop, fill.Width, row.Height + (joins ? gap : 0)),
+                            new Area(left + fill.X, fillTop, fill.Width, row.Height + (joins ? gap : 0)),
                             fill.Color));
                         break;
                     case RowRule rule:
-                        items.Add(new PlacedRule(new Box(left + rule.X, rowTop, rule.Width, row.Height), rule.Color));
+                        items.Add(new PlacedRule(new Area(left + rule.X, rowTop, rule.Width, row.Height), rule.Color));
+                        break;
+                    case RowBox box:
+                        items.Add(new PlacedRule(new Area(left + box.X, rowTop + box.Top, box.Width, box.Height), box.Color));
+                        break;
+                    case RowImage image:
+                        items.Add(new PlacedImage(new Area(left + image.X, rowTop + image.Top, image.Width, image.Height), image.Image, image.Node));
                         break;
                 }
             }
 
-            foreach (var text in row.Items.OfType<RowText>())
+            foreach (var item in row.Items.Where(item => item is RowText or RowCellAnchor or RowSignatureField))
             {
-                AddText(items, text, left, rowTop);
+                var node = item switch
+                {
+                    RowText text => text.Node,
+                    RowSignatureField field => field.Node,
+                    _ => ((RowCellAnchor)item).Node
+                };
+                var order = row.RowGroup?.Cells.ToList().FindIndex(cell => ReferenceEquals(cell, node)) ?? 0;
+                pending.Add((order, pending.Count, new RowItemAt(item, rowTop, row.Height, row.Artifact)));
+            }
+
+            if (row.RowGroup is null)
+            {
+                FlushRowText(items, pending, left);
             }
 
             cursor = rowTop + row.Height;
         }
 
+        FlushRowText(items, pending, left);
         return items;
+    }
+
+    /// <summary>
+    ///     A line of text or an empty cell of a row, with the position of its row on the page.
+    /// </summary>
+    private sealed record RowItemAt(IRowItem Item, double RowTop, double RowHeight, bool Artifact);
+
+    /// <summary>
+    ///     Places the collected text of rows: in the order collected, except that lines of one table row go cell by cell.
+    /// </summary>
+    private static void FlushRowText(List<PlacedItem> items, List<(int Order, int Sequence, RowItemAt Item)> pending, double left)
+    {
+        foreach (var (_, _, at) in pending.OrderBy(entry => entry.Order).ThenBy(entry => entry.Sequence))
+        {
+            switch (at.Item)
+            {
+                case RowText text:
+                    AddText(items, text, left, at.RowTop, at.Artifact || text.Decoration);
+                    break;
+                case RowCellAnchor anchor:
+                    items.Add(new PlacedCellAnchor(new Area(left + anchor.X, at.RowTop, anchor.Width, at.RowHeight), anchor.Node));
+                    break;
+                case RowSignatureField field:
+                    items.Add(new PlacedSignatureField(new Area(left + field.X, at.RowTop + field.Top, field.Width, field.Height), field.Name, field.Node));
+                    break;
+            }
+        }
+
+        pending.Clear();
     }
 
     /// <summary>
     ///     Places one line of text and adds the clickable rectangles of its links.
     /// </summary>
-    /// <param name="items">The list of the page that receives the items.</param>
-    /// <param name="text">The line, relative to its row.</param>
-    /// <param name="left">The distance of the content area from the left edge of the page.</param>
-    /// <param name="rowTop">The distance of the row from the top of the page.</param>
-    private static void AddText(List<PlacedItem> items, RowText text, double left, double rowTop)
+    private static void AddText(List<PlacedItem> items, RowText text, double left, double rowTop, bool artifact = false)
     {
         // A blank line (for example an empty line of code) has nothing to draw
         var line = text.Line;
@@ -280,8 +1089,20 @@ internal static class Paginator
             x += width;
         }
 
-        var bounds = new Box(left + text.X, rowTop + text.Top, x - left - text.X, text.Height);
-        items.Add(new PlacedText(bounds, rowTop + text.Top + text.Baseline, runs, line.ExtraSpace, ItemRole.Content, text.Node));
+        var bounds = new Area(left + text.X, rowTop + text.Top, x - left - text.X, text.Height);
+        items.Add(new PlacedText(
+            bounds,
+            rowTop + text.Top + text.Baseline,
+            runs,
+            line.ExtraSpace,
+            artifact ? ItemRole.Decoration : ItemRole.Content,
+            artifact ? null : text.Node));
+
+        // A repeated table header is decoration: its links are not clickable areas
+        if (artifact)
+        {
+            return;
+        }
 
         // One clickable rectangle for each stretch of the line that belongs to the same link
         var start = 0;
@@ -298,7 +1119,7 @@ internal static class Paginator
             {
                 var linkLeft = runs[start].X;
                 var linkRight = runs[end - 1].X + runs[end - 1].Width;
-                items.Add(new PlacedLink(new Box(linkLeft, bounds.Y, linkRight - linkLeft, bounds.Height), link));
+                items.Add(new PlacedLink(new Area(linkLeft, bounds.Y, linkRight - linkLeft, bounds.Height), link));
             }
 
             start = end;
@@ -306,154 +1127,11 @@ internal static class Paginator
     }
 
     /// <summary>
-    ///     Adds the running header and footer of a page.
+    ///     Removes repeated diagnostics (the furniture of every page reports the same missing field).
     /// </summary>
-    /// <param name="items">The list of the page that receives the items.</param>
-    /// <param name="theme">The theme.</param>
-    /// <param name="fonts">The fonts.</param>
-    /// <param name="layouter">The block layouter, which reports characters that cannot be shown.</param>
-    /// <param name="title">The document title.</param>
-    /// <param name="number">The page number.</param>
-    /// <param name="count">The number of pages.</param>
-    private static void AddRunningText(
-        List<PlacedItem> items,
-        Theme theme,
-        FontLibrary fonts,
-        BlockLayouter layouter,
-        string title,
-        int number,
-        int count)
+    private static List<Diagnostic> RemoveDuplicates(List<Diagnostic> diagnostics)
     {
-        var furniture = theme.Furniture;
-        var style = furniture.Text;
-        var face = fonts.Resolve(style.Family, style.Bold, style.Italic);
-        var lineHeight = style.LineHeight * style.Size;
-
-        if (furniture.Header is { } header)
-        {
-            var top = furniture.HeaderDistance;
-            AddRunningLine(items, header, ItemRole.Header, top, theme, face, layouter, title, number, count);
-        }
-
-        if (furniture.Footer is { } footer)
-        {
-            var top = theme.Page.Height - furniture.FooterDistance - lineHeight;
-            AddRunningLine(items, footer, ItemRole.Footer, top, theme, face, layouter, title, number, count);
-        }
-    }
-
-    /// <summary>
-    ///     Adds one line of running text: fills in its fields, shortens it to fit, and places it by its alignment.
-    /// </summary>
-    /// <param name="items">The list of the page that receives the item.</param>
-    /// <param name="running">The running text definition.</param>
-    /// <param name="role">Whether it is the header or the footer.</param>
-    /// <param name="top">The distance of the top of the line from the top of the page.</param>
-    /// <param name="theme">The theme.</param>
-    /// <param name="face">The face of the running text.</param>
-    /// <param name="layouter">The block layouter, which reports characters that cannot be shown.</param>
-    /// <param name="title">The document title.</param>
-    /// <param name="number">The page number.</param>
-    /// <param name="count">The number of pages.</param>
-    private static void AddRunningLine(
-        List<PlacedItem> items,
-        RunningText running,
-        ItemRole role,
-        double top,
-        Theme theme,
-        FontFace face,
-        BlockLayouter layouter,
-        string title,
-        int number,
-        int count)
-    {
-        var style = theme.Furniture.Text;
-        var page = theme.Page;
-
-        // Fill in the fields; the title comes from the author, so it is made showable and may need shortening
-        var text = running.Template
-            .Replace("{title}", title, StringComparison.Ordinal)
-            .Replace("{page}", number.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal)
-            .Replace("{pages}", count.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal);
-        text = layouter.MakeShowable(face, CollapseWhitespace(text), null, null);
-        text = FitToWidth(text, face, style.Size, page.ContentWidth);
-        if (text.Length == 0)
-        {
-            return;
-        }
-
-        var width = face.Measure(text, style.Size);
-        var x = running.Alignment switch
-        {
-            TextAlignment.Center => page.Margins.Left + ((page.ContentWidth - width) / 2),
-            TextAlignment.Right => page.Width - page.Margins.Right - width,
-            _ => page.Margins.Left
-        };
-
-        var lineHeight = style.LineHeight * style.Size;
-        var baseline = top + face.BaselineOffset(style.Size, lineHeight);
-        var run = new PlacedRun(text, face, style.Size, style.Color, x, width, false, false, null, null);
-        items.Add(new PlacedText(new Box(x, top, width, lineHeight), baseline, [run], 0, role, null));
-    }
-
-    /// <summary>
-    ///     Folds every run of white space into one space and trims the ends, so that a title with line breaks or leading
-    ///     spaces cannot disturb the one-line running text.
-    /// </summary>
-    /// <param name="text">The text.</param>
-    /// <returns>The text on one line.</returns>
-    private static string CollapseWhitespace(string text)
-    {
-        var result = new StringBuilder(text.Length);
-        var pendingSpace = false;
-        foreach (var rune in text.EnumerateRunes())
-        {
-            if (FontLibrary.IsBreakingWhitespace(rune))
-            {
-                pendingSpace = result.Length > 0;
-            }
-            else
-            {
-                if (pendingSpace)
-                {
-                    result.Append(' ');
-                    pendingSpace = false;
-                }
-
-                result.Append(rune);
-            }
-        }
-
-        return result.ToString();
-    }
-
-    /// <summary>
-    ///     Shortens a text with an ellipsis until it fits a width.
-    /// </summary>
-    /// <param name="text">The text.</param>
-    /// <param name="face">The face it is drawn with.</param>
-    /// <param name="size">The font size.</param>
-    /// <param name="width">The available width.</param>
-    /// <returns>The text itself when it fits, otherwise its longest prefix that fits together with an ellipsis.</returns>
-    private static string FitToWidth(string text, FontFace face, double size, double width)
-    {
-        if (face.Measure(text, size) <= width + Tolerance)
-        {
-            return text;
-        }
-
-        // Cut whole characters (not halves of surrogate pairs) from the end until the shortened text fits
-        var runes = text.EnumerateRunes().ToList();
-        while (runes.Count > 0)
-        {
-            runes.RemoveAt(runes.Count - 1);
-            var candidate = string.Concat(runes.Select(rune => rune.ToString())).TrimEnd() + Ellipsis;
-            if (face.Measure(candidate, size) <= width + Tolerance)
-            {
-                return candidate;
-            }
-        }
-
-        return string.Empty;
+        var seen = new HashSet<(DiagnosticSeverity, string, string)>();
+        return diagnostics.Where(d => seen.Add((d.Severity, d.Code, d.Message))).ToList();
     }
 }

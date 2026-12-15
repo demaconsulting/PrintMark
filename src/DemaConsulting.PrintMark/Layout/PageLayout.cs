@@ -1,3 +1,4 @@
+using DemaConsulting.PrintMark.Project;
 using DemaConsulting.PrintMark.Theming;
 
 namespace DemaConsulting.PrintMark.Layout;
@@ -14,7 +15,7 @@ namespace DemaConsulting.PrintMark.Layout;
 /// <param name="Y">Distance of the top edge from the top edge of the page.</param>
 /// <param name="Width">Width of the rectangle; never negative.</param>
 /// <param name="Height">Height of the rectangle; never negative.</param>
-internal readonly record struct Box(double X, double Y, double Width, double Height)
+internal readonly record struct Area(double X, double Y, double Width, double Height)
 {
     /// <summary>
     ///     Gets the distance of the right edge from the left edge of the page.
@@ -57,8 +58,41 @@ internal enum StructureKind
     /// <summary>A block of code.</summary>
     CodeBlock,
 
+    /// <summary>A box that sets a note or warning apart from the text.</summary>
+    Division,
+
     /// <summary>A hyperlink; the node carries the target address.</summary>
-    Link
+    Link,
+
+    /// <summary>A table.</summary>
+    Table,
+
+    /// <summary>The header rows of a table.</summary>
+    TableHead,
+
+    /// <summary>The body rows of a table.</summary>
+    TableBody,
+
+    /// <summary>One row of a table.</summary>
+    TableRow,
+
+    /// <summary>A header cell of a table.</summary>
+    TableHeaderCell,
+
+    /// <summary>A data cell of a table.</summary>
+    TableCell,
+
+    /// <summary>The caption of a table or figure.</summary>
+    Caption,
+
+    /// <summary>A figure: an image or diagram; the node carries its alternative text.</summary>
+    Figure,
+
+    /// <summary>A table of contents or a list of figures or tables.</summary>
+    Toc,
+
+    /// <summary>One entry of a table of contents.</summary>
+    TocItem
 }
 
 /// <summary>
@@ -91,19 +125,44 @@ internal sealed class StructureNode
     /// <param name="outlineLevel">
     ///     The depth of a heading in the outline of the document (1 for a top-level heading); 0 for every other kind.
     /// </param>
+    /// <param name="columnSpan">The number of columns a table cell spans; 1 for every other kind.</param>
+    /// <param name="alt">The alternative text of a <see cref="StructureKind.Figure"/>; <see langword="null"/> for every other kind.</param>
+    /// <param name="dest">The name of the destination of a <see cref="StructureKind.Link"/> inside the document; <see langword="null"/> otherwise.</param>
     public StructureNode(
         StructureKind kind,
         StructureNode? parent,
         int headingLevel = 0,
         string? uri = null,
-        int outlineLevel = 0)
+        int outlineLevel = 0,
+        int columnSpan = 1,
+        string? alt = null,
+        string? dest = null)
     {
+        Alt = alt;
+        Dest = dest;
         Kind = kind;
         Parent = parent;
         HeadingLevel = headingLevel;
         Uri = uri;
         OutlineLevel = outlineLevel;
+        ColumnSpan = columnSpan;
     }
+
+    /// <summary>
+    ///     Gets the name of the destination inside the document that a link goes to; <see langword="null"/> for other
+    ///     kinds and for a link to an address.
+    /// </summary>
+    public string? Dest { get; }
+
+    /// <summary>
+    ///     Gets the number of columns a table cell spans; 1 for every other kind.
+    /// </summary>
+    public int ColumnSpan { get; }
+
+    /// <summary>
+    ///     Gets the alternative text of a figure; <see langword="null"/> for every other kind.
+    /// </summary>
+    public string? Alt { get; }
 
     /// <summary>
     ///     Gets the role of the element.
@@ -175,7 +234,10 @@ internal enum ItemRole
     Header,
 
     /// <summary>Running footer text, which is page decoration and is not part of the document structure.</summary>
-    Footer
+    Footer,
+
+    /// <summary>Text of a layer that is decoration (a badge number, a watermark); drawn as an artifact.</summary>
+    Decoration
 }
 
 /// <summary>
@@ -186,7 +248,7 @@ internal enum ItemRole
 ///     in sequence and derives the tagged structure from the same sequence.
 /// </remarks>
 /// <param name="Bounds">The rectangle the item occupies on the page.</param>
-internal abstract record PlacedItem(Box Bounds);
+internal abstract record PlacedItem(Area Bounds);
 
 /// <summary>
 ///     A stretch of text of one style placed on a line.
@@ -237,7 +299,7 @@ internal sealed record PlacedRun(
 /// <param name="Role">Whether the text is document content or page decoration.</param>
 /// <param name="Node">The structure element of content text; <see langword="null"/> for header and footer text.</param>
 internal sealed record PlacedText(
-    Box Bounds,
+    Area Bounds,
     double Baseline,
     IReadOnlyList<PlacedRun> Runs,
     double ExtraSpace,
@@ -261,18 +323,82 @@ internal sealed record PlacedText(
 }
 
 /// <summary>
+///     An empty PDF signature field placed on a page, which belongs to a cell of the structure.
+/// </summary>
+/// <param name="Bounds">The rectangle of the field.</param>
+/// <param name="Name">The name of the field.</param>
+/// <param name="Node">The table cell the field belongs to.</param>
+internal sealed record PlacedSignatureField(Area Bounds, string Name, StructureNode Node) : PlacedItem(Bounds);
+
+/// <summary>
 ///     A horizontal rule: a thin filled rectangle that separates parts of the document and carries no content.
 /// </summary>
 /// <param name="Bounds">The rectangle of the rule.</param>
 /// <param name="Color">The color of the rule.</param>
-internal sealed record PlacedRule(Box Bounds, Rgb Color) : PlacedItem(Bounds);
+internal sealed record PlacedRule(Area Bounds, Rgb Color) : PlacedItem(Bounds);
 
 /// <summary>
 ///     A filled rectangle behind or beside content (the panel behind code, the bar beside a quotation); decoration only.
 /// </summary>
 /// <param name="Bounds">The rectangle to fill.</param>
 /// <param name="Color">The fill color.</param>
-internal sealed record PlacedFill(Box Bounds, Rgb Color) : PlacedItem(Bounds);
+internal sealed record PlacedFill(Area Bounds, Rgb Color) : PlacedItem(Bounds);
+
+/// <summary>
+///     Decoration of a page that a layer paints, behind or in front of the content: a shape, a picture, or a block of
+///     text. Decoration is drawn as artifacts (text that is content of the document excepted), so the structure of the
+///     document is untouched.
+/// </summary>
+/// <param name="Bounds">The rectangle of the item; pictures and text are clipped to it.</param>
+/// <param name="Over">Whether the item is drawn after the content (otherwise before it).</param>
+/// <param name="Opacity">The opacity from 0 to 1.</param>
+/// <param name="Rotate">The rotation about the center of <paramref name="Bounds"/> in degrees, counterclockwise.</param>
+internal abstract record PlacedDecoration(Area Bounds, bool Over, double Opacity, double Rotate) : PlacedItem(Bounds);
+
+/// <summary>
+///     A filled and/or outlined (rounded) rectangle.
+/// </summary>
+/// <param name="Bounds">The rectangle.</param>
+/// <param name="Over">Whether the shape is drawn over the content.</param>
+/// <param name="Opacity">The opacity.</param>
+/// <param name="Rotate">The rotation.</param>
+/// <param name="Fill">The fill color, or <see langword="null"/>.</param>
+/// <param name="Stroke">The outline color, or <see langword="null"/>.</param>
+/// <param name="StrokeWidth">The outline width in points.</param>
+/// <param name="Radius">The corner radius in points.</param>
+internal sealed record PlacedShape(Area Bounds, bool Over, double Opacity, double Rotate, Rgb? Fill, Rgb? Stroke, double StrokeWidth, double Radius)
+    : PlacedDecoration(Bounds, Over, Opacity, Rotate);
+
+/// <summary>
+///     An image drawn into a rectangle and clipped to a box.
+/// </summary>
+/// <param name="Bounds">The box that clips the image.</param>
+/// <param name="Over">Whether the image is drawn over the content.</param>
+/// <param name="Opacity">The opacity.</param>
+/// <param name="Rotate">The rotation.</param>
+/// <param name="Image">The image.</param>
+/// <param name="Draw">The rectangle that the whole image is drawn in (larger than <paramref name="Bounds"/> for a cover fit).</param>
+internal sealed record PlacedPicture(Area Bounds, bool Over, double Opacity, double Rotate, DemaConsulting.PdfKit.PdfImage Image, Area Draw)
+    : PlacedDecoration(Bounds, Over, Opacity, Rotate);
+
+/// <summary>
+///     Lines of text of a text layer, clipped to a box.
+/// </summary>
+/// <param name="Bounds">The box that clips the text.</param>
+/// <param name="Over">Whether the text is drawn over the content.</param>
+/// <param name="Opacity">The opacity.</param>
+/// <param name="Rotate">The rotation.</param>
+/// <param name="Lines">The lines; those of document content carry their structure element and role <see cref="ItemRole.Content"/>.</param>
+/// <param name="Watermark">Whether the text is decoration and is marked as a watermark.</param>
+internal sealed record PlacedTextBlock(Area Bounds, bool Over, double Opacity, double Rotate, IReadOnlyList<PlacedText> Lines, bool Watermark)
+    : PlacedDecoration(Bounds, Over, Opacity, Rotate)
+{
+    /// <summary>
+    ///     Gets the lines, as a read-only snapshot of the collection that was given, so that the layout cannot change
+    ///     after it was made.
+    /// </summary>
+    public IReadOnlyList<PlacedText> Lines { get; init; } = Snapshot.Of(Lines);
+}
 
 /// <summary>
 ///     The clickable rectangle of a hyperlink on one line.
@@ -283,7 +409,38 @@ internal sealed record PlacedFill(Box Bounds, Rgb Color) : PlacedItem(Bounds);
 /// </remarks>
 /// <param name="Bounds">The rectangle covering the linked text of the line.</param>
 /// <param name="Node">The link element the rectangle belongs to.</param>
-internal sealed record PlacedLink(Box Bounds, StructureNode Node) : PlacedItem(Bounds);
+internal sealed record PlacedLink(Area Bounds, StructureNode Node) : PlacedItem(Bounds);
+
+/// <summary>
+///     The place a link inside the document can jump to: the top of a heading, a table, or a figure. It draws nothing.
+/// </summary>
+/// <param name="Bounds">The area of the row the destination marks; its top edge is where the jump lands.</param>
+/// <param name="Name">The name of the destination, unique in the document.</param>
+internal sealed record PlacedDestination(Area Bounds, string Name) : PlacedItem(Bounds);
+
+/// <summary>
+///     One entry of the outline (the bookmarks) of the document.
+/// </summary>
+/// <param name="Title">The text of the bookmark: the section number and the heading text.</param>
+/// <param name="Depth">The depth of the entry, 1 for a top-level heading.</param>
+/// <param name="Dest">The name of the destination of the heading.</param>
+/// <param name="IsOpen">Whether the bookmark is shown expanded (it matters only for a bookmark with children).</param>
+internal sealed record OutlineEntry(string Title, int Depth, string Dest, bool IsOpen = false);
+
+/// <summary>
+///     An empty table cell: it draws nothing but belongs to the structure, so that every row of a table has all its cells.
+/// </summary>
+/// <param name="Bounds">The area of the cell.</param>
+/// <param name="Node">The cell element.</param>
+internal sealed record PlacedCellAnchor(Area Bounds, StructureNode Node) : PlacedItem(Bounds);
+
+/// <summary>
+///     A picture of a figure: an image or a drawn diagram.
+/// </summary>
+/// <param name="Bounds">The rectangle the picture is drawn in.</param>
+/// <param name="Image">The image.</param>
+/// <param name="Node">The figure element the picture belongs to, or <see langword="null"/> for a decorative picture that is drawn as an artifact.</param>
+internal sealed record PlacedImage(Area Bounds, DemaConsulting.PdfKit.PdfImage Image, StructureNode? Node) : PlacedItem(Bounds);
 
 /// <summary>
 ///     One page of a laid-out document: its number and the items to draw.
@@ -296,7 +453,55 @@ internal sealed record Page(int Number, IReadOnlyList<PlacedItem> Items)
     ///     Gets the items in drawing order, as a read-only snapshot of the collection that was given.
     /// </summary>
     public IReadOnlyList<PlacedItem> Items { get; init; } = Snapshot.Of(Items);
+
+    /// <summary>
+    ///     Gets the identity of the page (side, part, role, number), or <see langword="null"/> for a page that was made
+    ///     without one.
+    /// </summary>
+    public PageIdentity? Identity { get; init; }
+
+    /// <summary>
+    ///     Gets the size of this page, or <see langword="null"/> when it has the size of the layout's setup.
+    /// </summary>
+    public PageGeometry? Geometry { get; init; }
 }
+
+/// <summary>
+///     One range of pages of the PDF page labels: the pages from <paramref name="StartPageIndex"/> to the start of the next
+///     range are numbered in one style, counting up from <paramref name="FirstNumber"/>.
+/// </summary>
+/// <param name="StartPageIndex">The zero-based physical index of the first page of the range.</param>
+/// <param name="Style">The numbering style, or <see langword="null"/> for pages with no number (the label is the prefix alone).</param>
+/// <param name="Prefix">The text before the number, or <see langword="null"/>.</param>
+/// <param name="FirstNumber">The number of the first page of the range.</param>
+internal sealed record PageLabelRange(int StartPageIndex, PageNumberStyle? Style, string? Prefix, int FirstNumber);
+
+/// <summary>
+///     Who a page is: where it is in the document and in its part, which side of an open book it is on, and how it is
+///     numbered. Page furniture is chosen and filled from the identity.
+/// </summary>
+/// <remarks>
+///     A frozen contract type: later steps add members and numbering runs, never change what is here. In this release
+///     every page belongs to the one arabic run <c>main</c>, so <paramref name="Number"/> equals
+///     <paramref name="PhysicalIndex"/> and the cover (when it is a content part) counts as page 1.
+/// </remarks>
+/// <param name="PhysicalIndex">The one-based position of the page in the file.</param>
+/// <param name="Side">Recto for odd physical pages and verso for even ones.</param>
+/// <param name="PartId">The identifier of the part of the page's first content.</param>
+/// <param name="PartIndex">The zero-based index of that part.</param>
+/// <param name="Role">First page of the part, or any other page.</param>
+/// <param name="Run">The name of the page run the page is numbered in.</param>
+/// <param name="Number">The number of the page in its run.</param>
+/// <param name="Label">The number as printed.</param>
+internal sealed record PageIdentity(
+    int PhysicalIndex,
+    PageSide Side,
+    string PartId,
+    int PartIndex,
+    PageRole Role,
+    string Run,
+    int Number,
+    string Label);
 
 /// <summary>
 ///     Copies a collection into a read-only snapshot, so that a layout value cannot change after it was created even if
@@ -350,4 +555,34 @@ internal sealed record PageLayout(PageSetup Setup, IReadOnlyList<Page> Pages, IR
     ///     Gets the number of pages.
     /// </summary>
     public int PageCount => Pages.Count;
+
+    /// <summary>
+    ///     The ranges of the PDF page labels as a snapshot, or <see langword="null"/> for none.
+    /// </summary>
+    private readonly IReadOnlyList<PageLabelRange>? _labels;
+
+    /// <summary>
+    ///     The outline entries as a snapshot.
+    /// </summary>
+    private readonly IReadOnlyList<OutlineEntry> _outline = [];
+
+    /// <summary>
+    ///     Gets the ranges of the PDF page labels, or <see langword="null"/> when the document writes none (the project has
+    ///     no <c>page-runs</c>). The ranges are a read-only snapshot of the collection that was assigned.
+    /// </summary>
+    public IReadOnlyList<PageLabelRange>? Labels
+    {
+        get => _labels;
+        init => _labels = value is null ? null : Snapshot.Of(value);
+    }
+
+    /// <summary>
+    ///     Gets the entries of the outline (the bookmarks) in document order; empty when the theme turns bookmarks off or
+    ///     the document has no headings. The entries are a read-only snapshot of the collection that was assigned.
+    /// </summary>
+    public IReadOnlyList<OutlineEntry> Outline
+    {
+        get => _outline;
+        init => _outline = Snapshot.Of(value ?? []);
+    }
 }

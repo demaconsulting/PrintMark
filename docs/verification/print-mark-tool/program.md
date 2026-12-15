@@ -8,25 +8,33 @@ This document describes the unit-level verification strategy for the `Program` u
 from real arguments and calls `Validation.Run` and `CompileCommand.Run` when needed, no mocking is required. Tests pass
 controlled argument arrays and assert on captured console output and exit codes. The compilation itself is verified
 with the `CompileCommand` unit; here only the dispatch to it is observed, through the missing-input error that an empty
-argument array provokes.
+argument array provokes and through a small project in a scratch folder (`--project`) whose PDF file is read back.
 
 ### Test Environment
 
-N/A - standard test environment.
+N/A - standard test environment. The project dispatch scenario writes a Markdown file, a project file, and the PDF file
+into a scratch folder of FileScope (`ScratchDirectory`) in the temporary folder of the operating system and deletes it
+afterwards.
 
 ### Acceptance Criteria
 
 - All unit tests pass with zero failures.
 - Exit code 0 is returned for all valid flag combinations.
 - Exit code 1 is returned when invalid arguments are supplied to `Program.Main`, when no input file is given, and for a
-  `help` command that fails (an unknown topic): the tool has one failure code.
+  `help` command that fails (an unknown topic): the tool has one code for an expected failure.
 - Exit code 1 and one `Error:` line on stderr are returned for an invalid argument, for a log file that cannot be
   opened, and for every kind of expected failure (argument, operation, file-system, path-format, and bad-data
   exceptions) that is raised through the action seam of `Program.Execute`.
-- Any other exception is written as one `Unexpected error:` line and re-thrown.
+- Any other exception is written as one `Unexpected error:` line and re-thrown, so the runtime ends the process with its
+  crash code. The unit evidence is the action seam of `Program.Execute`; the system-level evidence of this contract is
+  `PrintMarkTool_UnexpectedError_Raised_ReportsUnexpectedErrorAndCrashesWithRuntimeCode` (in `print-mark-tool.md`),
+  which runs the tool process with a test-only startup hook that raises an unexpected exception.
 - `Program.Version` returns a non-empty, non-null string.
-- `Program.Main` answers the `help` command before the options are parsed, and the usage information lists the legacy
-  `--result` alias and the `--depth` range and ends with the pointer to the help command.
+- `Program.Main` answers the `help` command before the options are parsed, and the usage information lists every option
+  of the tool (including the project, theme, PDF/A, attachment, strict, and file access options), the legacy `--result`
+  alias and the `--depth` range, and ends with the pointer to the help command.
+- A command line that names a project file is handed to the compile command after the banner, and the project is
+  compiled to the output file that the command line names.
 
 ### Test Scenarios
 
@@ -79,6 +87,24 @@ This scenario is tested by `Program_Execute_UnexpectedFailure_ReportsUnexpectedE
 **Program_Run_WithHelpFlag_ListsResultAliasAndDepthRange**: `Program.Run` is called with a context from `["--help"]`;
 the usage lists `--result <file>` as the legacy alias for `--results` and gives the range `1 to 6` of `--depth`. This
 scenario is tested by `Program_Run_WithHelpFlag_ListsResultAliasAndDepthRange`.
+
+**Program_Run_WithHelpFlag_ListsEveryCompileOption**: `Program.Run` is called with a context from `["--help"]`; the
+usage contains the `<project.yaml>` argument form and every option of the compile command and the file access options
+(`--project`, `--output`, `--title`, `--author`, `--subject`, `--keywords`, `--language`, `--meta`, `--strict`,
+`--theme`, `--page-size`, `--justify`, `--number-headings`, `--pdfa`, `--attach-sources`, `--file-access`, and
+`--allow-root`), confirming that the usage matches the options that `Context` accepts. This scenario is tested by
+`Program_Run_WithHelpFlag_ListsEveryCompileOption`.
+
+**Program_Run_WithHelpFlag_DescribesStrictScopeAndResultAlias**: `Program.Run` is called with a context from
+`["--help"]`; the `--strict` line of the usage names what the flag makes an error (links, project, metadata, and theme
+warnings, and PDF/A findings), the vague wording "Treat warnings as errors" is gone, and `--result <file>` is listed as
+the legacy alias. This scenario is tested by `Program_Run_WithHelpFlag_DescribesStrictScopeAndResultAlias`.
+
+**Program_Run_ProjectFile_CompilesProject**: `Program.Run` is called with a context from `--project <project.yaml>` and
+`-o <file>.pdf`, where the project lists one Markdown file and sets a title; the output has the banner and the
+`Wrote <file> (1 page)` line, the exit code is 0, and the PDF file has the title of the project, confirming that a
+project file is dispatched to the compile command as the default action. This scenario is tested by
+`Program_Run_ProjectFile_CompilesProject`.
 
 **Program_Main_WithBlockedLogFolder_ReportsErrorAndReturnsOne**: `Program.Main` is invoked with a `--log` path whose
 folder name is taken by an existing file; standard error holds one line that starts with

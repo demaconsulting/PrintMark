@@ -1,0 +1,129 @@
+### PageTemplate
+
+![Theming Structure](ThemingView.svg)
+
+The PageTemplate unit is the set of typed, immutable values that describe a page master: its page size, margins, header
+and footer, and layers. It also holds the small rules that go with those values (the frame that the margins leave, the
+choice of the header or footer row for a page, and the formatting of heading numbers) and the other values that a theme
+file adds to the page masters: the typographic switches, the heading number format, the font files of custom families,
+and the page masters that parts use by default. Its source file is `Theming/PageTemplate.cs`.
+
+#### Purpose
+
+The unit gives layout and rendering one description of a page master, so that covers, signatory pages, revision pages,
+tables of contents, body pages, landscape pages, and appendices are all the same kind of value that differ only in their
+data, and so that a theme source (a theme file) only has to produce these values. The unit does not read theme files
+(see *ThemeBinder Design*), does not decide which master a part uses or where pages break (see *Paginator Design*), and
+does not draw anything (see *PageLayerPainter Design*).
+
+#### Data Model
+
+All types are immutable records or enumerations in the `DemaConsulting.PrintMark.Theming` namespace, internal to the
+assembly. Lengths are `Length` values (see *Theme Design*), which keep their unit (points, millimeters, centimeters,
+inches, percent, or multiples of the font size) until they are used, because a percentage is taken of the reference that
+applies where it is used.
+
+`PageTemplate` holds the `Name`, the `Geometry` (page width and height in points), the `Margins`, the `Content`
+placement, the `Header` and `Footer` (each a `SlotSet` or null for none), the name of the text `Style` of the furniture,
+the `HeaderDistance` and `FooterDistance` from the page edges in points, the `Layers` in painting order (the background
+first), and an optional `ScopedTheme`, the theme with the styles that the template defines for itself.
+
+The records are immutable all the way down: every collection that one of them is given (the `Lines` of a `SlotCell`, the
+`Entries` of a `TextLayer`, the `Groups` and `Columns` of a `SignatoriesLayer`, and the `Layers` of a `PageTemplate`) is
+copied into a private read-only snapshot, in the constructor and in the `init` accessor that a `with` expression uses,
+so that a caller that changes its list afterwards, or a consumer that casts the list it reads, cannot change a master
+that pages were already laid out with. An absent group or column list of a signatories layer stays absent, a missing
+(null) list is rejected with `ArgumentNullException`, and an element that is null is rejected with `ArgumentException`.
+
+Margins and content:
+
+| Type | Fields |
+| --- | --- |
+| `Margins` | `Top`, `Right`, `Bottom`, `Left`, `Gutter` (lengths), `Mirror` |
+| `PageFrame` | `X`, `Y`, `Width`, `Height` in points from the top left corner of the page |
+| `ContentSpec` | `Valign` (top, middle, bottom), `None` (the template has no flowing content, as a cover) |
+| `PageSide` | `Recto` (right-hand, odd), `Verso` (left-hand, even) |
+| `PageRole` | `First` (first page of a part), `Body`, `Blank` (inserted by a start rule) |
+
+Header and footer:
+
+| Type | Fields |
+| --- | --- |
+| `SlotSet` | `Style`, `Rule` (on the content side), `Odd`, `Even`, `First` (rows or null), `SuppressFirst` |
+| `SlotRow` | `Left`, `Center`, `Right` (cells or null) |
+| `SlotCell` | `Lines` (field templates), `Style`, `Box` (a badge), `Rule` (a line under the text) |
+| `CellBox` | `Background`, `Padding`, `MinWidth`, `Width`, `Height`, `Radius` |
+| `RuleSpec` | `Style` (single or double), `Color`, `Thickness`, `Gap` |
+
+Layers: `Layer` is an abstract record whose cases are added to and never changed. Every layer has an `Id` (for
+overriding it in a derived template), `Z` (under or over the content), `On` (recto or verso only, or both), `When` (a
+field that must be non-empty for the layer to be drawn), `Opacity`, and a `Box`. A `Box` is either an `EdgeBox` (any two
+of left, right, width and of top, bottom, height) or an `AnchorBox` (one of nine anchor points and offsets inward), in
+the page or in the content frame (`BoxReference`). The cases are:
+
+| Layer | What it paints |
+| --- | --- |
+| `RectLayer` | a filled and/or outlined rectangle, with a corner radius (backgrounds are rectangles) |
+| `LineLayer` | a horizontal or vertical line through the middle of its box |
+| `ImageLayer` | a PNG or JPEG file (a logo, a background picture) with fit, focus point, and rotation |
+| `TextLayer` | styled paragraphs in a box, with alignment, background, rotation, and an artifact flag (a watermark) |
+| `SignatoriesLayer` | the signatory blocks of the document, with groups, columns, title, anchors, padding, border |
+| `RowLayer`, `RuleLayer` | the lowered form of a header or footer row and of its rule |
+
+Other values of a theme file kept in this unit: `Typography` (kerning, justify, widows, orphans), `HeadingNumbering`
+(`Enabled`, `Format`, `Depth`), `FontSpec` (family and the file of each face of a custom family), and `ThemeDefaults`
+(the masters for content, cover, table of contents, and back cover parts, and an optional master for inserted blank
+pages).
+
+Invariants: opacity is from 0 to 1 and a margin or distance is not negative. The unit does not check them; theme data is
+validated when the binder reads it. The page label style (roman or arabic page numbers) and the policy for blank pages
+(which side a part starts on) are not part of a page master: the first is a property of a run of pages (see
+*PageNumbering Design*) and the second a style and part setting that the paginator applies; the unit only provides the
+`Blank` role and the optional blank master name in `ThemeDefaults`.
+
+#### Key Methods
+
+##### Margins.Frame(geometry, side)
+
+Computes the content frame of a page. The top and bottom margins are taken of the page height and the left, right, and
+gutter of the page width (a percentage is of that reference). Without mirroring, the left of the frame is the left
+margin plus the gutter and the right is the right margin. With mirroring the left margin is the inside and the right the
+outside: on a recto page the inside is on the left, on a verso page it is on the right, and the gutter is added to the
+inside. The width and height of the frame are the page less the margins, never below zero, and are the same for both
+sides; only the position of the frame moves. Because the width does not depend on the side, a part is broken into lines
+once for all its pages.
+
+##### SlotSet.RowFor(side, role)
+
+Chooses the header or footer row for a page. For the first page of a part: no row when `SuppressFirst` is set, the
+`First` row when there is one, and otherwise the row of its side. For every other page (body or blank): the `Odd` row
+for a recto page and the `Even` row for a verso page. The result is null when the chosen row does not exist, so a
+template can have a header on one side only.
+
+##### HeadingNumbering.FormatNumber(counters, depth)
+
+Formats the number of a heading from the section counters (outermost first). It returns null when numbering is off or
+the depth is more than `Depth`. Otherwise it cuts the format after the placeholder of the depth (so a heading of depth 2
+shows `{1}.{2}` of `{1}.{2}.{3}`), and replaces each placeholder `{n}` with the counter of level n. When the format has
+no placeholder for the depth, the number is the counters up to the depth joined with dots.
+
+#### Error Handling
+
+The unit has no failure modes of its own and logs nothing: the types accept the values they are given, `Frame` clamps a
+negative size to zero, and `RowFor` returns null for a page without a row. Problems in theme data (a bad length, an
+unknown layer kind, an opacity out of range) are found and reported as diagnostics by the binder before the values are
+created.
+
+#### Dependencies
+
+- **Theme** (Theming): the color type (`Rgb`), the text alignment, the insets of boxes, the `Length` type, and the theme
+  type that a template can scope.
+
+#### Callers
+
+`ThemeBinder` creates the values from a theme file, and `Theme` holds them (the templates by name, the typography, the
+heading numbering, the fonts, and the defaults). `Paginator` chooses a template for each part and page, takes the frame
+of a page from `Margins.Frame`, uses the sides and roles, and reads the typography; `PageLayerPainter` lowers the header
+and footer to layers with `RowFor` and paints the layers; `PageLayout` records the side and role of each page; the
+compiler gives the side of the first page; `BlockLayouter` uses the side that a block must start on; `FontLibrary` loads
+the files that `FontSpec` names.

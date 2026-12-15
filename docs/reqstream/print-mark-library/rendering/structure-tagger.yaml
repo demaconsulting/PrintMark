@@ -2,9 +2,10 @@
 # Software Unit Requirements for StructureTagger
 #
 # These requirements describe what the StructureTagger unit must do: map the roles of content to the standard structure
-# types of tagged PDF, tag headings by their outline depth, nest the elements in reading order, keep one element for
-# content that runs over lines and pages, end every element when it finishes, and attach the clickable areas of links
-# to their elements. How elements are opened and ended is a matter of the design. Each is a child of the Rendering
+# types of tagged PDF (including tables, figures, tables of contents, and note boxes), tag headings by their outline
+# depth, nest the elements in reading order, keep one element for content that runs over lines and pages, end every
+# element when it finishes, and attach the clickable areas of links to their elements. How elements are opened and ended
+# is a matter of the design. Each is a child of the Rendering
 # subsystem requirement it helps satisfy, and links down to the PdfKit requirement it relies on.
 
 sections:
@@ -82,3 +83,45 @@ sections:
                   already ended would be unreachable, so the caller must be told.
                 tests:
                   - StructureTagger_AddLinkArea_OpenAndClosedElement_AddsOnlyWhenOpen
+
+              - id: PrintMark-StructureTagger-DestinationAreas
+                title: >-
+                  The StructureTagger shall add the clickable area of a link that jumps to a place inside the document
+                  to the element of the link as part of the structure while that element is open, with the name of the
+                  place and a description, and shall report that it did not add the area when the element is not open.
+                justification: |
+                  Links to other sections must be reachable through the structure like links to addresses, and a link
+                  needs a description for assistive technology to announce.
+                tests:
+                  - StructureTagger_AddDestinationArea_OpenAndClosedElement_AddsOnlyWhenOpen
+
+              - id: PrintMark-StructureTagger-TableElements
+                title: >-
+                  The StructureTagger shall tag a table as a table with head, body, rows, header cells, data cells, and
+                  caption, shall mark a header cell as the head of its column, and shall record the number of columns
+                  that a cell spans.
+                justification: |
+                  A screen reader announces the column header of every cell and the span of a merged cell only when the
+                  structure says so; a table without it cannot be understood non-visually.
+                tests:
+                  - StructureTagger_TypeOf_EveryKind_MapsToStandardType
+                  - StructureTagger_Enter_TableAndFigureNodes_CarryScopeSpanAndAlternativeText
+
+              - id: PrintMark-StructureTagger-FigureAlternativeText
+                title: >-
+                  The StructureTagger shall tag a figure as a figure with its alternative text.
+                justification: |
+                  A picture without a description is invisible to a reader who cannot see it; accessibility checks
+                  require the alternative text.
+                tests:
+                  - StructureTagger_Enter_TableAndFigureNodes_CarryScopeSpanAndAlternativeText
+
+              - id: PrintMark-StructureTagger-TableOfContentsElements
+                title: >-
+                  The StructureTagger shall tag a table of contents or a list of figures or tables as a table of
+                  contents whose entries are table-of-contents items, and a note box as a division.
+                justification: |
+                  Assistive technology offers to jump through a table of contents when it is tagged as one, and a note
+                  box is a block that belongs together.
+                tests:
+                  - StructureTagger_TypeOf_EveryKind_MapsToStandardType

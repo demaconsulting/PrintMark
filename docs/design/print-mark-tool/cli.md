@@ -6,9 +6,14 @@
 
 The `Cli` subsystem is the boundary between the host environment's command-line invocation and the tool's internal
 logic. It owns argument parsing, output channel management, exit-code tracking, the built-in `help` command, and the
-compilation of the Markdown files. All other subsystems receive a `Context` object from this subsystem to read parsed
-flags, the file scope of the run, and the output channels. The `Cli` subsystem contains three units: `Context`,
-`HelpCommand`, and `CompileCommand`.
+compilation of the Markdown files or of a project file. All other subsystems receive a `Context` object from this
+subsystem to read parsed flags, the file scope of the run, and the output channels. The `Cli` subsystem contains three
+units: `Context`, `HelpCommand`, and `CompileCommand`. The options of the command line fall into groups: the files to
+compile (Markdown files, or a project file with `--project`), the document options (`--title`, `--author`, `--subject`,
+`--keywords`, `--language`, `--meta`), the layout and look options (`--page-size`, `--justify`, `--number-headings`,
+`--theme`), the archive options (`--pdfa`, `--attach-sources`), `--strict`, the file access options (`--file-access`,
+`--allow-root`), and the general options (`--version`, `--help`, `--silent`, `--validate`, `--results`, `--depth`,
+`--log`).
 
 ### Interfaces
 
@@ -16,15 +21,18 @@ flags, the file scope of the run, and the output channels. The `Cli` subsystem c
 
 - *Type*: In-process .NET static method.
 - *Role*: Provider.
-- *Contract*: Parses `string[] args` into properties (the input files in order, the output file, the document
-  options, the page size, the layout flags, the file access options, and the general flags), creates the file scope of
-  the run from `--file-access` and `--allow-root`, and opens the log file if `--log` is present (the scope creates
-  the folder of the log file when it does not exist and replaces an existing log file); a log file that is the same
-  file as an input file or as the output file is refused before it is opened. Returns a fully initialized `Context`.
-  Accepts `--result` as a legacy alias for `--results`.
+- *Contract*: Parses `string[] args` into properties (the input files in order, the project files, the output file, the
+  document options and the `--meta` pairs, the page size, the layout flags, the theme files, the PDF/A level, the
+  attach-sources choice, the strict flag, the file access options, and the general flags; an option that was not given
+  is unset, so that a project or a theme can decide), creates the file scope of the run from `--file-access` and
+  `--allow-root`, and opens the log file if `--log` is present (the scope creates the folder of the log file when it
+  does not exist and replaces an existing log file); a log file that is the same file as an input file or as the output
+  file is refused before it is opened. Returns a fully initialized `Context`. Accepts `--result` as a legacy alias for
+  `--results`.
 - *Constraints*: Throws `ArgumentNullException` when `args` is null; throws `ArgumentException` for unknown or
   malformed arguments (an option without its value, a `--depth` outside 1 to 6, a page size other than `letter` and
-  `a4`, a `--file-access` value other than `follow`, `within`, and `block`, `--allow-root` with `--file-access
+  `a4`, a `--pdfa` level other than `none`, `a3a`, `a3b`, and `a3u`, a `--meta` value without `key=value`, a
+  `--file-access` value other than `follow`, `within`, and `block`, `--allow-root` with `--file-access
   follow`) and for a root that does not exist (`PathException`, an `ArgumentException`); throws
   `InvalidOperationException` when the log file is an input file or the output file, when the scope refuses the log
   path, when the folder of the log file cannot be created, or when the log file cannot be opened.
@@ -50,8 +58,9 @@ flags, the file scope of the run, and the output channels. The `Cli` subsystem c
 
 - *Type*: In-process .NET instance method.
 - *Role*: Provider.
-- *Contract*: Returns the reason (an input file, the output file, or the log file) when the path is the same file as one
-  of them, and `null` otherwise. Used for the log file when it is opened and for the results file by `Validation`.
+- *Contract*: Returns the reason (an input file, a project file, a theme file, the output file, or the log file) when
+  the path is the same file as one of them, and `null` otherwise. Used for the log file when it is opened and for the
+  results file by `Validation`.
 - *Constraints*: Throws `ArgumentException` for a malformed path.
 
 **Context.WriteLine**: Writes a message to stdout and to the log file.
@@ -89,26 +98,47 @@ flags, the file scope of the run, and the output channels. The `Cli` subsystem c
 
 - *Type*: In-process .NET method (`IDisposable`).
 - *Role*: Provider.
-- *Contract*: Disposes `_logWriter` and sets it to null, then disposes the scope. Every log entry was flushed when it
-  was written, so nothing is lost; a failure while closing is ignored. Callers must use a `using` statement to
-  guarantee disposal.
+- *Contract*: Opens a log whose opening is still pending (a run with a project file that ended before the project was
+  loaded), disposes `_logWriter` and sets it to null, then disposes the scope, also when closing the log failed. Every
+  log entry was flushed when it was written, so nothing is lost; a failure while opening, closing, or releasing is
+  ignored. Callers must use a `using` statement to guarantee disposal.
 - *Constraints*: Never throws; safe to call multiple times (idempotent after first call).
 
-**CompileCommand.Run**: Compiles the input files of a context into its output file.
+**CompileCommand.Run**: Compiles the input files or the project file of a context into its output file.
 
 - *Type*: In-process .NET static method.
 - *Role*: Provider.
-- *Contract*: Accepts a `Context`. Checks the input and output files and the `SOURCE_DATE_EPOCH` variable, compiles
-  the files with the PrintMark library, reports the diagnostics, and, when there is no error, writes the PDF file
-  (through the file scope, which replaces the output file only when the whole file was written) and reports it. Every
-  problem that the user can fix is reported through the context, so `--silent` and `--log` apply to it and the exit
-  code is 1.
+- *Contract*: Accepts a `Context`. When the context has a project file, loads the project through the file scope with
+  the command-line values (output, title, author, metadata, themes, strict) as its highest level; otherwise checks the
+  input and output files. Checks the `SOURCE_DATE_EPOCH` variable, compiles with the PrintMark library (with the page
+  size, layout flags, PDF/A level, and attach-sources choice only when the user gave them), reports the diagnostics,
+  and, when there is no error, writes the PDF file (through the file scope, which replaces the output file only when the
+  whole file was written) and reports it. Every problem that the user can fix is reported through the context, so
+  `--silent` and `--log` apply to it and the exit code is 1.
 - *Constraints*: Throws `ArgumentNullException` for a null context; file-system exceptions propagate to
   `Program.Main`.
 
+**Context.OpenPendingLog**: Opens the deferred log file of a run with a project file.
+
+- *Type*: In-process .NET instance method.
+- *Role*: Provider (to `CompileCommand`).
+- *Contract*: Compares the log path with the project file, every input of the loaded project, and the output file; when
+  none is the same file, opens the log and writes the entries kept so far first, and returns `null`; otherwise creates
+  nothing and returns the reason.
+- *Constraints*: Throws `InvalidOperationException` when the log cannot be opened.
+
+**HelpCommand.Create**: Creates a help command that writes to given writers (used by the tests, with a version to show).
+
+- *Type*: In-process .NET static factory method.
+- *Role*: Provider.
+- *Contract*: Returns a `HelpCommand` that writes its answers to the given output and error writers and shows the given
+  version (or the version of the tool when none is given), so that the answer can be captured instead of printed to the
+  console. `HelpCommand.Default` is the instance of the tool, created with the console writers.
+- *Constraints*: Does not read the catalog; the catalog is built when the verb is first recognized.
+
 **HelpCommand.TryRun**: Answers the `help` command from the built-in help cards.
 
-- *Type*: In-process .NET instance method (on the shared `HelpCommand.Default` instance).
+- *Type*: In-process .NET instance method (on the shared `HelpCommand.Default` instance or on one from `Create`).
 - *Role*: Provider.
 - *Contract*: Returns `false`, writing nothing, when the first argument is not `help`. Otherwise writes the answer to
   the console, returns `true`, and sets the exit code: 0 for an answer and 1 for every failure (see *Help Command*
@@ -124,19 +154,26 @@ flags, the file scope of the run, and the output channels. The `Cli` subsystem c
 
 ### Design
 
-The `Cli` subsystem has no subsystem-level code of its own; its behavior is provided by its three units.
-`Program.Main` offers the arguments to `HelpCommand.TryRun` first. When the help command answers, the invocation ends
-with its exit code and no `Context` is created. Otherwise `Program` creates a `Context` and passes it to the units
-that produce output. `Context` and `HelpCommand` do not call each other. `CompileCommand` reads its inputs from a
-`Context`, writes all its output through that `Context`, and reads the tool name for its usage message from
-`HelpCommand`. `Context` owns the one file scope of the run, built from `--file-access` and `--allow-root`, and is the
-one place that decides whether two file names reach the same file, with the real-path and file-identity decisions of
+The `Cli` subsystem has no subsystem-level code of its own; its behavior is provided by its three units. `Program.Main`
+offers the arguments to `HelpCommand.TryRun` first. When the help command answers, the invocation ends with its exit
+code and no `Context` is created. Otherwise `Program` creates a `Context` and passes it to the units that produce
+output. `Context` and `HelpCommand` do not call each other. `CompileCommand` reads its inputs from a `Context`, writes
+all its output through that `Context`, and reads the tool name for its usage message from `HelpCommand`. The command
+line is the highest level of a project: `CompileCommand` passes the options that the user gave (and only those) to the
+library, which layers them over the project and its themes, so that an option that was not given never overrides a
+project or a theme. `Context` owns the one file scope of the run, built from `--file-access` and `--allow-root`, and is
+the one place that decides whether two file names reach the same file, with the real-path and file-identity decisions of
 the scope (following links on every folder of the path, recognizing hard links, and ignoring letter case where the
 volume does): `CompileCommand` asks it whether an output is an input and whether an input is listed twice, `Context`
-asks it whether the log file is an input or the output, and `Validation` asks it whether the results file collides
-with any of them. The log file is checked when it is opened in `Context.Create` (the check needs only the parsed
-arguments), because opening it replaces the file at its path and `Context.Create` runs before `CompileCommand`
-validates anything; the open is therefore not deferred.
+asks it whether the log file is an input or the output, and `Validation` asks it whether the results file collides with
+any of them. The log file is checked against the command-line arguments when `Context.Create` opens it, because opening
+it replaces the file at its path and `Context.Create` runs before `CompileCommand` validates anything. For Markdown
+files that check is complete. A project file names its inputs itself, so for a run with a project file the open is
+deferred: `Context.Create` makes the same check against the arguments (the log must not be the project file, an input, a
+theme file, or the output file named on the command line), keeps the entries written meanwhile, and `CompileCommand`
+calls `Context.OpenPendingLog` after the project is loaded, which compares the log with the project file, every input
+the project resolved, and the resolved output before anything is replaced. A log, a results file, and an output file are
+therefore never the same file as a file that the run reads.
 
 `HelpCommand` writes its answers to the console itself. It is the one exception to `Context` owning all output,
 because the `help` command is answered before a `Context` exists.
@@ -149,7 +186,7 @@ the HelpCards OTS library and reads the tool version from `Program.Version`.
 
 Error handling flows in two ways. Errors found while parsing the command line propagate from `Context.Create` to
 `Program.Main` as `ArgumentException` (arguments and file access options) or `InvalidOperationException` (log file,
-including a log file that is an input or the output), where they are written to
+including a log file that is an input, a project file, a theme file, or the output), where they are written to
 stderr with exit code 1. Errors found while compiling are written by `CompileCommand` with `Context.WriteError`, so
 that `--silent` and `--log` apply to them. Warnings are written with `Context.WriteWarning` and never change the exit
 code.

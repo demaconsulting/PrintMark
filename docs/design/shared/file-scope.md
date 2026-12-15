@@ -19,23 +19,38 @@ Each feature has one requirement in `docs/reqstream/shared/file-scope.yaml`.
   roots), `Within` (followed only when the final target is under an allowed root), or `Block` (refused). `Scope.Create`
   requires at least one root for `Within` and `Block`, refuses roots for `Follow`, and refuses a root that does not
   exist. In the contained modes a path outside the roots is refused for reading and writing, and the decision is made on
-  the opened file, so a link planted between a check and an open cannot redirect it. Files with more than one hard link
-  are refused in the contained modes unless the options allow them.
+  the opened file, so a link planted between a check and an open cannot redirect it.
+- **Scope options** (`PrintMark-Shared-FileScope-ScopeOptions`) — `Scope.Create` requires at least one root for `Within`
+  and `Block`, refuses roots for `Follow`, and refuses a root that does not exist, each with a stable fault
+  (`InvalidOption` or `NotFound`), when the scope is created.
+- **Hard links in the contained modes** (`PrintMark-Shared-FileScope-HardLinkPolicy`) — files with more than one hard
+  link are refused in the contained modes (fault `HardLinkRefused`) unless `ScopeOptions.AllowHardLinks` is set.
 - **Whole-file reads** (`PrintMark-Shared-FileScope-ReadFile`) — `Scope.ReadAllText` (UTF-8, a byte order mark honored)
   and `Scope.ReadAllBytes` read a regular file; a missing file is a `FileNotFoundException` that names the path.
-- **Atomic output writes** (`PrintMark-Shared-FileScope-AtomicWrite`) — `Scope.WriteFile`, `Scope.WriteAllText`, and
-  `Scope.Write(path, Action<Stream>)` write a temporary file in the folder of the destination and rename it over the
-  destination in one step, create the missing folders, replace a symbolic link or hard link at the destination instead
-  of writing through it, and leave no partial or temporary file when the write fails. The streaming form hands the
-  callback the stream of the temporary file, so no content is buffered a second time: the tool saves the PDF file with
-  it, and writes its results file with the text form; the library writes the bytes of a compiled file with the byte
-  form.
+- **Reads without exceptions** (`PrintMark-Shared-FileScope-TryRead`) — `Scope.TryReadAllText` and
+  `Scope.TryReadAllBytes` give the content, or answer `false` with the decision (a message and a stable fault,
+  `NotFound` for a missing file) for a missing file or a path that the scope refuses. The project, theme, font, and
+  picture readers use them so that a file that cannot be read becomes a diagnostic that names the file and the reason.
+- **Glob matching** (`PrintMark-Shared-FileScope-Glob`) — `Scope.Glob(PatternList, GlobOptions)` lists the files that
+  match a pattern below the base folder of the scope in a fixed order, and returns the diagnostics of the walk. A folder
+  link is reported and not entered unless the options say so, so a pattern does not reach files that the link policy
+  of the scope does not allow. The project loader expands the file patterns of a part with it (`GlobOptions.Default`).
+- **Atomic output writes** (`PrintMark-Shared-FileScope-AtomicWrite`, `-AtomicWrite-Folders`, `-AtomicWrite-Links`, and
+  `-AtomicWrite-Failure`) — `Scope.WriteFile`, `Scope.WriteAllText`, and `Scope.Write(path, Action<Stream>)` write a
+  temporary file in the folder of the destination and rename it over the destination in one step, create the missing
+  folders, replace a symbolic link or hard link at the destination instead of writing through it, and leave no partial
+  or temporary file when the write fails. The streaming form hands the callback the stream of the temporary file, so no
+  content is buffered a second time (a design property that no requirement states, because it is not observable): the
+  tool saves the PDF file with it, and writes its results file with the text form; the library writes the bytes of a
+  compiled file with the byte form.
 - **Crash-safe log stream** (`PrintMark-Shared-FileScope-CrashSafeLog`) — `Scope.CreateOrReplace` replaces the
   destination with a new, empty file when it is opened, creates the missing folders, keeps the previous file when the
   open fails, replaces a symbolic link or hard link at the destination as a name and never writes through it, and
-  returns an ordinary write stream, so that entries flushed one by one survive a crash. On Windows the handle holds
-  delete access, so another process (and a read through the same scope) can open the file while it is open only when its
-  share mode includes `FileShare.Delete`; that is a platform note, and the tool reads the log only after it was closed.
+  returns an ordinary write stream, so that entries flushed one by one are readable from a new handle after the writer
+  is abandoned (the durability of a flushed write to an ordinary stream; a guarantee of the storage device is not
+  claimed). On Windows the handle holds delete access, so another process (and a read through the same scope) can open
+  the file while it is open only when its share mode includes `FileShare.Delete`; that is a platform note, and the tool
+  reads the log only after it was closed.
 - **Real-path reporting** (`PrintMark-Shared-FileScope-RealPath`) — `Scope.TryGetRealPath` reports the real path of an
   existing entry, or of a missing entry below an existing folder, with symbolic links, junctions, and the on-disk letter
   case resolved, and `PathIdentity.Comparer` compares paths with the rules of the platform.
@@ -52,8 +67,10 @@ Each feature has one requirement in `docs/reqstream/shared/file-scope.yaml`.
   folders, and return the full path.
 - **Link creation** (`PrintMark-Shared-FileScope-LinkCreation`, tests only) — `LinkKind` (`HardLink`, `Junction`,
   `SymbolicLinkFile`, `SymbolicLinkFolder`), `ScratchDirectory.TryCreateLink`, and `ScratchDirectory.CanCreateLink`
-  create a link inside the scratch workspace with operating-system calls and answer a refusal with a reason instead of
-  throwing.
+  create a link inside the scratch workspace with operating-system calls and answer a refusal of the machine to create
+  the kind of link with a reason instead of throwing. A link name or target that is rooted or leaves the workspace is
+  an invalid argument, not a capability of the machine: `TryCreateLink` throws a `PathException` (fault `Escapes`) for
+  it before it creates anything.
 - **Required links** (`PrintMark-Shared-FileScope-RequiredLinks`, tests only) — with the environment variable
   `FILESCOPE_REQUIRE_LINKS=1`, `ScratchDirectory.IsLinkRequired(kind)` is true for each kind the operating system can
   create, so a test fails instead of skipping on a machine that lacks it. The CI test step sets the variable on every
@@ -65,7 +82,7 @@ Each feature has one requirement in `docs/reqstream/shared/file-scope.yaml`.
   property `FileScopeBannedApis` enables it for the Roslyn banned-API analyzer. It has no requirement of its own,
   because it has no behavior to test: the build fails (rule RS0030) when the library or the tool uses a banned API.
 
-FileScope also offers globbing, listing, metadata queries, deletion, exclusive creation, and a read-only scope.
+FileScope also offers listing, metadata queries, deletion, exclusive creation, and a read-only scope.
 PrintMark does not use these features and does not claim them. The shared command-line helper for the file access
 options (`FileAccessCommandLine`) is planned in FileScope and is not part of the release that PrintMark uses, so the
 tool parses `--file-access` and `--allow-root` itself, following the command-line contract of FileScope.
@@ -96,7 +113,10 @@ tool parses `--file-access` and `--allow-root` itself, following the command-lin
   whether the inputs exist (`TryFileExists`), reads them through `MarkdownSource.FromFile`, and saves the PDF file
   (`Write` with a stream callback). `Validation` writes the results file (`WriteAllText`) and creates a
   `ScratchDirectory` for each self-test. The `Compiler` unit of the library reads and writes through the scope of the
-  caller.
+  caller. The project loader reads the project, theme, metadata, and attachment files (`TryFileExists`,
+  `TryReadAllText`, `TryReadAllBytes`), expands file patterns (`Glob`), and writes a matched path relative to the base
+  folder (`BaseDirectory`); the font and picture readers read through `TryReadAllBytes`; and the link targets resolve
+  a linked file to its real path (`TryGetRealPath`).
 - **The log file.** `Context.OpenLogFile` opens the log with `Scope.CreateOrReplace` and wraps the stream in a
   `StreamWriter` with `AutoFlush`. The destination is replaced when the stream is opened, so the previous log is kept
   when the open fails, the missing folder is created, and a link or hard link at the log path is replaced as a name and
@@ -119,7 +139,7 @@ tool parses `--file-access` and `--allow-root` itself, following the command-lin
   a requirement through a hard link or a junction need no privilege on Windows and run everywhere; the symbolic link
   tests are additional evidence where the machine allows them.
 - **Framework and prerelease.** FileScope targets `net10.0` and `net11.0` among others, the same as PrintMark, and has
-  no runtime dependencies. The version in use is 0.1.0-beta.4, a prerelease package, so PrintMark is a prerelease
+  no runtime dependencies. The package is a prerelease, so PrintMark is a prerelease
   version (see *Shared Package Integration Design*).
 - **Package references.** The library project, the tool project, the library and tool test projects, and the OTS test
   project reference the package directly.

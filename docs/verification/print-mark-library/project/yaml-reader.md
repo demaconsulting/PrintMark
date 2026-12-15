@@ -1,0 +1,55 @@
+### YamlReader Verification
+
+This document describes the unit-level verification strategy for the `YamlReader` unit.
+
+#### Verification Approach
+
+The unit is verified by unit tests in `Project/YamlReaderTests.cs` that call `YamlReader.Read` with YAML text and assert
+on the tree (kinds, text, plainness, positions) and on the diagnostics (code, severity, file, line), and that call the
+`YamlBinder` accessors and `CheckKeys` on a tree that the reader built. Nothing is mocked: the event parser of the YAML
+library (the runtime OTS item that the reader uses) is exercised for real, because the behavior under test is what the
+reader makes of its events. YamlDotNet itself is verified separately in `OtsSoftwareTests`.
+
+#### Test Environment
+
+No setup beyond the standard test runner: the tests use only in-memory strings.
+
+#### Acceptance Criteria
+
+All scenarios pass on every target framework. An accepted construct that must be rejected, a rejected construct that is
+valid, a limit that is off by one, a line that is wrong, or an exception that leaves the reader is a failure.
+
+#### Test Scenarios
+
+- `YamlReader_Read_SimpleMap_GivesScalarsWithPositions`: a map of plain and quoted scalars with their lines and columns.
+- `YamlReader_Read_NoneKeyword_PreservedOnlyWhenPlain` and `YamlReader_Read_QuotedNull_IsText`: the plain word `none` is
+  recognized; the same word, and a null word, in quotes is ordinary text.
+- `YamlReader_Read_EmptyText_GivesNoNodeAndNoProblem`: empty text gives no node and no diagnostic.
+- `YamlReader_Read_MarkerBlock_ReadsFirstDocumentOnly`: a block between two markers is read, and a second document with
+  content is an error.
+- `YamlReader_Read_NullValue_IsRejectedWithAdvice`: every spelling of null is rejected with the advice to write `none`.
+- `YamlReader_Read_NullKey_IsRejected` and `YamlReader_Read_QuotedNullKey_IsText`: the plain spellings `~`, `null`,
+  `Null`, and `NULL` are rejected as a map key at the line of the key, and the same words in quotes are text keys.
+- `YamlReader_Read_ForbiddenConstruct_IsRejected`: an anchor, an alias, a tag, and a merge key are rejected at their
+  lines.
+- `YamlReader_Read_DuplicateKey_IsRejectedAtSecondKey`: the second occurrence is reported.
+- `YamlReader_Read_VeryDeepNesting_IsRejectedByDepthCap`, `YamlReader_Read_DepthAtLimit_AcceptedAndOneMoreRejected`,
+  `YamlReader_Read_TooManyNodes_IsRejected`, and `YamlReader_Read_TextOverSizeCap_IsRejected`: the three limits, at the
+  boundary and beyond.
+- `YamlReader_Read_LimitsAreInclusive_ExactlyTheLimitIsAccepted`: text of exactly 1,048,576 characters, exactly 50,000
+  nodes, and exactly 32 levels are accepted without a diagnostic, and the constants have the documented values.
+- `YamlReader_Read_EveryRejectionClass_ReportsPM0012WithALine`: one hostile text per class (tag, anchor, alias, null
+  value, null key, merge key, duplicate key, text over the cap, nodes over the cap, nesting over the cap) gives no tree
+  and exactly one `PM0012` error with a line.
+- `YamlReader_Read_MalformedFlowCollection_IsReportedNotThrown`: input that makes the scanner throw is a diagnostic.
+- `YamlReader_Read_WithOffsetAndWarningSeverity_ShiftsLinesAndSeverity`: the line offset and the severity apply to the
+  nodes and to the diagnostics.
+- `YamlBinder_TypedAccess_WrongShapes_AreReportedAtThePlace`: each accessor returns the value of the right shape; a
+  value of the wrong shape is an error with the line and the name of the setting; one text is a list of one.
+- `YamlBinder_AsInt_QuotedNumber_IsRefusedAndPlainNumberAccepted`: a plain number is accepted at both ends of the range
+  and a number in double or single quotes is refused with an error.
+- `YamlBinder_CheckKeys_UnknownKey_WarnsWithSuggestionAndSkipsFreeForm`: a typo gets a suggestion, a far-off key none,
+  and an `x-` key no report.
+- `YamlBinder_CheckKeys_MergedMapOfTwoFiles_NamesTheFileOfEachKey`: in a map that carries the name of the second of two
+  files, a typo that was written in the first file is reported with the first file and its line, and one of the second
+  file with the second.

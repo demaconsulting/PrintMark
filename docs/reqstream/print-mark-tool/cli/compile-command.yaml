@@ -1,8 +1,8 @@
 ---
 # Software Unit Requirements for the CompileCommand Class
 #
-# The CompileCommand class compiles the Markdown files named on the command line into one PDF file with the
-# PrintMark library. It is the unit between the command line and the library.
+# The CompileCommand class compiles the Markdown files or the project file named on the command line into one PDF
+# file with the PrintMark library. It is the unit between the command line and the library.
 
 sections:
   - title: PrintMarkTool Requirements
@@ -13,7 +13,8 @@ sections:
             requirements:
               - id: PrintMark-CompileCommand-InputChecks
                 title: >-
-                  The CompileCommand class shall report an error and compile nothing when no input file is given.
+                  The CompileCommand class shall report an error and compile nothing when neither an input file nor a
+                  project file is given.
                 justification: |
                   A run without input is a mistake in the command, not a request for an empty document. The check
                   is made before any file is read.
@@ -83,12 +84,14 @@ sections:
 
               - id: PrintMark-CompileCommand-PageSize
                 title: >-
-                  The CompileCommand class shall pass the page size of the context to the compilation, with US
-                  Letter as the default.
+                  The CompileCommand class shall pass the page size of the context to the compilation when one was
+                  given, and shall give none otherwise so that the theme decides (US Letter for the default theme).
                 justification: |
-                  The paper of the document must be the paper that the user chose.
+                  The paper of the document must be the paper that the user chose, and a page size of a theme must
+                  apply when the user chose none.
                 tests:
                   - CompileCommand_Run_PageSizeA4_UsesA4Pages
+                  - CompileCommand_Run_PageSizeOption_BeatsTheThemeOnlyWhenGiven
 
               - id: PrintMark-CompileCommand-LayoutOptions
                 title: >-
@@ -98,6 +101,191 @@ sections:
                   The two layout switches chosen on the command line must change the document in the way they say.
                 tests:
                   - CompileCommand_Run_JustifyAndNumberHeadings_AppliedToPdf
+
+              - id: PrintMark-CompileCommand-Project
+                title: >-
+                  The CompileCommand class shall compile the project file of the context, a native project or a Pandoc
+                  defaults file, in place of Markdown files, write the PDF file to the output file of the context taken
+                  literally or else to the output that the project names, report the project diagnostics, and report
+                  the output file and the number of pages.
+                justification: |
+                  A project lists its own files and settings, so a user compiles a document by naming only the project.
+                  The output option of the command line is a path and not a template, and the output of the project is
+                  the default for a run that names none.
+                tests:
+                  - CompileCommand_Run_NativeProject_WritesPdfAtProjectOutputWithMetadata
+                  - CompileCommand_Run_PandocDefaultsAsPositional_CompilesAndReportsIgnoredKeys
+
+              - id: PrintMark-CompileCommand-ProjectChecks
+                title: >-
+                  The CompileCommand class shall report an error, write no file, and exit with 1 when more than one
+                  project file is given.
+                justification: |
+                  A project is the whole job, so a command that names two projects is ambiguous and is refused
+                  instead of guessed.
+                tests:
+                  - CompileCommand_Run_TwoProjectFiles_ReportsErrorAndWritesNothing
+
+              - id: PrintMark-CompileCommand-ProjectWithMarkdown
+                title: >-
+                  The CompileCommand class shall report an error, write no file, and exit with 1 when Markdown files
+                  are given next to the project file.
+                justification: |
+                  A project lists its own files, so a command that names a project and files is ambiguous and is
+                  refused instead of guessed.
+                tests:
+                  - CompileCommand_Run_MarkdownFilesNextToProject_ReportsErrorAndWritesNothing
+
+              - id: PrintMark-CompileCommand-ProjectMissing
+                title: >-
+                  The CompileCommand class shall report an error that names the project file, write no file, and exit
+                  with 1 when the project file does not exist.
+                justification: |
+                  A mistyped project name must be found at once, and a missing project must not give an empty document.
+                tests:
+                  - CompileCommand_Run_MissingProjectFile_ReportsErrorAndWritesNothing
+
+              - id: PrintMark-CompileCommand-ProjectOutputRequired
+                title: >-
+                  The CompileCommand class shall report an error, write no file, and exit with 1 when neither the
+                  context nor the project names an output file.
+                justification: |
+                  The tool never chooses a name for the file it writes, so a missing output is reported with the
+                  option to use.
+                tests:
+                  - CompileCommand_Run_ProjectWithoutOutput_ReportsErrorAndWritesNothing
+
+              - id: PrintMark-CompileCommand-ProjectOutputNotInput
+                title: >-
+                  The CompileCommand class shall report an error, write no file, and leave the file unchanged when the
+                  output file is an input file of the project or the project file itself.
+                justification: |
+                  Writing the output over a source or over the project would destroy the document. The comparison uses
+                  the file identity of the context, so a link or a letter-case variant is caught too.
+                tests:
+                  - CompileCommand_Run_ProjectOutputIsInputOfProject_ReportsErrorAndKeepsInput
+                  - CompileCommand_Run_OutputIsProjectFile_IsRefusedAndKeepsProject
+
+              - id: PrintMark-CompileCommand-ProjectErrors
+                title: >-
+                  The CompileCommand class shall report every diagnostic of a project that has an error diagnostic (for
+                  example a missing input file) with its code, write no file, and exit with 1.
+                justification: |
+                  A project with an error must never give a document that could be mistaken for a good one, and the
+                  author needs every finding with its code to correct them.
+                tests:
+                  - CompileCommand_Run_ProjectWithMissingInput_ReportsDiagnosticAndExitsOne
+
+              - id: PrintMark-CompileCommand-LogNotProjectFile
+                title: >-
+                  The CompileCommand class shall, once a project is loaded, refuse a log file that is an input file of
+                  the project or the output file of the run, with an error and exit code 1, before the log is opened,
+                  and shall leave those files unchanged.
+                justification: |
+                  The log replaces whatever is at its path, and the files of a project are known only after it is
+                  loaded, so `--log chapter.md` would erase a chapter that the project lists. The comparison with
+                  the project file itself is made by the context when the command line is read.
+                tests:
+                  - CompileCommand_Run_LogIsInputOfProject_IsRefusedAndKeepsInput
+                  - CompileCommand_Run_LogIsOutputOfProject_IsRefusedAndKeepsOutput
+                  - CompileCommand_Run_LogIsProjectFile_IsRefusedAndKeepsProject
+                  - CompileCommand_Run_ProjectWithLog_LogHoldsEntriesFromTheStart
+                  - CompileCommand_Run_ProjectWithLog_MissingProjectFile_ErrorReachesLog
+
+              - id: PrintMark-CompileCommand-ProjectOverrides
+                title: >-
+                  The CompileCommand class shall make the title, author, subject, keywords, language, `--meta` values,
+                  and output file of the context replace the project values, so that the command line is the highest
+                  level of the metadata of a project, in this order for one key: the direct option (`--title`,
+                  `--author`, `--subject`, `--keywords`, `--language`) beats `--meta`, the last of a repeated direct
+                  option wins (repeated `--keywords` options add their entries), and the last of a repeated `--meta` key
+                  wins.
+                justification: |
+                  A build script must be able to change a value of a document, such as a version or a title, without
+                  editing the project file. The command line is the last word of the person who runs the tool, and a
+                  fixed order of the levels, the same for every key, makes the result predictable.
+                tests:
+                  - CompileCommand_Run_ProjectWithOverrides_CommandLineWins
+                  - CompileCommand_Run_ProjectWithDocumentOptions_AppliedToPdf
+                  - CompileCommand_Run_ProjectWithMetaOption_OverridesMetadataAndOutputName
+                  - CompileCommand_Run_MetaCollidingWithDirectOptions_OptionsWinAndLastRepeatWins
+                  - CompileCommand_Run_MetaWithoutDirectOption_BeatsProject
+
+              - id: PrintMark-CompileCommand-Strict
+                title: >-
+                  The CompileCommand class shall, when the strict flag of the context is set, make errors of the
+                  findings that strict mode covers (a link or anchor that has no target, the warnings about the project,
+                  metadata, and theme files, a missing template field, and a PDF/A finding), report each with its code,
+                  exit with 1, and write no file, and shall leave those findings warnings otherwise; the warnings that
+                  arise while the pages are laid out stay warnings.
+                justification: |
+                  A release build must not ship a document with a broken link or an ignored key. Strict mode turns the
+                  findings that a draft tolerates into failures of the build, and a build without the flag must keep
+                  succeeding with the same warnings. The scope is stated exactly (owner decision D4) so that nobody
+                  expects strict mode to catch what it does not.
+                tests:
+                  - CompileCommand_Run_StrictProjectWithWarning_ExitsOneAndWritesNothing
+                  - CompileCommand_Run_StrictProjectWithBrokenLink_ExitsOneAndWritesNothing
+
+              - id: PrintMark-CompileCommand-StrictFiles
+                title: >-
+                  The CompileCommand class shall apply the strict flag and the `--meta` values of the context to
+                  Markdown files that are named without a project file or a theme file in the same way as to a project.
+                justification: |
+                  A flag that is silently ignored for the simplest command line gives a false assurance: a release build
+                  of plain files with `--strict` must fail for a broken link, and `--meta` must reach the metadata of
+                  the document.
+                tests:
+                  - CompileCommand_Run_PlainFilesWithStrict_BrokenLinkIsErrorAndNothingWritten
+                  - CompileCommand_Run_PlainFilesWithMeta_ValueIsInPdfAndBeatsFrontMatter
+
+              - id: PrintMark-CompileCommand-FrontMatter
+                title: >-
+                  The CompileCommand class shall compile Markdown files that are named without a project file, a theme
+                  file, `--strict`, or `--meta` so that the front matter of the files is the metadata of the document,
+                  as it is when any of those options is given.
+                justification: |
+                  Adding an option must not change what a file says about itself; a title and an author in the front
+                  matter belong to the document in every build of it.
+                tests:
+                  - CompileCommand_Run_PlainFilesWithFrontMatter_MetadataIsInPdf
+
+              - id: PrintMark-CompileCommand-Theme
+                title: >-
+                  The CompileCommand class shall apply the theme files of the context to the compilation of a project or
+                  of Markdown files, layered after the themes of the project and below the page size option of the
+                  command line, and report a theme file that does not exist as an error.
+                justification: |
+                  The look of a document is chosen with a theme, and the same Markdown must be printable with another
+                  theme without a project. An option that the user typed beats a theme, and a missing theme must never
+                  silently give a document without the theme.
+                tests:
+                  - CompileCommand_Run_ThemeOption_AppliesTheTheme
+                  - CompileCommand_Run_PageSizeOption_BeatsTheThemeOnlyWhenGiven
+                  - CompileCommand_Run_ThemeOption_MissingFile_IsAnError
+
+              - id: PrintMark-CompileCommand-PdfA
+                title: >-
+                  The CompileCommand class shall pass the PDF/A level of the context to the compilation of a project or
+                  of Markdown files, so that the file identifies itself with that level, the level of the command line
+                  replaces the level of the project (`none` switches it off), and a project level applies when the
+                  command line gives none.
+                justification: |
+                  Long-term archives require a file that identifies its PDF/A conformance. The user chooses the level on
+                  the command line, and a run that chooses none must keep the choice of the project.
+                tests:
+                  - CompileCommand_Run_PdfAOption_SetsLevelAndOverridesProject
+
+              - id: PrintMark-CompileCommand-AttachSources
+                title: >-
+                  The CompileCommand class shall pass the attach-sources choice of the context to the compilation of a
+                  project or of Markdown files, so that the Markdown sources are embedded in the PDF file when it is set
+                  and nothing is embedded otherwise.
+                justification: |
+                  An archived document is more useful when its sources travel with it, and the user must be able to ask
+                  for that without editing a project.
+                tests:
+                  - CompileCommand_Run_AttachSourcesOption_EmbedsMarkdownSources
 
               - id: PrintMark-CompileCommand-CreationDate
                 title: >-
@@ -177,20 +365,23 @@ sections:
                   Creating the folder spares the user a separate step.
                 children:
                   - PrintMark-Shared-FileScope-AtomicWrite
+                  - PrintMark-Shared-FileScope-AtomicWrite-Folders
                 tests:
                   - CompileCommand_Run_OutputFolderMissing_CreatesFolder
 
               - id: PrintMark-CompileCommand-OutputCommit
                 title: >-
-                  The CompileCommand class shall write the output file through the file scope, which writes a
-                  temporary file in the folder of the output file and moves it over the output file only after the
-                  whole file was written, replaces a link or hard link at the output path instead of writing through
-                  it, and removes the temporary file and leaves an existing output file untouched when the write fails.
+                  The CompileCommand class shall write the output file so that a reader never sees a half-written file,
+                  a failed write leaves an existing output file untouched and leaves no temporary file, and an output
+                  path that is a link or hard link is replaced as a name and never written through.
                 justification: |
                   A reader of the output folder never sees a half-written file, a failed run never destroys the last
-                  good document, and an output that is a link to another file never changes that file.
+                  good document, and an output that is a link to another file never changes that file. How the file
+                  scope achieves this (a temporary file that is moved into place) is described in the design.
                 children:
                   - PrintMark-Shared-FileScope-AtomicWrite
+                  - PrintMark-Shared-FileScope-AtomicWrite-Links
+                  - PrintMark-Shared-FileScope-AtomicWrite-Failure
                 tests:
                   - CompileCommand_Run_ExistingOutput_ReplacedOnSuccess
                   - CompileCommand_Run_OutputIsFolder_ThrowsAndLeavesNoTemporaryFile
@@ -220,10 +411,10 @@ sections:
 
               - id: PrintMark-CompileCommand-FileAccess
                 title: >-
-                  The CompileCommand class shall read every input file and write the output file through the file scope
-                  of the context, so that the link mode and the roots of the user govern both: an input that the scope
-                  refuses is an error and compiles nothing, and an output that the scope refuses is refused before any
-                  file or folder is created.
+                  The CompileCommand class shall read every input file and project file, and write the output file,
+                  through the file scope of the context, so that the link mode and the roots of the user govern all of
+                  them: an input that the scope refuses (also one that a project names) is an error and compiles
+                  nothing, and an output that the scope refuses is refused before any file or folder is created.
                 justification: |
                   The user chose with `--file-access` and `--allow-root` what the tool may touch. A file access of
                   the command that bypassed the scope would silently ignore that choice.
@@ -236,3 +427,4 @@ sections:
                   - CompileCommand_Run_FileAccessWithin_LinkInsideRoot_IsFollowed
                   - CompileCommand_Run_FileAccessWithin_LinkLeadsOutsideRoot_IsRefused
                   - CompileCommand_Run_AllowRootOnly_OutputOutsideRoot_IsRefused
+                  - CompileCommand_Run_ProjectFileAccessWithin_InputOutsideRoot_IsRefused

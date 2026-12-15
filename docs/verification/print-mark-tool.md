@@ -6,7 +6,8 @@ that compiles Markdown files into a PDF file with the PrintMark library.
 ## Verification Approach
 
 System-level verification uses end-to-end integration tests that invoke the tool as a real process via the `Runner.Run`
-helper in `IntegrationTests.cs`, in the project `DemaConsulting.PrintMark.Tool.Tests`. Each test exercises the full
+helper in `IntegrationTests.cs` and `ProjectIntegrationTests.cs`, in the project `DemaConsulting.PrintMark.Tool.Tests`.
+Each test exercises the full
 stack (argument parsing, dispatch, compilation, and output) and validates both the exit code and the console output. The
 tests treat the tool as a black box and assert only on observable results; no internal implementation details are
 assumed. The tests of the subsystems and units sit beside them in the same project.
@@ -32,6 +33,13 @@ fresh scratch folder and calls a delegate for each command example; the delegate
 `Runner.RunInDirectory`, and the runner compares the exit code and the output with the `exit` and `expect` values of the
 example.
 
+The scenarios that need an environment variable use `Runner.RunWithEnvironment`, which sets the variables for the child
+process only. The one scenario that must make the tool fail with an exception that its input did not cause (the
+unexpected-error contract) does so without any hook in the tool: the child process gets the test assembly as a managed
+startup hook (`DOTNET_STARTUP_HOOKS`, the type `StartupHook` in `StartupHook.cs`), which makes standard output fail with
+an exception that the tool does not expect. The code of the tool is unchanged by this, and no production code path
+exists for tests.
+
 ## Test Environment
 
 - **Framework**: xUnit v3 running under the .NET SDK on the Microsoft Testing Platform
@@ -49,23 +57,41 @@ byte-for-byte comparisons, which are made within one runtime.
 
 - All integration tests pass with zero failures across all supported runtimes and platforms.
 - Exit code 0 is returned for all valid invocations, including a compilation that reports only warnings.
-- Exit code 1 is returned for all invalid invocations: no input file, a missing input file, a bad `SOURCE_DATE_EPOCH`,
-  an unknown argument, a `--depth` outside 1 to 6, an unknown `help` topic, an output that is an input file, an output
-  that cannot be replaced, a mistake in `--file-access` or `--allow-root`, an input that the link mode refuses, and an
-  error that is found while `--silent` is given. There is no other failure code.
+- Exit code 1 is returned for all expected failures: no input file, a missing input file, a bad `SOURCE_DATE_EPOCH`,
+  an unknown argument, a `--depth` outside 1 to 6, an unknown `help` topic, an output that is an input file or the
+  project file, an output that cannot be replaced, a results file that cannot be written, a mistake in `--file-access`
+  or `--allow-root`, an input that the link mode refuses, a theme file that cannot be read, a PDF/A level with empty
+  signature fields, a problem that `--strict` turns into an error, and an error that is found while `--silent` is given.
+- The one exception is an unexpected defect, a failure that the input did not cause: it is reported as an
+  `Unexpected error:` line on standard error and ends the process with the crash code of the runtime, which is neither 0
+  nor 1.
 - Warnings are on standard error, errors are on standard error, and neither is on standard output.
 - The PDF file written by a compilation has the page count, paper size (US Letter by default), metadata, and text order
   that the arguments call for; `--justify` and `--number-headings` each act on their own; and the file is written only
   when the compilation has no error.
 - A failed run leaves an output file that already exists unchanged and leaves no temporary file; the output is never
-  written over an input file (also through a hard link), and a `--log` file that is an input file or the output file is
-  refused before it is opened, so neither is replaced; a `--results` file that is an input file is refused too.
+  written over an input file or the project file (also through a hard link); a `--log` file that is an input file, the
+  project file, a file of the project, or the output file is refused before it is opened, so none of them is replaced; a
+  `--results` file that is an input file, the output file, or the log file is refused too, also through a hard link.
 - `--file-access` follows links by default and with `follow`, `within` follows a link only when its target is inside a
-  root, and `block` follows none; an input or output that the scope refuses is an error with exit code 1 and nothing is
-  written; a mistake in the options is reported before any input is read.
+  root, and `block` follows none; this holds for every class of file: an input, a project or theme file, and the PDF,
+  log, and results files. A file that the scope refuses, for a path outside the roots or through a link, is an error
+  with exit code 1, nothing is written (the PDF file is not written when the log file is refused); a mistake in the
+  options is reported before any input is read.
+- `--strict` turns an unresolved link or anchor and the warnings of a loaded project or theme into errors, for plain
+  Markdown files as well as for a project, and leaves a warning that is found while the pages are laid out a warning;
+  without it, the same input exits with code 0 and writes the file.
+- A theme file that cannot be read or is not valid is an error; an unknown key in a theme is a warning that names the
+  file, and an error with `--strict`; repeated `--theme` options layer in the order given, key by key, and win over the
+  themes of a project.
+- Each `--pdfa` level (`a3a`, `a3b`, `a3u`, in any letter case) identifies the file with its conformance letter, and a
+  level with empty signature fields is an error with no file.
+- The names of the embedded files do not depend on the folder in which the tool is started, and the two builds give the
+  same bytes.
 - Compiling the same inputs twice on one runtime gives identical files, with and without `SOURCE_DATE_EPOCH`, and
   `SOURCE_DATE_EPOCH` sets the creation date of the file.
-- Results files are created at the specified paths when `--results` is used with `--validate`.
+- Results files are created at the specified paths when `--results` is used with `--validate`; a results path that
+  cannot be written (a folder in its place, or a folder that cannot be created) is an error and leaves no partial file.
 - Missing folders of the output, `--log`, and `--results` files are created.
 - Silent mode (`--silent`) produces empty combined output.
 - The `help` command lists the topics with exit code 0, `--search`, `--example`, and `--json` answer, and an unknown
@@ -263,6 +289,71 @@ with one `Error:` line about the option (the two messages of the shared contract
 the missing input, which shows that the options are checked before any input is read, and no file is written. This
 scenario is tested by `PrintMarkTool_FileAccessOptions_Mistakes_ReportErrorBeforeReadingInputs`.
 
+**PrintMarkTool_FileAccessDefault_OutputLogResultsThroughLinkedFolder_WritesFiles**: The PDF file and the log file are
+written through a link to a folder with the default mode, and the results file with `--file-access follow`; all runs
+exit with code 0 and the three files are in the real folder. This scenario is tested by
+`PrintMarkTool_FileAccessDefault_OutputLogResultsThroughLinkedFolder_WritesFiles`.
+
+**PrintMarkTool_FileAccessBlock_OutputLogResultsThroughLinkedFolder_AreRefusedAndWriteNothing**: The same three paths
+through the link are given with `--file-access block --allow-root <folder>`; each run exits with code 1 with one
+`Error:` line (for the log file `Failed to open log file`, for the results file `Failed to write results file`) and no
+`Unexpected error`, the real folder stays empty, and the PDF file is not written when the log file is refused (the
+refusal comes before every write). This scenario is tested by
+`PrintMarkTool_FileAccessBlock_OutputLogResultsThroughLinkedFolder_AreRefusedAndWriteNothing`.
+
+**PrintMarkTool_FileAccessWithin_OutputLogResultsOutsideRoot_AreRefusedBeforeAnyWrite**: With `--file-access within` and
+a root that holds the input, a PDF file, a log file, and a results file that lie outside the root are each refused (exit
+code 1, an error that names the allowed roots, no `Unexpected error`); none of the files is written, and the PDF file
+that would be inside the root is not written when the log file is refused. No link is needed, so this scenario runs on
+every machine. This scenario is tested by
+`PrintMarkTool_FileAccessWithin_OutputLogResultsOutsideRoot_AreRefusedBeforeAnyWrite`.
+
+**PrintMarkTool_UnexpectedError_Raised_ReportsUnexpectedErrorAndCrashesWithRuntimeCode**: The tool runs with the test
+assembly as a managed startup hook, which makes the standard output fail with an exception that is not an expected
+failure of the tool; standard error has the line `Unexpected error: Injected fault of the system test.` and no `Error:`
+line, standard output is empty, and the exit code is neither 0 nor 1 (the crash code of the runtime, which differs
+between operating systems). This scenario is the system evidence for the one exception to the exit-code rule (the unit
+and subsystem tests raise each kind of failure through the `Program.Execute` seam). This scenario is tested by
+`PrintMarkTool_UnexpectedError_Raised_ReportsUnexpectedErrorAndCrashesWithRuntimeCode`.
+
+**PrintMarkTool_ResultsIsOutput_Provided_ReportsErrorAndKeepsOutput**: `--validate` is combined with an output file that
+is also the results file; the self-tests run, the combined output contains
+`Error: Failed to write results file: the file is also the output file`, the tool exits with code 1, and the file is
+unchanged. This scenario is tested by `PrintMarkTool_ResultsIsOutput_Provided_ReportsErrorAndKeepsOutput`.
+
+**PrintMarkTool_ResultsIsLog_Provided_ReportsErrorAndKeepsLog**: `--validate` is combined with one `.xml` path that is
+both the log file and the results file; the tool exits with code 1 with
+`Failed to write results file: the file is also the log file`, and the file still holds the log (the banner and the
+summary) and no `<testsuites` element. This scenario is tested by
+`PrintMarkTool_ResultsIsLog_Provided_ReportsErrorAndKeepsLog`.
+
+**PrintMarkTool_ResultsIsHardLinkToOutput_Provided_ReportsErrorAndKeepsOutput**: The results file is a hard link to the
+output file, which needs no privilege; the tool exits with code 1 with the error that the file is also the output file,
+and the output file is unchanged, so the identity check and not only the text of the paths protects the file. This
+scenario is tested by `PrintMarkTool_ResultsIsHardLinkToOutput_Provided_ReportsErrorAndKeepsOutput`.
+
+**PrintMarkTool_ResultsFlag_TargetIsFolder_ReportsErrorAndWritesNothing**: The `--results` path is an existing folder,
+so the file cannot be written however the folder is reached; the self-tests run, one
+`Error: Failed to write results file:` line follows with no `Unexpected error`, the tool exits with code 1, and the
+folder is still a folder, still empty, with nothing else created. This is the deterministic unwritable-target case (a
+path whose folder cannot be created is the scenario above). This scenario is tested by
+`PrintMarkTool_ResultsFlag_TargetIsFolder_ReportsErrorAndWritesNothing`.
+
+**PrintMarkTool_MetaOption_PlainFiles_ReachesPdfAndBeatsFrontMatter**: Plain Markdown files whose front matter names an
+author are compiled with `--meta author=...` and with `--meta subject=...`; the tool exits with code 0, the first file
+carries the author of the command line, and the second carries the subject and keeps the author of the front matter.
+This scenario is tested by `PrintMarkTool_MetaOption_PlainFiles_ReachesPdfAndBeatsFrontMatter`.
+
+**PrintMarkTool_PlainFiles_FrontMatter_IsReadWithAndWithoutProjectOptions**: A Markdown file whose front matter names a
+title, an author, and a subject (and whose first heading is another text) is compiled with no option, with `--strict`,
+and with `--meta version=1`; each run exits with code 0 and each file carries the title, the author, and the subject of
+the front matter, and the file of the run without an option is byte-identical to the file of the `--strict` run. This
+scenario is tested by `PrintMarkTool_PlainFiles_FrontMatter_IsReadWithAndWithoutProjectOptions`.
+
+**PrintMarkTool_PdfALevel_Provided_IdentifiesTheLevel**: `--pdfa` is passed with `a3a`, `a3b`, `a3u`, `A3B`, and `none`;
+each run exits with code 0 without an error, and the file carries part 3 with the conformance letter A, B, U, B, and no
+identification for `none`. This scenario is tested by `PrintMarkTool_PdfALevel_Provided_IdentifiesTheLevel`.
+
 **PrintMarkTool_ValidateWithDepth_DepthThree_OutputsCorrectHeadingLevel**: The `--validate` flag is combined with
 `--depth 3`; the combined output contains `###` (heading at depth 3) and the tool exits with code 0. This scenario is
 tested by `PrintMarkTool_ValidateWithDepth_DepthThree_OutputsCorrectHeadingLevel`.
@@ -305,3 +396,110 @@ and the output is one JSON document that names the tool and lists exactly the ro
 command example of every card is run against the built tool in a scratch folder; each run gives the exit code and output
 fragment that its card states, and at least one command example exists. This scenario is tested by
 `PrintMarkTool_HelpExamples_AllCommandExamples_GiveStatedResults`.
+
+### Project Mode And The Document Options
+
+The scenarios of `ProjectIntegrationTests.cs` and the option scenario of `IntegrationTests.cs` verify `--project`,
+`--meta`, `--theme`, `--pdfa`, `--attach-sources`, and `--strict`. Each runs the tool as a process in a scratch folder,
+so the path rules that depend on the working folder are the real ones.
+
+**PrintMarkTool_NativeProject_GlobAndMeta_CompilesInOrderReproducibly**: A native project in a subfolder lists a file
+and a pattern, names its output from the metadata, and is compiled twice with `--meta version=1.2.3`; both runs exit
+with code 0, the output is named from the metadata with the version of the command line, the chapters follow the file in
+sorted order, and the two files are identical byte for byte. This scenario is tested by
+`PrintMarkTool_NativeProject_GlobAndMeta_CompilesInOrderReproducibly`.
+
+**PrintMarkTool_PandocDefaults_WorkingFolderPathsAndStrict_WarnsOrFails**: A Pandoc defaults file whose paths are
+relative to the working folder is compiled; the tool exits with code 0, names the ignored keys as a warning and a note,
+and writes a PDF file with the title and numbered sections. With `--strict` the same input exits with code 1, names the
+project in the error, and writes no file. This scenario is tested by
+`PrintMarkTool_PandocDefaults_WorkingFolderPathsAndStrict_WarnsOrFails`.
+
+**PrintMarkTool_Strict_PlainFilesUnresolvedLinkAndAnchor_WarnsOrFails**: Two plain Markdown files, with no project and
+no theme, hold a link to a heading that does not exist, a link to a missing heading of the other file, and a link to a
+file outside the document; without `--strict` standard error has a `Warning:` line with `PM0028` for each anchor and
+`PM0006` for the file link, the tool exits with code 0, and the PDF file is written; with `--strict` the same three
+lines are `Error:` lines, the tool exits with code 1, and no PDF file is written. This scenario is tested by
+`PrintMarkTool_Strict_PlainFilesUnresolvedLinkAndAnchor_WarnsOrFails`.
+
+**PrintMarkTool_Strict_ProjectKey_UnresolvedAnchorFailsWithoutTheOption**: Two native projects over a file with an
+unresolved anchor differ only in `strict: true`; the first exits with code 0 with a `PM0028` warning and writes the
+file, the second exits with code 1 with the `PM0028` error, with no option on the command line, and writes no file. This
+scenario is tested by `PrintMarkTool_Strict_ProjectKey_UnresolvedAnchorFailsWithoutTheOption`.
+
+**PrintMarkTool_Strict_LayoutTimeWarning_StaysAWarning**: A file with a picture that does not exist is compiled with
+`--strict`; the `PM0024` finding is a `Warning:` line, the tool exits with code 0, and the PDF file is written, because
+a warning that is found while the pages are laid out is not made an error. This scenario is tested by
+`PrintMarkTool_Strict_LayoutTimeWarning_StaysAWarning`.
+
+**PrintMarkTool_Project_PatternMatchingNothing_IsReportedOnce**: A project lists a file and a pattern that matches
+nothing; standard error has exactly one `PM0012` warning for the pattern, the tool exits with code 0 and writes the
+file; with `--strict` there is exactly one `PM0012` error, exit code 1, and no file. This scenario is tested by
+`PrintMarkTool_Project_PatternMatchingNothing_IsReportedOnce`.
+
+**PrintMarkTool_ThemeOption_Provided_StylesTheDocumentAndReportsBadThemes**: Plain Markdown is compiled with
+`--number-headings`, once with a theme file that sets the heading number format and once without; only the first file
+prints the numbers in the theme format. A theme with an unknown key is named in the report as a warning and the document
+is still written, with exit code 0. This scenario is tested by
+`PrintMarkTool_ThemeOption_Provided_StylesTheDocumentAndReportsBadThemes`.
+
+**PrintMarkTool_ThemeOption_BadFiles_ReportErrorsAndStrictFailsOnUnknownKeys**: A theme file that does not exist and a
+theme file that is not valid YAML each give an `Error:` line with `PM0012` that names the file, exit code 1, and no PDF
+file; a theme with an unknown key gives a `Warning:` with `PM0013`, the file name, and the line, exit code 0, and the
+file, and with `--strict` the same line is an `Error:`, the exit code is 1, and no file is written. This scenario is
+tested by `PrintMarkTool_ThemeOption_BadFiles_ReportErrorsAndStrictFailsOnUnknownKeys`.
+
+**PrintMarkTool_ThemeOption_Repeated_UnknownKeyNamesTheFileThatHoldsIt**: Two theme files are given with `--theme`, an
+unknown key only in the first (on line 3); the run exits with code 0 and writes exactly one `Warning:` with `PM0013`,
+and it names the first file and line 3, not the second file. This scenario is tested by
+`PrintMarkTool_ThemeOption_Repeated_UnknownKeyNamesTheFileThatHoldsIt`.
+
+**PrintMarkTool_ThemeOption_Repeated_LayersInOrderAndLastWins**: Three themes set a heading number format and, in the
+first, the A5 page size; the same document is compiled with the first and second theme in both orders, with a project
+whose own theme has a third format, and without the option. The theme given last decides the number format, the A5 size
+of the first theme stays when the second does not set a size (the layers merge key by key), a theme of the command line
+wins over the theme of the project, and the project alone keeps its own format and the Letter size. None of the themes
+writes `extends: default`, which would put the built-in theme above the themes before it. This scenario is tested by
+`PrintMarkTool_ThemeOption_Repeated_LayersInOrderAndLastWins`.
+
+**PrintMarkTool_PdfAAndAttachSourcesOptions_Provided_IdentifyFileAndEmbedSources**: `--pdfa a3u --attach-sources` is
+passed; the file identifies itself as PDF/A-3u and embeds the Markdown source as an attachment, a run without the
+options does neither, and a level that does not exist exits with code 1. This scenario is tested by
+`PrintMarkTool_PdfAAndAttachSourcesOptions_Provided_IdentifyFileAndEmbedSources`.
+
+**PrintMarkTool_PdfAWithSignatureFields_Provided_ReportsErrorAndWritesNothing**: A project with a signature part that
+writes empty signature fields is compiled without a level, which writes the file, and with `--pdfa a3u`, which gives an
+`Error:` line with `PM0032` that says PDF/A cannot be combined with empty signature fields, exit code 1, and no file.
+This scenario is tested by `PrintMarkTool_PdfAWithSignatureFields_Provided_ReportsErrorAndWritesNothing`.
+
+**PrintMarkTool_AttachSources_FromTwoWorkingFolders_NamesAreRelativeAndBytesIdentical**: A project in a subfolder that
+embeds its sources and its own file, and the same Markdown files given with `--attach-sources`, are each compiled from
+the scratch folder and from the subfolder; the embedded names are the paths relative to the project folder (`a.md`,
+`printmark.yaml`, `sub/b.md`) or to the common folder of the files (`a.md`, `sub/b.md`), the same from both folders, and
+the two files of each pair are identical byte for byte. This scenario is tested by
+`PrintMarkTool_AttachSources_FromTwoWorkingFolders_NamesAreRelativeAndBytesIdentical`.
+
+**PrintMarkTool_AttachFiles_ReachedThroughParentFolder_NamesAndBytesIdentical**: A project in a subfolder attaches a
+file beside the subfolder (`../other/n.txt`) and a file that leaves the subfolder and comes back below it
+(`../docs/sub/back.txt`); it is compiled from the scratch folder and from the subfolder, where the first path starts
+with `..`. The embedded names are `n.txt` and `sub/back.txt` in both builds and the two files are identical byte for
+byte. This scenario is tested by `PrintMarkTool_AttachFiles_ReachedThroughParentFolder_NamesAndBytesIdentical`.
+
+**PrintMarkTool_ProjectFiles_LogOrOutputIsAFileOfTheProject_ReportsErrorAndKeepsFiles**: With a project, the `--log`
+path is the project file, an input of the project, and the output of the project, and the `-o` path is the project file;
+each run exits with code 1 with the error that names the collision (the log is opened only after the project is loaded,
+and is compared with everything that the project names), the project file and the input keep their content, and no
+output file appears. This scenario is tested by
+`PrintMarkTool_ProjectFiles_LogOrOutputIsAFileOfTheProject_ReportsErrorAndKeepsFiles`.
+
+**PrintMarkTool_FileAccessWithin_InputOutsideRoot_IsRefused**: A project in the working folder lists a file outside it
+and `--file-access within` is passed; the tool exits with code 1, names the file, and writes no output. This scenario is
+tested by `PrintMarkTool_FileAccessWithin_InputOutsideRoot_IsRefused`.
+
+**PrintMarkTool_FileAccessWithin_ThemeOutsideRoot_IsRefused**: A theme file outside the working folder is named with
+`--theme` and `--file-access within` is passed; the tool exits with code 1, names the roots in the error, and writes no
+output. This scenario is tested by `PrintMarkTool_FileAccessWithin_ThemeOutsideRoot_IsRefused`.
+
+**PrintMarkTool_Help_ListsProjectOptions**: `--help` is passed; the usage text names `--project`, `--meta`, `--strict`,
+`--theme`, and the project argument, with exit code 0. This scenario is tested by
+`PrintMarkTool_Help_ListsProjectOptions`.

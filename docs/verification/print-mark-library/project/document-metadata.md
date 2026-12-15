@@ -1,0 +1,53 @@
+### DocumentMetadata Verification
+
+This document describes the unit-level verification strategy for the `DocumentMetadata` unit.
+
+#### Verification Approach
+
+The unit is verified by unit tests in `Project/DocumentMetadataTests.cs` that build metadata trees from YAML text read
+with `YamlReader` (a documented dependency, used for real) or directly from the value types, and assert on what a
+consumer can observe: values read by path, the flattened list, the result of layering and of `With`, the diagnostics,
+and the PDF information. Nothing is mocked and no file is read.
+
+#### Test Environment
+
+No setup beyond the standard test runner: the tests use only in-memory values.
+
+#### Acceptance Criteria
+
+All scenarios pass on every target framework. A value found at the wrong path, a level that wins wrongly, an original
+that changes when a copy is made, or a wrong mapping to the PDF information is a failure.
+
+#### Test Scenarios
+
+- `DocumentMetadata_TryGet_DottedPath_FindsNestedValues`: map keys and list indexes reach nested values, with their
+  origin; missing paths are reported and the empty path is the tree itself.
+- `DocumentMetadata_TryGet_PathBoundaries_NullThrowsAndOutOfRangeFindsNothing`: a null path raises
+  `ArgumentNullException`; the last list index is found and an index past the end, a negative index, a non-numeric
+  segment on a list, and an empty trailing segment find nothing.
+- `DocumentMetadata_Flatten_Tree_GivesSortedDottedPaths`: every text value by sorted dotted path.
+- `MetaMap_With_DottedPath_SetsNestedValueWithoutChangingOriginal`: nested paths create maps, list items are addressed,
+  the original is unchanged, and a path with an empty segment is refused.
+- `MetaMap_Entries_KeepFirstAddedOrderThroughMergeAndWith`: with keys that no sort or hash order would give in that
+  sequence, the entries stay in the order first added through creation (a repeated key keeps its place and takes the
+  last value), `Merge`, and `With`.
+- `DocumentMetadata_FromYaml_NoneKeyword_BecomesEmptyText`: the plain word `none` is empty text and an empty file is an
+  empty map.
+- `DocumentMetadata_FromRoot_ListRoot_ReportsProblem`: a root that is not a map is reported with the given severity.
+- `DocumentMetadata_FrontMatterLevels_Blocks_AreReadInOrderWithWarnings`: three front matter blocks (two good ones that
+  share a key, one with a list root) give three levels in order, the later block wins when they are layered, and the
+  broken block is one warning that names its file.
+- `DocumentMetadata_Layer_Levels_MergeMapsAndReplaceScalarsAndLists`: maps merge by key, scalars and lists replace, and
+  the later level wins.
+- `DocumentMetadata_ToPdfInfo_StructuredMetadata_MapsToInfo`: authors as a list of maps, subject from the description,
+  language from `lang`, and keywords as a list.
+- `DocumentMetadata_ToPdfInfo_ScalarKeywordsAndNothingElse_MapsKeywordsOnly`: comma-separated keywords and absent
+  fields.
+- `DocumentMetadata_ToPdfInfo_BlankAndPrecedence_FallBackInOrder`: a blank subject or language falls back to the
+  description or `lang`, a blank title and author give nothing, and the preferred key wins when both are set.
+- `DocumentMetadata_ToPdfInfo_AuthorShapes_MapToNames`: one text, a list of texts, a list of maps with a name, one map
+  with a name, and a mixed list in which blank and nameless entries are skipped each give the joined names.
+
+The parsing of front matter from a Markdown file is not a scenario of this unit: it is verified by
+`MarkdownParser_Parse_FrontMatter_SurfacedWithOffsetAndNotPrinted` in `MarkdownParserTests.cs`, which belongs to the
+Markdown parser unit.

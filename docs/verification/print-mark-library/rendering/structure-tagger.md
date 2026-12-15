@@ -6,7 +6,8 @@ This document describes the unit-level verification strategy for the `StructureT
 
 The unit is verified by unit tests in `Rendering/StructureTaggerTests.cs` that create a real PDF document with PdfKit,
 create structure nodes by hand, and assert on the elements that the tagger returns (their standard type, parent, and
-whether they are open), on the number of open elements, and on the annotations of a page. Nothing is mocked; the
+whether they are open), on the number of open elements, on the annotations of a page, and, for the details of tables and
+figures, on the saved file read back. Nothing is mocked; the
 structure builder of PdfKit is a documented dependency.
 
 #### Test Environment
@@ -21,7 +22,9 @@ not open is a failure.
 
 #### Test Scenarios
 
-- `StructureTagger_TypeOf_EveryKind_MapsToStandardType`: each kind of node maps to its standard type.
+- `StructureTagger_TypeOf_EveryKind_MapsToStandardType`: each kind of node (paragraph, list kinds, quotation, code,
+  division, link, the table kinds, caption, figure, table of contents, and table of contents item) maps to its standard
+  type.
 - `StructureTagger_TypeOf_Heading_UsesOutlineDepthNotWrittenLevel`: a heading is tagged by its outline depth, falls back
   to the written level without a depth, and never exceeds level 6.
 - `StructureTagger_Arguments_UnknownKindAndNull_AreRejected`: an unknown kind and null arguments are rejected.
@@ -34,3 +37,7 @@ not open is a failure.
   refused after it has ended; null arguments are rejected.
 - `StructureTagger_Finish_OpenElements_AreEndedAndDocumentCanBeSaved`: after finishing nothing is open and the document
   can be saved.
+- `StructureTagger_Enter_TableAndFigureNodes_CarryScopeSpanAndAlternativeText`: in the saved file a header cell has the
+  column scope, a cell that spans two columns has a column span of 2, and a figure has its alternative text.
+- `StructureTagger_AddDestinationArea_OpenAndClosedElement_AddsOnlyWhenOpen`: the area of a link inside the document is
+  added while the element is open and refused before it is entered; null arguments are rejected.

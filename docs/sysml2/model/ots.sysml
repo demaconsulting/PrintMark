@@ -13,6 +13,16 @@ package OtsDependencies {
         }
     }
 
+    part def YamlDotNet {
+        doc /* Runtime OTS: YamlDotNet, the YAML library whose pull parser the project reader builds its tree from. */
+
+        metadata info : SoftwareInfo {
+            designFiles = ("docs/design/ots/yaml-dot-net.md");
+            verificationFiles = ("docs/verification/ots/yaml-dot-net.md");
+            requirementFiles = ("docs/reqstream/ots/yaml-dot-net.yaml");
+        }
+    }
+
     part def LiberationFonts {
         doc /* Runtime OTS: the Liberation Fonts (Sans, Serif, and Mono in four styles), bundled unmodified and embedded in the compiled documents. */
 

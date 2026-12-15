@@ -7,17 +7,18 @@ package PrintMarkLibrary_BlockLayouter {
     }
 
     attribute def RowText :> RowItem {
-        doc /* One line of text inside a row. */
+        doc /* One line of text inside a row; decoration text (line numbers, invisible anchors) is drawn but is not part of the structure. */
         attribute x : Real;
         attribute top : Real;
         attribute height : Real;
         attribute baseline : Real;
         attribute line : PrintMarkLibrary_LineBreaker::TextLine;
         attribute node : PrintMarkLibrary_PageLayout::StructureNode;
+        attribute decoration : Boolean;
     }
 
     attribute def RowFill :> RowItem {
-        doc /* A filled rectangle spanning the full height of its row (a code panel or a quotation bar). */
+        doc /* A filled rectangle spanning the full height of its row (a code panel, a quotation bar, an admonition fill, or a table fill). */
         attribute x : Real;
         attribute width : Real;
         attribute color : PrintMarkLibrary_Theme::Rgb;
@@ -31,6 +32,57 @@ package PrintMarkLibrary_BlockLayouter {
         attribute color : PrintMarkLibrary_Theme::Rgb;
     }
 
+    attribute def RowBox :> RowItem {
+        doc /* A filled box at a position inside its row (a table line, an admonition border, or a signature line). */
+        attribute x : Real;
+        attribute top : Real;
+        attribute width : Real;
+        attribute height : Real;
+        attribute color : PrintMarkLibrary_Theme::Rgb;
+    }
+
+    attribute def RowImage :> RowItem {
+        doc /* A picture placed in its row, with the figure element it belongs to (none for decoration). */
+        attribute x : Real;
+        attribute top : Real;
+        attribute width : Real;
+        attribute height : Real;
+        attribute node : PrintMarkLibrary_PageLayout::StructureNode [0..1];
+    }
+
+    attribute def RowCellAnchor :> RowItem {
+        doc /* An empty table cell that has to exist in the structure. */
+        attribute x : Real;
+        attribute width : Real;
+        attribute node : PrintMarkLibrary_PageLayout::StructureNode;
+    }
+
+    attribute def RowSignatureField :> RowItem {
+        doc /* An empty PDF signature field above a signature line, with the name it is written under. */
+        attribute x : Real;
+        attribute top : Real;
+        attribute width : Real;
+        attribute height : Real;
+        attribute fieldName : String;
+        attribute node : PrintMarkLibrary_PageLayout::StructureNode;
+    }
+
+    attribute def HeadingMark {
+        doc /* A heading as the page furniture sees it: its written level, its text without number, and its section number. */
+        attribute level : Integer;
+        attribute headingText : String;
+        attribute number : String [0..1];
+    }
+
+    attribute def NavMark {
+        doc /* A destination that starts at a row (a heading or the caption of a table or figure), for links, bookmarks, and lists. */
+        attribute kind : String;
+        attribute dest : String;
+        attribute label : String;
+        attribute navText : String;
+        attribute depth : Integer;
+    }
+
     attribute def FlowRow {
         doc /* The smallest piece of vertical flow: one line of a block, with the space above it and the rules for where a page may break around it. */
         attribute gapBefore : Real;
@@ -39,16 +91,32 @@ package PrintMarkLibrary_BlockLayouter {
         attribute keepWithNext : Boolean;
         attribute groupLine : Integer;
         attribute groupLineCount : Integer;
+        attribute mark : HeadingMark [0..1];
+        attribute nav : NavMark [0..1];
+        attribute startsPage : Boolean;
+        attribute isTableHeader : Boolean;
+        attribute artifact : Boolean;
     }
 
     part def BlockLayouter {
-        doc /* Turns the blocks of a document into rows (lines of text, panels, bars, and rules with spacing and page-break rules) in reading order, positioned horizontally, tied to their structure elements, without knowing where the pages end. The row types are part of this unit. */
+        doc /* Turns the blocks of a document into rows (lines of text, panels, bars, lines, pictures, and rules with spacing and page-break rules) in reading order, positioned horizontally, tied to their structure elements, without knowing where the pages end: text, headings, lists, quotations, code, admonitions, tables, figures, the signatory blocks of a part or a cover, and the table of contents and lists of figures and tables. The row types are part of this unit. */
 
         metadata info : SoftwareInfo {
             sourceFiles = (
                 "src/DemaConsulting.PrintMark/Layout/BlockLayouter.cs",
+                "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Code.cs",
+                "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Figures.cs",
+                "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Signatories.cs",
+                "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Tables.cs",
+                "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Toc.cs",
                 "src/DemaConsulting.PrintMark/Layout/FlowRow.cs");
-            testFiles = ("test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterTests.cs");
+            testFiles = (
+                "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterFigureTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterSignatoryTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/TableLayoutTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/FigureLayoutTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/CodeBlockTests.cs");
             designFiles = ("docs/design/print-mark-library/layout/block-layouter.md");
             verificationFiles = ("docs/verification/print-mark-library/layout/block-layouter.md");
             requirementFiles = ("docs/reqstream/print-mark-library/layout/block-layouter.yaml");
@@ -61,5 +129,17 @@ package PrintMarkLibrary_BlockLayouter {
         dependency BlockLayouter to PrintMarkLibrary_PageLayout::PageLayout;
         dependency BlockLayouter to PrintMarkLibrary_Theme::Theme;
         dependency BlockLayouter to PrintMarkLibrary_DocumentModel::DocumentModel;
+
+        // Tables and signer tables get their column widths from the table layouter, figures their pictures from the
+        // image library, signatory blocks their numbered signers from the signatory model, and code blocks their
+        // tokens from the code highlighter
+        dependency BlockLayouter to PrintMarkLibrary_TableLayouter::TableLayouter;
+        dependency BlockLayouter to PrintMarkLibrary_ImageLibrary::ImageLibrary;
+        dependency BlockLayouter to PrintMarkLibrary_SignatoryModel::SignatoryModel;
+        dependency BlockLayouter to PrintMarkLibrary_CodeHighlighter::CodeHighlighter;
+
+        // The empty text of a signatory group is a field template, and a generated part is asked for by its part kind
+        dependency BlockLayouter to PrintMarkLibrary_FieldTemplate::FieldTemplate;
+        dependency BlockLayouter to PrintMarkLibrary_ProjectFile::ProjectFile;
     }
 }

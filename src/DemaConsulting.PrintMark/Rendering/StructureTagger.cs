@@ -82,7 +82,18 @@ internal sealed class StructureTagger
             StructureKind.ListBody => PdfStandardStructureType.LBody,
             StructureKind.BlockQuote => PdfStandardStructureType.BlockQuote,
             StructureKind.CodeBlock => PdfStandardStructureType.Code,
+            StructureKind.Division => PdfStandardStructureType.Div,
             StructureKind.Link => PdfStandardStructureType.Link,
+            StructureKind.Table => PdfStandardStructureType.Table,
+            StructureKind.TableHead => PdfStandardStructureType.THead,
+            StructureKind.TableBody => PdfStandardStructureType.TBody,
+            StructureKind.TableRow => PdfStandardStructureType.TR,
+            StructureKind.TableHeaderCell => PdfStandardStructureType.TH,
+            StructureKind.TableCell => PdfStandardStructureType.TD,
+            StructureKind.Caption => PdfStandardStructureType.Caption,
+            StructureKind.Figure => PdfStandardStructureType.Figure,
+            StructureKind.Toc => PdfStandardStructureType.TOC,
+            StructureKind.TocItem => PdfStandardStructureType.TOCI,
             _ => throw new ArgumentOutOfRangeException(nameof(node), node.Kind, "Unknown structure kind.")
         };
     }
@@ -117,7 +128,26 @@ internal sealed class StructureTagger
         for (var i = shared; i < path.Count; i++)
         {
             var parent = i == 0 ? _document : _open[i - 1].Element;
-            _open.Add((path[i], Structure.BeginElement(TypeOf(path[i]), parent)));
+            var element = Structure.BeginElement(TypeOf(path[i]), parent);
+
+            // A header cell heads its column, and a cell that spans columns says how many
+            if (path[i].Kind == StructureKind.TableHeaderCell)
+            {
+                element.SetTableScope(PdfStructureTableScope.Column);
+            }
+
+            if (path[i].ColumnSpan > 1)
+            {
+                element.SetCellSpan(1, path[i].ColumnSpan);
+            }
+
+            // A figure is described for readers who cannot see it
+            if (path[i].Kind == StructureKind.Figure)
+            {
+                element.AlternateDescription = path[i].Alt;
+            }
+
+            _open.Add((path[i], element));
         }
 
         return _open[^1].Element;
@@ -149,6 +179,34 @@ internal sealed class StructureTagger
         }
 
         var annotation = page.AddLinkAnnotation(area, uri, description);
+        _open[entry].Element.AddAnnotation(page, annotation);
+        return true;
+    }
+
+    /// <summary>
+    ///     Adds the clickable area of a link that jumps to a destination inside the document to the element of the link.
+    /// </summary>
+    /// <param name="page">The page that holds the area. Must not be null.</param>
+    /// <param name="link">The link node; its element must be open (the link text was just drawn). Must not be null.</param>
+    /// <param name="area">The clickable rectangle in PDF page coordinates.</param>
+    /// <param name="destination">The name of the destination. Must not be null.</param>
+    /// <param name="description">The description of the link for assistive technology; the text of the link.</param>
+    /// <returns><see langword="true"/> when the area was added; <see langword="false"/> when the element is not open.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="page"/>, <paramref name="link"/>, <paramref name="destination"/>, or <paramref name="description"/> is null.</exception>
+    public bool AddDestinationArea(PdfPage page, StructureNode link, PdfRectangle area, string destination, string description)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        ArgumentNullException.ThrowIfNull(link);
+        ArgumentNullException.ThrowIfNull(destination);
+        ArgumentNullException.ThrowIfNull(description);
+
+        var entry = _open.FindIndex(open => ReferenceEquals(open.Node, link));
+        if (entry < 0)
+        {
+            return false;
+        }
+
+        var annotation = page.AddNamedDestinationLink(area, destination, description);
         _open[entry].Element.AddAnnotation(page, annotation);
         return true;
     }

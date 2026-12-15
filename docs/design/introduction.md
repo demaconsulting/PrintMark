@@ -28,41 +28,53 @@ software items, specifically:
 - **Compiler (Unit)** — The public entry point, its options and result, and the public input and report types
 - **MarkdownParser (Unit)** — Turns Markdown sources into the document model, with fallbacks and diagnostics
 - **DocumentModel (Unit)** — The format-independent document description
-- **Theming (Subsystem)** — Page geometry and appearance, with the **Theme** and **BuiltInTheme** units
+- **CodeHighlighter (Unit)** — The dependency-free token scanner for C#, PowerShell, JSON, YAML, and XML code
+- **Project (Subsystem)** — The project file, the Pandoc import, and the document metadata, with the **YamlReader**,
+  **ProjectFile**, **ProjectLoader**, **PandocImport**, and **DocumentMetadata** units
+- **Navigation (Subsystem)** — Heading anchors and cross-file link targets, with the **AnchorSlug** and **LinkTargets**
+  units
+- **Theming (Subsystem)** — YAML themes, their layering, page templates, and field substitution, with the **Theme**,
+  **BuiltInTheme**, **ThemeLayers**, **ThemeBinder**, **PageTemplate**, and **FieldTemplate** units
 - **Layout (Subsystem)** — Document and theme to pages of positioned content, with the **FontLibrary**,
-  **LineBreaker**, **BlockLayouter**, **Paginator**, and **PageLayout** units
+  **LineBreaker**, **BlockLayouter**, **TableLayouter**, **ImageLibrary**, **SignatoryModel**, **Paginator**,
+  **PageNumbering**, **PageLayerPainter**, **BoxMath**, and **PageLayout** units
 - **Rendering (Subsystem)** — Pages of positioned content to a tagged PDF file, with the **PdfRenderer** and
   **StructureTagger** units
-- **PrintMarkTool (System)** — The `printmark` command-line tool that compiles Markdown files into one PDF file
+- **PrintMarkTool (System)** — The `printmark` command-line tool that compiles Markdown files or a project into one
+  PDF file
 - **Program (Unit)** — The entry point of the tool: help command, dispatch, and exit code
 - **Cli (Subsystem)** — The command-line interface, with the **Context**, **HelpCommand**, and **CompileCommand** units
 - **SelfTest (Subsystem)** — The self-validation behind `--validate`, with the **Validation** unit
 
-The following runtime OTS items and the Shared Package are also covered. They are consumed by the library or the tool at
+The following runtime OTS items and Shared Packages are also covered. They are consumed by the library or the tool at
 run time, but PrintMark delivers only some of them itself: the Liberation Fonts are shipped inside the library assembly
-(with their license) and the help cards inside the tool assembly, while Markdig, HelpCards, TestResults, PdfKit, and
-FileScope are packages that NuGet restores as dependencies of the PrintMark packages and that PrintMark does not
-redistribute:
+(with their license) and the help cards inside the tool assembly, while Markdig, YamlDotNet, HelpCards, TestResults,
+PdfKit, FileScope, and CanvasNet are packages that NuGet restores as dependencies of the PrintMark packages and that
+PrintMark does not redistribute:
 
 - **Markdig** — Markdown parser (a package dependency of the library)
+- **YamlDotNet** — YAML parser whose events the project reader turns into a small tree (a package dependency of the
+  library)
 - **Liberation Fonts** — bundled typefaces, shipped in the library assembly and embedded in the output
 - **HelpCards** — built-in help of the tool, served from help cards embedded in the tool assembly (the HelpCards
   package renders them)
 - **TestResults** — writes the self-validation results of the tool as TRX or JUnit XML (a package dependency of the
   tool)
-- **PdfKit** (Shared Package) — PDF writing and font embedding (a package dependency consumed by the library)
+- **PdfKit** (Shared Package) — PDF writing, font embedding, navigation, attachments, PDF/A-3, and empty signature
+  fields (the `PdfKit.Core` and `PdfKit.Signing` packages, consumed by the library)
 - **FileScope** (Shared Package) — safe, consistent file and path access with a caller-chosen link mode (a package
   dependency consumed by the library and the tool)
+- **CanvasNet** (Shared Package) — draws SVG pictures and diagram sources (the `CanvasNet.Viewer` package, consumed by
+  the library)
 
 The following OTS items are also covered. All of them are OTS tools that build, test, and
 document the library and the tool but never ship with them:
 
 - **ApiMark** — Markdown API reference generation tool
 - **BuildMark** — build-notes documentation tool
-- **CanvasNet** — Pandoc-filter diagram rendering tool
+- **CanvasNet tool** — authoring-time diagram and picture renderer, and CI self-validation
 - **FileAssert** — document assertion tool
 - **LintMark** — Markdown lint and auto-fix tool
-- **Pandoc** — Markdown-to-HTML conversion tool
 - **ReqStream** — requirements traceability tool
 - **ReviewMark** — file review enforcement tool
 - **SarifMark** — SARIF report conversion tool
@@ -71,9 +83,10 @@ document the library and the tool but never ship with them:
 - **SysML2Tools** — architecture model lint and diagram rendering tool
 - **TextLint** — spell-checking tool
 - **VersionMark** — tool-version documentation tool
-- **WeasyPrint** — HTML-to-PDF conversion tool
 - **xUnit** — unit-testing framework
 - **YamlLint** — YAML lint and auto-fix tool
+
+The documents of the repository are built by PrintMark itself, so the repository has no HTML or Pandoc tool chain.
 
 Version applicability: This design applies to all versions of the PrintMark.
 
@@ -97,24 +110,35 @@ the OTS tools listed in Scope never ship, so they are the parts of the `Toolchai
 ![Software Structure](SoftwareStructureView.svg)
 
 The structure view shows the two systems of the repository, PrintMarkLibrary and PrintMarkTool. PrintMarkLibrary
-consists of three units directly under it (`Compiler`, `MarkdownParser`, and `DocumentModel`), the `Theming` subsystem
-with its two units (`Theme` and `BuiltInTheme`), the `Layout` subsystem with its five units (`FontLibrary`,
-`LineBreaker`, `BlockLayouter`, `Paginator`, and `PageLayout`), and the `Rendering` subsystem with its two units
-(`PdfRenderer` and `StructureTagger`). Its runtime OTS items (Markdig and the Liberation Fonts) and its Shared Packages
-(PdfKit and FileScope) are parts of the system in the model. PrintMarkTool consists of one unit directly under it
-(`Program`), the `Cli` subsystem with its three units (`Context`, `HelpCommand`, and `CompileCommand`), and the
-`SelfTest` subsystem with its unit `Validation`; its runtime OTS items are HelpCards and TestResults, and its Shared
-Package is FileScope. The tool uses the library only through the public API of the `Compiler` unit.
+consists of four units directly under it (`Compiler`, `MarkdownParser`, `DocumentModel`, and `CodeHighlighter`), the
+`Project` subsystem with its five units (`YamlReader`, `ProjectFile`, `ProjectLoader`, `PandocImport`, and
+`DocumentMetadata`), the `Navigation` subsystem with its two units (`AnchorSlug` and `LinkTargets`), the `Theming`
+subsystem with its six units (`Theme`, `BuiltInTheme`, `ThemeLayers`, `ThemeBinder`, `PageTemplate`, and
+`FieldTemplate`), the `Layout` subsystem with its eleven units (`FontLibrary`, `LineBreaker`, `BlockLayouter`,
+`TableLayouter`, `ImageLibrary`, `SignatoryModel`, `Paginator`, `PageNumbering`, `PageLayerPainter`, `BoxMath`, and
+`PageLayout`), and the `Rendering` subsystem with its two units (`PdfRenderer` and `StructureTagger`). Its runtime OTS
+items (Markdig, YamlDotNet, and the Liberation Fonts) and its Shared Packages (PdfKit, FileScope, and CanvasNet) are
+parts of the system in the model. PrintMarkTool consists of one unit directly under it (`Program`), the `Cli` subsystem
+with its three units (`Context`, `HelpCommand`, and `CompileCommand`), and the `SelfTest` subsystem with its unit
+`Validation`; its runtime OTS items are HelpCards and TestResults, and its Shared Package is FileScope. The tool uses
+the library only through the public API of the `Compiler` unit.
 
 The diagram below complements the structure view by showing the library in its run-time context: the `printmark` tool or
-an application calls the public entry point of the library (`Compiler`), which runs the parser, the `Layout` subsystem,
-and the `Rendering` subsystem in order, and the library relies on Markdig, the Liberation Fonts, PdfKit, and FileScope
-(every file that it reads or writes goes through the scope of the caller). The `Theming` subsystem supplies the page
-geometry and styles to the layout. The SysML2 model remains the authority when the diagram and the model disagree.
+an application calls the public entry point of the library (`Compiler`) with Markdown files, a project file or Pandoc
+defaults, theme files, and options. The `Compiler` runs four stages in order: the `Project` subsystem loads the document
+(the project file, the layered metadata, the parts, and the attachments), the `MarkdownParser` turns the Markdown into
+the `DocumentModel`, the `Layout` subsystem turns the model into pages, and the `Rendering` subsystem writes the tagged
+PDF file, with PDF/A-3 identification and attachments when asked for, and reports the diagnostics. The `Theming`
+subsystem supplies the page templates and styles to the layout, and the `Navigation` subsystem supplies the anchors and
+link targets that the parser, the layout, and the renderer use. The library relies on Markdig, YamlDotNet, the
+Liberation Fonts, PdfKit, FileScope, and CanvasNet (every file that it reads or writes goes through the scope of the
+caller). The SysML2 model remains the authority when the diagram and the model disagree.
 
-![Architecture of PrintMark: the printmark tool or an application calls the Compiler of the library, which runs the
-Markdown parser, the layout engine, and the PDF renderer, and returns a tagged PDF file, the page count, and
-diagnostics](architecture.svg)
+![Architecture of PrintMark: the printmark tool or an application calls the Compiler of the library, which takes
+Markdown files, a project file, theme files, and options and runs the Project, MarkdownParser, Layout, and Rendering
+stages in order, supported by Navigation and Theming, to produce a tagged PDF file, optional PDF/A-3 identification and
+attachments, the page count, and diagnostics; Markdig, YamlDotNet, the Liberation Fonts, PdfKit, FileScope, and
+CanvasNet are the runtime dependencies](architecture.svg)
 
 ## Folder Layout
 
@@ -128,30 +152,81 @@ src/DemaConsulting.PrintMark/
 ├── CompileResult.cs            — Public result: diagnostics and page count (Compiler unit)
 ├── MarkdownSource.cs           — Public named Markdown input (Compiler unit)
 ├── PageSize.cs                 — Public paper size enumeration (Compiler unit)
+├── PdfALevel.cs                — Public PDF/A conformance level enumeration (Compiler unit)
+├── PrintMarkProject.cs         — Public loaded project that the compiler compiles (Compiler unit)
+├── ProjectOverrides.cs         — Public command-line overrides of a project (Compiler unit)
+├── GeneratedParts.cs           — Generated revision-history and signatory parts (Compiler unit)
 ├── Diagnostic.cs               — Public report type (Compiler unit)
 ├── DiagnosticSeverity.cs       — Public severity enumeration (Compiler unit)
 ├── DiagnosticCodes.cs          — Stable diagnostic code constants (Compiler unit)
 ├── DocumentModel.cs            — Document, block, and inline model types (DocumentModel unit)
 ├── MarkdownParser.cs           — Markdig tree to document model conversion (MarkdownParser unit)
+├── MetaValue.cs                — Metadata value types (DocumentMetadata unit)
 ├── NamespaceDoc.cs             — Namespace documentation that ApiMark turns into the API reference landing page
+├── Highlighting/
+│   ├── CodeHighlighter.cs      — Entry point: language lookup and token scanning, code tokens (CodeHighlighter unit)
+│   ├── CodeToken.cs            — Token kinds, which decide the color (CodeHighlighter unit)
+│   ├── GenericScanner.cs       — Scanner for C-like and PowerShell-like code, and JSON (CodeHighlighter unit)
+│   ├── Languages.cs            — Language definitions and keyword tables (CodeHighlighter unit)
+│   ├── XmlScanner.cs           — XML scanner (CodeHighlighter unit)
+│   └── YamlScanner.cs          — YAML scanner (CodeHighlighter unit)
+├── Project/
+│   ├── YamlReader.cs           — YAML events to a node tree with positions (YamlReader unit)
+│   ├── YamlNode.cs             — Immutable YAML node tree (YamlReader unit)
+│   ├── YamlBinder.cs           — Typed access to YAML nodes (YamlReader unit)
+│   ├── ProjectFile.cs          — Project, part, run, and output specifications (ProjectFile unit)
+│   ├── DocumentSpec.cs         — Kinds and specifications of the parts of a document (ProjectFile unit)
+│   ├── AttachmentFile.cs       — Files to embed in the output (ProjectFile unit)
+│   ├── ProjectLoader.cs        — Loading, validating, and overriding a project (ProjectLoader unit)
+│   ├── PandocImport.cs         — Pandoc defaults and title files to a project (PandocImport unit)
+│   └── DocumentMetadata.cs     — Metadata map, precedence, and PDF information (DocumentMetadata unit)
+├── Navigation/
+│   ├── AnchorSlug.cs           — GitHub-compatible heading anchors (AnchorSlug unit)
+│   └── LinkTargets.cs          — Link targets between files, strict mode (LinkTargets unit)
 ├── Theming/
-│   ├── Theme.cs                — Typed page geometry and appearance values (Theme unit)
-│   └── BuiltInTheme.cs         — Default theme per paper size (BuiltInTheme unit)
+│   ├── Theme.cs                — Typed theme model (Theme unit)
+│   ├── Length.cs               — Length values and units (Theme unit)
+│   ├── TableStyle.cs           — Table style values (Theme unit)
+│   ├── FigureStyle.cs          — Figure style values (Theme unit)
+│   ├── NavigationStyle.cs      — Outline (bookmark) and navigation style values (Theme unit)
+│   ├── SignatoryStyle.cs       — Signatory block style values (Theme unit)
+│   ├── BuiltInTheme.cs         — Default theme per paper size (BuiltInTheme unit)
+│   ├── BuiltInThemeYaml.cs     — The built-in theme as YAML text (BuiltInTheme unit)
+│   ├── ThemeLayers.cs          — Layered loading of built-in, project, and override themes (ThemeLayers unit)
+│   ├── ThemeBinder.cs          — YAML nodes to theme values with diagnostics (ThemeBinder unit)
+│   ├── PageTemplate.cs         — Page masters, slots, rules, layers, and labels (PageTemplate unit)
+│   └── FieldTemplate.cs        — Field substitution in header and footer text (FieldTemplate unit)
 ├── Layout/
-│   ├── FontLibrary.cs         — Bundled font faces, measuring, and character substitution (FontLibrary unit)
-│   ├── LineBreaker.cs         — Greedy line breaking, justification, and code wrapping (LineBreaker unit)
-│   ├── BlockLayouter.cs       — Blocks to rows: lists, quotations, code, headings, spacing (BlockLayouter unit)
-│   ├── FlowRow.cs             — Row types produced by the block layouter (BlockLayouter unit)
-│   ├── Paginator.cs           — Rows to pages, header and footer, positions (Paginator unit)
-│   ├── PageLayout.cs          — Positioned-box types and structure elements (PageLayout unit)
+│   ├── FontLibrary.cs          — Bundled font faces, measuring, and character substitution (FontLibrary unit)
+│   ├── CustomFonts.cs          — Fonts that a theme names (FontLibrary unit)
+│   ├── LineBreaker.cs          — Greedy line breaking, justification, and code wrapping (LineBreaker unit)
+│   ├── BlockLayouter.cs        — Blocks to rows: lists, quotations, headings, spacing (BlockLayouter unit)
+│   ├── BlockLayouter.Code.cs   — Code blocks and admonitions (BlockLayouter unit)
+│   ├── BlockLayouter.Figures.cs      — Figures and captions (BlockLayouter unit)
+│   ├── BlockLayouter.Signatories.cs  — Signatory blocks (BlockLayouter unit)
+│   ├── BlockLayouter.Tables.cs — Tables (BlockLayouter unit)
+│   ├── BlockLayouter.Toc.cs    — Table of contents and lists of figures and tables (BlockLayouter unit)
+│   ├── FlowRow.cs              — Row types produced by the block layouter (BlockLayouter unit)
+│   ├── TableLayouter.cs        — Column widths of tables (TableLayouter unit)
+│   ├── ImageLibrary.cs         — Pictures: rasters, SVG, and diagrams (ImageLibrary unit)
+│   ├── SignatoryModel.cs       — Signers, groups, and signature fields (SignatoryModel unit)
+│   ├── Paginator.cs            — Rows to pages, header and footer, positions (Paginator unit)
+│   ├── PageNumbering.cs        — Page runs and labels (PageNumbering unit)
+│   ├── PageLayerPainter.cs     — Layers of a page template (PageLayerPainter unit)
+│   ├── LayerPainters.cs        — Values and painters of the layers of one page (PageLayerPainter unit)
+│   ├── BoxMath.cs              — Box placement and image fitting arithmetic of layers (BoxMath unit)
+│   ├── PageLayout.cs           — Positioned-box types and structure elements (PageLayout unit)
 │   └── Fonts/thirdparty/       — Bundled Liberation Fonts, license texts, and provenance note (Liberation Fonts OTS item)
 └── Rendering/
-    ├── PdfRenderer.cs         — Pages to a tagged PDF file: drawing, links, metadata (PdfRenderer unit)
-    └── StructureTagger.cs     — Structure elements of the tagged file in reading order (StructureTagger unit)
+    ├── PdfRenderer.cs          — Pages to a tagged PDF file: drawing, links, metadata, attachments (PdfRenderer unit)
+    └── StructureTagger.cs      — Structure elements of the tagged file in reading order (StructureTagger unit)
 ```
 
-Folders mirror subsystems (`Theming/`, `Layout/`, `Rendering/`); units directly under the system sit at the top of the
-project folder. The `Layout/Fonts/thirdparty/` folder is data of the Liberation Fonts OTS item, not a software unit.
+Folders mirror subsystems (`Project/`, `Navigation/`, `Theming/`, `Layout/`, `Rendering/`); units directly under the
+system sit at the top of the project folder, except the `CodeHighlighter` unit, whose files are in `Highlighting/`. The
+`Layout/Fonts/thirdparty/` folder is data of the Liberation Fonts OTS item, not a software unit. The documents of the
+repository itself are described by project files (`docs/*/printmark.yaml`) that the `printmark` tool compiles, with the
+theme `docs/theme/printmark-docs.theme.yaml`.
 
 ```text
 src/DemaConsulting.PrintMark.Tool/
@@ -180,14 +255,25 @@ Throughout this document:
 
 ## Companion Artifact Structure
 
-Each software item has corresponding artifacts in parallel directory trees:
+Each software item has corresponding artifacts in parallel directory trees. The two systems sit at the root of each
+tree as files named after the system (kebab-case); subsystems and units sit in folders named after their system and
+subsystem:
 
-- Requirements: `docs/reqstream/{system}/.../{item}.yaml` (kebab-case; the systems are `print-mark-library` and
-  `print-mark-tool`)
-- Design docs: `docs/design/{system}/.../{item}.md` (kebab-case)
-- Verification design: `docs/verification/{system}/.../{item}.md` (kebab-case)
-- Source code: `src/{Project}/.../{Item}.cs` (PascalCase for C#; the projects are `DemaConsulting.PrintMark` and
-  `DemaConsulting.PrintMark.Tool`)
+- System requirements: `docs/reqstream/{system}.yaml` (the systems are `print-mark-library` and `print-mark-tool`)
+- System design: `docs/design/{system}.md`
+- System verification design: `docs/verification/{system}.md`
+- System SysML2 model: `docs/sysml2/model/{system}.sysml`
+- System tests: `test/{Project}.Tests/` (the projects are `DemaConsulting.PrintMark` and
+  `DemaConsulting.PrintMark.Tool`; the file names are not tied to the system name)
+
+Subsystems and units follow nested patterns, in which `{item}` is the kebab-case name of a subsystem or a unit and the
+path between `{system}/` and `{item}` holds the names of its parent subsystems (a unit directly under a system has
+none):
+
+- Requirements: `docs/reqstream/{system}/.../{item}.yaml`
+- Design docs: `docs/design/{system}/.../{item}.md`
+- Verification design: `docs/verification/{system}/.../{item}.md`
+- Source code: `src/{Project}/.../{Item}.cs` (PascalCase for C#)
 - Tests: `test/{Project}.Tests/.../{Item}Tests.cs` (PascalCase for C#)
 - SysML2 model: `docs/sysml2/model/{system}/.../{item}.sysml` (kebab-case)
 - Review-sets: defined in `.reviewmark.yaml`
@@ -198,10 +284,9 @@ Runtime OTS items and Shared Packages have parallel artifacts that sit beside th
 - Design (integration and usage): `docs/design/ots/{ots-name}.md` and `docs/design/shared/{package-name}.md`
 - Verification: `docs/verification/ots/{ots-name}.md` and `docs/verification/shared/{package-name}.md`
 - Tests of runtime OTS items: `test/OtsSoftwareTests/{OtsName}Tests.cs` (never prefixed with a system name) for
-  Markdig, the Liberation Fonts, and TestResults; HelpCards is verified through the tests of the tool
-  (`test/DemaConsulting.PrintMark.Tool.Tests/`). Shared Packages are verified by direct tests of the package in
-  `test/OtsSoftwareTests/PdfKitTests.cs` and `test/OtsSoftwareTests/FileScopeTests.cs` and by tests of the system that
-  uses them
+  Markdig, YamlDotNet, the Liberation Fonts, TestResults, and HelpCards. Shared Packages are verified by direct tests of
+  the package in `test/OtsSoftwareTests/PdfKitTests.cs`, `test/OtsSoftwareTests/FileScopeTests.cs`, and
+  `test/OtsSoftwareTests/CanvasNetTests.cs` and by tests of the system that uses them
 - SysML2 model: `docs/sysml2/model/ots.sysml` and `docs/sysml2/model/shared.sysml`
 
 ## References

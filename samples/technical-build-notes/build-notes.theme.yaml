@@ -1,0 +1,122 @@
+---
+printmark-theme: 1
+name: Technical Build Notes
+extends: default
+palette: {ink: "#1A1A1A", rule: "#4B5563", accent: "#1D3557"}
+typography: {kerning: true, justify: true, widows: 2, orphans: 2}
+heading-numbers: {format: "{1}.{2}.{3}", depth: 3}
+signatories:
+  title: Signatures
+  groups:
+    - {id: authors, key: author, heading: Authors}
+    - {id: reviewers, key: reviewer, heading: Reviewers}
+    - {id: approvers, key: approver, heading: Approvers, empty: "N/A - {justification|no approver required}"}
+  columns:
+    - {field: name, header: Name, width: 19}
+    - {field: role, header: Role, width: 23}
+    - {field: company, header: Company, width: 26}
+    - {field: signature, header: Signature, width: 22}
+    - {field: date, header: Date, width: 10}
+  row-height: 38
+  line: {color: "#333333", width: 0.75, inset: 4, bottom-gap: 8}
+  anchors: {enabled: true, signature: '\s{n}\', date: '\d{n}\', color: "#FFFFFF", size: 3}
+revisions:
+  title: Revision History
+  columns:
+    - {field: version, header: Revision, width: 11}
+    - {field: date, header: Date, width: 15}
+    - {field: description, header: Description, width: 54}
+    - {field: author, header: Author, width: 20}
+styles:
+  body: {size: 10.5, color: $ink, line-height: 1.4, space-after: 7}
+  h1: {size: 16, color: $accent, space-before: 20, space-after: 8}
+  h2: {size: 12.5, color: $ink, space-before: 14, space-after: 5}
+  h3: {size: 11, color: $ink}
+  furn: {size: 8.5, color: $rule, line-height: 1.25}
+  table:
+    size: 9
+    line-height: 1.25
+    header-fill: $accent
+    header-color: "#FFFFFF"
+    header-bold: true
+    stripe-fill: "#EAF0F7"
+    borders: horizontal
+    border-color: "#B8C4D4"
+    header-rule-width: 0
+    padding: [3.5, 5]
+    caption: above
+    space-before: 4
+    space-after: 12
+  caption: {size: 9.5, color: $ink, space-before: 8, space-after: 4}
+  code: {size: 9, line-height: 1.3, padding: 6, space-after: 10, tokens: {keyword: "#9D1C2E"}}
+  admonitions:
+    note: {bar: $accent, title-color: $accent}
+  figure: {align: center, caption: below, space-before: 6, space-after: 12}
+  cover-id: {font: Liberation Serif, size: 13, bold: true, color: $ink, space-after: 6, align: center}
+  cover-title: {font: Liberation Serif, size: 26, bold: true, color: $ink, line-height: 1.15, space-after: 6,
+                align: center}
+  cover-sub: {font: Liberation Serif, size: 17, color: $ink, align: center}
+  meta-label: {font: Liberation Sans, size: 10, bold: true, color: $ink, space-after: 9}
+  meta-value: {font: Liberation Sans, size: 10, color: $ink, space-after: 9}
+page-templates:
+  default:
+    size: letter
+    margins: {top: 0.9in, bottom: 0.9in, left: 1in, right: 1in, gutter: 0.25in, mirror: true}
+    header-distance: 0.35in
+    footer-distance: 0.4in
+    header:
+      rule: {style: double, color: $rule, thickness: 4pt}
+      all:
+        left: ["{docnumber}-{version}", "{company-address}"]
+        right: ["{title} Build Notes", "Rev {docrev|-}"]
+    footer:
+      rule: {style: single, color: $rule, thickness: 1pt}
+      all: none
+      odd:
+        left: "{company} Proprietary, Confidential Information of {customer}"
+        right: "Page {page} of {pages}"
+      even:
+        left: "Page {page} of {pages}"
+        right: "{company} Proprietary, Confidential Information of {customer}"
+  legacy-cover:
+    inherits: default
+    layers:
+      - id: title
+        kind: text
+        box: {of: content, anchor: top, y: 1.1in, width: 100%}
+        text:
+          - {style: cover-id, text: "{docnumber}-{version}"}
+          - {style: cover-title, text: "{title}"}
+          - {style: cover-sub, text: "Build Notes"}
+      - {id: frame, kind: rect, stroke: {color: "#333333", width: 0.75pt},
+         box: {of: content, left: 0, right: 0, top: 3.5in, height: 1.9in}}
+      - id: labels
+        kind: text
+        box: {of: content, left: 0, right: 0, top: 3.5in, height: 1.9in}
+        padding: [0.2in, 0.25in]
+        align: left
+        text:
+          - {style: meta-label, text: "Document number:"}
+          - {style: meta-label, text: "Revision:"}
+          - {style: meta-label, text: "Author:"}
+          - {style: meta-label, text: "Reviewer:"}
+          - {style: meta-label, text: "Approver:"}
+          - {style: meta-label, text: "Date:"}
+          - {style: meta-label, text: "Status:"}
+          - {style: meta-label, text: "Prepared for:"}
+      - id: values
+        kind: text
+        box: {of: content, left: 1.9in, right: 0, top: 3.5in, height: 1.9in}
+        padding: [0.2in, 0.25in]
+        align: left
+        text:
+          - {style: meta-value, text: "{docnumber}-{version}"}
+          - {style: meta-value, text: "{docrev}"}
+          - {style: meta-value, text: "{author.0.name}"}
+          - {style: meta-value, text: "{reviewer.0.name}"}
+          - {style: meta-value, text: "{approver.0.name}"}
+          - {style: meta-value, text: "{date}"}
+          - {style: meta-value, text: "{status}"}
+          - {style: meta-value, text: "{customer}"}
+      - {id: note, kind: text, style: furn, box: {of: content, anchor: bottom, y: 0.3in, width: 100%},
+         align: center, text: "{justification}"}

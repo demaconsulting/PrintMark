@@ -38,7 +38,7 @@ sections:
               Markdig shall parse CommonMark inline content (emphasis and strong emphasis, code spans, links with
               their address, and images) into typed inlines.
             justification: |
-              Inline formatting, links, and the unsupported images that PrintMark reports all depend on being told
+              Inline formatting, links, and the images of figures all depend on being told
               apart in the syntax tree.
             tags: [ots]
             tests:
@@ -105,14 +105,39 @@ sections:
 
           - id: PrintMark-OTS-Markdig-PipeTables
             title: >-
-              Markdig shall parse pipe tables into a table of rows and cells, with the header row marked, when that
-              extension is enabled.
+              Markdig shall parse pipe tables into a table of rows and cells, with the header row marked, the alignment
+              of each column that its separator gives, and a width of each column, as a percentage of the table width,
+              that is proportional to the number of dashes in its separator, when that extension is enabled.
             justification: |
-              Tables are recognized so that they can be reported and written as text instead of being misread as
-              ordinary paragraphs.
+              Tables are recognized so that they can be laid out as tables, with the alignment and the proportions that
+              the author wrote, instead of being misread as ordinary paragraphs.
             tags: [ots]
             tests:
               - Markdig_Parse_PipeTables_ProducesRowsAndCells
+              - Markdig_Parse_PipeTableSeparator_GivesAlignmentAndRelativeWidths
+              - Markdig_Parse_PipeTableEqualSeparators_GivesEqualWidths
+
+          - id: PrintMark-OTS-Markdig-GridTables
+            title: >-
+              Markdig shall parse grid tables into a table of rows and cells, with the header row marked by the double
+              line, when that extension is enabled.
+            justification: |
+              Grid tables hold content that a pipe table cannot, and are recognized so that they can be laid out as
+              tables instead of being misread as ordinary paragraphs.
+            tags: [ots]
+            tests:
+              - Markdig_Parse_GridTables_ProducesRowsAndCells
+
+          - id: PrintMark-OTS-Markdig-CustomContainers
+            title: >-
+              Markdig shall parse a fenced container (`:::` followed by a name) into a container block that holds the
+              blocks between its fences and reports the text after the opening fence, when that extension is enabled.
+            justification: |
+              Admonitions and styled blocks are written as containers, and the name after the fence decides how the
+              blocks inside are shown.
+            tags: [ots]
+            tests:
+              - Markdig_Parse_CustomContainers_ProducesContainerWithInfoAndChildren
 
           - id: PrintMark-OTS-Markdig-Footnotes
             title: >-
@@ -137,12 +162,17 @@ sections:
               - Markdig_Parse_YamlFrontMatter_ProducesFrontMatterBlock
 
           - id: PrintMark-OTS-Markdig-SourcePositions
-            title: Markdig shall report the zero-based source line on which each block starts.
+            title: >-
+              Markdig shall report the zero-based source line on which each block starts, for top-level and nested
+              blocks (lists and list items, block quotes, fenced code, tables and their rows, custom containers, HTML
+              blocks, thematic breaks, and front matter).
             justification: |
-              Diagnostics must point at the line of the Markdown source that caused them.
+              Diagnostics must point at the line of the Markdown source that caused them, also when the block is
+              nested in another block or comes from an extension.
             tags: [ots]
             tests:
               - Markdig_Parse_SourcePositions_ReportZeroBasedLines
+              - Markdig_Parse_SourcePositionsOfNestedAndExtensionBlocks_ReportZeroBasedLines
 
           - id: PrintMark-OTS-Markdig-HtmlBlocks
             title: Markdig shall parse raw HTML into HTML blocks and shall tell HTML comments from other HTML.
@@ -154,11 +184,14 @@ sections:
 
           - id: PrintMark-OTS-Markdig-NestingLimit
             title: >-
-              Markdig shall refuse input nested beyond its limit with a catchable argument exception instead of
-              exhausting the stack.
+              Markdig shall parse block quotes nested up to 127 levels deep, and shall refuse input nested to 128
+              levels or deeper with a catchable argument exception instead of exhausting the stack.
             justification: |
               PrintMark must complete a document for any text; relying on a catchable exception (rather than a
-              process crash) lets it cut off pathological input and report it.
+              process crash) lets it cut off pathological input and report it. The boundary of 127 accepted levels is
+              the behavior of the Markdig version that the library pins (1.6.0); a Markdig update that moves the limit
+              must be noticed, so the tests exercise the boundary itself and not only a far larger depth.
             tags: [ots]
             tests:
               - Markdig_Parse_ExcessiveNesting_ThrowsArgumentException
+              - Markdig_Parse_NestingAtTheBoundary_ParsesJustBelowAndRefusesAtTheLimit

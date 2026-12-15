@@ -72,4 +72,15 @@
     <ProjectReference Include="..\..\src\DemaConsulting.PrintMark\DemaConsulting.PrintMark.csproj" />
   </ItemGroup>
 
+  <!-- Golden fixtures: frozen copies of the Pandoc defaults files that the documentation of this repository used before
+       it was built with PrintMark (laid out as in the repository, because their paths are relative to the repository
+       root), the real metadata files of the documentation, and the user guide source that the end-to-end test compiles -->
+  <ItemGroup>
+    <Content Include="Fixtures\PandocDocs\**\definition.yaml" Link="Fixtures\docs\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\docs\**\title.txt" LinkBase="Fixtures\docs" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\docs\user_guide\introduction.md" Link="Fixtures\docs\user_guide\introduction.md" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Samples\**" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Fixtures\Fonts\*.otf" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

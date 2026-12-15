@@ -1,0 +1,119 @@
+---
+# Software Unit Requirements for DocumentMetadata
+#
+# These requirements describe what the DocumentMetadata unit must do: hold the metadata of a document as a tree of text
+# values, lists, and maps that can be read and set by dotted path, layer several such trees with a fixed precedence, and
+# map the result to the document information of the PDF file. The unit also owns the metadata value types. Each is a
+# child of the Project subsystem requirement it helps satisfy.
+
+sections:
+  - title: PrintMarkLibrary Requirements
+    sections:
+      - title: Project Requirements
+        sections:
+          - title: DocumentMetadata Requirements
+            requirements:
+              - id: PrintMark-DocumentMetadata-Tree
+                title: >-
+                  The DocumentMetadata shall hold metadata as text values (with the file that declared them), lists, and
+                  maps, the entries of a map staying in the order they were first added, a key that is added again
+                  keeping its place.
+                justification: |
+                  Header and footer fields, output names, and the command line all name metadata by path; one
+                  predictable tree makes that possible, and a fixed order keeps every output that lists the entries
+                  stable. The order is a guarantee of the type by design, not a side effect of its storage.
+                tests:
+                  - MetaMap_Entries_KeepFirstAddedOrderThroughMergeAndWith
+                  - DocumentMetadata_TryGet_DottedPath_FindsNestedValues
+
+              - id: PrintMark-DocumentMetadata-Lookup
+                title: >-
+                  The DocumentMetadata shall read a value by dotted path (map keys and zero-based list indexes), give
+                  the whole tree for the empty path, find nothing for a path that does not exist (a list index past the
+                  end, a negative or non-numeric index, or a key below a text), and refuse a null path.
+                justification: |
+                  Fields name metadata by path; a path that is wrong must come out as no value, and never as a wrong
+                  value or a crash.
+                tests:
+                  - DocumentMetadata_TryGet_DottedPath_FindsNestedValues
+                  - DocumentMetadata_TryGet_PathBoundaries_NullThrowsAndOutOfRangeFindsNothing
+
+              - id: PrintMark-DocumentMetadata-Flatten
+                title: >-
+                  The DocumentMetadata shall list every text value of the tree by its dotted path, in the ordinal order
+                  of the paths.
+                justification: |
+                  Consumers that need every value (the fields of the parts, the command line) need one stable listing
+                  that does not depend on how the tree was built.
+                tests:
+                  - DocumentMetadata_Flatten_Tree_GivesSortedDottedPaths
+
+              - id: PrintMark-DocumentMetadata-ImmutableSet
+                title: >-
+                  The DocumentMetadata shall set a value by dotted path as a copy of the tree, creating the maps on the
+                  way and addressing the items of an existing list, without changing the original, and refuse a path
+                  with an empty segment.
+                justification: |
+                  Values that are only ever copied cannot be changed behind the back of another stage, and a malformed
+                  path from the command line must be refused instead of making a strange key.
+                tests:
+                  - MetaMap_With_DottedPath_SetsNestedValueWithoutChangingOriginal
+                  - MetaMap_Entries_KeepFirstAddedOrderThroughMergeAndWith
+
+              - id: PrintMark-DocumentMetadata-YamlConversion
+                title: >-
+                  The DocumentMetadata shall turn the tree of a YAML file into metadata with the plain word none as
+                  empty text and an empty file as an empty map.
+                justification: |
+                  Authors write metadata in YAML; none is the way to say that a value is deliberately empty.
+                tests:
+                  - DocumentMetadata_FromYaml_NoneKeyword_BecomesEmptyText
+
+              - id: PrintMark-DocumentMetadata-RootDiagnostics
+                title: >-
+                  The DocumentMetadata shall report a metadata file whose root is not a map as a diagnostic of code
+                  PM0012 with the severity that the caller chooses, and give an empty map for it.
+                justification: |
+                  A metadata file that is a list has no names for its values; the author must be told, and an optional
+                  file must be able to warn instead of stopping the build.
+                tests:
+                  - DocumentMetadata_FromRoot_ListRoot_ReportsProblem
+
+              - id: PrintMark-DocumentMetadata-FrontMatter
+                title: >-
+                  The DocumentMetadata shall read the front matter blocks of Markdown files, in order, as the lowest
+                  level of the metadata, one map for each block, reporting a block that is broken as a warning that
+                  names its file, so that a project and a list of plain files read the front matter in the same way.
+                justification: |
+                  The front matter travels with the Markdown file, and its values must reach the document whether the
+                  file is built alone or as part of a project; one reading for both makes the result the same.
+                tests:
+                  - DocumentMetadata_FrontMatterLevels_Blocks_AreReadInOrderWithWarnings
+
+              - id: PrintMark-DocumentMetadata-Layering
+                title: >-
+                  The DocumentMetadata shall layer metadata trees from the lowest to the highest level, merging maps key
+                  by key and letting a text value or a list at a higher level replace the one below, so that the later
+                  level always wins.
+                justification: |
+                  A document is described at several levels (front matter, files, project, command line); the rule that
+                  decides between them must be simple enough for an author to predict, and it deliberately differs from
+                  Pandoc, where front matter wins, so it must be stated.
+                tests:
+                  - DocumentMetadata_Layer_Levels_MergeMapsAndReplaceScalarsAndLists
+
+              - id: PrintMark-DocumentMetadata-PdfInformation
+                title: >-
+                  The DocumentMetadata shall map the metadata to the document information of the PDF file: the title,
+                  the authors (a text, a list of text, a map with a name, or a list of texts and maps with a name,
+                  joined with commas), the subject (else the description), the keywords (a list or one comma-separated
+                  text), and the language (else lang), the first key that is not blank winning and what is blank left
+                  out.
+                justification: |
+                  Viewers, search tools, and accessibility checks read the document information; it should come from the
+                  same metadata as the printed header, in the forms that authors and Pandoc users already write.
+                tests:
+                  - DocumentMetadata_ToPdfInfo_StructuredMetadata_MapsToInfo
+                  - DocumentMetadata_ToPdfInfo_ScalarKeywordsAndNothingElse_MapsKeywordsOnly
+                  - DocumentMetadata_ToPdfInfo_BlankAndPrecedence_FallBackInOrder
+                  - DocumentMetadata_ToPdfInfo_AuthorShapes_MapToNames

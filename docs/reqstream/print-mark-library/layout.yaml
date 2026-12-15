@@ -2,9 +2,13 @@
 # Subsystem Requirements for Layout
 #
 # These requirements describe what the Layout subsystem must do to turn a document and a theme into pages of
-# positioned content: measuring text with the bundled fonts, breaking it into lines, arranging blocks, and splitting the
-# result into pages. Each is a child of the system requirement it helps satisfy and links down to the unit requirements
-# of the FontLibrary, LineBreaker, BlockLayouter, Paginator, and PageLayout units.
+# positioned content: measuring text with the bundled and custom fonts, breaking it into lines, arranging blocks,
+# splitting the result into pages by the page templates of the theme, numbering the pages, decorating them with layers,
+# and giving the places that bookmarks and links jump to. Each is a child of the system requirement it helps satisfy and
+# links down to the unit requirements of the FontLibrary, LineBreaker, BlockLayouter, Paginator, PageLayout,
+# PageNumbering, PageLayerPainter, and BoxMath units. The requirements of the table, image, and signatory units
+# (TableLayouter, ImageLibrary, SignatoryModel) are children of the system requirements of tables, pictures, and
+# signatories directly.
 
 sections:
   - title: PrintMarkLibrary Requirements
@@ -61,6 +65,7 @@ sections:
               - PrintMark-LineBreaker-NonBreakingSpace
               - PrintMark-LineBreaker-HyphenBreaks
               - PrintMark-LineBreaker-LineBreaks
+              - PrintMark-LineBreaker-ZeroWidthBreaks
               - PrintMark-BlockLayouter-Paragraphs
 
           - id: PrintMark-Layout-Headings
@@ -135,18 +140,20 @@ sections:
               The Layout subsystem shall draw a code block in the fixed-pitch face on a shaded panel that stays
               continuous over its lines and over page breaks, keeping every character, indentation, and blank line as
               written (tabs are expanded to tab stops of four columns and nothing is reflowed or trimmed), and shall
-              wrap a line that is longer than the content width at the content edge between characters instead of
-              clipping it.
+              wrap a line that is longer than the content width at its spaces, continuing under a hanging indent, where
+              it has spaces to break at and between characters only where a word does not fit, instead of clipping it.
             justification: |
               Whitespace and line structure are part of code, and the panel marks where code starts and ends, also
               when a long listing runs across pages; a line that does not fit must stay readable in full instead of
-              being cut off at the margin.
+              being cut off at the margin, and breaking at spaces keeps the words of a listing whole.
             tests:
               - LayoutSubsystem_Paginate_CodeBlock_VerbatimMonospaceOnPanel
               - LayoutSubsystem_Paginate_CodeBlockAcrossPages_KeepsTextAndPanelContinuous
             children:
               - PrintMark-BlockLayouter-CodeBlocks
+              - PrintMark-BlockLayouter-CodeWrapping
               - PrintMark-LineBreaker-PreformattedWrap
+              - PrintMark-LineBreaker-StyledPreformattedWrap
               - PrintMark-Paginator-Decorations
               - PrintMark-Paginator-DecorationOrder
 
@@ -228,23 +235,37 @@ sections:
 
           - id: PrintMark-Layout-HeaderFooter
             title: >-
-              The Layout subsystem shall place the running header and footer of the theme on every page, inside the
-              margins, with the title, the page number, and the page count filled in.
+              The Layout subsystem shall place the running header and footer of the page template on every page, inside
+              the margins, as up to three cells (left, center, right) with the first-page, right-hand, and left-hand
+              rows that the template gives, with the title, the page number, the page count, the section, and the other
+              fields of the document filled in, and shall leave a cell that is too wide for the room that it shares with
+              the other cells shortened without running into them, and draw neither the row nor its rule on the first
+              page of a part whose template switches the first-page row off.
             justification: |
-              Page numbers and a title on every page keep loose pages identifiable and let readers refer to a page.
+              Page numbers and a title on every page keep loose pages identifiable and let readers refer to a page;
+              books and manuals put different text on the first page of a chapter and on left-hand and right-hand pages,
+              and a cover or opener that has no header must not show the rule of one.
             tests:
               - LayoutSubsystem_Paginate_RunningText_ShowsTitleAndPageNumbersOnEveryPage
+              - LayoutSubsystem_Paginate_PageRuns_NumberPagesAndFillTheRunningText
+              - LayoutSubsystem_Paginate_HeaderAndFooterFirstNone_FirstPageHasNoRowAndNoRule
+              - LayoutSubsystem_Paginate_OverfullHeaderRow_CellsStayInsideTheFrame
             children:
               - PrintMark-Paginator-RunningText
               - PrintMark-Paginator-RunningTextFit
+              - PrintMark-PageLayerPainter-HeaderFooterRows
+              - PrintMark-PageLayerPainter-HeaderFooterWidths
+              - PrintMark-PageLayerPainter-HeaderFooterFirstPage
 
           - id: PrintMark-Layout-Fonts
             title: >-
-              The Layout subsystem shall measure and draw all text with the bundled font faces only, selecting the face
-              by family, weight, and slant.
+              The Layout subsystem shall measure and draw all text with the same font faces, selecting the face by
+              family, weight, and slant, from the bundled faces and from the families that the theme defines itself.
             justification: |
-              Measuring with the same faces that are drawn makes lines fit exactly, and using only the bundled faces
-              keeps the output independent of installed fonts.
+              Measuring with the same faces that are drawn makes lines fit exactly, and the bundled faces keep the
+              output
+              independent of installed fonts; organizations that set their documents in their own typeface can define it
+              in the theme.
             tests:
               - LayoutSubsystem_Paginate_AllText_UsesBundledFaces
             children:
@@ -254,15 +275,23 @@ sections:
 
           - id: PrintMark-Layout-UnencodableCharacters
             title: >-
-              The Layout subsystem shall replace each character that the bundled fonts cannot show by a question mark
-              before measuring and drawing it, and shall report each distinct such character once as a warning.
+              The Layout subsystem shall replace each character that the fonts cannot show by a question mark before
+              measuring and drawing it (but a common status symbol, such as a check mark or a cross, by a look-alike
+              that the font has), in the text of the document and in the text of the running header and footer and of
+              the page layers, and shall report each distinct such character once as a warning; a character that only
+              controls where a line may break (a zero-width space) is not an unsupported character and is not
+              reported.
             justification: |
               A missing glyph is drawn as an empty box and makes the document inaccessible; replacing it and telling the
-              author lets the document be completed without hiding the loss.
+              author lets the document be completed without hiding the loss, and a recognizable substitute keeps release
+              notes and status reports meaningful. The running text and the layers are filled from fields the author
+              does not see, so a loss there needs the same warning.
             tests:
               - LayoutSubsystem_Paginate_UnshowableCharacters_ReplacedAndReportedOnce
+              - LayoutSubsystem_Paginate_UnshowableCharactersInFurniture_AreReported
             children:
               - PrintMark-FontLibrary-Substitution
+              - PrintMark-FontLibrary-SymbolSubstitution
               - PrintMark-BlockLayouter-UnencodableCharacters
               - PrintMark-Paginator-Diagnostics
 
@@ -309,3 +338,321 @@ sections:
             children:
               - PrintMark-Paginator-Deterministic
               - PrintMark-PageLayout-Immutability
+              - PrintMark-BlockLayouter-RunState
+
+          - id: PrintMark-Layout-PageTemplates
+            title: >-
+              The Layout subsystem shall give each part of a document the pages of the page template that the part
+              names, with the size, orientation, margins, and content alignment of that template, and keep all content
+              inside the content area of its own page.
+            justification: |
+              One document needs pages of different shapes (a landscape table, a chapter opener, a cover), and content
+              that leaves the margins of its own page would be cut off or collide with the furniture.
+            tests:
+              - LayoutSubsystem_Paginate_PartsWithTemplates_GivePagesOfTheirTemplateInsideTheirMargins
+            children:
+              - PrintMark-Paginator-PartTemplates
+              - PrintMark-Paginator-ContentAlignment
+
+          - id: PrintMark-Layout-PageMirroring
+            title: >-
+              The Layout subsystem shall, for a template with mirrored margins and a gutter, put the inside margin on
+              the left of a right-hand page and on the right of a left-hand page, so that the gutter is on the binding
+              edge of both pages of an open book.
+            justification: |
+              Bound documents need extra room on the binding edge, which is on different sides of the two pages of an
+              open book.
+            tests:
+              - LayoutSubsystem_Paginate_MirroredGutter_PutsTheInsideMarginOnTheBindingEdge
+            children:
+              - PrintMark-Paginator-MirroredFrame
+
+          - id: PrintMark-Layout-TemplateErrors
+            title: >-
+              The Layout subsystem shall report as an error a part that names a page template that the theme does not
+              define and a first-page template whose content width differs from that of the template of the part, and
+              shall still lay out the part, with the default template or with the template of the part.
+            justification: |
+              A mistake in a template name must be reported to the author without stopping the document, and a
+              different content width on the first page would break the text flow of the part.
+            tests:
+              - LayoutSubsystem_Paginate_TemplateProblems_AreReportedAndLayoutContinues
+            children:
+              - PrintMark-Paginator-TemplateErrors
+
+          - id: PrintMark-Layout-PartFlow
+            title: >-
+              The Layout subsystem shall start the parts of a document on the pages that their start rules ask for (the
+              next page, a right-hand page, or a left-hand page), insert a blank page where a part would otherwise begin
+              on the wrong side that carries only the furniture of the blank template of the theme (none, when the theme
+              names no blank template), and let the blank policy of the numbering run decide whether blank pages are
+              numbered.
+            justification: |
+              Chapters of a printed book begin on right-hand pages and covers and dividers stand alone; the author
+              states the rule once and the layout must produce the blank pages that it needs, and no others, with the
+              look that the theme gives them.
+            tests:
+              - LayoutSubsystem_Paginate_PartsWithTemplates_GivePagesOfTheirTemplateInsideTheirMargins
+              - LayoutSubsystem_Paginate_PageRuns_PrefixLetterStyleStartAndBlankPolicy
+            children:
+              - PrintMark-Paginator-PartStarts
+              - PrintMark-Paginator-PartStartTemplateChange
+              - PrintMark-Paginator-PartStartCover
+              - PrintMark-Paginator-PartStartHeading
+              - PrintMark-Paginator-PartStartBlankPage
+              - PrintMark-Paginator-BlankPages
+
+          - id: PrintMark-Layout-PageNumbering
+            title: >-
+              The Layout subsystem shall number the pages of each page run on its own, in the style (digits, Roman
+              numerals, or letters) and with the prefix of the run, print the number and the number of pages of the run
+              in the running text, and give the ranges of page labels that a PDF reader shows when the document asks for
+              them.
+            justification: |
+              Published documents number the front matter, the body, and the appendices separately, and the page list of
+              a PDF reader must show the same numbers as the pages do.
+            tests:
+              - LayoutSubsystem_Paginate_PageRuns_NumberPagesAndFillTheRunningText
+              - LayoutSubsystem_Paginate_PageRuns_PrefixLetterStyleStartAndBlankPolicy
+            children:
+              - PrintMark-Paginator-PageRuns
+              - PrintMark-PageNumbering-Styles
+              - PrintMark-PageNumbering-OutOfRange
+              - PrintMark-PageLayout-PageIdentity
+              - PrintMark-PageLayout-PageLabels
+
+          - id: PrintMark-Layout-PageLayers
+            title: >-
+              The Layout subsystem shall decorate the pages with the layers of the page template (color bands, rules,
+              pictures, text, watermarks, and signatory blocks) in the places that the layers describe, behind or in
+              front of the content, on the pages of the side they name, without moving the content, and shall report a
+              layer whose picture is missing or whose text does not fit its box.
+            justification: |
+              Covers, dividers, and letterheads are designed pages; the look of a document must be described in the
+              theme, applied to every page it belongs on, and must never change where the text of the document goes.
+            tests:
+              - LayoutSubsystem_Paginate_PageLayers_DecorateBehindAndInFrontOfTheContent
+            children:
+              - PrintMark-PageLayerPainter-Shapes
+              - PrintMark-PageLayerPainter-Pictures
+              - PrintMark-PageLayerPainter-PictureFormats
+              - PrintMark-PageLayerPainter-MissingPictures
+              - PrintMark-PageLayerPainter-Text
+              - PrintMark-PageLayerPainter-TextOverflow
+              - PrintMark-PageLayerPainter-Watermarks
+              - PrintMark-PageLayerPainter-Selection
+              - PrintMark-PageLayerPainter-Order
+              - PrintMark-PageLayerPainter-Signatories
+              - PrintMark-PageLayerPainter-BoxUnits
+              - PrintMark-PageLayerPainter-UnshowableCharacters
+              - PrintMark-BoxMath-EdgeBoxes
+              - PrintMark-BoxMath-ContentReference
+              - PrintMark-BoxMath-MissingSize
+              - PrintMark-BoxMath-AnchorBoxes
+              - PrintMark-BoxMath-NoNegativeSize
+              - PrintMark-BoxMath-InwardOffsets
+              - PrintMark-BoxMath-FontSize
+              - PrintMark-BoxMath-ImageFit
+              - PrintMark-BoxMath-ImageFitContain
+              - PrintMark-BoxMath-ImageFitStretch
+              - PrintMark-BoxMath-ImageFitFocus
+              - PrintMark-PageLayout-Decoration
+
+          - id: PrintMark-Layout-Navigation
+            title: >-
+              The Layout subsystem shall give every heading a named destination and a bookmark of the outline (limited
+              by the depth the theme sets), give links inside the document the destination as their target, and lay out
+              the tables of contents and lists of figures and tables with the labels of the pages that the entries are
+              really on, also though the table of contents moves the content to later pages.
+            justification: |
+              Bookmarks, links inside the document, and a table of contents make a long document navigable; page numbers
+              in a table of contents that are off by a page are a defect that readers find at once.
+            tests:
+              - LayoutSubsystem_Paginate_HeadingsAndTableOfContents_GiveOutlineDestinationsAndSettledPageNumbers
+              - LayoutSubsystem_Paginate_TocAndLists_LinkToTheirTargetsAndPrintRealLabels
+            children:
+              - PrintMark-Paginator-Destinations
+              - PrintMark-Paginator-LinkDestinations
+              - PrintMark-Paginator-TocSettling
+              - PrintMark-PageLayout-Outline
+
+          - id: PrintMark-Layout-Kerning
+            title: >-
+              The Layout subsystem shall, when the theme asks for kerning, measure every word with the pair adjustments
+              of the font and break lines by those widths, so that kerned text is narrower than the same text without
+              kerning and the widths that were measured are those that are drawn.
+            justification: |
+              Kerning is part of professional typesetting; a line that was broken by one width and drawn with another
+              would overflow the margin or leave gaps.
+            tests:
+              - LayoutSubsystem_Paginate_KerningAndCustomFonts_AreUsedForMeasuringAndDrawing
+            children:
+              - PrintMark-FontLibrary-Kerning
+
+          - id: PrintMark-Layout-CustomFonts
+            title: >-
+              The Layout subsystem shall set text in the font families that the theme defines, in place of or next to
+              the bundled families, with the nearest face of a family that lacks the weight or slant asked for, and
+              shall report a font file that cannot be used while still producing the document, setting text of a family
+              that has no usable font in a bundled face.
+            justification: |
+              Organizations set their documents in their own typeface; a font that cannot be loaded must be named so
+              that it can be fixed, but must not prevent the document, and the text of that family must still be
+              drawn.
+            tests:
+              - LayoutSubsystem_Paginate_KerningAndCustomFonts_AreUsedForMeasuringAndDrawing
+              - LayoutSubsystem_Paginate_FailedCustomFont_FallsBackToBundledFaceAndKeepsTheReport
+            children:
+              - PrintMark-FontLibrary-CustomFonts
+              - PrintMark-FontLibrary-FontProblems
+              - PrintMark-FontLibrary-FontFallback
+
+          - id: PrintMark-Layout-Tables
+            title: >-
+              The Layout subsystem shall lay out tables whose columns fit the page, whose rows are kept whole by page
+              breaks (a row taller than a page is split without losing text), and whose table structure and look follow
+              the theme.
+            justification: |
+              Tables are the main way documents present data; they must fit, paginate, and stay readable and accessible.
+            tests:
+              - LayoutSubsystem_TablePagination_LongTable_SpansPagesEveryRowOnce
+              - LayoutSubsystem_TablePagination_WrappedRows_AreAtomic
+              - LayoutSubsystem_TablePagination_RowTallerThanPage_SplitsWithoutLosingText
+              - LayoutSubsystem_TablePagination_TableAfterText_StartsOnSamePageAndContinues
+            children:
+              - PrintMark-TableLayouter-ColumnMeasure
+              - PrintMark-TableLayouter-FittingTables
+              - PrintMark-TableLayouter-WrappingTables
+              - PrintMark-TableLayouter-RelativeWidths
+              - PrintMark-TableLayouter-NarrowTables
+              - PrintMark-BlockLayouter-TableRows
+              - PrintMark-BlockLayouter-TableColumns
+              - PrintMark-BlockLayouter-TableCells
+              - PrintMark-BlockLayouter-TableAppearance
+              - PrintMark-BlockLayouter-TableStructure
+
+          - id: PrintMark-Layout-TableHeadersAndCaptions
+            title: >-
+              The Layout subsystem shall repeat the header of a table on every page that continues it (as page
+              decoration, not in the structure), keep at least two body rows with it, and keep the caption of a table
+              with the table.
+            justification: |
+              A reader of a long table must see what each column means on every page.
+            tests:
+              - LayoutSubsystem_TablePagination_ContinuationPage_RepeatsHeaderAsDecoration
+              - LayoutSubsystem_TablePagination_EveryPage_HasAtLeastTwoBodyRows
+              - LayoutSubsystem_TablePagination_CaptionAbove_StaysWithHeader
+              - LayoutSubsystem_TablePagination_CaptionBelow_StaysWithLastRow
+              - LayoutSubsystem_TablePagination_RepeatHeaderOff_NoHeaderCopies
+              - LayoutSubsystem_TablePagination_NoHeader_NothingRepeated
+            children:
+              - PrintMark-BlockLayouter-TableCaptions
+
+          - id: PrintMark-Layout-Figures
+            title: >-
+              The Layout subsystem shall place pictures at their natural or requested size within the content area,
+              aligned and captioned and numbered as the theme says, kept with their caption, drawn at a resolution that
+              fits their size, and tagged as figures (or left as decoration).
+            justification: |
+              Figures are part of technical documents and must look right and be accessible whatever their pixel size.
+            tests:
+              - LayoutSubsystem_FigureSize_NaturalSize
+              - LayoutSubsystem_FigureSize_WideImageCappedToContentWidth
+              - LayoutSubsystem_FigureSize_RequestedSize
+              - LayoutSubsystem_FigureSize_TallImageCappedToMaxHeight
+              - LayoutSubsystem_FigureSize_InQuoteLimitedToFrame
+              - LayoutSubsystem_FigureAlign_PictureAndCaption
+              - LayoutSubsystem_FigureCaption_PositionAndLabel
+              - LayoutSubsystem_FigureNumbering_CountsCaptionedFiguresInOrder
+              - LayoutSubsystem_FigureNumbering_NumberOffAndLabel
+              - LayoutSubsystem_FigureNumbering_SeparateFromTables
+              - LayoutSubsystem_FigureFlow_PictureAndCaptionOnSamePage
+              - LayoutSubsystem_FigureFlow_MultiLineCaptionBelow_NeverSplitFromPictureAcrossPages
+              - LayoutSubsystem_FigureFlow_SameFileTwice_PlacedTwiceWithSameImage
+              - LayoutSubsystem_FigureVector_DrawnAtResolutionOfPlacedWidth
+              - LayoutSubsystem_FigureStructure_AltOnFigureNode_DecorativeHasNone
+            children:
+              - PrintMark-BlockLayouter-FigureSize
+              - PrintMark-BlockLayouter-FigureCaptions
+              - PrintMark-BlockLayouter-FigureAlternatives
+              - PrintMark-ImageLibrary-Rasters
+              - PrintMark-ImageLibrary-OtherRasters
+              - PrintMark-ImageLibrary-VectorPictures
+              - PrintMark-ImageLibrary-Reuse
+              - PrintMark-ImageLibrary-Independence
+
+          - id: PrintMark-Layout-PictureProblems
+            title: >-
+              The Layout subsystem shall report a picture that cannot be found, read, or drawn with its source and line
+              and keep laying out the document with a line of text (or the source of a diagram) in its place, and shall
+              find pictures next to the Markdown file, in the resource folders, and as written through the file scope.
+            justification: |
+              A bad picture must not stop a document, and the author must be told where it is.
+            tests:
+              - LayoutSubsystem_FigureFallback_MissingImage_TextAndDiagnostic
+              - LayoutSubsystem_FigureFallback_CorruptImage_TextAndDiagnostic
+              - LayoutSubsystem_FigureFallback_FailedFigureTakesNoNumber
+              - LayoutSubsystem_FigureFallback_NoLibrary_FilesFallBackDiagramsWork
+            children:
+              - PrintMark-BlockLayouter-FigureFallback
+              - PrintMark-ImageLibrary-Lookup
+              - PrintMark-ImageLibrary-Problems
+
+          - id: PrintMark-Layout-Diagrams
+            title: >-
+              The Layout subsystem shall draw diagrams written as text as figures with their caption, and show the
+              source of a diagram that cannot be drawn as code.
+            justification: |
+              Diagrams kept as text are easier to maintain than pictures exported from tools.
+            tests:
+              - LayoutSubsystem_FigureDiagram_MermaidDrawnWithCaption
+              - LayoutSubsystem_FigureFallback_InvalidDiagram_SourceShownAsCode
+            children:
+              - PrintMark-ImageLibrary-Diagrams
+
+          - id: PrintMark-Layout-CodeFeatures
+            title: >-
+              The Layout subsystem shall lay out code blocks with the options of their fence (size, line numbers,
+              highlighted lines, caption, wrapping) and the token colors of the theme, inside the content area.
+            justification: |
+              Technical documents are full of listings that must stay readable and point at the right lines.
+            tests:
+              - LayoutSubsystem_CodeBlock_FenceOptions_ReachThePage
+              - LayoutSubsystem_CodeBlock_LongHighlightedLine_StaysInContentArea
+              - LayoutSubsystem_CodeBlock_FontSizeCaptionAndWrapOption_ReachThePage
+            children:
+              - PrintMark-BlockLayouter-CodeOptions
+              - PrintMark-BlockLayouter-CodeWrapping
+              - PrintMark-BlockLayouter-CodeHighlighting
+              - PrintMark-BlockLayouter-ListingCaptions
+
+          - id: PrintMark-Layout-Admonitions
+            title: The Layout subsystem shall lay out admonitions as boxes with a title, the content, and the colors of
+              their style.
+            justification: |
+              Call-outs must look the same wherever they appear.
+            tests:
+              - LayoutSubsystem_Admonition_BoxWithTitleContentAndStyleFills
+            children:
+              - PrintMark-BlockLayouter-Admonitions
+
+          - id: PrintMark-Layout-Signatories
+            title: >-
+              The Layout subsystem shall lay out signatory blocks (groups of signers with lines to sign and date,
+              optional anchors and fields) that roll over to further pages with their headings repeated.
+            justification: |
+              Controlled documents are approved by signature; the block must stay complete across pages.
+            tests:
+              - LayoutSubsystem_SignatoryPart_ManySigners_RollOverWithRepeatedHeading
+            children:
+              - PrintMark-BlockLayouter-SignatoryBlocks
+              - PrintMark-BlockLayouter-SignatoryEmptyGroups
+              - PrintMark-BlockLayouter-SignatoryAnchors
+              - PrintMark-BlockLayouter-SignatoryFields
+              - PrintMark-BlockLayouter-SignatoryContinuation
+              - PrintMark-BlockLayouter-SignatoryDiagnostics
+              - PrintMark-SignatoryModel-Signers
+              - PrintMark-SignatoryModel-Immutability
+              - PrintMark-SignatoryModel-Numbering
+              - PrintMark-SignatoryModel-BadEntries
+              - PrintMark-SignatoryModel-Patterns

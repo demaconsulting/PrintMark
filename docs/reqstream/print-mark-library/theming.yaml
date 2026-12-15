@@ -2,8 +2,12 @@
 # Subsystem Requirements for Theming
 #
 # These requirements describe what the Theming subsystem must provide to layout and rendering: the page geometry and
-# the appearance of every kind of content, with a complete built-in default. Each is a child of the system requirement
-# it helps satisfy and links down to the unit requirements of the Theme and BuiltInTheme units.
+# the appearance of every kind of content, described by YAML themes that are layered over a complete built-in default.
+# Each describes one observable behavior and is a child of the system requirement it helps satisfy (the requirements
+# that were split out of one requirement have the same system requirement as the one they came from; the system
+# requirements link down to these). Each links down to the unit requirements of the Theme, BuiltInTheme, ThemeBinder,
+# ThemeLayers, PageTemplate, and FieldTemplate units. The built-in appearance and the command line offer US Letter and
+# ISO A4; a page template of a theme may also name A5 or give an explicit width and height (see the Theming design).
 
 sections:
   - title: PrintMarkLibrary Requirements
@@ -15,42 +19,178 @@ sections:
               The Theming subsystem shall provide the page geometry (paper size and margins, and the content area
               they leave) for US Letter and ISO A4.
             justification: |
-              Layout needs concrete page dimensions to break lines and pages, and the two supported paper sizes
-              must differ only in the page, not in the typography.
+              Layout needs concrete page dimensions to break lines and pages.
             tests:
               - ThemingSubsystem_BuiltInTheme_EachPageSize_HasPaperDimensionsMarginsAndContentArea
-              - ThemingSubsystem_BuiltInTheme_PageSizes_DifferOnlyInPage
             children:
               - PrintMark-Theme-PageGeometry
               - PrintMark-BuiltInTheme-PageSizes
               - PrintMark-BuiltInTheme-Margins
               - PrintMark-BuiltInTheme-InvalidPageSize
+
+          - id: PrintMark-Theming-PageSizeTypography
+            title: >-
+              The Theming subsystem shall let the two supported paper sizes differ only in the page, not in the
+              typography.
+            justification: |
+              A document laid out for either size must use the same type and spacing.
+            tests:
+              - ThemingSubsystem_BuiltInTheme_PageSizes_DifferOnlyInPage
+            children:
               - PrintMark-BuiltInTheme-PageSizeIndependence
+
+          - id: PrintMark-Theming-PageSizeOverride
+            title: >-
+              The Theming subsystem shall let a command-line page size replace the page size of a theme.
+            justification: |
+              The person who runs the tool must be able to choose the paper without editing a theme.
+            tests:
+              - ThemingSubsystem_Layers_CommandLinePageSize_ReplacesThePageSizeOfTheTheme
+            children:
+              - PrintMark-ThemeLayers-CommandLineOptions
 
           - id: PrintMark-Theming-DefaultAppearance
             title: >-
               The Theming subsystem shall provide a complete default appearance: a style for body text, each of the
               six heading levels, code, inline code, links, quotations, lists, rules, and the running header and
-              footer, with text colors that have enough contrast against the paper.
+              footer.
             justification: |
               A document must look finished and be readable without configuration. Every kind of content layout can
               produce needs a style, or layout would have to invent values.
             tests:
               - ThemingSubsystem_BuiltInTheme_EachPageSize_ProvidesCompleteTheme
-              - ThemingSubsystem_BuiltInTheme_TextColors_HaveAccessibleContrastAgainstTheirBackground
             children:
               - PrintMark-Theme-StyleValues
               - PrintMark-Theme-HeadingLevels
               - PrintMark-Theme-Colors
-              - PrintMark-Theme-ContrastRatio
+              - PrintMark-Theme-Lengths
+              - PrintMark-Theme-BlockPlacement
+              - PrintMark-Theme-NamedStyles
               - PrintMark-BuiltInTheme-Typography
               - PrintMark-BuiltInTheme-BodyAndCode
               - PrintMark-BuiltInTheme-ListBullets
               - PrintMark-BuiltInTheme-Options
               - PrintMark-BuiltInTheme-Repeatable
-              - PrintMark-BuiltInTheme-Contrast
               - PrintMark-BuiltInTheme-RunningText
               - PrintMark-BuiltInTheme-FurniturePlacement
+              - PrintMark-ThemeBinder-TextStyles
+              - PrintMark-ThemeBinder-Typography
+              - PrintMark-Theme-LinkAndQuoteStyles
+              - PrintMark-Theme-ListAndRuleStyles
+              - PrintMark-Theme-FurnitureStyle
+              - PrintMark-Theme-HeadingLevelChecks
+              - PrintMark-Theme-LengthParsing
+              - PrintMark-Theme-TocStyles
+
+          - id: PrintMark-Theming-TextContrast
+            title: >-
+              The Theming subsystem shall give every text-bearing style of the default appearance (body text,
+              headings, running text, links, quotations, table cells and headers, captions, table of contents
+              entries, admonition titles, code, and code tokens) a text color with a contrast of at least 4.5 to 1
+              against the background it is drawn on.
+            justification: |
+              Text that cannot be read on its background is a defect of the default appearance; the background is
+              the paper, or the fill or panel that the style draws.
+            tests:
+              - ThemingSubsystem_BuiltInTheme_TextColors_HaveAccessibleContrastAgainstTheirBackground
+              - ThemingSubsystem_BuiltInTheme_EveryTextBearingStyle_HasContrastOnItsBackground
+            children:
+              - PrintMark-Theme-ContrastRatio
+              - PrintMark-BuiltInTheme-Contrast
+              - PrintMark-BuiltInTheme-TocAndCodeContrast
+
+          - id: PrintMark-Theming-ContentStyles
+            title: >-
+              The Theming subsystem shall provide a style, with defaults, for tables and their captions, which a
+              theme can restyle.
+            justification: |
+              Tables are part of print-ready documents. A theme author needs to restyle them, and a document that
+              does not restyle them needs a finished look.
+            tests:
+              - ThemingSubsystem_BuiltInLook_ContentStyles_AreAllProvided
+              - ThemingSubsystem_ContentStyles_TablesAndCaptions_HaveDefaultsAndCanBeRestyled
+            children:
+              - PrintMark-Theme-TableStyles
+              - PrintMark-Theme-TableDefaults
+              - PrintMark-ThemeBinder-Tables
+              - PrintMark-BuiltInTheme-ContentDefaults
+
+          - id: PrintMark-Theming-FigureStyles
+            title: >-
+              The Theming subsystem shall provide a style, with defaults, for figures and their captions, which a
+              theme can restyle.
+            justification: |
+              Figures are part of print-ready documents and need a finished look that a theme can change.
+            tests:
+              - ThemingSubsystem_ContentStyles_Figures_HaveDefaultsAndCanBeRestyled
+            children:
+              - PrintMark-Theme-FigureStyle
+              - PrintMark-ThemeBinder-Figures
+
+          - id: PrintMark-Theming-NavigationStyles
+            title: >-
+              The Theming subsystem shall provide a style, with defaults, for the bookmarks and the table of
+              contents, which a theme can restyle.
+            justification: |
+              Bookmarks and generated parts are part of long documents, and their depth, leader, and title differ
+              between documents.
+            tests:
+              - ThemingSubsystem_ContentStyles_Navigation_HasDefaultsAndCanBeRestyled
+            children:
+              - PrintMark-Theme-NavigationStyle
+              - PrintMark-ThemeBinder-Navigation
+
+          - id: PrintMark-Theming-CodeStyles
+            title: >-
+              The Theming subsystem shall provide a style, with defaults, for highlighted code (token colors,
+              highlighted lines, line numbers, and the caption), which a theme can restyle.
+            justification: |
+              Code listings are part of technical documents, and a reader scans them by the color of the tokens.
+            tests:
+              - ThemingSubsystem_ContentStyles_CodeHighlighting_HasDefaultsAndCanBeRestyled
+            children:
+              - PrintMark-Theme-CodeStyles
+              - PrintMark-Theme-CodeLines
+              - PrintMark-ThemeBinder-CodeTokens
+
+          - id: PrintMark-Theming-AdmonitionStyles
+            title: >-
+              The Theming subsystem shall provide a style, with defaults, for each kind of admonition, which a theme
+              can change or extend by name.
+            justification: |
+              Notes, warnings, and similar boxes are part of documents, and an organization needs its own colors and
+              names for them.
+            tests:
+              - ThemingSubsystem_ContentStyles_Admonitions_HaveDefaultsAndCanBeRestyled
+            children:
+              - PrintMark-Theme-Admonitions
+              - PrintMark-Theme-AdmonitionAliases
+              - PrintMark-Theme-AdmonitionFallback
+              - PrintMark-ThemeBinder-Admonitions
+
+          - id: PrintMark-Theming-SignatoryStyles
+            title: >-
+              The Theming subsystem shall provide a style, with defaults, for the signatory blocks (groups, columns,
+              lines, anchors, and fields), which a theme can restyle.
+            justification: |
+              Signatures are part of approved documents, and the groups and columns differ between organizations.
+            tests:
+              - ThemingSubsystem_ContentStyles_Signatories_HaveDefaultsAndCanBeRestyled
+            children:
+              - PrintMark-Theme-SignatoryStyle
+              - PrintMark-Theme-SignatoryEquality
+              - PrintMark-ThemeBinder-Signatories
+
+          - id: PrintMark-Theming-RevisionStyles
+            title: >-
+              The Theming subsystem shall provide a style, with defaults, for the revision history (title, key,
+              columns, and order), which a theme can restyle.
+            justification: |
+              The revision history is part of controlled documents, and its columns differ between organizations.
+            tests:
+              - ThemingSubsystem_ContentStyles_Revisions_HaveDefaultsAndCanBeRestyled
+            children:
+              - PrintMark-Theme-RevisionStyle
 
           - id: PrintMark-Theming-BundledFonts
             title: >-
@@ -63,6 +203,17 @@ sections:
             children:
               - PrintMark-BuiltInTheme-BundledFonts
 
+          - id: PrintMark-Theming-ThemeFonts
+            title: >-
+              The Theming subsystem shall let a theme define further font families that it supplies itself, and let a
+              style use them.
+            justification: |
+              A brand that needs its own typeface must be able to supply it.
+            tests:
+              - ThemingSubsystem_Binder_ThemeFontFamily_IsDefinedAndUsedByAStyle
+            children:
+              - PrintMark-ThemeBinder-Fonts
+
           - id: PrintMark-Theming-Variants
             title: >-
               The Theming subsystem shall allow a variant of a theme, for an option such as justified text or numbered
@@ -74,3 +225,231 @@ sections:
               - ThemingSubsystem_BuiltInTheme_VariantWithOptions_DoesNotAffectDefault
             children:
               - PrintMark-Theme-Immutability
+              - PrintMark-Theme-ImmutableRead
+              - PrintMark-Theme-VariantIsolation
+              - PrintMark-PageTemplate-Immutability
+              - PrintMark-Theme-ValueEquality
+
+          - id: PrintMark-Theming-YamlThemes
+            title: >-
+              The Theming subsystem shall describe a theme in YAML and shall layer the built-in theme, the theme
+              files of a project, the overrides of a document, and the options of the command line, each layer
+              changing only the values that it names.
+            justification: |
+              Authors need to restyle a document by writing only what differs from the default, share a theme between
+              documents, and still override single values for one document or one run. Layering by key is what makes
+              a short theme file enough.
+            tests:
+              - ThemingSubsystem_Layers_ProjectThemeAndOptions_ChangeOnlyWhatTheyName
+              - ThemingSubsystem_Layers_FourLayers_HigherWinsAndUnmentionedValuesAreUntouched
+            children:
+              - PrintMark-BuiltInTheme-ThemeFile
+              - PrintMark-BuiltInTheme-ExtendsDefault
+              - PrintMark-ThemeLayers-BuiltInLayer
+              - PrintMark-ThemeLayers-Merge
+              - PrintMark-ThemeLayers-PageLayers
+              - PrintMark-ThemeLayers-ThemeFiles
+              - PrintMark-ThemeLayers-Extends
+              - PrintMark-ThemeLayers-ExtendsLimits
+              - PrintMark-ThemeLayers-ResourcePaths
+              - PrintMark-ThemeLayers-MergeNone
+              - PrintMark-ThemeLayers-MergeMissingLayers
+              - PrintMark-ThemeLayers-ThemeFileProblems
+              - PrintMark-ThemeLayers-TextExtends
+              - PrintMark-ThemeLayers-ExtendsDepth
+              - PrintMark-ThemeLayers-ResourceOrigin
+              - PrintMark-ThemeLayers-ResourceFields
+              - PrintMark-ThemeLayers-ResourceOverrides
+              - PrintMark-ThemeBinder-CompleteTheme
+              - PrintMark-ThemeBinder-Palette
+
+          - id: PrintMark-Theming-LayerPrecedence
+            title: >-
+              The Theming subsystem shall let a higher layer of a theme (theme file, document overrides, command
+              line) win over a lower one, and shall leave every value that no layer names as the built-in value.
+            justification: |
+              Authors must be able to predict which value applies when two layers name the same key, and a value that
+              nobody named must not change.
+            tests:
+              - ThemingSubsystem_Layers_FourLayers_HigherWinsAndUnmentionedValuesAreUntouched
+              - ThemingSubsystem_Layers_ProjectThemeAndOptions_ChangeOnlyWhatTheyName
+            children:
+              - PrintMark-ThemeLayers-Precedence
+
+          - id: PrintMark-Theming-ThemeDiagnostics
+            title: >-
+              The Theming subsystem shall report a key that a theme does not know, a key that a later release will
+              honor, and a value that is wrong, naming the source and the place (the file that holds the key and its
+              line, also when several theme files are layered), and shall report a problem in an inherited template
+              once.
+            justification: |
+              A typing mistake in a theme must not pass unnoticed; naming the problem lets the author fix it, and a
+              theme written for a later release still loads.
+            tests:
+              - ThemingSubsystem_Binder_Diagnostics_NameSourceLineHintSeverityAndCountOfEachProblem
+              - ThemingSubsystem_Binder_LayeredThemes_UnknownKeysNameTheFileThatHoldsTheKey
+            children:
+              - PrintMark-ThemeBinder-UnknownKeys
+              - PrintMark-ThemeBinder-LaterFeatures
+              - PrintMark-ThemeBinder-ValueErrors
+              - PrintMark-ThemeBinder-NegativeMargins
+              - PrintMark-ThemeBinder-InheritsShape
+              - PrintMark-ThemeBinder-ProblemsReportedOnce
+
+          - id: PrintMark-Theming-ThemeRecovery
+            title: >-
+              The Theming subsystem shall still produce a usable theme when a theme has problems, in which the valid
+              keys apply and the built-in values stay in place of the invalid ones.
+            justification: |
+              A mistake in a theme must not stop a build or silently change the look either.
+            tests:
+              - ThemingSubsystem_Binder_UnknownKeyAndBadValue_AreReportedAndThemeStillBinds
+
+          - id: PrintMark-Theming-PageTemplates
+            title: >-
+              The Theming subsystem shall describe page masters (templates) with a page size and margins of their
+              own.
+            justification: |
+              Print documents need different pages for a cover, a table of contents, the body, and appendices, each
+              with its own size and margins.
+            tests:
+              - ThemingSubsystem_PageTemplate_SizeMarginsAndInheritance_ApplyPerTemplate
+            children:
+              - PrintMark-PageTemplate-Master
+              - PrintMark-PageTemplate-MasterWithoutContent
+              - PrintMark-PageTemplate-ContentFrame
+              - PrintMark-PageTemplate-FrameUnits
+              - PrintMark-PageTemplate-FrameOverflow
+              - PrintMark-PageTemplate-MirroredMargins
+              - PrintMark-BuiltInTheme-PageTemplates
+              - PrintMark-BuiltInTheme-PageMasters
+              - PrintMark-ThemeBinder-PageTemplates
+              - PrintMark-ThemeBinder-ContentNone
+
+          - id: PrintMark-Theming-PageTemplateInheritance
+            title: >-
+              The Theming subsystem shall let a page template inherit from another, changing only the values that it
+              names.
+            justification: |
+              Inheritance keeps the variations of a master short.
+            tests:
+              - ThemingSubsystem_PageTemplate_SizeMarginsAndInheritance_ApplyPerTemplate
+
+          - id: PrintMark-Theming-HeaderFooterRows
+            title: >-
+              The Theming subsystem shall describe a running header and footer with left, center, and right cells
+              that differ on odd, even, and first pages.
+            justification: |
+              Print documents show the document title and the page in places that depend on the page.
+            tests:
+              - ThemingSubsystem_PageTemplate_HeaderAndFooterRows_DifferOnOddEvenAndFirstPages
+              - ThemingSubsystem_PageTemplate_HeaderWithFields_ExpandsFromMetadata
+            children:
+              - PrintMark-PageTemplate-HeaderFooterSlots
+              - PrintMark-PageTemplate-CellAccents
+              - PrintMark-PageTemplate-SlotSelection
+              - PrintMark-PageTemplate-FirstSlot
+              - PrintMark-PageTemplate-SuppressedFirst
+              - PrintMark-PageTemplate-SideWithoutRow
+
+          - id: PrintMark-Theming-PageLayers
+            title: >-
+              The Theming subsystem shall describe, on a page template, rules and background, logo, and watermark
+              layers in painting order.
+            justification: |
+              Backgrounds, logos, and watermarks are what make a document look like the organization's.
+            tests:
+              - ThemingSubsystem_PageTemplate_Layers_AreReadInPaintingOrder
+            children:
+              - PrintMark-PageTemplate-Layers
+              - PrintMark-PageTemplate-LayerConditions
+
+          - id: PrintMark-Theming-PageTemplateDefaults
+            title: >-
+              The Theming subsystem shall name the page masters that body, cover, table of contents, and back cover
+              parts use when they name none.
+            justification: |
+              A project that does not choose a master for each part still needs a sensible result.
+            tests:
+              - ThemingSubsystem_PageTemplate_Defaults_NameBodyCoverTocAndBackCover
+            children:
+              - PrintMark-PageTemplate-Defaults
+              - PrintMark-PageTemplate-BlankDefault
+              - PrintMark-PageTemplate-TypographyDefaults
+
+          - id: PrintMark-Theming-HeaderFooterFields
+            title: >-
+              The Theming subsystem shall let running text contain fields that stand for the document title, the
+              document number, the version, the date, and any other metadata key.
+            justification: |
+              The same running header and footer must serve every document, showing the identity of the document
+              without being retyped.
+            tests:
+              - ThemingSubsystem_PageTemplate_HeaderWithFields_ExpandsFromMetadata
+              - ThemingSubsystem_Fields_MetadataPageAndMissingValues_ExpandOrAreReported
+            children:
+              - PrintMark-FieldTemplate-MetadataFields
+              - PrintMark-FieldTemplate-MultipleValues
+              - PrintMark-FieldTemplate-PartFields
+              - PrintMark-FieldTemplate-ValueFilter
+              - PrintMark-FieldTemplate-ArgumentChecks
+
+          - id: PrintMark-Theming-PageFields
+            title: >-
+              The Theming subsystem shall let running text contain fields that stand for the page, the page count, and
+              the section, and shall refuse them where pages are not laid out.
+            justification: |
+              The same running footer must show the position of the page without being retyped.
+            tests:
+              - ThemingSubsystem_Fields_MetadataPageAndMissingValues_ExpandOrAreReported
+            children:
+              - PrintMark-FieldTemplate-PageFields
+              - PrintMark-FieldTemplate-PageFieldsOnlyWhereKnown
+
+          - id: PrintMark-Theming-MissingFields
+            title: >-
+              The Theming subsystem shall report a field that has no value.
+            justification: |
+              A field that expands to nothing is more likely a mistake than a wish.
+            tests:
+              - ThemingSubsystem_Fields_MetadataPageAndMissingValues_ExpandOrAreReported
+            children:
+              - PrintMark-FieldTemplate-MissingFields
+              - PrintMark-FieldTemplate-DeliberateEmpty
+              - PrintMark-FieldTemplate-BadListIndex
+
+          - id: PrintMark-Theming-FieldSyntax
+            title: >-
+              The Theming subsystem shall let a field give a default for a value that is missing or empty and write
+              literal braces, and shall report malformed field syntax.
+            justification: |
+              Authors need a default for optional metadata and a way to write a brace, and a malformed field must
+              not pass unnoticed.
+            tests:
+              - ThemingSubsystem_Fields_DefaultsBracesAndSyntax_FollowTheRules
+            children:
+              - PrintMark-FieldTemplate-Defaults
+              - PrintMark-FieldTemplate-LiteralBraces
+              - PrintMark-FieldTemplate-Syntax
+
+          - id: PrintMark-Theming-HeadingNumbers
+            title: >-
+              The Theming subsystem shall let a theme switch heading numbers on or off with a format and a depth.
+            justification: |
+              Numbered headings suit specifications and manuals but not every document; the author chooses the
+              format.
+            tests:
+              - ThemingSubsystem_Layers_HeadingNumbersInTheme_GiveTheFormatAndDepth
+            children:
+              - PrintMark-PageTemplate-HeadingNumbers
+              - PrintMark-PageTemplate-HeadingNumbersFallback
+
+          - id: PrintMark-Theming-HeadingNumbersOption
+            title: >-
+              The Theming subsystem shall let a command-line option switch heading numbers on.
+            justification: |
+              The person who runs the tool can ask for numbered headings without editing a theme.
+            tests:
+              - ThemingSubsystem_Layers_HeadingNumbersOption_SwitchesNumbersOn
+            children:
+              - PrintMark-ThemeLayers-HeadingNumbers

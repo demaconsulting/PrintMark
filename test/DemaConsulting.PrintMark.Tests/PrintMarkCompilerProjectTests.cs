@@ -1,0 +1,616 @@
+using System.Text.RegularExpressions;
+using DemaConsulting.FileScope;
+using DemaConsulting.PdfKit;
+
+namespace DemaConsulting.PrintMark.Tests;
+
+/// <summary>
+///     Unit tests for the Compiler unit that concern projects and the document-level options: compiling a loaded
+///     project, how the options and the metadata of a project combine, strict mode, PDF/A, attachments, link and image
+///     resolution, the generated signatory and revision parts, and loading a project through the public
+///     <see cref="PrintMarkProject"/> and <see cref="ProjectOverrides"/> types.
+/// </summary>
+public class PrintMarkCompilerProjectTests
+{
+    private static readonly string FixtureRoot = Path.Join(AppContext.BaseDirectory, "Fixtures");
+
+    private static readonly DateTimeOffset Date = new(2026, 11, 30, 0, 0, 0, TimeSpan.Zero);
+
+    /// <summary>
+    ///     Writes a text file below a scratch folder.
+    /// </summary>
+    /// <param name="scratch">The scratch folder.</param>
+    /// <param name="relative">The path relative to the folder.</param>
+    /// <param name="text">The content.</param>
+    private static void Write(ScratchDirectory scratch, string relative, string text)
+    {
+        var path = Path.Join(scratch.Path, relative);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, text);
+    }
+
+    /// <summary>
+    ///     Loads a project below a scratch folder through a trusted scope.
+    /// </summary>
+    /// <param name="scratch">The scratch folder.</param>
+    /// <param name="project">The path of the project file.</param>
+    /// <param name="overrides">The command-line overrides, or <see langword="null"/>.</param>
+    /// <returns>The loaded project.</returns>
+    private static PrintMarkProject Load(ScratchDirectory scratch, string project, ProjectOverrides? overrides = null)
+    {
+        using var scope = Scope.Trusted(scratch.Path);
+        return PrintMarkProject.Load(scope, project, overrides);
+    }
+
+    /// <summary>
+    ///     Writes a project with one Markdown file and compiles it without compressing the streams.
+    /// </summary>
+    /// <param name="yaml">The project file; <c>a.md</c> is written next to it with <paramref name="markdown"/>.</param>
+    /// <param name="markdown">The text of <c>a.md</c>.</param>
+    /// <param name="result">Receives the compile result.</param>
+    /// <param name="options">The compiler options, or <see langword="null"/> for uncompressed streams.</param>
+    /// <returns>The opened PDF file.</returns>
+    private static PdfReadback Build(string yaml, string markdown, out CompileResult result, CompileOptions? options = null)
+    {
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", markdown);
+        Write(scratch, "printmark.yaml", yaml);
+        var project = Load(scratch, "printmark.yaml");
+        Assert.False(project.HasErrors, string.Join("; ", project.Diagnostics.Select(d => d.Message)));
+        var bytes = new PrintMarkCompiler(options ?? new CompileOptions { CompressStreams = false }).Compile(project, out result);
+        return PdfReadback.Open(bytes);
+    }
+
+    /// <summary>
+    ///     Proves that a project compiles to a PDF file whose information comes from the metadata, that the output is
+    ///     reproducible, and that the heading numbers of the project are applied.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_CompileProject_UsesMetadataAndIsReproducible()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "printmark.yaml", """
+            printmark: 1
+            language: de-DE
+            heading-numbers: {enabled: true}
+            files: [a.md]
+            metadata:
+              title: The Title
+              author: [{name: A. Writer}, B. Editor]
+              description: The subject
+              keywords: [one, two]
+            """);
+        Write(scratch, "a.md", "# Intro\n\nHello world.\n");
+        var project = Load(scratch, "printmark.yaml");
+        var compiler = new PrintMarkCompiler(new CompileOptions { CompressStreams = false });
+
+        // Act
+        var first = compiler.Compile(project, out var result);
+        var second = compiler.Compile(project, out _);
+
+        // Assert
+        Assert.True(result.Success);
+        Assert.Equal(first, second);
+        using var document = PdfDocument.Open(first);
+        Assert.Equal("The Title", document.Info.Title);
+        Assert.Equal("A. Writer, B. Editor", document.Info.Author);
+        Assert.Equal("The subject", document.Info.Subject);
+        Assert.Equal("one, two", document.Info.Keywords);
+        Assert.Equal("de-DE", document.Language);
+        var text = PdfTextExtractor.Extract(document.Pages[0], null, TestContext.Current.CancellationToken).Text;
+        Assert.Contains("1 Intro", text, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that compiling a project with errors throws, that the load diagnostics join the compile diagnostics, and
+    ///     that a null project is rejected.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_CompileProject_ProjectWithErrorsOrWarnings_ThrowsOrCarriesDiagnostics()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "bad.yaml", "printmark: 1\nfiles: [missing.md]\n");
+        Write(scratch, "warn.yaml", "printmark: 1\nfiles: [a.md]\noutputs: x\n");
+        Write(scratch, "a.md", "x\n");
+        var compiler = new PrintMarkCompiler();
+
+        // Act / Assert
+        Assert.Throws<InvalidOperationException>(() => compiler.Compile(Load(scratch, "bad.yaml"), out _));
+        compiler.Compile(Load(scratch, "warn.yaml"), out var result);
+        Assert.Contains(result.Diagnostics, d => d.Code == DiagnosticCodes.UnknownKey);
+        Assert.Throws<ArgumentNullException>(() => compiler.Compile((PrintMarkProject)null!, out _));
+    }
+
+    /// <summary>
+    ///     Proves that a project compiles through the scope to the resolved output path, that a missing path is reported,
+    ///     and that the stream overload writes the same file and leaves the stream open.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_CompileProject_ToScopeAndStream_WritesTheFile()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "p/printmark.yaml", "printmark: 1\noutput: \"build/{title}.pdf\"\nfiles: [a.md]\nmetadata: {title: Out}\n");
+        Write(scratch, "p/a.md", "Hello\n");
+        using var scope = Scope.Trusted(scratch.Path);
+        var project = PrintMarkProject.Load(scope, "p/printmark.yaml");
+        var compiler = new PrintMarkCompiler();
+        using var stream = new MemoryStream();
+        using var readOnly = new MemoryStream([], false);
+
+        // Act
+        var result = compiler.Compile(project, scope);
+        var streamResult = compiler.Compile(project, stream);
+
+        // Assert
+        Assert.True(result.Success);
+        var written = File.ReadAllBytes(Path.Join(scratch.Path, "p", "build", "Out.pdf"));
+        Assert.Equal(written, stream.ToArray());
+        Assert.Equal(result.PageCount, streamResult.PageCount);
+        Assert.True(stream.CanWrite);
+        Assert.Throws<ArgumentException>(() => compiler.Compile(project, readOnly));
+        var withoutOutput = PrintMarkProject.LoadFiles(scope, ["p/a.md"]);
+        Assert.Throws<ArgumentException>(() => compiler.Compile(withoutOutput, scope));
+        Assert.Throws<ArgumentNullException>(() => compiler.Compile(project, (Scope)null!));
+    }
+
+    /// <summary>
+    ///     End to end: a Pandoc definition of the documentation loads and compiles to a PDF file with its metadata.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_CompileProject_PandocDefinition_BuildsPdfWithMetadata()
+    {
+        // Arrange: the fixture folder has the repository's docs layout
+        using var scope = Scope.Trusted(FixtureRoot);
+
+        // Act
+        var project = PrintMarkProject.Load(scope, "docs/user_guide/definition.yaml");
+        var bytes = new PrintMarkCompiler().Compile(project, out var result);
+
+        // Assert: the template, toc, filters, and embed-resources keys are reported, but nothing is an error
+        Assert.False(project.HasErrors);
+        Assert.True(result.Success);
+        Assert.Equal(["docs/user_guide/title.txt", "docs/user_guide/introduction.md"], project.InputFiles);
+        using var document = PdfDocument.Open(bytes);
+        Assert.Equal("PrintMark User Guide", document.Info.Title);
+        Assert.Equal("DEMA Consulting", document.Info.Author);
+        Assert.Equal("Print-ready PDF publishing from Markdown", document.Info.Subject);
+        Assert.Equal("en-US", document.Language);
+        Assert.StartsWith("PrintMark, .NET, Library", document.Info.Keywords, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the metadata of a project fills what the options leave unset and that a value in the options wins.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_CompileProject_Options_WinOverProjectMetadata()
+    {
+        // Arrange
+        const string Yaml = "printmark: 1\nfiles: [a.md]\nlanguage: fr-FR\nmetadata: {title: From Project, author: Project Author, subject: Project Subject, keywords: [p1, p2]}\n";
+
+        // Act
+        using var fromProject = Build(Yaml, "# Heading\n", out _);
+        using var fromOptions = Build(
+            Yaml,
+            "# Heading\n",
+            out _,
+            new CompileOptions { Title = "From Options", Author = "Option Author", Language = "en-GB", Keywords = ["o1"], CompressStreams = false });
+
+        // Assert
+        Assert.Equal(("From Project", "Project Author", "Project Subject", "p1, p2", "fr-FR"), (fromProject.Document.Info.Title, fromProject.Document.Info.Author, fromProject.Document.Info.Subject, fromProject.Document.Info.Keywords, fromProject.Document.Language));
+        Assert.Equal(("From Options", "Option Author", "Project Subject", "o1", "en-GB"), (fromOptions.Document.Info.Title, fromOptions.Document.Info.Author, fromOptions.Document.Info.Subject, fromOptions.Document.Info.Keywords, fromOptions.Document.Language));
+    }
+
+    /// <summary>
+    ///     Proves that the revision history part prints its title and a table of the revisions of the metadata, and
+    ///     that the signatories part prints its title and the signers of the metadata, both as part of the structure.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_CompileProject_RevisionsAndSignatoriesParts_PrintTheMetadata()
+    {
+        // Arrange
+        const string Yaml = """
+            printmark: 1
+            metadata:
+              title: Doc
+              revisions:
+                - {version: "1.0", date: 2026-01-02, description: First release., author: Ann}
+                - {version: "1.1", date: 2026-02-03, description: Second release., author: Bob}
+              approver:
+                - {name: Carol Approver, role: Manager, company: Acme}
+            parts:
+              - {id: body, files: [a.md]}
+              - {id: rev, kind: revisions}
+              - {id: sign, kind: signatories}
+            """;
+
+        // Act
+        using var pdf = Build(Yaml, "# Intro\n\nBody.\n", out var result);
+
+        // Assert
+        Assert.True(result.Success);
+        var text = pdf.FoldedAllText;
+        Assert.Contains("Revision History", text, StringComparison.Ordinal);
+        Assert.Contains(pdf.Elements, e => e.Type == "TD" && e.Text == "First release.");
+        Assert.Contains(pdf.Elements, e => e.Type == "TD" && e.Text == "Second release.");
+        Assert.True(text.IndexOf("First release.", StringComparison.Ordinal) < text.IndexOf("Second release.", StringComparison.Ordinal));
+        Assert.Contains("Signatures", text, StringComparison.Ordinal);
+        Assert.Contains(pdf.Elements, e => e.Type == "TD" && e.Text == "Carol Approver");
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves that a project in strict mode reports a link to a heading that does not exist as an error, so the
+    ///     result is not successful, while the same link is a warning without strict mode.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_CompileProject_Strict_UnresolvedLinkIsAnErrorOtherwiseAWarning()
+    {
+        // Arrange
+        const string Markdown = "# Intro\n\nSee [the missing part](#no-such-heading).\n";
+
+        // Act
+        using var strict = Build("printmark: 1\nstrict: true\nfiles: [a.md]\n", Markdown, out var strictResult);
+        using var lenient = Build("printmark: 1\nfiles: [a.md]\n", Markdown, out var lenientResult);
+
+        // Assert
+        var strictProblem = Assert.Single(strictResult.Diagnostics, d => d.Code == DiagnosticCodes.LinkTargetNotFound);
+        Assert.Equal((DiagnosticSeverity.Error, "a.md", 3), (strictProblem.Severity, strictProblem.Source, strictProblem.Line ?? 0));
+        Assert.False(strictResult.Success);
+        var lenientProblem = Assert.Single(lenientResult.Diagnostics, d => d.Code == DiagnosticCodes.LinkTargetNotFound);
+        Assert.Equal(DiagnosticSeverity.Warning, lenientProblem.Severity);
+        Assert.True(lenientResult.Success);
+        Assert.Contains("the missing part", lenient.FoldedAllText, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves decision D4 at the compiler level: in a strict project a link to a file outside the document without a base
+    ///     address (PM0006) is an error and the result is not successful, while the same link is a warning otherwise and the
+    ///     text is written without a link in both.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_CompileProject_Strict_UnresolvedFileLinkIsAnErrorOtherwiseAWarning()
+    {
+        // Arrange
+        const string Markdown = "# Intro\n\nSee [the other file](other/file.md).\n";
+
+        // Act
+        using var strict = Build("printmark: 1\nstrict: true\nfiles: [a.md]\n", Markdown, out var strictResult);
+        using var lenient = Build("printmark: 1\nfiles: [a.md]\n", Markdown, out var lenientResult);
+
+        // Assert
+        var strictProblem = Assert.Single(strictResult.Diagnostics, d => d.Code == DiagnosticCodes.UnsupportedLinkTarget);
+        Assert.Equal((DiagnosticSeverity.Error, "a.md", 3), (strictProblem.Severity, strictProblem.Source, strictProblem.Line ?? 0));
+        Assert.False(strictResult.Success);
+        var lenientProblem = Assert.Single(lenientResult.Diagnostics, d => d.Code == DiagnosticCodes.UnsupportedLinkTarget);
+        Assert.Equal(DiagnosticSeverity.Warning, lenientProblem.Severity);
+        Assert.True(lenientResult.Success);
+        Assert.Contains("the other file", strict.FoldedAllText, StringComparison.Ordinal);
+        Assert.Contains("the other file", lenient.FoldedAllText, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the link base address of the options turns a link to a file outside the document into an
+    ///     absolute link, while without it the link is reported and written as text.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_Compile_LinkBaseUrl_MakesLinksToOtherFilesAbsolute()
+    {
+        // Arrange
+        MarkdownSource[] sources = [new("guide.md", "# Guide\n\nRead [the policy](policies/security.md#reporting).\n")];
+
+        // Act
+        var plain = new PrintMarkCompiler(new CompileOptions { CompressStreams = false }).Compile(sources, out var plainResult);
+        var based = new PrintMarkCompiler(new CompileOptions { CompressStreams = false, LinkBaseUrl = "https://example.com/repo/blob/main/" }).Compile(sources, out var basedResult);
+
+        // Assert
+        Assert.Contains(plainResult.Diagnostics, d => d.Code == DiagnosticCodes.UnsupportedLinkTarget);
+        using var plainPdf = PdfReadback.Open(plain);
+        Assert.Empty(plainPdf.Links(0));
+        Assert.Empty(basedResult.Diagnostics);
+        using var basedPdf = PdfReadback.Open(based);
+        Assert.Single(basedPdf.Links(0));
+        var targets = Regex.Matches(basedPdf.Raw, @"/URI \(([^)]*)\)", RegexOptions.None, TimeSpan.FromSeconds(5)).Select(m => m.Groups[1].Value);
+        Assert.Equal(["https://example.com/repo/blob/main/policies/security.md#reporting"], targets);
+    }
+
+    /// <summary>
+    ///     Proves that the image scope of the options lets the compiler read a picture next to the Markdown file, and that
+    ///     without a scope the picture is reported instead of read.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_Compile_ImageScope_ReadsPicturesRelativeToTheMarkdownFile()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "docs/guide.md", "# Guide\n\n![Pipeline](pic.png)\n");
+        File.WriteAllBytes(Path.Join(scratch.Path, "docs", "pic.png"), TestImages.Png(40, 20));
+        using var scope = Scope.Trusted(scratch.Path);
+        MarkdownSource[] sources = [MarkdownSource.FromFile(scope, "docs/guide.md")];
+
+        // Act
+        var withScope = new PrintMarkCompiler(new CompileOptions { ImageScope = scope, CompressStreams = false }).Compile(sources, out var withResult);
+        var without = new PrintMarkCompiler(new CompileOptions { CompressStreams = false }).Compile(sources, out var withoutResult);
+
+        // Assert
+        Assert.Empty(withResult.Diagnostics);
+        using var drawn = PdfReadback.Open(withScope);
+        Assert.Contains("Do", drawn.Operators(0));
+        Assert.Contains(withoutResult.Diagnostics, d => d.Code == DiagnosticCodes.ImageNotFound);
+        using var missing = PdfReadback.Open(without);
+        Assert.DoesNotContain("Do", missing.Operators(0));
+    }
+
+    /// <summary>
+    ///     Proves that a PDF/A level identifies the file with its part and conformance letter, that the dates come from
+    ///     the options, the date of the metadata, or a fixed date that is reported, and that without a level the file has no
+    ///     identification.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_Compile_PdfALevel_IdentifiesTheFileAndRecordsADate()
+    {
+        // Arrange
+        MarkdownSource[] sources = [new("doc.md", "# Doc\n\nText.\n")];
+
+        // Act
+        var dated = new PrintMarkCompiler(new CompileOptions { PdfA = PdfALevel.A3b, CreationDate = Date, CompressStreams = false }).Compile(sources, out var datedResult);
+        var undated = new PrintMarkCompiler(new CompileOptions { PdfA = PdfALevel.A3u, CompressStreams = false }).Compile(sources, out var undatedResult);
+        var none = new PrintMarkCompiler(new CompileOptions { PdfA = PdfALevel.None, CompressStreams = false }).Compile(sources, out _);
+
+        // Assert
+        using var datedPdf = PdfReadback.Open(dated);
+        var claim = datedPdf.Document.GetXmpInfo()?.PdfA;
+        Assert.Equal((3, "B"), (claim?.Part ?? 0, claim?.Conformance));
+        Assert.Equal(Date, datedPdf.Document.Info.CreationDate);
+        Assert.DoesNotContain(datedResult.Diagnostics, d => d.Code == DiagnosticCodes.NoDocumentDate);
+        Assert.Empty(PdfAChecker.Check(datedPdf.Document));
+        using var undatedPdf = PdfReadback.Open(undated);
+        Assert.Equal("U", undatedPdf.Document.GetXmpInfo()?.PdfA?.Conformance);
+        Assert.Equal(DateTimeOffset.UnixEpoch, undatedPdf.Document.Info.CreationDate);
+        Assert.Contains(undatedResult.Diagnostics, d => d is { Code: DiagnosticCodes.NoDocumentDate, Severity: DiagnosticSeverity.Info });
+        using var plain = PdfReadback.Open(none);
+        Assert.Null(plain.Document.GetXmpInfo()?.PdfA);
+    }
+
+    /// <summary>
+    ///     Proves that a project chooses the PDF/A level and takes the date from its metadata, and that the options win.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_CompileProject_PdfA_FollowsProjectAndOptionsWin()
+    {
+        // Arrange
+        const string Yaml = "printmark: 1\nfiles: [a.md]\n" + "pdfa: a3a\nmetadata: {title: P, date: 2026-11-30}\n";
+
+        // Act
+        using var fromProject = Build(Yaml, "# A\n\ntext\n", out var projectResult);
+        using var overridden = Build(Yaml, "# A\n\ntext\n", out _, new CompileOptions { PdfA = PdfALevel.None, CompressStreams = false });
+
+        // Assert
+        Assert.Equal("A", fromProject.Document.GetXmpInfo()?.PdfA?.Conformance);
+        Assert.Equal(Date, fromProject.Document.Info.CreationDate);
+        Assert.DoesNotContain(projectResult.Diagnostics, d => d.Code == DiagnosticCodes.NoDocumentDate);
+        Assert.Null(overridden.Document.GetXmpInfo()?.PdfA);
+    }
+
+    /// <summary>
+    ///     Proves that the option to attach the sources embeds every source once, by name relative to the folder the sources
+    ///     share (never to the working folder), as UTF-8 text with the media type of Markdown, and that without it nothing is
+    ///     embedded.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_Compile_AttachSources_EmbedsEachSourceOnce()
+    {
+        // Arrange
+        MarkdownSource[] sources = [new("docs/a.md", "# Alpha\n"), new("docs/b.md", "# Beta \u00E9\n")];
+
+        // Act
+        var with = new PrintMarkCompiler(new CompileOptions { AttachSources = true, CreationDate = Date }).Compile(sources, out _);
+        var without = new PrintMarkCompiler(new CompileOptions { AttachSources = false }).Compile(sources, out _);
+
+        // Assert
+        using var pdf = PdfReadback.Open(with);
+        var files = pdf.Document.EmbeddedFiles.ToList();
+        Assert.Equal(["a.md", "b.md"], files.Select(f => f.Name));
+        Assert.All(files, f => Assert.Equal("text/markdown", f.MediaType));
+        Assert.Equal(new System.Text.UTF8Encoding(false).GetBytes("# Beta \u00E9\n"), files[1].GetBytes().ToArray());
+        using var plain = PdfReadback.Open(without);
+        Assert.Empty(plain.Document.EmbeddedFiles);
+    }
+
+    /// <summary>
+    ///     Proves the rest of bug B4 for plain sources: sources that are reached through <c>..</c> are named relative to
+    ///     the common folder of the real folders of the inputs, so that two base folders give the same names and bytes.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_Compile_AttachSourcesThroughParentFolders_NamesDoNotDependOnBaseFolder()
+    {
+        // Arrange: sources in w/doc and in a folder beside w, named from two base folders
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        using var outer = Scope.Trusted(scratch.Path);
+        using var inner = Scope.Trusted(Path.Join(scratch.Path, "w", "doc"));
+        MarkdownSource[] fromOuter = [new("w/doc/a.md", "# A\n"), new("shared/b.md", "# B\n")];
+        MarkdownSource[] fromInner = [new("a.md", "# A\n"), new("../../shared/b.md", "# B\n")];
+
+        // Act
+        var first = new PrintMarkCompiler(new CompileOptions { AttachSources = true, CreationDate = Date, ImageScope = outer }).Compile(fromOuter, out _);
+        var second = new PrintMarkCompiler(new CompileOptions { AttachSources = true, CreationDate = Date, ImageScope = inner }).Compile(fromInner, out _);
+
+        // Assert
+        using var firstPdf = PdfReadback.Open(first);
+        using var secondPdf = PdfReadback.Open(second);
+        Assert.Equal(["shared/b.md", "w/doc/a.md"], firstPdf.Document.EmbeddedFiles.Select(f => f.Name).Order(StringComparer.Ordinal));
+        Assert.Equal(["shared/b.md", "w/doc/a.md"], secondPdf.Document.EmbeddedFiles.Select(f => f.Name).Order(StringComparer.Ordinal));
+        Assert.Equal(first, second);
+    }
+
+    /// <summary>
+    ///     Proves that the front matter of plain sources fills the document information and the date, the options win over
+    ///     it, and a later source wins over an earlier one for the same key.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_Compile_PlainSourcesFrontMatter_FillsWhatTheOptionsLeaveUnset()
+    {
+        // Arrange: two sources with overlapping front matter, one with a date that PDF/A needs
+        MarkdownSource[] sources =
+        [
+            new("a.md", "---\ntitle: First\nauthor: Front Author\nsubject: Front Subject\ndate: 2026-05-06\n---\n# A\n"),
+            new("b.md", "---\ntitle: Second\n---\n# B\n")
+        ];
+
+        // Act: no options except PDF/A, and an author option
+        var plain = new PrintMarkCompiler(new CompileOptions { PdfA = PdfALevel.A3b }).Compile(sources, out var plainResult);
+        var optioned = new PrintMarkCompiler(new CompileOptions { Author = "Option Author" }).Compile(sources, out _);
+
+        // Assert: the later title wins, the other values come from the front matter, and the date is the one of the front
+        // matter (no note that a date is missing)
+        using var plainPdf = PdfReadback.Open(plain);
+        Assert.Equal(("Second", "Front Author", "Front Subject"), (plainPdf.Document.Info.Title, plainPdf.Document.Info.Author, plainPdf.Document.Info.Subject));
+        Assert.DoesNotContain(plainResult.Diagnostics, d => d.Code == DiagnosticCodes.NoDocumentDate);
+        using var optionedPdf = PdfReadback.Open(optioned);
+        Assert.Equal(("Second", "Option Author", "Front Subject"), (optionedPdf.Document.Info.Title, optionedPdf.Document.Info.Author, optionedPdf.Document.Info.Subject));
+    }
+
+    /// <summary>
+    ///     Proves that the front matter of plain sources is checked the way the one of a project is: a block that is broken
+    ///     is a warning at its line in its file and the source still prints, and a language that is not a language tag is
+    ///     an error that makes the result unsuccessful.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_Compile_PlainSourcesFrontMatter_ProblemsAreReportedLikeInAProject()
+    {
+        // Arrange: a block with a list as its root (line 2), and a block with a language that is not a tag
+        MarkdownSource[] broken = [new("broken.md", "---\n- not\n- a map\n---\n# Heading\n\nText.\n")];
+        MarkdownSource[] language = [new("language.md", "---\nlanguage: english\n---\n# Heading\n\nText.\n")];
+        var compiler = new PrintMarkCompiler(new CompileOptions { CompressStreams = false });
+
+        // Act
+        var brokenBytes = compiler.Compile(broken, out var brokenResult);
+        compiler.Compile(language, out var languageResult);
+
+        // Assert: a warning at the file and line, and the heading is still the title
+        var warning = Assert.Single(brokenResult.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.Equal((DiagnosticSeverity.Warning, "broken.md", 2), (warning.Severity, warning.Source, warning.Line ?? 0));
+        Assert.True(brokenResult.Success);
+        using var pdf = PdfReadback.Open(brokenBytes);
+        Assert.Equal("Heading", pdf.Document.Info.Title);
+
+        // Assert: the language is an error
+        var error = Assert.Single(languageResult.Diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.Contains("'english'", error.Message, StringComparison.Ordinal);
+        Assert.False(languageResult.Success);
+    }
+
+    /// <summary>
+    ///     Proves that an extra file of a project whose name is already used by an attached source is left out with a
+    ///     warning, and that the other extra files are embedded.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_CompileProject_DuplicateAttachmentName_IsLeftOutWithWarning()
+    {
+        // Arrange
+        const string Yaml = """
+            printmark: 1
+            files: [a.md]
+            metadata: {title: P}
+            attachments:
+              sources: true
+              files:
+                - {path: a.md, name: a.md}
+                - {path: a.md, name: copy/a.md}
+            """;
+
+        // Act
+        using var pdf = Build(Yaml, "# A\n", out var result);
+
+        // Assert
+        Assert.Equal(["a.md", "copy/a.md"], pdf.Document.EmbeddedFiles.Select(f => f.Name).Order(StringComparer.Ordinal));
+        var warning = Assert.Single(result.Diagnostics, d => d.Code == DiagnosticCodes.SignatoryProblem);
+        Assert.Equal(DiagnosticSeverity.Warning, warning.Severity);
+        Assert.Contains("'a.md'", warning.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a PDF/A level together with empty signature fields reports the error once and no PDF/A checker
+    ///     findings: the file carries no PDF/A claim, so the checker findings (no identification, no output intent, no
+    ///     schema) would only repeat the same refusal.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_CompileProject_PdfAWithSignatureFields_ReportsTheErrorWithoutCheckerFindings()
+    {
+        // Arrange
+        const string Yaml = """
+            printmark: 1
+            metadata: {title: P, date: 2026-01-01, approver: [{name: Person 1, role: Role}]}
+            pdfa: a3u
+            parts:
+              - {id: a, files: [a.md]}
+              - {id: sign, kind: signatories, signature-fields: true}
+            """;
+
+        // Act
+        using var pdf = Build(Yaml, "# A\n", out var result);
+
+        // Assert
+        Assert.False(result.Success);
+        var error = Assert.Single(result.Diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.Equal(DiagnosticCodes.SignatoryProblem, error.Code);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code == DiagnosticCodes.PdfAFinding);
+    }
+
+    /// <summary>
+    ///     Proves that loading a project rejects a missing scope, a missing path, and an empty list of files with
+    ///     argument exceptions, and reports a problem of the content as a diagnostic instead of throwing.
+    /// </summary>
+    [Fact]
+    public void PrintMarkProject_Load_InvalidArguments_ThrowArgumentExceptions()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        using var scope = Scope.Trusted(scratch.Path);
+
+        // Act / Assert
+        Assert.Throws<ArgumentNullException>(() => PrintMarkProject.Load(null!, "printmark.yaml"));
+        Assert.Throws<ArgumentNullException>(() => PrintMarkProject.Load(scope, null!));
+        Assert.Throws<ArgumentException>(() => PrintMarkProject.Load(scope, " "));
+        Assert.Throws<ArgumentNullException>(() => PrintMarkProject.LoadFiles(null!, ["a.md"]));
+        Assert.Throws<ArgumentNullException>(() => PrintMarkProject.LoadFiles(scope, null!));
+        Assert.Throws<ArgumentException>(() => PrintMarkProject.LoadFiles(scope, []));
+        var missing = PrintMarkProject.Load(scope, "missing.yaml");
+        Assert.True(missing.HasErrors);
+        Assert.Empty(missing.InputFiles);
+    }
+
+    /// <summary>
+    ///     Proves that a list of Markdown files is a project of one content part, that the overrides supply the title and
+    ///     the metadata, and that the overrides keep their own copy of the values they are given.
+    /// </summary>
+    [Fact]
+    public void PrintMarkProject_LoadFiles_MarkdownFilesOnly_AreOneDocumentWithTheOverrides()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "# First\n\nOne.\n");
+        Write(scratch, "b.md", "# Second\n\nTwo.\n");
+        var meta = new Dictionary<string, string> { ["subject"] = "Override Subject" };
+        var overrides = new ProjectOverrides { Title = "Override Title", Meta = meta, ThemeFiles = [] };
+        meta["subject"] = "changed afterwards";
+        using var scope = Scope.Trusted(scratch.Path);
+
+        // Act
+        var project = PrintMarkProject.LoadFiles(scope, ["a.md", "b.md"], overrides);
+        var bytes = new PrintMarkCompiler().Compile(project, out var result);
+
+        // Assert
+        Assert.False(project.HasErrors);
+        Assert.Equal(["a.md", "b.md"], project.InputFiles);
+        Assert.Null(project.ResolvedOutputPath);
+        Assert.Equal("Override Subject", Assert.Single(overrides.Meta).Value);
+        Assert.True(result.Success);
+        using var document = PdfDocument.Open(bytes);
+        Assert.Equal("Override Title", document.Info.Title);
+        Assert.Equal("Override Subject", document.Info.Subject);
+        Assert.Throws<ArgumentNullException>(() => new ProjectOverrides { Meta = null! });
+    }
+}

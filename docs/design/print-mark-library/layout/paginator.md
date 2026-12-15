@@ -2,80 +2,181 @@
 
 ![Layout Structure](LayoutView.svg)
 
-The Paginator unit places the rows of a document on pages and adds the running header and footer. Its source file is
-`Layout/Paginator.cs`. It is the entry point of the Layout subsystem.
+The Paginator unit places the rows of the parts of a document on pages and adds the page furniture. Its source file is
+`Layout/Paginator.cs`, which also holds the two small types of its interface (`PartInput` and `LayoutOptions`). It is
+the entry point of the Layout subsystem.
 
 #### Purpose
 
-All decisions about where pages end are made here: how much room a page has, which rows may be separated, what repeats
-on every page, and where each box lies on the page. The unit combines the rows of the block layouter with the page
-geometry of the theme into the `PageLayout` that the renderer draws.
+All decisions about where pages end are made here: how much room a page has, which rows may be separated, where a part
+starts, which page template a page has, how pages are numbered, what repeats on every page, and where each box lies on
+the page. The unit combines the rows of the block layouter with the page templates of the theme into the `PageLayout`
+that the renderer draws.
 
 #### Data Model
 
-The unit is a static class with no state. It defines the widow and orphan limits (two lines each), the tolerance for
-deciding that a row still fits (0.001 points), and the ellipsis used to shorten running text. Its result is the
-`PageLayout` of the *PageLayout Design*: pages of placed items plus the diagnostics.
+The unit is a static class with no state. Its inputs are:
+
+- **`PartInput`** (record): one part of a document: its identifier and index, the name of its page template (null for
+  the default of the theme), whether it must start a new page, and its content (a `Document`). Further properties give
+  its kind (content, cover, back cover, or a generated part such as a table of contents or a list of figures or tables),
+  the template of its first page, where it starts (any page, the next page, a right-hand page, or a left-hand page), the
+  name of its numbering run and whether the run restarts at the part, the title and depth of a generated part, whether
+  its headings take section numbers, its static fields, and for a signatories part the groups, anchors, and
+  signature-field settings.
+- **`LayoutOptions`** (record): the numbering runs by name (style, start number, blank-page policy, and prefix), the
+  side of the first physical page, whether page labels are written, the images that layers draw, and the number of
+  passes after which the page numbers of a generated part are given up as unstable (5 by default).
+  `LayoutOptions.Default` is one arabic run `main` whose first page is a right-hand page, with no page labels. The
+  rule for page labels is one rule: every page is numbered in its run (a document without runs is one arabic run in
+  which a cover counts as page 1), and the ranges of PDF page labels are written from those runs exactly when the
+  options ask for labels (a project with page runs does); otherwise no labels are written and the viewer shows the
+  physical order.
+
+Internally an `Entry` is one row with its part, the template of the page it would start, whether it forces a break, and
+the side it must start on; a `PartPlan` is one part with the templates, content width, and rows that pass 1 decided; a
+`PageBuild` is one physical page while the layout is resolved (its rows, template, part, role, run, whether it restarts
+the run or is blank, whether it takes a number, its number, and the stretch of the run since the last restart). The
+widow and orphan limits come from the theme. The unit defines the tolerance for deciding that a row still fits (0.001
+points) and the tolerance for comparing the content widths of two templates (0.01 points). Its result is the
+`PageLayout` of the *PageLayout Design*: pages of placed items with their identity and geometry, the label ranges, the
+outline, and the diagnostics.
 
 #### Key Methods
 
 ##### Paginator.Paginate(document, theme, fonts, title)
 
-Steps: (1) lay out the blocks with a new `BlockLayouter`; (2) compute the content area; (3) split the rows over pages;
-(4) place the rows of each page; (5) add header and footer; (6) return the pages and the diagnostics of the layouter.
-Preconditions: no argument is null (`title` may be empty). Postconditions: at least one page, pages numbered from 1, every
-row placed exactly once in order; the result depends on the arguments only.
+A convenience for one document: makes one content part from the document and a metadata map with the title, and calls
+the form below. Preconditions: no argument is null (`title` may be empty).
 
-##### Content area
+##### Paginator.Paginate(parts, theme, fonts, metadata, strict, options)
 
-The area lies between the margins. Where a header or footer is placed so that its line box reaches into the margin area
-(its distance from the page edge plus its line height exceeds the margin), the content area is reduced at that edge so
-that content never overlaps it. The distance of the header is measured from the top edge to the top of its line, the
-distance of the footer from the bottom edge to the bottom of its line. Every row lies inside the content area, with one
-exception: a row taller than the whole content area cannot fit anywhere, so it is placed alone at the top of a page and
-extends beyond the bottom of the content area (the first row of a page is always placed, which also guarantees that
-layout progresses). Such a row is the only content that may leave the content area.
+The layout works in two passes. **Pass 1** (flow) creates the `BlockLayouter`, chooses the page template of each part,
+asks the layouter for the rows of each part, joins the parts into one stream of rows, and fills pages top to bottom,
+recording which heading starts on which page. **Pass 2** (resolve) gives every page its identity, computes the late
+fields from what pass 1 recorded, places the rows, and paints the furniture and the layers. Pass 1 never reads a late
+field, so there is no cycle. Preconditions: no argument but `strict` and `options` is null. Postconditions: at least one
+page, every row placed exactly once in order, and a result that depends on the arguments only.
 
-##### Splitting rows over pages
+##### Choosing the page template
 
-A page starts with its first row (always placed, even if it is taller than the content area, so that layout progresses)
-and takes the following rows while `used + gap + height` fits. If rows remain, the break is chosen as the latest
-position, not after the first row that does not fit, at which a break is allowed: the row before the break must not ask
-to stay with the next row (headings do), and when the break lies inside a group of lines (a paragraph or a code block)
-at least two lines must stay above it and at least two lines must move below it. When no position is allowed the break
-is placed where the content stops fitting. An empty document gets one empty page.
+A part uses the template it names; a part that names none uses the template that the theme names for its kind (content,
+cover, back cover, or table of contents; the template `default` when that one does not exist). A name that the theme
+does not define is reported as `PM0023` (Error, naming the templates that exist) and the default is used. A cover with
+no template of its own gets a copy of the default without header and footer. The first-page template of a part is chosen
+the same way; when its content width differs from that of the template of the part by more than the tolerance the
+difference is reported as `PM0021` (Error), because the rows of one part are laid out once, at one width. A theme
+without page templates (the shape of a theme from before page templates) is laid out through a template made from its
+page setup and its furniture, so there is one code path.
+
+##### Pass 1: flow
+
+Each content or cover part is laid out once, so that section numbers and caption numbers run once; a cover is one empty
+row of its template. The rows of a generated part (table of contents, list of figures, list of tables) depend on the
+page labels of the headings and captions they list, so they are laid out in the settling loop (see below). The entries
+of all parts are then built: the first row of a part forces a page break when the part asks to start on a new page or on
+a given side, when it has a first-page template, when it is a cover or follows one, when it is the first of a run of
+generated parts, when a generated part follows a part of another kind, or when its template differs from that of the
+part before; consecutive generated parts share a page unless one asks for a new page. A row forces a break when the
+style of its heading says to start a new page or side. The start rule of a part and that of a heading style on its first
+row are one rule, so a part and its first heading cause one break and at most one blank page.
+
+The rows are then split over pages. A page starts with its first row (always placed, even if it is taller than the
+content area, so that layout progresses) and takes the following rows while `used + gap + height` fits and no row forces
+a break. A page that continues a table starts with the repeated header rows of the table (decoration copies), which take
+their room first; the row that continues the table then stands below them with its own space above (the space above
+the first row of a page is dropped only when no header is carried), and `used` counts that space. If rows remain, the
+break is chosen as the latest position, not after the first row that does not fit,
+at which a break is allowed: the row before the break must not ask to stay with the next row (headings do), and when the
+break lies inside a group of lines (a paragraph or a code block) at least as many lines as the orphan setting must stay
+above it and as many as the widow setting must move below it (two each by default). When no position is allowed the
+break is placed where the content stops fitting, so that layout always ends and no row is dropped. A row taller than the
+whole content area is placed alone at the top of a page and extends beyond the bottom of the content area; it is the
+only content that may leave the area. An empty document gets one empty page, which is the first page of its first part
+and so has the first-page template of that part when the part names one.
+
+The content area of a template lies between its margins; where its header or footer (with its rule) would reach into the
+margin area, the area is reduced at that edge so that content never overlaps it (`LayerPainters.ReservedHeight` gives
+the reserved height). The height of a figure is limited by the smaller content height of the first template and the
+template of its part.
+
+##### Pass 1b and 1c: physical pages and numbers
+
+A row that starts on a given side but would land on the other side of the book gets a blank page in front of it. The
+blank page uses the template that `defaults.blank-template` names (a template named `blank`, or else an empty copy of
+the template of the page before it, without header, footer, or layers), so a blank page carries exactly the header,
+footer, and layers that the blank template defines (a theme may mark its blank pages on purpose) and no content; an
+undefined blank template is reported once as
+`PM0023`. The side of a physical page follows from its index and the side of the first page. Pages are numbered by run:
+the first page of a run, and a page of a part that restarts the run, take the start number of the run; each further page
+takes the next number; a blank page takes no number when the blank policy of its run is to skip blanks. A run that the
+project does not define counts like the default arabic run.
+
+##### Settling the page numbers of generated parts
+
+The page labels that a table of contents prints depend on how many pages it takes, which shifts the content. A document
+with generated parts is therefore laid out again with the labels of the previous pass until the labels that the
+generated parts print are the labels the pages really have. When they have not settled after the allowed number of
+passes the labels of the last pass are printed and `PM0029` (Warning) is reported; a document without generated parts is
+laid out once.
+
+##### Pass 2: identity, fields, positions, furniture
+
+For each physical page: the identity (physical index, side, part, role, run, number, and the label as printed with the
+prefix of the run) is made; the range of PDF page labels is extended when the page continues the range before it (same
+style and prefix, next number) and started otherwise; the current section is updated from the level-1 headings that
+start on the page; the content frame is placed by the side of the page (a mirrored gutter moves it); the rows are placed
+one below the other from the top of the content area, moved down by the vertical alignment of the template (`middle` or
+`bottom` share the free room); the field context is made (the static fields of the metadata and the part, and the late
+fields `{page}`, `{page.number}`, `{pages}`, `{pages.total}`, `{physical-page}`, `{section}`, `{section-number}`, and
+`{part}`); the layers of the template are painted by `PageLayerPainter` (those behind the content go first in the item
+list, those in front last) and the header and footer by `LayerPainters` after the content. The headings of the page
+become the entries of the outline when the theme turns bookmarks on, limited by the depth the theme sets and open down
+to the open depth. The layout carries the page labels only when the options ask for them.
 
 ##### Placing rows
 
-Rows are placed one below the other starting at the top of the content area; the space above the first row of a page is
-dropped. For each row the panels and rules are added first and the text lines after them, so that panels are drawn
-behind text. A panel that joins the row above also covers the space between them, unless the row is the first of its
-page. Each text line becomes a `PlacedText`: its runs are laid out from the line origin and every space of a justified
-line is widened by `ExtraSpace`, so that the widths of the runs include the added space and the runs are contiguous. For
-every stretch of runs that belong to one link a `PlacedLink` with the rectangle of that stretch is added after the text.
+`Paginator.PlaceRows(rows, left, top)` (also used by the painter of signatory layers) places the rows one below the
+other; the space above the first row of a page is dropped. A row with a navigation mark gets a `PlacedDestination` at
+its top. For each row the panels, rules, boxes, and pictures are added first and the text lines after them, so that
+panels are drawn behind text. A panel that joins the row above also covers the space between them, unless the row is the
+first of its page. The text of a table row is placed cell by cell so that each cell is one element of the structure.
+Each text line becomes a `PlacedText`: its runs are laid out from the line origin and every space of a justified line is
+widened by `ExtraSpace`, so that the widths of the runs include the added space and the runs are contiguous. For every
+stretch of runs that belong to one link a `PlacedLink` with the rectangle of that stretch is added after the text (a
+repeated table header, which is decoration, gets none).
 
 ##### Running header and footer
 
-The fields `{title}`, `{page}`, and `{pages}` of the template are replaced, white space is folded into single spaces,
-the text is made showable (and reported through the layouter), and a text wider than the content width is shortened with
-an ellipsis. The text is aligned in the width between the side margins (left, centered, right; justified counts as
-left). A text that is empty after this is omitted, and a theme without header or footer produces none. Header and footer
-are placed as `PlacedText` items with the role header or footer and no structure element, after the content of the page.
+The painter turns the header and footer of the template into rows of up to three cells with their rules (see
+*PageLayerPainter Design*). The fields are replaced, white space is folded into single spaces, the text is made showable
+(through `FurnitureContext.MakeShowable`, which forwards the reports of the layouter to the diagnostics of the page),
+and a text wider than its cell is shortened with an ellipsis. A line that is empty after this is omitted, and a template
+without header or footer produces none.
 
 #### Error Handling
 
 Null arguments raise `ArgumentNullException`. No document and theme can make the unit fail or loop: a first row that is
-too tall is placed anyway (alone on its page, extending beyond the content area) and, when no allowed break exists, the
-break is forced. Problems found in the content
-(characters that cannot be shown, unknown blocks) are returned as diagnostics, not as exceptions.
+too tall is placed anyway (alone on its page, extending beyond the content area), when no allowed break exists the break
+is forced, and the settling loop stops after a fixed number of passes. Problems found in the content or the templates
+(characters that cannot be shown, unknown blocks, unknown templates, templates of unequal width, text that does not fit
+a layer, pictures that cannot be found, table-of-contents numbers that do not settle) are returned as diagnostics, not
+as exceptions; repeated diagnostics (the furniture of every page reports the same missing field) are removed.
 
 #### Dependencies
 
-- **BlockLayouter**: rows and diagnostics, and showable text for the running text.
+- **BlockLayouter**: rows and diagnostics, the rows of generated and signatory parts, and showable text for the running
+  text.
 - **FontLibrary**: faces for the header and footer and for measuring them.
 - **PageLayout**: the result types.
-- **Theme** (Theming): page geometry and the header and footer definition.
-- **DocumentModel**: the `Document`. **Compiler**: the `Diagnostic` type.
+- **PageNumbering**: the form of a page number in the style of its run.
+- **PageLayerPainter**: the layers, header, and footer of each page.
+- **PageTemplate** and **Theme** (Theming): the page templates, geometry, margins, slots, and the widow and orphan
+  settings.
+- **ProjectFile** (Project): the kinds of parts, where they start, the numbering runs, and the blank-page policy.
+- **DocumentMetadata** (Project): the metadata that the static fields are filled from.
+- **ImageLibrary** and **SignatoryModel**: the pictures of layers and the signers of a signatories part.
+- **DocumentModel**: the `Document`. **Compiler**: the `Diagnostic` type and its codes.
 
 #### Callers
 

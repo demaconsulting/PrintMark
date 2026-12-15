@@ -77,3 +77,17 @@ sections:
                   longer than the card source, so the printed width is what must stay readable.
                 tests:
                   - HelpCommand_TryRun_EveryCard_FitsMaximumLineWidth
+
+              - id: PrintMark-HelpCommand-CardAccuracy
+                title: >-
+                  The HelpCommand class shall serve help cards that show a restored local tool as
+                  `dotnet tool run printmark` (and never as `dotnet printmark`), state the determinism contract with
+                  its qualifications (the same input files, options, and .NET runtime, with the same
+                  `SOURCE_DATE_EPOCH` or none), state what `--strict` makes an error, and name the `--result` alias.
+                justification: |
+                  A card that shows an invocation that does not work, or promises more than the tool does, sends
+                  users and CI scripts to failures; the cards are the documentation that travels with the tool.
+                tests:
+                  - HelpCommand_TryRun_GettingStartedTopic_UsesDotnetToolRunForLocalTools
+                  - HelpCommand_TryRun_CommandLineTopic_StatesStrictScopeAndResultAlias
+                  - HelpCommand_Cards_SourceDescription_StatesQualifiedDeterminism

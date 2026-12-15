@@ -4,32 +4,36 @@ This document provides the verification evidence for the `BuildMark` OTS softwar
 
 ### Required Functionality
 
-DemaConsulting.BuildMark queries the GitHub API to capture workflow run details and renders them as
-a markdown build-notes document included in the release artifacts. It runs as part of the same CI
-pipeline that produces the TRX test results, so a successful pipeline run is evidence that BuildMark
-executed without error.
+DemaConsulting.BuildMark reads the Git history of the clone and the issues and pull requests of its
+GitHub origin (through the GitHub API with the token of the CI job) and writes them as a Markdown
+build-notes report included in the release artifacts. It runs as part of the same CI pipeline that
+produces the TRX test results.
 
 ### Verification Approach
 
 BuildMark is verified by two complementary layers of evidence. First, the CI pipeline runs
 `buildmark --validate --results artifacts/buildmark-self-validation.trx`, which exercises
-BuildMark's built-in self-validation suite against mock data and records results for ReqStream.
+BuildMark's built-in self-validation suite against mock data and records results for ReqStream. The
+self-validation scenarios below are the requirement evidence.
 
-Second, the pipeline invokes BuildMark with live GitHub Actions metadata to generate
-`docs/build_notes/generated/build_notes.md`. Pandoc then converts this file to HTML; if the
-file were absent or malformed, Pandoc would fail. WeasyPrint renders the HTML to a PDF/A
-artifact, and FileAssert asserts the PDF exists, has content, and contains expected text
-(`WeasyPrint_BuildNotesPdf`). A CI build failure at any step in this chain is evidence that
-BuildMark did not produce the required output.
+Second, the pipeline invokes BuildMark with the token of the CI job to generate
+`docs/build_notes/generated/build_notes.md`. The CI step succeeds only when BuildMark exits 0, and
+FileAssert asserts directly on the generated Markdown file (`BuildMark_BuildNotesReport`): it exists,
+is not empty, and contains the BuildMark report headings. PrintMark then compiles this file into a
+PDF/A artifact, and FileAssert asserts that the PDF exists, has content, and contains expected text
+(`PrintMark_BuildNotesPdf`). The Markdown assertion is the evidence that BuildMark produced the
+report; the PDF assertion is downstream integration evidence only, because PrintMark or FileAssert
+can fail independently of BuildMark.
 
 ### Test Scenarios
 
 #### BuildMark_MarkdownReportGeneration
 
-**Scenario**: A CI pipeline run triggers BuildMark with live GitHub Actions metadata.
+**Scenario**: BuildMark self-validation generates a Markdown build-notes report from mock repository
+data.
 
-**Expected**: BuildMark exits without error and produces a non-empty markdown build-notes document
-in the release artifacts.
+**Expected**: Exits 0 and writes a non-empty Markdown report with the version information and the
+changes, bugs fixed, and dependency updates sections.
 
 **Requirement coverage**: `PrintMark-OTS-BuildMark`.
 
@@ -66,7 +70,18 @@ type rules.
 
 **Requirement coverage**: `PrintMark-OTS-BuildMark`.
 
+#### BuildMark_BuildNotesReport
+
+**Scenario**: After the CI step that runs BuildMark with the build version, the token of the CI job,
+and a report path, FileAssert checks the generated `docs/build_notes/generated/build_notes.md`.
+
+**Expected**: The file exists once, is not empty, and contains the `Build Report` heading and the
+`Version Information` section.
+
+**Requirement coverage**: `PrintMark-OTS-BuildMark`.
+
 ### Requirements Coverage
 
 - **`PrintMark-OTS-BuildMark`**: BuildMark_MarkdownReportGeneration, BuildMark_GitIntegration,
-  BuildMark_IssueTracking, BuildMark_KnownIssuesReporting, BuildMark_RulesRouting
+  BuildMark_IssueTracking, BuildMark_KnownIssuesReporting, BuildMark_RulesRouting,
+  BuildMark_BuildNotesReport

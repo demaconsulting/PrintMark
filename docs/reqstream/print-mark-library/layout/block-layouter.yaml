@@ -1,9 +1,10 @@
 ---
 # Software Unit Requirements for BlockLayouter
 #
-# These requirements describe what the BlockLayouter unit must do: turn each kind of block into rows of positioned text,
-# panels, bars, and rules with the spacing and the page-break rules that the paginator needs, and tell what each row
-# belongs to. Each is a child of the Layout subsystem requirement it helps satisfy.
+# These requirements describe what the BlockLayouter unit must do: turn each kind of block (text, lists, quotations,
+# code, admonitions, tables, figures, and the signatory blocks of a part or a cover) into rows of positioned text,
+# panels, bars, lines, pictures, and rules with the spacing and the page-break rules that the paginator needs, and tell
+# what each row belongs to. Each is a child of the Layout subsystem requirement it helps satisfy.
 
 sections:
   - title: PrintMarkLibrary Requirements
@@ -121,23 +122,39 @@ sections:
 
               - id: PrintMark-BlockLayouter-NestingLimit
                 title: >-
-                  The BlockLayouter shall keep nested content (lists and quotations, however deeply nested) inside the
-                  content area, never leaving less than a minimum width for it, by reducing the indent when the nesting
-                  has used up the width.
+                  The BlockLayouter shall keep nested content (lists, quotations, and admonitions, however deeply
+                  nested) inside the content area, never leaving less than a minimum width for it, by reducing the
+                  indent when the nesting has used up the width, and never placing content past the right edge of the
+                  box it is in.
                 justification: |
-                  Extreme nesting must not leave no room for text, and must not push markers, text, bars, or panels past
-                  the margin where they would be cut off.
+                  Extreme nesting must not leave no room for text, and must not push markers, text, bars, boxes, or
+                  panels past the margin where they would be cut off.
                 tests:
                   - BlockLayouter_Layout_VeryDeepNesting_KeepsMinimumWidth
                   - BlockLayouter_Layout_VeryDeepNestedLists_StayInsideContentArea
+                  - BlockLayouter_Layout_VeryDeepNestedAdmonitions_StayInsideContentArea
+
+              - id: PrintMark-BlockLayouter-RunState
+                title: >-
+                  The BlockLayouter shall forget everything that belongs to one layout run when it is reset (the rows,
+                  the diagnostics, the section, table, figure, and listing numbers, the destination counters, the
+                  reported unknown styles, and the outline), so that an instance that is used again numbers and reports
+                  like a new one.
+                justification: |
+                  Numbers and the once-only reports are state of one run; a reused instance that kept some of it would
+                  continue the numbering of the earlier document and hide warnings that the new document deserves.
+                tests:
+                  - BlockLayouter_Reset_AfterRun_ClearsListingNumbersAndReportedStyles
+                  - BlockLayouter_Layout_EmptyDocumentAndRepeatedRuns_StartFromCleanState
 
               - id: PrintMark-BlockLayouter-CodeBlocks
                 title: >-
                   The BlockLayouter shall lay out a code block as one row per line in the code style, keeping every
                   character, indentation, and blank line as written (tabs are expanded to stops of four columns and
-                  nothing is reflowed), wrapping a line that is longer than the space inside the panel padding between
-                  characters instead of clipping it, on a panel of the theme color over the content width with the
-                  padding above the first line and below the last.
+                  nothing is reflowed), wrapping a line that is longer than the space inside the panel padding at its
+                  spaces (continuing under a hanging indent), or between characters only where a word does not fit,
+                  instead of clipping it, on a panel of the theme
+                  color over the content width with the padding above the first line and below the last.
                 justification: |
                   Code must be reproduced as written; the panel marks the extent of the code and must contain the text
                   with some padding, and a line that does not fit must stay readable in full.
@@ -185,14 +202,19 @@ sections:
               - id: PrintMark-BlockLayouter-UnencodableCharacters
                 title: >-
                   The BlockLayouter shall replace characters that the font of the text cannot show (in text, code, and
-                  list markers) by a question mark and report each distinct character once as a warning with the source
-                  and line of the first place where it was found.
+                  list markers) by a look-alike symbol where the bundled fonts have one and by a question mark
+                  otherwise, and shall report each distinct character once, at the source and line of the first place
+                  where it was found, as a warning (for a replacement by a question mark and for a look-alike alike),
+                  without reporting a character that only controls where a line may break.
                 justification: |
                   Text must be showable before it is measured; the first place helps the author find and fix the
-                  character, and one warning per character avoids flooding the author with repeats.
+                  character, and one report per character avoids flooding the author with repeats. A look-alike keeps
+                  the text readable but is still not the character the author wrote, so it is reported too.
                 tests:
                   - BlockLayouter_Layout_UnshowableCharacters_AreReplacedAndReportedOncePerCharacter
+                  - BlockLayouter_Layout_SubstitutedSymbols_AreReportedAsWarningOncePerSymbol
                   - BlockLayouter_Layout_UnshowableCharactersInCodeAndBullets_AreReplaced
+                  - BlockLayouter_MakeShowable_MixedUnsupportedCharacters_WarnsOncePerDistinctCharacter
 
               - id: PrintMark-BlockLayouter-UnknownBlocks
                 title: >-
@@ -203,3 +225,258 @@ sections:
                   and the author must be told what is missing.
                 tests:
                   - BlockLayouter_Layout_UnknownBlock_IsSkippedWithWarning
+
+              - id: PrintMark-BlockLayouter-CodeOptions
+                title: >-
+                  The BlockLayouter shall lay out a code block with the options of its fence: the font size asked for,
+                  line numbers counting from the first line number given and kept out of the document structure so
+                  that reading the code leaves them out, and the highlighted lines on the highlight color of the theme
+                  while the other lines keep the panel color.
+                justification: |
+                  Authors of technical documents point readers at lines of a listing; numbers and highlights serve the
+                  sighted reader while the structure stays clean for assistive technology and text extraction.
+                tests:
+                  - BlockLayouter_Layout_CodeOptions_SizeAndLineNumbers
+                  - BlockLayouter_Layout_HighlightedLines_UseHighlightFill
+
+              - id: PrintMark-BlockLayouter-CodeWrapping
+                title: >-
+                  The BlockLayouter shall wrap a code line that is longer than its panel at a space and continue it
+                  under a hanging indent, keeping words whole where they fit, and, when the fence turns wrapping off,
+                  shall shrink the text so that the longest line fits on one row, and shall report a warning and wrap
+                  after all when the text would have to be smaller than a legible minimum.
+                justification: |
+                  Long lines are common in listings; the author chooses between wrapped lines and one line per source
+                  line, and a listing must never be cut off at the margin or shrunk until it cannot be read.
+                tests:
+                  - BlockLayouter_Layout_LongLine_WrapsAtSpacesWithHangingIndent
+                  - BlockLayouter_Layout_NoWrap_ShrinksToFitOrWarns
+
+              - id: PrintMark-BlockLayouter-CodeHighlighting
+                title: >-
+                  The BlockLayouter shall draw the tokens of a code block in a supported language in the token colors of
+                  the theme and shall draw code of any other language in the plain code color.
+                justification: |
+                  Highlighting makes code easier to read, its colors are part of the look a theme describes, and a
+                  language that is not known must stay readable.
+                tests:
+                  - BlockLayouter_Layout_Highlighting_UsesThemeTokenColors
+
+              - id: PrintMark-BlockLayouter-ListingCaptions
+                title: >-
+                  The BlockLayouter shall lay out the caption of a code block above it, kept with the code, with the
+                  label and number of the listing that the theme asks for, or without a number when the theme says so.
+                justification: |
+                  Numbered listings can be referred to from the text; the theme decides how they are labeled.
+                tests:
+                  - BlockLayouter_Layout_Caption_IsNumberedAboveTheCode
+
+              - id: PrintMark-BlockLayouter-Admonitions
+                title: >-
+                  The BlockLayouter shall lay out an admonition (a note, tip, warning, or any name the author gives) as
+                  one box with a bar, a fill, and a border in the colors of its style, a bold title in the title color
+                  (the title the author gave, the title of the style, or the capitalized name of an unknown kind, which
+                  uses the style of a note), and its blocks inside, in one division of the document structure.
+                justification: |
+                  Call-outs draw the eye to what the reader must not miss; the box must hold any content, look the same
+                  on every page, and be one element for assistive technology.
+                tests:
+                  - BlockLayouter_Layout_Admonition_IsABoxWithTitleAndContent
+                  - BlockLayouter_Layout_Admonition_UnknownNameAndGivenTitle
+                  - BlockLayouter_Layout_CodeAndAdmonitions_ProducesStructuredRows
+
+              - id: PrintMark-BlockLayouter-TableRows
+                title: >-
+                  The BlockLayouter shall lay out a table as rows of one table, one row per line of the tallest cell of
+                  each table row, marking the header rows, keeping the lines of one table row together, and keeping the
+                  header with the first row of the body.
+                justification: |
+                  Pages may only break between table rows (and a header alone at the bottom of a page is useless), so
+                  the layout must say which lines belong together and which rows form the header that a page repeats.
+                tests:
+                  - BlockLayouter_Layout_TableRows_AreTableRowsWithHeaderMarked
+                  - BlockLayouter_Layout_TableWrappedCell_RowHasOneSlicePerLineAndKeepsTogether
+                  - BlockLayouter_Layout_TableHeader_KeepsWithFirstBodyRow
+
+              - id: PrintMark-BlockLayouter-TableColumns
+                title: >-
+                  The BlockLayouter shall size the columns of a table to its content, or to the relative widths the
+                  source gave, so that a full-width table fills the frame and an automatic table is as wide as its
+                  content, shall let a cell that spans columns start at its first column with no line across it, and
+                  shall report a warning and still fill the frame when the columns are too narrow for their longest
+                  words.
+                justification: |
+                  Tables must fit the page whatever their content, authors who give column widths expect them to be
+                  followed, and a table that can only fit by breaking words must tell the author.
+                tests:
+                  - BlockLayouter_Layout_TableWidth_FullFillsFrameAutoFitsContent
+                  - BlockLayouter_Layout_TableWidth_ShortColumnsStayShortLongColumnGetsTheRest
+                  - BlockLayouter_Layout_TableWidth_RelativeWidthsHonored
+                  - BlockLayouter_Layout_TableColumnSpan_NoLineAcrossSpanningCell
+                  - BlockLayouter_Layout_TableTooNarrow_ReportsAndFillsFrame
+
+              - id: PrintMark-BlockLayouter-TableCells
+                title: >-
+                  The BlockLayouter shall lay out the content of a table cell with the inline formatting and links of
+                  the Markdown, aligned in its column as the source says, inside the padding of the table style, with
+                  the text of header cells in the header style.
+                justification: |
+                  Cells hold the same text as paragraphs; their alignment tells numbers from words and the padding
+                  keeps text off the lines.
+                tests:
+                  - BlockLayouter_Layout_TableCellInlines_FormattingAndLinks
+                  - BlockLayouter_Layout_TableAlignment_RightAndCenter_PlacedInColumn
+                  - BlockLayouter_Layout_TablePadding_MovesTextAndAddsHeight
+                  - BlockLayouter_Layout_TableHeaderText_BoldInHeaderColor
+
+              - id: PrintMark-BlockLayouter-TableAppearance
+                title: >-
+                  The BlockLayouter shall draw a table with the fills and lines of its style: a fill for the header and
+                  for every second body row, no lines, lines along the rows, those with a frame, or lines around every
+                  cell, and a header rule of its own width and color.
+                justification: |
+                  The look of tables (banding, rules, grids) is a decision of the theme and differs between document
+                  kinds.
+                tests:
+                  - BlockLayouter_Layout_TableFills_HeaderAndStripes
+                  - BlockLayouter_Layout_TableBorders_ModesDrawTheirLines
+                  - BlockLayouter_Layout_TableHeaderRule_UsesItsWidthAndColor
+
+              - id: PrintMark-BlockLayouter-TableStructure
+                title: >-
+                  The BlockLayouter shall tie the lines of a table to a table structure of head, body, rows, header
+                  cells, and cells with every row holding a cell for every column, padding short rows with empty cells
+                  and recording the column span of a spanning cell.
+                justification: |
+                  The tagged structure that assistive technology reads must be a well-formed table, however ragged the
+                  Markdown was.
+                tests:
+                  - BlockLayouter_Layout_TableStructure_EveryRowHasAllCellsEmptyOnesAnchored
+                  - BlockLayouter_Layout_TableStructure_ShortRowPaddedSpanRecorded
+
+              - id: PrintMark-BlockLayouter-TableCaptions
+                title: >-
+                  The BlockLayouter shall lay out the caption of a table above it or below it as the theme says, with
+                  the label and the number of the table, keeping every line of a caption below a table together with the
+                  last row of the table, and shall give no number to a table without a caption.
+                justification: |
+                  Numbered captions let the text refer to tables, and the lists of tables are built from them; a caption
+                  that a page break splits from its table, or from its own first line, is confusing.
+                tests:
+                  - BlockLayouter_Layout_TableCaption_NumberedAboveByDefaultOrBelow
+                  - BlockLayouter_Layout_TableCaptionBelow_MultiLineCaption_KeepsAllLinesTogether
+
+              - id: PrintMark-BlockLayouter-FigureSize
+                title: >-
+                  The BlockLayouter shall place a picture at its natural size or at the size the author asked for,
+                  keeping its proportions, never wider than the frame it is in and never taller than the theme allows.
+                justification: |
+                  A picture must not run off the page whatever its pixel size, and the author must be able to say how
+                  large it is meant to be.
+                tests:
+                  - BlockLayouter_Layout_Figure_NaturalSizeInRowOfItsHeight
+                  - BlockLayouter_Layout_Figure_WideCappedToFrameRequestedWidthHonored
+
+              - id: PrintMark-BlockLayouter-FigureCaptions
+                title: >-
+                  The BlockLayouter shall lay out the caption of a figure with the label and number of the figure, in
+                  document order, kept with the picture (every line of a caption below the picture stays with it), and
+                  shall give no number to a picture without a caption.
+                justification: |
+                  Figures are referred to by number, and a caption that lands on another page than its picture, or
+                  that a page break cuts into two, is confusing.
+                tests:
+                  - BlockLayouter_Layout_Figure_CaptionBelowNumberedInOrder
+                  - BlockLayouter_Layout_FigureFlow_PictureKeptWithCaption
+                  - BlockLayouter_Layout_FigureFlow_MultiLineCaptionBelow_KeepsAllLinesTogether
+
+              - id: PrintMark-BlockLayouter-FigureAlternatives
+                title: >-
+                  The BlockLayouter shall tie a picture that has alternative text or a caption to a figure element that
+                  carries the alternative text, and shall leave a picture with neither without an element, as
+                  decoration.
+                justification: |
+                  Accessible documents describe their pictures and do not make readers listen to decoration.
+                tests:
+                  - BlockLayouter_Layout_Figure_DescribedHasFigureNodeDecorativeHasNone
+
+              - id: PrintMark-BlockLayouter-FigureFallback
+                title: >-
+                  The BlockLayouter shall, for a picture that cannot be used, report the problem with its source and
+                  line and put a line of text that names the image in its place (or, for a diagram, its source as code),
+                  so that the rest of the document is laid out and the figure takes no number.
+                justification: |
+                  A missing or damaged picture must not stop a document, and the author needs to see what is missing
+                  and where.
+                tests:
+                  - BlockLayouter_Layout_Figure_MissingImageReportedAndReplacedByText
+                  - BlockLayouter_Layout_Figure_CorruptImageReportedAndReplacedByText
+                  - BlockLayouter_Layout_Figure_InvalidDiagramReportedAndSourceShown
+
+              - id: PrintMark-BlockLayouter-SignatoryBlocks
+                title: >-
+                  The BlockLayouter shall lay out each group of signers as a heading, a column header, and one table row
+                  per signer with a line to sign on and a line to date on, with an optional title above the groups, and
+                  shall add the blocks of a part after the heading that was laid out before them.
+                justification: |
+                  Approval blocks are what signing a controlled document is done on; they must look like the other
+                  tables of the document and be readable by assistive technology.
+                tests:
+                  - BlockLayouter_BuildSignatoryRows_Group_HeadingHeaderAndOneRowPerSigner
+                  - BlockLayouter_BuildSignatoryRows_Title_PrintedAboveTheGroups
+                  - BlockLayouter_AppendSignatories_AfterHeading_ReturnsHeadingAndBlocks
+
+              - id: PrintMark-BlockLayouter-SignatoryEmptyGroups
+                title: >-
+                  The BlockLayouter shall print a group without signers as its heading with the empty text of the group
+                  when the group is to be shown when empty or the surface names its groups, and shall leave it out
+                  otherwise.
+                justification: |
+                  An approval block that silently lacks a role looks like an omission, while a group nobody needs
+                  should not clutter the page.
+                tests:
+                  - BlockLayouter_BuildSignatoryRows_EmptyGroups_PrintedOnlyWhenShownOrNamed
+
+              - id: PrintMark-BlockLayouter-SignatoryAnchors
+                title: >-
+                  The BlockLayouter shall, when the surface asks for them, write an invisible anchor on the signature
+                  line and on the date line of every signer, numbered over the document in signer order, so that
+                  e-signature services can find them, and shall write none otherwise.
+                justification: |
+                  E-signature services (DocuSign) place their fields at text anchors; stable numbering keeps the same
+                  signer on the same anchor wherever the block is drawn.
+                tests:
+                  - BlockLayouter_BuildSignatoryRows_Anchors_OnBothLinesOfEverySignerInOrder
+
+              - id: PrintMark-BlockLayouter-SignatoryFields
+                title: >-
+                  The BlockLayouter shall, only when the surface asks for them, place an empty signature field named by
+                  the pattern of the theme on the signature line of every signer.
+                justification: |
+                  Documents that are signed later in a PDF reader need fields where the signature goes, and documents
+                  that are not must not carry them.
+                tests:
+                  - BlockLayouter_BuildSignatoryRows_SignatureFields_OnePerSignerOnlyWhenAsked
+
+              - id: PrintMark-BlockLayouter-SignatoryContinuation
+                title: >-
+                  The BlockLayouter shall let the rows of a group share one flow that carries copies of the group
+                  heading and the column header, outside the document structure, for a page that continues the group,
+                  unless the theme turns repeating off.
+                justification: |
+                  A signer table that rolls over to another page must still say which group and which columns it
+                  shows, without the structure listing the headings twice.
+                tests:
+                  - BlockLayouter_BuildSignatoryRows_Group_FlowCarriesArtifactCopiesOfHeadings
+
+              - id: PrintMark-BlockLayouter-SignatoryDiagnostics
+                title: >-
+                  The BlockLayouter shall use the body style and report a warning once for a signatory style that the
+                  theme does not define, and shall report a warning when the columns of the signer table are too narrow
+                  for their longest words.
+                justification: |
+                  The author must learn about a theme mistake or a table that cannot fit without breaking words, once
+                  and in words they can act on.
+                tests:
+                  - BlockLayouter_BuildSignatoryRows_UndefinedStyle_ReportedOnceAndBodyUsed
+                  - BlockLayouter_BuildSignatoryRows_VeryNarrowWidth_ReportsTableTooNarrow

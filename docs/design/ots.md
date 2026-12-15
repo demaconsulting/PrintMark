@@ -6,13 +6,16 @@ This document describes the overall Off-The-Shelf (OTS) integration strategy for
 
 OTS items fall into two categories:
 
-- **Runtime OTS items** are linked into a package and ship with it. PrintMarkLibrary has two: **Markdig**, the
-  Markdown parser used by the `MarkdownParser` unit, and **Liberation Fonts**, the bundled typefaces named by the
-  default theme and embedded in the output. Each has an individual design document (`docs/design/ots/{ots-name}.md`) and
-  is verified by a test file in `test/OtsSoftwareTests/`. PrintMarkTool has two more: **HelpCards**, which serves the
-  built-in `help` command, and **TestResults**, which writes the self-validation results. They are verified through
-  the tests of the tool itself. The package references for analyzers, SourceLink, SBOM generation, and ApiMark are
-  private build-time assets that do not flow to consumers.
+- **Runtime OTS items** are consumed by a package at run time. PrintMark ships the Liberation Fonts (inside the library
+  assembly, with their license) and the help cards (inside the tool assembly) itself; it does not redistribute the other
+  items, which NuGet restores as dependencies of the PrintMark packages. PrintMarkLibrary has three: **Markdig**, the
+  Markdown parser used by the `MarkdownParser` unit, **YamlDotNet**, the YAML parser used by the `YamlReader` unit,
+  and **Liberation Fonts**, the bundled typefaces named by the default theme and embedded in the output. Each has an
+  individual design document (`docs/design/ots/{ots-name}.md`) and is verified by a test file in
+  `test/OtsSoftwareTests/`. PrintMarkTool has two more: **HelpCards**, which serves the
+  built-in `help` command, and **TestResults**, which writes the self-validation results. They are verified by their own
+  test files in `test/OtsSoftwareTests/` and by the tests of the tool itself. The package references for analyzers,
+  SourceLink, SBOM generation, and ApiMark are private build-time assets that do not flow to consumers.
 - **OTS tools** build, test, document, and check the library and the tool but never ship. Each one provides a
   stage of the documentation, requirements-traceability, testing, linting, and quality-reporting
   pipeline invoked by `build.ps1`, `lint.ps1`, `fix.ps1`, and the `.github/workflows/build.yaml` CI
@@ -25,6 +28,7 @@ OTS items fall into two categories:
 | OTS Item | Purpose |
 | --- | --- |
 | Markdig | Parses Markdown source text into a typed syntax tree (see *markdig.md*) |
+| YamlDotNet | Parses YAML text into events for the project reader (see *yaml-dot-net.md*) |
 | Liberation Fonts | Bundled typefaces for the default appearance, embedded in the output (see *liberation-fonts.md*) |
 | HelpCards | Serves the built-in `help` command of the tool from help cards in its assembly (see *help-cards.md*) |
 | TestResults | Writes the self-validation results of the tool as TRX or JUnit XML (see *test-results.md*) |
@@ -35,10 +39,9 @@ OTS items fall into two categories:
 | --- | --- |
 | ApiMark | Generates the Markdown API reference packed into the NuGet package |
 | BuildMark | Generates build-notes documentation from GitHub Actions metadata |
-| CanvasNet | Renders the diagrams and pictures of the documents through its Pandoc filter |
-| FileAssert | Validates generated documents (HTML/PDF) against acceptance criteria |
+| CanvasNet | Draws the diagrams and pictures of the documentation at authoring time; its self-validation runs in CI |
+| FileAssert | Validates the generated PDF documents against acceptance criteria |
 | LintMark | Lints and auto-fixes Markdown files |
-| Pandoc | Converts Markdown documentation to HTML |
 | ReqStream | Enforces requirements-to-test traceability |
 | ReviewMark | Enforces file review coverage and currency |
 | SarifMark | Converts CodeQL SARIF results into a markdown report |
@@ -47,7 +50,6 @@ OTS items fall into two categories:
 | SysML2Tools | Validates the SysML2 architecture model and renders its views to SVG |
 | TextLint | Spell-checks documentation, configuration, and source files |
 | VersionMark | Captures and publishes tool-version information |
-| WeasyPrint | Converts HTML documentation to PDF |
 | xUnit | Discovers and executes unit and integration tests |
 | YamlLint | Lints and auto-fixes YAML files |
 

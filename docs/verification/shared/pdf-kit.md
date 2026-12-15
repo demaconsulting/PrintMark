@@ -11,10 +11,12 @@ of this repository that use the real package, never a mock or test double. The t
 - **Direct tests of the package** in `test/OtsSoftwareTests/`: `LiberationFontsTests.cs` loads the bundled fonts, checks
   their coverage, measures text, and saves a PDF document and reads it back with the text extractor of PdfKit;
   `PdfKitTests.cs` builds small documents with PdfKit directly, introduces one defect at a time, and reads the saved
-  files back with PdfKit's own readers (the accessibility checker, the logical structure, the text extractor, and the
-  document information).
-- **Tests of the features through PrintMark**: the features used for drawing, links, metadata, and reproducibility are
-  proven by the tests of the Rendering units (`PdfRendererTests`, `StructureTaggerTests`), of the Compiler unit, and of
+  files back with PdfKit's own readers (the accessibility checker, the logical structure, the text extractor, the
+  outline, the page labels, the embedded files, the PDF/A checker, the annotations, and the document information). It
+  also covers kerning, CFF subsets, PNG files, and the signature fields of the signing package.
+- **Tests of the features through PrintMark**: the features used for drawing, links, metadata, navigation, attachments,
+  PDF/A, signature fields, and reproducibility are proven by the tests of the Rendering units (`PdfRendererTests`,
+  `StructureTaggerTests`), of the Compiler unit, and of
   the system (`PrintMarkLibraryTests`), which render documents and read the files back with the same readers.
 
 The tests prove that PrintMark gets what it needs from the package; they do not re-verify the internals of the package.
@@ -33,22 +35,32 @@ is not larger or whose content differs, or two files that should be identical an
 
 ### Test Scenarios
 
-**Embedded Fonts** (`PrintMark-Shared-PdfKit-EmbeddedFonts`): fonts load (and PdfKit would refuse a font whose license
-forbids embedding), coverage is reported per character, and text widths are measured and scale with the size. Tested by
-`LiberationFonts_Load_EachFace_LoadsAsEmbeddableSubsettableFont`,
-`LiberationFonts_Coverage_EachFace_CoversLatinPunctuationAndBullets`,
-`LiberationFonts_Coverage_UncoveredCharacters_AreReportedUnmapped`, and
+**Embedded Fonts** (`PrintMark-Shared-PdfKit-EmbeddedFonts`): the bundled TrueType fonts load as fonts that can be
+embedded and subset (and PdfKit would refuse a font whose license forbids embedding). Tested by
+`LiberationFonts_Load_EachFace_LoadsAsEmbeddableSubsettableFont`.
+
+**Font Coverage** (`PrintMark-Shared-PdfKit-FontCoverage`): coverage is reported per character, and the characters that
+a font lacks are reported as unmapped. Tested by `LiberationFonts_Coverage_EachFace_CoversLatinPunctuationAndBullets`
+and `LiberationFonts_Coverage_UncoveredCharacters_AreReportedUnmapped`.
+
+**Text Width** (`PrintMark-Shared-PdfKit-TextWidth`): text widths are measured and scale with the size. Tested by
 `LiberationFonts_Metrics_Widths_ScaleWithSize`.
 
 **Font Subsets** (`PrintMark-Shared-PdfKit-FontSubsets`): a saved document holds an embedded subset of each font that it
-uses (one tagged font program per face, much smaller than the font file), and the text is extracted again. Tested by
-`LiberationFonts_Embed_EachFace_IsSavedAsSubsetOfTheFace`,
-`LiberationFonts_Embed_AllFaces_SavedDocumentHoldsOneSubsetPerFace`, and
-`LiberationFonts_Embed_AllFaces_TextIsExtractableFromSavedDocument`.
+uses (one tagged font program per face, much smaller than the font file). Tested by
+`LiberationFonts_Embed_EachFace_IsSavedAsSubsetOfTheFace` and
+`LiberationFonts_Embed_AllFaces_SavedDocumentHoldsOneSubsetPerFace`.
+
+**Text Extraction** (`PrintMark-Shared-PdfKit-TextExtraction`): the text that was drawn with the embedded fonts is
+extracted again from the saved document. Tested by `LiberationFonts_Embed_AllFaces_TextIsExtractableFromSavedDocument`.
 
 **Page Content** (`PrintMark-Shared-PdfKit-PageContent`): pages have the requested media box, text appears at the
 positions drawn (the letters read back have the expected positions), position adjustments move the following words by
-the adjustment, and filled rectangles appear where they were drawn. Tested by
+the adjustment, and filled rectangles appear where they were drawn. A4 and Letter pages have media boxes of 595.28 by
+841.89 and 612 by 792 points; text drawn at (72, 700) reads back starting at the left position given; an adjustment of
+one em (1000 thousandths) after a word moves the next word by 12 points at the size of 12; and a red rectangle at (100,
+100, 50, 20) is written with that position, size, and fill color. Tested by
+`PdfKit_PageContent_PagesTextAdjustmentsAndRectangles_AreWrittenAsDrawn`,
 `PdfRenderer_Render_TextLine_DrawsTextAtLayoutPosition`, `PdfRenderer_Render_JustifiedLine_WidensEachSpaceByExtraSpace`,
 `PdfRenderer_Render_FillAndRule_AreDrawnAsArtifactRectangles`, and
 `PrintMarkLibrary_PageSize_A4AndLetter_ProduceMatchingMediaBoxes`.
@@ -75,12 +87,14 @@ element fails, and saving succeeds once every element is ended. Tested by
 
 **Link Annotations** (`PrintMark-Shared-PdfKit-LinkAnnotations`): the annotation opens the address, carries its
 description, lies where it was placed, and is part of the link element. Tested by
+`PdfKit_LinkAnnotations_UriLinkInsideLinkElement_IsReadBackWithAddressDescriptionAndRectangle`,
 `PdfRenderer_Render_Link_HasAnnotationInsideLinkElement`,
 `PdfRenderer_Render_WrappedLink_IsOneElementWithAnAreaPerLine`, and
 `PrintMarkLibrary_Hyperlinks_AbsoluteLink_ProducesLinkAnnotation`.
 
 **Document Metadata** (`PrintMark-Shared-PdfKit-DocumentMetadata`): the information dictionary, the XMP metadata (kept
-and extended by the PDF/UA identification, with the title added), and the language read back as written. Tested by
+and extended by the PDF/UA identification, with the title added), and the language read back as written, and the
+preference to show the title is set. Tested by `PdfKit_DocumentMetadata_InformationLanguageAndXmp_AreReadBackAsGiven`,
 `PdfRenderer_Render_Metadata_IsWrittenToInfoAndXmp`,
 `PdfRenderer_Render_NoOptionalMetadata_WritesNoDatesAndNoOptionalFields`, and
 `PrintMarkLibrary_Metadata_Options_AreWrittenToInfoAndXmp`.
@@ -122,3 +136,60 @@ content (the stream-compression scenario above). Tested by `PdfKit_Save_SameDocu
 `PdfKit_Save_IndependentBuildsOfSameContent_GiveIdenticalBytes`, `PdfKit_Save_DatesOnlyWhenSet_AndStillReproducible`,
 `PdfRenderer_Render_SameLayout_GivesIdenticalBytes`, and
 `PrintMarkLibrary_Deterministic_SameInputTwice_GivesIdenticalBytes`.
+
+**Kerning** (`PrintMark-Shared-PdfKit-Kerning`): a word with kerning pairs (`AVATAR`) is measured narrower with
+kerning than without, a word without pairs is measured the same, and the distance that the drawn word advances (read
+back from the glyph positions of the saved file) equals the width measured with the same setting; kerning never reaches
+across a space in the way PrintMark draws text. Tested by
+`PdfKit_Kerning_MeasuredAndDrawnText_PairsNarrowWordsAndDrawingMatchesMeasure`,
+`PdfRenderer_Render_KernedWord_DrawnAdvanceEqualsMeasuredWidth`, and
+`PdfRenderer_Render_KernedText_NoKerningAcrossSpaces`.
+
+**CFF Font Subsets** (`PrintMark-Shared-PdfKit-CffFontSubsets`): an OpenType font with CFF outlines is loaded, reports
+the CFF outline format and that it can be subset, kerns (`GPOS` pairs), and is saved as a `CIDFontType0C` subset, so
+that the whole file is far smaller than the font. Tested by
+`PdfKit_FontSubsets_OpenTypeFontWithCffOutlines_IsKernedAndEmbeddedAsSubset`,
+`PdfRenderer_Render_CffFont_KernedAndSubsettable`, and `ThemedProject_CustomCffFont_IsSubsetWithoutDiagnostic`.
+
+**PNG Images** (`PrintMark-Shared-PdfKit-PngImages`): a plain PNG file is accepted with its size; a file with an alpha
+channel, an interlaced file, and a palette file with a partly transparent entry are refused with the error code of
+their reason (`image.png-alpha`, `image.png-interlaced`, and `image.png-palette-transparency`); a file with a damaged
+checksum is refused as malformed; and decoded pixels make an image. A plain RGB file, a palette file, and a palette file
+whose entry 0 is fully transparent are drawn on a page and the saved document is read back with the image extractor of
+PdfKit: each image has the size, the bit depth 8, the color space (`DeviceRGB` or `Indexed`), and the one compression
+filter of its file, its encoded data equals the `IDAT` data of the file byte for byte (the pass-through), and the
+fully transparent palette entry is a color key mask. The PNG files are built by the test from scratch. Tested by
+`PdfKit_Image_PngFiles_AcceptsPlainPngAndRefusesTheRestWithErrorCodes`,
+`PdfKit_Image_PngFiles_AreEmbeddedAsTheyAreAndReadBackFromTheSavedDocument`,
+`ImageLibrary_TryGetPicture_PngSubset_PassesThroughWhatPdfKitTakesAndDecodesTheRest`, and
+`ImageLibrary_TryGetPicture_DamagedPng_ReportedAsDamaged`.
+
+**Named Destinations** (`PrintMark-Shared-PdfKit-NamedDestinations`) and **Outlines**
+(`PrintMark-Shared-PdfKit-Outlines`): three pages with two named destinations and three outline items (one with a
+child) are saved and read back; the items keep their titles, nesting, and open state, and each leads to the right page,
+the named ones through their names. Tested by
+`PdfKit_Navigation_OutlineAndNamedDestinations_AreWrittenAndResolvedOnReadBack`,
+`NavigationSubsystem_Compile_Headings_WriteOutlineWithNumbersAndPages`, and
+`NavigationSubsystem_Compile_CrossFileLink_GoesToNamedDestinationOnTheRightPage`.
+
+**Page Labels** (`PrintMark-Shared-PdfKit-PageLabels`): a roman range, an arabic range that restarts at one, and a range
+with a prefix give each of seven pages the expected label. Tested by
+`PdfKit_PageLabels_RangesWithStylesPrefixAndStart_GiveEachPageItsLabel` and
+`PageFlow_PageRuns_WriteLabelsAndCountPerRun`.
+
+**Embedded Files** (`PrintMark-Shared-PdfKit-EmbeddedFiles`) and **PDF/A-3** (`PrintMark-Shared-PdfKit-PdfA3`): a file
+is embedded with its name, media type, description, relationship, and fixed dates; read back it has the same bytes and a
+valid checksum; the document that carries it is identified as PDF/A-3 with the level asked for, keeps its PDF/UA
+identification, and passes the PDF/A checker. A document that claims PDF/A-3 but draws text with a standard font that is
+not embedded is reported by the checker as a font that is not embedded (kind `FontNotEmbedded`, naming the font), and a
+document with no PDF/A identification is reported as a missing identification (kind `MissingIdentification`). Tested by
+`PdfKit_Attachments_EmbeddedFileAndPdfA3_AreReadBackAndPassTheChecker`,
+`PdfKit_PdfA3_NonConformantDocuments_AreReportedByTheChecker`,
+`PdfRenderer_Render_AttachmentsSources_AreEmbeddedAsAssociatedFiles`, and
+`PdfRenderer_Render_PdfALevel_IdentifiesTheFileAndPassesTheCheckers`.
+
+**Signature Fields** (`PrintMark-Shared-PdfKit-SignatureFields`): an empty signature field is a widget on the page that
+it was added to, at its rectangle (left, bottom, right, and top all read back as given), is a signature field with its
+name, and a second field of the same name is refused.
+Tested by `PdfKit_Signing_EmptySignatureField_IsAWidgetOnThePageAndNamesAreUnique` and
+`PrintMarkLibrary_SignatureFields_Enabled_AreOnTheSignatureLinesAndTagged`.

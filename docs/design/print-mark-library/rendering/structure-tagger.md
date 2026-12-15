@@ -29,7 +29,17 @@ reference, which is the identity that layout gives them.
 | List body | `LBody` |
 | Block quotation | `BlockQuote` |
 | Code block | `Code` |
+| Division (a note box) | `Div` |
 | Link | `Link` |
+| Table | `Table` |
+| Table head, table body | `THead`, `TBody` |
+| Table row | `TR` |
+| Table header cell | `TH` |
+| Table data cell | `TD` |
+| Caption | `Caption` |
+| Figure | `Figure` |
+| Table of contents | `TOC` |
+| Table of contents item | `TOCI` |
 
 #### Key Methods
 
@@ -38,8 +48,10 @@ reference, which is the identity that layout gives them.
 Makes the element of the node the innermost open element. The path of the node (`PathFromRoot`, outermost first) is
 compared with the open elements from the outside in; the open elements after the shared part are ended, innermost first;
 the missing elements of the path are begun from the outermost inwards, each as a child of the previous one (the first as
-a child of the document element). Returns the element of the node, to tag the content with. Entering the node that is
-already innermost creates nothing.
+a child of the document element). Each element that is begun gets the details of its node: a table header cell is marked
+as the head of its column (scope column), a cell whose node spans more than one column records the number of columns it
+spans, and a figure gets the alternative text of its node. Returns the element of the node, to tag the content with.
+Entering the node that is already innermost creates nothing.
 
 ##### StructureTagger.TypeOf(node)
 
@@ -55,6 +67,12 @@ Adds a link annotation with the address and the description to the page and make
 but only while that element is open (the text of the link was just drawn). Returns `false` and adds nothing when the
 element is not open.
 
+##### StructureTagger.AddDestinationArea(page, link, area, destination, description)
+
+The same for a link that jumps to a named destination inside the document: adds a link annotation that goes to the named
+destination, with the description, to the page and makes it part of the element of the link while that element is open;
+returns `false` and adds nothing when the element is not open.
+
 ##### StructureTagger.Finish()
 
 Ends all open elements and then the document element, so that the document can be saved (saving requires that no element
@@ -69,9 +87,10 @@ that PdfKit rejects with its own exception, which is not caught.
 #### Dependencies
 
 - **PageLayout** (Layout): `StructureNode` and `StructureKind`.
-- **PdfKit** (Shared Package): the structure builder, element builders, standard structure types, and link annotations.
+- **PdfKit** (Shared Package): the structure builder, element builders, standard structure types, table scope and cell
+  span, alternate descriptions, and link annotations (to addresses and to named destinations).
 
 #### Callers
 
-`PdfRenderer` creates one tagger per rendering and calls `Enter` before each stretch of content, `AddLinkArea` for each
-link area, and `Finish` after the last page.
+`PdfRenderer` creates one tagger per rendering and calls `Enter` before each stretch of content, `AddLinkArea` or
+`AddDestinationArea` for each link area, and `Finish` after the last page.

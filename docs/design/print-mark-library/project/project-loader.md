@@ -1,0 +1,113 @@
+### ProjectLoader
+
+![Project Structure](ProjectView.svg)
+
+The ProjectLoader unit loads a project. Its source file is `Project/ProjectLoader.cs`; the public front of the unit is
+`PrintMarkProject.Load` and `LoadFiles` of the Compiler unit.
+
+#### Purpose
+
+The unit does everything between "a path and a scope" and "a project that can be compiled": it detects the kind of
+project file, reads all files through the scope, expands patterns, layers metadata and theme, works out a safe output
+path, reads attachments, and applies strict mode. It exists so that the caller makes one call and gets either a project
+or a complete list of what is wrong.
+
+#### Data Model
+
+The unit is a stateless static class. It produces a `PrintMarkProject` (see *Compiler Design*) holding a `DocumentSpec`
+(metadata, parts with their files, runs, typed theme, output, strictness), the `MarkdownSource` of each input file, the
+PDF information, the theme files that were applied, the merged theme tree, the custom fonts, the images of the page
+layers, the attachments, and the diagnostics. A set of reserved Windows device names is kept for the sanitizer.
+
+#### Key Methods
+
+##### ProjectLoader.Load(scope, path, overrides) and LoadFiles(scope, files, overrides)
+
+`Load` reads the project file (a missing, refused, or empty file, or a root that is not a map, gives an error and a
+project with no content), calls `ProjectFile.Parse` when the root has the key `printmark` and `PandocImport.Parse`
+otherwise, and continues with `Build`. `LoadFiles` builds a model of one content part without a project file.
+
+##### Build (private)
+
+`Build` is the one staged pipeline behind both kinds of load; it is kept in one place so that every project is read,
+checked, and reported the same way. Its intent is documented on the method (why the stages exist, the inputs and
+outputs, the diagnostics, and the strict rule). The stages run in this order because each needs the result of the one
+before:
+
+1. `strict` is the strict flag of the model or of the overrides.
+2. Expand the content parts to files and read every file. Parts other than content are kept. A content part expands
+   its entries one at a time (a literal entry is kept as written; a pattern is globbed through the scope, in ordinal
+   order). A pattern that matches nothing gives exactly one PM0012 warning that names the pattern and the part: the
+   loader drops the `NoMatch` report of the file scope, so the same fact is never reported twice. Each file is read once
+   through the scope; an unreadable file is an error. A file that is listed twice is an error, where "twice" is decided
+   by the identity of the file, not by the text of the path: `IdentityKey` uses the file identity of the scope (volume
+   and file index, the same for a link and a hard link) when it is available, else the real path, and the keys are
+   compared with `PathIdentity.Comparer`, which follows the case rules of the platform (case-insensitive on Windows,
+   case-sensitive on Linux). With `each-file` one part per file is made (`{id}-{n}`, only the first restarts the run).
+3. A project with no input file and no other error gets the error "The project has no input files."
+4. `LayerMetadata`: level 1, the front matter of the input files (parsed with `MarkdownParser`, read with `YamlReader`
+   at warning severity and the line offset of the block); level 2, the metadata files in order (error severity); level
+   3, the language and the inline metadata of the project; level 4, the command line (each `Meta` entry set by dotted
+   path, then `Title` and `Author`). `DocumentMetadata.Layer` merges the levels. The PDF information is derived and the
+   language must be a language tag.
+5. `BuildTheme`: the layers built-in, theme files of the project, theme files of the command line, heading numbering of
+   the project, and the overrides are merged by `ThemeLayers.Layer` and typed by `ThemeBinder.Bind`. The `overrides`
+   first pass through `ThemeLayers.ResolveResources` with the project folder and the resource path, the resolver that
+   theme files use, so that a font or image path written in the project is found beside the project file, then on the
+   resource path, and a field path keeps the project folder. Custom fonts are loaded through the scope
+   (`CustomFonts.Load`), and the images that page layers name are read once so that a problem is reported when the
+   layer is used.
+6. `ResolveOutput`: a command-line output is used as given. Otherwise the template must be relative without `..`; its
+   static fields are expanded with `FieldTemplate.Expand` using the metadata (the title falls back to the first heading,
+   then the first file name) and `SanitizeFileNamePart` for each value (control and reserved characters become `-`, `..`
+   becomes `-`, trailing dots and spaces are removed, and a reserved device name is prefixed with `_`); a late field is
+   an error; the path is joined to the folder of the project and may not be an input file (compared by `IdentityKey`,
+   so a link or hard link to an input counts).
+7. `LoadAttachments`: the project file and applied theme files (when `project-files`), then the extra files. A name is
+   the name written (used as written, with forward slashes) or else made by `AttachmentFile.NameIn(scope, folder, path)`
+   from the folder of the project file and the path, both made full paths first: the path below the project folder with
+   forward slashes, or only the file name for a file outside it (a path that leaves the folder with `..` and comes back
+   is below it, so the answer is the same from every base folder). A name therefore never depends on the working folder
+   of the build, and the same project gives the same names and the same PDF bytes from any folder. For a build without
+   a project file, the embedded sources are named relative to the common folder of the inputs
+   (`AttachmentFile.CommonFolder`). A name used twice or a file that cannot
+   be read is an error; an extra file without a relationship has `Supplement`.
+8. `ApplyStrict` turns every warning into an error when `strict`; the project is created.
+
+##### Failed(overrides, diagnostics, rootStrict)
+
+A project file that cannot be used (missing, refused, empty, not a map, or invalid) gives a project with no parts and
+the errors. The strict rule still applies: `ReadModel` reports whether the root of the file said `strict: true`
+(`rootStrict`, read from the plain scalar even when the rest of the file is unusable), and `Failed` applies
+`ApplyStrict` to the diagnostics when the root or the overrides ask for strict mode, so a warning such as an unknown
+key is an error in a malformed strict project as it is in a good one. The `Spec.Strict` flag of the failed project
+says the same.
+
+#### Strict Mode
+
+Strict mode turns every Warning of the load into an Error and leaves Info as it is: an unknown project key (PM0013),
+the ignored Pandoc `template` (PM0014 as a warning), a pattern that matches nothing, a broken block of front matter, and
+a missing output field (which the output step reports as a warning in strict mode). It applies to a usable project and
+to a project file that cannot be used. Warnings that the layout finds later (for example PM0031) are not produced by
+the loader and keep their severity.
+
+#### Error Handling
+
+Every problem is a diagnostic; the loader catches `PathException`, `IOException`, and `UnauthorizedAccessException` of
+file operations (and uses the `Try` methods of the scope, whose refusals carry a decision with a message) and reports
+them as errors that name the file. A project file that cannot be used gives a project with errors, never an exception.
+Null scope arguments are rejected by the public front.
+
+#### Dependencies
+
+- **ProjectFile**, **PandocImport**, **YamlReader**, **DocumentMetadata**: parsing and metadata.
+- **MarkdownParser**: the front matter of the sources.
+- **ThemeLayers**, **ThemeBinder**, **FieldTemplate** (Theming); **CustomFonts**, **ImageLibrary** (Layout).
+- **FileScope** (Shared Package): every read, the glob, path normalization, the file identity, and `PathIdentity`
+  (the comparer that follows the case rules of the platform).
+- **PdfKit** (Shared Package): the associated-file relationship of attachments.
+
+#### Callers
+
+`PrintMarkProject.Load` and `PrintMarkProject.LoadFiles` (the Compiler unit) call the loader; the command-line tool
+calls those.

@@ -15,20 +15,25 @@ without knowing anything about how the layout came to be.
 #### Data Model
 
 - **`RenderSettings`** (record): `Title` and `Language` (not empty), `Author`, `Subject`, `Keywords`, `CreationDate`
-  (null for no date), and `CompressStreams` (default on).
+  (null for no date), `CompressStreams` (default on), `PdfA` (the PDF/A-3 conformance level, null for none),
+  `Attachments` (the files to embed), and `AttachmentDate` (the creation and modification date recorded for the embedded
+  files; they carry none when null).
 - **`RenderedPdf`** (record): the bytes of the file and the diagnostics found while rendering.
 - **`PdfRenderer`** (sealed class with a private constructor and a static entry point): one instance serves one
-  rendering and holds the layout, the PDF document, the `StructureTagger`, and the diagnostics list. The class
-  also publishes the producer name written to the file, `DemaConsulting.PrintMark`.
+  rendering and holds the layout, the PDF document, the `StructureTagger`, the diagnostics list, the names of the
+  destinations that the pages define (known before the first page is drawn, so that a link can point forward), the
+  destinations drawn so far with their page, and the page being drawn. The class also publishes the producer name
+  written to the file, `DemaConsulting.PrintMark`.
 
 #### Key Methods
 
 ##### PdfRenderer.Render(layout, settings)
 
 Steps: (1) validate the arguments; (2) create the PDF document and write the metadata; (3) create the renderer, which
-creates the tagger; (4) draw every page; (5) save the document with the compression of the settings; (6) return the
-bytes and the diagnostics. Postconditions: the file has one page per layout page; all content is inside a structure
-element or an artifact; the result depends on the arguments only.
+creates the tagger; (4) draw every page, then register the destinations and the outline, then write the page labels, and
+end every structure element; (5) embed the attachments; (6) save the document with the compression of the settings; (7)
+return the bytes and the diagnostics. Postconditions: the file has one page per layout page; all content is inside a
+structure element or an artifact; the result depends on the arguments only.
 
 ##### Metadata
 
@@ -41,8 +46,21 @@ surrogate pair is kept as one character, a lone surrogate is dropped) so that a 
 which XML allows, is kept like every other valid character. The document language is set, `EnablePdfUa(title)` records
 the title (information dictionary and XMP), the PDF/UA identification, and the preference to show the title. The
 information dictionary gets the producer, the author, the subject, the keywords joined with a comma and a space, and,
-when given, the creation and modification dates (both the same whole second, with the offset of the given date). No
-date is written otherwise, which is what keeps the output reproducible.
+when given, the creation and modification dates (both the same whole second, with the offset of the given date). No date
+is written otherwise, which is what keeps the output reproducible. When the settings name a PDF/A-3 level the document
+is identified as PDF/A at that level after the information dictionary and the XMP packet are complete, because PDF/A
+synchronizes the two; the PDF/UA identification stays. The identification is decided before the metadata is written,
+because it cannot be taken back: when the settings name a level and the layout has empty signature fields (see Signature
+fields), the renderer adds one error diagnostic, writes no PDF/A identification, and still draws the fields, so that the
+file makes no claim that it cannot keep, and the error stops the compiler from writing it.
+
+##### Attachments
+
+Each attachment is embedded as an associated file under its name with its media type, description, and relationship to
+the document (source, data, supplement, and so on), with the settings' attachment date as its creation and modification
+date (none when the settings give none, so that the output does not depend on the clock, and never a value read from the
+clock). PdfKit writes the checksum of every file, and it verifies against the bytes that were given. Attachments are
+embedded after the pages are drawn.
 
 ##### Determinism
 
@@ -54,8 +72,10 @@ takes the compressor out of the file.
 
 ##### Drawing a page
 
-Items are drawn in list order, except that the fills of the page are drawn first. Layout coordinates (origin at the top
-left, vertical axis down) are converted to PDF coordinates by subtracting from the page height.
+Items are drawn in list order, except that the decoration of layers that goes behind the content is drawn first and then
+the fills of the page, and the decoration in front of the content is drawn last. Layout coordinates (origin at the top
+left, vertical axis down) are converted to PDF coordinates by subtracting from the page height. Each page has the size
+of its own geometry when it has one and the size of the layout otherwise.
 
 - **Fills** (panels and bars) are rectangles filled in their color inside an artifact of type layout. Layout places one
   fill per line, so fills that touch vertically and have the same left edge, width, and color are first joined into one
@@ -69,7 +89,41 @@ left, vertical axis down) are converted to PDF coordinates by subtracting from t
   ends the text object. Then underline and strike-through lines of the runs, as artifacts.
 - **Header and footer lines** are drawn as pagination artifacts with the subtype header or footer, outside the
   structure.
+- **Decoration of layers** (`PlacedShape`, `PlacedPicture`, `PlacedTextBlock`) is drawn with its own graphics state,
+  saved before and restored after it, so that nothing else on the page is affected: opacity (only when below 1) as the
+  fill and stroke alpha, rotation about the center of its box, and a clip to its box for pictures and text. `DrawShape`
+  and `DrawDecorationText` draw a shape and one line of decoration text. A shape is a filled rounded rectangle and an
+  outline that lies inside the box, so that a box of the size of the page keeps its edge; a picture is drawn in its fit
+  rectangle; text lines are drawn as artifacts (a watermark with the pagination type and the watermark subtype), except
+  lines that carry content, which are drawn like content lines.
+- **Pictures of figures** (`PlacedImage`) are drawn inside the figure element they belong to, with the bounding box of
+  the figure set, or as a layout artifact when they have no element (decoration). The alternative text is set by the
+  tagger.
+- **Empty table cells** (`PlacedCellAnchor`) draw nothing but enter their element, so that every row of a table has all
+  its cells.
+- **Signature fields** (`PlacedSignatureField`) are added to the page at their rectangle through PdfKit as empty
+  signature fields; the widget annotation becomes a form element of the table cell of the signature line. A field that
+  PdfKit rejects (a name used twice) is reported as `PM0032` (Warning) and left out. A PDF/A level together with empty
+  signature fields is reported once as `PM0032` (Error) before drawing starts: an empty field has no appearance, which
+  PDF/A (ISO 19005-3, 6.3.3) requires of a visible field, so the file could not conform (owner decision D3: an error and
+  no claim, instead of a warning and a claim that fails the validator).
 - **Link areas** (`PlacedLink`) are not drawn; they are used when the stretch of linked text is drawn (see below).
+
+##### Kerning
+
+A run is shown as one text, except that a face that kerns and a text with spaces is shown piece by piece (the words and
+the spaces of `FontFace.Pieces`), each word by PdfKit with the kerning that `FontFace.Measure` measured with, so the
+distance a drawn word advances equals its measured width and no adjustment reaches across a space. A justified line
+widens each space by a position adjustment.
+
+##### Destinations, bookmarks, and page labels
+
+After the last page the renderer sets one named destination for every `PlacedDestination` of the pages, in the order of
+the names so that the output is stable, landing a little above the top of its row so that a heading keeps its space
+above it. The outline is built from the outline entries of the layout, nested by depth: the parent of an entry is the
+last entry of the depth above (the layout gives depths without gaps), and an entry is shown open as the layout says. An
+entry whose destination is not defined is left out. The page labels are written as ranges of the layout, each with its
+numbering style (decimal, Roman, or letters), prefix, and first number; a layout without labels writes none.
 
 ##### Trailing space
 
@@ -103,6 +157,10 @@ address when the text is empty) and to the link element through the tagger, so i
 wraps over lines has one area per line and stays one element, because the tagger keeps the element open while
 consecutive lines continue it.
 
+A link whose element names a destination inside the document (`Dest`) gets a link annotation to that named destination
+instead. The destination must be one that the pages define (the names are known before the first page is drawn, so a
+link may point to a later page); otherwise the warning `PM0010` is given and the text stays without an area.
+
 #### Error Handling
 
 A null layout or settings raises `ArgumentNullException`; a title or language that is null, empty, or white space raises
@@ -111,19 +169,21 @@ A null layout or settings raises `ArgumentNullException`; a title or language th
 looked at, so that a content line without runs (which would draw nothing) is refused too, while a blank line of code
 that has an element is accepted and draws nothing. PdfKit exceptions are not caught: they indicate a defect
 (for example an element that was not ended) and must not be hidden. Problems with the content are diagnostics
-(`PM0010`).
+(`PM0010` for a link that cannot be written, `PM0032` for a signature field that cannot be added).
 
 #### Dependencies
 
 - **StructureTagger**: the open structure elements and the link areas.
-- **PageLayout** (Layout): the items, structure nodes, and page setup that are drawn; **FontLibrary** (Layout) for
-  `FontFace`.
+- **PageLayout** (Layout): the items, structure nodes, label ranges, outline, and page setup that are drawn;
+  **FontLibrary** (Layout) for `FontFace`, its kerning, and its pieces.
 - **Theme** (Theming): the `Rgb` color type.
+- **ProjectFile** (Project): the numbering styles of the page labels and the attachment type.
 - **Compiler**: the `Diagnostic` type and its codes, which every stage uses to report problems (the only part of the
   Compiler unit that the stages depend on).
-- **PdfKit** (Shared Package): documents, pages, content, tagging, annotations, XMP, and saving.
+- **PdfKit** (Shared Package): documents, pages, content, tagging, annotations, XMP, outlines, named destinations, page
+  labels, embedded files, PDF/A, signature fields, and saving.
 
 #### Callers
 
 The compiler stage, which calls `Render` once per compilation with the layout of the document and the settings derived
-from the options.
+from the options and the project.

@@ -3,7 +3,7 @@
 #
 # The Context class handles command-line argument parsing and program output.
 # It is the primary interface between the user's command-line invocation and
-# the tool's internal logic.
+# the tool's internal logic. It also owns the file scope of the run.
 
 sections:
   - title: PrintMarkTool Requirements
@@ -14,11 +14,13 @@ sections:
             requirements:
               - id: PrintMark-Context-InputFiles
                 title: >-
-                  The Context class shall take every argument that is not an option as an input file, and keep the
-                  input files in the order given.
+                  The Context class shall take every argument that is not an option and does not end with `.yaml` or
+                  `.yml` (in any letter case) as an input file, and keep the input files in the order given.
                 justification: |
                   The order of the files on the command line is the order of the chapters of the document, so it
-                  must reach the compiler unchanged.
+                  must reach the compiler unchanged. A YAML argument is a project file (PrintMark-Context-Project), so
+                  every argument is exactly one of the two, and a command line with both is refused by the compile
+                  command.
                 tests:
                   - Context_Create_PositionalArguments_AreInputFilesInOrder
 
@@ -59,11 +61,14 @@ sections:
               - id: PrintMark-Context-PageSize
                 title: >-
                   The Context class shall take the page size from the `--page-size` option, accept `letter` and
-                  `a4`, default to Letter, and reject any other value.
+                  `a4` in any letter case, leave the page size unset when the option is absent so that the theme
+                  decides, and reject any other value.
                 justification: |
                   Only the sizes that the compiler supports may be chosen, and a mistyped size must be an error
-                  instead of a silent fallback.
+                  instead of a silent fallback. An absent option must not pretend that the user chose a size, because
+                  the page size of a theme applies only when the user gave none.
                 tests:
+                  - Context_Create_NoArguments_ReturnsDefaultContext
                   - Context_Create_PageSizeFlag_Letter_SetsLetter
                   - Context_Create_PageSizeFlag_A4_SetsA4
                   - Context_Create_PageSizeFlag_UnknownValue_ThrowsArgumentException
@@ -71,11 +76,91 @@ sections:
               - id: PrintMark-Context-LayoutFlags
                 title: >-
                   The Context class shall set the justification and the heading numbering when the `--justify` and
-                  `--number-headings` flags are present.
+                  `--number-headings` flags are present, and leave both unset when they are absent so that the
+                  project and the theme decide.
                 justification: |
-                  The two layout choices are switches that an author turns on for a document.
+                  The two layout choices are switches that an author turns on for a document. An absent switch is not
+                  a choice to turn the feature off, so it must not override a project or a theme that turns it on.
                 tests:
+                  - Context_Create_NoArguments_ReturnsDefaultContext
                   - Context_Create_JustifyAndNumberHeadingsFlags_SetTrue
+
+              - id: PrintMark-Context-Project
+                title: >-
+                  The Context class shall take the project files from the `--project` option and from every
+                  argument that is not an option and ends with `.yaml` or `.yml` in any letter case, keep them in
+                  command-line order apart from the Markdown input files, and reject the option when its value is
+                  missing.
+                justification: |
+                  A project file takes the place of the list of Markdown files, so the command line must tell the one
+                  from the other. The extension is how a user already tells them apart, and the option is the explicit
+                  form for a file whose name is unusual. An option without its value would otherwise swallow the next
+                  option.
+                tests:
+                  - Context_Create_NoArguments_ProjectOptionsAreUnset
+                  - Context_Create_ProjectFlagAndYamlArguments_AreProjectFilesInOrder
+                  - Context_Create_ProjectOrThemeFlag_WithoutValue_ThrowsArgumentException
+
+              - id: PrintMark-Context-Meta
+                title: >-
+                  The Context class shall take every `--meta` option as a key and a value split at the first equals
+                  sign, with the key trimmed and the value kept as written, keep the pairs in command-line order, and
+                  reject a value without an equals sign, with an empty key (also a key of only white space), or with
+                  no value at all.
+                justification: |
+                  The command line sets one metadata value per option, and a key is a path into the metadata of the
+                  document. A value may itself contain an equals sign, so only the first one separates. An error for a
+                  malformed pair is better than a metadata value that is silently lost.
+                tests:
+                  - Context_Create_MetaFlag_SplitsAtFirstEqualsAndKeepsOrder
+                  - Context_Create_MetaFlag_BadValue_ThrowsArgumentException
+
+              - id: PrintMark-Context-Strict
+                title: >-
+                  The Context class shall set the strict flag when `--strict` is present and keep it unset otherwise.
+                justification: |
+                  Strict mode is a switch that makes a build fail for a warning, so a build that does not ask for it
+                  must never be strict.
+                tests:
+                  - Context_Create_NoArguments_ProjectOptionsAreUnset
+                  - Context_Create_StrictFlag_SetsStrict
+
+              - id: PrintMark-Context-Theme
+                title: >-
+                  The Context class shall take every `--theme` option as a theme file, keep the theme files in
+                  command-line order, never take a theme file for an input or project file, and reject the option when
+                  its value is missing.
+                justification: |
+                  The order of the theme files is the order of their layers, so it must reach the compiler as given.
+                  A theme file is YAML like a project file, but it is not a project, so only the option names it.
+                tests:
+                  - Context_Create_ThemeFlag_Repeated_KeepsThemeFilesInOrder
+                  - Context_Create_ProjectOrThemeFlag_WithoutValue_ThrowsArgumentException
+
+              - id: PrintMark-Context-PdfA
+                title: >-
+                  The Context class shall take the PDF/A level from the `--pdfa` option, accept `none`, `a3a`, `a3b`,
+                  and `a3u` in any letter case, leave the level unset when the option is absent so that the project
+                  decides, and reject any other value or a missing value.
+                justification: |
+                  Only the levels that the compiler supports may be chosen, and a mistyped level must be an error
+                  instead of a file that silently lacks the archive properties. `none` is a choice (it switches a
+                  project level off) that differs from no choice.
+                tests:
+                  - Context_Create_NoArguments_ProjectOptionsAreUnset
+                  - Context_Create_PdfAFlag_KnownLevel_SetsLevel
+                  - Context_Create_PdfAFlag_UnknownOrMissingValue_ThrowsArgumentException
+
+              - id: PrintMark-Context-AttachSources
+                title: >-
+                  The Context class shall set the attach-sources choice when `--attach-sources` is present and leave
+                  it unset when it is absent so that the project decides.
+                justification: |
+                  Embedding the sources is a switch that an author turns on for a document. An absent switch is not a
+                  choice to leave the sources out, so it must not override a project that embeds them.
+                tests:
+                  - Context_Create_NoArguments_ProjectOptionsAreUnset
+                  - Context_Create_AttachSourcesFlag_SetsTrue
 
               - id: PrintMark-Context-WriteWarning
                 title: >-
@@ -147,6 +232,9 @@ sections:
                   - Context_Create_ResultAliasFlag_WithoutValue_ThrowsArgumentException
                   - Context_Create_OutputFlag_WithoutValue_ThrowsArgumentException
                   - Context_Create_PageSizeFlag_UnknownValue_ThrowsArgumentException
+                  - Context_Create_ProjectOrThemeFlag_WithoutValue_ThrowsArgumentException
+                  - Context_Create_MetaFlag_BadValue_ThrowsArgumentException
+                  - Context_Create_PdfAFlag_UnknownOrMissingValue_ThrowsArgumentException
 
               - id: PrintMark-Context-ConsoleOutput
                 title: The Context class shall write output to the console unless the silent flag is set.
@@ -199,42 +287,49 @@ sections:
 
               - id: PrintMark-Context-Dispose
                 title: >-
-                  The Context class shall close the log file when it is disposed, never throw from the disposal, and
-                  allow the disposal to be repeated.
+                  The Context class shall close the log file when it is disposed, release its file scope, never throw
+                  from the disposal, and allow the disposal to be repeated.
                 justification: |
                   Every log entry is flushed when it is written, so closing the file loses nothing; a failure to
-                  close must not hide the real result of the run.
+                  close must not hide the real result of the run, and must not keep the scope open.
                 tests:
                   - Context_Dispose_CalledTwice_DoesNotThrow
                   - Context_WriteLine_AfterDispose_DoesNotThrowAndKeepsNoLateEntry
+                  - Context_Dispose_ReleasesFileScope
 
               - id: PrintMark-Context-LogFailure
-                title: The Context class shall report an error when the specified log file cannot be opened.
+                title: >-
+                  The Context class shall report an error, as an `InvalidOperationException` that names the log file and
+                  keeps the cause as its inner exception, when the specified log file cannot be opened (a malformed
+                  path, a folder, a folder that cannot be created, or a path that the file scope refuses).
                 justification: |
                   Failure to open a log file must be surfaced immediately so that users know their
                   log output will not be captured, preventing silent data loss in audit or
-                  compliance workflows.
+                  compliance workflows. One exception type for every cause is the one contract that the caller handles.
                 children:
                   - PrintMark-Shared-FileScope-ErrorContract
                 tests:
                   - Context_Create_LogFlag_InvalidPath_ThrowsInvalidOperationException
                   - Context_Create_LogFlag_FolderCannotBeCreated_ThrowsInvalidOperationException
+                  - Context_Create_LogFlag_PathWithNulCharacter_ThrowsInvalidOperationExceptionWrappingArgumentException
 
               - id: PrintMark-Context-LogProtected
                 title: >-
                   The Context class shall report an error, with an `InvalidOperationException` that names the
-                  log file, and open and create nothing, when the log file is the same file as an input file or as
-                  the output file, and shall tell a report file (the log file or the results file) that collides with
-                  an input file, the output file, or the log file, by name.
+                  log file, and open and create nothing, when the log file is the same file as an input file, a
+                  project file, a theme file, or the output file named on the command line, and shall tell a report
+                  file (the log file or the results file) that collides with an input file, a project file, a theme
+                  file, the output file, or the log file, by name.
                 justification: |
-                  Opening a log file replaces whatever is at its path, and the context opens the log before the command
-                  has validated anything, so `--log input.md` would erase the source of the document and
-                  `--log out.pdf` would collide with the PDF file. The check needs only the parsed arguments, so it is
-                  made when the log file is opened and the open is not deferred; it uses the same file identity
-                  (links on every folder of the path, hard links, letter case where the volume ignores it) as the check
-                  of the output file. The same decision is offered to the self-validation for the results file. The
-                  tests of a log file that is a symbolic link are skipped where symbolic links are not allowed, so they
-                  are supplementary evidence and are not linked here; the hard link tests run everywhere.
+                  Opening a log file replaces whatever is at its path, so `--log input.md` would erase the source of the
+                  document, `--log printmark.yaml` the project, and `--log out.pdf` would collide with the PDF file. The
+                  check needs only the parsed arguments, so it is made when the log file is accepted; it uses the same
+                  file identity (links on every folder of the path, hard links, letter case where the volume ignores
+                  it) as the check of the output file. The same decision is offered to the self-validation for the
+                  results file. After a log file was opened in place of a link, the former target of the link is not
+                  taken for the log. The tests of a log file that is a symbolic link are skipped where symbolic links
+                  are not allowed, so they are supplementary evidence and are not linked here; the hard link tests run
+                  everywhere.
                 tests:
                   - Context_Create_LogFlag_IsInputFile_ThrowsAndKeepsInput
                   - Context_Create_LogFlag_IsOutputFile_ThrowsAndKeepsOutput
@@ -242,6 +337,22 @@ sections:
                   - Context_Create_LogFlag_LogIsHardLinkToInput_ThrowsAndKeepsInput
                   - Context_Create_LogFlag_SamePathAsMissingOutput_Throws
                   - Context_FindCollision_InputOutputLogAndOther_NamesTheCollision
+                  - Context_FindCollision_ProjectFileAndThemeFile_NamesTheCollision
+
+              - id: PrintMark-Context-LogProtectedProject
+                title: >-
+                  The Context class shall, for a run with a project file, open the log file only after the files of the
+                  project are known, refuse it (nothing created or replaced) when it is the project file, an input file
+                  that the project lists, or the output file, keep the entries written meanwhile as the first entries
+                  of the log, and open a pending log when it is disposed so that no entry is lost.
+                justification: |
+                  A project lists its inputs itself, so they are known only after it is loaded, and opening the log
+                  replaces whatever is at its path: `--log chapter.md` would erase a chapter that the project lists.
+                  The banner and the first messages of the run are written before the project is loaded, and an
+                  early failure (a missing project file) must still reach the log.
+                tests:
+                  - Context_OpenPendingLog_ProjectRun_ComparesThenOpensWithEarlierEntries
+                  - Context_Dispose_PendingLog_OpensLogWithEntries
 
               - id: PrintMark-Context-LogReplace
                 title: >-
@@ -260,21 +371,25 @@ sections:
 
               - id: PrintMark-Context-FileAccess
                 title: >-
-                  The Context class shall create one file scope for the run from the `--file-access` and `--allow-root`
-                  options: a trusted scope over the working directory that follows links by default, and a contained
-                  scope over the allowed roots (by default the working directory) for `within` and `block`, with
-                  `--allow-root` alone implying `within`; it shall accept the values in any letter case, let the last
-                  `--file-access` win, and reject an unknown value, a missing value, `--allow-root` with `follow`, and
-                  a root that does not exist, before any input is read.
+                  The Context class shall let the `--file-access` and `--allow-root` options decide, for every file of
+                  the run, how links are treated and which folders files may be in: links are followed and no root is
+                  enforced by default; `within` follows a link only when its target is inside an allowed root and
+                  requires every path to be inside a root; `block` refuses every link and requires every path to be
+                  inside a root; `--allow-root` alone implies `within`; the default root is the working directory; it
+                  shall accept the values in any letter case, let the last `--file-access` win, and reject an unknown
+                  value, a missing value, `--allow-root` with `follow`, and a root that does not exist, before any input
+                  is read.
                 justification: |
-                  The user chooses how links are treated, and the choice must be the same for every file of the run, so
-                  the context builds the one scope that every other unit uses. The options, values, default, and
-                  messages are the shared command-line contract of FileScope, so every tool of DEMA Consulting behaves
-                  alike.
+                  The user chooses how links are treated, and the choice must be the same for every file of the run. The
+                  options, values, default, and messages are the shared command-line contract of FileScope, so every
+                  tool of DEMA Consulting behaves alike. How the context builds the one scope that every other unit uses
+                  is a matter of the design (the Context design document).
                 children:
                   - PrintMark-Shared-FileScope-TrustedScope
                   - PrintMark-Shared-FileScope-BaseFolder
                   - PrintMark-Shared-FileScope-LinkPolicy
+                  - PrintMark-Shared-FileScope-ScopeOptions
+                  - PrintMark-Shared-FileScope-HardLinkPolicy
                 tests:
                   - Context_Create_NoFileAccessOptions_ScopeIsTrustedOverWorkingDirectory
                   - Context_Create_FileAccessFlag_SelectsLinkMode

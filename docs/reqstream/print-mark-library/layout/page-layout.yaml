@@ -20,7 +20,7 @@ sections:
                   The renderer needs one unambiguous coordinate system to draw the pages without knowing anything about
                   the theme.
                 tests:
-                  - PageLayout_Box_Edges_AreOriginPlusSize
+                  - PageLayout_Area_Edges_AreOriginPlusSize
 
               - id: PrintMark-PageLayout-Pages
                 title: >-
@@ -34,25 +34,31 @@ sections:
               - id: PrintMark-PageLayout-Immutability
                 title: >-
                   The PageLayout shall keep a read-only snapshot of every collection it is given (the runs of a line,
-                  the items of a page, the pages and diagnostics of a layout), so that changing the collection that was
-                  passed in does not change the layout, and shall reject a missing collection.
+                  the lines of a block of decoration text, the items of a page, the pages and diagnostics of a layout,
+                  and the page labels and the outline of a layout), so that changing the collection that was passed in
+                  does not change the layout, shall keep a layout without page labels without them, and shall reject a
+                  missing collection.
                 justification: |
                   A layout is a contract between stages and is shared; values that could change after creation would
                   make output depend on who still holds a reference, which defeats reproducible output.
                 tests:
                   - PageLayout_Collections_AreSnapshotsOfTheirSources
+                  - PageLayout_TextBlockLabelsAndOutline_AreSnapshotsOfTheirSources
                   - PageLayout_Collections_Null_ThrowsArgumentNullException
 
               - id: PrintMark-PageLayout-Structure
                 title: >-
-                  The PageLayout shall describe the structure element of placed content by its kind, its enclosing
-                  element, the heading level as written and the outline depth for headings, and the target address for
-                  links.
+                  The PageLayout shall describe the structure element of placed content by its kind (including tables
+                  with their head, body, rows, and cells, captions, figures, notes, and tables of contents), its
+                  enclosing element, the heading level as written and the outline depth for headings, the number of
+                  columns a cell spans, the alternative text of a figure, and the target address or the destination
+                  inside the document for links.
                 justification: |
                   Tagging the PDF file with the structure of the document needs to know what each box is and how the
-                  elements nest.
+                  elements nest; tables, figures, and links inside the document need their details to be accessible.
                 tests:
                   - PageLayout_StructureNode_Properties_ReportKindParentAndDetails
+                  - PageLayout_StructureNode_TableFigureAndDestinationDetails_AreKept
                   - PageLayout_PlacedLink_Target_IsTheUriOfItsElement
 
               - id: PrintMark-PageLayout-StructurePath
@@ -83,3 +89,48 @@ sections:
                   do so.
                 tests:
                   - PageLayout_PlacedText_TextAndSpaceCount_ComeFromRuns
+
+              - id: PrintMark-PageLayout-Decoration
+                title: >-
+                  The PageLayout shall describe the decoration that page layers add (filled and outlined shapes,
+                  pictures, and blocks of text) together with whether it is drawn behind or in front of the content, its
+                  opacity, and its rotation, and shall describe a watermark as decoration that is not content.
+                justification: |
+                  Backgrounds, logos, and watermarks are drawn by the renderer without any knowledge of themes; it needs
+                  to know where in the drawing order each piece belongs and that it must stay outside the structure of
+                  the document.
+                tests:
+                  - PageLayout_PlacedDecoration_Records_KeepDrawingOrderOpacityAndRotation
+
+              - id: PrintMark-PageLayout-PageIdentity
+                title: >-
+                  The PageLayout shall give each page, when the layout knows it, its identity (physical position, side
+                  of an open book, part, role, numbering run, number, and printed label) and its own size when that
+                  differs from the size of the layout.
+                justification: |
+                  Pages of one document can differ in size and numbering (a landscape table, a roman-numbered preface);
+                  the renderer and the page furniture need to know which page is which.
+                tests:
+                  - PageLayout_PageIdentityLabelsAndOutline_DefaultToNoneAndAreKeptWhenGiven
+
+              - id: PrintMark-PageLayout-PageLabels
+                title: >-
+                  The PageLayout shall give the numbering of the pages as ranges (first page, style, prefix, and first
+                  number) when the document asks for page labels, and none otherwise.
+                justification: |
+                  A PDF reader shows the labels of pages in its page list; they must agree with the numbers that are
+                  printed on the pages, so the ranges come from the same layout.
+                tests:
+                  - PageLayout_PageIdentityLabelsAndOutline_DefaultToNoneAndAreKeptWhenGiven
+
+              - id: PrintMark-PageLayout-Outline
+                title: >-
+                  The PageLayout shall give the bookmarks of the document as entries in document order (title, depth,
+                  destination, and whether shown open) and the destinations inside the document as named areas of the
+                  page, which are empty when the document has no headings or turns bookmarks off.
+                justification: |
+                  Bookmarks and links that jump inside the document need named places on the pages; the layout is the
+                  only stage that knows which page each heading is on.
+                tests:
+                  - PageLayout_PageIdentityLabelsAndOutline_DefaultToNoneAndAreKeptWhenGiven
+                  - PageLayout_PlacedDecoration_Records_KeepDrawingOrderOpacityAndRotation

@@ -1,0 +1,74 @@
+---
+# Software Unit Requirements for TableLayouter
+#
+# These requirements describe what the TableLayouter unit must do: decide how wide the columns of a table are, from the
+# narrowest and widest width of its cells or from the relative widths the source gave, so that the table fits the width
+# it has. Each is a child of the Layout subsystem requirement it helps satisfy.
+
+sections:
+  - title: PrintMarkLibrary Requirements
+    sections:
+      - title: Layout Requirements
+        sections:
+          - title: TableLayouter Requirements
+            requirements:
+              - id: PrintMark-TableLayouter-ColumnMeasure
+                title: >-
+                  The TableLayouter shall determine for every column the narrowest width (the longest unbreakable word
+                  of its cells) and the widest width (the longest cell on one line) that its cells need, where a cell
+                  that spans several columns widens them evenly and only by what they lack (a span that reaches past the
+                  last column counts for the columns that exist, and a cell outside the table is ignored), and shall
+                  reject a missing list of cells or missing widths.
+                justification: |
+                  Column widths must follow the content: a column too narrow for its longest word breaks words, and a
+                  spanning cell must be able to show its text without distorting columns that already have room.
+                tests:
+                  - TableLayouter_MeasureColumns_SingleCells_WidestCellDecides
+                  - TableLayouter_MeasureColumns_SpanningCell_SpreadsExcessEvenly
+                  - TableLayouter_MeasureColumns_SpanningCellThatFits_ChangesNothing
+                  - TableLayouter_MeasureColumns_SpanBeyondLastColumnOrCellOutsideTable_UsesExistingColumnsOnly
+                  - TableLayouter_NullArguments_ThrowArgumentNullException
+
+              - id: PrintMark-TableLayouter-FittingTables
+                title: >-
+                  The TableLayouter shall give every column its widest width when the table fits at those widths,
+                  growing the columns in proportion when the table is to fill its width, and shall give a table without
+                  columns no widths.
+                justification: |
+                  A table that fits should not wrap needlessly, and a table meant to span the page should span it.
+                tests:
+                  - TableLayouter_AllocateWidths_ContentFits_NaturalOrStretched
+                  - TableLayouter_AllocateWidths_NoColumns_Empty
+
+              - id: PrintMark-TableLayouter-WrappingTables
+                title: >-
+                  The TableLayouter shall, when the table does not fit at the widest widths, give every column its
+                  narrowest width and share the remaining width among the columns in proportion to how much wider they
+                  would like to be, so that the widths add up to the width of the table and short columns stay short.
+                justification: |
+                  Long text is the part of a table that should wrap; columns of short values such as numbers or
+                  identifiers should keep their natural width.
+                tests:
+                  - TableLayouter_AllocateWidths_Redistributes_ByWantedExtra
+                  - TableLayouter_AllocateWidths_ManyShapes_SumToWidthWhenWrapping
+
+              - id: PrintMark-TableLayouter-RelativeWidths
+                title: >-
+                  The TableLayouter shall honor the relative column widths that the source gave, scaled to the width of
+                  the table when they do not add up to it, and shall lift a column that would be narrower than its
+                  longest word to that width by taking the room from the columns that have more than they need.
+                justification: |
+                  Authors who give column widths in the source expect them to be followed, but not at the price of
+                  broken words where other columns have room.
+                tests:
+                  - TableLayouter_AllocateWidths_RelativeWidths_HonoredRenormalizedAndLifted
+
+              - id: PrintMark-TableLayouter-NarrowTables
+                title: >-
+                  The TableLayouter shall, when even the narrowest widths do not fit, scale the columns down to the
+                  width of the table and tell the caller that words have to be broken.
+                justification: |
+                  A table must never run past the margin, and the author must be told when the only way to fit it is to
+                  break words between characters.
+                tests:
+                  - TableLayouter_AllocateWidths_NarrowestDoNotFit_ScaledAndSqueezed

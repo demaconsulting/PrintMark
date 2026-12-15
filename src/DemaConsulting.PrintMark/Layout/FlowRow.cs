@@ -17,7 +17,13 @@ internal interface IRowItem;
 /// <param name="Baseline">Distance of the baseline from <paramref name="Top"/>.</param>
 /// <param name="Line">The line to draw.</param>
 /// <param name="Node">The structure element the line belongs to.</param>
-internal sealed record RowText(double X, double Top, double Height, double Baseline, TextLine Line, StructureNode Node) : IRowItem;
+internal sealed record RowText(double X, double Top, double Height, double Baseline, TextLine Line, StructureNode Node) : IRowItem
+{
+    /// <summary>
+    ///     Gets a value indicating whether the text is decoration (a line number) that is drawn but not part of the structure.
+    /// </summary>
+    public bool Decoration { get; init; }
+}
 
 /// <summary>
 ///     A filled rectangle spanning the full height of its row (a code panel or a quotation bar).
@@ -38,6 +44,63 @@ internal sealed record RowFill(double X, double Width, Rgb Color, bool JoinsPrev
 /// <param name="Width">Width of the rule.</param>
 /// <param name="Color">Color of the rule.</param>
 internal sealed record RowRule(double X, double Width, Rgb Color) : IRowItem;
+
+/// <summary>
+///     A filled rectangle at a position inside its row (a thin line of a table border).
+/// </summary>
+/// <param name="X">Distance of the left edge from the left edge of the content area.</param>
+/// <param name="Top">Distance of the top edge from the top of the row.</param>
+/// <param name="Width">Width of the rectangle.</param>
+/// <param name="Height">Height of the rectangle.</param>
+/// <param name="Color">Fill color.</param>
+internal sealed record RowBox(double X, double Top, double Width, double Height, Rgb Color) : IRowItem;
+
+/// <summary>
+///     A picture at a position inside its row (the image of a figure).
+/// </summary>
+/// <param name="X">Distance of the left edge from the left edge of the content area.</param>
+/// <param name="Top">Distance of the top edge from the top of the row.</param>
+/// <param name="Width">Width the picture is drawn at.</param>
+/// <param name="Height">Height the picture is drawn at.</param>
+/// <param name="Image">The image.</param>
+/// <param name="Node">The figure element, or <see langword="null"/> for a decorative picture (an artifact).</param>
+internal sealed record RowImage(double X, double Top, double Width, double Height, DemaConsulting.PdfKit.PdfImage Image, StructureNode? Node) : IRowItem;
+
+/// <summary>
+///     An empty table cell, which draws nothing but belongs to the structure.
+/// </summary>
+/// <param name="X">Distance of the left edge of the cell from the left edge of the content area.</param>
+/// <param name="Width">Width of the cell.</param>
+/// <param name="Node">The cell element.</param>
+internal sealed record RowCellAnchor(double X, double Width, StructureNode Node) : IRowItem;
+
+/// <summary>
+///     An empty PDF signature field at a position inside its row (the field a person signs with in a PDF reader).
+/// </summary>
+/// <param name="X">Distance of the left edge from the left edge of the content area.</param>
+/// <param name="Top">Distance of the top edge from the top of the row.</param>
+/// <param name="Width">Width of the field.</param>
+/// <param name="Height">Height of the field.</param>
+/// <param name="Name">The name of the field, unique in the document.</param>
+/// <param name="Node">The table cell the field belongs to in the structure.</param>
+internal sealed record RowSignatureField(double X, double Top, double Width, double Height, string Name, StructureNode Node) : IRowItem;
+
+/// <summary>
+///     What all rows of one table share: the header that a page repeats when it continues the table.
+/// </summary>
+internal sealed class TableFlow
+{
+    /// <summary>
+    ///     Gets or sets the artifact copies of the header rows; empty when the table has no header or does not repeat it.
+    /// </summary>
+    public IReadOnlyList<FlowRow> RepeatHeader { get; set; } = [];
+}
+
+/// <summary>
+///     The cells of one table row in reading order, so that the paginator can draw the text of a row cell by cell.
+/// </summary>
+/// <param name="Cells">The cell elements of the row, left to right.</param>
+internal sealed record TableRowGroup(IReadOnlyList<StructureNode> Cells);
 
 /// <summary>
 ///     The smallest piece of vertical flow: one line of a block, with the space above it and the rules for where a page
@@ -72,4 +135,80 @@ internal sealed record FlowRow(
     IReadOnlyList<IRowItem> Items,
     bool KeepWithNext,
     int GroupLine,
-    int GroupLineCount);
+    int GroupLineCount)
+{
+    /// <summary>
+    ///     Gets the heading that starts at this row, or <see langword="null"/> for any other row.
+    /// </summary>
+    public HeadingMark? Mark { get; init; }
+
+    /// <summary>
+    ///     Gets the destination that starts at this row (a heading, or the caption of a table or figure), or
+    ///     <see langword="null"/> for any other row.
+    /// </summary>
+    public NavMark? Nav { get; init; }
+
+    /// <summary>
+    ///     Gets a value indicating whether the row always starts a new page (a heading whose style says <c>start: next</c>).
+    /// </summary>
+    public bool StartsPage { get; init; }
+
+    /// <summary>
+    ///     Gets the side that the page of this row must be on (<c>start: recto</c> or <c>verso</c> of the heading style), or
+    ///     <see langword="null"/> for no requirement.
+    /// </summary>
+    public Theming.PageSide? StartSide { get; init; }
+
+    /// <summary>
+    ///     Gets what the rows of the table share when this row belongs to a table; <see langword="null"/> otherwise.
+    /// </summary>
+    public TableFlow? Table { get; init; }
+
+    /// <summary>
+    ///     Gets a value indicating whether the row belongs to the header of a table.
+    /// </summary>
+    public bool IsTableHeader { get; init; }
+
+    /// <summary>
+    ///     Gets a value indicating whether the row is a repeated header: decoration that is drawn but not part of the structure.
+    /// </summary>
+    public bool Artifact { get; init; }
+
+    /// <summary>
+    ///     Gets the cells of the table row this row is a slice of, or <see langword="null"/> for a row that is not part of a table row.
+    /// </summary>
+    public TableRowGroup? RowGroup { get; init; }
+}
+
+/// <summary>
+///     A heading as the page furniture sees it: what <c>{section}</c> and <c>{section-number}</c> show.
+/// </summary>
+/// <param name="Level">The level of the heading as written.</param>
+/// <param name="Text">The text of the heading without its number.</param>
+/// <param name="Number">The section number printed with the heading, or <see langword="null"/> when headings are not numbered.</param>
+internal sealed record HeadingMark(int Level, string Text, string? Number);
+
+/// <summary>
+///     What a navigation destination is for.
+/// </summary>
+internal enum NavKind
+{
+    /// <summary>A heading.</summary>
+    Heading,
+
+    /// <summary>The caption of a table.</summary>
+    Table,
+
+    /// <summary>The caption of a figure.</summary>
+    Figure
+}
+
+/// <summary>
+///     A destination that a link, a bookmark, or an entry of a table of contents can go to.
+/// </summary>
+/// <param name="Kind">What the destination is.</param>
+/// <param name="Dest">The name of the destination, unique in the document.</param>
+/// <param name="Label">The section number of a heading or the label of a caption (<c>Table 3</c>); empty when there is none.</param>
+/// <param name="Text">The text of the heading or caption.</param>
+/// <param name="Depth">The depth of a heading in the outline, 1 for a top-level heading; 0 for a caption.</param>
+internal sealed record NavMark(NavKind Kind, string Dest, string Label, string Text, int Depth);

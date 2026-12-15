@@ -89,9 +89,11 @@ PrintMark is one repository with two software systems that are packaged separate
   `DemaConsulting.PrintMark.Tool`), which uses the public API of the library
 - `test/DemaConsulting.PrintMark.Tests/`: tests of the library
 - `test/DemaConsulting.PrintMark.Tool.Tests/`: tests of the tool
-- `test/OtsSoftwareTests/`: tests of the runtime OTS items (Markdig and the Liberation Fonts) and of the Shared Packages
-  (PdfKit and FileScope)
-- `docs/`: user guide, design and verification documents, requirements, and the SysML2 architecture model
+- `test/OtsSoftwareTests/`: tests of the runtime OTS items (Markdig, YamlDotNet, the Liberation Fonts, TestResults, and
+  HelpCards) and of the Shared Packages (PdfKit, FileScope, and CanvasNet)
+- `docs/`: user guide, design and verification documents, requirements, the SysML2 architecture model, and the project
+  files (`docs/*/printmark.yaml`) with the theme (`docs/theme/`) that PrintMark itself builds the documents with
+- `samples/`: sample projects and themes that show what a document can look like
 
 `docs/design/introduction.md` describes the structure and the companion artifact folders in detail. The architecture
 model in `docs/sysml2/` is the authoritative description of the software structure.
@@ -305,7 +307,8 @@ Releases are managed by project maintainers. The process includes:
 4. It creates the GitHub release with artifacts and release notes
 5. It publishes the packages to NuGet using Trusted Publishing
 
-Both packages depend on the prerelease `DemaConsulting.PdfKit.Core` and `DemaConsulting.FileScope`. NuGet refuses to
+Both packages depend on the prerelease `DemaConsulting.PdfKit.Core`, `DemaConsulting.PdfKit.Signing`, and
+`DemaConsulting.FileScope` (and on `DemaConsulting.CanvasNet.Viewer`). NuGet refuses to
 pack a stable version of a package that has a prerelease dependency (warning NU5104, an error in this repository), so
 release versions must be prerelease versions such as `0.1.0-beta.1` until PdfKit and FileScope have a stable release.
 Builds on push use versions such as `0.0.0-run.123`, which are prerelease versions too.

@@ -330,6 +330,24 @@ public class MarkdownParserTests
     }
 
     /// <summary>
+    ///     Proves that a lone carriage return (old Mac line ends) in fenced and indented code is normalized to a line feed
+    ///     too, so no code text keeps a carriage return (finding MarkdownParser#4).
+    /// </summary>
+    [Theory]
+    [InlineData("```\rline1\rline2\r\r```\r")]
+    [InlineData("```\nline1\rline2\n```\n")]
+    public void MarkdownParser_Parse_CodeWithLoneCarriageReturns_NormalizesToLineFeeds(string markdown)
+    {
+        // Act
+        var result = Parse(markdown);
+
+        // Assert: no carriage return survives in any code block
+        var code = Assert.IsType<CodeBlock>(Assert.Single(result.Document.Blocks));
+        Assert.DoesNotContain('\r', code.Text);
+        Assert.StartsWith("line1\nline2", code.Text, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Proves that a horizontal rule becomes a thematic break between paragraphs.
     /// </summary>
     [Fact]
@@ -393,7 +411,8 @@ public class MarkdownParserTests
         var content = ParagraphContent(result);
         Assert.DoesNotContain(content, i => i is Link);
         Assert.Equal("see other.md and #top", InlineText.ToPlainText(content));
-        Assert.Equal(2, result.Diagnostics.Count(d => d.Code == DiagnosticCodes.UnsupportedLinkTarget));
+        Assert.Equal(1, result.Diagnostics.Count(d => d.Code == DiagnosticCodes.UnsupportedLinkTarget));
+        Assert.Equal(1, result.Diagnostics.Count(d => d.Code == DiagnosticCodes.LinkTargetNotFound));
     }
 
     /// <summary>
@@ -413,7 +432,8 @@ public class MarkdownParserTests
     }
 
     /// <summary>
-    ///     Proves that relative and anchor links are written as plain text and reported with their line.
+    ///     Proves that a relative link to a file outside the document and an anchor that does not exist are written as
+    ///     plain text and reported with their line.
     /// </summary>
     [Fact]
     public void MarkdownParser_Parse_RelativeAndAnchorLinks_BecomeTextWithWarnings()
@@ -421,14 +441,14 @@ public class MarkdownParserTests
         // Act: a relative file link and an anchor link on line 3
         var result = Parse("intro\n\nsee [guide](other.md) and [part](#section)");
 
-        // Assert: no links, the text remains, and two PM0006 warnings point at line 3
+        // Assert: no links, the text remains, and a PM0006 and a PM0028 warning point at line 3
         var content = Assert.IsType<Paragraph>(result.Document.Blocks[1]).Content;
         Assert.DoesNotContain(content, i => i is Link);
         Assert.Equal("see guide and part", InlineText.ToPlainText(content));
         Assert.Equal(2, result.Diagnostics.Count);
+        Assert.Equal([DiagnosticCodes.UnsupportedLinkTarget, DiagnosticCodes.LinkTargetNotFound], result.Diagnostics.Select(d => d.Code));
         Assert.All(result.Diagnostics, d =>
         {
-            Assert.Equal(DiagnosticCodes.UnsupportedLinkTarget, d.Code);
             Assert.Equal(DiagnosticSeverity.Warning, d.Severity);
             Assert.Equal("test.md", d.Source);
             Assert.Equal(3, d.Line);
@@ -464,23 +484,20 @@ public class MarkdownParserTests
     }
 
     /// <summary>
-    ///     Proves that a table is written one row per paragraph, with the header bold, and reported once.
+    ///     Proves that a table is read into the table model without a diagnostic.
     /// </summary>
     [Fact]
-    public void MarkdownParser_Parse_Table_BecomesRowParagraphsWithWarning()
+    public void MarkdownParser_Parse_Table_BecomesTableBlockWithoutDiagnostics()
     {
         // Act: a table with a header and one body row
         var result = Parse("| a | b |\n|---|---|\n| 1 | 2 |\n");
 
-        // Assert: a bold header line, a body line, and a single PM0001 warning at line 1
-        Assert.Equal(2, result.Document.Blocks.Count);
-        var header = Assert.IsType<Paragraph>(result.Document.Blocks[0]);
-        Assert.IsType<Strong>(Assert.Single(header.Content));
-        Assert.Equal("a | b", InlineText.ToPlainText(header.Content));
-        Assert.Equal("1 | 2", InlineText.ToPlainText(Assert.IsType<Paragraph>(result.Document.Blocks[1]).Content));
-        var diagnostic = Assert.Single(result.Diagnostics);
-        Assert.Equal(DiagnosticCodes.UnsupportedTable, diagnostic.Code);
-        Assert.Equal(1, diagnostic.Line);
+        // Assert: one table block with the header and the body row, and nothing reported
+        var table = Assert.IsType<TableBlock>(Assert.Single(result.Document.Blocks));
+        Assert.Equal("a | b", string.Join(" | ", table.Header[0].Cells.Select(cell => InlineText.ToPlainText(cell.Content))));
+        Assert.Equal("1 | 2", string.Join(" | ", table.Body[0].Cells.Select(cell => InlineText.ToPlainText(cell.Content))));
+        Assert.Empty(result.Diagnostics);
+        Assert.Equal(1, table.Line);
     }
 
     /// <summary>
@@ -495,6 +512,44 @@ public class MarkdownParserTests
         // Assert: the text remains as a paragraph and one PM0003 warning is reported
         Assert.Equal("Hello & world", InlineText.ToPlainText(ParagraphContent(result)));
         Assert.Equal(DiagnosticCodes.UnsupportedHtmlBlock, Assert.Single(result.Diagnostics).Code);
+    }
+
+    /// <summary>
+    ///     Proves that a greater-than sign inside a quoted attribute value does not end the tag of an HTML block, so the
+    ///     text after the tag is the visible text and nothing of the attribute leaks into it (finding MarkdownParser#2).
+    /// </summary>
+    [Theory]
+    [InlineData("<div title=\"a > b\">Visible text</div>\n", "Visible text")]
+    [InlineData("<div title='x > y' data-k=\"1 > 0\">One <b title=\"a>b\">two</b></div>\n", "One two")]
+    [InlineData("<p>Plain > text</p>\n", "Plain > text")]
+    public void MarkdownParser_Parse_HtmlBlockWithQuotedGreaterThan_KeepsOnlyVisibleText(string html, string expected)
+    {
+        // Act
+        var result = Parse(html);
+
+        // Assert
+        Assert.Equal(expected, InlineText.ToPlainText(ParagraphContent(result)));
+        Assert.Equal(DiagnosticCodes.UnsupportedHtmlBlock, Assert.Single(result.Diagnostics).Code);
+    }
+
+    /// <summary>
+    ///     Proves that the parser surfaces front matter with the line offset and still skips it as content.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_FrontMatter_SurfacedWithOffsetAndNotPrinted()
+    {
+        // Arrange: a source with front matter on lines 1-4 and a heading on line 5
+        var source = new MarkdownSource("a.md", "---\ntitle: T\nsubtitle: S\n---\n# Head\n");
+
+        // Act
+        var result = MarkdownParser.Parse([source, new MarkdownSource("b.md", "No front matter.\n")]);
+
+        // Assert: one block, offset 1 (line 1 of the text is line 2 of the file), document has only the heading and text
+        var front = Assert.Single(result.FrontMatter);
+        Assert.Equal("a.md", front.Source);
+        Assert.Equal(1, front.LineOffset);
+        Assert.Contains("title: T", front.Text, StringComparison.Ordinal);
+        Assert.Equal(2, result.Document.Blocks.Count);
     }
 
     /// <summary>
@@ -604,12 +659,13 @@ public class MarkdownParserTests
     [Fact]
     public void MarkdownParser_Parse_HeadingIds_AreSlugsMadeUnique()
     {
-        // Act: punctuation, repeats, and a heading without letters or digits
+        // Act: punctuation, repeats, a heading without letters or digits, and a run of spaces and hyphens
         var result = Parse("# Hello, World! 2\n\n# Intro\n\n# Intro\n\n# Intro\n\n# !!!\n\n# A  --  B\n");
 
-        // Assert: slugs follow the rules, duplicates are numbered, and the punctuation-only heading still has an identifier
+        // Assert: slugs follow the GitHub rules of AnchorSlug (a hyphen run is kept, as in a link anchor), duplicates are
+        // numbered, and the punctuation-only heading still has an identifier
         Assert.Equal(
-            ["hello-world-2", "intro", "intro-1", "intro-2", "heading", "a-b"],
+            ["hello-world-2", "intro", "intro-1", "intro-2", "heading", "a------b"],
             result.Document.Blocks.Cast<Heading>().Select(h => h.Id));
     }
 
@@ -665,8 +721,8 @@ public class MarkdownParserTests
     [Fact]
     public void MarkdownParser_Parse_MultipleSources_DiagnosticsNameTheirSource()
     {
-        // Arrange: only the second source has a table
-        MarkdownSource[] sources = [new("a.md", "plain\n"), new("b.md", "x\n\n| h |\n|---|\n| v |\n")];
+        // Arrange: only the second source has an HTML block
+        MarkdownSource[] sources = [new("a.md", "plain\n"), new("b.md", "x\n\n<div>h</div>\n")];
 
         // Act
         var result = MarkdownParser.Parse(sources);

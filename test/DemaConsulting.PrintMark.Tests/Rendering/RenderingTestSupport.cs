@@ -20,7 +20,7 @@ internal static class RenderingTestSupport
     /// <summary>
     ///     The page setup of hand-built layouts: US Letter with one-inch margins.
     /// </summary>
-    public static readonly PageSetup Setup = new(612, 792, new Margins(72, 72, 72, 72));
+    public static readonly PageSetup Setup = new(612, 792, new Insets(72, 72, 72, 72));
 
     /// <summary>
     ///     Gets the regular sans face.
@@ -78,7 +78,7 @@ internal static class RenderingTestSupport
         var left = runs.Min(run => run.X);
         var right = runs.Max(run => run.X + run.Width);
         const double height = 16;
-        return new PlacedText(new Box(left, top, right - left, height), top + 12, runs, extraSpace, role, node);
+        return new PlacedText(new Area(left, top, right - left, height), top + 12, runs, extraSpace, role, node);
     }
 
     /// <summary>
@@ -90,7 +90,7 @@ internal static class RenderingTestSupport
     /// <param name="last">The last run of the link.</param>
     /// <returns>The area.</returns>
     public static PlacedLink Area(PlacedText line, StructureNode link, PlacedRun first, PlacedRun last) =>
-        new(new Box(first.X, line.Bounds.Y, last.X + last.Width - first.X, line.Bounds.Height), link);
+        new(new Area(first.X, line.Bounds.Y, last.X + last.Width - first.X, line.Bounds.Height), link);
 
     /// <summary>
     ///     Creates a layout from pages of items.

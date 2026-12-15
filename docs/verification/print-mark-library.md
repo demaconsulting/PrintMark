@@ -20,6 +20,18 @@ of the glyphs, the rectangles of the page content, the metadata, and the finding
 platform requirements are proven by the compile scenario that writes a file, on each operating system and target
 framework.
 
+The system requirements that concern projects, themes, navigation, and the larger content constructs (the project
+file, the Pandoc import, the metadata layers, themes, page templates, header fields, page numbering, part starts,
+tables, images, diagrams, numbering, code highlighting, admonitions, the table of contents, bookmarks, cross-file
+links, signatories, the revision history, attachments, PDF/A, and custom fonts) are verified the same way, by scenarios
+that compile a project that is written to a scratch folder (or Markdown text) and read the PDF file back. The scenarios
+are in `PrintMarkLibraryFeatureTests.cs`; the scenarios of signatories, signature fields, and the revision history are
+in the classes `SignatoryTests.cs` and `SignatureFieldTests.cs` of the Layout folder, whose tests carry the system
+prefix `PrintMarkLibrary_` and use only the public API. A system requirement cites only tests with the prefix
+`PrintMarkLibrary_`; the tests of a subsystem or a unit (for example the page-flow, themed-project, and
+PDF/A-and-attachment scenarios of the Layout and Rendering areas) are never cited from here, and they are named in the
+verification documents of the subsystem and the unit.
+
 ## Test Environment
 
 - **Framework**: xUnit v3 running under the .NET SDK on the Microsoft Testing Platform
@@ -133,20 +145,31 @@ with an independent reader.
   marker and the text of every item.
 - `PrintMarkLibrary_BlockQuotes_QuotedText_PresentInOutput` (`PrintMark-Lib-BlockQuotes`): Quoted text is present and
   set apart.
-- `PrintMarkLibrary_CodeBlocks_FencedCode_PreservedVerbatim` (`PrintMark-Lib-CodeBlocks`): The lines of a fenced block,
-  with their indentation, a blank line, and Markdown-like characters, are printed as written in the fixed-pitch face,
-  with the blank line kept as vertical space (two row pitches between its neighbors) and the code tagged and shaded.
+- `PrintMarkLibrary_CodeBlocks_FencedCode_PreservedVerbatim` (`PrintMark-Lib-CodeBlocks`,
+  `PrintMark-Lib-CodeBlockBlankLines`): The lines of a fenced block, with their indentation, a blank line, and
+  Markdown-like characters, are printed as written in the fixed-pitch face, with the blank line kept as vertical space
+  (two row pitches between its neighbors) and the code tagged and shaded.
 - `PrintMarkLibrary_CodeBlocks_IndentedCode_PreservedVerbatimInFixedPitch` (`PrintMark-Lib-CodeBlocks`): An indented
   block keeps its runs of spaces inside a line (no reflow), a deeper indentation beyond the code marker, and the blank
   line between its parts, in the fixed-pitch face.
+- `PrintMarkLibrary_CodeBlocks_TabsAndTrailingBlankLines_AreExpandedAndDropped` (`PrintMark-Lib-CodeBlocks`): A tab at
+  the start of a line and inside a line is expanded to the next tab stop of four columns, and the two blank lines at the
+  end of the block take no vertical space.
 - `PrintMarkLibrary_CodeBlocks_LongLinesAndBlankLines_WrapAtContentEdgeAndKeepEveryLine`
-  (`PrintMark-Lib-CodeBlocks`, `PrintMark-Lib-LongContent`): A code line much wider than the page is wrapped at the
-  content edge (every row inside the margins, the rows together holding exactly the characters of the line), with the
-  same row pitch for every row, one blank row before the line and two blank rows after it.
+  (`PrintMark-Lib-CodeBlockLongLines`, `PrintMark-Lib-CodeBlockBlankLines`, `PrintMark-Lib-LongContent`): A code line
+  much wider than the page is wrapped at the content edge (every row inside the margins, the rows together holding
+  exactly the characters of the line), with the same row pitch for every row, one blank row before the line and two
+  blank rows after it.
+- `PrintMarkLibrary_CodeBlocks_LongLineWithSpaces_WrapsAtSpacesUnderAHangingIndent`
+  (`PrintMark-Lib-CodeBlockLongLines`): A command of many words is wrapped at its spaces, so that every word stays whole
+  and the text is complete, and every row after the first starts to the right of the first row (the hanging indent).
+- `PrintMarkLibrary_CodeBlocks_WordWiderThanThePage_IsCutBetweenCharacters` (`PrintMark-Lib-CodeBlockLongLines`): A
+  word of 200 characters is cut between characters at the content edge, every row ends inside the margin, and the rows
+  together hold the word.
 - `PrintMarkLibrary_CodeBlocks_LongBlockOverSeveralPages_ContinuesWithoutLossAndKeepsBlankLines`
-  (`PrintMark-Lib-CodeBlocks`): A block of 150 numbered lines with a blank line after every tenth continues over several
-  pages; the rows of all pages in order are exactly the numbered lines (none lost, repeated, or reordered), and on every
-  page a blank line is one extra row pitch and no other gap occurs.
+  (`PrintMark-Lib-CodeBlockBlankLines`): A block of 150 numbered lines with a blank line after every tenth continues
+  over several pages; the rows of all pages in order are exactly the numbered lines (none lost, repeated, or
+  reordered), and on every page a blank line is one extra row pitch and no other gap occurs.
 - `PrintMarkLibrary_ThematicBreaks_Rule_SeparatesParagraphs` (`PrintMark-Lib-ThematicBreaks`): A rule separates two
   paragraphs.
 - `PrintMarkLibrary_Hyperlinks_AbsoluteLink_ProducesLinkAnnotation` (`PrintMark-Lib-Hyperlinks`): An inline https link,
@@ -162,6 +185,9 @@ with an independent reader.
   footnote yield warnings and a complete document: the cell text, the alternative text, the HTML text, the inline text,
   the footnote reference as `[1]`, and the definition led by `[1]` are all in the output, and an inline HTML comment is
   absent without a warning.
+- `PrintMarkLibrary_HtmlComments_BlockAndInline_AreDroppedSilently` (`PrintMark-Lib-HtmlComments`): A comment in a block
+  of its own and one inside a paragraph are absent from the output, the text around them reads on, and no diagnostic
+  of any severity is reported.
 - `PrintMarkLibrary_PageSize_A4AndLetter_ProduceMatchingMediaBoxes` (`PrintMark-Lib-PageSize`): Page dimensions match
   the chosen paper size.
 - `PrintMarkLibrary_DefaultAppearance_NoConfiguration_ProducesStyledDocument` (`PrintMark-Lib-DefaultAppearance`): A
@@ -184,20 +210,38 @@ with an independent reader.
 - `PrintMarkLibrary_Pagination_LongDocument_KeepsHeadingsWithTextAndAvoidsWidowsAndOrphans`
   (`PrintMark-Lib-Pagination`): A long document continues on several pages in order; no page ends with a heading and
   paragraphs are not split to leave one line behind.
-- `PrintMarkLibrary_HeaderFooter_EveryPage_ShowsTitleAndPageNumbers` (`PrintMark-Lib-HeaderFooter`): Every page shows
-  the title and "Page N of M".
+- `PrintMarkLibrary_HeaderFooter_EveryPage_ShowsTitleAndPageNumbers` (`PrintMark-Lib-HeaderFooter`): Every page of the
+  default template shows the title and "Page N of M".
+- `PrintMarkLibrary_HeaderFooter_CoverTemplate_HasNoFurnitureAndBodyKeepsIt` (`PrintMark-Lib-HeaderFooter`): In a
+  project with a cover and a body, the cover page shows neither the title nor a page number, and the body page shows
+  the title and "Page 2 of 2" (the cover counts as page 1).
 - `PrintMarkLibrary_UnencodableCharacters_Text_ReplacedByQuestionMarkAndReported`
   (`PrintMark-Lib-UnencodableCharacters`): A character that the fonts cannot show is replaced by a question mark and
-  reported once.
+  reported once per distinct character as a warning.
+- `PrintMarkLibrary_StatusSymbols_Text_ReplacedByLookAlikesAndReportedAsWarning`
+  (`PrintMark-Lib-UnencodableCharacters`): Status symbols of generated reports are printed as substitute characters of
+  the bundled fonts, no question mark appears, and each of the four distinct substituted characters is reported once as
+  a warning (`PM0035`).
+- `PrintMarkLibrary_UnencodableCharacters_ZeroWidthBreakCharacters_AreNotReported`
+  (`PrintMark-Lib-UnencodableCharacters`): A zero-width space, a word joiner, and a byte-order mark inside text are
+  neither replaced nor reported.
 - `PrintMarkLibrary_TaggedPdf_CompiledDocument_PassesAccessibilityChecker` (`PrintMark-Lib-TaggedPdf`): The structure of
   a rich document that starts below level one and skips levels is tagged with repaired heading levels, the title and
-  language are recorded, page decoration is not in the structure, and the accessibility checker reports no findings.
+  language are recorded, page decoration is not in the structure, and the accessibility checker of PdfKit
+  (`PdfUaChecker`, the evidence named in the requirement) reports no finding and the library's own check adds no
+  `PM0011` warning. The checker is a finder of common structural defects, so the scenario proves tagged structure that
+  passes it, not conformance to the whole of PDF/UA.
 - `PrintMarkLibrary_Deterministic_SameInputTwice_GivesIdenticalBytes` (`PrintMark-Lib-Deterministic`): Two compilations
   of the same input by separate compilers on the same runtime give identical bytes, with and without a date, with and
   without stream compression; no date is in the file unless one is given; a given date changes the bytes; and the
   uncompressed form decodes to the same text and page count as the compressed form. Two runtimes are not compared in
   one test run: the suite runs on every target framework and each run proves identical bytes on its own runtime
   (compressed bytes can differ between .NET 10 and .NET 11 and are not compared across runtimes).
+- `PrintMarkLibrary_PdfA_WithoutDate_RecordsTheFixedDateAndNeverTheClock` (`PrintMark-Lib-Deterministic`): The one
+  exception to "a date only when supplied": a PDF/A file compiled without a date records the fixed date 1970-01-01 and
+  reports `PM0033` as an information, two compilations are identical (so no clock value is used), and a file without
+  PDF/A and without a date has no date and no `PM0033` (`PrintMark-Lib-Deterministic`, and `PrintMark-Lib-Metadata` for
+  the date that the file records).
 - `PrintMarkLibrary_Metadata_Options_AreWrittenToInfoAndXmp` (`PrintMark-Lib-Metadata`): Title, author, subject,
   keywords, language, and date are in the information dictionary and the XMP metadata (with XML characters escaped);
   without a title option the title is the first level-1 heading, then the name of the source.
@@ -207,3 +251,188 @@ with an independent reader.
   (`PrintMark-Lib-InvalidArguments`): No sources, a null source, repeated names, a missing output (a null stream, a
   stream that cannot be written, and a null or empty path), and invalid options are rejected with argument exceptions
   and nothing is written.
+
+### Project, Theme, Navigation, and Content Scenarios
+
+The following scenarios, in `PrintMarkLibraryFeatureTests.cs`, verify the system requirements that arrived with
+projects, themes, and navigation. Each writes a project or Markdown text, compiles it through the public API, and
+reads the PDF file back.
+
+- `PrintMarkLibrary_ProjectFile_PartsMetadataAndOutput_CompileInOrder` (`PrintMark-Lib-ProjectFile`): A project with a
+  contents part, a body of a file and a pattern, and a revision history compiles to the file that the output template
+  names; the parts follow each other in the listed order and the title is in the file. A project with an unknown key
+  gives a diagnostic with the file and the line of the key.
+- `PrintMarkLibrary_ProjectFile_PartOfEveryKindWithRunsAndTheme_CompileInOrder` (`PrintMark-Lib-ProjectFile`): A
+  project with a cover, a contents part, a list of figures, a list of tables, a body with a figure and a table, a
+  signatories part, a revision history, and a back cover, with a front run in Roman numerals and a main run, a theme
+  file, and an output name, compiles to the named file of eight pages in the listed order with the labels
+  `i,ii,iii,iv,1,2,3,4`; each generated part holds its content (the headings, the figure and table captions, the
+  signer, and the revision), the cover and the back cover are empty pages, the footer is the one of the theme, and the
+  accessibility checker reports nothing.
+- `PrintMarkLibrary_ProjectFile_BackCover_IsTheLastPageWithoutFurniture` (`PrintMark-Lib-ProjectFile`): A back-cover
+  part is the last page of the document and has neither a header nor a footer.
+- `PrintMarkLibrary_PandocImport_DefinitionAndTitle_CompileWithMetadata` (`PrintMark-Lib-PandocImport`): A Pandoc
+  defaults file and its title file compile with the title, author, and language of the title file and numbered
+  sections, and the key that has no meaning (`template`) is reported.
+- `PrintMarkLibrary_MetadataLayers_FrontMatterProjectAndOptions_WinInThatOrder` (`PrintMark-Lib-MetadataLayers`): The
+  same title and author in the front matter, the project, and the options resolve to the value of the highest level,
+  the resolved title is in the header and in the file properties, and the front matter is not printed.
+- `PrintMarkLibrary_MetadataLayers_MetadataFile_WinsOverFrontMatterAndLosesToTheProject`
+  (`PrintMark-Lib-MetadataLayers`): The metadata file is the level between the front matter and the project: the title
+  that only the front matter gives is used, the document number that the front matter and the metadata file give is the
+  one of the file, and the author that the metadata file and the project give is the one of the project, in the header
+  and in the file properties.
+- `PrintMarkLibrary_MetadataLayers_PlainSourcesFrontMatter_IsTheLowestLevel` (`PrintMark-Lib-MetadataLayers`): Plain
+  sources (no project) whose front matter gives the title, the authors, the subject, the keywords, and the language are
+  compiled without options and with a title and an author option; the front matter fills the file properties (the title
+  of the later source wins), the options win where given and the rest still comes from the front matter, nothing of the
+  front matter is printed in the body, and a heading that differs from the title does not become the title.
+- `PrintMarkLibrary_PageCount_Result_IsTheNumberOfPagesOfTheFile` (`PrintMark-Lib-PageCount`): For a document of several
+  pages, the page count of the result of the byte form and of the stream form is the number of pages that the file has.
+- `PrintMarkLibrary_Themes_BuiltInThemeFileAndOverrides_LayerInThatOrder` (`PrintMark-Lib-Themes`): The same document
+  compiled with no theme, with a theme file that sets the footer, and with the same theme file and an override of the
+  footer shows the footer of the highest layer that names it, and keeps the running header of the built-in theme in all
+  three.
+- `PrintMarkLibrary_Themes_UnknownKeyAndInvalidValue_AreReportedWithFileAndLine` (`PrintMark-Lib-Themes`): A theme
+  file with a misspelled section on line 2 and a size that is not a number on line 4 gives a warning with a hint for the
+  unknown key and an error for the value, each with the theme file and its line, and the project cannot be compiled.
+- `PrintMarkLibrary_PageTemplates_SampleTheme_DrawsFurnitureRulesAndMirroredFrame` (`PrintMark-Lib-PageTemplates`): The
+  sample theme gives a mirrored footer "Page X of Y", a double rule under the header and a single rule above the footer,
+  header text that swaps sides on left-hand pages, and a frame that moves with the gutter.
+- `PrintMarkLibrary_PageTemplates_PartsUseTheirTemplatesAndCountTogether` (`PrintMark-Lib-PageTemplates`): A part with
+  another template and a part with `start: next` start pages, the other parts use the default footer, and "Page X of Y"
+  counts all parts.
+- `PrintMarkLibrary_PageTemplates_LandscapeTemplate_GivesItsPartItsOwnMediaBox` (`PrintMark-Lib-PageTemplates`): A part
+  with a landscape template gets a media box of 792 by 612 points between portrait pages, and its footer is centered on
+  the wide page.
+- `PrintMarkLibrary_PageTemplates_UnknownTemplateAndWidthMismatch_AreReported` (`PrintMark-Lib-PageTemplates`): A
+  template that does not exist (`PM0023`) and a first-page template with another content width (`PM0021`) are reported
+  with the name of the template, and the compilation does not succeed.
+- `PrintMarkLibrary_HeaderFields_NamedFieldsAndAnyMetadataKey_AreSubstituted` (`PrintMark-Lib-HeaderFields`): A header
+  with the title, document number, version, and date, a metadata key of the document, and a footer with the page
+  numbers show the values of the document.
+- `PrintMarkLibrary_HeaderFields_SectionField_FollowsLevelOneHeadings` (`PrintMark-Lib-HeaderFields`): The field
+  `{section}` names the level-one heading of each of three pages.
+- `PrintMarkLibrary_PageNumbering_PageRuns_WriteLabelsAndCountPerRun` (`PrintMark-Lib-PageNumbering`): A cover and a
+  preface in lower Roman numerals and a body in Arabic numerals give the labels `i,ii,1,2` in the file and "Page X of Y"
+  counted per run.
+- `PrintMarkLibrary_PageNumbering_PrefixStartAndRestart_ShapeTheLabels` (`PrintMark-Lib-PageNumbering`): A start value,
+  a prefix with upper-case letters, and a restart give the labels `5,6,App-A,App-B,App-A`.
+- `PrintMarkLibrary_PageNumbering_NoPageRuns_NoLabels_CoverCountsAsPageOne` (`PrintMark-Lib-PageNumbering`): Without
+  page runs no page labels are written and the cover counts as page 1.
+- `PrintMarkLibrary_PartTemplates_StartRecto_InsertsCountedBlankVerso` (`PrintMark-Lib-PartTemplates`): A part that
+  starts on a right-hand page after a part that ends on one gets a blank left-hand page that has no furniture and counts
+  as a page.
+- `PrintMarkLibrary_PartTemplates_StartVerso_FirstPart_GetsBlankPageInFront` (`PrintMark-Lib-PartTemplates`): A first
+  part that asks for a left-hand page starts on page 2 behind a blank page.
+- `PrintMarkLibrary_PartTemplates_BlanksSkip_BlankPageTakesNoNumber` (`PrintMark-Lib-PartTemplates`): With
+  `blanks: skip` the inserted blank page has no label and is not counted.
+- `PrintMarkLibrary_PartTemplates_EachFile_MakesOnePartPerFileWithBlankVersos` (`PrintMark-Lib-PartTemplates`): With one
+  part per file, every file starts on a right-hand page behind a blank page, and the fields of the part are in each
+  header.
+- `PrintMarkLibrary_Tables_PipeTable_IsTaggedWithHeaderAndDataCells` (`PrintMark-Lib-Tables`): A pipe table of 150 rows
+  continues over pages; the structure has one table with two header cells and every data cell once, the header is
+  repeated on the next page as decoration, and the accessibility checker reports nothing.
+- `PrintMarkLibrary_Tables_GridTableColumnSpan_IsOneCellInTheStructure` (`PrintMark-Lib-Tables`): A grid table with a
+  cell that spans two columns has that cell once among its data cells, next to its header cells, and no diagnostic.
+- `PrintMarkLibrary_TableRowSpans_RowSpan_FallsBackToOneRowAndReportsInfo` (`PrintMark-Lib-TableRowSpans`): A grid table
+  whose first cell spans two rows has every cell once, and exactly one information (`PM0001`) names the source and the
+  line.
+- `PrintMarkLibrary_Images_PngFigure_IsTaggedWithAlternativeTextAndCaption` (`PrintMark-Lib-Images`,
+  `PrintMark-Lib-FigureCaptions`): A picture next to the Markdown file is a numbered figure with its caption; a picture
+  that is missing is reported with its file and line and replaced by text.
+- `PrintMarkLibrary_Images_RasterAndVectorFigures_AreEmbeddedWithCaptionsAndAlternativeText` (`PrintMark-Lib-Images`,
+  `PrintMark-Lib-FigureCaptions`): A PNG, a JPEG, and an SVG picture, each in a paragraph of its own, are four images
+  of the file with the one that has neither alternative text nor title, three figures with their alternative text and
+  the numbered captions "Figure 1" to "Figure 3", and the fourth picture is decoration without a caption.
+- `PrintMarkLibrary_InlineImages_PictureInsideText_IsReplacedByItsAlternativeTextAndReported`
+  (`PrintMark-Lib-InlineImages`): A picture inside a sentence is replaced by its alternative text, no image is
+  embedded, and one warning names the file and the line.
+- `PrintMarkLibrary_PictureProblems_MissingCorruptAndBrokenVector_AreReportedAndReplacedByText`
+  (`PrintMark-Lib-PictureProblems`): A picture that is missing, a raster file that is not an image, and a vector file
+  that is not valid are three warnings with the file and the lines 3, 5, and 7, each picture is replaced by its
+  alternative text, and the text after them is still there.
+- `PrintMarkLibrary_PictureProblems_RemotePicture_IsNeverFetchedAndReported` (`PrintMark-Lib-PictureProblems`): A
+  picture at an `https` address gives one warning with the file and the line, its alternative text is printed, and no
+  image is in the file.
+- `PrintMarkLibrary_Diagrams_MermaidFence_IsDrawnAsFigureWithCaption` (`PrintMark-Lib-Diagrams`): A Mermaid fence is a
+  figure with its caption and its source is not printed.
+- `PrintMarkLibrary_Diagrams_FailingDiagram_ShowsItsSourceAndReports` (`PrintMark-Lib-Diagrams`): A Mermaid fence
+  whose text is not a diagram gives one warning with the file and the line, its source is printed, and there is no
+  figure.
+- `PrintMarkLibrary_FigureTableNumbering_Captions_AreNumberedAndListed` (`PrintMark-Lib-FigureTableNumbering`): Two
+  diagrams and a table are numbered per kind in order and appear in the list of figures and the list of tables.
+- `PrintMarkLibrary_CodeHighlighting_EachLanguage_ColorsTokensAndKeepsTheCode` (`PrintMark-Lib-CodeHighlighting`): For
+  each of C#, PowerShell, JSON, YAML, and XML (five cases of one parameterized scenario) the lines of a listing are the
+  lines of the code, the text of the page is the same as for the same code in a fence without a language, and the
+  highlighted listing sets at least two more fill colors than the plain one.
+- `PrintMarkLibrary_CodeHighlighting_FenceOptions_ReachThePdfWithoutChangingTheCode` (`PrintMark-Lib-CodeHighlighting`,
+  `PrintMark-Lib-CodeFenceOptions`): A C# fence with line numbers, a first line, and a caption prints the caption, the
+  numbers from the first line, the unchanged code, and at least four different colors.
+- `PrintMarkLibrary_CodeFenceOptions_FontSizeWrappingAndHighlightedLines_ReachThePdf`
+  (`PrintMark-Lib-CodeFenceOptions`): A font size of 7 sets the code in that size, a highlighted line adds a filled box
+  behind it, a line a little wider than the page wraps by default and stays in one row, in a smaller size, when wrapping
+  is switched off.
+- `PrintMarkLibrary_Admonitions_NoteAndWarning_AreBoxedWithTitles` (`PrintMark-Lib-Admonitions`): A note and a warning
+  show their titles and texts on filled boxes, and the file stays accessible.
+- `PrintMarkLibrary_Admonitions_CustomStyle_IsBoxedWithThemeTitleAndTagged` (`PrintMark-Lib-Admonitions`): A block of
+  the style `verdict`, which a theme defines with a title and colors, shows the title of the theme and its text on a
+  filled box, its content is one division of the tagged structure (as is the content of a note next to it), and the file
+  stays accessible.
+- `PrintMarkLibrary_TableOfContents_TocPart_ListsHeadingsWithPageNumbersAsLinks` (`PrintMark-Lib-TableOfContents`): A
+  contents part lists three headings with a link each, and the number printed for the last one is the page of its
+  heading.
+- `PrintMarkLibrary_TableOfContents_ThemeDepthAndLeader_ConfigureTheAppearance` (`PrintMark-Lib-TableOfContents`): With
+  the built-in theme the contents list a two-level heading outline with dot leaders; with a theme of depth 1 and the
+  leader `-` they list only the chapters with dash leaders.
+- `PrintMarkLibrary_Bookmarks_Headings_AreOutlineWithNamedDestinations` (`PrintMark-Lib-Bookmarks`): The outline lists
+  both headings at their levels and pages, and a link of the document goes to the destination of the second heading.
+- `PrintMarkLibrary_Bookmarks_CaptionDestinations_AreReachedFromTheLists` (`PrintMark-Lib-Bookmarks`): The list of
+  figures and the list of tables each hold one link, to a resolved named destination whose page shows the caption
+  "Figure 1: The flow" and "Table 1: The sizes".
+- `PrintMarkLibrary_CrossFileLinks_FileAnchor_IsInternalLinkAndStrictModeReportsMissingTargets`
+  (`PrintMark-Lib-CrossFileLinks`): A link to a heading of another file is an internal link, a link to a file outside
+  the document is an external link on the base address, and a link to a missing heading is a warning that strict mode
+  makes an error.
+- `PrintMarkLibrary_Signatories_Part_ListsGroupsSignersAndLines`,
+  `PrintMarkLibrary_Signatories_ManySigners_RollOverWithRepeatedHeadings`, and
+  `PrintMarkLibrary_SignatureFields_Enabled_AreOnTheSignatureLinesAndTagged` (`PrintMark-Lib-Signatories`): The first
+  lists the groups, the signers, and the lines to sign and date from the metadata; the second lets many signers roll
+  over to further pages with the group headings repeated; the third writes one empty signature field per signer on its
+  signature line, tagged as a form element, with the accessibility checker reporting nothing.
+- `PrintMarkLibrary_Revisions_Part_PrintsTheTableAndTheHeading` and
+  `PrintMarkLibrary_Revisions_ManyAndNone_RepeatHeaderAndShowEmptyText` (`PrintMark-Lib-RevisionHistory`): The first
+  prints the heading and the table of the revisions of the metadata; the second repeats the table header on every page
+  for many revisions and shows the text of the theme when there are none. These scenarios, and the signatory ones, are
+  in `SignatoryTests.cs` and `SignatureFieldTests.cs` and carry the system prefix.
+- `PrintMarkLibrary_Attachments_Sources_AreEmbeddedAsAssociatedFiles` (`PrintMark-Lib-Attachments`): The two sources
+  `docs/a.md` and `docs/b.md` are embedded as `a.md` and `b.md` (relative to their common folder, never to the working
+  folder), as UTF-8 text without a byte-order mark, with the media type of Markdown, the relationship Source, the
+  given date, and a valid checksum.
+- `PrintMarkLibrary_Attachments_Project_EmbedsSourcesProjectFilesAndExtraFiles` (`PrintMark-Lib-Attachments`): A project
+  that asks for its sources, its project and theme files, and two extra files (one with its own name, description, media
+  type, and relationship) embeds exactly those five files with those properties; the options that switch the settings
+  off win over the project, and a project without the settings embeds nothing.
+- `PrintMarkLibrary_Attachments_MissingFileAndDuplicateName_AreReported` (`PrintMark-Lib-Attachments`): A listed file
+  that does not exist and two attachments with the same name are errors when the project is loaded.
+- `PrintMarkLibrary_PdfA_EachLevel_IdentifiesTheFileAndPassesTheCheckers` (`PrintMark-Lib-PdfA`): For each of the levels
+  a3a, a3b, and a3u (three cases of one parameterized scenario) the file carries the PDF/A part 3 and its conformance
+  letter next to the PDF/UA identification, the PDF/A checker and the accessibility checker find nothing, and the given
+  creation and modification dates are kept.
+- `PrintMarkLibrary_PdfA_Default_LeavesTheOutputAsItWas` (`PrintMark-Lib-PdfA`): Without a level the file has no PDF/A
+  identification and no attachment, and its bytes are those of a compilation with the settings switched off.
+- `PrintMarkLibrary_PdfA_ConformingDocument_ReportsNoFindingEvenWhenStrict` (`PrintMark-Lib-PdfA`): A strict project
+  with PDF/A level a3u compiles successfully and reports no finding of the PDF/A check. A finding itself (a warning, or
+  an error in strict mode) cannot be provoked through the public API of a conforming library, so that behavior is
+  verified by the unit scenario `PrintMarkCompiler_CheckPdfA_Findings_AreWarningsOrErrorsWhenStrict` of the requirement
+  `PrintMark-Compiler-PdfACheck`.
+- `PrintMarkLibrary_PdfA_WithSignatureFields_IsAnErrorAndWritesNoClaim` (`PrintMark-Lib-PdfASignatureFields`): A project
+  with `pdfa: a3u` and a signatories part with signature fields does not compile successfully, reports `PM0032` as an
+  error that names the rule, and the file carries no PDF/A identification.
+- `PrintMarkLibrary_CustomFonts_TrueTypeFont_IsLoadedUsedAndBadFontIsReported` (`PrintMark-Lib-CustomFonts`): A font
+  file next to a theme file is used by a style and embedded; a file that is not a font is an error that names it.
+- `PrintMarkLibrary_CustomFonts_CffFont_IsSubsetWithoutDiagnostic` (`PrintMark-Lib-CustomFonts`): An OpenType font with
+  CFF outlines is used and embedded as a subset (a subset tag, and a font program smaller than half of the font file)
+  without a diagnostic.
+- `PrintMarkLibrary_CustomFonts_FontOutsideTheScope_IsRefused` (`PrintMark-Lib-CustomFonts`): A font file outside the
+  allowed roots of the file scope is an error of the project.

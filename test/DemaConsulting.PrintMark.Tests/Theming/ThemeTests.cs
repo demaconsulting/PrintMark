@@ -1,10 +1,12 @@
+using DemaConsulting.PrintMark.Highlighting;
 using DemaConsulting.PrintMark.Theming;
 
 namespace DemaConsulting.PrintMark.Tests.Theming;
 
 /// <summary>
-///     Unit tests for the Theme unit: the typed presentation values, which are built by hand here so that the tests do
-///     not depend on the built-in theme.
+///     Unit tests for the Theme unit: the typed presentation values (styles, lengths, tables, figures, navigation,
+///     signatories, revisions, and admonitions), which are built by hand here so that the tests do not depend on the
+///     built-in theme.
 /// </summary>
 public class ThemeTests
 {
@@ -38,7 +40,7 @@ public class ThemeTests
         var text = new TextStyle("Family", 10, false, false, black, 1.2);
 
         return new Theme(
-            Page: new PageSetup(600, 800, new Margins(50, 40, 60, 30)),
+            Page: new PageSetup(600, 800, new Insets(50, 40, 60, 30)),
             Body: new BlockStyle(text, 0, 8, TextAlignment.Left),
             Headings: headings ?? MakeHeadings(),
             Code: new CodeStyle(text, black, 5, 0, 9),
@@ -226,18 +228,24 @@ public class ThemeTests
     }
 
     /// <summary>
-    ///     Proves that every style family of a theme returns the values that it was created with.
+    ///     Proves that the text and code styles of a theme (body text, code, and inline code) return the values that
+    ///     they were created with, together with the other families that the same theme carries.
     /// </summary>
     [Fact]
     public void Theme_Styles_EveryStyleFamily_ReturnsTheValuesSupplied()
     {
-        // Arrange / Act: a theme built by hand from distinct values
+        // Arrange
         var theme = MakeTheme(bullets: ["*", "-"]);
 
+        // Act
+        var body = theme.Body;
+        var code = theme.Code;
+        var inlineCode = theme.InlineCode;
+
         // Assert: body text, code, inline code, link, quotation, list, rule, and furniture carry their values
-        Assert.Equal(("Family", 10.0, 1.2, 8.0), (theme.Body.Text.Family, theme.Body.Text.Size, theme.Body.Text.LineHeight, theme.Body.SpaceAfter));
-        Assert.Equal((5.0, 9.0), (theme.Code.Padding, theme.Code.SpaceAfter));
-        Assert.Equal(("Mono", 0.9, (Rgb?)null), (theme.InlineCode.Family, theme.InlineCode.SizeScale, theme.InlineCode.Background));
+        Assert.Equal(("Family", 10.0, 1.2, 8.0), (body.Text.Family, body.Text.Size, body.Text.LineHeight, body.SpaceAfter));
+        Assert.Equal((5.0, 9.0), (code.Padding, code.SpaceAfter));
+        Assert.Equal(("Mono", 0.9, (Rgb?)null), (inlineCode.Family, inlineCode.SizeScale, inlineCode.Background));
         Assert.True(theme.Link.Underline);
         Assert.Equal((3.0, 18.0, 8.0), (theme.Quote.BarWidth, theme.Quote.Indent, theme.Quote.SpaceAfter));
         Assert.Equal((20.0, 2.0, 8.0), (theme.List.Indent, theme.List.TightItemSpacing, theme.List.LooseItemSpacing));
@@ -245,6 +253,62 @@ public class ThemeTests
         Assert.Equal((1.0, 10.0, 10.0), (theme.Rule.Thickness, theme.Rule.SpaceBefore, theme.Rule.SpaceAfter));
         Assert.Equal((null, null, 36.0, 36.0), (theme.Furniture.Header, theme.Furniture.Footer, theme.Furniture.HeaderDistance, theme.Furniture.FooterDistance));
         Assert.False(theme.NumberHeadings);
+    }
+
+    /// <summary>
+    ///     Proves that the link and quotation styles of a theme return the values that they were created with.
+    /// </summary>
+    [Fact]
+    public void Theme_Styles_LinksAndQuotations_ReturnTheValuesSupplied()
+    {
+        // Arrange
+        var theme = MakeTheme();
+
+        // Act
+        var link = theme.Link;
+        var quote = theme.Quote;
+
+        // Assert
+        Assert.True(link.Underline);
+        Assert.Equal(new Rgb(0, 0, 0), link.Color);
+        Assert.Equal((new Rgb(0, 0, 0), 3.0, 18.0, 0.0, 8.0), (quote.TextColor, quote.BarWidth, quote.Indent, quote.SpaceBefore, quote.SpaceAfter));
+    }
+
+    /// <summary>
+    ///     Proves that the list and rule styles of a theme return the values that they were created with.
+    /// </summary>
+    [Fact]
+    public void Theme_Styles_ListsAndRules_ReturnTheValuesSupplied()
+    {
+        // Arrange
+        var theme = MakeTheme(bullets: ["*", "-"]);
+
+        // Act
+        var list = theme.List;
+        var rule = theme.Rule;
+
+        // Assert
+        Assert.Equal((20.0, 2.0, 8.0, 0.0, 8.0), (list.Indent, list.TightItemSpacing, list.LooseItemSpacing, list.SpaceBefore, list.SpaceAfter));
+        Assert.Equal(["*", "-"], list.Bullets);
+        Assert.Equal((1.0, 10.0, 10.0), (rule.Thickness, rule.SpaceBefore, rule.SpaceAfter));
+    }
+
+    /// <summary>
+    ///     Proves that the running header and footer style of a theme returns the values that it was created with.
+    /// </summary>
+    [Fact]
+    public void Theme_Styles_RunningHeaderAndFooter_ReturnTheValuesSupplied()
+    {
+        // Arrange
+        var theme = MakeTheme();
+
+        // Act
+        var furniture = theme.Furniture;
+
+        // Assert
+        Assert.Null(furniture.Header);
+        Assert.Null(furniture.Footer);
+        Assert.Equal((36.0, 36.0, 10.0), (furniture.HeaderDistance, furniture.FooterDistance, furniture.Text.Size));
     }
 
     /// <summary>
@@ -321,5 +385,627 @@ public class ThemeTests
         Assert.Equal(1, Rgb.ContrastRatio(grey, grey), 6);
         Assert.Equal(Rgb.ContrastRatio(grey, Rgb.White), Rgb.ContrastRatio(Rgb.White, grey), 12);
         Assert.InRange(Rgb.ContrastRatio(grey, Rgb.White), 4.4, 4.6);
+    }
+
+    /// <summary>
+    ///     Proves that the text of a length is converted to points for every unit, with a number alone taken as points.
+    /// </summary>
+    /// <param name="text">The length as written in a theme.</param>
+    /// <param name="points">The expected number of points when a percentage is of 200 points.</param>
+    [Theory]
+    [InlineData("12", 12)]
+    [InlineData("12pt", 12)]
+    [InlineData("1in", 72)]
+    [InlineData("25.4mm", 72)]
+    [InlineData("2.54cm", 72)]
+    [InlineData("50%", 100)]
+    public void Theme_Length_Parse_ConvertsUnitsToPoints(string text, double points)
+    {
+        // Arrange / Act: parse the length text
+        var parsed = Length.TryParse(text, out var length);
+
+        // Assert: the text is a length and converts to the expected number of points
+        Assert.True(parsed);
+        Assert.Equal(points, length.ToPoints(200), 0.001);
+        Assert.False(Length.TryParse("wide", out _));
+    }
+
+    /// <summary>
+    ///     Proves that a missing text is not a length: it returns false and zero points instead of throwing.
+    /// </summary>
+    [Fact]
+    public void Theme_Length_TryParse_NullText_ReturnsFalseWithZero()
+    {
+        // Act
+        var parsed = Length.TryParse(null, out var length);
+
+        // Assert
+        Assert.False(parsed);
+        Assert.Equal(Length.Zero, length);
+    }
+
+    /// <summary>
+    ///     Proves that the dictionaries of a theme (fonts, styles, templates, and admonitions) are private read-only
+    ///     copies: changing the source dictionary after it was assigned does not change the theme, a variant does not
+    ///     share the copy, the exposed dictionary cannot be changed, and a missing dictionary is rejected.
+    /// </summary>
+    [Fact]
+    public void Theme_Dictionaries_SourceChangedAfterwards_ThemeIsUnchanged()
+    {
+        // Arrange
+        var theme = MakeTheme();
+        var body = theme.Body;
+        var styles = new Dictionary<string, BlockStyle> { ["note"] = body };
+        var fonts = new Dictionary<string, FontSpec> { ["Custom"] = new("Custom", "custom.ttf", null, null, null) };
+        var admonitions = new Dictionary<string, AdmonitionStyle> { ["note"] = AdmonitionStyle.Defaults["note"] };
+        var templates = new Dictionary<string, PageTemplate>();
+        var variant = theme with { Styles = styles, Fonts = fonts, Admonitions = admonitions, Templates = templates };
+
+        // Act
+        styles["extra"] = body;
+        fonts.Clear();
+        admonitions["tip"] = AdmonitionStyle.Defaults["tip"];
+        templates["late"] = new PageTemplate("late", new PageGeometry(1, 1), new Margins(Length.Zero, Length.Zero, Length.Zero, Length.Zero, Length.Zero, false), new ContentSpec(ContentValign.Top), null, null, "furn", 0, 0, []);
+
+        // Assert: the variant still has what was assigned
+        Assert.Equal(["note"], variant.Styles.Keys);
+        Assert.Equal(["Custom"], variant.Fonts.Keys);
+        Assert.Equal(["note"], variant.Admonitions.Keys);
+        Assert.Empty(variant.Templates);
+
+        // Assert: the exposed dictionaries cannot be changed through their dictionary interface
+        Assert.Throws<NotSupportedException>(() => ((IDictionary<string, BlockStyle>)variant.Styles)["x"] = body);
+        Assert.Throws<NotSupportedException>(() => ((IDictionary<string, FontSpec>)variant.Fonts).Clear());
+        Assert.Throws<NotSupportedException>(() => ((IDictionary<string, AdmonitionStyle>)variant.Admonitions).Remove("note"));
+        Assert.Throws<NotSupportedException>(() => ((IDictionary<string, PageTemplate>)variant.Templates).Add("y", templates["late"]));
+
+        // Assert: the original theme was not touched, and a missing dictionary is rejected
+        Assert.Empty(theme.Styles);
+        Assert.Empty(theme.Fonts);
+        Assert.Equal(AdmonitionStyle.Defaults.Keys.Order(), theme.Admonitions.Keys.Order());
+        Assert.Throws<ArgumentNullException>(() => theme with { Styles = null! });
+    }
+
+    /// <summary>
+    ///     Proves that the shared default admonition styles and aliases are immutable, so that no caller can change what
+    ///     every theme starts from, and that a dictionary supplied with its own key comparison keeps it.
+    /// </summary>
+    [Fact]
+    public void Theme_AdmonitionDefaults_Shared_CannotBeChanged()
+    {
+        // Arrange
+        var defaults = (IDictionary<string, AdmonitionStyle>)AdmonitionStyle.Defaults;
+        var aliases = (IDictionary<string, string>)AdmonitionStyle.Aliases;
+        var ignoreCase = new Dictionary<string, FontSpec>(StringComparer.OrdinalIgnoreCase) { ["Custom"] = new("Custom", "c.ttf", null, null, null) };
+
+        // Act
+        var theme = MakeTheme() with { Fonts = ignoreCase };
+
+        // Assert
+        Assert.Throws<NotSupportedException>(() => defaults.Remove("note"));
+        Assert.Throws<NotSupportedException>(() => aliases["info"] = "tip");
+        Assert.True(theme.Fonts.ContainsKey("CUSTOM"));
+    }
+
+    /// <summary>
+    ///     Proves that the revision and signatory styles, including the shared defaults, keep their own read-only
+    ///     copies of their lists: changing the source list afterwards or the exposed list does not reach the style,
+    ///     and a variant does not share the default list.
+    /// </summary>
+    [Fact]
+    public void Theme_SignatoryAndRevisionLists_SourceChangedAfterwards_StyleIsUnchanged()
+    {
+        // Arrange
+        var groups = new List<SignatoryGroup> { new("g", "m", "Group", "N/A", true) };
+        var columns = new List<SignatoryColumn> { new("name", "Name", 10) };
+        var revisions = new List<RevisionColumn> { new("version", "Version", 10) };
+        var signatories = SignatoryStyle.Default with { Groups = groups, Columns = columns };
+        var history = RevisionStyle.Default with { Columns = revisions };
+
+        // Act
+        groups.Add(new SignatoryGroup("h", "n", "Other", "N/A", false));
+        columns.Clear();
+        revisions.Add(new RevisionColumn("date", "Date", 10));
+
+        // Assert: the styles keep what was assigned
+        Assert.Single(signatories.Groups);
+        Assert.Single(signatories.Columns);
+        Assert.Single(history.Columns);
+
+        // Assert: the exposed lists, and the shared defaults, cannot be changed
+        Assert.Throws<NotSupportedException>(() => ((IList<SignatoryGroup>)signatories.Groups).Add(groups[1]));
+        Assert.Throws<NotSupportedException>(() => ((IList<SignatoryGroup>)SignatoryStyle.Default.Groups)[0] = groups[0]);
+        Assert.Throws<NotSupportedException>(() => ((IList<SignatoryColumn>)SignatoryStyle.Default.Columns).Clear());
+        Assert.Throws<NotSupportedException>(() => ((IList<RevisionColumn>)RevisionStyle.Default.Columns).Clear());
+        Assert.Equal(3, SignatoryStyle.Default.Groups.Count);
+        Assert.Equal(5, SignatoryStyle.Default.Columns.Count);
+        Assert.Equal(4, RevisionStyle.Default.Columns.Count);
+        Assert.Throws<ArgumentNullException>(() => SignatoryStyle.Default with { Groups = null! });
+    }
+
+    /// <summary>
+    ///     Proves that text that is not a number with an optional known unit is not a length.
+    /// </summary>
+    /// <param name="text">Text that is not a length.</param>
+    [Theory]
+    [InlineData("")]
+    [InlineData("wide")]
+    [InlineData("in")]
+    [InlineData("pt")]
+    [InlineData("12 parsecs")]
+    [InlineData("NaN")]
+    [InlineData("Infinity")]
+    public void Theme_Length_TryParse_InvalidText_ReturnsFalse(string text)
+    {
+        // Act
+        var parsed = Length.TryParse(text, out var length);
+
+        // Assert: no length is returned and the result is zero points
+        Assert.False(parsed);
+        Assert.Equal(Length.Zero, length);
+    }
+
+    /// <summary>
+    ///     Proves that a length keeps the unit it was written in and that percentages and multiples of the font size are
+    ///     resolved against the reference that the caller gives.
+    /// </summary>
+    [Fact]
+    public void Theme_Length_ToPoints_PercentAndEm_UseTheirReferences()
+    {
+        // Arrange: lengths written in inches, percent, and em
+        Assert.True(Length.TryParse("0.5in", out var inches));
+        Assert.True(Length.TryParse("25%", out var percent));
+        Assert.True(Length.TryParse("1.5em", out var em));
+
+        // Assert: the unit is kept and not converted when the text is read
+        Assert.Equal(new Length(0.5, LengthUnit.Inch), inches);
+        Assert.Equal(new Length(25, LengthUnit.Percent), percent);
+        Assert.Equal(new Length(1.5, LengthUnit.Em), em);
+
+        // Assert: a percentage is of the reference, an em is of the font size (11 points when none is given)
+        Assert.Equal(36, inches.ToPoints(1000), 6);
+        Assert.Equal(150, percent.ToPoints(600), 6);
+        Assert.Equal(300, percent.ToPoints(1200), 6);
+        Assert.Equal(16.5, em.ToPoints(600), 6);
+        Assert.Equal(15, em.ToPoints(600, 10), 6);
+        Assert.Equal(new Length(7, LengthUnit.Point), Length.Points(7));
+        Assert.Equal(0, Length.Zero.ToPoints(600), 6);
+    }
+
+    /// <summary>
+    ///     Proves that a theme that sets no table style or caption style gets the defaults that follow its body text, and
+    ///     that a style the theme sets is used as it is.
+    /// </summary>
+    [Fact]
+    public void Theme_EffectiveTable_NoTableStyle_FollowsBodyText()
+    {
+        // Arrange: a theme without a table style and caption style
+        var theme = MakeTheme();
+
+        // Act
+        var table = theme.EffectiveTable;
+        var caption = theme.EffectiveCaption;
+
+        // Assert: the table text follows the body family and color; header, lines, and caption have defaults
+        Assert.Null(theme.Table);
+        Assert.Null(theme.Caption);
+        Assert.Equal(("Family", new Rgb(0, 0, 0)), (table.Text.Family, table.Text.Color));
+        Assert.Equal(9.5, table.Text.Size);
+        Assert.True(table.HeaderBold);
+        Assert.NotNull(table.HeaderFill);
+        Assert.Equal(TableBorders.Horizontal, table.Borders);
+        Assert.True(table.FullWidth);
+        Assert.True(table.RepeatHeader);
+        Assert.Equal(CaptionPosition.Above, table.CaptionPosition);
+        Assert.True(table.Number);
+        Assert.Equal("Table {n}: ", table.Label);
+        Assert.Equal("Family", caption.Block.Text.Family);
+        Assert.True(caption.LabelBold);
+        Assert.False(caption.AlignGiven);
+
+        // Assert: a style that the theme sets is the one in effect
+        var own = table with { Borders = TableBorders.Grid, Label = "Tab. {n}: " };
+        var ownCaption = caption with { LabelBold = false };
+        var variant = theme with { Table = own, Caption = ownCaption };
+        Assert.Equal(own, variant.EffectiveTable);
+        Assert.Equal(ownCaption, variant.EffectiveCaption);
+    }
+
+    /// <summary>
+    ///     Proves that the default table and caption styles need a body text style to follow.
+    /// </summary>
+    [Fact]
+    public void Theme_TableStyle_For_NullBodyText_ThrowsArgumentNullException()
+    {
+        // Act / Assert: without a body text style there is nothing to follow
+        Assert.Throws<ArgumentNullException>(() => TableStyle.For(null!));
+        Assert.Throws<ArgumentNullException>(() => CaptionStyle.For(null!));
+    }
+
+    /// <summary>
+    ///     Proves the figure style that a theme has when it says nothing about figures.
+    /// </summary>
+    [Fact]
+    public void Theme_Figure_Default_CentersNumberedFiguresWithCaptionBelow()
+    {
+        // Arrange
+        var figure = MakeTheme().Figure;
+
+        // Assert: centered, at most 80 percent of the content height, numbered caption below, drawn at 300 dpi
+        Assert.Equal(TextAlignment.Center, figure.Align);
+        Assert.Equal(new Length(80, LengthUnit.Percent), figure.MaxHeight);
+        Assert.Equal(CaptionPosition.Below, figure.CaptionPosition);
+        Assert.True(figure.Number);
+        Assert.Equal("Figure {n}: ", figure.Label);
+        Assert.Equal((8.0, 12.0), (figure.SpaceBefore, figure.SpaceAfter));
+        Assert.Equal((300.0, 3600), (figure.Dpi, figure.MaxPixelWidth));
+    }
+
+    /// <summary>
+    ///     Proves the navigation style that a theme has when it says nothing about the outline and the table of contents.
+    /// </summary>
+    [Fact]
+    public void Theme_Navigation_Default_HasOutlineAndDottedContents()
+    {
+        // Arrange
+        var navigation = MakeTheme().Navigation;
+
+        // Assert: bookmarks for every level with the top level open, and a dotted table of contents three levels deep
+        Assert.Equal(new BookmarkStyle(true, 6, 1), navigation.Bookmarks);
+        Assert.Equal(3, navigation.Toc.Depth);
+        Assert.Equal(".", navigation.Toc.Leader);
+        Assert.Equal((14.0, 6.0), (navigation.Toc.Indent, navigation.Toc.PageGap));
+        Assert.Null(navigation.Toc.Title);
+    }
+
+    /// <summary>
+    ///     Proves the signatory and revision styles that a theme has when it says nothing about them.
+    /// </summary>
+    [Fact]
+    public void Theme_Signatories_Default_HasGroupsColumnsAndInvisibleAnchors()
+    {
+        // Arrange
+        var theme = MakeTheme();
+        var signatories = theme.Signatories;
+
+        // Assert: authors, reviewers, and approvers with the empty reviewers group left out
+        Assert.Equal("Signatures", signatories.Title);
+        Assert.Equal(["authors", "reviewers", "approvers"], signatories.Groups.Select(group => group.Id));
+        Assert.Equal(["author", "reviewer", "approver"], signatories.Groups.Select(group => group.Key));
+        Assert.Equal([true, false, true], signatories.Groups.Select(group => group.ShowEmpty));
+
+        // Assert: the columns, two of which are lines to write on, under a header row
+        Assert.Equal(["name", "role", "company", "signature", "date"], signatories.Columns.Select(column => column.Field));
+        Assert.Equal([false, false, false, true, true], signatories.Columns.Select(column => column.IsLine));
+        Assert.True(signatories.ColumnHeaders);
+        Assert.Equal(34, signatories.RowHeight);
+
+        // Assert: white anchors for an e-signature service, and no PDF signature fields
+        Assert.True(signatories.Anchors.Enabled);
+        Assert.Equal(@"\s{n}\", signatories.Anchors.Signature);
+        Assert.Equal(@"\d{n}\", signatories.Anchors.Date);
+        Assert.Equal(Rgb.White, signatories.Anchors.Color);
+        Assert.False(signatories.Fields.Enabled);
+        Assert.Equal(SignatoryStyle.Default, signatories);
+    }
+
+    /// <summary>
+    ///     Proves the revision history style that a theme has when it says nothing about it.
+    /// </summary>
+    [Fact]
+    public void Theme_Revisions_Default_HasFourColumnsOldestFirst()
+    {
+        // Arrange
+        var revisions = MakeTheme().Revisions;
+
+        // Assert: the title, the metadata key, the four columns, the text for no revision, and the order
+        Assert.Equal("Revision History", revisions.Title);
+        Assert.Equal("revisions", revisions.Key);
+        Assert.Equal(["version", "date", "description", "author"], revisions.Columns.Select(column => column.Field));
+        Assert.Equal("No revisions recorded.", revisions.Empty);
+        Assert.False(revisions.NewestFirst);
+        Assert.Equal(RevisionStyle.Default, revisions);
+    }
+
+    /// <summary>
+    ///     Proves that two signatory styles differ when a column differs, that lists are compared by content, and that a
+    ///     theme with another signatory or revision style is not equal.
+    /// </summary>
+    [Fact]
+    public void Theme_SignatoryStyle_Equals_ComparesListsByContent()
+    {
+        // Arrange: equal content in a separate list, and styles with one column fewer and another revision order
+        var first = SignatoryStyle.Default;
+        var same = SignatoryStyle.Default with { Columns = [.. SignatoryStyle.Default.Columns] };
+        var other = SignatoryStyle.Default with { Columns = [.. SignatoryStyle.Default.Columns.Skip(1)] };
+        var theme = MakeTheme();
+
+        // Act / Assert: equal lists are equal with equal hash codes, and a difference in a list is a difference
+        Assert.Equal(first, same);
+        Assert.Equal(first.GetHashCode(), same.GetHashCode());
+        Assert.NotEqual(first, other);
+        Assert.NotEqual(theme, theme with { Signatories = other });
+        Assert.NotEqual(theme, theme with { Revisions = RevisionStyle.Default with { NewestFirst = true } });
+        Assert.Equal(
+            RevisionStyle.Default,
+            RevisionStyle.Default with { Columns = [.. RevisionStyle.Default.Columns] });
+    }
+
+    /// <summary>
+    ///     Proves that two themes are equal when every section is equal, including the named collections, and unequal
+    ///     when any section differs.
+    /// </summary>
+    [Fact]
+    public void Theme_Equality_AnyStyleSectionDiffers_IsNotEqual()
+    {
+        // Arrange: a theme, and a variant for each section that a theme carries
+        var theme = MakeTheme();
+        var body = theme.Body;
+        var variants = new[]
+        {
+            theme with { Typography = Typography.Default with { Justify = true } },
+            theme with { HeadingNumbers = HeadingNumbering.Default with { Enabled = true } },
+            theme with { Defaults = ThemeDefaults.Default with { ContentTemplate = "other" } },
+            theme with { Table = TableStyle.For(body.Text) },
+            theme with { Caption = CaptionStyle.For(body.Text) },
+            theme with { Figure = FigureStyle.Default with { Dpi = 150 } },
+            theme with { Navigation = NavigationStyle.Default with { Toc = TocStyle.Default with { Depth = 2 } } },
+            theme with { Styles = new Dictionary<string, BlockStyle> { ["note"] = body } },
+            theme with { Fonts = new Dictionary<string, FontSpec> { ["Custom"] = new("Custom", "custom.ttf", null, null, null) } },
+            theme with { Admonitions = new Dictionary<string, AdmonitionStyle>() }
+        };
+
+        // Act / Assert: each variant differs from the theme and from every other variant
+        Assert.All(variants, variant => Assert.NotEqual(theme, variant));
+        Assert.Equal(variants.Length, variants.Distinct().Count());
+
+        // Assert: named collections with the same content in separate instances are equal
+        var first = theme with { Styles = new Dictionary<string, BlockStyle> { ["note"] = body } };
+        var second = theme with { Styles = new Dictionary<string, BlockStyle> { ["note"] = body } };
+        Assert.Equal(first, second);
+        Assert.Equal(first.GetHashCode(), second.GetHashCode());
+    }
+
+    /// <summary>
+    ///     Proves that a block style asks for no page start and no keep-with-next by default, and carries them when they
+    ///     are given.
+    /// </summary>
+    [Fact]
+    public void Theme_BlockStyle_PagePlacement_DefaultsToNoneAndCarriesWhatIsGiven()
+    {
+        // Arrange
+        var theme = MakeTheme();
+        var plain = theme.GetHeading(1);
+
+        // Act: a variant that starts on a right-hand page and one that stays with the next block
+        var recto = plain with { StartsPage = true, StartSide = PageSide.Recto };
+        var kept = plain with { KeepWithNext = true };
+
+        // Assert
+        Assert.False(plain.StartsPage);
+        Assert.Null(plain.StartSide);
+        Assert.Null(plain.KeepWithNext);
+        Assert.True(recto.StartsPage);
+        Assert.Equal(PageSide.Recto, recto.StartSide);
+        Assert.True(kept.KeepWithNext);
+        Assert.Null(plain.KeepWithNext);
+    }
+
+    /// <summary>
+    ///     Proves that the text style of a style name is found for the built-in names and for custom styles, with custom
+    ///     styles first, and that an unknown name has none.
+    /// </summary>
+    [Fact]
+    public void Theme_FindText_BuiltInAndCustomNames_ReturnTheTextStyle()
+    {
+        // Arrange: a theme with a custom style, and one that also overrides the name body
+        var theme = MakeTheme();
+        var note = new BlockStyle(theme.Body.Text with { Size = 7 }, 0, 0, TextAlignment.Left);
+        var custom = theme with { Styles = new Dictionary<string, BlockStyle> { ["note"] = note, ["body"] = note } };
+
+        // Act / Assert: the built-in names give the text style of their part
+        Assert.Equal(theme.Furniture.Text, theme.FindText("furn"));
+        Assert.Equal(theme.Body.Text, theme.FindText("body"));
+        Assert.Equal(theme.Code.Text, theme.FindText("code"));
+        for (var level = 1; level <= 6; level++)
+        {
+            Assert.Equal(theme.GetHeading(level).Text, theme.FindText("h" + level));
+        }
+
+        // Assert: custom styles are found first, even under a built-in name; unknown names have no style
+        Assert.Equal(note.Text, custom.FindText("note"));
+        Assert.Equal(note.Text, custom.FindText("body"));
+        Assert.Null(theme.FindText("note"));
+        Assert.Null(theme.FindText("h7"));
+        Assert.Null(theme.FindText("h0"));
+        Assert.Null(theme.FindText("h"));
+        Assert.Null(theme.FindText(string.Empty));
+    }
+
+    /// <summary>
+    ///     Proves that the table of contents styles follow the first heading style and the body style unless the theme
+    ///     names them, and that a level outside 1 through 6 uses the nearest level.
+    /// </summary>
+    [Fact]
+    public void Theme_TocStyles_NotNamed_FollowHeadingAndBodyStyles()
+    {
+        // Arrange
+        var theme = MakeTheme();
+
+        // Act
+        var title = theme.TocTitleStyle;
+        var first = theme.GetTocEntryStyle(1);
+        var second = theme.GetTocEntryStyle(2);
+
+        // Assert: the title is the level-1 heading with room below and no page start
+        Assert.Equal(theme.GetHeading(1).Text, title.Text);
+        Assert.Equal(12, title.SpaceAfter);
+        Assert.False(title.StartsPage);
+        Assert.True(title.KeepWithNext);
+
+        // Assert: level 1 entries are bold with room above, deeper entries are body text
+        Assert.True(first.Text.Bold);
+        Assert.Equal(6, first.SpaceBefore);
+        Assert.Equal(theme.Body.Text, second.Text);
+        Assert.Equal(0, second.SpaceBefore);
+        Assert.Equal(first, theme.GetTocEntryStyle(0));
+        Assert.Equal(theme.GetTocEntryStyle(6), theme.GetTocEntryStyle(99));
+        Assert.Equal(title, theme.DefaultTocStyle("toc-title"));
+        Assert.Equal(second, theme.DefaultTocStyle("toc-2"));
+
+        // Assert: a named style is used instead
+        var named = new BlockStyle(theme.Body.Text with { Size = 8 }, 3, 0, TextAlignment.Right);
+        var custom = theme with { Styles = new Dictionary<string, BlockStyle> { ["toc-2"] = named, ["toc-title"] = named } };
+        Assert.Equal(named, custom.GetTocEntryStyle(2));
+        Assert.Equal(named, custom.TocTitleStyle);
+    }
+
+    /// <summary>
+    ///     Proves that the style of an admonition is found by its name or by an alias, with the title to print.
+    /// </summary>
+    [Fact]
+    public void Theme_FindAdmonition_NamesAndAliases_ReturnStyleAndTitle()
+    {
+        // Arrange
+        var theme = MakeTheme();
+
+        // Act / Assert: the five names have a style with their own title and bar color
+        var bars = new List<Rgb>();
+        foreach (var (name, title) in new[] { ("note", "Note"), ("tip", "Tip"), ("important", "Important"), ("warning", "Warning"), ("caution", "Caution") })
+        {
+            Assert.Equal(title, theme.FindAdmonition(name, out var style));
+            Assert.Equal(AdmonitionStyle.Defaults[name], style);
+            bars.Add(style.Bar);
+        }
+
+        Assert.Equal(5, bars.Distinct().Count());
+
+        // Assert: an alias has the style and the title of the name it stands for
+        foreach (var (alias, name) in new[] { ("info", "note"), ("hint", "tip"), ("danger", "caution"), ("error", "caution"), ("attention", "important") })
+        {
+            Assert.Equal(theme.FindAdmonition(name, out var expected), theme.FindAdmonition(alias, out var actual));
+            Assert.Equal(expected, actual);
+        }
+
+        // Assert: the text of the default titles is readable on the fill of the box
+        Assert.All(
+            theme.Admonitions.Values,
+            style => Assert.True(Rgb.ContrastRatio(style.TitleColor, style.Fill) >= 4.5));
+    }
+
+    /// <summary>
+    ///     Proves that an admonition name without a style uses the note style with the name as title, and that a theme
+    ///     that adds or changes a style is obeyed.
+    /// </summary>
+    [Fact]
+    public void Theme_FindAdmonition_UnknownName_UsesNoteStyleWithCapitalizedName()
+    {
+        // Arrange: a theme with its own note style and a style for a new name
+        var green = new Rgb(0, 128, 0);
+        var theme = MakeTheme() with
+        {
+            Admonitions = new Dictionary<string, AdmonitionStyle>
+            {
+                ["note"] = new(green, green, green, "Remark", green),
+                ["verdict"] = new(Rgb.White, Rgb.White, green, "Final Verdict", green)
+            }
+        };
+
+        // Act / Assert: a name that has no style takes the theme's note style and a title made from the name
+        Assert.Equal("My Custom Box", theme.FindAdmonition("my-custom-box", out var unknown));
+        Assert.Equal(green, unknown.Fill);
+
+        // Assert: the styles of the theme are used, and an alias of a name the theme lacks falls back to the note style
+        Assert.Equal("Remark", theme.FindAdmonition("note", out _));
+        Assert.Equal("Final Verdict", theme.FindAdmonition("verdict", out var verdict));
+        Assert.Equal(Rgb.White, verdict.Fill);
+        Assert.Equal("Hint", theme.FindAdmonition("hint", out var hint));
+        Assert.Equal(green, hint.Fill);
+    }
+
+    /// <summary>
+    ///     Proves that the colors of code tokens default to a palette that is readable on the light code panel, that code
+    ///     without a palette uses it, and that a kind of token without a color is drawn in the code text color.
+    /// </summary>
+    [Fact]
+    public void Theme_TokenColors_Default_IsReadableAndUsedWhenNoPaletteIsGiven()
+    {
+        // Arrange: the code background of the built-in theme, and code that has no palette
+        var panel = BuiltInTheme.Create(PageSize.Letter).Code.Background;
+        var code = MakeTheme().Code;
+
+        // Act / Assert: no palette means the default palette
+        Assert.Null(code.Tokens);
+        Assert.Equal(TokenColors.Default, code.EffectiveTokens);
+
+        // Assert: every colored kind of token has a contrast of at least 4.5 to 1 against the code background
+        var colored = Enum.GetValues<TokenKind>().Select(kind => TokenColors.Default.Get(kind)).OfType<Rgb>().ToList();
+        Assert.Equal(9, colored.Count);
+        Assert.All(colored, color => Assert.True(Rgb.ContrastRatio(color, panel) >= 4.5));
+
+        // Assert: plain text and punctuation have no color of their own, and neither has a value outside the kinds
+        Assert.Null(TokenColors.Default.Get(TokenKind.Plain));
+        Assert.Null(TokenColors.Default.Get(TokenKind.Punctuation));
+        Assert.Null(TokenColors.Default.Get((TokenKind)99));
+    }
+
+    /// <summary>
+    ///     Proves that the default token palette is readable against the background that a code style actually has, for
+    ///     the built-in panel and for another light background (white), read from the code style and not assumed.
+    /// </summary>
+    [Theory]
+    [InlineData("#F3F4F6")]
+    [InlineData("#FFFFFF")]
+    [InlineData("#FAFAFA")]
+    public void Theme_TokenColors_Default_IsReadableOnTheCodeStyleBackground(string background)
+    {
+        // Arrange
+        var code = MakeTheme().Code with { Background = Rgb.FromHex(background) };
+
+        // Act
+        var contrasts = Enum.GetValues<TokenKind>()
+            .Select(kind => code.EffectiveTokens.Get(kind))
+            .OfType<Rgb>()
+            .Select(color => Rgb.ContrastRatio(color, code.Background))
+            .ToList();
+
+        // Assert
+        Assert.Equal(9, contrasts.Count);
+        Assert.All(contrasts, ratio => Assert.True(ratio >= 4.5));
+    }
+
+    /// <summary>
+    ///     Proves that each kind of token returns the color given for it, that a code style uses the palette that it was
+    ///     given, and that the highlight, line number, and caption defaults apply otherwise.
+    /// </summary>
+    [Fact]
+    public void Theme_CodeStyle_TokenPaletteAndDefaults_AreReturned()
+    {
+        // Arrange: a palette with a different color for each of the ten kinds of token
+        Rgb?[] colors = [.. Enumerable.Range(1, 10).Select(i => (Rgb?)new Rgb((byte)i, 0, 0))];
+        var palette = new TokenColors(colors[0], colors[1], colors[2], colors[3], colors[4], colors[5], colors[6], colors[7], colors[8], colors[9]);
+        TokenKind[] kinds =
+        [
+            TokenKind.Keyword, TokenKind.Type, TokenKind.String, TokenKind.Comment, TokenKind.Number,
+            TokenKind.Preprocessor, TokenKind.Property, TokenKind.Tag, TokenKind.Variable, TokenKind.Punctuation
+        ];
+        var plain = MakeTheme().Code;
+        var custom = plain with { Tokens = palette, HighlightFill = new Rgb(1, 2, 3), LineNumberColor = new Rgb(4, 5, 6), Number = false, Label = "Code {n}" };
+
+        // Act / Assert: each kind returns its own color
+        Assert.Equal(colors, kinds.Select(palette.Get));
+
+        // Assert: the palette and values that were given are in effect
+        Assert.Equal(palette, custom.EffectiveTokens);
+        Assert.Equal(new Rgb(1, 2, 3), custom.EffectiveHighlight);
+        Assert.Equal(new Rgb(4, 5, 6), custom.EffectiveLineNumberColor);
+        Assert.False(custom.Number);
+        Assert.Equal("Code {n}", custom.Label);
+
+        // Assert: code that gives none has a pale highlight, readable line numbers, and a numbered "Listing" caption
+        Assert.Equal(new Rgb(0xFF, 0xF3, 0xB8), plain.EffectiveHighlight);
+        Assert.True(Rgb.ContrastRatio(plain.EffectiveLineNumberColor, Rgb.White) >= 4.5);
+        Assert.True(plain.Number);
+        Assert.Equal("Listing {n}: ", plain.Label);
     }
 }

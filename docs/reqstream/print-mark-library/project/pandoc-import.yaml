@@ -1,0 +1,146 @@
+---
+# Software Unit Requirements for PandocImport
+#
+# These requirements describe what the PandocImport unit must do: read a Pandoc defaults file into the project model,
+# so that documentation that is built with Pandoc today can be built with PrintMark from the same definition, and report
+# what PrintMark does not honor. Each is a child of the Project subsystem requirement it helps satisfy.
+
+sections:
+  - title: PrintMarkLibrary Requirements
+    sections:
+      - title: Project Requirements
+        sections:
+          - title: PandocImport Requirements
+            requirements:
+              - id: PrintMark-PandocImport-Mapping
+                title: >-
+                  The PandocImport shall map the input files of Pandoc defaults to one content part, in the order
+                  written, and the metadata files and the resource path to their counterparts, each entry kept, so that
+                  a documentation set builds with the same files as before.
+                justification: |
+                  The point of the import is that an existing definition keeps working; a file that is dropped without
+                  a word changes the document.
+                tests:
+                  - PandocImport_Parse_DocumentationDefinition_ImportsWithExpectedDiagnostics
+                  - PandocImport_Parse_AllMappedKeys_ProduceTheCompleteModel
+
+              - id: PrintMark-PandocImport-Metadata
+                title: >-
+                  The PandocImport shall read the metadata and the variables of Pandoc defaults as metadata, with the
+                  variables below the metadata so that a value of the metadata wins, so that a documentation set builds
+                  with the same title and metadata as before.
+                justification: |
+                  Pandoc lets a definition give the same name twice; the import must decide it the way Pandoc does, or
+                  the title and the language of a document would change.
+                tests:
+                  - PandocImport_Parse_VariablesAndMetadata_MetadataWins
+                  - PandocImport_Parse_AllMappedKeys_ProduceTheCompleteModel
+
+              - id: PrintMark-PandocImport-HeadingNumbers
+                title: >-
+                  The PandocImport shall turn heading numbers on when the defaults say number-sections: true, and
+                  leave them off otherwise.
+                justification: |
+                  Numbered headings are part of how a documentation set reads; losing them in the move would change
+                  every reference to a section.
+                tests:
+                  - PandocImport_Parse_AllMappedKeys_ProduceTheCompleteModel
+                  - PandocImport_Parse_DocumentationDefinition_ImportsWithExpectedDiagnostics
+
+              - id: PrintMark-PandocImport-InputRequired
+                title: >-
+                  The PandocImport shall refuse defaults without input files with an error at the root of the file and
+                  give no project.
+                justification: |
+                  A definition without input has nothing to build; saying so is better than building an empty document.
+                tests:
+                  - PandocImport_Parse_IgnoredUnknownAndMissingKeys_AreReported
+                  - PandocImport_Parse_Diagnostics_NameTheLineOfTheirKey
+
+              - id: PrintMark-PandocImport-TableOfContents
+                title: >-
+                  The PandocImport shall make one table of contents part before the body when the defaults ask for one
+                  with table-of-contents or toc (and use toc-depth as its depth), and add none when they say false.
+                justification: |
+                  Pandoc builds a table of contents from two keys; the import must give the reader the same front
+                  matter.
+                tests:
+                  - PandocImport_Parse_TableOfContentsAndDepth_MakeTocPartBeforeBody
+                  - PandocImport_Parse_TocForms_AreHandled
+                  - PandocImport_Parse_AllMappedKeys_ProduceTheCompleteModel
+
+              - id: PrintMark-PandocImport-TocAliases
+                title: >-
+                  The PandocImport shall check the value of both table-of-contents and toc whichever order they are
+                  written in, report a value that is not true or false as an error even when the other key is true, and
+                  make only one table of contents part when either is true.
+                justification: |
+                  A wrong value that is accepted because another key happens to be true is an invalid definition that
+                  nobody sees; the two spellings must each be judged on their own.
+                tests:
+                  - PandocImport_Parse_TocAliases_AreEachValidatedAndOnePartResults
+
+              - id: PrintMark-PandocImport-TocDepth
+                title: >-
+                  The PandocImport shall refuse a toc-depth outside 1 to 6 with an error when a table of contents is
+                  asked for.
+                justification: |
+                  The table of contents of a PrintMark document has six levels at most; a depth outside them is a
+                  mistake of the author, not a request.
+                tests:
+                  - PandocImport_Parse_TocForms_AreHandled
+
+              - id: PrintMark-PandocImport-Paths
+                title: >-
+                  The PandocImport shall read relative paths of the defaults as relative to the working folder (the base
+                  folder of the file scope) as Pandoc does, and the text ${.} as the folder of the defaults file.
+                justification: |
+                  Pandoc and a native project resolve paths differently; honoring the rule of the format that the author
+                  wrote keeps existing definitions working from the same folder.
+                tests:
+                  - PandocImport_Parse_Paths_AreWorkingFolderRelativeWithFileFolderToken
+
+              - id: PrintMark-PandocImport-Reporting
+                title: >-
+                  The PandocImport shall report the Pandoc template as a warning that the theme replaces it.
+                justification: |
+                  The author must learn what the move to PrintMark changed: a template is replaced by the theme, and
+                  that is more than a note.
+                tests:
+                  - PandocImport_Parse_DocumentationDefinition_ImportsWithExpectedDiagnostics
+                  - PandocImport_Parse_Diagnostics_NameTheLineOfTheirKey
+
+              - id: PrintMark-PandocImport-IgnoredKeys
+                title: >-
+                  The PandocImport shall report each key of the Pandoc defaults schema that only steers Pandoc itself
+                  (filters, readers and writers, citations, includes, the PDF engine and its options, and the like) as
+                  information that it is ignored, and never as an unknown key.
+                justification: |
+                  A valid Pandoc definition must not look full of mistakes after the move; keys that have no
+                  counterpart are only noted.
+                tests:
+                  - PandocImport_Parse_PandocOnlyKeys_AreIgnoredNotUnknown
+                  - PandocImport_Parse_IgnoredUnknownAndMissingKeys_AreReported
+                  - PandocImport_Parse_DocumentationDefinition_ImportsWithExpectedDiagnostics
+
+              - id: PrintMark-PandocImport-UnknownKeys
+                title: >-
+                  The PandocImport shall report any key that is neither mapped nor on the list of ignored keys as an
+                  unknown key with the nearest known key.
+                justification: |
+                  A mistyped key would otherwise silently lose its setting; the suggestion shows the author the key that
+                  was meant.
+                tests:
+                  - PandocImport_Parse_IgnoredUnknownAndMissingKeys_AreReported
+                  - PandocImport_Parse_PandocOnlyKeys_AreIgnoredNotUnknown
+
+              - id: PrintMark-PandocImport-DiagnosticLines
+                title: >-
+                  The PandocImport shall give every report about a key, and the error for missing input files, the
+                  name of the file and the line of the key (the line where the map of the defaults starts for the
+                  missing input files).
+                justification: |
+                  The author must be able to go to the line that caused the message.
+                tests:
+                  - PandocImport_Parse_Diagnostics_NameTheLineOfTheirKey
+                  - PandocImport_Parse_DocumentationDefinition_ImportsWithExpectedDiagnostics

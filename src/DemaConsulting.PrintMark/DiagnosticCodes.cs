@@ -11,12 +11,15 @@ namespace DemaConsulting.PrintMark;
 internal static class DiagnosticCodes
 {
     /// <summary>
-    ///     A table was found; tables are not rendered, so each row is written as one line of text.
+    ///     A part of a table that PrintMark cannot render was written in a simpler form (Info): a row span is ignored, so the
+    ///     cell stays in its own row, or block content in a cell (a list or code in a grid table) is written as plain text.
     /// </summary>
     public const string UnsupportedTable = "PM0001";
 
     /// <summary>
-    ///     An image was found; images are not rendered, so its alternative text is written instead.
+    ///     An image that cannot become a figure was replaced by its alternative text (Warning): the image is inside running
+    ///     text and is not placed, or its address is empty or remote (a scheme such as <c>https:</c>) and is never fetched.
+    ///     An image on a line of its own with a local file name becomes a figure; its problems use PM0024 to PM0026.
     /// </summary>
     public const string UnsupportedImage = "PM0002";
 
@@ -37,8 +40,9 @@ internal static class DiagnosticCodes
     public const string UnsupportedFootnote = "PM0005";
 
     /// <summary>
-    ///     A link target is not an absolute <c>http</c>, <c>https</c>, or <c>mailto</c> address; the link text is
-    ///     written without a link.
+    ///     A link target cannot be linked: it is not an absolute <c>http</c>, <c>https</c>, or <c>mailto</c> address, a heading,
+    ///     or a file of the document, or it is a file outside the document and no <c>link-base-url</c> is known; the link text
+    ///     is written without a link (Warning; an Error in strict mode).
     /// </summary>
     public const string UnsupportedLinkTarget = "PM0006";
 
@@ -66,4 +70,143 @@ internal static class DiagnosticCodes
     ///     The accessibility check of the finished PDF file found a problem.
     /// </summary>
     public const string AccessibilityFinding = "PM0011";
+
+    /// <summary>
+    ///     A project, metadata, or theme file has a problem: bad syntax, a rejected construct (null, anchor, alias,
+    ///     tag, merge key, duplicate key), a limit exceeded, a wrong value, or a file that cannot be read.
+    /// </summary>
+    public const string ProjectFileProblem = "PM0012";
+
+    /// <summary>
+    ///     A key is not known in the place where it is written (Warning); the message names the file, the line, and a
+    ///     close known key when there is one. Keys that start with <c>x-</c> are free-form and never reported.
+    /// </summary>
+    public const string UnknownKey = "PM0013";
+
+    /// <summary>
+    ///     A Pandoc defaults key has no equivalent in PrintMark and is ignored.
+    /// </summary>
+    public const string PandocKeyIgnored = "PM0014";
+
+    /// <summary>
+    ///     A field in a template names a value that does not exist; it expands to nothing (Info; Warning in strict mode).
+    /// </summary>
+    public const string MissingField = "PM0015";
+
+    /// <summary>
+    ///     A field template is malformed, or names a field that is only known while pages are laid out (a late field
+    ///     such as <c>{page}</c>) in a place that is resolved earlier (Error).
+    /// </summary>
+    public const string BadField = "PM0016";
+
+    /// <summary>
+    ///     A key or value belongs to a later release of PrintMark; it is ignored (Warning).
+    /// </summary>
+    public const string LaterFeature = "PM0017";
+
+    /// <summary>
+    ///     A font file of a theme cannot be used (Error: it cannot be read, is not a font, uses an unsupported feature, or
+    ///     its license forbids embedding), or is embedded whole because it cannot be subset (Info).
+    /// </summary>
+    public const string FontProblem = "PM0018";
+
+    /// <summary>
+    ///     An image of a figure was not found, or cannot be read through the file scope; the figure is shown as a caption
+    ///     with the alternative text in place of the picture (Warning).
+    /// </summary>
+    public const string ImageNotFound = "PM0024";
+
+    /// <summary>
+    ///     An image file of a figure is damaged, too large, or of a kind that cannot be read; the figure is shown as a
+    ///     caption with the alternative text in place of the picture (Warning).
+    /// </summary>
+    public const string ImageNotDecodable = "PM0025";
+
+    /// <summary>
+    ///     A diagram (Mermaid, PlantUML, Vega-Lite, SVG) has an error in its source and cannot be drawn; the source is
+    ///     shown as a code block instead (Warning). Notes of the renderer that do not stop the drawing are Info.
+    /// </summary>
+    public const string DiagramRenderFailed = "PM0026";
+
+    /// <summary>
+    ///     The columns of a table cannot all be given the width their longest word needs, so the columns were squeezed
+    ///     (Warning); words that do not fit a column are broken between characters.
+    /// </summary>
+    public const string TableTooNarrow = "PM0027";
+
+    /// <summary>
+    ///     A link goes to a heading that does not exist: the file is part of the document but has no such heading, or
+    ///     the anchor is not in the current file (Warning; an Error in strict mode). The link text is kept without a link.
+    /// </summary>
+    public const string LinkTargetNotFound = "PM0028";
+
+    /// <summary>
+    ///     The page numbers of a table of contents did not settle within the allowed number of layout passes (Warning);
+    ///     the numbers of the last pass are printed.
+    /// </summary>
+    public const string TableOfContentsUnstable = "PM0029";
+
+    /// <summary>
+    ///     A table of contents or list found nothing to list (Info); only its title is printed.
+    /// </summary>
+    public const string NothingToList = "PM0030";
+
+    /// <summary>
+    ///     A theme extends itself or extends too many themes deep (Error).
+    /// </summary>
+    public const string ThemeCycle = "PM0020";
+
+    /// <summary>
+    ///     The first-page template of a part has another content width than the template of the part; the templates of one
+    ///     part must have the same content width, while their heights and top and bottom margins may differ (Error).
+    /// </summary>
+    public const string GeometryMismatch = "PM0021";
+
+    /// <summary>
+    ///     A part or a template names a page template that the theme does not define (Error); the message lists the names.
+    /// </summary>
+    public const string UnknownTemplate = "PM0023";
+
+    /// <summary>
+    ///     An image of a page layer cannot be used: the file is missing, cannot be read, or cannot be decoded or embedded;
+    ///     the layer is left out (Warning).
+    /// </summary>
+    public const string ImageProblem = "PM0019";
+
+    /// <summary>
+    ///     The text of a layer does not fit its box; what does not fit is clipped (Warning).
+    /// </summary>
+    public const string TextOverflow = "PM0022";
+
+    /// <summary>
+    ///     A code block with <c>wrap=false</c> is too wide even at the smallest size it is shrunk to, so its long lines
+    ///     wrap after all (Warning).
+    /// </summary>
+    public const string CodeTooWide = "PM0031";
+
+    /// <summary>
+    ///     The data of a signatory block, the revision history, or the attachments has a problem: an entry that is neither
+    ///     text nor a map, an unknown style name, a duplicate signature field name, or a duplicate attachment name (Warning);
+    ///     a PDF/A level together with visible empty signature fields is an Error, because the file cannot conform and
+    ///     carries no PDF/A claim.
+    /// </summary>
+    public const string SignatoryProblem = "PM0032";
+
+    /// <summary>
+    ///     PDF/A or the attachments need a document date and none was given (use the <c>SOURCE_DATE_EPOCH</c> option or the
+    ///     <c>date</c> metadata), so 1970-01-01 is recorded to keep the output reproducible (Info).
+    /// </summary>
+    public const string NoDocumentDate = "PM0033";
+
+    /// <summary>
+    ///     The PDF/A checker of the PDF library found something in the finished file (Warning; Error in a strict project).
+    ///     The checker does not run on a file that makes no PDF/A claim because of the <see cref="SignatoryProblem"/> error.
+    /// </summary>
+    public const string PdfAFinding = "PM0034";
+
+    /// <summary>
+    ///     A symbol that the bundled fonts do not have was replaced by a look-alike (Warning), once for
+    ///     each distinct character; the message names the character and its replacement.
+    /// </summary>
+    public const string SymbolSubstituted = "PM0035";
 }

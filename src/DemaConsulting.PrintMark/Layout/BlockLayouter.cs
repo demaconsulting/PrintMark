@@ -25,7 +25,7 @@ namespace DemaConsulting.PrintMark.Layout;
 ///         same time; create one instance per document. The theme and font library are shared read-only.
 ///     </para>
 /// </remarks>
-internal sealed class BlockLayouter
+internal sealed partial class BlockLayouter
 {
     /// <summary>
     ///     Space in points between a list marker and the text of its item.
@@ -46,12 +46,22 @@ internal sealed class BlockLayouter
     /// <summary>
     ///     The theme that provides all styles and the page geometry.
     /// </summary>
-    private readonly Theme _theme;
+    private Theme _theme;
 
     /// <summary>
     ///     The fonts used to measure text.
     /// </summary>
     private readonly FontLibrary _fonts;
+
+    /// <summary>
+    ///     The images that figures draw.
+    /// </summary>
+    private readonly ImageLibrary _images;
+
+    /// <summary>
+    ///     The height of the content area that a figure is limited by, in points.
+    /// </summary>
+    private double _contentHeight;
 
     /// <summary>
     ///     The rows produced so far.
@@ -79,10 +89,19 @@ internal sealed class BlockLayouter
     private double _pending;
 
     /// <summary>
+    ///     Whether the headings of the part being laid out take section numbers (when numbering is on at all).
+    /// </summary>
+    private bool _numbered = true;
+
+    /// <summary>
     ///     The written levels of the headings that are open in the outline, outermost first.
     /// </summary>
     private readonly List<int> _outline = [];
 
+    /// <summary>
+    ///     The number of headings without an anchor so far, which names the destinations of such headings.
+    /// </summary>
+    private int _anonymousHeadings;
     /// <summary>
     ///     Where content is placed: left edge, width, and the context it appears in.
     /// </summary>
@@ -98,14 +117,16 @@ internal sealed class BlockLayouter
     /// </summary>
     /// <param name="theme">The theme that styles the blocks. Must not be null.</param>
     /// <param name="fonts">The fonts to measure with. Must not be null.</param>
+    /// <param name="images">The images that figures draw, or <see langword="null"/> for none (every figure then falls back to text).</param>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="theme"/> or <paramref name="fonts"/> is null.</exception>
-    public BlockLayouter(Theme theme, FontLibrary fonts)
+    public BlockLayouter(Theme theme, FontLibrary fonts, ImageLibrary? images = null)
     {
         ArgumentNullException.ThrowIfNull(theme);
         ArgumentNullException.ThrowIfNull(fonts);
 
         _theme = theme;
         _fonts = fonts;
+        _images = images ?? ImageLibrary.None;
     }
 
     /// <summary>
@@ -124,19 +145,76 @@ internal sealed class BlockLayouter
         ArgumentNullException.ThrowIfNull(document);
 
         // Start from a clean state so that an instance describes exactly one run
+        Reset();
+        return Continue(document, _theme.Page.ContentWidth);
+    }
+
+    /// <summary>
+    ///     Switches to another theme for the parts that follow (the theme of a page template that has its own styles).
+    /// </summary>
+    /// <param name="theme">The theme. Must not be null.</param>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="theme"/> is null.</exception>
+    public void UseTheme(Theme theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        _theme = theme;
+    }
+
+    /// <summary>
+    ///     Forgets everything that was laid out: the rows, diagnostics, section, table, figure, and listing numbers, the
+    ///     destination counters, the reported unknown styles, and the outline.
+    /// </summary>
+    public void Reset()
+    {
         _rows.Clear();
         _diagnostics.Clear();
         _reported.Clear();
         Array.Clear(_counters);
+        _tableNumber = 0;
+        _figureNumber = 0;
+        _tableDestinations = 0;
+        _figureDestinations = 0;
+        _listingNumber = 0;
+        _reportedStyles.Clear();
         _pending = 0;
         _outline.Clear();
+        _anonymousHeadings = 0;
+    }
 
-        LayoutBlocks(document.Blocks, new Frame(0, _theme.Page.ContentWidth, false, null, 0), null);
+    /// <summary>
+    ///     Lays out the blocks of a document after what was laid out before, continuing the section numbers, the outline,
+    ///     and the diagnostics: the way the parts of one document are laid out one after the other.
+    /// </summary>
+    /// <param name="document">The document (or the part of it). Must not be null.</param>
+    /// <param name="contentWidth">The width of the content frame in points.</param>
+    /// <param name="numbered">Whether the headings of this part take section numbers when numbering is on.</param>
+    /// <param name="contentHeight">The height of the content area of the pages in points, which limits the height of a figure; <see langword="null"/> for the content height of the page setup of the theme.</param>
+    /// <returns>The rows of this document only, in reading order; empty for an empty document.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="document"/> is null.</exception>
+    public IReadOnlyList<FlowRow> Continue(Document document, double contentWidth, bool numbered = true, double? contentHeight = null)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+
+        // The space below the last block of the previous part must not leak into the first block of this one
+        _rows.Clear();
+        _pending = 0;
+        _numbered = numbered;
+        _contentHeight = contentHeight ?? _theme.Page.ContentHeight;
+        try
+        {
+            LayoutBlocks(document.Blocks, new Frame(0, contentWidth, false, null, 0), null);
+        }
+        finally
+        {
+            _numbered = true;
+        }
+
         return _rows.ToArray();
     }
 
     /// <summary>
-    ///     Replaces the characters that a face cannot show by a question mark and reports each distinct character once.
+    ///     Replaces the characters that a face cannot show by a look-alike symbol or a question mark and reports each
+    ///     distinct character once.
     /// </summary>
     /// <remarks>
     ///     The paginator uses the same method for the header and footer text, so that one character is reported once
@@ -151,7 +229,21 @@ internal sealed class BlockLayouter
     public string MakeShowable(FontFace face, string text, string? source, int? line)
     {
         var replaced = new List<int>();
-        var result = FontLibrary.Substitute(face, text, replaced);
+        var substituted = new List<(int CodePoint, string Replacement)>();
+        var result = FontLibrary.Substitute(face, text, replaced, substituted);
+
+        // Report each distinct symbol replaced by a look-alike once, at the first place it was found (Warning, like a
+        // question mark: the author asked for a different character)
+        foreach (var (codePoint, replacement) in substituted.DistinctBy(entry => entry.CodePoint).Where(entry => !_reported.Contains(entry.CodePoint)).ToList())
+        {
+            _reported.Add(codePoint);
+            _diagnostics.Add(new Diagnostic(
+                DiagnosticSeverity.Warning,
+                DiagnosticCodes.SymbolSubstituted,
+                $"The character U+{codePoint.ToString("X4", CultureInfo.InvariantCulture)} is not in the bundled fonts and was replaced by '{replacement}'.",
+                source,
+                line));
+        }
 
         // Report each distinct character once, at the first place it was found
         foreach (var codePoint in replaced.Distinct().Where(candidate => !_reported.Contains(candidate)).ToList())
@@ -229,8 +321,17 @@ internal sealed class BlockLayouter
                 case CodeBlock code:
                     LayoutCode(code, frame, parent);
                     break;
+                case Admonition box:
+                    LayoutAdmonition(box, frame, parent);
+                    break;
                 case ThematicBreak:
                     LayoutRule(frame);
+                    break;
+                case TableBlock table:
+                    LayoutTable(table, frame, parent);
+                    break;
+                case FigureBlock figure:
+                    LayoutFigure(figure, frame, parent);
                     break;
                 default:
                     // A block kind that layout does not know must not fail the document: skip it and say so
@@ -269,7 +370,15 @@ internal sealed class BlockLayouter
         }
 
         Flatten(heading.Content, run, node, heading, items);
-        AppendText(node, items, style, frame, style.SpaceBefore, style.SpaceAfter, keepWithNext: true);
+
+        // The page furniture can show the current section, so a level-1 heading is marked on its first row
+        var plain = string.Join(' ', InlineText.ToPlainText(heading.Content).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        var mark = new HeadingMark(heading.Level, plain, number);
+
+        // Every heading is a place that links and bookmarks can go to
+        var destination = heading.Destination is { Length: > 0 } named ? named : $"heading-{++_anonymousHeadings}";
+        var nav = new NavMark(NavKind.Heading, destination, number ?? string.Empty, plain, depth);
+        AppendText(node, items, style, frame, style.SpaceBefore, style.SpaceAfter, style.KeepWithNext ?? true, mark, style.StartsPage, style.StartSide, nav);
     }
 
     /// <summary>
@@ -290,7 +399,7 @@ internal sealed class BlockLayouter
         // In a tight list the item spacing alone separates paragraphs from their neighbors
         var before = frame.Tight ? 0 : style.SpaceBefore;
         var after = frame.Tight ? 0 : style.SpaceAfter;
-        AppendText(node, items, style, frame, before, after, keepWithNext: false);
+        AppendText(node, items, style, frame, before, after, style.KeepWithNext ?? false);
     }
 
     /// <summary>
@@ -419,51 +528,6 @@ internal sealed class BlockLayouter
     }
 
     /// <summary>
-    ///     Lays out a block of code: one row per line, wrapped at the panel width, on a shaded panel.
-    /// </summary>
-    /// <param name="code">The code block.</param>
-    /// <param name="frame">Where the block is placed.</param>
-    /// <param name="parent">The enclosing structure element.</param>
-    private void LayoutCode(CodeBlock code, Frame frame, StructureNode? parent)
-    {
-        var style = _theme.Code;
-        var node = new StructureNode(StructureKind.CodeBlock, parent);
-        var face = _fonts.Resolve(style.Text.Family, style.Text.Bold, style.Text.Italic);
-        var run = new RunStyle(face, style.Text.Size, frame.TextColor ?? style.Text.Color, false, false, null, null);
-
-        // The text stays inside the panel padding; one character per line is the floor so that wrapping always ends
-        var wrapWidth = Math.Max(frame.Width - (2 * style.Padding), 1);
-
-        // Wrap every source line separately; blank lines are kept because they are part of the code
-        var lines = new List<TextLine>();
-        foreach (var sourceLine in code.Text.Replace("\r", string.Empty, StringComparison.Ordinal).Split('\n'))
-        {
-            var text = MakeShowable(face, NormalizeCodeText(sourceLine), code.SourceName, code.Line);
-            lines.AddRange(LineBreaker.WrapPreformatted(text, run, wrapWidth));
-        }
-
-        var lineHeight = style.Text.LineHeight * style.Text.Size;
-        var baseline = face.BaselineOffset(style.Text.Size, lineHeight);
-        for (var i = 0; i < lines.Count; i++)
-        {
-            // The padding above the first line and below the last one belongs to those rows, so the panel stays whole
-            var first = i == 0;
-            var last = i == lines.Count - 1;
-            var top = first ? style.Padding : 0;
-            var height = lineHeight + (first ? style.Padding : 0) + (last ? style.Padding : 0);
-
-            IRowItem[] items =
-            [
-                new RowFill(frame.X, frame.Width, style.Background, JoinsPrevious: !first),
-                new RowText(frame.X + style.Padding, top, lineHeight, baseline, lines[i], node)
-            ];
-            _rows.Add(new FlowRow(first ? Math.Max(_pending, style.SpaceBefore) : 0, height, items, false, i, lines.Count));
-        }
-
-        _pending = style.SpaceAfter;
-    }
-
-    /// <summary>
     ///     Lays out a horizontal rule.
     /// </summary>
     /// <param name="frame">Where the rule is placed.</param>
@@ -485,6 +549,10 @@ internal sealed class BlockLayouter
     /// <param name="before">Space above the block.</param>
     /// <param name="after">Space below the block.</param>
     /// <param name="keepWithNext">Whether the block must stay on the page of the block that follows it.</param>
+    /// <param name="mark">The heading mark of the first row, or <see langword="null"/>.</param>
+    /// <param name="startsPage">Whether the block always starts a new page.</param>
+    /// <param name="startSide">The side that the page of the block must be on, or <see langword="null"/>.</param>
+    /// <param name="nav">The destination that starts at the first row, or <see langword="null"/>.</param>
     private void AppendText(
         StructureNode node,
         List<IInlineItem> items,
@@ -492,7 +560,11 @@ internal sealed class BlockLayouter
         Frame frame,
         double before,
         double after,
-        bool keepWithNext)
+        bool keepWithNext,
+        HeadingMark? mark = null,
+        bool startsPage = false,
+        PageSide? startSide = null,
+        NavMark? nav = null)
     {
         var lines = LineBreaker.Break(items, frame.Width, style.Alignment == TextAlignment.Justify);
         if (lines.Count == 0)
@@ -509,7 +581,13 @@ internal sealed class BlockLayouter
         {
             var x = frame.X + AlignmentOffset(style.Alignment, frame.Width, lines[i].JustifiedWidth);
             IRowItem[] rowItems = [new RowText(x, 0, lineHeight, baseline, lines[i], node)];
-            _rows.Add(new FlowRow(i == 0 ? Math.Max(_pending, before) : 0, lineHeight, rowItems, keepWithNext, i, lines.Count));
+            _rows.Add(new FlowRow(i == 0 ? Math.Max(_pending, before) : 0, lineHeight, rowItems, keepWithNext, i, lines.Count)
+            {
+                Mark = i == 0 ? mark : null,
+                Nav = i == 0 ? nav : null,
+                StartsPage = i == 0 && startsPage,
+                StartSide = i == 0 ? startSide : null
+            });
         }
 
         _pending = after;
@@ -572,7 +650,7 @@ internal sealed class BlockLayouter
                     break;
                 case Link link:
                     // One element per link, shared by all its runs, so that a link over several lines stays one link
-                    var linkNode = new StructureNode(StructureKind.Link, parent, 0, link.Uri);
+                    var linkNode = new StructureNode(StructureKind.Link, parent, 0, link.Uri.Length == 0 ? null : link.Uri, dest: link.Destination);
                     Flatten(
                         link.Content,
                         style with { Color = _theme.Link.Color, Underline = _theme.Link.Underline, Link = linkNode },
@@ -652,7 +730,7 @@ internal sealed class BlockLayouter
     /// <returns>The number such as <c>2.1</c>, or <see langword="null"/> when headings are not numbered.</returns>
     private string? NextHeadingNumber(int depth)
     {
-        if (!_theme.NumberHeadings)
+        if (!_theme.NumberHeadings || !_numbered)
         {
             return null;
         }
@@ -664,7 +742,10 @@ internal sealed class BlockLayouter
             _counters[deeper] = 0;
         }
 
-        return string.Join('.', _counters.Take(depth).Select(count => count.ToString(CultureInfo.InvariantCulture)));
+        // The theme says how the number looks and how deep numbering goes; counting continues past that depth so the
+        // numbers of the deeper headings that are numbered stay right
+        var numbering = _theme.HeadingNumbers with { Enabled = true };
+        return numbering.FormatNumber(_counters, depth);
     }
 
     /// <summary>

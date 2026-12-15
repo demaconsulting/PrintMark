@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Globalization;
 
 namespace DemaConsulting.PrintMark.Theming;
@@ -100,7 +101,7 @@ internal enum TextAlignment
 /// <param name="Right">Space right of the content area.</param>
 /// <param name="Bottom">Space below the content area.</param>
 /// <param name="Left">Space left of the content area.</param>
-internal sealed record Margins(double Top, double Right, double Bottom, double Left);
+internal sealed record Insets(double Top, double Right, double Bottom, double Left);
 
 /// <summary>
 ///     The size of a page and the margins that bound its content area, in points.
@@ -108,7 +109,7 @@ internal sealed record Margins(double Top, double Right, double Bottom, double L
 /// <param name="Width">Page width.</param>
 /// <param name="Height">Page height.</param>
 /// <param name="Margins">The margins around the content area.</param>
-internal sealed record PageSetup(double Width, double Height, Margins Margins)
+internal sealed record PageSetup(double Width, double Height, Insets Margins)
 {
     /// <summary>
     ///     Gets the width available to content: the page width minus the left and right margins.
@@ -142,7 +143,23 @@ internal sealed record TextStyle(string Family, double Size, bool Bold, bool Ita
 /// <param name="SpaceBefore">Space above the block in points; collapses with the space below the previous block.</param>
 /// <param name="SpaceAfter">Space below the block in points.</param>
 /// <param name="Alignment">How the lines of the block are placed.</param>
-internal sealed record BlockStyle(TextStyle Text, double SpaceBefore, double SpaceAfter, TextAlignment Alignment);
+/// <param name="StartsPage">Whether a block of this style (a heading) always starts a new page (<c>start: next</c>).</param>
+/// <param name="KeepWithNext">
+///     Whether a block of this style stays on the page of the block after it; <see langword="null"/> for the default
+///     of the block kind (headings stay with the next block, paragraphs do not).
+/// </param>
+/// <param name="StartSide">
+///     The side of the page that a block of this style must start on (<c>start: recto</c> or <c>verso</c>), or
+///     <see langword="null"/> for no requirement; a blank page is inserted when needed.
+/// </param>
+internal sealed record BlockStyle(
+    TextStyle Text,
+    double SpaceBefore,
+    double SpaceAfter,
+    TextAlignment Alignment,
+    bool StartsPage = false,
+    bool? KeepWithNext = null,
+    PageSide? StartSide = null);
 
 /// <summary>
 ///     How a code block looks.
@@ -152,7 +169,139 @@ internal sealed record BlockStyle(TextStyle Text, double SpaceBefore, double Spa
 /// <param name="Padding">Space between the panel edge and the code in points.</param>
 /// <param name="SpaceBefore">Space above the panel in points.</param>
 /// <param name="SpaceAfter">Space below the panel in points.</param>
-internal sealed record CodeStyle(TextStyle Text, Rgb Background, double Padding, double SpaceBefore, double SpaceAfter);
+/// <param name="Tokens">The colors of highlighted code, or <see langword="null"/> for the default palette (see <see cref="EffectiveTokens"/>).</param>
+/// <param name="HighlightFill">Background of highlighted lines; <see langword="null"/> for the default.</param>
+/// <param name="LineNumberColor">Color of line numbers; <see langword="null"/> for the default.</param>
+/// <param name="Number">Whether captions of code blocks are numbered.</param>
+/// <param name="Label">The label before a numbered caption; <c>{n}</c> is replaced by the number.</param>
+internal sealed record CodeStyle(
+    TextStyle Text,
+    Rgb Background,
+    double Padding,
+    double SpaceBefore,
+    double SpaceAfter,
+    TokenColors? Tokens = null,
+    Rgb? HighlightFill = null,
+    Rgb? LineNumberColor = null,
+    bool Number = true,
+    string Label = CodeStyle.DefaultLabel)
+{
+    /// <summary>
+    ///     The label of a code caption when the theme gives none.
+    /// </summary>
+    public const string DefaultLabel = "Listing {n}: ";
+
+    /// <summary>
+    ///     Gets the token colors in effect.
+    /// </summary>
+    public TokenColors EffectiveTokens => Tokens ?? TokenColors.Default;
+
+    /// <summary>
+    ///     Gets the background of highlighted lines in effect.
+    /// </summary>
+    public Rgb EffectiveHighlight => HighlightFill ?? Rgb.FromHex("#FFF3B8");
+
+    /// <summary>
+    ///     Gets the color of line numbers in effect.
+    /// </summary>
+    public Rgb EffectiveLineNumberColor => LineNumberColor ?? Rgb.FromHex("#5F6672");
+}
+
+/// <summary>
+///     The colors of the kinds of token in highlighted code; a <see langword="null"/> color means the code text color.
+/// </summary>
+/// <param name="Keyword">Keywords.</param>
+/// <param name="Type">Types and commands.</param>
+/// <param name="String">Strings and characters.</param>
+/// <param name="Comment">Comments.</param>
+/// <param name="Number">Numbers.</param>
+/// <param name="Preprocessor">Directives, attributes, anchors.</param>
+/// <param name="Property">Property names and attribute names.</param>
+/// <param name="Tag">Element names.</param>
+/// <param name="Variable">Variables.</param>
+/// <param name="Punctuation">Punctuation and operators.</param>
+internal sealed record TokenColors(
+    Rgb? Keyword,
+    Rgb? Type,
+    Rgb? String,
+    Rgb? Comment,
+    Rgb? Number,
+    Rgb? Preprocessor,
+    Rgb? Property,
+    Rgb? Tag,
+    Rgb? Variable,
+    Rgb? Punctuation)
+{
+    /// <summary>
+    ///     Gets the default palette: readable on the light code panel (all colors clear 4.5:1 against it).
+    /// </summary>
+    public static TokenColors Default { get; } = new(
+        Rgb.FromHex("#B3262E"),
+        Rgb.FromHex("#6639BA"),
+        Rgb.FromHex("#0A3069"),
+        Rgb.FromHex("#57606A"),
+        Rgb.FromHex("#0550AE"),
+        Rgb.FromHex("#953800"),
+        Rgb.FromHex("#0550AE"),
+        Rgb.FromHex("#116329"),
+        Rgb.FromHex("#953800"),
+        null);
+
+    /// <summary>
+    ///     Gets the color of a kind of token.
+    /// </summary>
+    /// <param name="kind">The kind.</param>
+    /// <returns>The color, or <see langword="null"/> for the code text color.</returns>
+    public Rgb? Get(Highlighting.TokenKind kind) => kind switch
+    {
+        Highlighting.TokenKind.Keyword => Keyword,
+        Highlighting.TokenKind.Type => Type,
+        Highlighting.TokenKind.String => String,
+        Highlighting.TokenKind.Comment => Comment,
+        Highlighting.TokenKind.Number => Number,
+        Highlighting.TokenKind.Preprocessor => Preprocessor,
+        Highlighting.TokenKind.Property => Property,
+        Highlighting.TokenKind.Tag => Tag,
+        Highlighting.TokenKind.Variable => Variable,
+        Highlighting.TokenKind.Punctuation => Punctuation,
+        _ => null
+    };
+}
+
+/// <summary>
+///     How an admonition box (a note, warning, or similar fenced div) looks.
+/// </summary>
+/// <param name="Fill">Background of the box.</param>
+/// <param name="Border">Color of the thin border around the box.</param>
+/// <param name="Bar">Color of the thick bar along the left side.</param>
+/// <param name="Title">The title line; empty for a box without one.</param>
+/// <param name="TitleColor">Color of the title.</param>
+internal sealed record AdmonitionStyle(Rgb Fill, Rgb Border, Rgb Bar, string Title, Rgb TitleColor)
+{
+    /// <summary>
+    ///     Gets the styles a theme has when it says nothing about admonitions, by name.
+    /// </summary>
+    public static IReadOnlyDictionary<string, AdmonitionStyle> Defaults { get; } = new Dictionary<string, AdmonitionStyle>(StringComparer.Ordinal)
+    {
+        ["note"] = new(Rgb.FromHex("#EFF6FF"), Rgb.FromHex("#BFDBFE"), Rgb.FromHex("#2563EB"), "Note", Rgb.FromHex("#1E40AF")),
+        ["tip"] = new(Rgb.FromHex("#ECFDF5"), Rgb.FromHex("#A7F3D0"), Rgb.FromHex("#059669"), "Tip", Rgb.FromHex("#065F46")),
+        ["important"] = new(Rgb.FromHex("#F5F3FF"), Rgb.FromHex("#DDD6FE"), Rgb.FromHex("#7C3AED"), "Important", Rgb.FromHex("#5B21B6")),
+        ["warning"] = new(Rgb.FromHex("#FFFBEB"), Rgb.FromHex("#FDE68A"), Rgb.FromHex("#D97706"), "Warning", Rgb.FromHex("#92400E")),
+        ["caution"] = new(Rgb.FromHex("#FEF2F2"), Rgb.FromHex("#FECACA"), Rgb.FromHex("#DC2626"), "Caution", Rgb.FromHex("#991B1B"))
+    }.ToFrozenDictionary(StringComparer.Ordinal);
+
+    /// <summary>
+    ///     Gets the names that stand for another name (<c>info</c> for <c>note</c>).
+    /// </summary>
+    public static IReadOnlyDictionary<string, string> Aliases { get; } = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["info"] = "note",
+        ["hint"] = "tip",
+        ["danger"] = "caution",
+        ["error"] = "caution",
+        ["attention"] = "important"
+    }.ToFrozenDictionary(StringComparer.Ordinal);
+}
 
 /// <summary>
 ///     How code inside running text looks.
@@ -300,6 +449,44 @@ internal static class ThemeCollections
 
         return Array.AsReadOnly(copy);
     }
+
+    /// <summary>
+    ///     Copies an optional collection into a read-only snapshot, or keeps the absence of a collection.
+    /// </summary>
+    /// <typeparam name="T">The element type.</typeparam>
+    /// <param name="source">The collection to copy, or <see langword="null"/>.</param>
+    /// <param name="name">The property name for exception messages.</param>
+    /// <returns>A read-only list with its own copy of the elements, or <see langword="null"/> when there is no collection.</returns>
+    /// <exception cref="ArgumentException">Thrown when an element is null.</exception>
+    public static IReadOnlyList<T>? SnapshotOrNull<T>(IReadOnlyList<T>? source, string name)
+        where T : class =>
+        source is null ? null : Snapshot(source, name, 0);
+
+    /// <summary>
+    ///     Copies a dictionary into an immutable snapshot that nothing outside the theme can change. The key comparison
+    ///     of a supplied <see cref="Dictionary{TKey, TValue}"/> or frozen dictionary is kept; any other source uses the
+    ///     ordinal comparison.
+    /// </summary>
+    /// <typeparam name="TValue">The value type.</typeparam>
+    /// <param name="source">The dictionary to copy.</param>
+    /// <param name="name">The property name for exception messages.</param>
+    /// <returns>An immutable dictionary with its own copy of the entries.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="source"/> is null.</exception>
+    public static IReadOnlyDictionary<string, TValue> SnapshotMap<TValue>(IReadOnlyDictionary<string, TValue>? source, string name)
+    {
+        if (source is null)
+        {
+            throw new ArgumentNullException(name);
+        }
+
+        IEqualityComparer<string> comparer = source switch
+        {
+            Dictionary<string, TValue> dictionary => dictionary.Comparer,
+            FrozenDictionary<string, TValue> frozen => frozen.Comparer,
+            _ => StringComparer.Ordinal
+        };
+        return source.ToFrozenDictionary(comparer);
+    }
 }
 
 /// <summary>
@@ -394,6 +581,177 @@ internal sealed record Theme(
     public const int HeadingLevels = 6;
 
     /// <summary>
+    ///     Gets the typographic switches (kerning, justification, widow and orphan lines).
+    /// </summary>
+    public Typography Typography { get; init; } = Typography.Default;
+
+    /// <summary>
+    ///     Gets how headings are numbered; <see cref="NumberHeadings"/> is the same switch as
+    ///     <see cref="HeadingNumbering.Enabled"/> for the layouts that were written before the theme had the format.
+    /// </summary>
+    public HeadingNumbering HeadingNumbers { get; init; } = HeadingNumbering.Default;
+
+    /// <summary>
+    ///     Gets the custom font families by name; empty when the theme uses the bundled fonts only. The theme keeps its
+    ///     own read-only copy of the dictionary that was supplied.
+    /// </summary>
+    /// <exception cref="ArgumentNullException">Thrown when the value that is set is null.</exception>
+    public IReadOnlyDictionary<string, FontSpec> Fonts
+    {
+        get;
+        init => field = ThemeCollections.SnapshotMap(value, nameof(Fonts));
+    } = FrozenDictionary<string, FontSpec>.Empty;
+
+    /// <summary>
+    ///     Gets the named styles that are not one of the built-in kinds (<c>furn</c> and any custom name). The theme
+    ///     keeps its own read-only copy of the dictionary that was supplied.
+    /// </summary>
+    /// <exception cref="ArgumentNullException">Thrown when the value that is set is null.</exception>
+    public IReadOnlyDictionary<string, BlockStyle> Styles
+    {
+        get;
+        init => field = ThemeCollections.SnapshotMap(value, nameof(Styles));
+    } = FrozenDictionary<string, BlockStyle>.Empty;
+
+    /// <summary>
+    ///     Gets the page templates by name; empty for a theme that is described by <see cref="Page"/> and
+    ///     <see cref="Furniture"/> alone. The theme keeps its own read-only copy of the dictionary that was supplied.
+    /// </summary>
+    /// <exception cref="ArgumentNullException">Thrown when the value that is set is null.</exception>
+    public IReadOnlyDictionary<string, PageTemplate> Templates
+    {
+        get;
+        init => field = ThemeCollections.SnapshotMap(value, nameof(Templates));
+    } = FrozenDictionary<string, PageTemplate>.Empty;
+
+    /// <summary>
+    ///     Gets the templates that parts use when they name none.
+    /// </summary>
+    public ThemeDefaults Defaults { get; init; } = ThemeDefaults.Default;
+
+    /// <summary>
+    ///     Gets the table style the theme sets, or <see langword="null"/> when it sets none (see <see cref="EffectiveTable"/>).
+    /// </summary>
+    public TableStyle? Table { get; init; }
+
+    /// <summary>
+    ///     Gets the caption style the theme sets, or <see langword="null"/> when it sets none (see <see cref="EffectiveCaption"/>).
+    /// </summary>
+    public CaptionStyle? Caption { get; init; }
+
+    /// <summary>
+    ///     Gets the figure style: alignment, size limit, caption, and the resolution of drawn pictures.
+    /// </summary>
+    public FigureStyle Figure { get; init; } = FigureStyle.Default;
+
+    /// <summary>
+    ///     Gets the navigation style: the outline (bookmarks) of the PDF file.
+    /// </summary>
+    public NavigationStyle Navigation { get; init; } = NavigationStyle.Default;
+
+    /// <summary>
+    ///     Gets the signatory style: the groups, columns, lines, and anchors of the blocks that list who signs the document.
+    /// </summary>
+    public SignatoryStyle Signatories { get; init; } = SignatoryStyle.Default;
+
+    /// <summary>
+    ///     Gets the revision style: the columns and text of the revision history part.
+    /// </summary>
+    public RevisionStyle Revisions { get; init; } = RevisionStyle.Default;
+
+    /// <summary>
+    ///     Gets the admonition styles by name (<c>note</c>, <c>warning</c>, and any the theme adds). The theme keeps its
+    ///     own read-only copy of the dictionary that was supplied.
+    /// </summary>
+    /// <exception cref="ArgumentNullException">Thrown when the value that is set is null.</exception>
+    public IReadOnlyDictionary<string, AdmonitionStyle> Admonitions
+    {
+        get;
+        init => field = ThemeCollections.SnapshotMap(value, nameof(Admonitions));
+    } = AdmonitionStyle.Defaults;
+
+    /// <summary>
+    ///     Finds the style of an admonition and its title.
+    /// </summary>
+    /// <param name="kind">The lower-case name of the admonition.</param>
+    /// <param name="style">Receives the style; the one of <c>note</c> for a name that no style has.</param>
+    /// <returns>The title to print: the one of the style, or the capitalized name for a name that no style has.</returns>
+    public string FindAdmonition(string kind, out AdmonitionStyle style)
+    {
+        var name = AdmonitionStyle.Aliases.TryGetValue(kind, out var alias) ? alias : kind;
+        if (Admonitions.TryGetValue(name, out var found))
+        {
+            style = found;
+            return found.Title;
+        }
+
+        style = Admonitions.TryGetValue("note", out var note) ? note : AdmonitionStyle.Defaults["note"];
+        var words = kind.Split('-', StringSplitOptions.RemoveEmptyEntries).Select(word => char.ToUpperInvariant(word[0]) + word[1..]);
+        return string.Join(' ', words);
+    }
+
+    /// <summary>
+    ///     Gets the table style in effect: the one of the theme, or the default that follows the body text.
+    /// </summary>
+    public TableStyle EffectiveTable => Table ?? TableStyle.For(Body.Text);
+
+    /// <summary>
+    ///     Gets the caption style in effect: the one of the theme, or the default that follows the body text.
+    /// </summary>
+    public CaptionStyle EffectiveCaption => Caption ?? CaptionStyle.For(Body.Text);
+
+    /// <summary>
+    ///     Gets the style of the title of a table of contents or list: the <c>toc-title</c> style, or the level-1 heading
+    ///     style without numbering room, start rule, and with room below.
+    /// </summary>
+    public BlockStyle TocTitleStyle => Styles.TryGetValue("toc-title", out var style) ? style : DefaultTocTitle();
+
+    /// <summary>
+    ///     Gets the style of the entries of one level of a table of contents: the <c>toc-N</c> style, or the body style
+    ///     (level 1 in bold with some room above).
+    /// </summary>
+    /// <param name="level">The level of the heading, 1 through 6.</param>
+    /// <returns>The block style.</returns>
+    public BlockStyle GetTocEntryStyle(int level)
+    {
+        level = Math.Clamp(level, 1, HeadingLevels);
+        return Styles.TryGetValue("toc-" + level.ToString(CultureInfo.InvariantCulture), out var style) ? style : DefaultTocEntry(level);
+    }
+
+    /// <summary>
+    ///     Gets the style that a <c>toc-N</c> or <c>toc-title</c> style starts from when the theme names it.
+    /// </summary>
+    /// <param name="name">The style name, <c>toc-title</c> or <c>toc-1</c> to <c>toc-6</c>.</param>
+    /// <returns>The block style.</returns>
+    public BlockStyle DefaultTocStyle(string name)
+    {
+        if (name == "toc-title")
+        {
+            return DefaultTocTitle();
+        }
+
+        var level = name.Length > 4 && char.IsDigit(name[4]) ? name[4] - '0' : 1;
+        return DefaultTocEntry(level);
+    }
+
+    /// <summary>
+    ///     Makes the default style of the title of a table of contents: the level-1 heading style without a page start,
+    ///     with room below, kept with the next block.
+    /// </summary>
+    /// <returns>The block style.</returns>
+    private BlockStyle DefaultTocTitle() =>
+        GetHeading(1) with { SpaceAfter = 12, StartsPage = false, StartSide = null, KeepWithNext = true };
+
+    /// <summary>
+    ///     Makes the default style of an entry of one level of a table of contents: the body text, bold with room above
+    ///     for level 1.
+    /// </summary>
+    /// <param name="level">The level of the heading, 1 through 6.</param>
+    /// <returns>The block style.</returns>
+    private BlockStyle DefaultTocEntry(int level) =>
+        new(Body.Text with { Bold = level == 1 || Body.Text.Bold }, level == 1 ? 6 : 0, 0, TextAlignment.Left);
+
+    /// <summary>
     ///     The heading field; assigned from the constructor parameter and from <c>with</c> expressions, always as a
     ///     private read-only snapshot of exactly <see cref="HeadingLevels"/> entries.
     /// </summary>
@@ -407,6 +765,28 @@ internal sealed record Theme(
     {
         get => _headings;
         init => _headings = ThemeCollections.Snapshot(value, nameof(Headings), HeadingLevels, HeadingLevels);
+    }
+
+    /// <summary>
+    ///     Finds the text style of a style name: a custom style, <c>furn</c>, <c>body</c>, <c>h1</c> to <c>h6</c>, or <c>code</c>.
+    /// </summary>
+    /// <param name="name">The style name.</param>
+    /// <returns>The text style, or <see langword="null"/> when the name is not defined.</returns>
+    public TextStyle? FindText(string name)
+    {
+        if (Styles.TryGetValue(name, out var custom))
+        {
+            return custom.Text;
+        }
+
+        return name switch
+        {
+            "furn" => Furniture.Text,
+            "body" => Body.Text,
+            "code" => Code.Text,
+            ['h', >= '1' and <= '6'] => Headings[name[1] - '1'].Text,
+            _ => null
+        };
     }
 
     /// <summary>
@@ -443,7 +823,27 @@ internal sealed record Theme(
         && List == other.List
         && Rule == other.Rule
         && Furniture == other.Furniture
-        && NumberHeadings == other.NumberHeadings;
+        && NumberHeadings == other.NumberHeadings
+        && Typography == other.Typography
+        && HeadingNumbers == other.HeadingNumbers
+        && Defaults == other.Defaults
+        && Table == other.Table
+        && Caption == other.Caption
+        && Figure == other.Figure
+        && Navigation == other.Navigation
+        && Signatories.Equals(other.Signatories)
+        && Revisions.Equals(other.Revisions)
+        && SameEntries(Fonts, other.Fonts)
+        && SameEntries(Styles, other.Styles)
+        && SameEntries(Admonitions, other.Admonitions)
+        && SameEntries(Templates, other.Templates);
+
+    /// <summary>
+    ///     Compares two dictionaries by their entries.
+    /// </summary>
+    private static bool SameEntries<T>(IReadOnlyDictionary<string, T> first, IReadOnlyDictionary<string, T> second) =>
+        first.Count == second.Count
+        && first.All(pair => second.TryGetValue(pair.Key, out var value) && EqualityComparer<T>.Default.Equals(pair.Value, value));
 
     /// <summary>
     ///     Gets a hash code that is consistent with <see cref="Equals(Theme?)"/>.
@@ -467,6 +867,17 @@ internal sealed record Theme(
         hash.Add(Rule);
         hash.Add(Furniture);
         hash.Add(NumberHeadings);
+        hash.Add(Typography);
+        hash.Add(HeadingNumbers);
+        hash.Add(Defaults);
+        hash.Add(Table);
+        hash.Add(Caption);
+        hash.Add(Figure);
+        hash.Add(Navigation);
+        hash.Add(Signatories);
+        hash.Add(Revisions);
+        hash.Add(Templates.Count);
+        hash.Add(Admonitions.Count);
         return hash.ToHashCode();
     }
 }

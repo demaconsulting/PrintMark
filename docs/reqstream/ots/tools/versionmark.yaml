@@ -19,6 +19,7 @@ sections:
             tests:
               - VersionMark_CapturesVersions
               - VersionMark_GeneratesMarkdownReport
+              - VersionMark_VersionsReport
           - id: PrintMark-OTS-VersionMark-Lint
             title: VersionMark shall validate its configuration file and report errors for invalid input.
             justification: |

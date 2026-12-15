@@ -20,11 +20,14 @@ sections:
               - SarifMark_SarifReading
               - SarifMark_MarkdownReportGeneration
           - id: PrintMark-OTS-SarifMark-Enforcement
-            title: SarifMark shall return a non-zero exit code when SARIF issues are detected.
+            title: >-
+              SarifMark shall return a non-zero exit code when invoked with --enforce and the SARIF input contains
+              reported issues.
             justification: |
-              When invoked in enforcement mode, SarifMark exits non-zero if the SARIF input
-              contains any reported issues. This enables CI pipelines to fail on detected code
-              quality violations and confirms the enforcement gate is functioning correctly.
+              When invoked with --enforce, SarifMark exits non-zero if the SARIF input contains any reported issues.
+              This is the capability that lets a CI pipeline fail on detected code quality violations. The
+              repository's CI invocation does not pass --enforce yet, so the capability is verified by
+              self-validation only (see the SarifMark design).
             tags: [ots]
             tests:
               - SarifMark_Enforcement

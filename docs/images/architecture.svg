@@ -1,122 +1,181 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="560" viewBox="0 0 1000 560" font-family="Segoe UI, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720" viewBox="0 0 1200 720">
   <!-- The architecture of PrintMark in its run-time context: the printmark tool or an application calls the public
-       entry point of the library, which runs the parser, the layout engine, and the renderer in order, and returns a
-       tagged PDF file and diagnostics. The authoritative structure is the SysML2 model under docs/sysml2/. -->
+       entry point of the library (Compiler), which runs the Project, MarkdownParser, Layout, and Rendering stages in
+       order, with Navigation and Theming supporting them, from the inputs (Markdown files, a project file, theme
+       files, and options) to the outputs (a tagged PDF file, optional PDF/A-3 identification and attachments, the page
+       count, and diagnostics). The runtime dependencies are listed below the library. The authoritative structure is
+       the SysML2 model under docs/sysml2/; the model wins when this figure and the model disagree. -->
   <defs>
-    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <style>
+      text { font-family: sans-serif; }
+      .arrow { stroke: #475569; stroke-width: 2; fill: none; marker-end: url(#a); }
+      .label { font-size: 12px; fill: #334155; }
+      .group { font-size: 13px; font-weight: bold; fill: #475569; }
+      .t { font-size: 14px; font-weight: bold; text-anchor: middle; }
+      .s { font-size: 12px; text-anchor: middle; }
+      .i { font-size: 12px; font-style: italic; text-anchor: middle; }
+      .u { font-size: 11px; font-style: italic; text-anchor: middle; fill: #475569; }
+      .box { stroke-width: 2; }
+      .grey { fill: #f1f5f9; stroke: #64748b; }
+      .amber { fill: #fef3c7; stroke: #d97706; }
+      .blue { fill: #dbeafe; stroke: #2563eb; }
+      .violet { fill: #ede9fe; stroke: #7c3aed; }
+      .green { fill: #dcfce7; stroke: #16a34a; }
+      .chip { fill: #ffffff; stroke: #16a34a; stroke-width: 1.5; }
+    </style>
+    <marker id="a" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="7" markerHeight="7" orient="auto">
       <path d="M0,0 L10,5 L0,10 z" fill="#475569"/>
     </marker>
   </defs>
-  <rect x="14" y="16" width="975" height="535" rx="28" fill="#d5dce6"/>
-  <rect x="10" y="10" width="975" height="535" rx="28" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
 
-  <g transform="translate(30,30)">
-    <!-- The two ways to call the library -->
-    <rect x="160" y="0" width="290" height="60" rx="10" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
-    <text x="305" y="26" font-size="15" font-weight="600" fill="#92400e" text-anchor="middle">printmark command-line tool</text>
-    <text x="305" y="46" font-size="12" fill="#92400e" text-anchor="middle">reads files and options, prints diagnostics</text>
-    <rect x="470" y="0" width="290" height="60" rx="10" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
-    <text x="615" y="26" font-size="15" font-weight="600" fill="#92400e" text-anchor="middle">Your application</text>
-    <text x="615" y="46" font-size="12" fill="#92400e" text-anchor="middle">calls the library API from C#</text>
-    <line x1="305" y1="64" x2="305" y2="100" stroke="#475569" stroke-width="2" marker-end="url(#a)"/>
-    <line x1="615" y1="64" x2="615" y2="100" stroke="#475569" stroke-width="2" marker-end="url(#a)"/>
-    <text x="317" y="87" font-size="12" fill="#334155">Compile</text>
-    <text x="627" y="87" font-size="12" fill="#334155">Compile</text>
+  <!-- Card -->
+  <rect x="16" y="18" width="1176" height="696" rx="22" fill="#d5dce6"/>
+  <rect x="12" y="12" width="1176" height="696" rx="22" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
 
-    <!-- The library -->
-    <rect x="160" y="104" width="600" height="308" rx="14" fill="#f8fafc" stroke="#2563eb" stroke-width="2" stroke-dasharray="8 5"/>
-    <text x="176" y="126" font-size="14" font-weight="600" fill="#2563eb">DemaConsulting.PrintMark (library)</text>
+  <!-- The two ways to call the library -->
+  <rect class="box amber" x="300" y="38" width="280" height="62" rx="10"/>
+  <text class="t" x="440" y="64" fill="#92400e">printmark command-line tool</text>
+  <text class="s" x="440" y="85" fill="#92400e">reads files and options, prints diagnostics</text>
+  <rect class="box amber" x="620" y="38" width="280" height="62" rx="10"/>
+  <text class="t" x="760" y="64" fill="#92400e">Your application</text>
+  <text class="s" x="760" y="85" fill="#92400e">calls the library API from C#</text>
+  <line class="arrow" x1="440" y1="102" x2="440" y2="136"/>
+  <line class="arrow" x1="760" y1="102" x2="760" y2="136"/>
+  <text class="label" x="452" y="124">Compile</text>
+  <text class="label" x="772" y="124">Compile</text>
 
-    <rect x="180" y="136" width="560" height="52" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
-    <text x="460" y="158" font-size="14" font-weight="600" fill="#1e3a8a" text-anchor="middle">Compiler: PrintMarkCompiler, CompileOptions, CompileResult</text>
-    <text x="460" y="177" font-size="12" fill="#1e40af" text-anchor="middle">checks the arguments, runs the stages below in order, collects the diagnostics</text>
+  <!-- Inputs -->
+  <text class="group" x="116" y="162" text-anchor="middle">Inputs</text>
+  <rect class="box grey" x="36" y="172" width="160" height="76" rx="8"/>
+  <text class="t" x="116" y="196" fill="#334155">Markdown files</text>
+  <text class="s" x="116" y="216" fill="#475569">one or more</text>
+  <rect class="box grey" x="36" y="262" width="160" height="76" rx="8"/>
+  <text class="t" x="116" y="286" fill="#334155">Project file</text>
+  <text class="s" x="116" y="306" fill="#475569">printmark.yaml or</text>
+  <text class="s" x="116" y="321" fill="#475569">Pandoc definition.yaml</text>
+  <rect class="box grey" x="36" y="352" width="160" height="76" rx="8"/>
+  <text class="t" x="116" y="376" fill="#334155">Theme files</text>
+  <text class="s" x="116" y="396" fill="#475569">YAML page templates</text>
+  <text class="s" x="116" y="411" fill="#475569">and styles</text>
+  <rect class="box grey" x="36" y="442" width="160" height="76" rx="8"/>
+  <text class="t" x="116" y="466" fill="#334155">Options</text>
+  <text class="s" x="116" y="486" fill="#475569">command line or</text>
+  <text class="s" x="116" y="501" fill="#475569">CompileOptions</text>
+  <line class="arrow" x1="198" y1="210" x2="222" y2="210"/>
+  <line class="arrow" x1="198" y1="300" x2="222" y2="300"/>
+  <line class="arrow" x1="198" y1="390" x2="222" y2="390"/>
+  <line class="arrow" x1="198" y1="480" x2="222" y2="480"/>
 
-    <!-- Parsing and the document model -->
-    <g font-size="11" fill="#1e40af" text-anchor="middle">
-      <rect x="180" y="204" width="105" height="130" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
-      <text x="232.5" y="226" font-size="12" font-weight="600" fill="#1e3a8a">MarkdownParser</text>
-      <text x="232.5" y="246">Markdig tree to</text>
-      <text x="232.5" y="261">document model,</text>
-      <text x="232.5" y="276">fallbacks for</text>
-      <text x="232.5" y="291">unsupported text</text>
-      <rect x="299" y="204" width="105" height="130" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
-      <text x="351.5" y="226" font-size="12" font-weight="600" fill="#1e3a8a">DocumentModel</text>
-      <text x="351.5" y="246">Blocks and inlines</text>
-      <text x="351.5" y="261">with the source</text>
-      <text x="351.5" y="276">file and line of</text>
-      <text x="351.5" y="291">each part</text>
-    </g>
+  <!-- The library -->
+  <rect x="224" y="140" width="752" height="420" rx="14" fill="#f8fafc" stroke="#2563eb" stroke-width="2" stroke-dasharray="8 5"/>
+  <text x="240" y="162" font-size="14" font-weight="bold" fill="#2563eb">DemaConsulting.PrintMark (library)</text>
 
-    <!-- Layout and rendering subsystems -->
-    <g font-size="11" fill="#5b21b6" text-anchor="middle">
-      <rect x="418" y="204" width="185" height="130" rx="8" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
-      <text x="510.5" y="226" font-size="14" font-weight="600" fill="#4c1d95">Layout</text>
-      <text x="510.5" y="242" font-style="italic">model to pages of boxes</text>
-      <text x="510.5" y="262">FontLibrary</text>
-      <text x="510.5" y="277">LineBreaker</text>
-      <text x="510.5" y="292">BlockLayouter</text>
-      <text x="510.5" y="307">Paginator</text>
-      <text x="510.5" y="322">PageLayout</text>
-      <rect x="617" y="204" width="123" height="130" rx="8" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
-      <text x="678.5" y="226" font-size="14" font-weight="600" fill="#4c1d95">Rendering</text>
-      <text x="678.5" y="242" font-style="italic">pages to PDF</text>
-      <text x="678.5" y="262">PdfRenderer</text>
-      <text x="678.5" y="277">StructureTagger</text>
-    </g>
-    <line x1="287" y1="269" x2="297" y2="269" stroke="#475569" stroke-width="2" marker-end="url(#a)"/>
-    <line x1="406" y1="269" x2="416" y2="269" stroke="#475569" stroke-width="2" marker-end="url(#a)"/>
-    <line x1="605" y1="269" x2="615" y2="269" stroke="#475569" stroke-width="2" marker-end="url(#a)"/>
+  <rect class="box blue" x="240" y="174" width="720" height="50" rx="8"/>
+  <text class="t" x="600" y="196" fill="#1e3a8a">Compiler: PrintMarkCompiler, CompileOptions, CompileResult</text>
+  <text class="s" x="600" y="214" fill="#1e40af">checks the arguments, runs the stages below in order, collects the diagnostics</text>
 
-    <!-- Theming feeds the layout -->
-    <g font-size="11" fill="#5b21b6" text-anchor="middle">
-      <rect x="458" y="352" width="145" height="46" rx="8" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
-      <text x="530.5" y="372" font-size="13" font-weight="600" fill="#4c1d95">Theming</text>
-      <text x="530.5" y="388">Theme, BuiltInTheme</text>
-    </g>
-    <line x1="530" y1="350" x2="530" y2="338" stroke="#475569" stroke-width="2" marker-end="url(#a)"/>
+  <!-- The four stages -->
+  <rect class="box blue" x="240" y="240" width="162" height="180" rx="8"/>
+  <text class="t" x="321" y="264" fill="#1e3a8a">Project</text>
+  <text class="i" x="321" y="282" fill="#1e40af">loads the document</text>
+  <g class="s" fill="#1e40af">
+    <text x="321" y="308">Reads a project file or</text>
+    <text x="321" y="324">Pandoc defaults, layers</text>
+    <text x="321" y="340">the metadata, lists the</text>
+    <text x="321" y="356">parts and attachments</text>
+  </g>
+  <rect class="box blue" x="426" y="240" width="162" height="180" rx="8"/>
+  <text class="t" x="507" y="264" fill="#1e3a8a">MarkdownParser</text>
+  <text class="i" x="507" y="282" fill="#1e40af">text to DocumentModel</text>
+  <g class="s" fill="#1e40af">
+    <text x="507" y="308">Markdig tree to blocks</text>
+    <text x="507" y="324">and inlines with their</text>
+    <text x="507" y="340">source lines; readable</text>
+    <text x="507" y="356">text for unsupported</text>
+    <text x="507" y="372">Markdown</text>
+  </g>
+  <rect class="box violet" x="612" y="240" width="162" height="180" rx="8"/>
+  <text class="t" x="693" y="264" fill="#4c1d95">Layout</text>
+  <text class="i" x="693" y="282" fill="#5b21b6">model to pages of boxes</text>
+  <g class="s" fill="#5b21b6">
+    <text x="693" y="308">fonts, line breaking,</text>
+    <text x="693" y="324">blocks, tables,</text>
+    <text x="693" y="340">pictures, and</text>
+    <text x="693" y="356">pagination</text>
+  </g>
+  <rect class="box violet" x="798" y="240" width="162" height="180" rx="8"/>
+  <text class="t" x="879" y="264" fill="#4c1d95">Rendering</text>
+  <text class="i" x="879" y="282" fill="#5b21b6">pages to tagged PDF</text>
+  <g class="s" fill="#5b21b6">
+    <text x="879" y="308">draws pages and text,</text>
+    <text x="879" y="324">tags the structure,</text>
+    <text x="879" y="340">writes the outline,</text>
+    <text x="879" y="356">PDF/A-3, and</text>
+    <text x="879" y="372">attachments</text>
+  </g>
+  <line class="arrow" x1="404" y1="330" x2="424" y2="330"/>
+  <line class="arrow" x1="590" y1="330" x2="610" y2="330"/>
+  <line class="arrow" x1="776" y1="330" x2="796" y2="330"/>
 
-    <!-- What the library is built on -->
-    <line x1="232" y1="336" x2="232" y2="432" stroke="#475569" stroke-width="2" marker-end="url(#a)"/>
-    <text x="242" y="428" font-size="12" fill="#334155">parses with</text>
-    <line x1="440" y1="336" x2="440" y2="432" stroke="#475569" stroke-width="2" marker-end="url(#a)"/>
-    <text x="450" y="428" font-size="12" fill="#334155">measures and embeds</text>
-    <line x1="678" y1="336" x2="678" y2="432" stroke="#475569" stroke-width="2" marker-end="url(#a)"/>
-    <text x="688" y="428" font-size="12" fill="#334155">writes with</text>
+  <!-- Navigation and theming support the stages -->
+  <rect class="box blue" x="426" y="446" width="162" height="90" rx="8"/>
+  <text class="t" x="507" y="470" fill="#1e3a8a">Navigation</text>
+  <g class="s" fill="#1e40af">
+    <text x="507" y="490">heading anchors and</text>
+    <text x="507" y="506">link targets for the parser,</text>
+    <text x="507" y="522">layout, and renderer</text>
+  </g>
+  <line class="arrow" x1="507" y1="444" x2="507" y2="424"/>
+  <rect class="box violet" x="612" y="446" width="162" height="90" rx="8"/>
+  <text class="t" x="693" y="470" fill="#4c1d95">Theming</text>
+  <g class="s" fill="#5b21b6">
+    <text x="693" y="490">page templates, styles,</text>
+    <text x="693" y="506">and the built-in theme</text>
+    <text x="693" y="522">for the layout</text>
+  </g>
+  <line class="arrow" x1="693" y1="444" x2="693" y2="424"/>
 
-    <g text-anchor="middle">
-      <rect x="160" y="436" width="180" height="60" rx="8" fill="#f1f5f9" stroke="#64748b" stroke-width="2"/>
-      <text x="250" y="462" font-size="15" font-weight="600" fill="#334155">Markdig</text>
-      <text x="250" y="482" font-size="12" fill="#475569">Markdown parser</text>
-      <rect x="370" y="436" width="180" height="60" rx="8" fill="#f1f5f9" stroke="#64748b" stroke-width="2"/>
-      <text x="460" y="462" font-size="15" font-weight="600" fill="#334155">Liberation Fonts</text>
-      <text x="460" y="482" font-size="12" fill="#475569">bundled typefaces</text>
-      <rect x="580" y="436" width="180" height="60" rx="8" fill="#f1f5f9" stroke="#64748b" stroke-width="2"/>
-      <text x="670" y="462" font-size="12" font-weight="600" fill="#334155">DemaConsulting.PdfKit.Core</text>
-      <text x="670" y="482" font-size="12" fill="#475569">PDF writing</text>
-    </g>
+  <!-- Outputs -->
+  <text class="group" x="1087" y="162" text-anchor="middle">Outputs</text>
+  <rect class="box green" x="1004" y="172" width="166" height="232" rx="12"/>
+  <rect class="chip" x="1014" y="188" width="146" height="30" rx="5"/>
+  <text class="s" x="1087" y="208" fill="#14532d">Tagged PDF (PDF/UA)</text>
+  <rect class="chip" x="1014" y="228" width="146" height="30" rx="5"/>
+  <text class="s" x="1087" y="248" fill="#14532d">PDF/A-3 (optional)</text>
+  <rect class="chip" x="1014" y="268" width="146" height="30" rx="5"/>
+  <text class="s" x="1087" y="288" fill="#14532d">Attachments (optional)</text>
+  <rect class="chip" x="1014" y="308" width="146" height="30" rx="5"/>
+  <text class="s" x="1087" y="328" fill="#14532d">Page count</text>
+  <rect class="chip" x="1014" y="348" width="146" height="30" rx="5"/>
+  <text class="s" x="1087" y="368" fill="#14532d">Diagnostics</text>
+  <line class="arrow" x1="978" y1="288" x2="1002" y2="288"/>
 
-    <!-- Inputs -->
-    <text x="70" y="146" font-size="13" font-weight="600" fill="#475569" text-anchor="middle">Inputs</text>
-    <rect x="0" y="160" width="140" height="60" rx="6" fill="#f1f5f9" stroke="#64748b" stroke-width="2"/>
-    <text x="70" y="186" font-size="15" font-weight="600" fill="#334155" text-anchor="middle">Markdown files</text>
-    <text x="70" y="206" font-size="12" fill="#475569" text-anchor="middle">one or more</text>
-    <line x1="144" y1="190" x2="156" y2="190" stroke="#475569" stroke-width="2" marker-end="url(#a)"/>
-    <rect x="0" y="240" width="140" height="60" rx="6" fill="#f1f5f9" stroke="#64748b" stroke-width="2"/>
-    <text x="70" y="266" font-size="15" font-weight="600" fill="#334155" text-anchor="middle">Options</text>
-    <text x="70" y="286" font-size="12" fill="#475569" text-anchor="middle">title, page size, ...</text>
-    <line x1="144" y1="270" x2="156" y2="270" stroke="#475569" stroke-width="2" marker-end="url(#a)"/>
-
-    <!-- Outputs -->
-    <rect x="790" y="150" width="135" height="150" rx="12" fill="#dcfce7" stroke="#16a34a" stroke-width="2"/>
-    <text x="857.5" y="176" font-size="16" font-weight="600" fill="#166534" text-anchor="middle">Outputs</text>
-    <g font-size="12" fill="#14532d" text-anchor="middle">
-      <rect x="802" y="190" width="111" height="26" rx="5" fill="#ffffff" stroke="#16a34a"/>
-      <text x="857.5" y="208">Tagged PDF file</text>
-      <rect x="802" y="222" width="111" height="26" rx="5" fill="#ffffff" stroke="#16a34a"/>
-      <text x="857.5" y="240">Page count</text>
-      <rect x="802" y="254" width="111" height="26" rx="5" fill="#ffffff" stroke="#16a34a"/>
-      <text x="857.5" y="272">Diagnostics</text>
-    </g>
-    <line x1="764" y1="225" x2="786" y2="225" stroke="#475569" stroke-width="2" marker-end="url(#a)"/>
+  <!-- Runtime dependencies -->
+  <text class="group" x="36" y="596">Runtime dependencies</text>
+  <g>
+    <rect class="box grey" x="36" y="608" width="172" height="82" rx="8"/>
+    <text class="t" x="122" y="632" fill="#334155">YamlDotNet</text>
+    <text class="s" x="122" y="650" fill="#475569">reads YAML files</text>
+    <text class="u" x="122" y="670">used by Project</text>
+    <rect class="box grey" x="227" y="608" width="172" height="82" rx="8"/>
+    <text class="t" x="313" y="632" fill="#334155">Markdig</text>
+    <text class="s" x="313" y="650" fill="#475569">parses Markdown</text>
+    <text class="u" x="313" y="670">used by MarkdownParser</text>
+    <rect class="box grey" x="418" y="608" width="172" height="82" rx="8"/>
+    <text class="t" x="504" y="632" fill="#334155">Liberation Fonts</text>
+    <text class="s" x="504" y="650" fill="#475569">bundled typefaces</text>
+    <text class="u" x="504" y="670">used by Layout and Theming</text>
+    <rect class="box grey" x="610" y="608" width="172" height="82" rx="8"/>
+    <text class="t" x="696" y="632" fill="#334155">CanvasNet</text>
+    <text class="s" x="696" y="650" fill="#475569">draws SVG and diagrams</text>
+    <text class="u" x="696" y="670">used by Layout (pictures)</text>
+    <rect class="box grey" x="801" y="608" width="172" height="82" rx="8"/>
+    <text class="t" x="887" y="632" fill="#334155">PdfKit</text>
+    <text class="s" x="887" y="650" fill="#475569">writes and measures PDF</text>
+    <text class="u" x="887" y="670">used by Rendering and Layout</text>
+    <rect class="box grey" x="992" y="608" width="172" height="82" rx="8"/>
+    <text class="t" x="1078" y="632" fill="#334155">FileScope</text>
+    <text class="s" x="1078" y="650" fill="#475569">safe file access</text>
+    <text class="u" x="1078" y="670">scopes all file access</text>
   </g>
 </svg>

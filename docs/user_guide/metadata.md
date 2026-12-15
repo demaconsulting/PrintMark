@@ -1,0 +1,156 @@
+# Metadata and Fields
+
+The metadata of a document is a tree of values: the title, the authors, the version, and any key that you add. PrintMark
+writes some of it into the PDF file, and it prints any of it, as *fields*, in headers, footers, covers, and file names.
+
+## Where Metadata Comes From
+
+Metadata is layered. A value that is written at a higher level replaces the same value at a lower one. From the lowest
+to the highest level the sources are:
+
+| Level | Source | Where it is written |
+| ----- | ------------------------------------ | ------------------------------------------------------------- |
+| 1 | Front matter of the Markdown files | A YAML block at the very start of a file, in file order |
+| 2 | Metadata files | `metadata-files` of the project, in order |
+| 3 | The language, then the inline metadata | `language`, then `metadata` of the project |
+| 4 | The command line | `--meta`, `--subject`, `--language`, `--keywords`, `--title`, `--author` |
+
+This order differs from Pandoc, where a metadata block inside a document beats a metadata file. In PrintMark the front
+matter is the lowest level, so a project, or the command line of a build, can set the title, the version, or the
+document number without editing the Markdown files, which other documents may share. At every level a map merges by
+key with the levels below it, and a scalar or a list replaces the value below. A later front matter block replaces an
+earlier one. See *Importing Pandoc Defaults Files* for the Pandoc keys that map to these levels.
+
+```yaml
+# metadata.yaml, level 2
+title: Orchid Control Unit
+version: "3.3.0"
+author:
+  - {name: R. Delacroix, role: Firmware lead}
+```
+
+With `metadata: {version: "3.4.0"}` in the project and `--meta author.0.role="Lead engineer"` on the command line, the
+document has version 3.4.0 and a first author whose role is "Lead engineer". A `--meta` key is a path into the tree:
+dots separate the keys, and a number picks an item of a list.
+
+### Front Matter
+
+A block that starts on the first line of a Markdown file with `---` and ends with `---` is read as YAML metadata, and it
+is not printed. The block must be a map of keys. A problem in a front matter block is a warning, not an error, and the
+file still prints. A metadata file and a project follow the stricter rules of *The YAML That PrintMark Reads* in the
+*Project Files* chapter, and a problem there is an error.
+
+The front matter is read the same way in every build: for a project, for plain Markdown files, and for the library call
+that compiles Markdown sources. Plain files need no `--meta`, `--theme`, or `--strict` for it. The `title`, `author`,
+`subject`, `keywords`, and `language` (or `lang`) of the front matter fill the properties of the PDF file wherever
+`--title`, `--author`, `--subject`, `--keywords`, `--language`, and `--meta` (or the options of the library) give no
+value, and the other keys are available as fields in headers and footers. A language that is not a language tag, such
+as `english`, is an error in the front matter as it is in a project.
+
+```markdown
+---
+title: Boot Sequence
+hero: images/boot.png
+---
+
+# Boot Sequence
+```
+
+### The Value none
+
+The plain word `none` in a metadata file, a front matter block, or a project means "deliberately empty". The field has
+the empty text, and no diagnostic reports it. A key that is missing is different: its field is reported (`PM0015`)
+unless it has a default.
+
+## Metadata That PrintMark Reads
+
+Most keys are yours to choose. These are read by PrintMark itself:
+
+| Key | Used for |
+| ------------------------------ | ------------------------------------------------------------------------------ |
+| `title` | The PDF title, the header text, and the `{title}` field |
+| `author` | The PDF author: a text, a list of texts, or a list of maps with `name`, joined with ", " |
+| `subject`, else `description` | The PDF subject |
+| `keywords` | The PDF keywords: a list, or one comma-separated text |
+| `language`, else `lang` | The language of the text, a tag such as `en-GB`, for screen readers |
+| `date` | The document date that PDF/A and attachments record, in an ISO format such as `2026-11-30` |
+| `author`, `reviewer`, `approver` | The default signature groups, see *Signatories, Revisions, and Attachments* |
+| `revisions` | The list of the revision history |
+
+Without a `title`, the title is the text of the first level-1 heading, then the name of the first input file without its
+folder and extension, then `Untitled`.
+
+## Fields
+
+A field is a placeholder in a piece of text that PrintMark fills in. Fields are written in braces:
+
+| Syntax | Meaning |
+| -------------------- | ------------------------------------------------------------------------------------ |
+| `{name}` | The value of the metadata key `name` |
+| `{author.0.name}` | A path into the tree: dots separate keys, and a number picks an item of a list |
+| `{author.*.name}` | Every key or item at the `*`, joined with ", " |
+| `{{` and `}}` | A literal `{` and `}` |
+
+A field may have a default, which is written after a bar and is used when the value is missing or empty: `{status|-}`
+prints a hyphen when there is no `status`. The default `{subtitle|}` is empty, so nothing is printed and nothing is
+reported.
+
+A list or a map expands to all its text values, joined with ", ". A field that is missing and has no default expands to
+nothing and is reported as a note (`PM0015`), or as a warning in strict mode, so a typo does not go unnoticed. A
+template with a brace that does not pair, or a bad field name, is an error (`PM0016`).
+
+### The Fields of a Page
+
+A header, a footer, and a layer print these fields besides the metadata. They are only known while the pages are laid
+out, so they cannot be used in the `output` of a project:
+
+| Field | Value |
+| ----------------- | ------------------------------------------------------------------------------------- |
+| `{page}` | The label of the page in its run, in the style of the run and with its prefix |
+| `{page.number}` | The number of the page in its run, in digits |
+| `{pages}` | The number of numbered pages of the run, counted from its last restart |
+| `{pages.total}` | The number of pages of the whole file |
+| `{physical-page}` | The position of the page in the file, starting at 1 |
+| `{section}` | The text of the last level-1 heading that starts on or before the page |
+| `{section-number}` | The number of that heading, when headings are numbered |
+| `{part}` | The id of the part that the page belongs to |
+
+An inserted blank page that takes no number (`blanks: skip` in its run) has an empty `{page}`. The built-in footer
+prints `Page {page} of {pages}`.
+
+### The Fields of a Part
+
+A content part adds fields that start with `part.`. They are known when the project is loaded, so they work in layers
+and in headers and footers of any page of the part:
+
+| Field | Value |
+| ------------------ | ---------------------------------------------------------------------------------------- |
+| `{part.id}` | The id of the part |
+| `{part.index}` | The position of the part in the project, starting at 1 |
+| `{part.chapter}` | The number of the part among the content parts, starting at 1 |
+| `{part.file}` | The name of the first file of the part, without folder and extension |
+| `{part.title}` | The `title` of the front matter of the part, else its first level-1 heading, else its file name |
+| `{part.<key>}` | Any other key of the front matter of the files of the part, such as `{part.hero}` |
+
+The front matter of the files of a part is flattened, so a nested key is written with dots. A later file of the part
+replaces an earlier one. A chapter opener that shows a picture and a label from the front matter of its file uses them
+this way:
+
+```yaml
+layers:
+  - {id: banner, kind: image, src: "{part.hero}", box: {left: 0, right: 0, top: 0, height: 2in}}
+  - {id: label, kind: text, when: "{part.label}", box: {left: 1in, top: 2.2in}, text: "{part.label}"}
+```
+
+### Where Fields Work
+
+| Place | Which fields |
+| ------------------------------------------- | --------------------------------------------------------------- |
+| `output` of a project | The metadata, and no page fields |
+| Header and footer cells of a page template | The metadata, the part fields, and the page fields |
+| `text` of a text layer, and its `when` | The same; a layer with a `when` is drawn only when it is not empty |
+| `src` of an image layer | The same, so a picture can come from the front matter |
+| `empty` of a signature group | The metadata; see *Signatories, Revisions, and Attachments* |
+
+The patterns of the e-signature anchors and the names of the signature fields do not use fields; they use their own
+three placeholders `{n}`, `{group}`, and `{index}`.

@@ -2,7 +2,9 @@ using System.Globalization;
 using System.Xml;
 using System.Xml.Linq;
 using DemaConsulting.PdfKit;
+using DemaConsulting.PdfKit.Signing;
 using DemaConsulting.PrintMark.Layout;
+using DemaConsulting.PrintMark.Project;
 using DemaConsulting.PrintMark.Theming;
 
 namespace DemaConsulting.PrintMark.Rendering;
@@ -21,6 +23,9 @@ namespace DemaConsulting.PrintMark.Rendering;
 ///     identical from run to run.
 /// </param>
 /// <param name="CompressStreams">Whether the streams of the PDF file are compressed.</param>
+/// <param name="PdfA">The PDF/A-3 conformance level to identify the file with, or <see langword="null"/> for none.</param>
+/// <param name="Attachments">The files to embed, or <see langword="null"/> for none.</param>
+/// <param name="AttachmentDate">The creation and modification date recorded for the embedded files; they carry none when <see langword="null"/>.</param>
 internal sealed record RenderSettings(
     string Title,
     string? Author,
@@ -28,7 +33,10 @@ internal sealed record RenderSettings(
     IReadOnlyList<string> Keywords,
     string Language,
     DateTimeOffset? CreationDate,
-    bool CompressStreams = true);
+    bool CompressStreams = true,
+    PdfAConformance? PdfA = null,
+    IReadOnlyList<AttachmentFile>? Attachments = null,
+    DateTimeOffset? AttachmentDate = null);
 
 /// <summary>
 ///     The product of rendering: the bytes of the PDF file and what went wrong while writing it.
@@ -100,6 +108,27 @@ internal sealed class PdfRenderer
     private readonly PdfDocument _document;
 
     /// <summary>
+    ///     The zero-based index of the page being drawn.
+    /// </summary>
+    private int _pageIndex;
+
+    /// <summary>
+    ///     The height of the page being drawn, which the conversion from the top-down layout coordinates needs.
+    /// </summary>
+    private double _pageHeight;
+
+    /// <summary>
+    ///     The names of the destinations that the pages define, known before the first page is drawn so that a link can
+    ///     point forward.
+    /// </summary>
+    private readonly HashSet<string> _known;
+
+    /// <summary>
+    ///     The destinations of the pages with the page they are on and the height of that page.
+    /// </summary>
+    private readonly List<(PdfPage Page, double PageHeight, PlacedDestination Destination)> _destinations = [];
+
+    /// <summary>
     ///     Initializes a new instance of the <see cref="PdfRenderer"/> class for one rendering.
     /// </summary>
     /// <param name="layout">The layout to draw.</param>
@@ -109,6 +138,25 @@ internal sealed class PdfRenderer
         _layout = layout;
         _document = document;
         _tagger = new StructureTagger(document.StructureBuilder);
+        _known = layout.Pages
+            .SelectMany(page => page.Items.OfType<PlacedDestination>())
+            .Select(destination => destination.Name)
+            .ToHashSet(StringComparer.Ordinal);
+    }
+
+    /// <summary>
+    ///     Tells whether a PDF/A level cannot be claimed for a layout: it has visible empty signature fields, which have
+    ///     no appearance, so the file would not conform (ISO 19005-3, 6.3.3). The renderer then reports an error and
+    ///     leaves the PDF/A identification out; the compiler skips the PDF/A checker for such a file.
+    /// </summary>
+    /// <param name="layout">The layout to draw. Must not be null.</param>
+    /// <returns><see langword="true"/> when the layout has at least one signature field.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="layout"/> is null.</exception>
+    internal static bool RefusesPdfA(PageLayout layout)
+    {
+        ArgumentNullException.ThrowIfNull(layout);
+
+        return layout.Pages.Any(page => page.Items.OfType<PlacedSignatureField>().Any());
     }
 
     /// <summary>
@@ -121,6 +169,11 @@ internal sealed class PdfRenderer
     /// <exception cref="ArgumentException">
     ///     Thrown when the title or the language of <paramref name="settings"/> is null, empty, or white space.
     /// </exception>
+    /// <remarks>
+    ///     A PDF/A level together with visible empty signature fields cannot give a conforming file: an empty field has
+    ///     no appearance, which ISO 19005-3 (6.3.3) requires for every visible field. That combination is reported once
+    ///     as an error, and the file then carries no PDF/A identification, so it makes no claim that it cannot keep.
+    /// </remarks>
     public static RenderedPdf Render(PageLayout layout, RenderSettings settings)
     {
         ArgumentNullException.ThrowIfNull(layout);
@@ -128,11 +181,25 @@ internal sealed class PdfRenderer
         ArgumentException.ThrowIfNullOrWhiteSpace(settings.Title);
         ArgumentException.ThrowIfNullOrWhiteSpace(settings.Language);
 
+        // The identification is decided before the metadata is written: it cannot be taken back afterwards
+        var fieldsConflict = settings.PdfA is not null && RefusesPdfA(layout);
+
         using var document = PdfDocument.Create();
-        ApplyMetadata(document, settings);
+        ApplyMetadata(document, settings, identifyPdfA: !fieldsConflict);
 
         var renderer = new PdfRenderer(layout, document);
+        if (fieldsConflict)
+        {
+            renderer._diagnostics.Add(new Diagnostic(
+                DiagnosticSeverity.Error,
+                DiagnosticCodes.SignatoryProblem,
+                "PDF/A cannot be combined with empty signature fields: they have no appearance, which PDF/A (ISO 19005-3, 6.3.3) requires for every visible field, so the file would not conform; turn off 'signature-fields' or 'pdfa'.",
+                null,
+                null));
+        }
+
         renderer.DrawPages();
+        AddAttachments(document, settings);
 
         var bytes = document.ToArray(new PdfSaveOptions { CompressStreams = settings.CompressStreams });
         return new RenderedPdf(bytes, renderer._diagnostics);
@@ -143,7 +210,11 @@ internal sealed class PdfRenderer
     /// </summary>
     /// <param name="document">The document to describe.</param>
     /// <param name="settings">The metadata.</param>
-    private static void ApplyMetadata(PdfDocument document, RenderSettings settings)
+    /// <param name="identifyPdfA">
+    ///     Whether the PDF/A level of <paramref name="settings"/> is written; <see langword="false"/> leaves the file
+    ///     without a PDF/A claim.
+    /// </param>
+    private static void ApplyMetadata(PdfDocument document, RenderSettings settings, bool identifyPdfA)
     {
         // The XMP packet must exist before the PDF/UA identification is added, which extends it instead of replacing it
         document.SetXmpMetadata(BuildXmp(settings));
@@ -161,6 +232,35 @@ internal sealed class PdfRenderer
         {
             info.CreationDate = date;
             info.ModificationDate = date;
+        }
+
+        // PDF/A synchronizes the XMP packet with the information dictionary, so it comes after both are complete
+        if (identifyPdfA && settings.PdfA is { } level)
+        {
+            document.EnablePdfA(level);
+        }
+    }
+
+    /// <summary>
+    ///     Embeds the attachments as associated files, with the fixed date of the settings so that output is reproducible.
+    /// </summary>
+    /// <param name="document">The document that receives the files.</param>
+    /// <param name="settings">The attachments and their date.</param>
+    private static void AddAttachments(PdfDocument document, RenderSettings settings)
+    {
+        foreach (var attachment in settings.Attachments ?? [])
+        {
+            document.EmbeddedFileBuilder.Add(
+                attachment.Name,
+                attachment.Bytes,
+                new PdfEmbeddedFileOptions
+                {
+                    MediaType = attachment.MediaType,
+                    Description = attachment.Description,
+                    Created = settings.AttachmentDate,
+                    Modified = settings.AttachmentDate,
+                    Relationship = attachment.Relationship
+                });
         }
     }
 
@@ -256,14 +356,67 @@ internal sealed class PdfRenderer
     {
         foreach (var page in _layout.Pages)
         {
-            var pdfPage = _document.AddPage(new PdfRectangle(0, 0, _layout.Setup.Width, _layout.Setup.Height));
+            _pageIndex = _document.PageCount;
+            var width = page.Geometry?.Width ?? _layout.Setup.Width;
+            _pageHeight = page.Geometry?.Height ?? _layout.Setup.Height;
+            var pdfPage = _document.AddPage(new PdfRectangle(0, 0, width, _pageHeight));
             var content = pdfPage.BeginContent();
             DrawPage(page, pdfPage, content);
             content.Finish();
+            _destinations.AddRange(page.Items.OfType<PlacedDestination>().Select(destination => (pdfPage, _pageHeight, destination)));
+        }
+
+        RegisterNavigation();
+
+        if (_layout.Labels is { Count: > 0 } labels)
+        {
+            _document.SetPageLabels(labels.Select(label => new PdfPageLabelRange(
+                label.StartPageIndex,
+                label.Style switch
+                {
+                    PageNumberStyle.Arabic => PdfPageLabelStyle.DecimalArabic,
+                    PageNumberStyle.LowerRoman => PdfPageLabelStyle.LowerRoman,
+                    PageNumberStyle.UpperRoman => PdfPageLabelStyle.UpperRoman,
+                    PageNumberStyle.LowerAlpha => PdfPageLabelStyle.LowerLetters,
+                    PageNumberStyle.UpperAlpha => PdfPageLabelStyle.UpperLetters,
+                    _ => PdfPageLabelStyle.None
+                },
+                label.Prefix,
+                label.FirstNumber)));
         }
 
         // Elements that run over several pages stay open until here; every element must end before the file is saved
         _tagger.Finish();
+    }
+
+    /// <summary>
+    ///     Registers the named destinations of the pages and writes the outline (the bookmarks) from the headings.
+    /// </summary>
+    private void RegisterNavigation()
+    {
+        // A little room above the row lets the heading land with its space above it instead of touching the window edge
+        const double landingMargin = 4;
+        var targets = new Dictionary<string, PdfDestinationTarget>(StringComparer.Ordinal);
+        foreach (var (page, pageHeight, destination) in _destinations.OrderBy(entry => entry.Destination.Name, StringComparer.Ordinal))
+        {
+            var top = Math.Min(pageHeight, pageHeight - destination.Bounds.Y + landingMargin);
+            var target = PdfDestinationTarget.Position(page, 0, top);
+            targets[destination.Name] = target;
+            _document.NamedDestinationBuilder.Set(destination.Name, target);
+        }
+
+        // The outline nests by depth; the layout gives depths without gaps, so the parent of an entry is the last
+        // entry of the depth above it
+        var parents = new List<PdfOutlineItemBuilder>();
+        foreach (var entry in _layout.Outline.Where(entry => targets.ContainsKey(entry.Dest)))
+        {
+            var depth = Math.Clamp(entry.Depth, 1, parents.Count + 1);
+            var item = depth == 1
+                ? _document.OutlineBuilder.Add(entry.Title, targets[entry.Dest], entry.IsOpen)
+                : parents[depth - 2].Add(entry.Title, targets[entry.Dest], entry.IsOpen);
+            parents.RemoveRange(depth - 1, parents.Count - (depth - 1));
+            parents.Add(item);
+        }
     }
 
     /// <summary>
@@ -275,6 +428,12 @@ internal sealed class PdfRenderer
     private void DrawPage(Page page, PdfPage pdfPage, PdfContentBuilder content)
     {
         var items = page.Items;
+
+        // Decoration of the layers that goes behind the content (and the boxes of the header and footer cells)
+        foreach (var decoration in items.OfType<PlacedDecoration>().Where(item => !item.Over))
+        {
+            DrawDecoration(pdfPage, content, decoration);
+        }
 
         // Panels and bars are drawn first, in as few rectangles as possible: a panel that layout cut into one rectangle
         // per line would show hairline seams between the lines in some viewers, and nothing is ever drawn under text
@@ -294,12 +453,205 @@ internal sealed class PdfRenderer
                     // The clickable areas of a line directly follow the line in the layout
                     DrawContent(pdfPage, content, text, FollowingLinks(items, i + 1));
                     break;
+                case PlacedText { Role: ItemRole.Decoration } decoration:
+                    // Text that is not part of the structure, such as the repeated header of a table
+                    DrawDecorationText(content, decoration, false);
+                    break;
+                case PlacedCellAnchor anchor:
+                    // An empty table cell draws nothing but must exist in the structure
+                    _tagger.Enter(anchor.Node);
+                    break;
+                case PlacedSignatureField field:
+                    AddSignatureField(pdfPage, field);
+                    break;
+                case PlacedImage picture:
+                    DrawFigure(content, picture);
+                    break;
                 case PlacedText text:
                     DrawRunning(content, text);
                     break;
             }
 
             // Fills were drawn above; link areas are handled together with their line of text and need no drawing
+        }
+
+        foreach (var decoration in items.OfType<PlacedDecoration>().Where(item => item.Over))
+        {
+            DrawDecoration(pdfPage, content, decoration);
+        }
+    }
+
+    /// <summary>
+    ///     Adds an empty PDF signature field to the page and puts its widget into the structure as a form element of the cell,
+    ///     so that assistive technology reaches it. A field that cannot be added (a name that is used twice) is reported and skipped.
+    /// </summary>
+    /// <param name="pdfPage">The PDF page.</param>
+    /// <param name="field">The field.</param>
+    private void AddSignatureField(PdfPage pdfPage, PlacedSignatureField field)
+    {
+        var cell = _tagger.Enter(field.Node);
+        var bounds = field.Bounds;
+        var rectangle = new PdfRectangle(bounds.X, _pageHeight - bounds.Bottom, bounds.X + bounds.Width, _pageHeight - bounds.Y);
+        try
+        {
+            PdfDocumentSigner.AddEmptySignatureField(_document, field.Name, _pageIndex, rectangle);
+        }
+        catch (Exception ex) when (ex is ArgumentException or PdfSigningException)
+        {
+            _diagnostics.Add(new Diagnostic(
+                DiagnosticSeverity.Warning,
+                DiagnosticCodes.SignatoryProblem,
+                $"The signature field '{field.Name}' was left out: {ex.Message}",
+                null,
+                null));
+            return;
+        }
+
+        var annotations = pdfPage.GetAnnotations();
+        var form = _document.StructureBuilder.BeginElement(PdfStandardStructureType.Form, cell);
+        form.AddAnnotation(pdfPage, annotations[^1]);
+        form.End();
+    }
+
+    /// <summary>
+    ///     Draws one piece of layer decoration: opacity, rotation, and clipping are set for it alone.
+    /// </summary>
+    /// <param name="pdfPage">The PDF page.</param>
+    /// <param name="content">The content builder.</param>
+    /// <param name="item">The decoration.</param>
+    private void DrawDecoration(PdfPage pdfPage, PdfContentBuilder content, PlacedDecoration item)
+    {
+        var bounds = item.Bounds;
+        content.SaveState();
+        if (item.Opacity < 1)
+        {
+            content.SetGraphicsState(new PdfExtGState { FillAlpha = item.Opacity, StrokeAlpha = item.Opacity });
+        }
+
+        if (item.Rotate != 0)
+        {
+            var centerX = bounds.X + (bounds.Width / 2);
+            var centerY = _pageHeight - (bounds.Y + (bounds.Height / 2));
+            content.Translate(centerX, centerY).Rotate(item.Rotate).Translate(-centerX, -centerY);
+        }
+
+        switch (item)
+        {
+            case PlacedShape shape:
+                DrawShape(content, shape);
+                break;
+            case PlacedPicture picture:
+                content.Rectangle(bounds.X, _pageHeight - bounds.Bottom, bounds.Width, bounds.Height).Clip().EndPath();
+                using (content.Artifact(PdfArtifactType.Layout))
+                {
+                    content.DrawImage(
+                        picture.Image,
+                        picture.Draw.X,
+                        _pageHeight - picture.Draw.Bottom,
+                        picture.Draw.Width,
+                        picture.Draw.Height);
+                }
+
+                break;
+            case PlacedTextBlock block:
+                content.Rectangle(bounds.X, _pageHeight - bounds.Bottom, bounds.Width, bounds.Height).Clip().EndPath();
+                foreach (var line in block.Lines)
+                {
+                    if (line.Role == ItemRole.Content)
+                    {
+                        DrawContent(pdfPage, content, line, []);
+                    }
+                    else
+                    {
+                        DrawDecorationText(content, line, block.Watermark);
+                    }
+                }
+
+                break;
+        }
+
+        content.RestoreState();
+    }
+
+    /// <summary>
+    ///     Draws the picture of a figure, tagged with its figure element, or as an artifact when it is decoration.
+    /// </summary>
+    /// <param name="content">The content builder.</param>
+    /// <param name="picture">The picture.</param>
+    private void DrawFigure(PdfContentBuilder content, PlacedImage picture)
+    {
+        var bounds = picture.Bounds;
+        if (picture.Node is null)
+        {
+            using (content.Artifact(PdfArtifactType.Layout))
+            {
+                content.DrawImage(picture.Image, bounds.X, _pageHeight - bounds.Bottom, bounds.Width, bounds.Height);
+            }
+
+            return;
+        }
+
+        var element = _tagger.Enter(picture.Node);
+        element.SetBoundingBox(new PdfRectangle(bounds.X, _pageHeight - bounds.Bottom, bounds.X + bounds.Width, _pageHeight - bounds.Y));
+        using (content.Tag(element))
+        {
+            content.DrawImage(picture.Image, bounds.X, _pageHeight - bounds.Bottom, bounds.Width, bounds.Height);
+        }
+    }
+
+    /// <summary>
+    ///     Draws the filled and outlined box of a shape layer as a layout artifact, so that assistive technology skips it.
+    /// </summary>
+    /// <param name="content">The content builder of the page.</param>
+    /// <param name="shape">The shape: its bounds, optional fill, optional stroke with its width, and the corner radius.</param>
+    /// <remarks>
+    ///     The outline lies inside the bounds, like a border, so that a box of the size of the page keeps its whole
+    ///     edge. A shape without a fill and without a stroke draws nothing. The caller has already set opacity and rotation.
+    /// </remarks>
+    private void DrawShape(PdfContentBuilder content, PlacedShape shape)
+    {
+        var bounds = shape.Bounds;
+        using (content.Artifact(PdfArtifactType.Layout))
+        {
+            if (shape.Fill is { } fill)
+            {
+                content.SetFillColor(ToPdfColor(fill)).RoundedRectangle(bounds.X, _pageHeight - bounds.Bottom, bounds.Width, bounds.Height, shape.Radius).Fill();
+            }
+
+            if (shape.Stroke is { } stroke && shape.StrokeWidth > 0)
+            {
+                // The outline lies inside the box, like a border, so that a box of the size of the page keeps its edge
+                var half = shape.StrokeWidth / 2;
+                content.SetStrokeColor(ToPdfColor(stroke))
+                    .SetLineWidth(shape.StrokeWidth)
+                    .RoundedRectangle(
+                        bounds.X + half,
+                        _pageHeight - bounds.Bottom + half,
+                        Math.Max(0, bounds.Width - shape.StrokeWidth),
+                        Math.Max(0, bounds.Height - shape.StrokeWidth),
+                        Math.Max(0, shape.Radius - half))
+                    .Stroke();
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Draws one line of text of a text layer (not part of the content) as an artifact: a watermark is a pagination
+    ///     artifact of the watermark subtype, every other decoration text a layout artifact.
+    /// </summary>
+    /// <param name="content">The content builder of the page.</param>
+    /// <param name="line">The line with its runs and its baseline, measured from the top of the page.</param>
+    /// <param name="watermark">Whether the line belongs to a watermark.</param>
+    /// <remarks>The text is marked as an artifact, so it is never read as content and never tagged.</remarks>
+    private void DrawDecorationText(PdfContentBuilder content, PlacedText line, bool watermark)
+    {
+        var baseline = _pageHeight - line.Baseline;
+        using (watermark ? content.Artifact(PdfArtifactType.Pagination, PdfArtifactSubtype.Watermark) : content.Artifact(PdfArtifactType.Layout))
+        {
+            foreach (var run in line.Runs)
+            {
+                DrawRun(content, run, baseline, 0);
+            }
         }
     }
 
@@ -309,9 +661,9 @@ internal sealed class PdfRenderer
     /// </summary>
     /// <param name="items">The items of the page in drawing order.</param>
     /// <returns>The rectangles to fill, in the order of their first fill.</returns>
-    private static List<(Box Bounds, Rgb Color)> MergeFills(IReadOnlyList<PlacedItem> items)
+    private static List<(Area Bounds, Rgb Color)> MergeFills(IReadOnlyList<PlacedItem> items)
     {
-        var merged = new List<(Box Bounds, Rgb Color)>();
+        var merged = new List<(Area Bounds, Rgb Color)>();
         foreach (var fill in items.OfType<PlacedFill>())
         {
             // The fill continues the latest rectangle of the same look that ends where this one starts
@@ -327,7 +679,7 @@ internal sealed class PdfRenderer
             else
             {
                 var above = merged[index].Bounds;
-                merged[index] = (new Box(above.X, above.Y, above.Width, fill.Bounds.Bottom - above.Y), fill.Color);
+                merged[index] = (new Area(above.X, above.Y, above.Width, fill.Bounds.Bottom - above.Y), fill.Color);
             }
         }
 
@@ -371,11 +723,11 @@ internal sealed class PdfRenderer
         // Panels behind runs go first so that the text is drawn on top of them
         foreach (var run in line.Runs.Where(run => run.Background is not null))
         {
-            DrawRectangle(content, new Box(run.X, line.Bounds.Y, run.Width, line.Bounds.Height), run.Background!.Value);
+            DrawRectangle(content, new Area(run.X, line.Bounds.Y, run.Width, line.Bounds.Height), run.Background!.Value);
         }
 
         // Draw the text in stretches that belong to the same element: the line's own element, or a link inside it
-        var baseline = _layout.Setup.Height - line.Baseline;
+        var baseline = _pageHeight - line.Baseline;
         var start = 0;
         while (start < line.Runs.Count)
         {
@@ -422,7 +774,7 @@ internal sealed class PdfRenderer
     private void DrawRunning(PdfContentBuilder content, PlacedText line)
     {
         var subtype = line.Role == ItemRole.Header ? PdfArtifactSubtype.Header : PdfArtifactSubtype.Footer;
-        var baseline = _layout.Setup.Height - line.Baseline;
+        var baseline = _pageHeight - line.Baseline;
         using (content.Artifact(PdfArtifactType.Pagination, subtype))
         {
             foreach (var run in line.Runs)
@@ -448,25 +800,63 @@ internal sealed class PdfRenderer
         content.BeginText().SetFont(run.Face.Font, run.Size).MoveText(run.X, baseline);
 
         var text = endsLine ? run.Text + " " : run.Text;
-        if (extraSpace > 0 && text.Contains(' ', StringComparison.Ordinal))
+        var widen = extraSpace > 0 && text.Contains(' ', StringComparison.Ordinal);
+        if (run.Face.Kerning && text.Contains(' ', StringComparison.Ordinal))
+        {
+            ShowPieces(content, text, run.Face, extraSpace, run.Size);
+        }
+        else if (widen)
         {
             content.ShowText(SpacedItems(text, extraSpace, run.Size));
         }
         else
         {
-            content.ShowText(text);
+            // One piece: PdfKit draws it with the kerning that FontFace.Measure asks it to measure with
+            content.ShowText(text, run.Face.Kerning);
         }
 
         content.EndText();
     }
 
     /// <summary>
-    ///     Splits a text after every space and puts an adjustment after each space that widens it.
+    ///     Draws a kerned text piece by piece (the words and the spaces of <see cref="FontFace.Pieces"/>), widening each
+    ///     space by the extra space of justification.
     /// </summary>
     /// <remarks>
-    ///     The space is part of the text item, not replaced by the adjustment, so that readers that look at the text and not
-    ///     at the positions still see the word gap. An adjustment is in thousandths of the font size and subtracts from
-    ///     the position, so extra width is a negative number.
+    ///     Every word is shown by PdfKit with its kerning, the same pairs that <see cref="FontFace.Measure"/> measures
+    ///     with, so a drawn word is exactly as wide as it was measured; the pieces follow each other in one text object.
+    ///     A widened space is shown as the space with a position adjustment (in thousandths of the font size, subtracted
+    ///     from the position, so extra width is negative), so that readers that look at the text and not at the positions
+    ///     still see the word gap.
+    /// </remarks>
+    /// <param name="content">The content builder, inside a text object with the font set.</param>
+    /// <param name="text">The text of the run.</param>
+    /// <param name="face">The face the run is drawn with.</param>
+    /// <param name="extraSpace">Points to add to each space.</param>
+    /// <param name="size">The font size in points.</param>
+    private static void ShowPieces(PdfContentBuilder content, string text, FontFace face, double extraSpace, double size)
+    {
+        var spaceAdjustment = -extraSpace / size * 1000.0;
+        foreach (var piece in FontFace.Pieces(text))
+        {
+            if (piece == " " && extraSpace > 0)
+            {
+                content.ShowText(PdfTextItem.FromString(piece), PdfTextItem.FromDouble(spaceAdjustment));
+            }
+            else
+            {
+                content.ShowText(piece, face.Kerning);
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Splits a text that is drawn without kerning into the strings and adjustments that draw it with justification.
+    /// </summary>
+    /// <remarks>
+    ///     Each space that widens is part of the text item, not replaced by the adjustment, so that readers that look at
+    ///     the text and not at the positions still see the word gap. An adjustment is in thousandths of the font size and
+    ///     subtracts from the position: a positive number moves the next letter closer, so extra width is negative.
     /// </remarks>
     /// <param name="text">The text of the run.</param>
     /// <param name="extraSpace">Points to add to each space.</param>
@@ -474,19 +864,17 @@ internal sealed class PdfRenderer
     /// <returns>The texts and adjustments for a text-showing operator.</returns>
     private static PdfTextItem[] SpacedItems(string text, double extraSpace, double size)
     {
-        var adjustment = -extraSpace / size * 1000.0;
+        var spaceAdjustment = -extraSpace / size * 1000.0;
         var items = new List<PdfTextItem>();
         var start = 0;
         for (var i = 0; i < text.Length; i++)
         {
-            if (text[i] != ' ')
+            if (text[i] == ' ')
             {
-                continue;
+                items.Add(PdfTextItem.FromString(text.Substring(start, i + 1 - start)));
+                items.Add(PdfTextItem.FromDouble(spaceAdjustment));
+                start = i + 1;
             }
-
-            items.Add(PdfTextItem.FromString(text.Substring(start, i + 1 - start)));
-            items.Add(PdfTextItem.FromDouble(adjustment));
-            start = i + 1;
         }
 
         if (start < text.Length)
@@ -518,11 +906,30 @@ internal sealed class PdfRenderer
             .FirstOrDefault();
         if (bounds.Width <= 0)
         {
-            bounds = new Box(first.X, line.Bounds.Y, last.X + last.Width - first.X, line.Bounds.Height);
+            bounds = new Area(first.X, line.Bounds.Y, last.X + last.Width - first.X, line.Bounds.Height);
         }
 
-        var height = _layout.Setup.Height;
+        var height = _pageHeight;
         var area = new PdfRectangle(bounds.X, height - bounds.Bottom, bounds.Right, height - bounds.Y);
+
+        // The destination of a link inside the document must be one that the pages define
+        if (link.Dest is not null)
+        {
+            if (!_known.Contains(link.Dest))
+            {
+                _diagnostics.Add(new Diagnostic(
+                    DiagnosticSeverity.Warning,
+                    DiagnosticCodes.LinkNotWritten,
+                    $"The link destination '{link.Dest}' is not in the document; the link text was written without a link.",
+                    null,
+                    null));
+                return;
+            }
+
+            var label = string.Concat(line.Runs.Skip(start).Take(end - start).Select(run => run.Text)).Trim();
+            _tagger.AddDestinationArea(pdfPage, link, area, link.Dest, label.Length > 0 ? label : link.Dest);
+            return;
+        }
 
         // The PDF library accepts ASCII addresses only; the absolute form escapes everything else
         if (link.Uri is null || !Uri.TryCreate(link.Uri, UriKind.Absolute, out var target) || target.AbsoluteUri.Length == 0)
@@ -567,7 +974,7 @@ internal sealed class PdfRenderer
         {
             // The metrics give the center of the underline below the baseline (a negative number)
             var center = baseline - (metrics.UnderlinePosition * run.Size / 1000.0);
-            DrawRectangle(content, new Box(run.X, center - (thickness / 2), run.Width, thickness), run.Color);
+            DrawRectangle(content, new Area(run.X, center - (thickness / 2), run.Width, thickness), run.Color);
         }
 
         if (run.Strikethrough)
@@ -575,7 +982,7 @@ internal sealed class PdfRenderer
             // Strike through the middle of the lowercase letters
             var xHeight = metrics.XHeight > 0 ? metrics.XHeight * run.Size / 1000.0 : run.Size * 0.5;
             var center = baseline - (xHeight / 2);
-            DrawRectangle(content, new Box(run.X, center - (thickness / 2), run.Width, thickness), run.Color);
+            DrawRectangle(content, new Area(run.X, center - (thickness / 2), run.Width, thickness), run.Color);
         }
     }
 
@@ -585,12 +992,12 @@ internal sealed class PdfRenderer
     /// <param name="content">The content builder.</param>
     /// <param name="bounds">The rectangle in layout coordinates.</param>
     /// <param name="color">The fill color.</param>
-    private void DrawRectangle(PdfContentBuilder content, Box bounds, Rgb color)
+    private void DrawRectangle(PdfContentBuilder content, Area bounds, Rgb color)
     {
         using (content.Artifact(PdfArtifactType.Layout))
         {
             content.SetFillColor(ToPdfColor(color))
-                .Rectangle(bounds.X, _layout.Setup.Height - bounds.Bottom, bounds.Width, bounds.Height)
+                .Rectangle(bounds.X, _pageHeight - bounds.Bottom, bounds.Width, bounds.Height)
                 .Fill();
         }
     }

@@ -62,6 +62,42 @@ public class SelfTestSubsystemTests
     }
 
     /// <summary>
+    ///     Test that a failing self-test is reported by name with its reason, counted in the summary, recorded as failed in
+    ///     the results file, and leads to exit code 1, through the whole subsystem path (context, validation, results).
+    /// </summary>
+    [Fact]
+    public void SelfTestSubsystem_ValidationWorkflow_SelfTestFails_ReportedRecordedAndExitOne()
+    {
+        // Arrange: an invalid SOURCE_DATE_EPOCH makes the compilations of the sample fail
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var logFile = folder.PathOf("validation.log");
+        var junitFile = folder.PathOf("validation.xml");
+        var original = Environment.GetEnvironmentVariable(CompileCommand.SourceDateEpochVariable);
+        int exitCode;
+        try
+        {
+            Environment.SetEnvironmentVariable(CompileCommand.SourceDateEpochVariable, "not a date");
+
+            // Act
+            using var context = Context.Create(["--validate", "--silent", "--log", logFile, "--results", junitFile]);
+            Validation.Run(context);
+            exitCode = context.ExitCode;
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(CompileCommand.SourceDateEpochVariable, original);
+        }
+
+        // Assert: exit code 1, the failures by name with the reason, the other tests still ran, and the results record them
+        Assert.Equal(1, exitCode);
+        var log = File.ReadAllText(logFile);
+        Assert.Contains("✗ PrintMark_CompileSample - Failed: Exit code 1", log);
+        Assert.Contains("✓ PrintMark_VersionDisplay - Passed", log);
+        Assert.Contains("Failed: 2", log);
+        Assert.Contains("<failure", File.ReadAllText(junitFile));
+    }
+
+    /// <summary>
     ///     Test that self-test subsystem can run validation workflow with TRX result file.
     /// </summary>
     [Fact]

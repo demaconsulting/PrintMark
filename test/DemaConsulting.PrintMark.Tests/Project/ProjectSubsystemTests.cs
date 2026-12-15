@@ -1,0 +1,636 @@
+using DemaConsulting.FileScope;
+using DemaConsulting.PrintMark.Project;
+
+namespace DemaConsulting.PrintMark.Tests.Project;
+
+/// <summary>
+///     Subsystem tests for the Project subsystem: the units that read YAML, bind the native project file or the Pandoc
+///     defaults, layer the metadata, and load everything through a file scope, exercised together through the public
+///     <see cref="PrintMarkProject"/> API with real files in a scratch folder.
+/// </summary>
+public class ProjectSubsystemTests
+{
+    /// <summary>
+    ///     Writes a text file below a scratch folder.
+    /// </summary>
+    /// <param name="scratch">The scratch folder.</param>
+    /// <param name="relative">The path relative to the folder.</param>
+    /// <param name="text">The content.</param>
+    private static void Write(ScratchDirectory scratch, string relative, string text)
+    {
+        var path = Path.Join(scratch.Path, relative);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, text);
+    }
+
+    /// <summary>
+    ///     Loads a project below a scratch folder through a trusted scope.
+    /// </summary>
+    /// <param name="scratch">The scratch folder.</param>
+    /// <param name="path">The path of the project file.</param>
+    /// <param name="overrides">The command-line overrides, or <see langword="null"/>.</param>
+    /// <returns>The project.</returns>
+    private static PrintMarkProject Load(ScratchDirectory scratch, string path, ProjectOverrides? overrides = null)
+    {
+        using var scope = Scope.Trusted(scratch.Path);
+        return PrintMarkProject.Load(scope, path, overrides);
+    }
+
+    /// <summary>
+    ///     Reads a scalar of the metadata of a project.
+    /// </summary>
+    private static string Scalar(PrintMarkProject project, string path) =>
+        Assert.IsType<MetaScalar>(project.Metadata.TryGet(path, out var value) ? value : null).Text;
+
+    /// <summary>
+    ///     Proves that a native project file is read into a project with its input files in order, its parts and page runs,
+    ///     its metadata, its theme files applied to the theme, and its output path.
+    /// </summary>
+    [Fact]
+    public void ProjectSubsystem_Load_NativeProject_ReadsFilesPartsMetadataThemeAndOutput()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "p/printmark.yaml", """
+            printmark: 1
+            output: "out/{title}.pdf"
+            language: en-GB
+            metadata: {title: Handbook, version: "2"}
+            theme: [t.yaml]
+            heading-numbers: {enabled: true}
+            page-runs: {front: {style: lower-roman}}
+            parts:
+              - {id: contents, kind: toc, run: front}
+              - {id: body, files: [a.md]}
+            """);
+        Write(scratch, "p/a.md", "# Intro\n\nText\n");
+        Write(scratch, "p/t.yaml", "printmark-theme: 1\ntypography: {widows: 3}\n");
+
+        // Act
+        var project = Load(scratch, "p/printmark.yaml");
+
+        // Assert
+        Assert.Empty(project.Diagnostics);
+        Assert.Equal(["p/a.md"], project.InputFiles);
+        Assert.Equal(["contents", "body"], project.Spec.Parts.Select(part => part.Id));
+        Assert.Equal([PartKind.Toc, PartKind.Content], project.Spec.Parts.Select(part => part.Kind));
+        Assert.Equal(PageNumberStyle.LowerRoman, project.Spec.Runs["front"].Style);
+        Assert.Equal("Handbook", Scalar(project, "title"));
+        Assert.Equal("en-GB", Scalar(project, "language"));
+        Assert.Equal(["p/t.yaml"], project.ThemeFiles);
+        Assert.Equal(3, project.Spec.Theme.Typography.Widows);
+        Assert.Equal("p/out/Handbook.pdf", project.ResolvedOutputPath);
+    }
+
+    /// <summary>
+    ///     Proves that a Pandoc defaults file is imported into the same project: input files as the body, the table of
+    ///     contents before it, paths relative to the working folder, and what PrintMark cannot honor reported.
+    /// </summary>
+    [Fact]
+    public void ProjectSubsystem_Load_PandocDefaults_ImportsIntoTheSameProject()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "cfg/defaults.yaml", "input-files: [docs/title.txt, docs/a.md]\nmetadata: {subject: S}\nnumber-sections: true\ntable-of-contents: true\ntoc-depth: 2\ntemplate: t.html\nfilters: [x.lua]\n");
+        Write(scratch, "docs/title.txt", "---\ntitle: Pandoc Title\n---\n");
+        Write(scratch, "docs/a.md", "# Chapter\n\nText\n");
+
+        // Act
+        var project = Load(scratch, "cfg/defaults.yaml");
+
+        // Assert
+        Assert.False(project.HasErrors);
+        Assert.Equal(["docs/title.txt", "docs/a.md"], project.InputFiles);
+        Assert.Equal([PartKind.Toc, PartKind.Content], project.Spec.Parts.Select(part => part.Kind));
+        Assert.Equal(2, project.Spec.Parts[0].Depth);
+        Assert.Equal("Pandoc Title", Scalar(project, "title"));
+        Assert.Equal("S", Scalar(project, "subject"));
+        Assert.True(project.Model!.NumberHeadings);
+        Assert.Contains(project.Diagnostics, d => d is { Severity: DiagnosticSeverity.Warning, Code: DiagnosticCodes.PandocKeyIgnored });
+        Assert.Contains(project.Diagnostics, d => d is { Severity: DiagnosticSeverity.Info, Code: DiagnosticCodes.PandocKeyIgnored });
+    }
+
+    /// <summary>
+    ///     Proves the order of the metadata levels, lowest to highest (front matter, metadata files, project, command
+    ///     line), key by key, and that the metadata becomes the PDF information.
+    /// </summary>
+    [Fact]
+    public void ProjectSubsystem_Load_MetadataLevels_HigherLevelsWinKeyByKey()
+    {
+        // Arrange: key k1 is set at one level, k2 at two, k3 at three, k4 at all four
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "printmark.yaml", "printmark: 1\nfiles: [a.md]\nmetadata-files: [m.yaml]\nmetadata: {k3: project, k4: project, author: Project Author, keywords: [x, y]}\n");
+        Write(scratch, "a.md", "---\nk1: front\nk2: front\nk3: front\nk4: front\ntitle: Front Title\n---\nText\n");
+        Write(scratch, "m.yaml", "k2: file\nk3: file\nk4: file\n");
+
+        // Act
+        var project = Load(scratch, "printmark.yaml", new ProjectOverrides { Meta = new Dictionary<string, string> { ["k4"] = "command line" } });
+
+        // Assert
+        Assert.Empty(project.Diagnostics);
+        Assert.Equal(["front", "file", "project", "command line"], new[] { "k1", "k2", "k3", "k4" }.Select(key => Scalar(project, key)));
+        Assert.Equal(("Front Title", "Project Author", "x, y"), (project.Info.Title, project.Info.Author, string.Join(", ", project.Info.Keywords)));
+    }
+
+    /// <summary>
+    ///     Proves that a project holds its parts of every kind in the order written, that a pattern is expanded in place, and
+    ///     that each-file makes one part per matched file.
+    /// </summary>
+    [Fact]
+    public void ProjectSubsystem_Load_PartsOfEveryKind_KeepOrderAndExpandPatterns()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "printmark.yaml", """
+            printmark: 1
+            parts:
+              - {id: cover, kind: cover, template: splash}
+              - {id: contents, kind: toc}
+              - {id: figures, kind: list-of-figures}
+              - {id: tables, kind: list-of-tables}
+              - {id: first, files: [intro.md]}
+              - {id: chapter, files: ["ch/*.md"], each-file: true, start: next}
+              - {id: revisions, kind: revisions}
+              - {id: signatures, kind: signatories}
+              - {id: back, kind: back-cover}
+            """);
+        Write(scratch, "intro.md", "# Intro\n");
+        Write(scratch, "ch/b.md", "# B\n");
+        Write(scratch, "ch/a.md", "# A\n");
+
+        // Act
+        var project = Load(scratch, "printmark.yaml");
+
+        // Assert
+        Assert.Empty(project.Diagnostics);
+        Assert.Equal(
+            ["cover", "contents", "figures", "tables", "first", "chapter-1", "chapter-2", "revisions", "signatures", "back"],
+            project.Spec.Parts.Select(part => part.Id));
+        Assert.Equal(
+            [PartKind.Cover, PartKind.Toc, PartKind.ListOfFigures, PartKind.ListOfTables, PartKind.Content, PartKind.Content, PartKind.Content, PartKind.Revisions, PartKind.Signatories, PartKind.BackCover],
+            project.Spec.Parts.Select(part => part.Kind));
+        Assert.Equal(["intro.md", "ch/a.md", "ch/b.md"], project.InputFiles);
+        Assert.Equal(["ch/a.md"], project.Spec.Parts[5].Sources);
+        Assert.All(project.Spec.Parts.Skip(5).Take(2), part => Assert.Equal(PartStart.Next, part.Start));
+    }
+
+    /// <summary>
+    ///     Proves that the output name is made from the metadata with unsafe characters replaced, relative to the project
+    ///     folder, and that a path that leaves the folder or names an input file is refused.
+    /// </summary>
+    [Fact]
+    public void ProjectSubsystem_Load_OutputTemplate_ExpandsSafelyAndRefusesUnsafePaths()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "p/ok.yaml", "printmark: 1\noutput: \"out/{title} {version}.pdf\"\nfiles: [a.md]\nmetadata: {title: \"A/B\", version: \"1\"}\n");
+        Write(scratch, "p/up.yaml", "printmark: 1\noutput: \"../out.pdf\"\nfiles: [a.md]\n");
+        Write(scratch, "p/same.yaml", "printmark: 1\noutput: a.md\nfiles: [a.md]\n");
+        Write(scratch, "p/a.md", "x\n");
+
+        // Act
+        var ok = Load(scratch, "p/ok.yaml");
+        var up = Load(scratch, "p/up.yaml");
+        var same = Load(scratch, "p/same.yaml");
+        var literal = Load(scratch, "p/ok.yaml", new ProjectOverrides { Output = "elsewhere/x.pdf" });
+
+        // Assert
+        Assert.Equal("p/out/A-B 1.pdf", ok.ResolvedOutputPath);
+        Assert.True(up.HasErrors);
+        Assert.Null(up.ResolvedOutputPath);
+        Assert.True(same.HasErrors);
+        Assert.Contains(same.Diagnostics, d => d.Message.Contains("also an input file", StringComparison.Ordinal));
+        Assert.Equal("elsewhere/x.pdf", literal.ResolvedOutputPath);
+    }
+
+    /// <summary>
+    ///     Proves that mistakes in the files are diagnostics with the file and line, never exceptions: an unknown key with
+    ///     a suggestion, a missing input file, and a value that YAML rules out.
+    /// </summary>
+    [Fact]
+    public void ProjectSubsystem_Load_Mistakes_AreDiagnosticsWithFileAndLine()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "typo.yaml", "printmark: 1\nfiles: [a.md]\noutputs: x.pdf\n");
+        Write(scratch, "gone.yaml", "printmark: 1\nfiles: [gone.md]\n");
+        Write(scratch, "null.yaml", "printmark: 1\nfiles: [a.md]\nlanguage:\n");
+        Write(scratch, "a.md", "x\n");
+
+        // Act
+        var typo = Load(scratch, "typo.yaml");
+        var gone = Load(scratch, "gone.yaml");
+        var empty = Load(scratch, "null.yaml");
+        var absent = Load(scratch, "absent.yaml");
+
+        // Assert
+        var warning = Assert.Single(typo.Diagnostics);
+        Assert.Equal((DiagnosticSeverity.Warning, DiagnosticCodes.UnknownKey, "typo.yaml", 3), (warning.Severity, warning.Code, warning.Source, warning.Line ?? 0));
+        Assert.Contains("Did you mean 'output'?", warning.Message, StringComparison.Ordinal);
+        Assert.Contains(gone.Diagnostics, d => d.Severity == DiagnosticSeverity.Error && d.Message.Contains("'gone.md' was not found", StringComparison.Ordinal));
+        var rejected = Assert.Single(empty.Diagnostics);
+        Assert.Equal((DiagnosticSeverity.Error, DiagnosticCodes.ProjectFileProblem, "null.yaml", 3), (rejected.Severity, rejected.Code, rejected.Source, rejected.Line ?? 0));
+        Assert.Contains("none", rejected.Message, StringComparison.Ordinal);
+        Assert.True(absent.HasErrors);
+        Assert.Contains("not found", Assert.Single(absent.Diagnostics).Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that strict mode, from the file or from the command line, makes every warning an error (and a missing
+    ///     field, a note otherwise, a warning and so an error), and that without it the same project loads.
+    /// </summary>
+    [Fact]
+    public void ProjectSubsystem_Load_Strict_WarningsBecomeErrors()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "lax.yaml", "printmark: 1\nfiles: [a.md]\noutputs: x\noutput: \"{missing}.pdf\"\n");
+        Write(scratch, "strict.yaml", "printmark: 1\nstrict: true\nfiles: [a.md]\noutputs: x\n");
+        Write(scratch, "a.md", "x\n");
+
+        // Act
+        var lax = Load(scratch, "lax.yaml");
+        var viaFile = Load(scratch, "strict.yaml");
+        var viaOption = Load(scratch, "lax.yaml", new ProjectOverrides { Strict = true });
+
+        // Assert
+        Assert.False(lax.HasErrors);
+        Assert.Contains(lax.Diagnostics, d => d is { Severity: DiagnosticSeverity.Warning, Code: DiagnosticCodes.UnknownKey });
+        Assert.Contains(lax.Diagnostics, d => d is { Severity: DiagnosticSeverity.Info, Code: DiagnosticCodes.MissingField });
+        Assert.True(viaFile.HasErrors);
+        Assert.Contains(viaFile.Diagnostics, d => d is { Severity: DiagnosticSeverity.Error, Code: DiagnosticCodes.UnknownKey });
+        Assert.True(viaOption.HasErrors);
+        Assert.DoesNotContain(viaOption.Diagnostics, d => d.Severity != DiagnosticSeverity.Error);
+        Assert.Contains(viaOption.Diagnostics, d => d is { Severity: DiagnosticSeverity.Error, Code: DiagnosticCodes.MissingField });
+    }
+
+    /// <summary>
+    ///     Proves that every file is read through the scope of the caller: a path outside the roots of the scope is
+    ///     reported as an error, the permitted files still load, and nothing outside the scope is read.
+    /// </summary>
+    [Fact]
+    public void ProjectSubsystem_Load_ScopeRefusal_IsADiagnosticAndPermittedFilesStillLoad()
+    {
+        // Arrange: a project that names a file next to its folder, loaded with a scope contained in the project folder
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "p/printmark.yaml", "printmark: 1\nfiles: [../outside.md, a.md]\nmetadata-files: [../outside.yaml]\n");
+        Write(scratch, "p/a.md", "x\n");
+        Write(scratch, "outside.md", "secret\n");
+        Write(scratch, "outside.yaml", "title: Secret\n");
+        using var scope = Scope.Create(new ScopeOptions
+        {
+            BaseDirectory = Path.Join(scratch.Path, "p"),
+            LinkMode = LinkMode.Within,
+            Roots = ["."]
+        });
+
+        // Act
+        var project = PrintMarkProject.Load(scope, "printmark.yaml");
+
+        // Assert
+        Assert.True(project.HasErrors);
+        Assert.Contains(project.Diagnostics, d => d.Severity == DiagnosticSeverity.Error && d.Message.Contains("outside.md", StringComparison.Ordinal));
+        Assert.Contains(project.Diagnostics, d => d.Severity == DiagnosticSeverity.Error && d.Message.Contains("outside.yaml", StringComparison.Ordinal));
+        Assert.Equal(["a.md"], project.InputFiles);
+        Assert.False(project.Metadata.TryGet("title", out _));
+    }
+
+    /// <summary>
+    ///     Proves that the attachments of a project are read through the scope: the project file and its theme files, and
+    ///     the extra files, each with a unique name, and that a missing extra file is an error.
+    /// </summary>
+    [Fact]
+    public void ProjectSubsystem_Load_Attachments_ReadTheProjectFilesAndExtraFiles()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "printmark.yaml", "printmark: 1\nfiles: [a.md]\ntheme: [t.yaml]\nattachments:\n  project-files: true\n  files:\n    - data/results.csv\n    - {path: a.md, name: extra/readme.md, relationship: supplement}\n");
+        Write(scratch, "missing.yaml", "printmark: 1\nfiles: [a.md]\nattachments: {files: [nothing.bin]}\n");
+        Write(scratch, "a.md", "x\n");
+        Write(scratch, "t.yaml", "printmark-theme: 1\n");
+        Write(scratch, "data/results.csv", "a,b\n1,2\n");
+
+        // Act
+        var project = Load(scratch, "printmark.yaml");
+        var missing = Load(scratch, "missing.yaml");
+
+        // Assert
+        Assert.Empty(project.Diagnostics);
+        Assert.Equal(["printmark.yaml", "t.yaml", "data/results.csv", "extra/readme.md"], project.Attachments.Select(file => file.Name));
+        Assert.Equal(["application/yaml", "application/yaml", "text/csv", "text/markdown"], project.Attachments.Select(file => file.MediaType));
+        Assert.True(missing.HasErrors);
+        Assert.Contains(missing.Diagnostics, d => d.Severity == DiagnosticSeverity.Error && d.Message.Contains("nothing.bin", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Proves that hostile or malformed YAML in any file of a project is rejected with a diagnostic and does not
+    ///     throw: an alias, a merge key, a duplicate key, nesting beyond the limit, and invalid syntax.
+    /// </summary>
+    [Fact]
+    public void ProjectSubsystem_Load_HostileYaml_IsRejectedWithDiagnostics()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "x\n");
+        var cases = new Dictionary<string, string>
+        {
+            ["alias.yaml"] = "printmark: 1\nfiles: &list [a.md]\nmetadata: {x: *list}\n",
+            ["merge.yaml"] = "printmark: 1\nfiles: [a.md]\nmetadata: {<<: {a: b}}\n",
+            ["duplicate.yaml"] = "printmark: 1\nfiles: [a.md]\nfiles: [a.md]\n",
+            ["deep.yaml"] = "printmark: 1\nfiles: [a.md]\nmetadata: " + new string('[', 40) + new string(']', 40) + "\n",
+            ["syntax.yaml"] = "printmark: 1\nfiles: [a.md\nmetadata: {\n",
+            ["tag.yaml"] = "printmark: 1\nfiles: [a.md]\nmetadata: {title: !!str Tagged}\n",
+            ["anchor.yaml"] = "printmark: 1\nfiles: [a.md]\nmetadata: {title: &t Anchored}\n",
+            ["null-value.yaml"] = "printmark: 1\nfiles: [a.md]\nmetadata: {title: ~}\n",
+            ["null-key.yaml"] = "printmark: 1\nfiles: [a.md]\nmetadata: {null: x}\n",
+            ["nodes.yaml"] = "printmark: 1\nfiles: [a.md]\nmetadata: {list: [" + string.Join(',', Enumerable.Repeat("1", YamlReader.MaxNodes)) + "]}\n",
+            ["size.yaml"] = "printmark: 1\nfiles: [a.md]\n#" + new string('x', YamlReader.MaxTextLength) + "\n"
+        };
+        foreach (var (name, text) in cases)
+        {
+            Write(scratch, name, text);
+        }
+
+        // Act / Assert: each is an error from the project file with a line number, and nothing is thrown
+        foreach (var name in cases.Keys)
+        {
+            var project = Load(scratch, name);
+            Assert.True(project.HasErrors, name);
+            Assert.All(project.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error), d => Assert.Equal(name, d.Source));
+            Assert.Contains(project.Diagnostics, d => d is { Severity: DiagnosticSeverity.Error, Line: > 0 });
+        }
+    }
+
+    /// <summary>
+    ///     Proves that the three limits of the YAML reader are inclusive through the loader: a project file of exactly
+    ///     1,048,576 characters, with nodes at exactly 50,000, and nested to exactly 32 levels is read without a limit
+    ///     problem, and one more of each is a PM0012 error that names the limit and carries a line.
+    /// </summary>
+    [Fact]
+    public void ProjectSubsystem_Load_YamlLimits_AreInclusiveAndNameTheLimit()
+    {
+        // Arrange: the nodes are the root map (1), the value of printmark (1), the files list and its entry (2), the
+        // metadata map (1), the list (1), and its items; the depth is 1 for the root and 1 more for each bracket
+        const string Head = "printmark: 1\nfiles: [a.md]\n";
+        string Nodes(int items) => Head + "metadata: {list: [" + string.Join(',', Enumerable.Repeat("1", items)) + "]}\n";
+        string Depth(int brackets) => Head + "metadata: " + new string('[', brackets) + new string(']', brackets) + "\n";
+        string Size(int length) => Head + "#" + new string('x', length - Head.Length - 1);
+        var cases = new Dictionary<string, (string Text, string Limit)>
+        {
+            ["nodes-at.yaml"] = (Nodes(YamlReader.MaxNodes - 6), string.Empty),
+            ["nodes-over.yaml"] = (Nodes(YamlReader.MaxNodes - 5), "limit of 50000 nodes"),
+            ["depth-at.yaml"] = (Depth(YamlReader.MaxDepth - 1), string.Empty),
+            ["depth-over.yaml"] = (Depth(YamlReader.MaxDepth), "limit of 32 levels"),
+            ["size-at.yaml"] = (Size(YamlReader.MaxTextLength), string.Empty),
+            ["size-over.yaml"] = (Size(YamlReader.MaxTextLength + 1), "limit of 1048576 characters")
+        };
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "x\n");
+        foreach (var (name, (text, _)) in cases)
+        {
+            Write(scratch, name, text);
+        }
+
+        // Act / Assert
+        foreach (var (name, (_, limit)) in cases)
+        {
+            var project = Load(scratch, name);
+            if (limit.Length == 0)
+            {
+                Assert.DoesNotContain(project.Diagnostics, d => d.Message.Contains("limit of", StringComparison.Ordinal));
+                continue;
+            }
+
+            var problem = Assert.Single(project.Diagnostics, d => d.Message.Contains("limit of", StringComparison.Ordinal));
+            Assert.Equal((DiagnosticSeverity.Error, DiagnosticCodes.ProjectFileProblem, name), (problem.Severity, problem.Code, problem.Source));
+            Assert.Contains(limit, problem.Message, StringComparison.Ordinal);
+            Assert.True(problem.Line > 0);
+        }
+    }
+
+    /// <summary>
+    ///     Proves decision D4 for the project as a whole: strict mode makes the ignored Pandoc template an error, a project
+    ///     file that cannot be used reports its warnings as errors too, and without strict the same files only warn.
+    /// </summary>
+    [Fact]
+    public void ProjectSubsystem_Load_Strict_FailedProjectAndPandocTemplate_AreErrors()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "x\n");
+        Write(scratch, "defaults.yaml", "input-files: [a.md]\ntemplate: t.html\nfrom: markdown\n");
+        Write(scratch, "failed-strict.yaml", "printmark: 1\nstrict: true\noutputs: x.pdf\n");
+        Write(scratch, "failed-lax.yaml", "printmark: 1\noutputs: x.pdf\n");
+
+        // Act
+        var lax = Load(scratch, "defaults.yaml");
+        var strict = Load(scratch, "defaults.yaml", new ProjectOverrides { Strict = true });
+        var failedStrict = Load(scratch, "failed-strict.yaml");
+        var failedLax = Load(scratch, "failed-lax.yaml");
+
+        // Assert: the template warning becomes an error and the Info of the other ignored key stays Info
+        Assert.False(lax.HasErrors);
+        Assert.Contains(lax.Diagnostics, d => d is { Code: DiagnosticCodes.PandocKeyIgnored, Severity: DiagnosticSeverity.Warning });
+        Assert.True(strict.HasErrors);
+        Assert.Contains(strict.Diagnostics, d => d is { Code: DiagnosticCodes.PandocKeyIgnored, Severity: DiagnosticSeverity.Error });
+        Assert.Contains(strict.Diagnostics, d => d is { Code: DiagnosticCodes.PandocKeyIgnored, Severity: DiagnosticSeverity.Info });
+        Assert.DoesNotContain(strict.Diagnostics, d => d.Severity == DiagnosticSeverity.Warning);
+
+        // Assert: a failed project file keeps its unknown-key warning under lax and has none under strict
+        Assert.Contains(failedLax.Diagnostics, d => d is { Code: DiagnosticCodes.UnknownKey, Severity: DiagnosticSeverity.Warning });
+        Assert.Contains(failedStrict.Diagnostics, d => d is { Code: DiagnosticCodes.UnknownKey, Severity: DiagnosticSeverity.Error });
+        Assert.DoesNotContain(failedStrict.Diagnostics, d => d.Severity == DiagnosticSeverity.Warning);
+    }
+
+    /// <summary>
+    ///     Proves bug B4 for the subsystem: the names of the attachments of a project do not depend on the base folder of
+    ///     the scope that the project is loaded through (the same project loaded below two base folders gives the same names).
+    /// </summary>
+    [Fact]
+    public void ProjectSubsystem_Load_AttachmentNames_DoNotDependOnWorkingFolder()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "w/p/printmark.yaml", "printmark: 1\nfiles: [a.md]\ntheme: [themes/t.yaml]\nattachments:\n  project-files: true\n  files: [data/r.csv, {path: a.md, name: copy/a.md}]\n");
+        Write(scratch, "w/p/a.md", "x\n");
+        Write(scratch, "w/p/themes/t.yaml", "printmark-theme: 1\n");
+        Write(scratch, "w/p/data/r.csv", "a\n");
+
+        // Act
+        using var wide = Scope.Trusted(scratch.Path);
+        using var narrow = Scope.Trusted(Path.Join(scratch.Path, "w", "p"));
+        var fromWide = PrintMarkProject.Load(wide, "w/p/printmark.yaml");
+        var fromNarrow = PrintMarkProject.Load(narrow, "printmark.yaml");
+
+        // Assert
+        var expected = new[] { "printmark.yaml", "themes/t.yaml", "data/r.csv", "copy/a.md" };
+        Assert.Equal(expected, fromWide.Attachments.Select(file => file.Name));
+        Assert.Equal(expected, fromNarrow.Attachments.Select(file => file.Name));
+    }
+
+    /// <summary>
+    ///     Proves that an output name that uses a field that is known only after layout (<c>{page}</c>, <c>{pages}</c>) is
+    ///     refused with PM0016 and no resolved path, while a static field is accepted.
+    /// </summary>
+    [Theory]
+    [InlineData("{page}.pdf")]
+    [InlineData("out/{pages}-{title}.pdf")]
+    public void ProjectSubsystem_Load_OutputWithPageTimeField_IsRefusedWithoutAPath(string output)
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "printmark.yaml", $"printmark: 1\noutput: \"{output}\"\nfiles: [a.md]\nmetadata: {{title: T}}\n");
+        Write(scratch, "static.yaml", "printmark: 1\noutput: \"{title}.pdf\"\nfiles: [a.md]\nmetadata: {title: T}\n");
+        Write(scratch, "a.md", "x\n");
+
+        // Act
+        var refused = Load(scratch, "printmark.yaml");
+        var accepted = Load(scratch, "static.yaml");
+
+        // Assert: a PM0016 error that names the late field, no path, and the static template still works
+        Assert.True(refused.HasErrors);
+        Assert.Null(refused.ResolvedOutputPath);
+        var error = Assert.Single(refused.Diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.Equal(DiagnosticCodes.BadField, error.Code);
+        Assert.Contains("page", error.Message, StringComparison.Ordinal);
+        Assert.False(accepted.HasErrors);
+        Assert.Equal("T.pdf", accepted.ResolvedOutputPath);
+    }
+
+    /// <summary>
+    ///     Proves that the settings of a part reach every expanded part and the part model: the page template, the first
+    ///     template, the page run and its numbering, the title and depth of a generated part, and heading numbering with
+    ///     its depth for the project.
+    /// </summary>
+    [Fact]
+    public void ProjectSubsystem_Load_PartSettings_ReachEveryExpandedPart()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "printmark.yaml", """
+            printmark: 1
+            heading-numbers: {enabled: true, depth: 2}
+            page-runs:
+              front: {style: lower-roman, start: 3, blanks: skip, prefix: "F-"}
+            layout: {first-page-side: verso}
+            parts:
+              - {id: contents, kind: toc, run: front, template: toc-page, first-template: toc-first, title: Chapters, depth: 4, restart: true}
+              - {id: chapter, files: ["ch/*.md"], each-file: true, template: body-page, first-template: opener, start: recto, restart: true, numbered: false}
+            """);
+        Write(scratch, "ch/a.md", "# A\n");
+        Write(scratch, "ch/b.md", "# B\n");
+
+        // Act
+        var project = Load(scratch, "printmark.yaml");
+
+        // Assert: the generated part
+        Assert.Empty(project.Diagnostics);
+        var toc = project.Spec.Parts[0];
+        Assert.Equal(("toc-page", "toc-first", "front", "Chapters", 4, true), (toc.Template, toc.FirstTemplate, toc.Run, toc.Title, toc.Depth, toc.Restart));
+
+        // Assert: both expanded parts carry the settings; the restart applies to the first file only
+        var chapters = project.Spec.Parts.Skip(1).ToList();
+        Assert.Equal(["chapter-1", "chapter-2"], chapters.Select(part => part.Id));
+        Assert.All(chapters, part => Assert.Equal(("body-page", "opener", PartStart.Recto, "main", false), (part.Template, part.FirstTemplate, part.Start, part.Run, part.Numbered)));
+        Assert.Equal([true, false], chapters.Select(part => part.Restart));
+        Assert.Equal([["ch/a.md"], ["ch/b.md"]], chapters.Select(part => part.Sources.ToArray()));
+
+        // Assert: the project settings
+        Assert.Equal(new RunSpec(PageNumberStyle.LowerRoman, 3, BlankPolicy.Skip, "F-"), project.Spec.Runs["front"]);
+        Assert.Equal("verso", project.Model!.FirstPageSide);
+        Assert.True(project.Model.NumberHeadings);
+        Assert.Equal(2, project.Model.HeadingDepth);
+    }
+
+    /// <summary>
+    ///     Proves that the attachments carry every setting (description, relationship, media type, explicit name), that the
+    ///     defaults differ between the project files (the relationship of the project) and the extra files (supplement), and
+    ///     that two attachments with one name are refused.
+    /// </summary>
+    [Fact]
+    public void ProjectSubsystem_Load_AttachmentSettings_AreCarriedAndNamesAreUnique()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "printmark.yaml", "printmark: 1\nfiles: [a.md]\ntheme: [t.yaml]\nattachments:\n  project-files: true\n  relationship: alternative\n  files:\n    - {path: data/r.csv, name: d/r.csv, description: Results, media-type: text/x-results, relationship: data}\n    - data/plain.bin\n");
+        Write(scratch, "dup.yaml", "printmark: 1\nfiles: [a.md]\nattachments: {files: [{path: a.md, name: one}, {path: data/r.csv, name: one}]}\n");
+        Write(scratch, "a.md", "x\n");
+        Write(scratch, "t.yaml", "printmark-theme: 1\n");
+        Write(scratch, "data/r.csv", "a\n");
+        Write(scratch, "data/plain.bin", "b\n");
+
+        // Act
+        var project = Load(scratch, "printmark.yaml");
+        var duplicate = Load(scratch, "dup.yaml");
+
+        // Assert
+        Assert.Empty(project.Diagnostics);
+        var files = project.Attachments;
+        Assert.Equal(["printmark.yaml", "t.yaml", "d/r.csv", "data/plain.bin"], files.Select(file => file.Name));
+        Assert.Equal(
+            [DemaConsulting.PdfKit.PdfAssociatedFileRelationship.Alternative, DemaConsulting.PdfKit.PdfAssociatedFileRelationship.Alternative, DemaConsulting.PdfKit.PdfAssociatedFileRelationship.Data, DemaConsulting.PdfKit.PdfAssociatedFileRelationship.Supplement],
+            files.Select(file => file.Relationship));
+        Assert.Equal(["The project file", "A theme file", "Results", null], files.Select(file => file.Description));
+        Assert.Equal("text/x-results", files[2].MediaType);
+        Assert.Equal("application/octet-stream", files[3].MediaType);
+        Assert.Contains(duplicate.Diagnostics, d => d.Severity == DiagnosticSeverity.Error && d.Message.Contains("'one' is used more than once", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Proves that a scope that refuses a file refuses it for the theme files and the attachments too: each is an
+    ///     error that names the file, and no bytes of the refused file are embedded.
+    /// </summary>
+    [Fact]
+    public void ProjectSubsystem_Load_ScopeRefusal_AppliesToThemeFilesAndAttachments()
+    {
+        // Arrange: a theme file and an attachment outside the roots of the scope
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "p/printmark.yaml", "printmark: 1\nfiles: [a.md]\ntheme: [../outside-theme.yaml]\nattachments:\n  files: [../outside.bin, own.bin]\n");
+        Write(scratch, "p/a.md", "x\n");
+        Write(scratch, "p/own.bin", "own\n");
+        Write(scratch, "outside-theme.yaml", "printmark-theme: 1\n");
+        Write(scratch, "outside.bin", "secret\n");
+        using var scope = Scope.Create(new ScopeOptions
+        {
+            BaseDirectory = Path.Join(scratch.Path, "p"),
+            LinkMode = LinkMode.Within,
+            Roots = ["."]
+        });
+
+        // Act
+        var project = PrintMarkProject.Load(scope, "printmark.yaml");
+
+        // Assert
+        Assert.True(project.HasErrors);
+        Assert.Contains(project.Diagnostics, d => d.Severity == DiagnosticSeverity.Error && d.Message.Contains("outside-theme.yaml", StringComparison.Ordinal));
+        Assert.Contains(project.Diagnostics, d => d.Severity == DiagnosticSeverity.Error && d.Message.Contains("outside.bin", StringComparison.Ordinal));
+        Assert.Equal(["own.bin"], project.Attachments.Select(file => file.Name));
+    }
+
+    /// <summary>
+    ///     Proves that the project file itself is read through the scope and a refused project file gives a project with
+    ///     an error and no parts, not an exception.
+    /// </summary>
+    [Fact]
+    public void ProjectSubsystem_Load_RefusedProjectFile_IsAnErrorWithoutParts()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "p/a.md", "x\n");
+        Write(scratch, "outside.yaml", "printmark: 1\nfiles: [p/a.md]\n");
+        using var scope = Scope.Create(new ScopeOptions
+        {
+            BaseDirectory = Path.Join(scratch.Path, "p"),
+            LinkMode = LinkMode.Within,
+            Roots = ["."]
+        });
+
+        // Act
+        var project = PrintMarkProject.Load(scope, "../outside.yaml");
+
+        // Assert
+        Assert.True(project.HasErrors);
+        Assert.Empty(project.Spec.Parts);
+        Assert.Empty(project.InputFiles);
+    }
+}

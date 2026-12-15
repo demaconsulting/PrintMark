@@ -34,8 +34,9 @@ package PrintMarkLibrary_DocumentModel {
     }
 
     attribute def Link :> Inline {
-        doc /* A hyperlink to an absolute http, https, or mailto address, normalized to ASCII. */
+        doc /* A hyperlink to an absolute http, https, or mailto address, normalized to ASCII, or to the destination of a heading of the document (then the address is empty). */
         attribute uri : String;
+        attribute destination : String [0..1];
         attribute content : Inline [0..*];
     }
 
@@ -61,6 +62,9 @@ package PrintMarkLibrary_DocumentModel {
         attribute level : Integer;
         attribute content : Inline [0..*];
         attribute id : String;
+        // The anchor that links use to name the heading, and the name of its destination in the document
+        attribute anchor : String [0..1];
+        attribute destination : String [0..1];
     }
 
     attribute def Paragraph :> Block {
@@ -90,14 +94,89 @@ package PrintMarkLibrary_DocumentModel {
         doc /* A block of preformatted code; the language is the first word of the info string, when there is one. */
         attribute text : String;
         attribute language : String [0..1];
+        attribute options : CodeOptions [0..1];
+    }
+
+    attribute def LineRange {
+        doc /* A range of line numbers of a code block, counted from 1; both ends are included. */
+        attribute firstLine : Integer;
+        attribute lastLine : Integer;
+    }
+
+    attribute def CodeOptions {
+        doc /* What the attributes of a code fence ask for: a font size, line numbers, highlighted lines (a private read-only copy of the list that was given), wrapping, and a caption. */
+        attribute fontSize : Real [0..1];
+        attribute lineNumbers : Boolean;
+        attribute firstLine : Integer;
+        attribute highlight : LineRange [0..*];
+        attribute wrap : Boolean [0..1];
+        attribute caption : String [0..1];
+    }
+
+    attribute def Admonition :> Block {
+        doc /* A box that sets a note, warning, or similar apart from the text; its blocks are a private read-only copy of the list that was given. */
+        attribute kind : String;
+        attribute title : String [0..1];
+        attribute blocks : Block [0..*];
     }
 
     attribute def ThematicBreak :> Block {
         doc /* A horizontal rule separating parts of the document. */
     }
 
+    enum def ColumnAlign {
+        doc /* How the text of a table column is aligned, as the table source states it. */
+        enum Unstated;
+        enum Left;
+        enum Center;
+        enum Right;
+    }
+
+    attribute def TableColumnInfo {
+        doc /* What the source says about one column of a table: its alignment and its width as a fraction of the table when stated. */
+        attribute align : ColumnAlign;
+        attribute relativeWidth : Real [0..1];
+    }
+
+    attribute def TableCellData {
+        doc /* One cell of a table row: inline content and the number of columns it spans. */
+        attribute content : Inline [0..*];
+        attribute columnSpan : Integer;
+    }
+
+    attribute def TableRowData {
+        doc /* One row of a table. */
+        attribute cells : TableCellData [0..*];
+    }
+
+    attribute def TableBlock :> Block {
+        doc /* A table with columns, header rows, body rows, and an optional caption. */
+        attribute columns : TableColumnInfo [0..*];
+        attribute header : TableRowData [0..*];
+        attribute body : TableRowData [0..*];
+        attribute caption : Inline [0..*];
+    }
+
+    attribute def PictureRef {
+        doc /* Where the picture of a figure comes from (a file path or a diagram written inline) and how large it was asked to be. */
+        attribute path : String [0..1];
+        attribute text : String [0..1];
+        attribute extension : String;
+        attribute title : String [0..1];
+        attribute width : String [0..1];
+        attribute height : String [0..1];
+    }
+
+    attribute def FigureBlock :> Block {
+        doc /* A picture on a line of its own with alternative text and an optional caption; for a diagram, the code block that is shown when it cannot be drawn. */
+        attribute picture : PictureRef;
+        attribute alt : String;
+        attribute caption : Inline [0..*];
+        attribute fallback : CodeBlock [0..1];
+    }
+
     part def DocumentModel {
-        doc /* The format-independent description of a document: blocks and inlines with their source locations. */
+        doc /* The format-independent description of a document: blocks (including tables, figures, code options, and admonitions) and inlines with their source locations and the destinations of headings. */
 
         attribute sourceNames : String [0..*];
         attribute blocks : Block [0..*];
@@ -109,5 +188,8 @@ package PrintMarkLibrary_DocumentModel {
             verificationFiles = ("docs/verification/print-mark-library/document-model.md");
             requirementFiles = ("docs/reqstream/print-mark-library/document-model.yaml");
         }
+
+        // The requested size of a picture is a length of the theme
+        dependency DocumentModel to PrintMarkLibrary_Theme::Theme;
     }
 }

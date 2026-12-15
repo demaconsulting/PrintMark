@@ -5,8 +5,10 @@ This document describes the unit-level verification strategy for the `DocumentMo
 ### Verification Approach
 
 The unit is verified by unit tests in `DocumentModelTests.cs`. The model types are plain immutable records, so the tests
-construct them directly and assert on what a consumer can observe: the values read back, the plain text of inlines, and
-the behavior of a derived copy. Nothing is mocked; the unit has no dependencies other than the .NET base class library.
+construct them directly and assert on what a consumer can observe: the values read back, the plain text of inlines, the
+behavior of a derived copy, and the copying of lists (including the highlight ranges of the code options and the blocks
+of an admonition). Nothing is mocked; the unit has no dependencies other than the
+.NET base class library (and the `Length` value of the Theme unit, which tests build directly).
 
 ### Test Environment
 
@@ -14,8 +16,8 @@ No setup beyond the standard test runner: the tests use only in-memory objects.
 
 ### Acceptance Criteria
 
-All scenarios below pass on every target framework. Any wrong value read back, or any original changed by a derived
-copy, is a failure.
+All scenarios below pass on every target framework. Any wrong value read back, any original changed by a derived copy,
+or any list that changes after the producer changed its own is a failure.
 
 ### Test Scenarios
 
@@ -23,7 +25,8 @@ copy, is a failure.
 
 - `DocumentModel_Document_Construction_ExposesSourceNamesAndBlocksInOrder`: a document returns its source names and
   blocks in the order supplied.
-- `DocumentModel_Block_AllKinds_CarrySourceNameAndLine`: every block kind reports its source name and line.
+- `DocumentModel_Block_AllKinds_CarrySourceNameAndLine`: every block kind, including the table, the figure, and the
+  admonition, reports its source name and line.
 - `DocumentModel_Block_AllKinds_ExposeTheirContent`: heading level, identifier, and content; paragraph inline content;
   list order, start number, looseness, and items; the blocks of a list item and of a quotation; code text and language.
 - `DocumentModel_Block_Attributes_DefaultIsEmpty`: a block starts with an empty attribute bag.
@@ -33,6 +36,20 @@ copy, is a failure.
   (also after that list is cleared), and a null list is rejected.
 - `DocumentModel_Block_Attributes_AreCopiedWhenSet`: changing the producer's dictionary afterwards does not change the
   block's attributes.
+- `DocumentModel_Table_ExposesColumnsRowsSpansAndCaptionAndCopiesLists`: the alignment and relative width of columns,
+  the header and body rows, a cell that spans two columns, the caption, and that clearing the producer's lists changes
+  nothing.
+- `DocumentModel_Figure_FileAndInlineDiagram_ExposePictureAltCaptionAndFallback`: a figure of a file (path, kind, title,
+  requested width, no fallback) and of an inline diagram (text, kind, fallback code block), with the alternative text
+  and a caption that is copied.
+- `DocumentModel_CodeOptionsAndAdmonition_ExposeTheirValues`: the options of a code block (size, numbering, first line,
+  highlighted ranges, wrapping, caption), no options by default, and the kind, title, and blocks of an admonition.
+- `DocumentModel_CodeOptionsAndAdmonition_Collections_AreCopiedWhenCreatedOrDerived`: after the producer adds to its own
+  highlight list or block list, the code options and the admonition still hold what they were given; a variant derived
+  with `with` holds the list that was set (also after that list is cleared); a null list is rejected with an
+  `ArgumentNullException`.
+- `DocumentModel_HeadingAndLink_AnchorAndDestination_AreExposedAndOptional`: a heading made without an anchor has none,
+  a derived heading carries an anchor and destination, and a link carries a destination instead of an address.
 
 #### Inlines
 

@@ -29,7 +29,7 @@ public class DocumentModelTests
     [Fact]
     public void DocumentModel_Block_AllKinds_CarrySourceNameAndLine()
     {
-        // Arrange / Act: one block of each kind, each with a distinct line
+        // Arrange / Act: one block of each kind (including the table, the figure, and the admonition), each with a distinct line
         Block[] blocks =
         [
             new Heading(1, [new TextRun("h")], "h", "s.md", 1),
@@ -38,11 +38,14 @@ public class DocumentModelTests
             new ListItem([], "s.md", 4),
             new BlockQuote([], "s.md", 5),
             new CodeBlock("code", null, "s.md", 6),
-            new ThematicBreak("s.md", 7)
+            new ThematicBreak("s.md", 7),
+            new TableBlock([new TableColumnInfo(ColumnAlign.Default, null)], [], [], null, "s.md", 8),
+            new FigureBlock(new PictureRef("a.png", null, ".png", null, null, null), "Alt", [], null, "s.md", 9),
+            new Admonition("note", null, [], "s.md", 10)
         ];
 
         // Assert: each block reports where it came from
-        Assert.Equal([1, 2, 3, 4, 5, 6, 7], blocks.Select(b => b.Line));
+        Assert.Equal([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], blocks.Select(b => b.Line));
         Assert.All(blocks, b => Assert.Equal("s.md", b.SourceName));
     }
 
@@ -234,5 +237,138 @@ public class DocumentModelTests
     {
         // Act / Assert: null is a programming error
         Assert.Throws<ArgumentNullException>(() => InlineText.ToPlainText(null!));
+    }
+
+    /// <summary>
+    ///     Proves that a table exposes its columns, header and body rows with spans, and caption, and that it copies the
+    ///     lists it is given.
+    /// </summary>
+    [Fact]
+    public void DocumentModel_Table_ExposesColumnsRowsSpansAndCaptionAndCopiesLists()
+    {
+        // Arrange: a two-column table with a spanning cell and a caption, built from producer lists
+        var columns = new List<TableColumnInfo> { new(ColumnAlign.Left, 0.4), new(ColumnAlign.Right, 0.6) };
+        var headerCells = new List<TableCellData> { new([new TextRun("Name")], 1), new([new TextRun("Value")], 1) };
+        var bodyRows = new List<TableRowData> { new([new TableCellData([new TextRun("wide")], 2)]) };
+        var caption = new List<IInline> { new TextRun("Results") };
+        var table = new TableBlock(columns, [new TableRowData(headerCells)], bodyRows, caption, "s.md", 7);
+
+        // Act: the producer changes its lists afterwards
+        columns.Clear();
+        headerCells.Clear();
+        bodyRows.Clear();
+        caption.Clear();
+
+        // Assert: the table still holds what it was given
+        Assert.Equal([ColumnAlign.Left, ColumnAlign.Right], table.Columns.Select(column => column.Align));
+        Assert.Equal([0.4, 0.6], table.Columns.Select(column => column.RelativeWidth));
+        Assert.Equal(["Name", "Value"], Assert.Single(table.Header).Cells.Select(cell => InlineText.ToPlainText(cell.Content)));
+        var wide = Assert.Single(Assert.Single(table.Body).Cells);
+        Assert.Equal(("wide", 2), (InlineText.ToPlainText(wide.Content), wide.ColumnSpan));
+        Assert.Equal("Results", InlineText.ToPlainText(table.Caption!));
+        Assert.Equal(("s.md", 7), (table.SourceName, table.Line));
+    }
+
+    /// <summary>
+    ///     Proves that a figure describes a picture that is a file or a diagram written inline, with its alternative text,
+    ///     caption, requested size, and the code block that is the fallback of a diagram.
+    /// </summary>
+    [Fact]
+    public void DocumentModel_Figure_FileAndInlineDiagram_ExposePictureAltCaptionAndFallback()
+    {
+        // Arrange: a figure of a file and a figure of a diagram with its code block as the fallback
+        var width = DemaConsulting.PrintMark.Theming.Length.Points(120);
+        var file = new FigureBlock(new PictureRef("img/a.png", null, ".png", "Title", width, null), "Alt", [new TextRun("Caption")], null, "s.md", 3);
+        var fallback = new CodeBlock("graph TD", "mermaid", "s.md", 9);
+        var caption = new List<IInline> { new TextRun("Flow") };
+        var diagram = new FigureBlock(new PictureRef(null, "graph TD", ".mmd", null, null, null), "Flow chart", caption, fallback, "s.md", 9);
+
+        // Act: the producer changes its caption list afterwards
+        caption.Clear();
+
+        // Assert
+        Assert.Equal(("img/a.png", ".png", "Title"), (file.Picture.Path, file.Picture.Extension, file.Picture.Title));
+        Assert.Null(file.Picture.Text);
+        Assert.Equal(width, file.Picture.Width);
+        Assert.Equal(("Alt", "Caption"), (file.Alt, InlineText.ToPlainText(file.Caption)));
+        Assert.Null(file.Fallback);
+        Assert.Equal(("graph TD", ".mmd"), (diagram.Picture.Text, diagram.Picture.Extension));
+        Assert.Null(diagram.Picture.Path);
+        Assert.Same(fallback, diagram.Fallback);
+        Assert.Equal("Flow", InlineText.ToPlainText(diagram.Caption));
+    }
+
+    /// <summary>
+    ///     Proves that a code block carries the options of its fence and an admonition carries its kind, title, and the
+    ///     blocks inside it.
+    /// </summary>
+    [Fact]
+    public void DocumentModel_CodeOptionsAndAdmonition_ExposeTheirValues()
+    {
+        // Arrange
+        var options = new CodeOptions(8.5, true, 10, [new LineRange(1, 1), new LineRange(3, 5)], false, "Listing");
+        var code = new CodeBlock("a\nb", "cs", "s.md", 4, options);
+        var inner = new Paragraph([new TextRun("careful")], "s.md", 6);
+        var note = new Admonition("warning", "Heads up", [inner], "s.md", 5);
+
+        // Assert
+        Assert.Equal((8.5, true, 10, false, "Listing"), (code.Options!.FontSize, code.Options.LineNumbers, code.Options.FirstLine, code.Options.Wrap, code.Options.Caption));
+        Assert.Equal([new LineRange(1, 1), new LineRange(3, 5)], code.Options.Highlight);
+        Assert.Null(new CodeBlock("x", null, "s.md", 1).Options);
+        Assert.Equal(("warning", "Heads up"), (note.Kind, note.Title));
+        Assert.Same(inner, Assert.Single(note.Blocks));
+    }
+
+    /// <summary>
+    ///     Proves that a heading and a link carry the anchor and destination that cross-references use, and that both are
+    ///     absent on a heading and a link that were not made by the parser.
+    /// </summary>
+    [Fact]
+    public void DocumentModel_HeadingAndLink_AnchorAndDestination_AreExposedAndOptional()
+    {
+        // Arrange
+        var plain = new Heading(1, [new TextRun("Intro")], "intro", "s.md", 1);
+        var named = plain with { Anchor = "intro", Destination = "s1#intro" };
+        var internalLink = new Link(string.Empty, [new TextRun("see")]) { Destination = "s1#intro" };
+        var webLink = new Link("https://example.com/", [new TextRun("web")]);
+
+        // Assert
+        Assert.Null(plain.Anchor);
+        Assert.Null(plain.Destination);
+        Assert.Equal(("intro", "s1#intro"), (named.Anchor, named.Destination));
+        Assert.Equal((string.Empty, "s1#intro"), (internalLink.Uri, internalLink.Destination));
+        Assert.Null(webLink.Destination);
+    }
+
+    /// <summary>
+    ///     Proves that the code options and the admonition copy the lists they are given and the lists that are set later,
+    ///     so changing the caller's list afterwards does not change the model (findings DocumentModel#1 and #2).
+    /// </summary>
+    [Fact]
+    public void DocumentModel_CodeOptionsAndAdmonition_Collections_AreCopiedWhenCreatedOrDerived()
+    {
+        // Arrange: producer lists that the model is built from
+        var highlight = new List<LineRange> { new(1, 2) };
+        var blocks = new List<Block> { new ThematicBreak("s.md", 1) };
+        var options = new CodeOptions(null, false, 1, highlight, null, null);
+        var note = new Admonition("note", null, blocks, "s.md", 1);
+
+        // Act: the producer changes its lists, and variants are derived from new lists that are changed as well
+        highlight.Add(new LineRange(5, 6));
+        blocks.Add(new ThematicBreak("s.md", 2));
+        var derivedHighlight = new List<LineRange> { new(7, 8) };
+        var derivedBlocks = new List<Block> { new ThematicBreak("s.md", 3) };
+        var derivedOptions = options with { Highlight = derivedHighlight };
+        var derivedNote = note with { Blocks = derivedBlocks };
+        derivedHighlight.Clear();
+        derivedBlocks.Clear();
+
+        // Assert: the model still holds what it was given
+        Assert.Equal([new LineRange(1, 2)], options.Highlight);
+        Assert.Single(note.Blocks);
+        Assert.Equal([new LineRange(7, 8)], derivedOptions.Highlight);
+        Assert.Single(derivedNote.Blocks);
+        Assert.Throws<ArgumentNullException>(() => new CodeOptions(null, false, 1, null!, null, null));
+        Assert.Throws<ArgumentNullException>(() => new Admonition("note", null, null!, "s.md", 1));
     }
 }

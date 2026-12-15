@@ -5,26 +5,36 @@ This document describes the subsystem-level verification strategy for the Layout
 ### Verification Approach
 
 The subsystem is verified by integration tests in `Layout/LayoutSubsystemTests.cs` that send documents, built directly
-from the document model, through `Paginator.Paginate` with the built-in theme and the bundled fonts, so that every unit
-of the subsystem (fonts, line breaking, block layout, pagination, and the layout types) works together the way the
-renderer consumes them. The tests assert on the boxes that come out: positions against the margins, text of lines,
-sizes, faces, structure elements, link rectangles, page counts, and diagnostics. Nothing is mocked; the subsystem has no
-dependencies beyond the document model, the theme, the bundled fonts, and PdfKit, all of which are used for real. The
-helpers in `Layout/LayoutTestSupport.cs` build documents and read layouts for the subsystem and the unit tests.
+from the document model, through `Paginator.Paginate` with the built-in theme (or a theme made from a small YAML text,
+for the tests of page templates), the bundled fonts, and where a test needs one a custom font, so that every unit of the
+subsystem (fonts, line breaking, block layout, pagination, page numbering, page layers, and the layout types) works
+together the way the renderer consumes them. The tests assert on the boxes that come out: positions against the margins
+and the page geometry, text of lines, sizes, faces, structure elements, link rectangles, page counts, page identities
+and labels, decoration, destinations, outline entries, and diagnostics. Nothing is mocked; the subsystem has no
+dependencies beyond the document model, the theme, the bundled fonts, the file scope for custom fonts and pictures, and
+PdfKit, all of which are used for real. The helpers in `Layout/LayoutTestSupport.cs` build documents and read layouts
+for the subsystem and the unit tests. The tests of themed projects in `Layout/ThemedProjectTests.cs` compile whole
+projects and read the finished PDF files back; they are system-level evidence for the features that the subsystem tests
+check on the layout.
 
 ### Test Environment
 
-No setup beyond the standard test runner. The tests need no files, network, or installed fonts: the fonts are embedded
-in the library assembly.
+No setup beyond the standard test runner. The tests need no network or installed fonts: the bundled fonts are embedded
+in the library assembly, and the one custom font used is a fixture file that is copied to the output folder of the test
+project.
 
 ### Acceptance Criteria
 
-All scenarios below pass on every target framework. Content outside the content area (other than a single row taller
-than the area), a lost or reordered line, a lost blank line or character of code, a code line that is clipped instead of
-wrapped, a panel or bar with a gap or one that does not continue on a following page, a heading at the end of a page, a
-paragraph split so that one line is left alone, a justified line that should not be stretched or one that is not, a
-missing link rectangle, a missing structure element, a character that is not replaced and reported, a layout that can be
-changed through its collections, or two different layouts for the same input is a failure.
+All scenarios below pass on every target framework. Content outside the content area of its own page (other than a
+single row taller than the area), a lost or reordered line, a lost blank line or character of code, a code line that is
+clipped instead of wrapped, a panel or bar with a gap or one that does not continue on a following page, a heading at
+the end of a page, a paragraph split so that one line is left alone, a justified line that should not be stretched or
+one that is not, a missing link rectangle, a missing structure element, a character that is not replaced and reported, a
+page of the wrong template or geometry, a missing or superfluous blank page, a wrong page label or running text,
+decoration that moves the content or is not behind or in front of it, a missing destination or bookmark, a table of
+contents that prints a page number that is not the real one, a kerned line that is not narrower or whose runs are not as
+wide as measured, a custom font that is not used, a layout that can be changed through its collections, or two different
+layouts for the same input is a failure.
 
 ### Test Scenarios
 
@@ -39,8 +49,9 @@ changed through its collections, or two different layouts for the same input is 
   fit the content width of each.
 - `LayoutSubsystem_Paginate_LongParagraph_WrapsInsideContentWidthKeepingAllWords`: a long paragraph with a hard break
   wraps inside the margins and keeps all words in order.
-- `LayoutSubsystem_Paginate_Headings_SizedByLevelAndKeptWithText`: heading sizes fall with the level, headings come in
-  document order, and each heading is on the same page as the paragraph after it (no page ends with a heading).
+- `LayoutSubsystem_Paginate_Headings_SizedByLevelAndKeptWithText`: heading sizes never grow from level 1 to level 6 and
+  level 1 is larger than level 6, headings come in document order, and each heading is on the same page as the first
+  line of the block after it (a paragraph, a list, a code block, or a quotation: no page ends with a heading).
 - `LayoutSubsystem_Paginate_NumberedHeadings_PrefixSectionNumbers`: numbered headings read "1", "1.1", "1.2", "2".
 - `LayoutSubsystem_Paginate_InlineFormatting_UsesMatchingFacesAndKeepsText`: italic, bold, struck-through, and code runs
   use the matching faces and decorations and the text is complete.
@@ -75,11 +86,64 @@ changed through its collections, or two different layouts for the same input is 
 - `LayoutSubsystem_Paginate_AllText_UsesBundledFaces`: every run, content and running text, uses a bundled face and has
   a positive width.
 - `LayoutSubsystem_Paginate_UnshowableCharacters_ReplacedAndReportedOnce`: unshowable characters in text, code, and a
-  paragraph are replaced and reported once per distinct character.
+  paragraph, and a status symbol, are replaced (by a question mark or a look-alike) and reported once per distinct
+  character as warnings, and a zero-width space is not reported.
+- `LayoutSubsystem_Paginate_UnshowableCharactersInFurniture_AreReported`: the same for the header, the footer, and a
+  text layer of the page template.
 - `LayoutSubsystem_Paginate_Content_CarriesStructureNodes`: heading, paragraph, list marker, quotation, code, and link
   boxes carry the right structure elements with the right nesting.
 - `LayoutSubsystem_Paginate_OversizedAndUnknownContent_StillLaysOutEverything`: a page shorter than a line and a block
   of an unknown kind give a complete layout and a warning.
-- `LayoutSubsystem_Paginate_SameInputTwice_GivesSameLayout`: two layouts of one document describe the same boxes.
-- `LayoutSubsystem_Paginate_Layout_CannotBeChangedThroughItsCollections`: the pages, diagnostics, items, and runs of a
-  layout are read-only.
+- `LayoutSubsystem_Paginate_SameInputTwice_GivesSameLayout`: two layouts of one input (with page runs, labels, an
+  outline, decoration text blocks, a diagnostic, and also with a table of contents that has to settle) describe the same
+  value graph: every page and identity, every item with its values, runs, and structure kinds, the labels, the outline,
+  and the diagnostics.
+- `LayoutSubsystem_Paginate_Layout_CannotBeChangedThroughItsCollections`: the pages, diagnostics, labels, outline,
+  items, runs, and lines of text blocks of a layout are read-only: add, clear, set, and remove all fail, and the
+  description of the layout is unchanged afterwards.
+- `LayoutSubsystem_Paginate_PartsWithTemplates_GivePagesOfTheirTemplateInsideTheirMargins`: three parts (portrait,
+  landscape that must start on a right-hand page, and a centered divider) with mirrored margins give a blank page before
+  the landscape part that carries the footer of the blank template and no content, pages of the right size, content
+  that lies in the frame of the side of each page (the gutter on the inside edge), and the divider text in the middle of
+  its page.
+- `LayoutSubsystem_Paginate_MirroredGutter_PutsTheInsideMarginOnTheBindingEdge`: with a gutter of 30 the content starts
+  at 102 on a right-hand page and at 72 on a left-hand page and stays inside the other margin.
+- `LayoutSubsystem_Paginate_TemplateProblems_AreReportedAndLayoutContinues`: an undefined template and a first-page
+  template of another content width are errors, and the text of both parts is still laid out.
+- `LayoutSubsystem_Paginate_PageRuns_NumberPagesAndFillTheRunningText`: a roman front run and an arabic body run print
+  "i of 1", "1 of N", and "N of N" in the footer and give two label ranges in roman and arabic style.
+- `LayoutSubsystem_Paginate_PageRuns_PrefixLetterStyleStartAndBlankPolicy`: an upper-case letter run with the prefix
+  "F-" that starts at 3 prints "F-C", a body run that starts at 10 prints "10", and a blank page between them prints
+  "F-D" when blanks count and no number when they are skipped, with the label ranges following the same rules.
+- `LayoutSubsystem_Paginate_PageLayers_DecorateBehindAndInFrontOfTheContent`: a color band, a rule, a verso-only shape,
+  a watermark, a text layer, a cramped text layer, and a layer with a missing picture: the same pages and the same line
+  positions as without the layers, layers behind come first with their colors and opacity and layers in front come after
+  the content, the verso layer is only on verso pages, and the missing picture and the cramped text are reported once.
+- `LayoutSubsystem_Paginate_HeaderAndFooterFirstNone_FirstPageHasNoRowAndNoRule`: with `first: none` the first page has
+  no header, footer, or rules, and the second page has both rules and both rows.
+- `LayoutSubsystem_Paginate_OverfullHeaderRow_CellsStayInsideTheFrame`: three header cells wider than the frame stay
+  inside it and keep a gap of 12 points.
+- `LayoutSubsystem_Paginate_KerningAndCustomFonts_AreUsedForMeasuringAndDrawing`: kerned text is narrower than plain
+  text and each of its runs is as wide as its face measures it, and text in a theme that names a custom family is set in
+  that family.
+- `LayoutSubsystem_Paginate_FailedCustomFont_FallsBackToBundledFaceAndKeepsTheReport`: text in a family whose only font
+  file is not a font is laid out in the bundled sans-serif face, and the load reported the file as an error.
+- `LayoutSubsystem_Paginate_HeadingsAndTableOfContents_GiveOutlineDestinationsAndSettledPageNumbers`: headings give
+  outline entries by depth, each with a destination, and a table of contents lists them with the labels of the pages
+  that they are really on, without a warning about unsettled numbers.
+- `LayoutSubsystem_Paginate_TocAndLists_LinkToTheirTargetsAndPrintRealLabels` (in the same file): a table of contents
+  and the lists of tables and figures of a document of six chapters with a table and a diagram each have one link
+  rectangle per entry, to the destination of the heading, table, or figure, and print at the end of each line the label
+  of the page of that destination.
+- `LayoutSubsystem_CodeBlock_FontSizeCaptionAndWrapOption_ReachThePage` (in `Layout/LayoutSubsystemContentTests.cs`):
+  the font size of a fence is the size of the code runs, a numbered caption stands above the code, a line that is not
+  to wrap is shrunk to one line inside the margin, and the same line wraps over several lines without the option.
+- `LayoutSubsystem_FigureFlow_MultiLineCaptionBelow_NeverSplitFromPictureAcrossPages` (in
+  `Layout/FigureLayoutTests.cs`): for thirty amounts of text before it, a picture and its caption of several lines are
+  always on one page.
+- `LayoutSubsystem_TablePagination_WrappedRows_AreAtomic` (in `Layout/TablePaginationTests.cs`): sixty rows of three
+  lines each, with a marker in each description, appear once in order and every row is complete and unmixed on its page.
+
+The evidence for the figure, table, code, and signatory requirements of the subsystem is held in
+`Layout/LayoutSubsystemContentTests.cs`, `Layout/FigureLayoutTests.cs`, and `Layout/TablePaginationTests.cs`, which are
+listed with `Layout/LayoutSubsystemTests.cs` in the SysML model of the subsystem.

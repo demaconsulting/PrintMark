@@ -1,0 +1,14 @@
+---
+printmark: 1
+output: splash-cover.pdf
+language: en-GB
+metadata:
+  title: Northlight Gateway Operations Guide
+  subtitle: Installing, checking and servicing the field gateway
+  docnumber: NL-OPS-0042
+  author: Northlight Systems Documentation
+  company: Northlight Systems
+theme: [splash.theme.yaml]
+parts:
+  - {id: cover, kind: cover, template: splash}
+  - {id: guide, files: [guide.md], start: next}

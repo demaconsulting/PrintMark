@@ -1,0 +1,518 @@
+using System.Text.RegularExpressions;
+using DemaConsulting.FileScope;
+using DemaConsulting.PdfKit;
+
+namespace DemaConsulting.PrintMark.Tool.Tests;
+
+/// <summary>
+///     System-level tests of the project mode: the tool runs as a process in a working folder, so the path rules of
+///     native projects (relative to the project file) and Pandoc defaults (relative to the working folder) are the real ones.
+/// </summary>
+[Collection("Sequential")]
+public class ProjectIntegrationTests
+{
+    private readonly string _dllPath = Path.Join(AppContext.BaseDirectory, "DemaConsulting.PrintMark.Tool.dll");
+
+    private static void Write(ScratchDirectory folder, string relative, string text)
+    {
+        var path = Path.Join(folder.Path, relative);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, text);
+    }
+
+    /// <summary>
+    ///     Test that a native project with a glob compiles in file order, with the metadata of --meta, reproducibly.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_NativeProject_GlobAndMeta_CompilesInOrderReproducibly()
+    {
+        // Arrange: a project in a subfolder; the working folder is the scratch folder
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(folder, "book/printmark.yaml", "printmark: 1\nfiles: [intro.md, \"chapters/*.md\"]\noutput: \"out/{title} {version}.pdf\"\nmetadata: {title: Book, version: \"1.0\"}\n");
+        Write(folder, "book/intro.md", "# Intro\n\nIntro text.\n");
+        Write(folder, "book/chapters/b.md", "# Bee\n\nSecond chapter.\n");
+        Write(folder, "book/chapters/a.md", "# Ay\n\nFirst chapter.\n");
+
+        // Act: build twice, with --meta overriding the version
+        var first = Runner.RunInDirectory(out var console, folder.Path, "dotnet", _dllPath, "--project", "book/printmark.yaml", "--meta", "version=1.2.3");
+        var firstBytes = File.ReadAllBytes(Path.Join(folder.Path, "book", "out", "Book 1.2.3.pdf"));
+        var second = Runner.RunInDirectory(out _, folder.Path, "dotnet", _dllPath, "book/printmark.yaml", "--meta", "version=1.2.3");
+        var secondBytes = File.ReadAllBytes(Path.Join(folder.Path, "book", "out", "Book 1.2.3.pdf"));
+
+        // Assert: success, named from the fields, the chapters in glob order after the intro, identical rebuilds
+        Assert.Equal(0, first);
+        Assert.Equal(0, second);
+        Assert.Contains("Wrote book/out/Book 1.2.3.pdf", console, StringComparison.Ordinal);
+        Assert.Equal(firstBytes, secondBytes);
+        using var document = PdfDocument.Open(firstBytes);
+        Assert.Equal("Book", document.Info.Title);
+        var text = PdfFile.AllText(document);
+        Assert.True(text.IndexOf("Intro text.", StringComparison.Ordinal) < text.IndexOf("First chapter.", StringComparison.Ordinal));
+        Assert.True(text.IndexOf("First chapter.", StringComparison.Ordinal) < text.IndexOf("Second chapter.", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Test that Pandoc defaults use working-folder paths, report their ignored keys, and that --strict makes them fail.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_PandocDefaults_WorkingFolderPathsAndStrict_WarnsOrFails()
+    {
+        // Arrange: the layout of this repository's documentation sets (paths relative to the repository root)
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(folder, "docs/guide/definition.yaml", "input-files:\n  - docs/guide/title.txt\n  - docs/guide/intro.md\ntemplate: template.html\ntable-of-contents: true\nnumber-sections: true\nfilters:\n  - docs/filters/x.lua\n");
+        Write(folder, "docs/guide/title.txt", "---\ntitle: Guide\nauthor: DEMA Consulting\nlang: en-US\n---\n");
+        Write(folder, "docs/guide/intro.md", "# Intro\n\nHello.\n");
+
+        // Act
+        var lax = Runner.RunInDirectory(out var laxOutput, folder.Path, "dotnet", _dllPath, "docs/guide/definition.yaml", "-o", "out/guide.pdf");
+        var strict = Runner.RunInDirectory(out var strictOutput, folder.Path, "dotnet", _dllPath, "docs/guide/definition.yaml", "-o", "out/strict.pdf", "--strict");
+
+        // Assert: the template warning (PM0014) and the filters note, but a PDF; strict fails and writes nothing
+        Assert.Equal(0, lax);
+        Assert.Contains("Warning: docs/guide/definition.yaml", laxOutput, StringComparison.Ordinal);
+        Assert.Contains("PM0014", laxOutput, StringComparison.Ordinal);
+        Assert.DoesNotContain("PM0017", laxOutput, StringComparison.Ordinal);
+        Assert.Contains("Info:", laxOutput, StringComparison.Ordinal);
+        using (var document = PdfDocument.Open(File.ReadAllBytes(Path.Join(folder.Path, "out", "guide.pdf"))))
+        {
+            Assert.Equal("Guide", document.Info.Title);
+            Assert.Contains("1 Intro", PdfFile.AllText(document), StringComparison.Ordinal);
+        }
+
+        Assert.Equal(1, strict);
+        Assert.Contains("Error: docs/guide/definition.yaml", strictOutput, StringComparison.Ordinal);
+        Assert.False(File.Exists(Path.Join(folder.Path, "out", "strict.pdf")));
+    }
+
+    /// <summary>
+    ///     Test that a contained file scope refuses a project input outside its root, with an error and no output.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_FileAccessWithin_InputOutsideRoot_IsRefused()
+    {
+        // Arrange: the working folder is the project folder; the input is in its parent
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(folder, "work/printmark.yaml", "printmark: 1\nfiles: [../outside.md]\n");
+        Write(folder, "outside.md", "secret\n");
+
+        // Act
+        var exit = Runner.RunInDirectory(
+            out var output, Path.Join(folder.Path, "work"), "dotnet", _dllPath, "printmark.yaml", "-o", "o.pdf", "--file-access", "within");
+
+        // Assert
+        Assert.Equal(1, exit);
+        Assert.Contains("outside.md", output, StringComparison.Ordinal);
+        Assert.False(File.Exists(Path.Join(folder.Path, "work", "o.pdf")));
+    }
+
+    /// <summary>
+    ///     Test that a theme file given with --theme styles a plain Markdown compilation over the built-in theme, and that
+    ///     an unknown key in the theme is reported with the file of the theme without stopping the document.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_ThemeOption_Provided_StylesTheDocumentAndReportsBadThemes()
+    {
+        // Arrange: a theme that numbers headings as 1-1 and a theme with an unknown key
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(folder, "a.md", "# One\n\n## Two\n\ntext\n");
+        Write(folder, "good.theme.yaml", "printmark-theme: 1\nextends: default\nheading-numbers: {format: \"{1}-{2}\", depth: 2}\n");
+        Write(folder, "bad.theme.yaml", "printmark-theme: 1\nextends: default\nbogus-key: 1\n");
+
+        // Act
+        var styled = Runner.RunInDirectory(out _, folder.Path, "dotnet", _dllPath, "a.md", "-o", "styled.pdf", "--theme", "good.theme.yaml", "--number-headings");
+        var plain = Runner.RunInDirectory(out _, folder.Path, "dotnet", _dllPath, "a.md", "-o", "plain.pdf", "--number-headings");
+        var bad = Runner.RunInDirectory(out var badOutput, folder.Path, "dotnet", _dllPath, "a.md", "-o", "bad.pdf", "--theme", "bad.theme.yaml");
+
+        // Assert: the theme changes the numbers, and the bad theme is named in the report next to a finished document
+        Assert.Equal(0, styled);
+        Assert.Equal(0, plain);
+        using (var document = PdfDocument.Open(File.ReadAllBytes(Path.Join(folder.Path, "styled.pdf"))))
+        {
+            Assert.Contains("1-1 Two", PdfFile.AllText(document), StringComparison.Ordinal);
+        }
+
+        using (var document = PdfDocument.Open(File.ReadAllBytes(Path.Join(folder.Path, "plain.pdf"))))
+        {
+            Assert.DoesNotContain("1-1 Two", PdfFile.AllText(document), StringComparison.Ordinal);
+            Assert.Contains("1.1 Two", PdfFile.AllText(document), StringComparison.Ordinal);
+        }
+
+        Assert.Equal(0, bad);
+        Assert.Contains("bad.theme.yaml", badOutput, StringComparison.Ordinal);
+        Assert.True(File.Exists(Path.Join(folder.Path, "bad.pdf")));
+    }
+
+    /// <summary>
+    ///     Test that the help text lists the project options.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_Help_ListsProjectOptions()
+    {
+        // Act
+        var exit = Runner.Run(out var output, "dotnet", _dllPath, "--help");
+
+        // Assert
+        Assert.Equal(0, exit);
+        foreach (var option in new[] { "--project", "--meta", "--strict", "--theme", "<project.yaml>" })
+        {
+            Assert.Contains(option, output, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>
+    ///     Test that an unresolved link and an unresolved anchor in plain Markdown files, which are no project, are
+    ///     warnings that leave a PDF file without --strict, and errors that leave none with it.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_Strict_PlainFilesUnresolvedLinkAndAnchor_WarnsOrFails()
+    {
+        // Arrange: two files, with a link to a heading that does not exist, a link to a heading of the other file that
+        // does not exist, and a link to a file outside the document that has no base address
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(folder, "a.md", "# One\n\nSee [here](#nowhere), [there](b.md#missing-heading), and [away](c.md).\n");
+        Write(folder, "b.md", "# Bee\n\nText.\n");
+
+        // Act: compile without and with --strict, capturing the two streams apart
+        var lax = Runner.RunSeparately(out _, out var laxError, folder.Path, "dotnet", _dllPath, "a.md", "b.md", "-o", "lax.pdf");
+        var strict = Runner.RunSeparately(out _, out var strictError, folder.Path, "dotnet", _dllPath, "a.md", "b.md", "-o", "strict.pdf", "--strict");
+
+        // Assert: the two anchor problems (PM0028) and the file link (PM0006) are warnings and a PDF file, or errors and none
+        Assert.Equal(0, lax);
+        Assert.Matches(@"(?m)^Warning: a\.md:3: PM0028: .*#nowhere", laxError);
+        Assert.Matches(@"(?m)^Warning: a\.md:3: PM0028: .*b\.md#missing-heading", laxError);
+        Assert.Matches(@"(?m)^Warning: a\.md:3: PM0006: .*c\.md", laxError);
+        Assert.True(PdfFile.HasPdfSignature(Path.Join(folder.Path, "lax.pdf")));
+        Assert.Equal(1, strict);
+        Assert.Matches(@"(?m)^Error: a\.md:3: PM0028: .*#nowhere", strictError);
+        Assert.Matches(@"(?m)^Error: a\.md:3: PM0028: .*b\.md#missing-heading", strictError);
+        Assert.Matches(@"(?m)^Error: a\.md:3: PM0006: .*c\.md", strictError);
+        Assert.False(File.Exists(Path.Join(folder.Path, "strict.pdf")));
+    }
+
+    /// <summary>
+    ///     Test that a project with <c>strict: true</c> fails on an unresolved anchor without the option, and that a project
+    ///     without it only warns.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_Strict_ProjectKey_UnresolvedAnchorFailsWithoutTheOption()
+    {
+        // Arrange: two projects over one file that links to a heading that does not exist
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(folder, "a.md", "# One\n\nSee [here](#nowhere).\n");
+        Write(folder, "lax.yaml", "printmark: 1\noutput: lax.pdf\nfiles: [a.md]\n");
+        Write(folder, "strict.yaml", "printmark: 1\noutput: strict.pdf\nstrict: true\nfiles: [a.md]\n");
+
+        // Act
+        var lax = Runner.RunSeparately(out _, out var laxError, folder.Path, "dotnet", _dllPath, "lax.yaml");
+        var strict = Runner.RunSeparately(out _, out var strictError, folder.Path, "dotnet", _dllPath, "strict.yaml");
+
+        // Assert
+        Assert.Equal(0, lax);
+        Assert.Contains("Warning: a.md:3: PM0028", laxError, StringComparison.Ordinal);
+        Assert.True(PdfFile.HasPdfSignature(Path.Join(folder.Path, "lax.pdf")));
+        Assert.Equal(1, strict);
+        Assert.Contains("Error: a.md:3: PM0028", strictError, StringComparison.Ordinal);
+        Assert.False(File.Exists(Path.Join(folder.Path, "strict.pdf")));
+    }
+
+    /// <summary>
+    ///     Test that --strict leaves a warning that is found while the pages are laid out (a missing picture) a warning,
+    ///     and still writes the PDF file.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_Strict_LayoutTimeWarning_StaysAWarning()
+    {
+        // Arrange: a file with a picture that does not exist
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(folder, "a.md", "# One\n\n![A picture](missing.png)\n");
+
+        // Act
+        var exit = Runner.RunSeparately(out _, out var error, folder.Path, "dotnet", _dllPath, "a.md", "-o", "o.pdf", "--strict");
+
+        // Assert: the missing picture (PM0024) is a warning, the exit code is 0, and the file is written
+        Assert.Equal(0, exit);
+        Assert.Contains("Warning: a.md:3: PM0024", error, StringComparison.Ordinal);
+        Assert.True(PdfFile.HasPdfSignature(Path.Join(folder.Path, "o.pdf")));
+    }
+
+    /// <summary>
+    ///     Test that a theme file that is missing or is not valid YAML is an error that leaves no PDF file, and that an
+    ///     unknown key in a theme is an error only with --strict (D9).
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_ThemeOption_BadFiles_ReportErrorsAndStrictFailsOnUnknownKeys()
+    {
+        // Arrange: a document, a theme that is not valid YAML, and a theme with an unknown key
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(folder, "a.md", "# One\n\ntext\n");
+        Write(folder, "invalid.theme.yaml", "printmark-theme: 1\nextends: default\nheading-numbers: [\n");
+        Write(folder, "unknown.theme.yaml", "printmark-theme: 1\nextends: default\nbogus-key: 1\n");
+
+        // Act
+        var missing = Runner.RunSeparately(out _, out var missingError, folder.Path, "dotnet", _dllPath, "a.md", "-o", "missing.pdf", "--theme", "nope.theme.yaml");
+        var invalid = Runner.RunSeparately(out _, out var invalidError, folder.Path, "dotnet", _dllPath, "a.md", "-o", "invalid.pdf", "--theme", "invalid.theme.yaml");
+        var lax = Runner.RunSeparately(out _, out var laxError, folder.Path, "dotnet", _dllPath, "a.md", "-o", "lax.pdf", "--theme", "unknown.theme.yaml");
+        var strict = Runner.RunSeparately(out _, out var strictError, folder.Path, "dotnet", _dllPath, "a.md", "-o", "strict.pdf", "--theme", "unknown.theme.yaml", "--strict");
+
+        // Assert: the unreadable and the invalid theme are errors; the unknown key is a warning, and an error with --strict
+        Assert.Equal(1, missing);
+        Assert.Contains("Error: nope.theme.yaml: PM0012", missingError, StringComparison.Ordinal);
+        Assert.False(File.Exists(Path.Join(folder.Path, "missing.pdf")));
+        Assert.Equal(1, invalid);
+        Assert.Matches(@"Error: invalid\.theme\.yaml:\d+: PM0012", invalidError);
+        Assert.False(File.Exists(Path.Join(folder.Path, "invalid.pdf")));
+        Assert.Equal(0, lax);
+        Assert.Contains("Warning: unknown.theme.yaml:3: PM0013", laxError, StringComparison.Ordinal);
+        Assert.True(PdfFile.HasPdfSignature(Path.Join(folder.Path, "lax.pdf")));
+        Assert.Equal(1, strict);
+        Assert.Contains("Error: unknown.theme.yaml:3: PM0013", strictError, StringComparison.Ordinal);
+        Assert.False(File.Exists(Path.Join(folder.Path, "strict.pdf")));
+    }
+
+    /// <summary>
+    ///     Test that with several --theme options an unknown key is reported with the file that holds it and its line, not
+    ///     with the last theme file.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_ThemeOption_Repeated_UnknownKeyNamesTheFileThatHoldsIt()
+    {
+        // Arrange: an unknown key in the first theme only (line 3), and a second theme without problems
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(folder, "a.md", "# One\n\ntext\n");
+        Write(folder, "u1.theme.yaml", "printmark-theme: 1\nheading-numbers: {depth: 2}\nbogus-key: 1\n");
+        Write(folder, "u2.theme.yaml", "printmark-theme: 1\nheading-numbers: {format: \"{1}/{2}\"}\n");
+
+        // Act
+        var exit = Runner.RunSeparately(out _, out var error, folder.Path, "dotnet", _dllPath, "a.md", "-o", "o.pdf", "--theme", "u1.theme.yaml", "--theme", "u2.theme.yaml");
+
+        // Assert: one warning, at the file and line of the key
+        Assert.Equal(0, exit);
+        Assert.Single(Regex.Matches(error, @"(?m)^Warning: .*PM0013: "));
+        Assert.Contains("Warning: u1.theme.yaml:3: PM0013", error, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Test that repeated --theme options layer in the order given, key by key (the last value wins and the other keys
+    ///     of the earlier theme stay), and that they win over the theme of a project.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_ThemeOption_Repeated_LayersInOrderAndLastWins()
+    {
+        // Arrange: a first theme with a heading number format and the A5 page size, a second theme that changes only the
+        // format, and a project whose own theme has a third format; none writes 'extends: default', because that would
+        // put the built-in theme above the themes before it (each theme is preceded by the chain that it extends)
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(folder, "a.md", "# One\n\n## Two\n\ntext\n");
+        Write(folder, "first.theme.yaml", "printmark-theme: 1\nheading-numbers: {format: \"{1}-{2}\", depth: 2}\npage-templates:\n  default: {size: a5}\n");
+        Write(folder, "second.theme.yaml", "printmark-theme: 1\nheading-numbers: {format: \"{1}/{2}\"}\n");
+        Write(folder, "project.theme.yaml", "printmark-theme: 1\nheading-numbers: {format: \"{1}:{2}\", depth: 2}\n");
+        Write(folder, "printmark.yaml", "printmark: 1\ntheme: [project.theme.yaml]\nfiles: [a.md]\n");
+
+        // Act: both orders over plain files, and the same two themes over the project
+        var forward = Runner.RunInDirectory(out _, folder.Path, "dotnet", _dllPath, "a.md", "-o", "forward.pdf", "--number-headings", "--theme", "first.theme.yaml", "--theme", "second.theme.yaml");
+        var reverse = Runner.RunInDirectory(out _, folder.Path, "dotnet", _dllPath, "a.md", "-o", "reverse.pdf", "--number-headings", "--theme", "second.theme.yaml", "--theme", "first.theme.yaml");
+        var overProject = Runner.RunInDirectory(out _, folder.Path, "dotnet", _dllPath, "printmark.yaml", "-o", "project.pdf", "--number-headings", "--theme", "first.theme.yaml");
+        var projectOnly = Runner.RunInDirectory(out _, folder.Path, "dotnet", _dllPath, "printmark.yaml", "-o", "alone.pdf", "--number-headings");
+
+        // Assert: the last theme gives the format, the page size of the first theme stays, and the command line beats the project
+        Assert.Equal(0, forward);
+        Assert.Equal(0, reverse);
+        Assert.Equal(0, overProject);
+        Assert.Equal(0, projectOnly);
+        AssertThemeResult(Path.Join(folder.Path, "forward.pdf"), "1/1 Two", "1-1 Two", 419.53);
+        AssertThemeResult(Path.Join(folder.Path, "reverse.pdf"), "1-1 Two", "1/1 Two", 419.53);
+        AssertThemeResult(Path.Join(folder.Path, "project.pdf"), "1-1 Two", "1:1 Two", 419.53);
+        AssertThemeResult(Path.Join(folder.Path, "alone.pdf"), "1:1 Two", "1-1 Two", 612);
+    }
+
+    /// <summary>
+    ///     Asserts the heading number and the page width of a PDF file written by the theme layering test.
+    /// </summary>
+    /// <param name="path">The path of the PDF file.</param>
+    /// <param name="present">The heading that the file must hold.</param>
+    /// <param name="absent">The heading that the file must not hold.</param>
+    /// <param name="width">The width of the pages, in points.</param>
+    private static void AssertThemeResult(string path, string present, string absent, double width)
+    {
+        using var document = PdfFile.Open(path);
+        var text = PdfFile.AllText(document);
+        Assert.Contains(present, text, StringComparison.Ordinal);
+        Assert.DoesNotContain(absent, text, StringComparison.Ordinal);
+        Assert.Equal(width, document.Pages[0].MediaBox.Width, 0.01);
+    }
+
+    /// <summary>
+    ///     Test that the names of the embedded files do not depend on the folder that the tool is started in: a project
+    ///     names them relative to the project folder, plain files relative to their common folder, and both builds give
+    ///     the same bytes from two working folders.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_AttachSources_FromTwoWorkingFolders_NamesAreRelativeAndBytesIdentical()
+    {
+        // Arrange: a project in docs/ that embeds its sources and its own file, over files in docs/ and docs/sub/
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(folder, "docs/printmark.yaml", "printmark: 1\nfiles: [a.md, sub/b.md]\nattachments: {sources: true, project-files: true}\n");
+        Write(folder, "docs/a.md", "# A\n\nText.\n");
+        Write(folder, "docs/sub/b.md", "# B\n\nText.\n");
+        var docs = Path.Join(folder.Path, "docs");
+
+        // Act: build each from the scratch folder and from docs/, each time into the folder that holds the outputs
+        var projectFromRoot = Runner.RunInDirectory(out _, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "-o", "project1.pdf");
+        var projectFromDocs = Runner.RunInDirectory(out _, docs, "dotnet", _dllPath, "printmark.yaml", "-o", "../project2.pdf");
+        var plainFromRoot = Runner.RunInDirectory(out _, folder.Path, "dotnet", _dllPath, "docs/a.md", "docs/sub/b.md", "--attach-sources", "-o", "plain1.pdf");
+        var plainFromDocs = Runner.RunInDirectory(out _, docs, "dotnet", _dllPath, "a.md", "sub/b.md", "--attach-sources", "-o", "../plain2.pdf");
+
+        // Assert: the same names, relative to the project folder or to the common folder, and the same bytes
+        Assert.Equal(0, projectFromRoot);
+        Assert.Equal(0, projectFromDocs);
+        Assert.Equal(0, plainFromRoot);
+        Assert.Equal(0, plainFromDocs);
+        Assert.Equal(["a.md", "printmark.yaml", "sub/b.md"], EmbeddedNames(Path.Join(folder.Path, "project1.pdf")));
+        Assert.Equal(["a.md", "printmark.yaml", "sub/b.md"], EmbeddedNames(Path.Join(folder.Path, "project2.pdf")));
+        Assert.Equal(["a.md", "sub/b.md"], EmbeddedNames(Path.Join(folder.Path, "plain1.pdf")));
+        Assert.Equal(["a.md", "sub/b.md"], EmbeddedNames(Path.Join(folder.Path, "plain2.pdf")));
+        Assert.Equal(File.ReadAllBytes(Path.Join(folder.Path, "project1.pdf")), File.ReadAllBytes(Path.Join(folder.Path, "project2.pdf")));
+        Assert.Equal(File.ReadAllBytes(Path.Join(folder.Path, "plain1.pdf")), File.ReadAllBytes(Path.Join(folder.Path, "plain2.pdf")));
+    }
+
+    /// <summary>
+    ///     Test that an extra attachment that is reached through <c>..</c> from a project in the working folder (or in a
+    ///     folder below it) is named the same, and gives the same bytes, from two working folders.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_AttachFiles_ReachedThroughParentFolder_NamesAndBytesIdentical()
+    {
+        // Arrange: a project in docs/ that attaches a file beside docs/ and one that comes back into docs/
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(folder, "docs/printmark.yaml", "printmark: 1\nfiles: [a.md]\nattachments:\n  files: [../other/n.txt, ../docs/sub/back.txt]\n");
+        Write(folder, "docs/a.md", "# A\n\nText.\n");
+        Write(folder, "docs/sub/back.txt", "b\n");
+        Write(folder, "other/n.txt", "n\n");
+        var docs = Path.Join(folder.Path, "docs");
+
+        // Act: build from the scratch folder and from docs/ (where the file beside it is reached by a path that starts with ..)
+        var fromRoot = Runner.RunInDirectory(out _, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "-o", "one.pdf");
+        var fromDocs = Runner.RunInDirectory(out _, docs, "dotnet", _dllPath, "printmark.yaml", "-o", "../two.pdf");
+
+        // Assert: the same names and the same bytes
+        Assert.Equal(0, fromRoot);
+        Assert.Equal(0, fromDocs);
+        Assert.Equal(["n.txt", "sub/back.txt"], EmbeddedNames(Path.Join(folder.Path, "one.pdf")));
+        Assert.Equal(["n.txt", "sub/back.txt"], EmbeddedNames(Path.Join(folder.Path, "two.pdf")));
+        Assert.Equal(File.ReadAllBytes(Path.Join(folder.Path, "one.pdf")), File.ReadAllBytes(Path.Join(folder.Path, "two.pdf")));
+    }
+
+    /// <summary>
+    ///     Gets the sorted names of the files that a PDF file embeds.
+    /// </summary>
+    /// <param name="path">The path of the PDF file.</param>
+    /// <returns>The names of the embedded files, in ordinal order.</returns>
+    private static string?[] EmbeddedNames(string path)
+    {
+        using var document = PdfFile.Open(path);
+        return document.EmbeddedFiles.Select(file => file.Name).Order(StringComparer.Ordinal).ToArray();
+    }
+
+    /// <summary>
+    ///     Test that a file pattern that matches no file is reported once, as a warning, and that it is an error with
+    ///     --strict.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_Project_PatternMatchingNothing_IsReportedOnce()
+    {
+        // Arrange: a project with one file and one pattern that matches nothing
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(folder, "a.md", "# One\n\ntext\n");
+        Write(folder, "printmark.yaml", "printmark: 1\noutput: o.pdf\nfiles: [a.md, \"nothing/*.md\"]\n");
+
+        // Act
+        var lax = Runner.RunSeparately(out _, out var laxError, folder.Path, "dotnet", _dllPath, "printmark.yaml");
+        var strict = Runner.RunSeparately(out _, out var strictError, folder.Path, "dotnet", _dllPath, "printmark.yaml", "-o", "strict.pdf", "--strict");
+
+        // Assert: one warning for the pattern, a PDF file; with --strict one error and no file
+        Assert.Equal(0, lax);
+        Assert.Single(Regex.Matches(laxError, @"(?m)^Warning: .*PM0012: .*nothing/\*\.md"));
+        Assert.True(PdfFile.HasPdfSignature(Path.Join(folder.Path, "o.pdf")));
+        Assert.Equal(1, strict);
+        Assert.Single(Regex.Matches(strictError, @"(?m)^Error: .*PM0012: .*nothing/\*\.md"));
+        Assert.False(File.Exists(Path.Join(folder.Path, "strict.pdf")));
+    }
+
+    /// <summary>
+    ///     Test that a PDF/A level together with empty signature fields is an error that leaves no PDF file, and that the
+    ///     same project without a level is written.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_PdfAWithSignatureFields_Provided_ReportsErrorAndWritesNothing()
+    {
+        // Arrange: a project with a signature part that writes empty signature fields for one approver
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(folder, "a.md", "# One\n\ntext\n");
+        Write(folder, "printmark.yaml", "printmark: 1\nmetadata: {approver: [A. Smith]}\nparts:\n  - {id: body, files: [a.md]}\n  - {id: sign, kind: signatories, signature-fields: true}\n");
+
+        // Act: compile without a level and with a PDF/A level
+        var plain = Runner.RunSeparately(out _, out _, folder.Path, "dotnet", _dllPath, "printmark.yaml", "-o", "plain.pdf");
+        var archived = Runner.RunSeparately(out _, out var archivedError, folder.Path, "dotnet", _dllPath, "printmark.yaml", "-o", "archived.pdf", "--pdfa", "a3u");
+
+        // Assert: without a level the file is written; with one the combination is an error and no file is written
+        Assert.Equal(0, plain);
+        Assert.True(PdfFile.HasPdfSignature(Path.Join(folder.Path, "plain.pdf")));
+        Assert.Equal(1, archived);
+        Assert.Matches(@"(?m)^Error: PM0032: PDF/A cannot be combined with empty signature fields", archivedError);
+        Assert.False(File.Exists(Path.Join(folder.Path, "archived.pdf")));
+    }
+
+    /// <summary>
+    ///     Test that a log file or an output file that is the project file, or a file of the project, is refused before
+    ///     anything is replaced, so the project and its files are kept.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_ProjectFiles_LogOrOutputIsAFileOfTheProject_ReportsErrorAndKeepsFiles()
+    {
+        // Arrange: a project, its input, and the content that each file must keep
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        const string ProjectText = "printmark: 1\noutput: o.pdf\nfiles: [a.md]\n";
+        Write(folder, "printmark.yaml", ProjectText);
+        Write(folder, "a.md", "# One\n\ntext\n");
+
+        // Act: name the project, the input, and the output of the project as the log file, and the project as the output
+        var logIsProject = Runner.RunInDirectory(out var logIsProjectOutput, folder.Path, "dotnet", _dllPath, "printmark.yaml", "--log", "printmark.yaml");
+        var logIsInput = Runner.RunInDirectory(out var logIsInputOutput, folder.Path, "dotnet", _dllPath, "printmark.yaml", "--log", "a.md");
+        var logIsOutput = Runner.RunInDirectory(out var logIsOutputOutput, folder.Path, "dotnet", _dllPath, "printmark.yaml", "--log", "o.pdf");
+        var outputIsProject = Runner.RunInDirectory(out var outputIsProjectOutput, folder.Path, "dotnet", _dllPath, "printmark.yaml", "-o", "printmark.yaml");
+
+        // Assert: every one is refused with exit code 1, and no file changed or appeared
+        Assert.Equal(1, logIsProject);
+        Assert.Contains("Error: Failed to open log file 'printmark.yaml': the file is also a project file", logIsProjectOutput, StringComparison.Ordinal);
+        Assert.Equal(1, logIsInput);
+        Assert.Contains("Error: The log file cannot be used", logIsInputOutput, StringComparison.Ordinal);
+        Assert.Equal(1, logIsOutput);
+        Assert.Contains("Error: The log file cannot be used", logIsOutputOutput, StringComparison.Ordinal);
+        Assert.Equal(1, outputIsProject);
+        Assert.Contains("Error: The output file 'printmark.yaml' is also the project file", outputIsProjectOutput, StringComparison.Ordinal);
+        Assert.Equal(ProjectText, File.ReadAllText(Path.Join(folder.Path, "printmark.yaml")));
+        Assert.Equal("# One\n\ntext\n", File.ReadAllText(Path.Join(folder.Path, "a.md")));
+        Assert.False(File.Exists(Path.Join(folder.Path, "o.pdf")));
+    }
+
+    /// <summary>
+    ///     Test that a theme file outside the allowed roots is refused with an error and no output.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_FileAccessWithin_ThemeOutsideRoot_IsRefused()
+    {
+        // Arrange: the working folder is the only root; the theme is in its parent
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(folder, "work/a.md", "# One\n\ntext\n");
+        Write(folder, "outside.theme.yaml", "printmark-theme: 1\nextends: default\n");
+
+        // Act
+        var exit = Runner.RunInDirectory(
+            out var output, Path.Join(folder.Path, "work"), "dotnet", _dllPath, "a.md", "-o", "o.pdf", "--theme", "../outside.theme.yaml", "--file-access", "within");
+
+        // Assert
+        Assert.Equal(1, exit);
+        Assert.Contains("outside the allowed roots", output, StringComparison.Ordinal);
+        Assert.False(File.Exists(Path.Join(folder.Path, "work", "o.pdf")));
+    }
+}

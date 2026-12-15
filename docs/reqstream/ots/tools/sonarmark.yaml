@@ -9,15 +9,24 @@ sections:
       - title: SonarMark Requirements
         requirements:
           - id: PrintMark-OTS-SonarMark
-            title: SonarMark shall generate a SonarCloud quality report.
+            title: >-
+              SonarMark shall write a Markdown quality report of a SonarCloud project that states the quality-gate
+              status, the open issues, and the security hot-spots.
             justification: |
-              DemaConsulting.SonarMark retrieves quality-gate and metrics data from SonarCloud and
-              renders it as a markdown document included in the release artifacts. It runs in the
-              same CI pipeline that produces the TRX test results, so a successful pipeline run is
-              evidence that SonarMark executed without error.
+              DemaConsulting.SonarMark reads the quality-gate status (with its conditions), the open or
+              confirmed issues, and the security hot-spots of a project from the SonarCloud API and writes
+              them as a Markdown report that is compiled into the Code Quality document of the release
+              artifacts. The report contents are the observable result: a heading with the project
+              analysis title, the quality-gate status, a section of issues, and a section of security
+              hot-spots, each stating the number of findings. The tool exits 0 when the report is written,
+              also when the quality gate fails (it fails the run only with --enforce, which the repository
+              does not use). SonarMark runs its built-in self-validation against mock SonarCloud data in the
+              same CI pipeline that produces the TRX test results, and that self-validation is the evidence
+              for the requirement.
             tags: [ots]
             tests:
               - SonarMark_QualityGateRetrieval
               - SonarMark_IssuesRetrieval
               - SonarMark_HotSpotsRetrieval
               - SonarMark_MarkdownReportGeneration
+              - SonarMark_QualityReport

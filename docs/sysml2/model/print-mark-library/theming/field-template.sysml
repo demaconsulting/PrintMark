@@ -1,0 +1,30 @@
+package PrintMarkLibrary_FieldTemplate {
+    private import SoftwareItemMetadata::*;
+    private import ScalarValues::*;
+
+    attribute def FieldContext {
+        doc /* The values a field template is expanded against: the metadata, the fields of the current part, and whether a missing field is a warning; a derived context supplies the fields that are only known while pages are laid out. */
+        // The fields of the current part by name without the prefix part and a dot
+        attribute partFields : String [0..*];
+        attribute strict : Boolean;
+    }
+
+    part def FieldTemplate {
+        doc /* Expands text that contains fields in braces, such as {title}, {docnumber}, {version}, {date}, {page}, {pages}, {section}, or any metadata key, with paths, wildcards, defaults, and literal braces; reports missing fields and malformed text as diagnostics. */
+
+        attribute context : FieldContext;
+
+        metadata info : SoftwareInfo {
+            sourceFiles = ("src/DemaConsulting.PrintMark/Theming/FieldTemplate.cs");
+            testFiles = ("test/DemaConsulting.PrintMark.Tests/Theming/FieldTemplateTests.cs");
+            designFiles = ("docs/design/print-mark-library/theming/field-template.md");
+            verificationFiles = ("docs/verification/print-mark-library/theming/field-template.md");
+            requirementFiles = ("docs/reqstream/print-mark-library/theming/field-template.yaml");
+        }
+
+        // The values come from the metadata tree of the document, and the problems found are reported with the
+        // diagnostic type and codes of the compiler
+        dependency FieldTemplate to PrintMarkLibrary_DocumentMetadata::DocumentMetadata;
+        dependency FieldTemplate to PrintMarkLibrary_Compiler::Compiler;
+    }
+}

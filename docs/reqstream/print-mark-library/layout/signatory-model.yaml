@@ -1,0 +1,73 @@
+---
+# Software Unit Requirements for SignatoryModel
+#
+# These requirements describe what the SignatoryModel unit must do: read the people who sign a document from its
+# metadata into the groups of the theme, number them once for the whole document, select groups for a surface, and
+# expand the anchor and field name patterns. Each is a child of the Layout subsystem requirement it helps satisfy.
+
+sections:
+  - title: PrintMarkLibrary Requirements
+    sections:
+      - title: Layout Requirements
+        sections:
+          - title: SignatoryModel Requirements
+            requirements:
+              - id: PrintMark-SignatoryModel-Signers
+                title: >-
+                  The SignatoryModel shall read the signers of each group of the theme from the metadata of the
+                  document, as a list or as a single entry, each given as a name or as a map of values such as name,
+                  role, and company (several values of one key joined by commas), and shall give a group the metadata
+                  does not mention no signers.
+                justification: |
+                  Who signs a document is data the author keeps in the metadata, in the shape that suits the document,
+                  not text typed into a template.
+                tests:
+                  - SignatoryModel_Resolve_TextAndMapEntries_NumberedOverAllGroupsInStyleOrder
+                  - SignatoryModel_Resolve_SingleEntryAndMissingKey_OneSignerAndEmptyGroup
+                  - SignatoryModel_Resolve_ListValueInMapEntry_IsJoinedWithCommas
+
+              - id: PrintMark-SignatoryModel-Numbering
+                title: >-
+                  The SignatoryModel shall number the signers once for the whole document, over all groups in the order
+                  of the groups of the theme, and shall keep each signer's number and place in the group when a surface
+                  shows only some of the groups.
+                justification: |
+                  One signer must have one stable number, and with it one stable e-signature anchor and field name,
+                  wherever and however often the signer is drawn.
+                tests:
+                  - SignatoryModel_Resolve_TextAndMapEntries_NumberedOverAllGroupsInStyleOrder
+                  - SignatoryModel_Select_GroupIds_KeepsOrderAndNumbers
+
+              - id: PrintMark-SignatoryModel-BadEntries
+                title: >-
+                  The SignatoryModel shall leave out an entry that is neither a name nor a map of values, give it no
+                  number, and report a warning that names the group.
+                justification: |
+                  A signer that is silently missing from an approval block is a compliance risk; the author must be
+                  told which entry was not understood.
+                tests:
+                  - SignatoryModel_Resolve_EntryThatIsAList_WarnedAndLeftOut
+
+              - id: PrintMark-SignatoryModel-Patterns
+                title: >-
+                  The SignatoryModel shall expand the placeholders for the number of the signer, the group, and the
+                  place in the group in an anchor or field name pattern and shall leave every other character as
+                  written.
+                justification: |
+                  E-signature anchors contain backslashes and other characters that must reach the service exactly as
+                  configured, with only the numbering filled in.
+                tests:
+                  - SignatoryModel_Expand_Pattern_ReplacesOnlyKnownPlaceholders
+
+              - id: PrintMark-SignatoryModel-Immutability
+                title: >-
+                  The SignatoryModel shall give every signer and group a read-only copy of the values and lists it was
+                  made from, so that changing the original dictionary or list afterwards does not change the signers,
+                  and shall reject a missing list of groups when groups are selected.
+                justification: |
+                  Signers are shared between the layout of a part and the layers of a cover, and numbers, anchors, and
+                  field names are derived from them; values that could change behind the back of a consumer would make
+                  the same signer look different in two places.
+                tests:
+                  - SignatoryModel_Resolve_ResolvedValues_AreIsolatedFromTheirSources
+                  - SignatoryModel_Select_NullGroups_ThrowArgumentNullException

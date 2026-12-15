@@ -1,0 +1,128 @@
+# PrintMark samples
+
+Five small, original documents that each show one page look PrintMark can produce. Everything in them (names,
+numbers, text, pictures) is invented for the samples. Each folder is a complete project: a `printmark.yaml` project
+file that lists the parts of the document and its metadata, one or more theme files (`*.theme.yaml`) that define the
+page templates, headers, footers, layers and styles, the Markdown content, and the pictures. The pictures are abstract
+gradients, charts and illustrations drawn by `tools/make-images.py` (it needs Python with Pillow and is only needed to
+regenerate them).
+
+## Building a sample
+
+From the repository root, compile a sample by giving the tool its project file and the PDF to write:
+
+```powershell
+dotnet run --project src/DemaConsulting.PrintMark.Tool -f net10.0 -- --project samples/<look>/printmark.yaml --output <look>.pdf
+```
+
+`--project` can be left out (the project file is then the first argument), and `--output` can be left out because
+each project names its own output file (`output:` in the project, written next to the project file). With the
+installed tool the command is `printmark samples/<look>/printmark.yaml --output <look>.pdf`. Add `--strict` to turn
+warnings into errors; all five samples build without warnings. To build all five with the installed tool:
+
+```powershell
+foreach ($look in 'splash-cover', 'divider-pages', 'technical-build-notes', 'manual-badge', 'book-chapters') {
+    printmark --project "samples/$look/printmark.yaml" --output "$look.pdf" --strict
+}
+```
+
+The paths inside a project (Markdown files, theme files, pictures) are relative to the project folder, so the command
+works from any working folder. The tool prints one line, `Wrote <file> (<n> pages)`, for each sample.
+
+## The looks
+
+| Folder | Look |
+| --- | --- |
+| `splash-cover` | Full-page picture cover with a darkening scrim and the title over it |
+| `divider-pages` | Solid-color, full-bleed section divider pages between content pages |
+| `technical-build-notes` | A regulated, build-notes style document with a double-ruled header |
+| `manual-badge` | A manual with a page-number badge in the header and a black cover band |
+| `book-chapters` | An A5 book with recto-only chapters, blank versos and Roman front matter |
+
+### splash-cover
+
+A cover part built only from page layers: a picture that covers the whole page (`image`, `fit: cover`), a
+translucent dark `rect` over it (`opacity`), an accent bar, and a `text` layer that takes the title, the subtitle and
+the document number from the project metadata. The cover template has no margins, header or footer. The pages behind it
+use an ordinary template with a running title and a footer rule. Features: `kind: cover` parts, `image`, `rect`,
+`text` layers, opacity, per-template margins, `start: next`.
+
+### divider-pages
+
+Each section opens with a divider part: a one-page file in its own part that uses a template with a solid
+`background` color, `content: {valign: middle}`, and template-scoped `styles` that turn the heading and text white.
+A text layer prints the part label from the file's front matter (`{part.label}`). The cover uses a stripe of three
+`rect` layers. The running header shows the current section (`{section}`). Features: `background`, `content.valign`,
+scoped `styles`, template `inherits`, part fields, `start: next` (change it to `recto` to place dividers on right-hand
+pages and let the tool insert blank pages).
+
+### technical-build-notes
+
+The classic regulated-document look. The header has two lines on each side with a double rule; the footer has a single
+rule and mirrored text with "Page X of Y" on the outer edge, counted over the whole document including the cover.
+The cover is a plain title block with a bordered box that lists the metadata (document number, revision, author,
+reviewer, approver, date, status, customer) taken from the project metadata. Headings are numbered 1, 1.1, ... .
+Features: header and footer rows with `odd`/`even` sets, `rule: {style: double}`, mirrored margins with gutter,
+`{page}`/`{pages}`, `heading-numbers`, text and `rect` layers in the content box (`of: content`), `justify`,
+`styles.table` (blue header with white text, striped rows, horizontal rules), `styles.caption` and `styles.figure`,
+numbered `Table:` captions, a 26-row table that continues on the next page with its header repeated, a PNG chart at
+`{width=60%}` with an alt-text caption, and a fenced `mermaid` diagram. The "Release automation" chapter shows code
+blocks with syntax highlighting and fence attributes (`{.csharp line-numbers highlight=14-17 caption="..."}`,
+`wrap=false`, `font-size`) in C#, PowerShell, YAML, JSON and XML, `::: note` and `::: warning` admonition boxes, and the
+theme keys `styles.code` (`tokens`) and `styles.admonitions`.
+
+The metadata lists the authors, reviewers and approvers as lists of `{name, role, company}` and has a `revisions` list.
+A `kind: revisions` part prints the revision history as a table, and a `kind: signatories` part prints one table per
+group of signers with a line to sign and a line to date on; the approvers do not fit one page, so the group continues on
+the next page with its heading and column header repeated. The `signatories:` section of the theme sets the groups,
+columns and widths, the row height, the lines, and the invisible e-signature anchors (`\s1\`, `\d1\`, ... in tiny white
+text on each signature and date line; write them in single quotes in YAML). The project also sets `pdfa: a3u` (the file
+is identified as PDF/A-3u and checked with the PDF/A checker) and `attachments` (the Markdown sources and the project
+and theme files are embedded in the PDF with the relationship `Source`, under names relative to the project folder, so
+the file is the same whatever folder the build runs in).
+
+### manual-badge
+
+A consumer-manual look: the page number sits in a dark badge in the outer corner of the header (on the left for
+left-hand pages and on the right for right-hand pages), next to the running title. The cover has a black band across the
+top with the title in white and an accent tab. Features: header cell `box` (`background`, `padding`, `min-width`),
+`odd`/`even` header sets, mirrored margins, a full-width `rect` as a cover band, `text` layer `valign` and `padding`,
+block quotes as warning notes, `styles.table` (navy banner header, grid borders), `styles.caption` and `styles.figure`,
+a table whose header repeats on the next page, PNG figures (the second one at `{width=60%}`) and a Mermaid diagram.
+The cover also carries an approvals block: a `kind: signatories` layer in the cover template (`groups`, `columns`,
+`border`) that prints the authors and approvers from the metadata with signature and date lines.
+
+### book-chapters
+
+A small A5 book. The chapters are `chapters/*.md`, one part each (`each-file: true`), every chapter starts on a
+right-hand page (`start: recto`), and the tool inserts a blank left-hand page (template `blank`) when needed. The first
+page of each chapter uses an `opener` template (`first-template`) with a banner picture taken from the chapter's front
+matter (`hero`, read as `{part.hero}`) and the chapter title. Page numbers use two runs: the cover, the blank page and
+the preface are numbered in lower Roman (i, ii, iii), and the first chapter restarts at 1 in Arabic; the PDF page labels
+match. Features: `each-file`, `start: recto`, `defaults.blank-template`, `first-template`, `page-runs`, `restart`,
+`numbered: false`, `{part.*}` fields, `image` layers with a field path, mirrored margins on A5.
+
+Note: the book project sets `resource-path: [.]` so that the picture paths written in the chapter files are found
+relative to the project folder.
+
+## Navigation in the samples
+
+The build notes and the manual open with a generated contents page (`kind: toc`) followed by a list of tables
+(`kind: list-of-tables`; the build notes also have a `list-of-figures`). The page numbers are the real page labels and
+every entry is a link to its heading, table or figure; the PDF also gets bookmarks (an outline) from the headings. Both
+samples link between their Markdown files: in the build notes, `release-checklist.md` and `build-notes.md` use
+`file.md#anchor` links, a bare `file.md` link and an in-file `#anchor` link; in the manual,
+`reference/quick-reference.md` links back with `../manual.md#making-coffee`. The book sample has no contents part,
+because its chapter titles come from the front matter and are not headings, so a contents page would list only the
+sections.
+
+## Known limits seen in these samples
+
+- Pictures in running text are not placed (a figure must be a paragraph of its own); the pictures in the two
+  document samples are drawn from files next to the Markdown, and the diagrams are drawn from fenced `mermaid` blocks.
+- A pipe table with a source line longer than 72 characters takes its column widths from the dashes of the separator row
+  (the Pandoc rule); keep the lines short so that the widths follow the content.
+- `text-transform` and `letter-spacing` are not available yet; the manual writes its running title in capitals in
+  the metadata.
+- A header or footer cell merges over the cells of the theme it extends; use `center: none` to remove a cell that the
+  parent theme defines.

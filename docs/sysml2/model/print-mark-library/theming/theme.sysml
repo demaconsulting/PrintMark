@@ -10,6 +10,30 @@ package PrintMarkLibrary_Theme {
         enum Justify;
     }
 
+    enum def LengthUnit {
+        doc /* The unit of a length as written in a theme. */
+        enum Point;
+        enum Millimeter;
+        enum Centimeter;
+        enum Inch;
+        enum Percent;
+        enum Em;
+    }
+
+    enum def TableBorders {
+        doc /* Which lines a table draws. */
+        enum Horizontal;
+        enum Grid;
+        enum Box;
+        enum None;
+    }
+
+    enum def CaptionPosition {
+        doc /* Whether the caption of a table or figure is above or below it. */
+        enum Above;
+        enum Below;
+    }
+
     attribute def Rgb {
         doc /* A color of three 8-bit channels. */
         attribute red : Integer;
@@ -17,7 +41,13 @@ package PrintMarkLibrary_Theme {
         attribute blue : Integer;
     }
 
-    attribute def Margins {
+    attribute def Length {
+        doc /* A number with the unit it was written in; a percentage or an em is resolved where the length is used. */
+        attribute amount : Real;
+        attribute lengthUnit : LengthUnit;
+    }
+
+    attribute def Insets {
         doc /* The space around the content area of a page, in points. */
         attribute top : Real;
         attribute right : Real;
@@ -29,7 +59,7 @@ package PrintMarkLibrary_Theme {
         doc /* The size of a page and the margins that bound its content area, in points. */
         attribute width : Real;
         attribute height : Real;
-        attribute margins : Margins;
+        attribute margins : Insets;
     }
 
     attribute def TextStyle {
@@ -43,20 +73,51 @@ package PrintMarkLibrary_Theme {
     }
 
     attribute def BlockStyle {
-        doc /* How a paragraph or heading looks: its text style, the space around it, and its alignment. */
+        doc /* How a paragraph or heading looks: its text style, the space around it, its alignment, and where it may start. */
         attribute text : TextStyle;
         attribute spaceBefore : Real;
         attribute spaceAfter : Real;
         attribute alignment : TextAlignment;
+        attribute startsPage : Boolean;
+        attribute keepWithNext : Boolean [0..1];
+        attribute startSide : PrintMarkLibrary_PageTemplate::PageSide [0..1];
+    }
+
+    attribute def TokenColors {
+        doc /* The colors of the kinds of token in highlighted code; a missing color means the code text color. */
+        attribute keywordColor : Rgb [0..1];
+        attribute typeColor : Rgb [0..1];
+        attribute stringColor : Rgb [0..1];
+        attribute commentColor : Rgb [0..1];
+        attribute numberColor : Rgb [0..1];
+        attribute preprocessorColor : Rgb [0..1];
+        attribute propertyColor : Rgb [0..1];
+        attribute tagColor : Rgb [0..1];
+        attribute variableColor : Rgb [0..1];
+        attribute punctuationColor : Rgb [0..1];
     }
 
     attribute def CodeStyle {
-        doc /* How a code block looks: text style, panel color, padding, and the space around the panel. */
+        doc /* How a code block looks: text style, panel color, padding, spacing, token colors, highlight, line numbers, and caption. */
         attribute text : TextStyle;
         attribute background : Rgb;
         attribute padding : Real;
         attribute spaceBefore : Real;
         attribute spaceAfter : Real;
+        attribute tokens : TokenColors [0..1];
+        attribute highlightFill : Rgb [0..1];
+        attribute lineNumberColor : Rgb [0..1];
+        attribute numberCaptions : Boolean;
+        attribute label : String;
+    }
+
+    attribute def AdmonitionStyle {
+        doc /* How a note, warning, or similar box looks: fill, border, bar, and title. */
+        attribute fill : Rgb;
+        attribute border : Rgb;
+        attribute bar : Rgb;
+        attribute title : String;
+        attribute titleColor : Rgb;
     }
 
     attribute def InlineCodeStyle {
@@ -115,8 +176,150 @@ package PrintMarkLibrary_Theme {
         attribute footerDistance : Real;
     }
 
+    attribute def TableStyle {
+        doc /* How a table looks: cell text, header, stripes, lines, padding, width, spacing, repeated header, and caption. */
+        attribute text : TextStyle;
+        attribute headerFill : Rgb [0..1];
+        attribute headerColor : Rgb;
+        attribute headerBold : Boolean;
+        attribute headerSize : Real [0..1];
+        attribute stripeFill : Rgb [0..1];
+        attribute borderColor : Rgb;
+        attribute borderWidth : Real;
+        attribute outerBorderWidth : Real;
+        attribute headerRuleWidth : Real;
+        attribute headerRuleColor : Rgb;
+        attribute borders : TableBorders;
+        attribute paddingVertical : Real;
+        attribute paddingHorizontal : Real;
+        attribute fullWidth : Boolean;
+        attribute spaceBefore : Real;
+        attribute spaceAfter : Real;
+        attribute repeatHeader : Boolean;
+        attribute captionPosition : CaptionPosition;
+        attribute numberCaptions : Boolean;
+        attribute label : String;
+    }
+
+    attribute def CaptionStyle {
+        doc /* How the caption of a table or figure looks. */
+        attribute block : BlockStyle;
+        attribute labelBold : Boolean;
+        attribute alignmentGiven : Boolean;
+    }
+
+    attribute def FigureStyle {
+        doc /* How a figure is placed: alignment, the tallest picture, caption, spacing, and the resolution of drawn pictures. */
+        attribute alignment : TextAlignment;
+        attribute maxHeight : Length;
+        attribute captionPosition : CaptionPosition;
+        attribute numberCaptions : Boolean;
+        attribute label : String;
+        attribute spaceBefore : Real;
+        attribute spaceAfter : Real;
+        attribute dpi : Real;
+        attribute maxPixelWidth : Integer;
+    }
+
+    attribute def BookmarkStyle {
+        doc /* How the outline of the PDF file is made from the headings. */
+        attribute enabled : Boolean;
+        attribute depth : Integer;
+        attribute openDepth : Integer;
+    }
+
+    attribute def TocStyle {
+        doc /* How the generated table of contents looks besides its text styles. */
+        attribute depth : Integer;
+        attribute leader : String;
+        attribute indent : Real;
+        attribute pageGap : Real;
+        attribute title : String [0..1];
+    }
+
+    attribute def NavigationStyle {
+        doc /* How the document helps a reader move around: the outline and the table of contents. */
+        attribute bookmarks : BookmarkStyle;
+        attribute toc : TocStyle;
+    }
+
+    attribute def SignatoryGroup {
+        doc /* One group of signers with its heading and the text for an empty group. */
+        attribute id : String;
+        attribute key : String;
+        attribute heading : String;
+        attribute emptyText : String;
+        attribute showEmpty : Boolean;
+    }
+
+    attribute def SignatoryColumn {
+        doc /* One column of the signer table: a line to write on or the entry of the signer that it shows. */
+        attribute field : String;
+        attribute header : String;
+        attribute weight : Real;
+        attribute alignment : TextAlignment;
+    }
+
+    attribute def AnchorStyle {
+        doc /* The invisible text that an e-signature service finds to place a signature field. */
+        attribute enabled : Boolean;
+        attribute signature : String;
+        attribute date : String [0..1];
+        attribute color : Rgb;
+        attribute size : Real;
+        attribute offsetX : Real;
+        attribute offsetY : Real;
+    }
+
+    attribute def SignatoryLine {
+        doc /* The line that a signature or a date is written on. */
+        attribute color : Rgb;
+        attribute width : Real;
+        attribute inset : Real;
+        attribute bottomGap : Real;
+    }
+
+    attribute def SignatureFieldStyle {
+        doc /* The empty PDF signature fields that can be written on the signature lines. */
+        attribute enabled : Boolean;
+        attribute name : String;
+        attribute height : Real;
+    }
+
+    attribute def SignatoryStyle {
+        doc /* How the signatory blocks look and what they contain: groups, columns, lines, anchors, and fields. */
+        attribute title : String;
+        attribute groups : SignatoryGroup [1..*];
+        attribute columns : SignatoryColumn [1..*];
+        attribute columnHeaders : Boolean;
+        attribute rowHeight : Real;
+        attribute groupHeadingStyle : String;
+        attribute emptyStyle : String;
+        attribute line : SignatoryLine;
+        attribute repeatHeadings : Boolean;
+        attribute anchors : AnchorStyle;
+        attribute fields : SignatureFieldStyle;
+    }
+
+    attribute def RevisionColumn {
+        doc /* One column of the revision table. */
+        attribute field : String;
+        attribute header : String;
+        attribute weight : Real;
+        attribute alignment : TextAlignment;
+    }
+
+    attribute def RevisionStyle {
+        doc /* How the revision history looks and what it contains. */
+        attribute title : String;
+        attribute key : String;
+        attribute columns : RevisionColumn [1..*];
+        attribute emptyText : String;
+        attribute newestFirst : Boolean;
+    }
+
     part def Theme {
-        doc /* The immutable typed values that describe page geometry (size and margins) and the appearance of text, headings, code, links, quotations, lists, rules, and page furniture. */
+        doc /* The immutable typed values that describe page geometry (size and margins) and the appearance of text, headings, code and its highlighting, links, quotations, lists, rules, tables, figures, admonitions, navigation, signatory blocks, revision history, and page furniture. */
 
         attribute page : PageSetup;
         attribute body : BlockStyle;
@@ -130,13 +333,41 @@ package PrintMarkLibrary_Theme {
         attribute rule : RuleStyle;
         attribute furniture : PageFurniture;
         attribute numberHeadings : Boolean;
+        // Not set when the theme says nothing: the style then follows the body text
+        attribute table : TableStyle [0..1];
+        attribute caption : CaptionStyle [0..1];
+        attribute figure : FigureStyle;
+        attribute navigation : NavigationStyle;
+        attribute signatories : SignatoryStyle;
+        attribute revisions : RevisionStyle;
+        // Typographic switches, the heading number format, the custom font families by name, the masters that parts use
+        // when they name none, and the page templates by name; these types belong to the PageTemplate unit
+        attribute typography : PrintMarkLibrary_PageTemplate::Typography;
+        attribute headingNumbers : PrintMarkLibrary_PageTemplate::HeadingNumbering;
+        attribute fonts : PrintMarkLibrary_PageTemplate::FontSpec [0..*];
+        attribute defaults : PrintMarkLibrary_PageTemplate::ThemeDefaults;
+        attribute templates : PrintMarkLibrary_PageTemplate::PageTemplate [0..*];
+        // Styles by name that are not one of the built-in kinds, and admonition styles by name
+        attribute customStyles : BlockStyle [0..*];
+        attribute admonitions : AdmonitionStyle [0..*];
 
         metadata info : SoftwareInfo {
-            sourceFiles = ("src/DemaConsulting.PrintMark/Theming/Theme.cs");
+            sourceFiles = (
+                "src/DemaConsulting.PrintMark/Theming/Theme.cs",
+                "src/DemaConsulting.PrintMark/Theming/Length.cs",
+                "src/DemaConsulting.PrintMark/Theming/TableStyle.cs",
+                "src/DemaConsulting.PrintMark/Theming/FigureStyle.cs",
+                "src/DemaConsulting.PrintMark/Theming/NavigationStyle.cs",
+                "src/DemaConsulting.PrintMark/Theming/SignatoryStyle.cs");
             testFiles = ("test/DemaConsulting.PrintMark.Tests/Theming/ThemeTests.cs");
             designFiles = ("docs/design/print-mark-library/theming/theme.md");
             verificationFiles = ("docs/verification/print-mark-library/theming/theme.md");
             requirementFiles = ("docs/reqstream/print-mark-library/theming/theme.yaml");
         }
+
+        // A theme carries the page templates, defaults, typography, and fonts, and block styles name a page side
+        dependency Theme to PrintMarkLibrary_PageTemplate::PageTemplate;
+        // The colors of code tokens are chosen by the kind of token that the highlighter finds
+        dependency Theme to PrintMarkLibrary_CodeHighlighter::CodeHighlighter;
     }
 }

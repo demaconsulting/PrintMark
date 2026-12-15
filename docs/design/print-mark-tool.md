@@ -7,8 +7,8 @@ installs the `printmark` command, which compiles Markdown files into one print-r
 
 ## Architecture
 
-PrintMarkTool is a command-line application built on .NET. It is one system with one top-level unit (`Program`) and
-two subsystems (`Cli` and `SelfTest`):
+PrintMarkTool is a command-line application built on .NET. It is one system with one top-level unit (`Program`), two
+subsystems (`Cli` and `SelfTest`), and three dependencies that the SysML2 model lists as parts of the system:
 
 | Item | Kind | Responsibility |
 | --- | --- | --- |
@@ -16,15 +16,18 @@ two subsystems (`Cli` and `SelfTest`):
 | `Cli` | subsystem | The command-line interface: `Context`, `HelpCommand`, and `CompileCommand` |
 | `Context` | unit of `Cli` | Parses the arguments, owns the file scope, the output channels, and the exit code |
 | `HelpCommand` | unit of `Cli` | Answers `printmark help` from the help cards embedded in the tool assembly |
-| `CompileCommand` | unit of `Cli` | Compiles the input files with the PrintMark library and writes the PDF file |
+| `CompileCommand` | unit of `Cli` | Compiles the inputs or the project with the library and writes the PDF file |
 | `SelfTest` | subsystem | The self-validation that `--validate` runs: `Validation` |
+| `FileScope` | Shared Package | The scope of every file access: link policy, roots, atomic writes, identity |
+| `HelpCards` | OTS item | Loads and serves the built-in help cards for the `help` command |
+| `TestResults` | OTS item | Collects the self-validation results and writes TRX or JUnit XML |
 
 `Program` is the entry point. It first offers the arguments to `HelpCommand`, which answers the `help` command from the
-built-in help cards. Otherwise it creates a `Context` from the `Cli` subsystem, dispatches to one action (version,
-help, self-validation, or compilation), and returns the exit code from `Context`. The compilation is the main action:
-`CompileCommand` reads the input files, calls the public API of PrintMarkLibrary, reports the diagnostics through the
-`Context`, and writes the PDF file. `Validation` calls `Program.Run` and `CompileCommand.Run` to exercise the tool
-during self-testing.
+built-in help cards (`HelpCards`). Otherwise it creates a `Context` from the `Cli` subsystem, dispatches to one action
+(version, help, self-validation, or compilation), and returns the exit code from `Context`. The compilation is the main
+action: `CompileCommand` reads the input files, calls the public API of PrintMarkLibrary, reports the diagnostics
+through the `Context`, and writes the PDF file. `Validation` calls `Program.Run` and `CompileCommand.Run` to exercise
+the tool during self-testing and records the outcomes with `TestResults`.
 
 Every file access of the tool goes through one FileScope scope, which the `Context` creates from the command line (see
 *FileScope*, the Shared Package integration design): `Context` opens the log file with it, `CompileCommand` reads the
@@ -33,9 +36,9 @@ with its `ScratchDirectory`, and `Context` also decides with it whether two file
 output, log, or results file replaces an input. The tool has no file access of its own: the banned-API list of FileScope
 makes the build fail when a unit uses a `System.IO` file API that bypasses the scope.
 
-The tool contains no PDF, Markdown, or layout code of its own. Everything that the document looks like is decided by
-PrintMarkLibrary; the tool only turns command-line arguments into library options and library diagnostics into
-messages.
+The tool contains no PDF, Markdown, project, or layout code of its own. Everything that the document looks like and
+everything that a project says is decided by PrintMarkLibrary; the tool only turns command-line arguments into library
+options and project overrides and library diagnostics into messages.
 
 ## External Interfaces
 
@@ -44,39 +47,53 @@ messages.
 - *Type*: CLI.
 - *Role*: Consumer (the host environment invokes the system with command-line arguments).
 - *Contract*: Accepts the `help` command as the first argument (see Help Command below), or any number of Markdown
-  input files followed or preceded by `-o`/`--output <file>` and the options `--title <text>`, `--author <text>`,
-  `--subject <text>`, `--keywords <list>`, `--language <tag>`, `--page-size letter|a4`, `--justify`, and
-  `--number-headings`; and the general options `-v`/`--version`, `-?`/`-h`/`--help`, `--silent`, `--validate`,
-  `--results <file>`, `--result <file>` (legacy alias for `--results`), `--depth <n>`, and `--log <file>`; and the
-  file access options `--file-access follow|within|block` (default `follow`) and `--allow-root <folder>` (repeatable;
-  implies `within`), which are the shared command-line contract of FileScope. An
-  argument that does not start with a dash is an input file. *Exit codes*: 0 for success and 1 for every failure (an
+  input files, or one project (a native `printmark.yaml` or a Pandoc defaults file, given with `--project <file>` or as
+  an argument that ends with `.yaml` or `.yml`), followed or preceded by `-o`/`--output <file>` and the options
+  `--title <text>`, `--author <text>`, `--subject <text>`, `--keywords <list>`, `--language <tag>`, `--meta
+  <key=value>` (repeatable), `--theme <file>` (repeatable), `--page-size letter|a4`, `--justify`,
+  `--number-headings`, `--pdfa none|a3a|a3b|a3u`, `--attach-sources`, and `--strict`; and the general options
+  `-v`/`--version`, `-?`/`-h`/`--help`, `--silent`, `--validate`, `--results <file>`, `--result <file>` (legacy alias
+  for `--results`), `--depth <n>`, and `--log <file>`; and the file access options `--file-access
+  follow|within|block` (default `follow`) and `--allow-root <folder>` (repeatable; implies `within`), which are the
+  shared command-line contract of FileScope. An argument that does not start with a dash and does not end with `.yaml`
+  or `.yml` is an input file. *Exit codes*: 0 for success and 1 for every expected failure (an
   argument error, a failed compilation, a failed self-validation, a file that cannot be written, and a `help` command
   that fails); this is the one statement of the rule, which every other document refers to. The one exception is an
-  unexpected defect, which is re-thrown and ends the process with the crash code of the runtime.
-- *Constraints*: Unknown arguments cause exit code 1 and an error message on stderr. A run without input files, or
-  without an output file, is an error, and so is a `--log` file that is an input file or the output file (it is checked
-  when the log file is opened, so nothing is replaced). A mistake in `--file-access` or `--allow-root` (an unknown
-  mode, `--allow-root` with `follow`, or a root that does not exist) is an argument error, found before any input is
-  read. *Error reporting and `--silent`/`--log`*: argument errors, and
+  unexpected defect, a failure that the input did not cause, which is re-thrown and ends the process with the crash
+  code of the runtime, so that it stays visible as a defect.
+- *Constraints*: Unknown arguments cause exit code 1 and an error message on stderr. A run without input files or a
+  project is an error, and so is a run that mixes Markdown files and a project; a run without an output file is an
+  error unless the project names one; a `--log` file that is an input file or the output file is an error too (it is
+  checked when the log file is opened, so nothing is replaced; with a project the log file is opened after the project
+  is loaded and is also compared with the project file and every file that the project names). `--strict` (or `strict:
+  true` in a project) makes an unresolved link or anchor of the Markdown files and the warnings found while a project or
+  theme is loaded errors, for plain Markdown files as well as for a project; a warning found while the pages are laid
+  out stays a warning. A theme file that cannot be read or is not valid is an error, and an unknown key in a theme is a
+  warning (an error with `--strict`). A mistake in `--file-access` or `--allow-root` (an
+  unknown mode, `--allow-root` with `follow`, or a root that does not exist) is an argument error, found before any
+  input is read. *Error reporting and `--silent`/`--log`*: argument errors, and
   a log file that cannot be opened, are found while the `Context` is being created, before `--silent` and `--log` take
   effect, so they are always printed to stderr and never logged. Every error found after that is reported through
   `Context.WriteError`: `--silent` hides it from the console, `--log` records it, and the exit code is 1 either way. An
   exception that escapes to `Program.Main` is printed to stderr like an argument error.
 
-**Markdown Files** (inbound): the input files named on the command line.
+**Markdown Files and Project Files** (inbound): the input files named on the command line.
 
 - *Type*: Files.
 - *Role*: Consumer.
-- *Contract*: UTF-8 Markdown text, joined in the order of the command line into one document.
-- *Constraints*: Every file must exist; a file listed twice, or equal to the output file, is an error. Two names are the
+- *Contract*: UTF-8 Markdown text, joined in the order of the command line into one document, or a project file that
+  lists the files (see the user guide). With a project, the options of the command line win over the project.
+- *Constraints*: Every file must exist; a file listed twice, or equal to the output file or to the project file, is an
+  error. Two names are the
   same file when their real paths are equal (FileScope resolves every link on the path, in the file name and in every
   folder, and the spelling that the file system stores, so names that differ only in letter case on a file system that
   ignores case are equal too), or when both exist and have the same file identity (two hard links of one file). The log
-  file and the results file must not be an input file either (opening or writing them would replace the input). The link
-  mode of the run decides which paths may be read: `follow` (the default) reads through any link, `within` only through
-  links whose target is inside an allowed root, and `block` through no link; a path that the scope refuses is reported
-  as an error and nothing is compiled. Markdown has no syntax errors, so a file is never rejected for its content:
+  file and the results file must not be an input file, the project file, or a theme file either (opening or writing them
+  would replace it), and the results file must not be the output file or the log file. The link
+  mode of the run decides which paths may be read or written: `follow` (the default) uses any link, `within` only links
+  whose target is inside an allowed root, and `block` no link; a path that the scope refuses, for any class of file (an
+  input, a project or theme file, the PDF file, the log file, or the results file), is reported as an error and nothing
+  is written. Markdown has no syntax errors, so a file is never rejected for its content:
   constructs that cannot be rendered are replaced by readable text and reported as warnings.
 
 **PDF File** (outbound): the output file named with `--output`.
@@ -170,10 +187,11 @@ messages.
 ## Dependencies
 
 - **PrintMarkLibrary** (the library system of this repository): compiles the Markdown into the PDF file. The tool uses
-  only its public API (`PrintMarkCompiler`, `CompileOptions`, `CompileResult`, `MarkdownSource`, `Diagnostic`,
-  `DiagnosticSeverity`, and `PageSize`); see *System Design* of PrintMarkLibrary. The package of the tool carries the
-  library with everything that the library ships with: Markdig, the Liberation Fonts, and PdfKit. The tool does not
-  reference them directly, so their design and verification are recorded once, for the library.
+  only its public API (`PrintMarkCompiler`, `CompileOptions`, `CompileResult`, `MarkdownSource`, `PrintMarkProject`,
+  `ProjectOverrides`, `Diagnostic`, `DiagnosticSeverity`, `PageSize`, and `PdfALevel`); see *System Design* of
+  PrintMarkLibrary. The package of the tool carries the library with everything that the library ships with: Markdig,
+  YamlDotNet, the Liberation Fonts, PdfKit, and CanvasNet. The tool does not reference them directly, so their design
+  and verification are recorded once, for the library.
 - **DemaConsulting.FileScope** (Shared Package): gives every file the tool reads or writes the base folder, link mode,
   and roots that the user chose, and provides the atomic output writes, the crash-safe log stream, the real-path and
   file-identity decisions, and the scratch folders (see *FileScope*, the Shared Package integration design).
@@ -197,9 +215,9 @@ an error, and produces the same bytes for the same inputs on the same runtime.
 2. `Program.Main` offers the arguments to `HelpCommand.TryRun`. When the first argument is `help`, the help command
    builds the card catalog, writes its answer to the console, and `Program.Main` returns its exit code. Any other
    first argument returns at once without building the catalog.
-3. `Program.Main` calls `Context.Create(args)`, which parses the arguments (input files, output file, document
-   options, page size, layout flags, and the general options), creates the file scope from `--file-access` and
-   `--allow-root`, and opens the log file if `--log` was specified. An
+3. `Program.Main` calls `Context.Create(args)`, which parses the arguments (input files, project files, output file,
+   document options, metadata values, theme files, page size, layout flags, PDF/A level, and the general options),
+   creates the file scope from `--file-access` and `--allow-root`, and opens the log file if `--log` was specified. An
    `ArgumentException` or `InvalidOperationException` at this point is caught, written to stderr, and causes exit
    code 1.
 4. `Program.Run(context)` inspects the parsed flags and dispatches to one handler:
@@ -208,10 +226,11 @@ an error, and produces the same bytes for the same inputs on the same runtime.
      - `--help` flag → `PrintHelp(context)`, which ends with the pointer to the help command, then return.
      - `--validate` flag → `Validation.Run(context)`.
      - No such flag → `CompileCommand.Run(context)`.
-5. `CompileCommand.Run` checks the input and output files, reads `SOURCE_DATE_EPOCH`, reads every input file as UTF-8
-   text through the scope, compiles the texts with the library, reports each diagnostic through the context, and,
-   when there is no error, has the scope write the PDF file (the scope creates the missing folders and replaces the
-   output file in one step).
+5. `CompileCommand.Run` checks the input and output files (or the project and its output), reads `SOURCE_DATE_EPOCH`,
+   loads a project through the library with the overrides of the command line, or reads every input file as UTF-8 text
+   through the scope, compiles with the library, reports each diagnostic through the context, and, when there is no
+   error, has the scope write the PDF file (the scope creates the missing folders and replaces the output file in one
+   step).
 6. `Program.Main` returns `context.ExitCode` (0 if no errors were reported, 1 otherwise). An expected failure that
    escapes to `Program.Main` (an argument, operation, file-system, or bad-data exception) is written to stderr as
    `Error: {message}` and causes exit code 1; any other exception is written as `Unexpected error: {message}` and
@@ -231,7 +250,8 @@ an error, and produces the same bytes for the same inputs on the same runtime.
 - Path safety: every path goes through the file scope of the `Context`, which resolves a relative path against the
   working directory that it took once, when it was created, never against hidden process state. The tool never
   overwrites an input: the output file is compared with every input file, and the log file and the results file with
-  every input file and with the output file, by real path and by file identity (see *Markdown Files* above). The
+  every input file and with the output file, by real path and by file identity (see *Markdown Files and Project Files*
+  above). The
   comparison is `Context.IsSameFile`, shared by `CompileCommand` and `Validation`, and uses nothing but the real-path
   and file-identity decisions of FileScope.
 - File access policy: the user chooses with `--file-access` how links are treated and with `--allow-root` which folders

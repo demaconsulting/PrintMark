@@ -26,7 +26,18 @@ public class StructureTaggerTests
             (StructureKind.ListBody, PdfStandardStructureType.LBody),
             (StructureKind.BlockQuote, PdfStandardStructureType.BlockQuote),
             (StructureKind.CodeBlock, PdfStandardStructureType.Code),
-            (StructureKind.Link, PdfStandardStructureType.Link)
+            (StructureKind.Division, PdfStandardStructureType.Div),
+            (StructureKind.Link, PdfStandardStructureType.Link),
+            (StructureKind.Table, PdfStandardStructureType.Table),
+            (StructureKind.TableHead, PdfStandardStructureType.THead),
+            (StructureKind.TableBody, PdfStandardStructureType.TBody),
+            (StructureKind.TableRow, PdfStandardStructureType.TR),
+            (StructureKind.TableHeaderCell, PdfStandardStructureType.TH),
+            (StructureKind.TableCell, PdfStandardStructureType.TD),
+            (StructureKind.Caption, PdfStandardStructureType.Caption),
+            (StructureKind.Figure, PdfStandardStructureType.Figure),
+            (StructureKind.Toc, PdfStandardStructureType.TOC),
+            (StructureKind.TocItem, PdfStandardStructureType.TOCI)
         };
 
         // Act / Assert
@@ -227,5 +238,67 @@ public class StructureTaggerTests
         // Assert: nothing is open, and saving works
         Assert.Equal(0, document.StructureBuilder.OpenElementCount);
         Assert.NotEmpty(document.ToArray());
+    }
+
+    /// <summary>
+    ///     Proves that a header cell is marked as the head of its column, that a cell over several columns says how many,
+    ///     and that a figure carries its alternative text, in the file that is written.
+    /// </summary>
+    [Fact]
+    public void StructureTagger_Enter_TableAndFigureNodes_CarryScopeSpanAndAlternativeText()
+    {
+        // Arrange
+        using var document = PdfDocument.Create();
+        document.AddPage(PdfPageSize.Letter);
+        document.StructureBuilder.Language = "en-US";
+        document.StructureBuilder.EnablePdfUa("Title");
+        var tagger = new StructureTagger(document.StructureBuilder);
+        var table = new StructureNode(StructureKind.Table, null);
+        var head = new StructureNode(StructureKind.TableHead, table);
+        var headRow = new StructureNode(StructureKind.TableRow, head);
+        var headerCell = new StructureNode(StructureKind.TableHeaderCell, headRow);
+        var body = new StructureNode(StructureKind.TableBody, table);
+        var bodyRow = new StructureNode(StructureKind.TableRow, body);
+        var wideCell = new StructureNode(StructureKind.TableCell, bodyRow, columnSpan: 2);
+        var figure = new StructureNode(StructureKind.Figure, null, alt: "Sales by quarter");
+
+        // Act
+        tagger.Enter(headerCell);
+        tagger.Enter(wideCell);
+        tagger.Enter(figure);
+        tagger.Finish();
+        using var pdf = PdfReadback.Open(document.ToArray());
+
+        // Assert
+        Assert.Matches(new System.Text.RegularExpressions.Regex(@"/Scope\s*/Column", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(5)), pdf.Raw);
+        Assert.Matches(new System.Text.RegularExpressions.Regex(@"/ColSpan\s+2", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(5)), pdf.Raw);
+        Assert.Contains("Sales by quarter", pdf.Raw, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the clickable area of a link inside the document can only be added while the element of the link is
+    ///     open, like the area of a link to an address.
+    /// </summary>
+    [Fact]
+    public void StructureTagger_AddDestinationArea_OpenAndClosedElement_AddsOnlyWhenOpen()
+    {
+        // Arrange
+        using var document = PdfDocument.Create();
+        var page = document.AddPage(PdfPageSize.Letter);
+        var tagger = new StructureTagger(document.StructureBuilder);
+        var paragraph = new StructureNode(StructureKind.Paragraph, null);
+        var link = new StructureNode(StructureKind.Link, paragraph, dest: "intro");
+        var area = new PdfRectangle(72, 700, 150, 712);
+
+        // Act / Assert
+        Assert.False(tagger.AddDestinationArea(page, link, area, "intro", "Introduction"));
+        tagger.Enter(link);
+        Assert.True(tagger.AddDestinationArea(page, link, area, "intro", "Introduction"));
+        Assert.Single(page.GetAnnotations());
+        Assert.Throws<ArgumentNullException>(() => tagger.AddDestinationArea(null!, link, area, "intro", "d"));
+        Assert.Throws<ArgumentNullException>(() => tagger.AddDestinationArea(page, null!, area, "intro", "d"));
+        Assert.Throws<ArgumentNullException>(() => tagger.AddDestinationArea(page, link, area, null!, "d"));
+        Assert.Throws<ArgumentNullException>(() => tagger.AddDestinationArea(page, link, area, "intro", null!));
+        tagger.Finish();
     }
 }

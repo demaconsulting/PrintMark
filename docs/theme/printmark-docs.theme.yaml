@@ -1,0 +1,101 @@
+---
+# DEMA Consulting document theme
+#
+# Original look shared by every document PrintMark builds for itself (build notes, quality reports, design,
+# verification, user guide, requirements and trace matrix). It extends the built-in default theme with a deep-blue
+# accent, a cover page with a title block, a running header with the document title and a footer with
+# "Page X of Y". Fields use the {name|fallback} form so that a local build without --meta values still works.
+printmark-theme: 1
+name: DEMA Consulting Documents
+extends: default
+palette:
+  ink: "#1F2933"
+  rule: "#9AA5B1"
+  accent: "#1B4F72"
+  band: "#EAF1F7"
+typography: {kerning: true, justify: false, widows: 2, orphans: 2}
+heading-numbers: {format: "{1}.{2}.{3}", depth: 3}
+styles:
+  body: {size: 10, color: $ink, line-height: 1.4, space-after: 6}
+  h1: {size: 18, color: $accent, space-before: 22, space-after: 8}
+  h2: {size: 14, color: $accent, space-before: 16, space-after: 6}
+  h3: {size: 11.5, color: $ink, space-before: 12, space-after: 4}
+  h4: {size: 10.5, color: $ink, space-before: 10, space-after: 3}
+  h5: {size: 10, color: $ink, space-before: 8, space-after: 2}
+  h6: {size: 10, color: $ink, italic: true, space-before: 8, space-after: 2}
+  furn: {size: 8.5, color: "#52606D", line-height: 1.25}
+  table:
+    size: 8.5
+    line-height: 1.25
+    header-fill: $accent
+    header-color: "#FFFFFF"
+    header-bold: true
+    header-rule-width: 0
+    stripe-fill: $band
+    borders: horizontal
+    border-color: "#C5CED8"
+    padding: [3, 4]
+    caption: above
+    space-before: 4
+    space-after: 10
+  caption: {size: 9, color: "#52606D", space-before: 6, space-after: 4, label-bold: true}
+  figure: {align: center, caption: below, space-before: 6, space-after: 10}
+  code: {size: 8.5, line-height: 1.3, padding: 6, space-after: 8, tokens: {keyword: "#1B4F72"}}
+  admonitions:
+    note: {bar: $accent, title-color: $accent}
+  cover-kicker: {font: Liberation Sans, size: 12, bold: true, color: "#FFFFFF"}
+  cover-title: {font: Liberation Sans, size: 34, bold: true, color: $accent, line-height: 1.1, space-after: 10}
+  cover-sub: {font: Liberation Sans, size: 16, color: $ink, line-height: 1.25}
+  cover-meta-label: {font: Liberation Sans, size: 10, bold: true, color: $accent, space-after: 6}
+  cover-meta: {font: Liberation Sans, size: 10, color: $ink, space-after: 6}
+page-templates:
+  default:
+    size: letter
+    margins: {top: 1in, bottom: 0.95in, left: 1in, right: 1in}
+    header-distance: 0.45in
+    footer-distance: 0.45in
+    header:
+      rule: {style: single, color: $rule, thickness: 0.75pt}
+      all:
+        left: {text: "{title|Document}", style: furn}
+        right: {text: "{subtitle|}", style: furn}
+    footer:
+      rule: {style: single, color: $rule, thickness: 0.75pt}
+      all:
+        left: {text: "DEMA Consulting", style: furn}
+        center: none
+        right: {text: "Page {page} of {pages}", style: furn}
+  cover:
+    inherits: default
+    margins: {top: 1in, bottom: 1in, left: 1in, right: 1in}
+    layers:
+      - {id: band, kind: rect, fill: $accent, box: {left: 0, right: 0, top: 0, height: 1.1in}}
+      - {id: stripe, kind: rect, fill: $rule, box: {left: 0, right: 0, top: 1.1in, height: 0.06in}}
+      - id: kicker
+        kind: text
+        box: {left: 1in, right: 1in, top: 0.42in, height: 0.4in}
+        text:
+          - {style: cover-kicker, text: "DEMA CONSULTING"}
+      - id: title
+        kind: text
+        box: {left: 1in, right: 1in, top: 3.0in, height: 2.4in}
+        valign: bottom
+        text:
+          - {style: cover-title, text: "{title|Untitled}"}
+          - {style: cover-sub, text: "{subtitle|}"}
+      - {id: rule, kind: rect, fill: $accent, box: {left: 1in, width: 1.2in, top: 5.65in, height: 0.05in}}
+      - id: labels
+        kind: text
+        box: {left: 1in, width: 1.2in, top: 6in, height: 1.6in}
+        text:
+          - {style: cover-meta-label, text: "Version"}
+          - {style: cover-meta-label, text: "Date"}
+          - {style: cover-meta-label, text: "Author"}
+      - id: values
+        kind: text
+        box: {left: 2.2in, right: 1in, top: 6in, height: 1.6in}
+        text:
+          - {style: cover-meta, text: "{version|Unreleased}"}
+          - {style: cover-meta, text: "{date|-}"}
+          - {style: cover-meta, text: "{author|DEMA Consulting}"}
+      - {id: foot, kind: text, style: furn, box: {left: 1in, right: 1in, bottom: 0.6in}, text: "DEMA Consulting"}

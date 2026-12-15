@@ -11,31 +11,63 @@ sections:
         requirements:
           - id: PrintMark-OTS-TestResults-Trx
             title: >-
-              TestResults shall serialize a collection of test results to a well-formed TRX document, with a test
-              run root element and a result for each test that preserves the name, the outcome, and the duration of
-              the test.
+              TestResults shall serialize a collection of test results to a well-formed TRX document with a test run
+              root element and one result element for each test.
             justification: |
-              Self-validation results written with '--validate --results <file>.trx' are consumed by
-              ReqStream and Microsoft test tooling as evidence, so the document must be valid TRX and each test
-              must be traceable by name with its outcome; a lost name or a changed outcome would make the evidence
-              wrong.
+              Self-validation results written with `--validate --results <file>.trx` are consumed by
+              ReqStream and Microsoft test tooling as evidence, so the document must be valid TRX with exactly one
+              result for each test that ran; a missing or duplicated result would make the evidence wrong.
             tags: [ots]
             tests:
-              - TestResults_Trx_Serialize_WritesWellFormedRunWithNamesOutcomesAndDurations
+              - TestResults_Trx_Serialize_WritesWellFormedRunWithOneResultPerTest
               - Validation_Run_WithTrxResultsFile_WritesTrxFile
               - PrintMarkTool_ValidateWithTrxResults_Requested_GeneratesTrxFile
 
+          - id: PrintMark-OTS-TestResults-Trx-Fields
+            title: >-
+              TestResults shall write each result of a TRX document with the name, the outcome (Passed or Failed), and
+              the duration of the test, so that they are read back unchanged.
+            justification: |
+              ReqStream matches the evidence to a requirement by the test name and reads the outcome, so a lost name or
+              a changed outcome or duration would make the evidence wrong. The outcomes of a self-validation run are
+              Passed and Failed; the other outcomes of the package are not used.
+            tags: [ots]
+            tests:
+              - TestResults_Trx_Serialize_WritesWellFormedRunWithNamesOutcomesAndDurations
+
           - id: PrintMark-OTS-TestResults-JUnit
             title: >-
-              TestResults shall serialize a collection of test results to a well-formed JUnit XML document, with a
-              test suites root element and a test case for each test that preserves the name, the outcome (a failure
-              element for a failed test), and the duration of the test.
+              TestResults shall serialize a collection of test results to a well-formed JUnit XML document with a test
+              suites root element and one test case element for each test.
             justification: |
-              Self-validation results written with '--validate --results <file>.xml' are consumed by
-              CI systems outside the Microsoft ecosystem, so the document must be valid JUnit and each test must
-              keep its name, outcome, and duration.
+              Self-validation results written with `--validate --results <file>.xml` are consumed by
+              CI systems outside the Microsoft ecosystem, so the document must be valid JUnit with exactly one test
+              case for each test that ran.
+            tags: [ots]
+            tests:
+              - TestResults_JUnit_Serialize_WritesWellFormedSuitesWithOneCasePerTest
+              - Validation_Run_WithXmlResultsFile_WritesXmlFile
+              - PrintMarkTool_ValidateWithXmlResults_Requested_GeneratesJUnitFile
+
+          - id: PrintMark-OTS-TestResults-JUnit-Fields
+            title: >-
+              TestResults shall write each test case of a JUnit XML document with the name, the outcome (Passed or
+              Failed), and the duration of the test, so that they are read back unchanged.
+            justification: |
+              CI systems report each test by its name, outcome, and duration, so a lost name or a changed outcome or
+              duration would make the evidence wrong. The outcomes of a self-validation run are Passed and Failed.
             tags: [ots]
             tests:
               - TestResults_JUnit_Serialize_WritesWellFormedSuitesWithNamesOutcomesAndDurations
-              - Validation_Run_WithXmlResultsFile_WritesXmlFile
-              - PrintMarkTool_ValidateWithXmlResults_Requested_GeneratesJUnitFile
+
+          - id: PrintMark-OTS-TestResults-JUnit-Failure
+            title: >-
+              TestResults shall write a failure element, with the error message, for a failed test of a JUnit XML
+              document, and no error element for it.
+            justification: |
+              A JUnit consumer tells a failed assertion (failure element) from an aborted or timed-out test (error
+              element). A failed self-validation test must be reported as a failure, so that an incorrect mapping to an
+              error element is detected.
+            tags: [ots]
+            tests:
+              - TestResults_JUnit_Serialize_FailedTest_WritesFailureElementAndNoErrorElement

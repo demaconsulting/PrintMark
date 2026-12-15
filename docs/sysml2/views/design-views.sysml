@@ -13,15 +13,23 @@ package PrintMarkDesignViews {
         filter not (@SysML::Documentation);
     }
 
-    view PrintMarkLibraryView {
+    view PrintMarkLibraryView : InterconnectionView {
         expose PrintMarkLibrarySystem;
     }
 
-    view ThemingView {
+    view ThemingView : InterconnectionView {
         expose ThemingSubsystem;
     }
 
-    view LayoutView {
+    view ProjectView : InterconnectionView {
+        expose ProjectSubsystem;
+    }
+
+    view NavigationView {
+        expose NavigationSubsystem;
+    }
+
+    view LayoutView : InterconnectionView {
         expose LayoutSubsystem;
     }
 
@@ -36,21 +44,35 @@ package PrintMarkDesignViews {
         expose PrintMarkLibrary_PageLayout::PageLayout;
         expose PrintMarkLibrary_FontLibrary::FontLibrary;
         expose PrintMarkLibrary_Theme::Theme;
+        expose PrintMarkLibrary_ProjectFile::ProjectFile;
         expose SharedPackages::PdfKit;
     }
 
-    view LayoutDependenciesView {
-        doc /* The dependencies between the units of the Layout subsystem and the runtime OTS and Shared Package that the font library uses. The Theme and DocumentModel units, which most units depend on, are left out. */
+    view LayoutTextDependenciesView {
+        doc /* The dependencies of the text units of the Layout subsystem (fonts, line breaking, the block layouter and its table, picture, and signatory helpers) and of the runtime OTS and Shared Packages that the font library uses. The Theme, DocumentModel, and Compiler units, which most units depend on, are left out. */
         expose PrintMarkLibrary_FontLibrary::FontLibrary;
         expose PrintMarkLibrary_LineBreaker::LineBreaker;
         expose PrintMarkLibrary_BlockLayouter::BlockLayouter;
-        expose PrintMarkLibrary_Paginator::Paginator;
-        expose PrintMarkLibrary_PageLayout::PageLayout;
+        expose PrintMarkLibrary_TableLayouter::TableLayouter;
+        expose PrintMarkLibrary_ImageLibrary::ImageLibrary;
+        expose PrintMarkLibrary_SignatoryModel::SignatoryModel;
         expose OtsDependencies::LiberationFonts;
         expose SharedPackages::PdfKit;
+        expose SharedPackages::FileScope;
     }
 
-    view PrintMarkToolView {
+    view LayoutPageDependenciesView {
+        doc /* The dependencies of the page units of the Layout subsystem: pagination, page numbering, layers, box arithmetic, and the layout types, with the block layouter and the font library they use. The Theme, DocumentModel, Compiler, and Project units are left out. */
+        expose PrintMarkLibrary_Paginator::Paginator;
+        expose PrintMarkLibrary_PageNumbering::PageNumbering;
+        expose PrintMarkLibrary_PageLayerPainter::PageLayerPainter;
+        expose PrintMarkLibrary_BoxMath::BoxMath;
+        expose PrintMarkLibrary_PageLayout::PageLayout;
+        expose PrintMarkLibrary_BlockLayouter::BlockLayouter;
+        expose PrintMarkLibrary_FontLibrary::FontLibrary;
+    }
+
+    view PrintMarkToolView : InterconnectionView {
         expose PrintMarkToolSystem;
     }
 

@@ -1,0 +1,84 @@
+---
+# YamlDotNet OTS Software Requirements
+#
+# Requirements for the YamlDotNet YAML library, which PrintMark ships and uses to read project, theme, metadata, and
+# front matter files. Each requirement names a capability that PrintMark relies on and is a child of the YamlReader
+# requirement that uses it. The requirements are verified by tests in test/OtsSoftwareTests that call YamlDotNet
+# directly, with the pull parser that the reader uses.
+
+sections:
+  - title: OTS Software Requirements
+    sections:
+      - title: YamlDotNet Requirements
+        requirements:
+          - id: PrintMark-OTS-YamlDotNet-EventParser
+            title: >-
+              YamlDotNet shall parse YAML text, whether written in block style or in flow style, into a stream of
+              events: the start and end of each sequence and mapping, and one event for each scalar, in the order of the
+              text.
+            justification: |
+              The reader builds its own small tree from the events, so that no input can make the library allocate or
+              recurse without limit, and the same data must give the same events in both styles.
+            tags: [ots]
+            tests:
+              - YamlDotNet_Parse_BlockAndFlowCollections_ProduceNestedEvents
+
+          - id: PrintMark-OTS-YamlDotNet-ScalarStyles
+            title: >-
+              YamlDotNet shall report each scalar as text with the style it was written in (plain, single quoted, double
+              quoted, literal, or folded), shall decode the escapes of a double quoted scalar, shall keep the line
+              breaks of a literal block, and shall convert no value to a number, a boolean, or a null.
+            justification: |
+              Settings such as `12`, `true`, and `none` are interpreted by the binders that know what the setting
+              means, and the quoted text `"null"` must be told apart from a missing value, which only the style of the
+              scalar does.
+            tags: [ots]
+            tests:
+              - YamlDotNet_Parse_Scalars_ArriveAsTextWithTheirStyle
+
+          - id: PrintMark-OTS-YamlDotNet-SourceMarks
+            title: >-
+              YamlDotNet shall report the one-based line and column where each event starts, for scalar, collection,
+              document, and stream events.
+            justification: |
+              A problem in a file is reported with the line that caused it, so that the author finds it without
+              searching. Collection and document events are positions that diagnostics of structure (a missing
+              section, a second document) refer to, so every kind of event must carry its position.
+            tags: [ots]
+            tests:
+              - YamlDotNet_Parse_Events_CarryTheLineAndColumnWhereTheyStart
+
+          - id: PrintMark-OTS-YamlDotNet-Decorations
+            title: >-
+              YamlDotNet shall report anchors, aliases, tags, and the merge key in the events instead of resolving
+              them.
+            justification: |
+              The accepted language is a plain subset of YAML, so the reader refuses these constructs with a clear
+              message; it can do that only when they are visible in the events.
+            tags: [ots]
+            tests:
+              - YamlDotNet_Parse_AnchorsAliasesTagsAndMergeKeys_AreVisibleInTheEvents
+
+          - id: PrintMark-OTS-YamlDotNet-Documents
+            title: >-
+              YamlDotNet shall report each document of a stream with its own start and end events.
+            justification: |
+              A metadata file starts and ends with a document marker, and a second document in a file must be told
+              apart from the first so that it can be refused.
+            tags: [ots]
+            tests:
+              - YamlDotNet_Parse_SeveralDocuments_ProduceOneDocumentStartEach
+
+          - id: PrintMark-OTS-YamlDotNet-SyntaxErrors
+            title: >-
+              YamlDotNet shall refuse malformed YAML text with an exception: a YamlException that carries the one-based
+              line and column where the problem starts for a syntax error that it detects (an unclosed quote, a tab used
+              for indentation, or an inconsistent indentation), and an InvalidOperationException that carries no
+              position for an unclosed flow collection.
+            justification: |
+              A file with a syntax error is reported as a diagnostic of the project, with the line when there is one,
+              and never ends the run with an unexpected failure. The reader needs to know which exception carries a
+              position and which does not, so that it reports a line only when it has one.
+            tags: [ots]
+            tests:
+              - YamlDotNet_Parse_MalformedText_ThrowsExceptionWithPosition

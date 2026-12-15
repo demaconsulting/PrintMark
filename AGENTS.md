@@ -8,24 +8,31 @@ These values are the canonical source for the project-wide placeholders used thr
 - **project-tagline**: `Print-ready PDF publishing from Markdown`
 - **description**: PrintMark compiles Markdown files into print-ready, tagged PDF documents in pure C#, without
   Pandoc, a headless browser, or WeasyPrint. It ships as the `DemaConsulting.PrintMark` .NET library and the
-  `printmark` command-line tool, built on DemaConsulting.PdfKit (PDF writing), Markdig (Markdown parsing), and
-  DemaConsulting.FileScope (safe file access with a link policy chosen by the caller or the user). The
-  output carries the tagged structure that PDF/UA accessibility checks expect, embeds its fonts, and is identical for
-  identical input, so it suits automated documentation builds and regulated compliance workflows. Today it renders
-  headings, paragraphs with inline formatting, lists, block quotations, code blocks, horizontal rules, and links on
-  US Letter or A4 pages, with a running header and footer, optional heading numbers and justification, and document
-  metadata. Tables, images, HTML, and footnotes fall back to readable text and are reported as diagnostics.
+  `printmark` command-line tool, built on DemaConsulting.PdfKit (PDF writing), Markdig (Markdown parsing), YamlDotNet
+  (YAML parsing), DemaConsulting.CanvasNet (pictures and diagrams), and DemaConsulting.FileScope (safe file access with
+  a link policy chosen by the caller or the user). The output carries the tagged structure that PDF/UA accessibility
+  checks expect, embeds its fonts, and is identical for identical input, so it suits automated documentation builds and
+  regulated compliance workflows. A document is a list of Markdown files or a project file (`printmark.yaml`, or an
+  imported Pandoc `definition.yaml`) with parts, metadata, themes, and output settings. It renders headings,
+  paragraphs with inline formatting, lists, block quotations, code blocks with syntax highlighting, tables, figures
+  and diagrams, admonitions, links (including links between files), a table of contents and lists of figures and
+  tables, bookmarks, signatory blocks, and revision histories on US Letter or A4 pages, styled by YAML themes with page
+  templates (running headers and footers with fields, covers, page numbering runs, landscape parts), with optional
+  PDF/A-3 output and embedded attachments. Raw HTML and footnotes fall back to readable text and are reported as
+  diagnostics.
 - **languages**: `C#`
-- **technologies**: `.NET`, `Markdig`, `DemaConsulting.PdfKit`, `DemaConsulting.FileScope`, `xUnit v3`
+- **technologies**: `.NET`, `Markdig`, `YamlDotNet`, `DemaConsulting.PdfKit`, `DemaConsulting.FileScope`,
+  `DemaConsulting.CanvasNet.Viewer`, `xUnit v3`
 - **packages**: NuGet package `DemaConsulting.PrintMark` (the library) and NuGet package
   `DemaConsulting.PrintMark.Tool` (a .NET tool with the command `printmark`)
 - **dotnet**: targets `net10.0` and `net11.0` (the tool also rolls forward to the latest installed major version);
   users need .NET 10 or later
 - **tests**: xUnit v3 on Microsoft.Testing.Platform (`global.json` `test.runner`), multi-targeted `net10.0` and
-  `net11.0`, in `test/DemaConsulting.PrintMark.Tests/` (the library; main file `PrintMarkLibraryTests.cs` for the
-  system tests), `test/DemaConsulting.PrintMark.Tool.Tests/` (the tool; main file `IntegrationTests.cs` for the
-  system tests), and `test/OtsSoftwareTests/` (the runtime OTS items Markdig, the Liberation Fonts, and TestResults, and
-  the PdfKit and FileScope shared packages)
+  `net11.0`, in `test/DemaConsulting.PrintMark.Tests/` (the library; main files `PrintMarkLibraryTests.cs` and
+  `PrintMarkLibraryFeatureTests.cs` for the system tests), `test/DemaConsulting.PrintMark.Tool.Tests/` (the tool; main
+  files `IntegrationTests.cs` and `ProjectIntegrationTests.cs` for the system tests), and `test/OtsSoftwareTests/` (the
+  runtime OTS items Markdig, YamlDotNet, the Liberation Fonts, TestResults, and HelpCards, and the PdfKit, FileScope,
+  and CanvasNet shared packages)
 - **naming**: requirement IDs `PrintMark-{Item}-{Feature}` (e.g., `PrintMark-Lib-TaggedPdf`,
   `PrintMark-LineBreaker-GreedyWrap`, `PrintMark-OTS-Markdig-CommonMark`, `PrintMark-Shared-PdfKit-TaggedStructure`);
   test names `{Prefix}_{Functionality}_{Scenario}_{ExpectedBehavior}` with prefix `PrintMarkLibrary` or `PrintMarkTool`
@@ -41,12 +48,15 @@ These values are the canonical source for the project-wide placeholders used thr
 │   ├── code_review_plan/
 │   ├── code_review_report/
 │   ├── design/
+│   ├── images/
 │   ├── requirements_doc/
 │   ├── requirements_report/
 │   ├── reqstream/
 │   ├── sysml2/
+│   ├── theme/
 │   ├── user_guide/
 │   └── verification/
+├── samples/
 ├── scripts/
 ├── src/
 │   ├── DemaConsulting.PrintMark/

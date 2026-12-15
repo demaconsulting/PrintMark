@@ -1,0 +1,93 @@
+### ProjectLoader Verification
+
+This document describes the unit-level verification strategy for the `ProjectLoader` unit.
+
+#### Verification Approach
+
+The unit is verified by unit tests in `Project/ProjectLoaderTests.cs` that write the files of a project to a scratch
+folder of the FileScope package (`ScratchDirectory`) and call it through the public `PrintMarkProject.Load` (and
+`LoadFiles`), asserting on the loaded project and its diagnostics; the sanitizer is called directly. The units that the
+loader uses (reader, project file, Pandoc import, metadata, theme layers) are documented dependencies and are used for
+real; the file scope is real, with a contained scope for the refusal scenario. Nothing is mocked.
+
+#### Test Environment
+
+No setup beyond the standard test runner. The tests create and delete their files in a scratch folder below the
+temporary folder of the machine.
+
+#### Acceptance Criteria
+
+All scenarios pass on every target framework. A file in the wrong order, a metadata value from the wrong level, an
+output path that is unsafe, a refusal that throws, a strict project that has no errors (also when the project file
+cannot be used), a lax project that has errors, a pattern that is reported twice or not at all, a file that is
+repeated under another spelling and not found, an attachment name that depends on the working folder, or a missing
+diagnostic is a failure.
+
+#### Test Scenarios
+
+- `ProjectLoader_Load_NativeProject_ExpandsEachEntryInPlaceKeepingOrder`: `z.md`, a pattern, and `a.md` load in that
+  order, not in sorted order, with the pattern's matches in ordinal order.
+- `ProjectLoader_Load_PandocDefaults_PathsAreWorkingFolderRelative`: a defaults file in a subfolder is detected, its
+  paths are relative to the working folder, its title file is read, and the template gets a warning.
+- `ProjectLoader_Load_MissingFiles_ReportsWarningForPatternAndErrorForLiteral`: a pattern without match is a warning; a
+  missing literal file and a missing metadata file are errors.
+- `ProjectLoader_Load_PatternMatchingNothing_ReportsExactlyOneWarning` and
+  `ProjectLoader_Load_OnlyPatternMatchesNothing_ReportsPatternOnceAndNoInputs` (bug B3): a pattern that matches nothing
+  gives exactly one PM0012 warning that names the pattern and the part (not one from the file scope and one from the
+  loader), and a project whose only pattern matches nothing has that one report plus the one error that it has no
+  input files.
+- `ProjectLoader_Load_RepeatedAndEachFile_ReportRepeatAndMakeOnePartPerFile`: a file that is listed twice is an error
+  and is read once; each-file gives one part per file with the settings, and only the first restarts the run.
+- `ProjectLoader_Load_SameFileUnderOtherSpellings_IsReportedAsRepeated`,
+  `ProjectLoader_Load_SpellingsDifferingInCase_FollowTheCaseRulesOfThePlatform`, and
+  `ProjectLoader_Load_HardLinkToAnInput_IsTheSameFile` (finding ProjectLoader#1): a dot or parent segment gives the
+  same file; spellings that differ only in case are one file on a case-insensitive platform (reported) and two names on
+  a case-sensitive one (the second is a missing file, not a repeat); a hard link to an input is the same file, and an
+  output that is such a link is refused (the hard link scenario is skipped where the machine cannot create one).
+- `ProjectLoader_Load_MetadataLevels_HigherLevelWinsAndMapsMerge`: the four levels with maps that merge and lists that
+  replace, a command-line value by dotted path reaching into a list, and the title option over `--meta title`.
+- `ProjectLoader_Load_FrontMatterOnly_LaterFileWinsAndOriginIsKept` and
+  `ProjectLoader_Load_BrokenFrontMatter_IsWarningWithFileLine`: a later file wins, the origin of a value is its file,
+  and a broken block is a warning at its line in the file.
+- `ProjectLoader_Load_DocumentationTitleText_ProvidesFrontMatterMetadata`: the front matter of a `title.txt` input of a
+  documentation set (read through a Pandoc defaults file) provides the metadata of the document.
+- `ProjectLoader_Load_OutputTemplate_ExpandsAndSanitizesFieldValues`,
+  `ProjectLoader_SanitizeFileNamePart_Value_IsHarmless`, `ProjectLoader_Load_BadOutput_IsError`,
+  `ProjectLoader_Load_OutputWithoutTitle_FallsBackToFirstHeadingAndReportsMissingField`, and
+  `ProjectLoader_Load_OutputOverride_IsUsedLiterally`: hostile field values, reserved names, rooted and parent paths, a
+  late field, an output that is an input, the title fallback and the note for a missing field, and the literal
+  command-line path.
+- `ProjectLoader_Load_Strict_WarningsBecomeErrorsButInfoStays`: a lax project loads with a warning (an unknown key) and
+  a note; from the file or the command line, strict mode makes the unknown key an error, makes it have errors, and
+  leaves no note.
+- `ProjectLoader_Load_Strict_IgnoredPandocTemplate_BecomesError`: the warning for the ignored Pandoc template (`PM0014`)
+  is an error under strict mode from the command line and a warning otherwise, and the note for another ignored key
+  stays a note.
+- `ProjectLoader_Load_MalformedStrictProject_AppliesStrictToItsDiagnostics` (finding ProjectLoader#2): a project file
+  that cannot be used (an unknown key and no content) reports the unknown key as an error when the root says
+  `strict: true` or the command line asks for it, as a warning without strict, and `Spec.Strict` says the same.
+- `ProjectLoader_Load_WithinScope_RefusesFilesOutsideRoots`: a file outside a contained scope is an error that names it
+  and the permitted file still loads.
+- `ProjectLoader_Load_UnusableProjectFiles_ReportErrors`: a missing file, an empty file, a list, and a bad language each
+  give errors and no exception.
+- `ProjectLoader_Load_ThemeInputs_AreLayeredAndApplied`: the theme files of the project, then of the command line, then
+  the overrides, applied to the typed theme without a diagnostic.
+- `ProjectLoader_Load_OverridesFontAndImagePaths_AreResolvedAgainstProjectFolderAndResourcePath` (bug B8): the font and
+  image paths of the `overrides` are found beside the project file first, then on the resource path, a path that is
+  built from a field keeps the project folder; the paths are read from the merged theme tree of the project.
+- `ProjectLoader_Load_Attachments_ReadFilesWithUniqueNames`: the project file, the theme file, and two extra files with
+  names, media types, descriptions, and relationships; the names are relative to the project folder; a name used twice
+  and a missing file are errors.
+- `ProjectLoader_Load_AttachmentNames_DoNotDependOnWorkingFolder` and
+  `ProjectLoader_Load_ExplicitAttachmentName_IsUsedAsWritten` (bug B4): the same project loaded through scopes with two
+  different base folders gives the same names (relative to the project folder, only the file name for a file outside
+  it), and a name written in the project is used as written with forward slashes.
+- `ProjectLoader_Load_AttachmentReachedThroughParentFolder_NameDoesNotDependOnWorkingFolder` (bug B4, the rest): a
+  project that attaches a file beside its folder (`../other/n.txt`), a file that leaves the folder and comes back below
+  it (`../p/sub/back.txt`), and a file below it, loaded through scopes whose base folder is above the project, the
+  parent of the project, and the project folder itself, gives the same names (`n.txt`, `sub/back.txt`, `deep.txt`) every
+  time.
+- `ProjectLoader_CompilePlainFiles_AttachedSourceNames_DoNotDependOnWorkingFolder` and
+  `ProjectLoader_CompileProject_AttachmentsAndSources_GiveIdenticalBytesFromTwoWorkingFolders` (bug B4): the embedded
+  sources of a build without a project are named relative to the common folder of the inputs, and a project compiled
+  from two working folders gives the same names and the same PDF bytes.

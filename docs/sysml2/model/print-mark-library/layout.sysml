@@ -2,17 +2,27 @@ package PrintMarkLibrary_LayoutSubsystem {
     public import PrintMarkLibrary_FontLibrary::*;
     public import PrintMarkLibrary_LineBreaker::*;
     public import PrintMarkLibrary_BlockLayouter::*;
+    public import PrintMarkLibrary_TableLayouter::*;
+    public import PrintMarkLibrary_ImageLibrary::*;
+    public import PrintMarkLibrary_SignatoryModel::*;
     public import PrintMarkLibrary_Paginator::*;
     public import PrintMarkLibrary_PageLayout::*;
+    public import PrintMarkLibrary_PageNumbering::*;
+    public import PrintMarkLibrary_PageLayerPainter::*;
+    public import PrintMarkLibrary_BoxMath::*;
     private import SoftwareItemMetadata::*;
 
     part def LayoutSubsystem {
-        doc /* Turns a document and a theme into pages of positioned content: measures text with the bundled fonts, breaks it into lines, arranges every kind of block, splits the result over pages, and adds the running header and footer. Its result, the page layout, is the contract with the renderer. */
+        doc /* Turns the parts of a document and a theme into pages of positioned content: measures text with the bundled and custom fonts, breaks it into lines, arranges every kind of block (text, lists, quotations, code, tables, pictures and figures, signatory blocks, tables of contents), splits the result over pages by the page templates of the theme with start rules, blank pages, and numbering runs, adds the running header and footer and the decoration layers, and gives the places that bookmarks and links jump to. Its result, the page layout, is the contract with the renderer. */
 
         metadata info : SoftwareInfo {
             testFiles = (
                 "test/DemaConsulting.PrintMark.Tests/Layout/LayoutSubsystemTests.cs",
-                "test/DemaConsulting.PrintMark.Tests/Layout/LayoutTestSupport.cs");
+                "test/DemaConsulting.PrintMark.Tests/Layout/LayoutSubsystemContentTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/FigureLayoutTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/TablePaginationTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/LayoutTestSupport.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/ThemedProjectTests.cs");
             designFiles = ("docs/design/print-mark-library/layout.md");
             verificationFiles = ("docs/verification/print-mark-library/layout.md");
             requirementFiles = ("docs/reqstream/print-mark-library/layout.yaml");
@@ -21,7 +31,13 @@ package PrintMarkLibrary_LayoutSubsystem {
         part fontLibrary : FontLibrary;
         part lineBreaker : LineBreaker;
         part blockLayouter : BlockLayouter;
+        part tableLayouter : TableLayouter;
+        part imageLibrary : ImageLibrary;
+        part signatoryModel : SignatoryModel;
         part paginator : Paginator;
         part pageLayout : PageLayout;
+        part pageNumbering : PageNumbering;
+        part pageLayerPainter : PageLayerPainter;
+        part boxMath : BoxMath;
     }
 }

@@ -52,9 +52,9 @@ public class ContextTests
         Assert.Null(context.Subject);
         Assert.Empty(context.Keywords);
         Assert.Null(context.Language);
-        Assert.Equal(PageSize.Letter, context.PageSize);
-        Assert.False(context.Justify);
-        Assert.False(context.NumberHeadings);
+        Assert.Null(context.PageSize);
+        Assert.Null(context.Justify);
+        Assert.Null(context.NumberHeadings);
         Assert.Equal(0, context.ExitCode);
     }
 
@@ -624,6 +624,24 @@ public class ContextTests
     }
 
     /// <summary>
+    ///     Test that a malformed log path (one with a NUL character) is reported as an InvalidOperationException that
+    ///     wraps the argument exception of the scope, which is the one contract for every log file that cannot be opened.
+    /// </summary>
+    [Fact]
+    public void Context_Create_LogFlag_PathWithNulCharacter_ThrowsInvalidOperationExceptionWrappingArgumentException()
+    {
+        // Arrange: a path that no file system accepts
+        var malformed = "run\0.log";
+
+        // Act
+        var exception = Assert.Throws<InvalidOperationException>(() => Context.Create(["--log", malformed]));
+
+        // Assert: the original exception is kept as the cause
+        Assert.IsAssignableFrom<ArgumentException>(exception.InnerException);
+        Assert.Contains("Failed to open log file", exception.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Test that --log creates the folder of the log file when it does not exist.
     /// </summary>
     [Fact]
@@ -1156,6 +1174,110 @@ public class ContextTests
     }
 
     /// <summary>
+    ///     Test that FindCollision also names a project file and a theme file of the command line, because a report
+    ///     file would replace them.
+    /// </summary>
+    [Fact]
+    public void Context_FindCollision_ProjectFileAndThemeFile_NamesTheCollision()
+    {
+        // Arrange: a project file and a theme file as arguments
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var project = folder.WriteText("printmark.yaml", "printmark: 1\n");
+        var theme = folder.WriteText("brand.theme.yaml", "page: {}\n");
+        using var context = Context.Create([project, "--theme", theme]);
+
+        // Act & Assert
+        Assert.Equal("the file is also a project file", context.FindCollision(project));
+        Assert.Equal("the file is also a theme file", context.FindCollision(theme));
+    }
+
+    /// <summary>
+    ///     Test that after a log replaced a symbolic link, the former target is not taken for the log, while the log
+    ///     path itself still is.
+    /// </summary>
+    [Fact]
+    public void Context_FindCollision_LogReplacedSymbolicLink_TargetIsNotTheLog()
+    {
+        // Arrange: a file and a symbolic link to it that is named as the log file; opening the log replaces the link
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var target = folder.WriteText("other.txt", "precious");
+        var log = LinkGate.Create(folder, LinkKind.SymbolicLinkFile, "run.log", "other.txt");
+        using var context = Context.Create(["--silent", "--log", log]);
+
+        // Act & Assert: the target is only a safe file now, the log is the new file at the link path, and the target is intact
+        Assert.Null(context.FindCollision(target));
+        Assert.Equal("the file is also the log file", context.FindCollision(log));
+        Assert.Equal("precious", File.ReadAllText(target));
+    }
+
+    /// <summary>
+    ///     Test that a log file whose opening is deferred (a run with a project file) is refused when it names a file
+    ///     of the loaded project, is opened with the entries written so far otherwise, and that nothing is created before.
+    /// </summary>
+    [Fact]
+    public void Context_OpenPendingLog_ProjectRun_ComparesThenOpensWithEarlierEntries()
+    {
+        // Arrange: a project run with a log; the log is not created yet, and an early entry is written
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var project = folder.WriteText("printmark.yaml", "printmark: 1\n");
+        var input = folder.WriteText("a.md", "text\n");
+        var log = folder.PathOf("run.log");
+        using var context = Context.Create(["--silent", project, "--log", log]);
+        context.WriteLine("early entry");
+        var createdBefore = File.Exists(log);
+
+        // Act: a project input that is the log is a collision; another input is not
+        using var other = Context.Create(["--silent", project, "--log", input]);
+        var collision = other.OpenPendingLog([input]);
+        var opened = context.OpenPendingLog([input]);
+        context.WriteLine("late entry");
+
+        // Assert: the log was created only by the opening, holds both entries in order, and the colliding file is unchanged
+        Assert.False(createdBefore);
+        Assert.Equal("the file is also a file of the project", collision);
+        Assert.Equal("text\n", File.ReadAllText(input));
+        Assert.Null(opened);
+        context.Dispose();
+        Assert.Equal("early entry\nlate entry\n", File.ReadAllText(log).Replace("\r\n", "\n"));
+    }
+
+    /// <summary>
+    ///     Test that a deferred log that was never opened by the command is opened by Dispose, so that no entry is lost.
+    /// </summary>
+    [Fact]
+    public void Context_Dispose_PendingLog_OpensLogWithEntries()
+    {
+        // Arrange
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var project = folder.WriteText("printmark.yaml", "printmark: 1\n");
+        var log = folder.PathOf("run.log");
+        var context = Context.Create(["--silent", project, "--log", log]);
+        context.WriteLine("only entry");
+
+        // Act
+        context.Dispose();
+
+        // Assert
+        Assert.Equal("only entry", File.ReadAllText(log).Trim());
+    }
+
+    /// <summary>
+    ///     Test that Dispose releases the file scope, so that a later use of the scope is refused.
+    /// </summary>
+    [Fact]
+    public void Context_Dispose_ReleasesFileScope()
+    {
+        // Arrange
+        var context = Context.Create([]);
+
+        // Act
+        context.Dispose();
+
+        // Assert: the scope refuses every operation after the disposal
+        Assert.Throws<ObjectDisposedException>(() => context.Files.Resolve("a.md"));
+    }
+
+    /// <summary>
     ///     Test that the file scope follows links and enforces no root by default, and resolves relative paths against
     ///     the working directory.
     /// </summary>
@@ -1266,6 +1388,156 @@ public class ContextTests
         // Act & Assert: the scope refuses the root with a path error that the program reports as an error
         var exception = Assert.Throws<PathException>(() => Context.Create(["--allow-root", folder.PathOf("missing")]));
         Assert.Equal(PathFault.NotFound, exception.Fault);
+    }
+
+    /// <summary>
+    ///     Test that the project, strict, theme, PDF/A, and attachment settings are unset or empty by default.
+    /// </summary>
+    [Fact]
+    public void Context_Create_NoArguments_ProjectOptionsAreUnset()
+    {
+        // Act
+        using var context = Context.Create([]);
+
+        // Assert
+        Assert.Empty(context.ProjectFiles);
+        Assert.Empty(context.Meta);
+        Assert.False(context.Strict);
+        Assert.Empty(context.ThemeFiles);
+        Assert.Null(context.PdfA);
+        Assert.Null(context.AttachSources);
+    }
+
+    /// <summary>
+    ///     Test that --project values and positional YAML files are project files, and Markdown files stay inputs.
+    /// </summary>
+    [Fact]
+    public void Context_Create_ProjectFlagAndYamlArguments_AreProjectFilesInOrder()
+    {
+        // Act
+        using var context = Context.Create(["--project", "a.yaml", "b.YML", "c.md", "d.yml"]);
+
+        // Assert: the extension decides in any letter case, and the order of the command line is kept
+        Assert.Equal(["a.yaml", "b.YML", "d.yml"], context.ProjectFiles);
+        Assert.Equal(["c.md"], context.InputFiles);
+    }
+
+    /// <summary>
+    ///     Test that --project and --theme need a value and do not take another option in its place.
+    /// </summary>
+    [Theory]
+    [InlineData("--project", "a project file argument")]
+    [InlineData("--theme", "a theme file argument")]
+    public void Context_Create_ProjectOrThemeFlag_WithoutValue_ThrowsArgumentException(string option, string description)
+    {
+        // Act & Assert: the option at the end, and an option of the tool in place of the value
+        var missing = Assert.Throws<ArgumentException>(() => Context.Create([option]));
+        var swallowed = Assert.Throws<ArgumentException>(() => Context.Create([option, "--strict"]));
+        Assert.Equal($"{option} requires {description}", missing.Message);
+        Assert.Equal($"{option} requires {description}", swallowed.Message);
+    }
+
+    /// <summary>
+    ///     Test that --meta splits at the first equals sign and keeps the options in command-line order.
+    /// </summary>
+    [Fact]
+    public void Context_Create_MetaFlag_SplitsAtFirstEqualsAndKeepsOrder()
+    {
+        // Act
+        using var context = Context.Create(["--meta", "version=1.2=3", "--meta", " author.0.name =Z", "--meta", "empty="]);
+
+        // Assert: the key is trimmed and the value is everything after the first equals sign
+        Assert.Equal(
+            [("version", "1.2=3"), ("author.0.name", "Z"), ("empty", string.Empty)],
+            context.Meta.Select(pair => (pair.Key, pair.Value)));
+    }
+
+    /// <summary>
+    ///     Test that a --meta value without a key, without an equals sign, or without a value is rejected.
+    /// </summary>
+    [Theory]
+    [InlineData("--meta", "plain", "--meta requires key=value, not 'plain'")]
+    [InlineData("--meta", "=x", "--meta requires key=value, not '=x'")]
+    [InlineData("--meta", "  =x", "--meta requires key=value, not '  =x'")]
+    [InlineData("--meta", "--strict", "--meta requires a key=value argument")]
+    public void Context_Create_MetaFlag_BadValue_ThrowsArgumentException(string option, string value, string message)
+    {
+        // Act & Assert
+        var exception = Assert.Throws<ArgumentException>(() => Context.Create([option, value]));
+        Assert.Equal(message, exception.Message);
+    }
+
+    /// <summary>
+    ///     Test that --strict sets the strict flag.
+    /// </summary>
+    [Fact]
+    public void Context_Create_StrictFlag_SetsStrict()
+    {
+        // Act
+        using var context = Context.Create(["--strict"]);
+
+        // Assert
+        Assert.True(context.Strict);
+    }
+
+    /// <summary>
+    ///     Test that every --theme option adds a theme file, in command-line order.
+    /// </summary>
+    [Fact]
+    public void Context_Create_ThemeFlag_Repeated_KeepsThemeFilesInOrder()
+    {
+        // Act
+        using var context = Context.Create(["--theme", "t1.yaml", "a.md", "--theme", "t2.yaml"]);
+
+        // Assert: a theme file is not an input file, even though it ends with .yaml
+        Assert.Equal(["t1.yaml", "t2.yaml"], context.ThemeFiles);
+        Assert.Equal(["a.md"], context.InputFiles);
+        Assert.Empty(context.ProjectFiles);
+    }
+
+    /// <summary>
+    ///     Test that --pdfa takes none, a3a, a3b, and a3u in any letter case.
+    /// </summary>
+    [Theory]
+    [InlineData("none", PdfALevel.None)]
+    [InlineData("a3a", PdfALevel.A3a)]
+    [InlineData("A3B", PdfALevel.A3b)]
+    [InlineData("a3U", PdfALevel.A3u)]
+    public void Context_Create_PdfAFlag_KnownLevel_SetsLevel(string value, PdfALevel expected)
+    {
+        // Act
+        using var context = Context.Create(["--pdfa", value]);
+
+        // Assert
+        Assert.Equal(expected, context.PdfA);
+    }
+
+    /// <summary>
+    ///     Test that an unknown PDF/A level, or a missing one, is rejected with a message that names the choices.
+    /// </summary>
+    [Fact]
+    public void Context_Create_PdfAFlag_UnknownOrMissingValue_ThrowsArgumentException()
+    {
+        // Act & Assert
+        var unknown = Assert.Throws<ArgumentException>(() => Context.Create(["--pdfa", "x1"]));
+        var missing = Assert.Throws<ArgumentException>(() => Context.Create(["--pdfa"]));
+        Assert.Equal("--pdfa requires 'none', 'a3a', 'a3b', or 'a3u', not 'x1'", unknown.Message);
+        Assert.Equal("--pdfa requires a level argument", missing.Message);
+    }
+
+    /// <summary>
+    ///     Test that --attach-sources sets the flag and that it is unset otherwise.
+    /// </summary>
+    [Fact]
+    public void Context_Create_AttachSourcesFlag_SetsTrue()
+    {
+        // Act
+        using var given = Context.Create(["--attach-sources"]);
+        using var absent = Context.Create([]);
+
+        // Assert
+        Assert.True(given.AttachSources);
+        Assert.Null(absent.AttachSources);
     }
 }
 

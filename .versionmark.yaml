@@ -24,16 +24,6 @@ tools:
     command: dotnet list src/DemaConsulting.PrintMark/DemaConsulting.PrintMark.csproj package
     regex: '(?i)DemaConsulting\.ApiMark\.MSBuild\s+(?<version>\d+\.\d+\.\d+(?:-[a-zA-Z0-9.]+)?)'
 
-  # Pandoc (DemaConsulting.PandocTool from dotnet tool list)
-  pandoc:
-    command: dotnet tool list
-    regex: '(?i)demaconsulting\.pandoctool\s+(?<version>\d+\.\d+\.\d+(?:-[a-zA-Z0-9.]+)?)'
-
-  # WeasyPrint (DemaConsulting.WeasyPrintTool from dotnet tool list)
-  weasyprint:
-    command: dotnet tool list
-    regex: '(?i)demaconsulting\.weasyprinttool\s+(?<version>\d+\.\d+\.\d+(?:-[a-zA-Z0-9.]+)?)'
-
   # SarifMark (DemaConsulting.SarifMark from dotnet tool list)
   sarifmark:
     command: dotnet tool list
@@ -68,6 +58,12 @@ tools:
   fileassert:
     command: dotnet tool list
     regex: '(?i)demaconsulting\.fileassert\s+(?<version>\d+\.\d+\.\d+(?:-[a-zA-Z0-9.]+)?)'
+
+  # PrintMark (DemaConsulting.PrintMark.Tool installed as a global tool from the package of the build; it prints its own
+  # version)
+  printmark:
+    command: printmark --version
+    regex: '(?<version>\d+\.\d+\.\d+(?:-[a-zA-Z0-9.]+)?)'
 
   # CanvasNet (DemaConsulting.CanvasNet.Tool from dotnet tool list)
   canvasnet:

@@ -1,0 +1,216 @@
+# Library Usage
+
+The `DemaConsulting.PrintMark` library does everything that the tool does, so an application can build documents without
+starting a process. The tool is a thin command line over the same types.
+
+## Compile a File
+
+Create a `Scope` (a [FileScope](https://github.com/demaconsulting/FileScope) type, which the library reads and writes
+every file through), create a `PrintMarkCompiler` with the options you want, and call `Compile` with the Markdown
+sources, the scope, and the PDF file to write:
+
+```csharp
+using DemaConsulting.FileScope;
+using DemaConsulting.PrintMark;
+
+using var scope = Scope.Trusted();
+
+var compiler = new PrintMarkCompiler(new CompileOptions
+{
+    Title = "User Guide",
+    Author = "DEMA Consulting",
+    PageSize = PageSize.A4,
+    NumberHeadings = true,
+});
+
+CompileResult result = compiler.Compile([MarkdownSource.FromFile(scope, "guide.md")], scope, "guide.pdf");
+
+Console.WriteLine($"{result.PageCount} pages, success: {result.Success}");
+foreach (Diagnostic diagnostic in result.Diagnostics)
+{
+    Console.WriteLine($"{diagnostic.Severity} {diagnostic.Code} {diagnostic.Source}:{diagnostic.Line}: {diagnostic.Message}");
+}
+```
+
+`MarkdownSource.FromFile` reads a file as UTF-8 text and uses its path as the source name. The output file is replaced,
+and its missing folders are created. The scope writes the PDF file to a temporary file in that folder and moves it over
+the destination only when the compilation and the write succeeded, so a failure leaves an existing file as it was and no
+temporary file behind, and a symbolic link or hard link at the destination is replaced and never written through. The
+pictures of the Markdown are read through the same scope, next to the Markdown file.
+
+## Compile a Project
+
+A project, which is a `printmark.yaml` or a Pandoc defaults file, is loaded first and compiled second. Loading reads
+every file that the project names, through the scope, and collects the diagnostics of the contents of those files,
+which are never thrown:
+
+```csharp
+using DemaConsulting.FileScope;
+using DemaConsulting.PrintMark;
+
+using var scope = Scope.Trusted();
+
+var overrides = new ProjectOverrides
+{
+    Meta = new Dictionary<string, string> { ["version"] = "2.1" },
+    Strict = true,
+};
+PrintMarkProject project = PrintMarkProject.Load(scope, "docs/user_guide/printmark.yaml", overrides);
+
+if (project.HasErrors)
+{
+    foreach (Diagnostic diagnostic in project.Diagnostics)
+    {
+        Console.WriteLine($"{diagnostic.Severity} {diagnostic.Code} {diagnostic.Source}:{diagnostic.Line}: {diagnostic.Message}");
+    }
+
+    return;
+}
+
+var compiler = new PrintMarkCompiler(new CompileOptions { CreationDate = DateTimeOffset.FromUnixTimeSeconds(1700000000) });
+
+// Writes to the output of the project, or pass a path as the third argument
+CompileResult result = compiler.Compile(project, scope);
+```
+
+`PrintMarkProject.LoadFiles` loads a list of Markdown files as one content part, so `ProjectOverrides` can apply theme
+files and metadata to them. The `ProjectOverrides` class holds what the command line overrides: `Title`, `Author`, and
+`Meta` (a dictionary of dotted paths), `Strict`, `Output` (used literally), and `ThemeFiles`. The project also offers
+`Metadata`, `InputFiles`, `ResolvedOutputPath`, and `Diagnostics`. Compiling a project that has errors throws an
+`InvalidOperationException`, so check `HasErrors` first. `Compile(project, stream)` and `Compile(project, out result)`
+write to a stream and return bytes, like the overloads for sources.
+
+The diagnostics of loading are part of the `CompileResult` of a project, followed by those of the compilation. In a
+strict project (`strict: true`, or `ProjectOverrides.Strict`) the warnings of loading are already errors, and so are an
+unresolved link (`PM0006`) or anchor (`PM0028`) in its Markdown files. Compiling Markdown sources without a project has
+no strict switch: read the severity of each diagnostic and treat the warnings that you do not accept as errors.
+
+## Choose What the Library May Touch
+
+The library never reads or writes a file except through the `Scope` that you pass in, and never uses the working
+directory of the process. The scope holds three choices, which govern every file the library touches:
+
+- the **base folder** that relative paths are resolved against (`Scope.Trusted()` takes the working directory once, and
+  `Scope.Trusted(folder)` takes a folder that you name);
+- the **link mode**: `LinkMode.Follow` (links are followed wherever they lead), `LinkMode.Within` (a link is followed
+  only when its target is inside a root), or `LinkMode.Block` (every link is refused);
+- the **roots**, the folders that files must be in for `Within` and `Block`.
+
+```csharp
+using DemaConsulting.FileScope;
+using DemaConsulting.PrintMark;
+
+// Read and write only below the "work" folder, and refuse every link
+using var scope = Scope.Contained("/work", ["."], LinkMode.Block);
+
+var compiler = new PrintMarkCompiler();
+compiler.Compile([MarkdownSource.FromFile(scope, "docs/guide.md")], scope, "build/guide.pdf");
+```
+
+A path that the scope refuses throws an `UnauthorizedAccessException` (a `PathAccessException`), and a malformed path an
+`ArgumentException` (a `PathException`). You own the scope and dispose it when you are done. These are the same choices
+as `--file-access` and `--allow-root` of the tool, see *Paths and File Access*.
+
+## Compile Text in Memory
+
+A `MarkdownSource` is a name and a text, so Markdown that you build or download needs no file. The `Compile` overload
+with an `out` parameter returns the bytes of the PDF file, and a third overload writes to a stream:
+
+```csharp
+using DemaConsulting.PrintMark;
+
+var sources = new[]
+{
+    new MarkdownSource("chapter-1", "# Chapter 1\n\nFirst chapter.\n"),
+    new MarkdownSource("chapter-2", "# Chapter 2\n\nSecond chapter.\n"),
+};
+
+var compiler = new PrintMarkCompiler();
+
+// The bytes of the PDF file, and the result of the compilation
+byte[] pdf = compiler.Compile(sources, out CompileResult result);
+
+// Or write to any writable stream, for example an HTTP response; the stream is not closed
+using var stream = File.Create("book.pdf");
+compiler.Compile(sources, stream);
+```
+
+The sources are compiled as one document in the order of the list, and each source needs a distinct name. The overloads
+that take a stream or return bytes touch no file, so they need no scope. A figure whose picture is a file needs one:
+set `CompileOptions.ImageScope` to read pictures through your scope, while diagrams that are written in the Markdown are
+drawn without one.
+
+## Compile Options
+
+`CompileOptions` holds the choices of a compilation. Every one is optional and has a default that gives a complete,
+readable document:
+
+| Property | Default | Meaning |
+| ----------------- | ------------------------------------- | ----------------------------------------------------- |
+| `Title` | front matter, else first heading, else first source name | Title for the metadata and the running header |
+| `Author` | the front matter or the project, else none | Author for the metadata |
+| `Subject` | the front matter or the project, else none | Subject for the metadata |
+| `Keywords` | empty | Keywords for the metadata |
+| `Language` | `en-US` | Language tag of the text, for screen readers |
+| `PageSize` | the theme (US Letter) | `PageSize.Letter` or `PageSize.A4`; replaces the size of every theme |
+| `Justify` | the theme (off) | `true` or `false` overrides every theme |
+| `NumberHeadings` | the project and theme (off) | `true` or `false` overrides them |
+| `CreationDate` | none | Creation date to record; none keeps the output identical |
+| `CompressStreams` | `true` | Compress the streams; `false` gives a larger file |
+| `ImageScope` | none | The scope that picture files of the Markdown are read through |
+| `LinkBaseUrl` | none | The base address for links to files outside the document; wins over the project |
+| `PdfA` | the project (none) | `PdfALevel.A3a`, `A3b`, `A3u`, or `None`; overrides the project |
+| `AttachSources` | the project (off) | `true` embeds the Markdown sources; overrides the project |
+
+Without a title, the compiler uses the `title` of the front matter of the sources, then the text of the first level-1
+heading, then the name of the first source without its
+folder and extension (`docs/guide.md` gives `guide`), then `Untitled`. The options win over the metadata. The
+metadata fills the title, author, subject, keywords, and language that the options leave unset: when a project is
+compiled it is the metadata of the project (which includes the front matter), and when plain sources are compiled it is
+their YAML front matter, read the same way (a broken block is a warning, and a language that is not a language tag is an
+error). The options are set when
+the object is created, and the keyword list is copied at that moment, so one instance can be shared and a list that you
+change later has no effect.
+
+## The Result and Diagnostics
+
+`Compile` returns a `CompileResult` with the `PageCount`, the `Diagnostics`, and `Success`, which is `false` when a
+diagnostic has the severity `Error`. A `Diagnostic` has a `Severity` (`Info`, `Warning`, or `Error`), a stable `Code`
+such as `PM0013`, a `Message`, and, where it applies, the `Source` name and the `Line` of the text that caused it. Match
+on the `Code` rather than on the message text, see *Diagnostics*.
+
+A compilation never fails because of the content of the Markdown. Markdown has no syntax errors, and constructs that
+PrintMark cannot render are replaced by readable text and reported as diagnostics. The file is still produced when
+`Success` is `true`; when it is `false` the caller decides what to do with the bytes, and the tool writes nothing.
+
+## Error Handling
+
+Misuse of the API is a programming error and throws before anything is written:
+
+```csharp
+try
+{
+    compiler.Compile([], scope, "guide.pdf");
+}
+catch (ArgumentException ex)
+{
+    Console.WriteLine(ex.Message); // At least one source is needed. (Parameter 'sources')
+}
+```
+
+A null or empty list of sources, a null source, two sources with the same name, a missing output (a null stream, a
+stream that cannot be written, a null scope, or a null, empty, or white-space path), and invalid options (an empty
+title, a language that is not a language tag, a null keyword, or an unknown page size) throw `ArgumentException` or one
+of its subclasses. A source file that does not exist throws `FileNotFoundException`, a path that the scope refuses
+throws an `UnauthorizedAccessException`, and a file that cannot be written throws an `IOException` or an
+`UnauthorizedAccessException`. A project with errors throws an `InvalidOperationException` when it is compiled.
+
+## Thread Safety
+
+A `PrintMarkCompiler` and its options are immutable. One instance is safe to use from several threads at once, and every
+compilation works on its own data. A loaded `PrintMarkProject` is immutable as well.
+
+## API Reference
+
+The library package includes a Markdown API reference, generated by [ApiMark](https://github.com/demaconsulting/ApiMark)
+from the XML documentation comments. It is in the `api/` folder of the package: start at `api/api.md`.

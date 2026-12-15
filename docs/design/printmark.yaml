@@ -1,0 +1,85 @@
+---
+# PrintMark Software Design document, built by PrintMark itself
+printmark: 1
+language: en-US
+theme: [../theme/printmark-docs.theme.yaml]
+resource-path: [generated, ../images]
+heading-numbers: {enabled: true, depth: 3}
+pdfa: a3u
+parts:
+  - {id: cover, kind: cover, template: cover}
+  - {id: contents, kind: toc, title: Contents, depth: 3, start: next}
+  - id: design
+    start: next
+    files:
+      - title.txt
+      - introduction.md
+      - print-mark-library.md
+      - print-mark-library/compiler.md
+      - print-mark-library/markdown-parser.md
+      - print-mark-library/document-model.md
+      - print-mark-library/code-highlighter.md
+      - print-mark-library/project.md
+      - print-mark-library/project/yaml-reader.md
+      - print-mark-library/project/project-file.md
+      - print-mark-library/project/project-loader.md
+      - print-mark-library/project/pandoc-import.md
+      - print-mark-library/project/document-metadata.md
+      - print-mark-library/navigation.md
+      - print-mark-library/navigation/anchor-slug.md
+      - print-mark-library/navigation/link-targets.md
+      - print-mark-library/theming.md
+      - print-mark-library/theming/theme.md
+      - print-mark-library/theming/built-in-theme.md
+      - print-mark-library/theming/theme-layers.md
+      - print-mark-library/theming/theme-binder.md
+      - print-mark-library/theming/page-template.md
+      - print-mark-library/theming/field-template.md
+      - print-mark-library/layout.md
+      - print-mark-library/layout/font-library.md
+      - print-mark-library/layout/line-breaker.md
+      - print-mark-library/layout/block-layouter.md
+      - print-mark-library/layout/table-layouter.md
+      - print-mark-library/layout/image-library.md
+      - print-mark-library/layout/signatory-model.md
+      - print-mark-library/layout/paginator.md
+      - print-mark-library/layout/page-numbering.md
+      - print-mark-library/layout/page-layer-painter.md
+      - print-mark-library/layout/box-math.md
+      - print-mark-library/layout/page-layout.md
+      - print-mark-library/rendering.md
+      - print-mark-library/rendering/pdf-renderer.md
+      - print-mark-library/rendering/structure-tagger.md
+      - print-mark-tool.md
+      - print-mark-tool/program.md
+      - print-mark-tool/cli.md
+      - print-mark-tool/cli/context.md
+      - print-mark-tool/cli/help-command.md
+      - print-mark-tool/cli/compile-command.md
+      - print-mark-tool/self-test.md
+      - print-mark-tool/self-test/validation.md
+      - ots.md
+      - ots/markdig.md
+      - ots/yaml-dot-net.md
+      - ots/liberation-fonts.md
+      - ots/help-cards.md
+      - ots/test-results.md
+      - ots/tools/apimark.md
+      - ots/tools/buildmark.md
+      - ots/tools/canvasnet.md
+      - ots/tools/fileassert.md
+      - ots/tools/lintmark.md
+      - ots/tools/reqstream.md
+      - ots/tools/reviewmark.md
+      - ots/tools/sarifmark.md
+      - ots/tools/sonarmark.md
+      - ots/tools/sonarscanner.md
+      - ots/tools/sysml2tools.md
+      - ots/tools/textlint.md
+      - ots/tools/versionmark.md
+      - ots/tools/xunit.md
+      - ots/tools/yamllint.md
+      - shared.md
+      - shared/pdf-kit.md
+      - shared/file-scope.md
+      - shared/canvas-net.md

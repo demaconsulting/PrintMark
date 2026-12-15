@@ -98,9 +98,24 @@ internal static class CompileCommand
         // Validate input
         ArgumentNullException.ThrowIfNull(context);
 
+        // A project file (--project, or a positional .yaml/.yml file) takes the whole job: it names the inputs itself
+        if (context.ProjectFiles.Count > 0)
+        {
+            RunProject(context);
+            return;
+        }
+
         // Check the command line and the environment before any file is read
         if (!CheckArguments(context) || !TryGetCreationDate(context, out var creationDate))
         {
+            return;
+        }
+
+        // Theme files, --strict, and --meta apply through a project, so the files are loaded as one (the output and
+        // the checks are the same): the plain compile path has no theme layers, no strict mode, and no metadata tree
+        if (context.ThemeFiles.Count > 0 || context.Strict || context.Meta.Count > 0)
+        {
+            RunThemedFiles(context, creationDate);
             return;
         }
 
@@ -131,6 +146,194 @@ internal static class CompileCommand
         // The scope streams the file into a temporary file next to the output and replaces the output in one step
         context.Files.Write(context.OutputFile!, stream => stream.Write(pdf));
         context.WriteLine($"Wrote {context.OutputFile} ({result.PageCount} {(result.PageCount == 1 ? "page" : "pages")})");
+    }
+
+    /// <summary>
+    ///     Compiles the project that the context names: a native <c>printmark.yaml</c> or a Pandoc defaults file.
+    /// </summary>
+    /// <param name="context">The context with the command-line arguments and the output channels.</param>
+    /// <remarks>
+    ///     The project is loaded through the file scope of the context, so every file it names is subject to
+    ///     <c>--file-access</c>. A project with an error is reported and nothing is written. The output file is the
+    ///     <c>--output</c> option when given (taken literally), else the <c>output</c> of the project.
+    /// </remarks>
+    private static void RunProject(Context context)
+    {
+        // Check the command line and the environment before any file is read
+        if (!CheckProjectArguments(context, out var projectFile) || !TryGetCreationDate(context, out var creationDate))
+        {
+            // Nothing was loaded, so no file of a project can collide with the log; open it for the messages so far
+            context.OpenPendingLog([]);
+            return;
+        }
+
+        var project = PrintMarkProject.Load(context.Files, projectFile, CreateProjectOverrides(context));
+        CompileLoaded(context, project, projectFile, projectFile, creationDate);
+    }
+
+    /// <summary>
+    ///     Compiles Markdown files that need the project machinery: <c>--theme</c> files (theme layering), <c>--strict</c>
+    ///     (warnings of the load become errors), and <c>--meta</c> (metadata paths). The files are loaded as a project of
+    ///     one content part, and then compiled like any project.
+    /// </summary>
+    /// <param name="context">The context with the command-line arguments and the output channels.</param>
+    /// <param name="creationDate">The creation date, or <see langword="null"/> for none.</param>
+    private static void RunThemedFiles(Context context, DateTimeOffset? creationDate)
+    {
+        var project = PrintMarkProject.LoadFiles(context.Files, context.InputFiles, CreateProjectOverrides(context));
+        CompileLoaded(context, project, "the input files", null, creationDate);
+    }
+
+    /// <summary>
+    ///     Compiles a loaded project and writes the PDF file.
+    /// </summary>
+    /// <param name="context">The context with the command-line arguments and the output channels.</param>
+    /// <param name="project">The loaded project.</param>
+    /// <param name="projectName">Names the project in messages.</param>
+    /// <param name="projectFile">The project file, or <see langword="null"/> for Markdown files without a project file.</param>
+    /// <param name="creationDate">The creation date, or <see langword="null"/> for none.</param>
+    /// <remarks>
+    ///     The files that the project resolved are compared with the log file and the output file before anything is
+    ///     written: the log is opened only after the comparison (<see cref="Context.OpenPendingLog"/>), and an output
+    ///     file that is the project file or an input file is refused.
+    /// </remarks>
+    private static void CompileLoaded(Context context, PrintMarkProject project, string projectName, string? projectFile, DateTimeOffset? creationDate)
+    {
+        // The output is the option, else the project; it must be named, and must never be a file of the project
+        var output = context.OutputFile ?? project.ResolvedOutputPath;
+
+        // The log replaces whatever is at its path, so it is opened only now that every file of the project is known
+        var protectedFiles = new List<string?>(project.InputFiles) { projectFile, output };
+        var logCollision = context.OpenPendingLog(protectedFiles);
+        if (logCollision is not null)
+        {
+            context.WriteError($"Error: The log file cannot be used: {logCollision}");
+            return;
+        }
+
+        if (project.HasErrors)
+        {
+            ReportDiagnostics(context, project.Diagnostics);
+            context.WriteError($"Error: The project '{projectName}' has errors and was not compiled");
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(output))
+        {
+            context.WriteError("Error: No output file. Use --output <file.pdf> or set 'output' in the project");
+            return;
+        }
+
+        if (project.InputFiles.Any(input => context.IsSameFile(input, output)))
+        {
+            context.WriteError($"Error: The output file '{output}' is also an input file");
+            return;
+        }
+
+        if (projectFile is not null && context.IsSameFile(projectFile, output))
+        {
+            context.WriteError($"Error: The output file '{output}' is also the project file");
+            return;
+        }
+
+        byte[] pdf;
+        CompileResult result;
+        try
+        {
+            pdf = new PrintMarkCompiler(CreateProjectOptions(context, creationDate)).Compile(project, out result);
+        }
+        catch (ArgumentException ex)
+        {
+            context.WriteError($"Error: {RemoveParameterName(ex.Message)}");
+            return;
+        }
+
+        ReportDiagnostics(context, result.Diagnostics);
+        if (!result.Success)
+        {
+            context.WriteError($"Error: '{output}' was not written because the compilation failed");
+            return;
+        }
+
+        context.Files.Write(output, stream => stream.Write(pdf));
+        context.WriteLine($"Wrote {output} ({result.PageCount} {(result.PageCount == 1 ? "page" : "pages")})");
+    }
+
+    /// <summary>
+    ///     Checks the project arguments: exactly one project file, no Markdown files next to it, and the file exists.
+    /// </summary>
+    /// <param name="context">The context to check.</param>
+    /// <param name="projectFile">Receives the project file.</param>
+    /// <returns><see langword="true"/> when the project can be loaded; otherwise an error was reported.</returns>
+    private static bool CheckProjectArguments(Context context, out string projectFile)
+    {
+        projectFile = context.ProjectFiles[0];
+        var valid = true;
+
+        if (context.ProjectFiles.Count > 1)
+        {
+            context.WriteError("Error: Only one project file can be given");
+            valid = false;
+        }
+
+        if (context.InputFiles.Count > 0)
+        {
+            context.WriteError("Error: Markdown files cannot be listed next to a project file; list them in the project");
+            valid = false;
+        }
+
+        if (!context.Files.TryFileExists(projectFile, out var exists, out var decision))
+        {
+            context.WriteError($"Error: {decision.Message}");
+            valid = false;
+        }
+        else if (!exists)
+        {
+            context.WriteError($"Error: Project file '{projectFile}' was not found");
+            valid = false;
+        }
+
+        return valid;
+    }
+
+    /// <summary>
+    ///     Builds the project overrides from the command line: the highest level of the metadata and the strict flag.
+    /// </summary>
+    /// <param name="context">The context with the command-line values.</param>
+    /// <returns>The overrides.</returns>
+    private static ProjectOverrides CreateProjectOverrides(Context context)
+    {
+        // Metadata options set paths of the tree; --meta may repeat a key, and the last one wins
+        var meta = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var (key, value) in context.Meta)
+        {
+            meta[key] = value;
+        }
+
+        if (context.Subject is not null)
+        {
+            meta["subject"] = context.Subject;
+        }
+
+        if (context.Language is not null)
+        {
+            meta["language"] = context.Language;
+        }
+
+        if (context.Keywords.Count > 0)
+        {
+            meta["keywords"] = string.Join(", ", context.Keywords);
+        }
+
+        return new ProjectOverrides
+        {
+            Title = context.Title,
+            Author = context.Author,
+            Meta = meta,
+            Strict = context.Strict ? true : null,
+            Output = context.OutputFile,
+            ThemeFiles = context.ThemeFiles
+        };
     }
 
     /// <summary>
@@ -247,7 +450,31 @@ internal static class CompileCommand
             PageSize = context.PageSize,
             Justify = context.Justify,
             NumberHeadings = context.NumberHeadings,
-            CreationDate = creationDate
+            PdfA = context.PdfA,
+            AttachSources = context.AttachSources,
+            CreationDate = creationDate,
+            ImageScope = context.Files
+        };
+
+    /// <summary>
+    ///     Builds the compile options for a loaded project from the context. The language and the keywords are left
+    ///     unset (and so are the subject, title, and author given in the metadata of the project): the command-line values
+    ///     already reached the metadata of the project as its highest level (<see cref="CreateProjectOverrides"/>),
+    ///     and a value that is set here would take the place of the project's own value even when the command line gave none.
+    /// </summary>
+    /// <param name="context">The context with the command-line values.</param>
+    /// <param name="creationDate">The creation date, or <see langword="null"/> for none.</param>
+    /// <returns>The options.</returns>
+    private static CompileOptions CreateProjectOptions(Context context, DateTimeOffset? creationDate) =>
+        new()
+        {
+            PageSize = context.PageSize,
+            Justify = context.Justify,
+            NumberHeadings = context.NumberHeadings,
+            PdfA = context.PdfA,
+            AttachSources = context.AttachSources,
+            CreationDate = creationDate,
+            ImageScope = context.Files
         };
 
     /// <summary>

@@ -37,6 +37,18 @@ Calls `PrintValidationHeader`, constructs a `TestResults` object named `"PrintMa
 `RunVersionTest`, `RunHelpTest`, `RunCompileSampleTest`, and `RunDeterministicOutputTest`, prints totals (using
 `WriteError` if any tests failed), and calls `WriteResultsFile` if `context.ResultsFile` is set.
 
+When a self-test fails, the failure is reported on the error channel as `✗ {name} - Failed: {reason}` (the reason is the
+first condition that failed, or the message of an exception that the test raised, reported as
+`✗ {name} - FAILED: {message}`), the test is recorded as `Failed` with that reason in the results, the summary line
+`Failed: {n}` is an error, and the exit code is 1; the remaining tests still run, and the results file (when requested)
+is still written, with the failed outcomes in it, so the failure is part of the qualification evidence and is never
+lost.
+
+The files of the run are the scratch folders and the two files that the user names. Every test that touches files
+creates a scratch folder of its own (`ScratchPrefix`) with `ScratchDirectory.Create`; the folder is deleted when the
+test ends, also when it fails, and nothing is written to the working directory. Only the log file and the results file
+that the user named are written outside a scratch folder.
+
 **PrintValidationHeader**: Writes the report heading and the information table.
 
 - *Parameters*: `Context context` — the output channel and heading depth.
@@ -119,8 +131,10 @@ without writing. Then it asks `context.FindCollision` whether the results file i
 output file, or the log file of the run, and reports `Failed to write results file: {reason}` without writing when it
 is (a results file replaces whatever is at its path). Otherwise it writes the file with `context.Files.WriteAllText`,
 which creates the folder of the results file when it does not exist and writes the file atomically, replacing a link or
-hard link at the path instead of writing through it. Folder-creation and file-write exceptions are caught by a broad
-`catch (Exception)` and reported via `context.WriteError`.
+hard link at the path instead of writing through it. Folder-creation and file-write exceptions that the scope and the
+write document (`IOException`, `UnauthorizedAccessException`, `NotSupportedException`, and `ArgumentException`) are
+caught by an exception filter and reported via `context.WriteError`; any other exception is a defect of the tool and
+propagates to `Program.Main`.
 
 **CreateTestResult**: Creates a `TestResult` pre-populated with class and code-base metadata.
 
@@ -147,8 +161,9 @@ failure message.
 
 `Run` throws `ArgumentNullException` if `context` is null. Each test runner wraps its body in a broad
 `catch (Exception)` to ensure test-suite robustness: any unexpected exception is recorded as a test failure via
-`HandleTestException` and execution continues with the next test. `WriteResultsFile` catches file-write exceptions and
-reports them via `context.WriteError`; a failure to create a scratch folder is an exception of the test that needs it
+`HandleTestException` and execution continues with the next test. `WriteResultsFile` catches the file-system, path, and
+path-format exceptions of the scope and the write (an exception filter, not a broad catch) and reports them via
+`context.WriteError`; a failure to create a scratch folder is an exception of the test that needs it
 and is recorded as that test's failure.
 
 An unsupported `context.ResultsFile` extension is treated as a user error: `WriteError` is called with a descriptive

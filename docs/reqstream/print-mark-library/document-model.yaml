@@ -2,7 +2,8 @@
 # Software Unit Requirements for DocumentModel
 #
 # These requirements describe what the DocumentModel unit must provide: the format-independent description of a
-# document, with its blocks, inlines, and source locations. Each is a child of the system requirement it helps satisfy.
+# document, with its blocks (including tables, figures, code options, and admonitions), inlines, link and heading
+# destinations, and source locations. Each is a child of the system requirement it helps satisfy.
 
 sections:
   - title: PrintMarkLibrary Requirements
@@ -13,34 +14,104 @@ sections:
             title: >-
               The DocumentModel shall represent a document as an ordered list of headings (with level and
               identifier), paragraphs, bulleted and numbered lists with items, block quotations, code blocks (with
-              language), and thematic breaks, and shall hold its own read-only copy of every collection it is given
-              (lists, and the attribute bag of a block), so that the producer cannot change a model afterwards.
+              language), and thematic breaks.
             justification: |
               Layout needs one description of the document that is independent of Markdown syntax and of PDF
-              output, so that every supported construct has exactly one representation. Stages communicate only
-              through immutable data, which holds only if a producer cannot change a list it handed over.
+              output, so that every supported construct has exactly one representation.
             tests:
               - DocumentModel_Document_Construction_ExposesSourceNamesAndBlocksInOrder
               - DocumentModel_Block_AllKinds_ExposeTheirContent
               - DocumentModel_Block_Attributes_DefaultIsEmpty
               - DocumentModel_Block_WithExpression_LeavesOriginalUnchanged
+
+          - id: PrintMark-DocumentModel-BlocksCopies
+            title: >-
+              The DocumentModel shall hold its own read-only copy of every collection it is given (the lists of a
+              document, a block, and an inline, and the attribute bag of a block), when a value is created and when a
+              variant is derived with a with-expression, so that the producer cannot change a model afterwards.
+            justification: |
+              Stages communicate only through immutable data, which holds only if a producer cannot change a list it
+              handed over.
+            tests:
               - DocumentModel_Collections_AreCopiedWhenCreatedOrDerived
               - DocumentModel_Block_Attributes_AreCopiedWhenSet
+
+          - id: PrintMark-DocumentModel-Tables
+            title: >-
+              The DocumentModel shall represent a table with its columns (alignment and relative width), header rows,
+              body rows whose cells hold inline content and the number of columns they span, and an optional caption.
+            justification: |
+              Tables are laid out by their columns, spans, and header, and listed by their captions; the table must be
+              described independently of the Markdown or grid syntax it was written in.
+            tests:
+              - DocumentModel_Table_ExposesColumnsRowsSpansAndCaptionAndCopiesLists
+
+          - id: PrintMark-DocumentModel-TablesCopies
+            title: >-
+              The DocumentModel shall hold its own read-only copy of each list that a table is given.
+            justification: |
+              A producer that changes its list after handing it over must not change a table that a later stage holds.
+            tests:
+              - DocumentModel_Table_ExposesColumnsRowsSpansAndCaptionAndCopiesLists
+
+          - id: PrintMark-DocumentModel-Figures
+            title: >-
+              The DocumentModel shall represent a figure with a picture that is either a file path or a diagram written
+              inline (with its kind, title, and requested width and height), the alternative text, the caption, and for
+              a diagram the code block to show when it cannot be drawn.
+            justification: |
+              Pictures are laid out, numbered, listed, and described to assistive technology; the picture must be
+              described independently of the image or fence syntax, and a diagram must never lose its source.
+            tests:
+              - DocumentModel_Figure_FileAndInlineDiagram_ExposePictureAltCaptionAndFallback
+
+          - id: PrintMark-DocumentModel-CodeAndAdmonitions
+            title: >-
+              The DocumentModel shall represent the options of a code block (font size, line numbers and the number of
+              the first line, highlighted line ranges, wrapping, and caption) and an admonition with its kind, optional
+              title, and the blocks inside it.
+            justification: |
+              The look of a listing and of a note is chosen by the author in the Markdown; layout needs those choices as
+              values, without reading the syntax.
+            tests:
+              - DocumentModel_CodeOptionsAndAdmonition_ExposeTheirValues
+
+          - id: PrintMark-DocumentModel-CodeAndAdmonitionsCopies
+            title: >-
+              The DocumentModel shall hold its own read-only copy of the highlighted line ranges of the options of a
+              code block and of the blocks of an admonition, when a value is created and when a variant is derived
+              with a with-expression.
+            justification: |
+              A producer that changes its list after handing it over must not change the model that a later stage holds;
+              the model is immutable and safe to share between threads only if every list is a private copy.
+            tests:
+              - DocumentModel_CodeOptionsAndAdmonition_Collections_AreCopiedWhenCreatedOrDerived
 
           - id: PrintMark-DocumentModel-Inlines
             title: >-
               The DocumentModel shall represent text inside a block as text, emphasis, strong emphasis,
-              strikethrough, code spans, links with an absolute address, and soft and hard line breaks, and shall
-              provide the plain text of any inline content.
+              strikethrough, code spans, links with an absolute address or the destination of a heading in the
+              document, and soft and hard line breaks, and shall provide the plain text of any inline content.
             justification: |
               Layout and the stages after it (titles, identifiers, fallbacks) need the formatting for presentation
-              and the plain words for everything else.
+              and the plain words for everything else; cross-references need the link to name a place in the document.
             tests:
               - DocumentModel_Inline_TextAndCode_PlainTextIsOwnText
               - DocumentModel_Inline_FormattingAndLinks_PlainTextIgnoresFormatting
               - DocumentModel_Inline_Link_ExposesUriAndContent
               - DocumentModel_Inline_Breaks_PlainTextIsSingleSpace
               - DocumentModel_InlineText_ToPlainText_Null_ThrowsArgumentNullException
+
+          - id: PrintMark-DocumentModel-Destinations
+            title: >-
+              The DocumentModel shall let a heading carry the anchor that links use to name it and the name of its
+              destination in the document, and a link carry the destination it goes to instead of an address, both
+              absent when the heading or link was not made for cross-references.
+            justification: |
+              Cross-references, bookmarks, and tables of contents all name the same places; the model must carry the
+              names so that no later stage has to derive them again.
+            tests:
+              - DocumentModel_HeadingAndLink_AnchorAndDestination_AreExposedAndOptional
 
           - id: PrintMark-DocumentModel-SourceLocations
             title: >-

@@ -28,7 +28,11 @@ N/A - standard test environment.
 - TRX and JUnit XML result files are created, and their parsed XML root elements are `TestRun` and `testsuites`.
 - An unsupported result file extension produces no file and an error message on the context.
 - A results file whose folder cannot be created produces an error with exit code 1.
-- A results file that is an input file of the run produces an error with exit code 1, and the file is unchanged.
+- A results file that is an input file, the output file, or the log file of the run produces an error with exit code 1,
+  and the file is unchanged.
+- A self-test that fails is reported by name with its reason, counted in the summary, recorded as failed in the results
+  file, and gives exit code 1 while the other self-tests still run.
+- The scratch folders of the self-tests are removed, and nothing is written to the working directory.
 - The determinism test compares two compilations made in one process on one runtime.
 
 #### Test Scenarios
@@ -88,6 +92,29 @@ This scenario is tested by `Validation_Run_WithXmlResultsFile_WritesXmlFile`.
 log file, an input file that has the name of a results file, and that same path as `--results`; `context.ExitCode` is 1,
 the log contains `Error: Failed to write results file: the file is also an input file`, and the file keeps its content.
 This scenario is tested by `Validation_Run_ResultsFileIsInputFile_ReportsErrorAndKeepsInput`.
+
+**Validation_Run_ResultsFileIsOutputFile_ReportsErrorAndKeepsOutput**: `Validation.Run` is called with a silent context,
+a log file, an existing file that is named both as the output file and as `--results`; `context.ExitCode` is 1, the log
+contains `Error: Failed to write results file: the file is also the output file`, and the file keeps its content. This
+scenario is tested by `Validation_Run_ResultsFileIsOutputFile_ReportsErrorAndKeepsOutput`.
+
+**Validation_Run_ResultsFileIsLogFile_ReportsErrorAndKeepsLog**: `Validation.Run` is called with one path as both the
+`--log` file and the `--results` file (with an `.xml` extension); `context.ExitCode` is 1, the log contains the
+refusal `the file is also the log file` and the report of the run, and it does not contain a results document. This
+scenario is tested by `Validation_Run_ResultsFileIsLogFile_ReportsErrorAndKeepsLog`.
+
+**Validation_Run_SelfTestFails_ReportsFailureRecordsItAndExitsOne**: `SOURCE_DATE_EPOCH` is set to an invalid value, so
+that every compilation of the sample fails, and `Validation.Run` is called with a silent context, a log file, and a TRX
+results file; `context.ExitCode` is 1, the log names `✗ PrintMark_CompileSample - Failed: Exit code 1` and
+`✗ PrintMark_DeterministicOutput - Failed:`, the summary reads `Passed: 2` and `Failed: 2` (the version and help tests
+still ran), and the results file holds both the `Passed` and the `Failed` outcomes. The variable is restored afterwards.
+This scenario is tested by `Validation_Run_SelfTestFails_ReportsFailureRecordsItAndExitsOne`.
+
+**Validation_Run_ScratchFolders_AreRemovedAndWorkingDirectoryIsUntouched**: The entries of the working directory and the
+scratch folders (`printmark_validation_*`) of the temporary folder are listed, `Validation.Run` is called with a log
+file and a TRX results file, and the lists are taken again; the run succeeds, the working directory has no new entry, no
+scratch folder remains, and the two named files exist. This scenario is tested by
+`Validation_Run_ScratchFolders_AreRemovedAndWorkingDirectoryIsUntouched`.
 
 **Validation_Run_WithUnsupportedResultsFormat_DoesNotWriteFile**: `Validation.Run` is called with a context whose
 `ResultsFile` has a `.json` extension (unsupported); no file is created, no exception is thrown, and an error message

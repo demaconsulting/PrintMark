@@ -31,4 +31,8 @@ writing a file. A failure to create the folder or to write the file is reported 
 the serializers cannot raise it. Those behaviors belong to the Validation unit and are specified and verified there.
 
 The serializers preserve the name, the outcome, and the duration of every test, which the verification tests of the
-package assert by parsing the documents they write.
+package assert by parsing the documents they write. The claim is limited to the outcomes that a self-validation run
+produces, `Passed` and `Failed`, which round-trip unchanged in both formats. The other outcomes of the package are not
+used by PrintMark and are not claimed: in the JUnit format the package writes a timed-out or aborted test as an error
+element, and an inconclusive test as a passed one, so those outcomes do not read back unchanged. A failed test is
+written as a failure element and never as an error element.

@@ -105,6 +105,28 @@ public class LineBreakerTests
     }
 
     /// <summary>
+    ///     Proves that a zero-width space is a place where a line may break, is not part of the text of the line, and
+    ///     does not widen it, so that generated identifiers wrap instead of being cut between characters.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_Break_ZeroWidthSpace_AllowsBreakAndIsNotDrawn()
+    {
+        // Arrange: a width that holds either part but not both
+        var width = Width("Layout_") + 1;
+
+        // Act
+        var lines = LineBreaker.Break([Run("Block_\u200BLayout_\u200BAlign")], width, false);
+        var oneLine = LineBreaker.Break([Run("Block_\u200BLayout")], 500, false);
+        var (min, max) = LineBreaker.NaturalWidths([Run("Block_\u200BLayout_\u200BAlign")]);
+
+        // Assert: the parts wrap after the underscores, the marker leaves no trace, and the minimum width is one part
+        Assert.Equal(["Block_", "Layout_", "Align"], Texts(lines));
+        Assert.Equal(["Block_Layout"], Texts(oneLine));
+        Assert.Equal(Width("Block_Layout_Align"), max, 6);
+        Assert.Equal(Width("Layout_"), min, 6);
+    }
+
+    /// <summary>
     ///     Proves that a line may break after a hyphen that follows a letter, so that compound words can wrap.
     /// </summary>
     [Fact]
@@ -448,5 +470,50 @@ public class LineBreakerTests
         // Act / Assert
         Assert.Throws<ArgumentNullException>(() => LineBreaker.WrapPreformatted(null!, Style(), 100));
         Assert.Throws<ArgumentNullException>(() => LineBreaker.WrapPreformatted("x", null!, 100));
+    }
+
+    /// <summary>
+    ///     Proves that the narrowest width of text is its widest unbreakable chunk (a zero-width space ends a chunk) and
+    ///     that the widest width is that of the longest line that only forced breaks end.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_NaturalWidths_ChunksAndForcedBreaks_GiveNarrowestAndWidest()
+    {
+        // Arrange
+        IInlineItem[] items = [Run("aa bbbbbb cc"), new ForcedBreak(), Run("dd ee ff gg hh"), new ForcedBreak(), Run("abc" + "\u200B" + "def")];
+
+        // Act
+        var (min, max) = LineBreaker.NaturalWidths(items);
+
+        // Assert
+        Assert.Equal(Width("bbbbbb"), min, 0.001);
+        Assert.Equal(Width("dd ee ff gg hh"), max, 0.001);
+        Assert.Equal((0.0, 0.0), LineBreaker.NaturalWidths([]));
+    }
+
+    /// <summary>
+    ///     Proves that styled preformatted text keeps every character and space, breaks after a space where the line has
+    ///     one, makes continuation lines narrower by the hanging indent, and is kept whole when wrapping is off.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_WrapStyled_LongLine_KeepsEveryCharacterAndBreaksAfterSpaces()
+    {
+        // Arrange
+        var text = "alpha beta gamma delta epsilon zeta eta theta";
+        var width = Width("alpha beta gamma ") + 1;
+
+        // Act
+        var wrapped = LineBreaker.WrapStyled([(text, Style())], width, wrap: true, continuationIndent: 20);
+        var whole = LineBreaker.WrapStyled([(text, Style())], width, wrap: false);
+        var cut = LineBreaker.WrapStyled([("abcdefghijklmnopqrstuvwxyz", Style())], Width("abcdefghij"), wrap: true);
+
+        // Assert
+        Assert.True(wrapped.Count > 1);
+        Assert.Equal(text, string.Concat(Texts(wrapped)));
+        Assert.All(wrapped.Take(wrapped.Count - 1), line => Assert.EndsWith(" ", line.Text, StringComparison.Ordinal));
+        Assert.All(wrapped.Skip(1), line => Assert.True(line.Width <= width - 20 + 0.001, line.Text));
+        Assert.Equal([text], Texts(whole));
+        Assert.True(cut.Count > 1, "a line without a space is cut between characters");
+        Assert.Equal("abcdefghijklmnopqrstuvwxyz", string.Concat(Texts(cut)));
     }
 }

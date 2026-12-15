@@ -1,0 +1,117 @@
+# Paths and File Access
+
+Every file that PrintMark reads or writes goes through one file scope. This chapter explains where each kind of path
+starts, how patterns match files, and how to limit what a build may touch, which matters most when you compile a
+tree that you do not fully trust.
+
+## Where a Path Starts
+
+A path that is written in a file is relative to a folder that depends on the kind of file. The text `${.}` stands for
+the folder of the file that contains it, and a rooted (absolute) path is kept as written: the file access policy, not
+the path, decides whether it may be used.
+
+| Path | Written in | Relative to |
+| ------------------------------------- | ------------------------------- | ------------------------------------ |
+| `files`, `metadata-files` | A native project | The folder of the project file |
+| `theme`, `resource-path` | A native project | The folder of the project file |
+| `attachments.files[].path` | A native project | The folder of the project file |
+| `output` | A native project | The folder of the project file |
+| `input-files`, `metadata-files` | Pandoc defaults | The working folder |
+| `resource-path` | Pandoc defaults | The working folder |
+| `extends` | A theme file | The folder of the theme file |
+| `fonts` faces | A theme file | The theme folder, then `resource-path` |
+| `src` and `image` of layers | A theme file | The theme folder, then `resource-path` |
+| `fonts` faces, `src` and `image` of layers | `overrides` of a project | The project folder, then `resource-path` |
+| Pictures of figures | A Markdown file | The Markdown file, then `resource-path` |
+| Links to other files | A Markdown file | The Markdown file that holds the link |
+| `--output`, `--theme`, `--log` | The command line | The working folder |
+| Markdown files and `--project` | The command line | The working folder |
+
+The *working folder* is the folder in which the tool was started. The tool reads it once, at the start, and resolves
+every relative path of the command line against it.
+
+A relative path in a native project is relative to the project file, not to the folder in which you run the tool, so a
+project builds the same from any folder. Pandoc defaults files are the exception: they follow Pandoc, where the working
+folder is the base, so a `definition.yaml` that is built from the repository root names its files from the repository
+root.
+
+## Search Order for Fonts and Images
+
+A path that a theme file writes for a font face or a layer image is looked for in the folder of that theme file first,
+and then in each `resource-path` folder in the order given. A picture of a figure is looked for next to the Markdown
+file that holds it first, then in the `resource-path` folders, then as written. The first file that exists wins, so a
+project can keep shared pictures in one folder:
+
+```yaml
+resource-path: [../images]
+```
+
+A layer image whose path contains a field, such as `{part.hero}`, is looked up when the pages are laid out, with the
+same order. The `overrides` key of a project works like a theme file whose folder is the folder of the project file, so
+a font or an image that it names is found next to the project file, or in the `resource-path`, and not relative to the
+folder in which you run the tool. Keep the fonts and images of a design in a theme file, and use `overrides` for the few
+values that a build changes.
+
+## Patterns
+
+An entry of `files` that contains `*`, `?`, or `[` is a pattern that is matched against the files below the folder that
+the entry is relative to (the project folder for a native project), and `**` matches folders at any depth. The matches
+of one pattern are in ordinal (alphabetical) order, and the entries are expanded one at a time, so the order that you
+write is the order of the document:
+
+```yaml
+parts:
+  - id: chapters
+    files: [chapters/*.md]
+    each-file: true
+```
+
+A pattern that matches no file is a warning (`PM0012`), reported once for each pattern, and an error with `--strict`. A
+file that more than one entry names is an error: every input file may appear once in a document.
+
+## File Access Policy
+
+By default the tool acts with the permissions of the person who runs it, follows symbolic links and junctions wherever
+they lead, and enforces no folder. That is right for your own repository. When you compile a tree that you do not fully
+trust, such as a pull request from a fork, a link inside it could make the tool read a file outside the tree, or write
+the PDF file or the log over a file elsewhere. `--file-access` lets you decide, for every file that the tool reads or
+writes: the Markdown files, the project, theme, and font files, the images, the attachments, the PDF file, the log
+file, and the results file.
+
+| Value | Meaning |
+| ---------- | --------------------------------------------------------------------------------------- |
+| `follow` | The default. Links are followed wherever they lead, and no folder is enforced |
+| `within` | A link is followed only when its final target is inside an allowed root; every path must be in a root |
+| `block` | Every link is refused; every path must be in a root |
+
+`--allow-root <folder>` names a folder that files may be in. Repeat it for several folders. These rules apply:
+
+- A relative root is relative to the working folder, and a root must exist.
+- `--allow-root` alone implies `within`. It cannot be combined with `--file-access follow`.
+- With `within` or `block` and no `--allow-root`, the only root is the working folder.
+- The values are not case-sensitive, and if you give `--file-access` twice, the last value wins.
+
+```bash
+# Read and write only below the working folder, and follow only links that stay inside it
+printmark docs/guide.md -o build/guide.pdf --file-access within
+
+# Allow two folders, and refuse every link
+printmark docs/guide.md -o build/guide.pdf --file-access block --allow-root docs --allow-root build
+```
+
+A path that the policy refuses is an error (`Error: ...`, exit code 1) and nothing is written: this holds for the PDF
+file, the log file, and the results file as well as for the inputs, and a refused log file stops the run before the PDF
+file is written. A mistake in the options
+(an unknown value, a root that does not exist, `--allow-root` with `follow`) is reported before any input is read:
+
+```text
+Error: Path '../notes.md' is outside the allowed roots; add a folder that contains it to the allowed roots.
+```
+
+Whatever the mode, the tool never overwrites an input. The output file, the log file, and the results file must not be
+the same file as an input file, the project file, or a theme file, also through a link or a hard link, and the results
+file must not be the output file or the log file. The files are written as a whole, to a temporary
+file that replaces the old file, so a link or hard link at an output path is replaced and never written through.
+
+The options are the same in every tool of DEMA Consulting that is built on FileScope. In the library, the same choices
+are made with the `Scope` that you pass in, see *Library Usage*.
