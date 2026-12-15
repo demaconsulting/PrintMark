@@ -25,9 +25,12 @@ There is one table for each file, created by the parser before the file is read.
 
 ##### AnchorSlug.Slug(text)
 
-Trims the text, converts it to lower case with the invariant culture, and keeps letters, digits, underscores, hyphens,
-and combining marks; spaces and tabs become hyphens and every other character is dropped. Runs of hyphens are not
-merged, as on GitHub. When nothing is left the result is `heading`. Precondition: the text is not null.
+Trims the text, converts it to lower case with the invariant culture, and walks it by Unicode scalar value (so a letter,
+digit, or mark outside the Basic Multilingual Plane is one character, not two code units). It keeps letters, digits,
+underscores, hyphens, and marks (non-spacing, spacing combining, and enclosing); spaces and tabs become hyphens and
+every other character is dropped, a supplementary character that is not kept being dropped whole. Runs of hyphens are
+not merged, as on GitHub. When nothing is left the result is `heading`. Precondition: the text is not null
+(`ArgumentNullException` otherwise).
 
 ##### AnchorSlug.SplitCustomId(text)
 
@@ -39,10 +42,12 @@ it returns the text unchanged and no name. Precondition: the text is not null.
 
 Splits the identifier from the text, makes the automatic slug, and numbers it (`name`, `name-1`, `name-2`) against the
 slugs handed out before, also when an identifier replaces it, so that other headings are numbered the same whoever
-wrote an identifier. The anchor is the identifier, or the numbered slug. An identifier that an earlier heading of the
-file already owns is not used again; the heading gets its numbered slug. A heading with an identifier also records its
-numbered slug as an alias. The call returns the anchor, the destination name, and the text without the identifier, and
-remembers the first destination.
+wrote an identifier. The anchor is the identifier, or the numbered slug. A custom identifier is reserved in the table:
+an identifier that an earlier heading of the file already owns is not used again, and an automatic slug that equals an
+identifier (or any anchor) that a heading owns is numbered further, so that no two headings share an anchor or a
+destination, whatever the order of the headings. A heading with an identifier also records its numbered slug as an
+alias. The call returns the anchor, the destination name, and the text without the identifier, and remembers the first
+destination. Precondition: the text is not null (`ArgumentNullException` otherwise).
 
 ##### AnchorTable.TryFind(anchor, out destination)
 
@@ -55,9 +60,9 @@ Joins the prefix and the anchor with a number sign.
 
 #### Error Handling
 
-A null text raises `ArgumentNullException`. There is no other failure: any text gives an anchor, a missing identifier is
-not an error, and a miss in `TryFind` is reported to the caller by the return value, which the parser turns into a
-diagnostic.
+A null text raises `ArgumentNullException` (also from `AnchorTable.Add`). There is no other failure: any text gives an
+anchor, a missing identifier is not an error, and a miss in `TryFind` is reported to the caller by the return value,
+which the parser turns into a diagnostic.
 
 #### Dependencies
 

@@ -15,8 +15,9 @@ settings (base address, root folder, strict mode) that decide what a link whose 
 An instance holds the names of the inputs by a key made from the path, the function that makes a key from a path, and
 the three settings, which are read as `BaseUrl`, `RootFolder`, and `Strict`. With a file scope the key is the real path
 of the file (so `sub/../b.md`, another case on Windows, and a symbolic link name the same input); without a scope it is
-the normalized name with forward slashes. Keys are compared case-insensitively on Windows and exactly elsewhere. The
-static `None` is the set for a document without file knowledge: no inputs, no base address, not strict.
+the normalized name with forward slashes. Keys are compared by the path identity rule of the operating system
+(`PathIdentity` of the file scope: ignoring case on Windows and macOS, exactly on Linux), the same rule that the file
+scope uses. The static `None` is the set for a document without file knowledge: no inputs, no base address, not strict.
 
 #### Key Methods
 
@@ -34,13 +35,16 @@ the input was given.
 
 ##### LinkTargets.MakeUrl(path, fragment)
 
-Makes `base/relative#fragment` for a file that is not an input: the path must lie under the root folder (the base folder
-of the scope when it is empty), each segment is escaped, and the base address loses a trailing slash. It returns null
-when there is no base address, the path lies outside the root folder, or nothing is left of the path.
+Makes `base/relative#fragment` for a file that is not an input. The path and the root folder are normalized first (dot
+segments removed, so a root folder written `./` or `.` is the base folder), the path must lie under the root folder
+(compared by the path identity rule), each segment is escaped, and the fragment (decoded Markdown text) is encoded as one
+URI component. The base address loses a trailing slash. It returns null when there is no usable base address (see
+`IsValidBaseUrl`), the path lies outside the root folder, or nothing is left of the path.
 
 ##### LinkTargets.IsValidBaseUrl(text)
 
-True only for an absolute address with the scheme `http` or `https`.
+True only for an absolute address with the scheme `http` or `https` that has no query and no fragment, because a path
+is appended to it.
 
 #### Error Handling
 
@@ -52,7 +56,8 @@ as a warning or, when strict, an error).
 #### Dependencies
 
 - **Compiler**: `MarkdownSource`, for the names of the inputs.
-- **FileScope** (Shared packages): `Scope` for real paths and `FsPath` for normalized names.
+- **FileScope** (Shared packages): `Scope` for real paths, `FsPath` for normalized names, and `PathIdentity` for the
+  path comparison rule of the operating system.
 
 #### Callers
 

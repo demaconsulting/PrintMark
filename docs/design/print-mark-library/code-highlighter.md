@@ -33,7 +33,9 @@ The kinds are `Plain` (text with no special meaning), `Keyword`, `Type` (a type 
 attribute name of XML), `Tag` (an element name of XML), `Variable` (PowerShell), and `Punctuation`.
 
 The language names that the unit knows are `csharp`, `powershell`, `json`, `yaml`, and `xml`. The unit has no state
-beyond these constant tables; all methods are pure functions and safe for concurrent use.
+beyond these constant tables, which are immutable (the keyword, type, operator, and verb tables are frozen sets, and the
+comment and string tables of a `LanguageDefinition` are immutable arrays, so nothing can change them through the shared
+instances); all methods are pure functions and safe for concurrent use.
 
 ### Key Methods
 
@@ -68,7 +70,11 @@ scanner does not recognize is skipped and stays plain.
 `YamlScanner.Scan` works line by line: comments, document markers, sequence dashes, keys (the text before a colon that
 is followed by a space or the end of the line), anchors, aliases and tags, quoted strings, plain scalars (constants such
 as `true` and `null`, and numbers), and block scalars: the lines that are indented deeper than the line that started a
-block scalar are strings until a line that is not.
+block scalar are strings until a line that is not. Flow collections (a sequence in brackets and a mapping in braces) are
+scanned element by element, across lines: the nesting depth is carried from line to line, brackets, braces, commas, and
+colons are punctuation, a quoted string or a plain scalar that a colon follows is a key, and a plain scalar inside a flow
+collection ends at a comma, a bracket, a brace, a colon that separates a key from its value, or a comment; a bracket
+inside a plain scalar outside a flow collection does not start one.
 
 `XmlScanner.Scan` finds comments, CDATA sections, processing instructions, declarations, and element tags with their
 names, attribute names, `=`, and quoted values; text between tags is plain.

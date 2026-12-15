@@ -30,6 +30,9 @@ no style, or a color of the default token palette that is not readable on the co
   area of 530 by 690.
 - `Theme_Styles_EveryStyleFamily_ReturnsTheValuesSupplied`: body text, code, inline code, link, quotation, list, rule,
   and furniture styles return the values they were created with.
+- `Theme_Styles_LinksAndQuotations_ReturnTheValuesSupplied`, `Theme_Styles_ListsAndRules_ReturnTheValuesSupplied`,
+  `Theme_Styles_RunningHeaderAndFooter_ReturnTheValuesSupplied`: each of these families returns the values it was
+  created with.
 - `Theme_GetHeading_ValidLevel_ReturnsStyleOfThatLevel`: levels one to six return the style supplied for each level.
 - `Theme_GetHeading_LevelOutOfRange_ThrowsArgumentOutOfRangeException`: levels 0, 7, and the extremes of the integer
   range are rejected; levels 1 and 6 are accepted.
@@ -40,6 +43,13 @@ no style, or a color of the default token palette that is not readable on the co
 - `Theme_Headings_ReadBack_CannotBeModifiedAndVariantsDoNotShare`: the list read back throws on modification, and a
   variant with other headings neither changes the original nor follows later changes of its supplied list.
 - `Theme_ListStyle_Bullets_AreCopiedReadOnlyAndNeverEmpty`: the bullets are copied, read-only, and never empty or null.
+- `Theme_Dictionaries_SourceChangedAfterwards_ThemeIsUnchanged`: the dictionaries of fonts, styles, templates, and
+  admonitions are copies: changing the source afterwards does not change the theme, the exposed dictionaries throw when
+  changed through their dictionary interface, the original theme is untouched, and a null dictionary is rejected.
+- `Theme_AdmonitionDefaults_Shared_CannotBeChanged`: the shared default admonition styles and aliases are frozen, and a
+  dictionary given with its own key comparison keeps it.
+- `Theme_SignatoryAndRevisionLists_SourceChangedAfterwards_StyleIsUnchanged`: the group, column, and revision column
+  lists are copies, the exposed lists and the shared default lists cannot be changed, and a null list is rejected.
 - `Theme_Equality_SameValuesInSeparateLists_IsEqual`: themes and list styles from separate equal lists are equal with
   equal hash codes, and a different entry in either list makes them unequal.
 - `Theme_Equality_AnyStyleSectionDiffers_IsNotEqual`: a variant that differs in typography, heading numbers, defaults,
@@ -57,6 +67,8 @@ no style, or a color of the default token palette that is not readable on the co
   72, 72, 72, and 100 points.
 - `Theme_Length_TryParse_InvalidText_ReturnsFalse`: empty text, words, a unit without a number, a number with an unknown
   unit, and values that are not finite are not lengths.
+- `Theme_Length_TryParse_NullText_ReturnsFalseWithZero`: a missing text is not a length: false and zero points, no
+  exception.
 - `Theme_Length_ToPoints_PercentAndEm_UseTheirReferences`: a length keeps the unit it was written in, a percentage is
   taken of the reference given, and an em is taken of the font size (11 points when none is given).
 - `Theme_BlockStyle_PagePlacement_DefaultsToNoneAndCarriesWhatIsGiven`: a block style starts no page and keeps no block
@@ -87,6 +99,10 @@ no style, or a color of the default token palette that is not readable on the co
 - `Theme_FindAdmonition_UnknownName_UsesNoteStyleWithCapitalizedName`: a name without a style takes the note style of
   the theme with a title made from the name, and the styles that a theme adds or changes are used.
 - `Theme_TokenColors_Default_IsReadableAndUsedWhenNoPaletteIsGiven`: code without a palette uses the default one, nine
-  kinds of token have a color that reaches 4.5 to 1 on the code panel, and plain text and punctuation have none.
+  kinds of token have a color that reaches 4.5 to 1 on the code background of the built-in theme, and plain text and
+  punctuation have none.
+- `Theme_TokenColors_Default_IsReadableOnTheCodeStyleBackground`: the default palette reaches 4.5 to 1 on the
+  background that a code style actually has, for the built-in panel and for two other light backgrounds, read from the
+  code style and not assumed.
 - `Theme_CodeStyle_TokenPaletteAndDefaults_AreReturned`: each kind of token returns the color given for it, the values
   given for highlight, line numbers, and caption are in effect, and the defaults apply otherwise.

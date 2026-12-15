@@ -9,9 +9,10 @@ together, the way the compiler, layout, and rendering consume them: they create 
 and assert on its completeness and consistency, layer a project theme and command-line options over the built-in theme
 and bind the result, bind themes with unknown keys and wrong values, and expand the fields of a bound page template.
 The unit-level behavior of each unit is verified in the tests of that unit (see the verification documents of *Theme*,
-*BuiltInTheme*, *ThemeLayers*, *ThemeBinder*, *PageTemplate*, and *FieldTemplate*). No mocks are used; the subsystem
-uses the YAML reader of the Project subsystem and the file scope as real collaborators, and the subsystem tests read
-theme text rather than files so that they need no files.
+*BuiltInTheme*, *ThemeLayers*, *ThemeBinder*, *PageTemplate*, and *FieldTemplate*). No mocks are used. The subsystem tests
+use the YAML reader of the Project subsystem as a real collaborator and read theme text rather than files, so they bind
+text and do not use a file scope; reading theme files and their `extends` chains through a file scope is verified in the
+tests of the ThemeLayers unit.
 
 ### Test Environment
 
@@ -20,34 +21,89 @@ No setup beyond the standard test runner.
 ### Acceptance Criteria
 
 All scenarios below pass on every target framework. A missing style or running text, a size that is not positive, a page
-dimension or margin that is wrong, a text color without enough contrast, a difference between the two paper sizes other
-than the page, a family that is not bundled, a variant that changes the default, a layer that changes a value it does
-not name or that loses against a lower layer, a problem in a theme that is not reported or that stops a usable theme
-from being produced, or a field that does not expand is a failure.
+dimension or margin that is wrong, a text color without enough contrast against the background it is drawn on, a
+difference between the two paper sizes other than the page, a command-line page size that does not replace the page
+size of a theme, a family that is not bundled, a variant that changes the default, a layer that changes a value it does
+not name or that loses against a higher layer, a problem in a theme that is not reported (with its source, line, hint,
+and severity) or that stops a usable theme from being produced, or a field that does not expand is a failure.
 
 ### Test Scenarios
+
+#### Page Size and Default Appearance
 
 - `ThemingSubsystem_BuiltInTheme_EachPageSize_ProvidesCompleteTheme`: for Letter and A4, body text, code, all six
   heading levels, inline code, links, quotations, lists with bullets, rules, and the running header and footer are
   present with usable values.
 - `ThemingSubsystem_BuiltInTheme_EachPageSize_HasPaperDimensionsMarginsAndContentArea`: the paper dimensions, the
   margins of 72 points, and the content area that they leave.
-- `ThemingSubsystem_BuiltInTheme_TextColors_HaveAccessibleContrastAgainstTheirBackground`: body, link, quotation,
-  running text, and each heading color reach 4.5 to 1 against white paper, and code text does so against its panel.
 - `ThemingSubsystem_BuiltInTheme_PageSizes_DifferOnlyInPage`: Letter is wider and shorter than A4 and every other field
   is equal.
+- `ThemingSubsystem_Layers_CommandLinePageSize_ReplacesThePageSizeOfTheTheme`: a command-line page size replaces the
+  size of an A4 theme and of a Letter theme, also for the templates that inherit the default, and without the option the
+  theme keeps its size.
+- `ThemingSubsystem_BuiltInTheme_TextColors_HaveAccessibleContrastAgainstTheirBackground`: body, link, quotation,
+  running text, and each heading color reach 4.5 to 1 against white paper, and code text does so against its panel.
+- `ThemingSubsystem_BuiltInTheme_EveryTextBearingStyle_HasContrastOnItsBackground`: table cells, headers, and stripes,
+  captions, table of contents title and entries, line numbers, admonition titles on their fills, and every code token on
+  the code background reach 4.5 to 1, for both paper sizes.
 - `ThemingSubsystem_BuiltInTheme_AllStyles_NameBundledFamilies`: every text style and the inline code family name one of
   the bundled families.
+- `ThemingSubsystem_Binder_ThemeFontFamily_IsDefinedAndUsedByAStyle`: a family that a theme defines with two faces is
+  available and used by the body and the headings, and the built-in look defines none.
 - `ThemingSubsystem_BuiltInTheme_VariantWithOptions_DoesNotAffectDefault`: a variant with justified body text and
   numbered headings has the options and everything else of the default, and the original and a freshly created default
   are unchanged.
+
+#### Content Styles
+
 - `ThemingSubsystem_BuiltInLook_ContentStyles_AreAllProvided`: the built-in look binds without a problem and gives the
   default figure, bookmark, signatory, and revision styles and every kind of admonition.
+- `ThemingSubsystem_ContentStyles_TablesAndCaptions_HaveDefaultsAndCanBeRestyled`,
+  `ThemingSubsystem_ContentStyles_Figures_HaveDefaultsAndCanBeRestyled`,
+  `ThemingSubsystem_ContentStyles_Navigation_HasDefaultsAndCanBeRestyled`,
+  `ThemingSubsystem_ContentStyles_CodeHighlighting_HasDefaultsAndCanBeRestyled`,
+  `ThemingSubsystem_ContentStyles_Admonitions_HaveDefaultsAndCanBeRestyled`,
+  `ThemingSubsystem_ContentStyles_Signatories_HaveDefaultsAndCanBeRestyled`,
+  `ThemingSubsystem_ContentStyles_Revisions_HaveDefaultsAndCanBeRestyled`: for each kind of content the values of the
+  built-in look (table borders, header, stripes, caption position and label; figure alignment and label; bookmark and
+  contents depth and leader; token palette, highlight, and listing label; the five admonitions; the signatory groups and
+  columns; the revision columns and order) and the values that a project theme sets, with the values it does not name
+  unchanged.
+
+#### Layers and Diagnostics
+
 - `ThemingSubsystem_Layers_ProjectThemeAndOptions_ChangeOnlyWhatTheyName`: a project theme that sets the body size and
   justification changes those two values and nothing else, and a command-line option wins over the theme file.
+- `ThemingSubsystem_Layers_FourLayers_HigherWinsAndUnmentionedValuesAreUntouched`: a theme file, the overrides of a
+  document, and a command-line option are layered over the built-in look; the higher layer wins over the lower one, and
+  every section that no layer names equals the built-in section.
 - `ThemingSubsystem_Binder_UnknownKeyAndBadValue_AreReportedAndThemeStillBinds`: an unknown key is a warning, a size
   that is not a number is an error, the good key applies, and the bad value keeps the built-in size.
+- `ThemingSubsystem_Binder_Diagnostics_NameSourceLineHintSeverityAndCountOfEachProblem`: a misspelled section is a
+  warning at its line with the closest key, a key of a later release is a warning of its own code, wrong values are errors
+  with their lines, and a bad margin that two templates inherit is reported once.
+
+#### Page Templates and Fields
+
+- `ThemingSubsystem_PageTemplate_SizeMarginsAndInheritance_ApplyPerTemplate`: a landscape A4 template with its own
+  margins, and a template that inherits it and changes one margin.
+- `ThemingSubsystem_PageTemplate_HeaderAndFooterRows_DifferOnOddEvenAndFirstPages`: odd, even, first, one row for both
+  sides, and a suppressed first page.
+- `ThemingSubsystem_PageTemplate_Layers_AreReadInPaintingOrder`: a rectangle, an image, and a watermark layer in order,
+  with their side, opacity, rotation, and position over or under the content.
+- `ThemingSubsystem_PageTemplate_Defaults_NameBodyCoverTocAndBackCover`: the built-in default part masters, and the
+  masters that a theme names.
 - `ThemingSubsystem_PageTemplate_HeaderWithFields_ExpandsFromMetadata`: a template header with title and document
   number fields expands from the metadata, and a first page that is set to have no header has no row.
+- `ThemingSubsystem_Fields_MetadataPageAndMissingValues_ExpandOrAreReported`: title, number, version, date, and another
+  key expand from the metadata, the page fields expand from a page context, and a field with no value is reported as
+  information.
+- `ThemingSubsystem_Fields_DefaultsBracesAndSyntax_FollowTheRules`: a default for a missing field, literal braces, and a
+  malformed field that is reported as an error.
+
+#### Heading Numbers
+
 - `ThemingSubsystem_Layers_HeadingNumbersInTheme_GiveTheFormatAndDepth`: a theme that switches heading numbers on with a
   format and a depth numbers headings to that depth in that format.
+- `ThemingSubsystem_Layers_HeadingNumbersOption_SwitchesNumbersOn`: the command-line option switches numbers on over a
+  theme that leaves them off.

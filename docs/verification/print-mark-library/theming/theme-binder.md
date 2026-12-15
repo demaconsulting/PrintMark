@@ -81,6 +81,16 @@ reported, or a problem of an inherited template that is reported once for each t
   bound, and a template that is a number is an error.
 - `ThemeBinder_Bind_ProblemInInheritedTemplate_IsReportedOnce`: a bad margin of the default template, which all other
   templates inherit, is one error, and the margin keeps its default.
+- `ThemeBinder_Bind_NegativeMargin_IsErrorAndKeepsTheDefaultMargin`: a negative margin in points, inches, or percent,
+  as the single value or for one side, is one error that says it must not be negative, and every margin keeps one inch.
+- `ThemeBinder_Bind_NegativeMarginAmongOthers_KeepsTheValidOnes`: two negative margins are two errors, and the valid
+  margin of the same template applies.
+- `ThemeBinder_Bind_InheritsOfWrongShape_IsErrorAndKeepsTheDefaultBaseline`: an inherits value that is a list or a map
+  is one error, and the template keeps its own margin and the header, footer, and margins of the default template.
+- `ThemeBinder_Bind_ContentNone_MarksTheTemplateAsWithoutFlowingContent`: `content: none` is a template without flowing
+  content, and a template that gives a vertical alignment or says nothing has flowing content.
+- `ThemeBinder_Bind_TocStylesAddedAfterCopy_AreInTheResult`: the style of the table of contents that the binder adds
+  after the theme copied the styles is in the bound theme.
 - `ThemeBinder_Bind_UnknownKeys_AreWarningsWithSuggestionAndOthersApply`: a section and a style key that are close to
   known ones are two warnings with source, line, and the suggestion, a key with the prefix `x-` is not reported, and the
   known keys of the theme apply.

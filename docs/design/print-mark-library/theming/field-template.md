@@ -50,10 +50,13 @@ of each field and not to the literal text, so that a caller that builds file nam
 Expansion of one field, in order: an expression with an empty name or an empty segment in its path is malformed; a name
 in `LateFieldNames` is asked of the context and, when the context does not know it, is an error (such a field cannot be
 used where pages are not laid out) - so a late field wins over a metadata key of the same name; a name that starts with
-`part.` is looked up in the part fields; any other name is looked up in the metadata. A value that is found and not
+`part.` is looked up in the part fields; any other name is looked up in the metadata. A path with a wildcard counts as
+found when the wildcard matched at least one value, even when every matched value is deliberately empty; a path whose
+wildcard matches nothing is missing. A list index that is negative, beyond the list, or not a number is not found
+(nothing is thrown). A value that is found and not
 empty is the result; otherwise the default, when there is one; otherwise nothing. A field that is not found and has no
 default is reported as information (a warning when the context is strict); a value that exists but is empty (the keyword
-`none` in the metadata) is a deliberate choice and is not reported.
+`none` in the metadata, or a wildcard of only such values) is a deliberate choice and is not reported.
 
 #### Error Handling
 
