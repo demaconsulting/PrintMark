@@ -19,6 +19,7 @@ sections:
               assembly so the tool package needs no loose files.
             tags: [ots]
             tests:
+              - HelpCards_Cli_HelpVerbAndTopic_AreAnsweredFromTheCards
               - HelpCommand_TryRun_HelpVerb_PrintsTopicIndexAndReturnsZero
               - PrintMarkTool_HelpTopics_HelpVerb_ListsTopics
 
@@ -31,6 +32,7 @@ sections:
               suite fail on a defective card instead of shipping it.
             tags: [ots]
             tests:
+              - HelpCards_Validator_DefectiveCard_IsReportedAsAnError
               - HelpCommand_CreateOptions_ShippedCatalog_PassesValidation
 
           - id: PrintMark-OTS-HelpCards-Examples
@@ -42,4 +44,5 @@ sections:
               runner of the package lets the test suite fail on such an example.
             tags: [ots]
             tests:
+              - HelpCards_ExampleRunner_ResultsDifferFromTheStatedOnes_AreReported
               - PrintMarkTool_HelpExamples_AllCommandExamples_GiveStatedResults
