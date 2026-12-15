@@ -16,7 +16,7 @@ public class CaptionDestinationTests
     ///     Proves that a table caption above the table defines a destination at the caption row, numbered per kind.
     /// </summary>
     [Fact]
-    public void CaptionDestination_Table_CaptionAbove_DefinesDestinationAtCaption()
+    public void NavigationSubsystem_Captions_Table_CaptionAbove_DefinesDestinationAtCaption()
     {
         // Arrange
         const string markdown = "Table: First\n\n| a |\n|---|\n| 1 |\n\nTable: Second\n\n| b |\n|---|\n| 2 |\n";
@@ -36,7 +36,7 @@ public class CaptionDestinationTests
     ///     are independent.
     /// </summary>
     [Fact]
-    public void CaptionDestination_FigureAndTable_AreCountedSeparately()
+    public void NavigationSubsystem_Captions_FigureAndTable_AreCountedSeparately()
     {
         // Arrange
         using var workspace = new FigureWorkspace();
@@ -53,7 +53,7 @@ public class CaptionDestinationTests
     ///     Proves that the destination of a figure with its caption below is the picture itself, which is one row above.
     /// </summary>
     [Fact]
-    public void CaptionDestination_Figure_CaptionBelow_DefinesDestinationAtPicture()
+    public void NavigationSubsystem_Captions_Figure_CaptionBelow_DefinesDestinationAtPicture()
     {
         // Arrange
         using var workspace = new FigureWorkspace();
@@ -73,7 +73,7 @@ public class CaptionDestinationTests
     ///     Proves that the navigation marks of captions carry the printed label and the plain caption text.
     /// </summary>
     [Fact]
-    public void CaptionDestination_Rows_CarryLabelAndText()
+    public void NavigationSubsystem_Captions_Rows_CarryLabelAndText()
     {
         // Arrange
         using var workspace = new FigureWorkspace();

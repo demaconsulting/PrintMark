@@ -204,4 +204,147 @@ public class ThemingSubsystemTests
         Assert.Equal(TextAlignment.Left, fresh.Body.Alignment);
         Assert.False(fresh.NumberHeadings);
     }
+
+    /// <summary>
+    ///     Reads theme text that has the header of a theme file and binds it over the built-in look, the way the
+    ///     compiler combines a project theme with the default.
+    /// </summary>
+    /// <param name="yaml">The keys of the project theme.</param>
+    /// <param name="diagnostics">Receives the problems found.</param>
+    /// <returns>The bound theme.</returns>
+    private static Theme BindOverBuiltIn(string yaml, List<Diagnostic> diagnostics)
+    {
+        var layer = ThemeLayers.FromText("printmark-theme: 1\n" + yaml, "project.theme.yaml", diagnostics)
+            ?? throw new InvalidOperationException("The theme text of the test is not valid.");
+        return ThemeBinder.Bind(ThemeLayers.Layer([ThemeLayers.BuiltIn(), layer]), diagnostics);
+    }
+
+    /// <summary>
+    ///     Proves that a project theme and a command-line option change only what they name: the rest of the built-in
+    ///     look stays, and the option wins over the theme file.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_Layers_ProjectThemeAndOptions_ChangeOnlyWhatTheyName()
+    {
+        // Arrange: a project theme that changes the body size and the justification
+        const string yaml = "styles:\n  body: {size: 13}\ntypography: {justify: true}\n";
+        var diagnostics = new List<Diagnostic>();
+        var plain = ThemeBinder.Bind(ThemeLayers.BuiltIn(), []);
+        var projectTheme = ThemeLayers.FromText("printmark-theme: 1\n" + yaml, "project.theme.yaml", diagnostics)!;
+
+        // Act: layer the theme over the built-in look, with and without a command-line option that turns justification off
+        var themed = ThemeBinder.Bind(ThemeLayers.Layer([ThemeLayers.BuiltIn(), projectTheme]), diagnostics);
+        var overridden = ThemeBinder.Bind(
+            ThemeLayers.Layer([ThemeLayers.BuiltIn(), projectTheme, ThemeLayers.CommandLine(null, false, null)]),
+            diagnostics);
+
+        // Assert: the theme changes the two values and nothing else, and the option wins over the theme file
+        Assert.Empty(diagnostics);
+        Assert.Equal(13, themed.Body.Text.Size);
+        Assert.True(themed.Typography.Justify);
+        Assert.Equal(plain.Headings, themed.Headings);
+        Assert.Equal(plain.Code, themed.Code);
+        Assert.False(overridden.Typography.Justify);
+        Assert.Equal(13, overridden.Body.Text.Size);
+    }
+
+    /// <summary>
+    ///     Proves that a theme with an unknown key and a wrong value is reported with the problems named and still gives
+    ///     a usable theme in which the good keys apply and the built-in values stay in place of the bad ones.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_Binder_UnknownKeyAndBadValue_AreReportedAndThemeStillBinds()
+    {
+        // Arrange: a good change, an unknown key, and a size that is not a number
+        const string yaml = "styles:\n  link: {underline: false}\n  body: {size: huge}\nglitter: true\n";
+        var builtIn = ThemeBinder.Bind(ThemeLayers.BuiltIn(), []);
+
+        // Act
+        var diagnostics = new List<Diagnostic>();
+        var theme = BindOverBuiltIn(yaml, diagnostics);
+
+        // Assert: the unknown key is a warning and the bad size an error, both from the project theme
+        Assert.Contains(diagnostics, d => d.Code == DiagnosticCodes.UnknownKey && d.Severity == DiagnosticSeverity.Warning);
+        Assert.Contains(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+
+        // Assert: the good key applies and the bad value keeps the built-in size
+        Assert.False(theme.Link.Underline);
+        Assert.Equal(builtIn.Body.Text.Size, theme.Body.Text.Size);
+    }
+
+    /// <summary>
+    ///     Proves that the built-in look comes with styles for every kind of content that a document can have beyond
+    ///     text: tables, figures, navigation, code tokens, admonitions, signatories, and revision history.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_BuiltInLook_ContentStyles_AreAllProvided()
+    {
+        // Act
+        var diagnostics = new List<Diagnostic>();
+        var theme = ThemeBinder.Bind(ThemeLayers.BuiltIn(), diagnostics);
+
+        // Assert: nothing is reported and each kind of content has a style with the default values
+        Assert.Empty(diagnostics);
+        Assert.Equal(FigureStyle.Default, theme.Figure);
+        Assert.True(theme.Navigation.Bookmarks.Enabled);
+        Assert.Equal("Signatures", theme.Signatories.Title);
+        Assert.Equal("Revision History", theme.Revisions.Title);
+        foreach (var kind in new[] { "note", "tip", "important", "warning", "caution" })
+        {
+            Assert.True(theme.Admonitions.ContainsKey(kind), kind);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that a page template written in a theme sets the running header with fields, that the field text
+    ///     expands from the metadata of a document, and that the template for the first page can differ.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_PageTemplate_HeaderWithFields_ExpandsFromMetadata()
+    {
+        // Arrange: a default template whose header names two document fields, and no header on the first page
+        const string yaml = """
+            page-templates:
+              default:
+                header:
+                  all: {left: "{title}", right: "{docnumber}"}
+                  first: none
+
+            """;
+        var diagnostics = new List<Diagnostic>();
+        var theme = BindOverBuiltIn(yaml, diagnostics);
+        var header = theme.Templates["default"].Header!;
+        var context = new FieldContext(MetaMap.Empty
+            .With("title", new MetaScalar("Field Manual"))
+            .With("docnumber", new MetaScalar("FM-7")));
+
+        // Act: choose the rows for a body page and the first page, and expand the cells of the body row
+        var bodyRow = header.RowFor(PageSide.Recto, PageRole.Body)!;
+        var firstRow = header.RowFor(PageSide.Recto, PageRole.First);
+        var left = FieldTemplate.Expand(bodyRow.Left!.Lines[0], context, diagnostics);
+        var right = FieldTemplate.Expand(bodyRow.Right!.Lines[0], context, diagnostics);
+
+        // Assert: both fields expand from the metadata and the first page has no header
+        Assert.Empty(diagnostics);
+        Assert.Equal("Field Manual", left);
+        Assert.Equal("FM-7", right);
+        Assert.Null(firstRow);
+    }
+
+    /// <summary>
+    ///     Proves that a theme can switch heading numbers on with its own format and depth.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_Layers_HeadingNumbersInTheme_GiveTheFormatAndDepth()
+    {
+        // Arrange / Act: a theme with numbered headings written as "1.2" down to two levels
+        var diagnostics = new List<Diagnostic>();
+        var theme = BindOverBuiltIn("heading-numbers: {enabled: true, format: \"{1}.{2}\", depth: 2}\n", diagnostics);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.True(theme.NumberHeadings);
+        Assert.Equal("4.2", theme.HeadingNumbers.FormatNumber([4, 2, 0, 0, 0, 0], 2));
+        Assert.Null(theme.HeadingNumbers.FormatNumber([4, 2, 1, 0, 0, 0], 3));
+    }
 }

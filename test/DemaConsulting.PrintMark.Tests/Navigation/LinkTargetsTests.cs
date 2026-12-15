@@ -97,6 +97,68 @@ public class LinkTargetsTests
     }
 
     /// <summary>
+    ///     Proves that without a file scope the inputs are found by their normalized names.
+    /// </summary>
+    [Fact]
+    public void LinkTargets_ForNames_NormalizedNames_FindsInput()
+    {
+        // Arrange
+        var targets = LinkTargets.ForNames([new MarkdownSource("docs/a.md", "# A\n"), new MarkdownSource("docs/b.md", "# B\n")], null, string.Empty, false);
+
+        // Act and assert
+        Assert.True(targets.TryFindSource("docs/sub/../b.md", out var name));
+        Assert.Equal("docs/b.md", name);
+        Assert.False(targets.TryFindSource("docs/c.md", out _));
+        Assert.False(LinkTargets.None.TryFindSource("docs/a.md", out _));
+    }
+
+    /// <summary>
+    ///     Proves that the settings given when the targets are made can be read back: the base address, the root folder,
+    ///     and strict mode, which the targets without file knowledge do not have.
+    /// </summary>
+    [Fact]
+    public void LinkTargets_ForNames_Settings_AreKept()
+    {
+        // Act
+        var strict = LinkTargets.ForNames([], "https://example.com/repo", "proj", true);
+
+        // Assert
+        Assert.True(strict.Strict);
+        Assert.Equal("https://example.com/repo", strict.BaseUrl);
+        Assert.Equal("proj", strict.RootFolder);
+        Assert.False(LinkTargets.None.Strict);
+        Assert.Null(LinkTargets.None.BaseUrl);
+        Assert.Equal(string.Empty, LinkTargets.None.RootFolder);
+    }
+
+    /// <summary>
+    ///     Proves that a path segment of an address is escaped and that a path that is empty or climbs out of the folder
+    ///     gets no address.
+    /// </summary>
+    [Fact]
+    public void LinkTargets_MakeUrl_SpecialCharactersAndEscapingPaths_EscapedOrRefused()
+    {
+        // Arrange
+        var targets = LinkTargets.ForNames([], "https://example.com/blob/main/", string.Empty, false);
+
+        // Act and assert
+        Assert.Equal("https://example.com/blob/main/src/a%20b.cs", targets.MakeUrl("src/a b.cs", string.Empty));
+        Assert.Null(targets.MakeUrl("..", string.Empty));
+        Assert.Null(targets.MakeUrl("../x.cs", string.Empty));
+        Assert.Null(targets.MakeUrl(string.Empty, string.Empty));
+    }
+
+    /// <summary>
+    ///     Proves that missing sources are rejected when the targets are made.
+    /// </summary>
+    [Fact]
+    public void LinkTargets_ForNames_NullSources_ThrowsArgumentNullException()
+    {
+        // Act and assert
+        Assert.Throws<ArgumentNullException>(() => LinkTargets.ForNames(null!, null, string.Empty, false));
+    }
+
+    /// <summary>
     ///     Proves which texts are accepted as a base address.
     /// </summary>
     [Theory]

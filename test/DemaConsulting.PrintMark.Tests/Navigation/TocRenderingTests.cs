@@ -9,18 +9,18 @@ namespace DemaConsulting.PrintMark.Tests.Navigation;
 
 /// <summary>
 ///     Tests of the table of contents in the PDF file, read back with the PDF library: the structure
-///     (<c>TOC</c>, <c>TOCI</c>, <c>Link</c>), the links, the page template, and a project compiled end to end.
+///     (table of contents, entry, and link elements), the links, the page template, and a project compiled end to end.
 /// </summary>
 public class TocRenderingTests
 {
     private static PdfReadback Render(PageLayout layout) => RenderingTestSupport.Render(layout, out _);
 
     /// <summary>
-    ///     Proves that every entry is a TOCI element holding a Link inside the TOC element, and the file passes the
+    ///     Proves that every entry is an entry element holding a Link inside the TOC element, and the file passes the
     ///     accessibility checker even when the table of contents is several pages long.
     /// </summary>
     [Fact]
-    public void TocRendering_Structure_IsTocTociLinkAndAccessible()
+    public void NavigationSubsystem_TocRendering_Structure_IsTocItemLinkAndAccessible()
     {
         // Arrange: two pages of table of contents
         var layout = TocTestSupport.Lay([TocTestSupport.Generated(depth: 1), TocTestSupport.Body(TocTestSupport.Chapters(50))]);
@@ -51,18 +51,18 @@ public class TocRenderingTests
     ///     Proves that each entry links to the named destination of its heading, with a click area over the whole line.
     /// </summary>
     [Fact]
-    public void TocRendering_Links_GoToHeadingsAndCoverTheWholeEntry()
+    public void NavigationSubsystem_TocRendering_Links_GoToHeadingsAndCoverTheWholeEntry()
     {
         // Arrange
         var layout = TocTestSupport.Lay([TocTestSupport.Generated(), TocTestSupport.Body("# Alpha\n\ntext\n\n## Beta\n\ntext\n")]);
-        var dests = layout.Pages.SelectMany(page => page.Items.OfType<PlacedDestination>()).Select(d => d.Name).ToList();
+        var destinations = layout.Pages.SelectMany(page => page.Items.OfType<PlacedDestination>()).Select(d => d.Name).ToList();
 
         // Act
         using var pdf = Render(layout);
         var links = pdf.Links(0);
 
         // Assert
-        Assert.Equal(dests, links.Select(link => Assert.IsType<PdfGoToAction>(link.Action).Destination?.Name));
+        Assert.Equal(destinations, links.Select(link => Assert.IsType<PdfGoToAction>(link.Action).Destination?.Name));
         Assert.All(links, link => Assert.True(Assert.IsType<PdfGoToAction>(link.Action).Destination!.IsResolved));
         Assert.Equal([72, 86], links.Select(link => Math.Round(link.Rectangle.Left, 1)));
         Assert.All(links, link => Assert.Equal(TocTestSupport.RightEdge, link.Rectangle.Right, 0.5));
@@ -73,7 +73,7 @@ public class TocRenderingTests
     ///     Proves that the table of contents is not an entry of the outline and lists none of its own headings.
     /// </summary>
     [Fact]
-    public void TocRendering_Outline_HasNoTocEntry()
+    public void NavigationSubsystem_TocRendering_Outline_HasNoTocEntry()
     {
         // Arrange
         var layout = TocTestSupport.Lay([TocTestSupport.Generated(), TocTestSupport.Body("# Alpha\n\ntext\n")]);
@@ -91,7 +91,7 @@ public class TocRenderingTests
     ///     template a footer.
     /// </summary>
     [Fact]
-    public void TocRendering_Template_NoFurnitureByDefaultAndOverridable()
+    public void NavigationSubsystem_TocRendering_Template_NoFurnitureByDefaultAndOverridable()
     {
         // Arrange
         var inherited = TableTestSupport.BindTheme("page-templates:\n  toc:\n    footer:\n      all: {center: \"Contents page {page}\"}\n", out var diagnostics);
@@ -111,7 +111,7 @@ public class TocRenderingTests
     ///     Proves that two renderings of the same layout give the same bytes.
     /// </summary>
     [Fact]
-    public void TocRendering_Render_IsDeterministic()
+    public void NavigationSubsystem_TocRendering_Render_IsDeterministic()
     {
         // Arrange
         PartInput[] parts = [TocTestSupport.Generated(), TocTestSupport.Body(TocTestSupport.Chapters(40, sections: true))];
@@ -129,7 +129,7 @@ public class TocRenderingTests
     ///     those lists, with working links, no warnings, and an accessible structure.
     /// </summary>
     [Fact]
-    public void TocRendering_Project_TocAndListOfTables_CompileEndToEnd()
+    public void NavigationSubsystem_TocRendering_Project_TocAndListOfTables_CompileEndToEnd()
     {
         // Arrange
         using var folder = ScratchDirectory.Create("printmark_test_");

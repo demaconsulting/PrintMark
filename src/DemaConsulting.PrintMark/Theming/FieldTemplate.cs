@@ -78,7 +78,7 @@ internal class FieldContext
 ///     <para>
 ///         Syntax: <c>{name}</c> is a field; the name is a dotted path into the metadata (<c>author.0.name</c>), where
 ///         <c>*</c> matches every key or index (<c>{author.*.name}</c>) and several values are joined with ", ".
-///         <c>{name|default}</c> uses the default when the field is missing or empty (<c>{docrev|}</c> is "empty is fine").
+///         <c>{name|default}</c> uses the default when the field is missing or empty (<c>{edition|}</c> is "empty is fine").
 ///         <c>{{</c> and <c>}}</c> are literal braces. A list or map value expands to all its text values joined with ", ".
 ///     </para>
 ///     <para>

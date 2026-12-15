@@ -1,4 +1,3 @@
-using DemaConsulting.FileScope;
 using DemaConsulting.PrintMark.Layout;
 using DemaConsulting.PrintMark.Project;
 using DemaConsulting.PrintMark.Tests.Layout;
@@ -7,8 +6,9 @@ using DemaConsulting.PrintMark.Theming;
 namespace DemaConsulting.PrintMark.Tests.Theming;
 
 /// <summary>
-///     Tests for theme files: layering of YAML trees, the five-level precedence, the binder, lengths and margins,
-///     extends cycles, ignored and unknown keys, and the built-in theme written as a theme file.
+///     Tests that read theme text through the layering and the binder together: the five-level precedence, the built-in
+///     theme in a layout, page templates (inheritance, slots, margins), and ignored and unknown keys. The unit-level
+///     tests of the binder and of the layering are in <see cref="ThemeBinderTests"/> and <see cref="ThemeLayersTests"/>.
 /// </summary>
 public class ThemeFileTests
 {
@@ -20,42 +20,6 @@ public class ThemeFileTests
 
     private static Theme Bind(List<Diagnostic> diagnostics, params YamlMap?[] layers) =>
         ThemeBinder.Bind(ThemeLayers.Layer([ThemeLayers.BuiltIn(), .. layers]), diagnostics);
-
-    private static void Write(ScratchDirectory scratch, string relative, string text)
-    {
-        var path = Path.Join(scratch.Path, relative);
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, text);
-    }
-
-    /// <summary>
-    ///     Proves that the built-in theme file describes exactly the look of the code-built built-in theme, so step-1
-    ///     output is preserved.
-    /// </summary>
-    [Fact]
-    public void ThemeFile_BuiltIn_EqualsCodeBuiltTheme()
-    {
-        // Act
-        var diagnostics = new List<Diagnostic>();
-        var theme = Bind(diagnostics);
-        var expected = BuiltInTheme.Create(PageSize.Letter);
-
-        // Assert
-        Assert.Empty(diagnostics);
-        Assert.Equal(expected.Body, theme.Body);
-        Assert.Equal(expected.Headings, theme.Headings);
-        Assert.Equal(expected.Code, theme.Code);
-        Assert.Equal(expected.InlineCode, theme.InlineCode);
-        Assert.Equal(expected.Link, theme.Link);
-        Assert.Equal(expected.Quote, theme.Quote);
-        Assert.Equal(expected.List, theme.List);
-        Assert.Equal(expected.Rule, theme.Rule);
-        Assert.Equal(expected.Furniture.Text, theme.Furniture.Text);
-        Assert.Equal(expected.Furniture.HeaderDistance, theme.Furniture.HeaderDistance);
-        Assert.Equal(expected.Page, theme.Page);
-        Assert.False(theme.NumberHeadings);
-        Assert.True(theme.Typography.Kerning);
-    }
 
     /// <summary>
     ///     Proves that the layout of the built-in theme file equals the layout of the code-built theme when kerning is off:
@@ -208,27 +172,6 @@ public class ThemeFileTests
     }
 
     /// <summary>
-    ///     Proves the units of lengths, including percentages of the page.
-    /// </summary>
-    [Theory]
-    [InlineData("12", 12)]
-    [InlineData("12pt", 12)]
-    [InlineData("1in", 72)]
-    [InlineData("25.4mm", 72)]
-    [InlineData("2.54cm", 72)]
-    [InlineData("50%", 100)]
-    public void Length_Parse_ConvertsUnitsToPoints(string text, double points)
-    {
-        // Act
-        var parsed = Length.TryParse(text, out var length);
-
-        // Assert
-        Assert.True(parsed);
-        Assert.Equal(points, length.ToPoints(200), 0.001);
-        Assert.False(Length.TryParse("wide", out _));
-    }
-
-    /// <summary>
     ///     Proves that a template inherits the default and a derived template changes only what it names, and that an unknown
     ///     parent is PM0023.
     /// </summary>
@@ -258,7 +201,7 @@ public class ThemeFileTests
     {
         // Arrange
         var yaml = """
-            typografy: {kerning: false}
+            typographic: {kerning: false}
             defaults: {blank-template: blank}
             page-templates:
               default:
@@ -280,74 +223,6 @@ public class ThemeFileTests
         Assert.True(theme.Headings[0].StartsPage);
         Assert.Equal(PageSide.Recto, theme.Headings[0].StartSide);
         Assert.Equal("blank", theme.Defaults.BlankTemplate);
-    }
-
-    /// <summary>
-    ///     Proves that a bad value is an error with the place, and the value of the built-in theme stays.
-    /// </summary>
-    [Fact]
-    public void ThemeFile_BadValues_AreErrors()
-    {
-        // Arrange
-        var diagnostics = new List<Diagnostic>();
-
-        // Act
-        var theme = Bind(diagnostics, Text("styles:\n  body: {color: $nowhere, size: huge, font: Comic Nonsense}\n"));
-
-        // Assert
-        Assert.Equal(3, diagnostics.Count(d => d.Severity == DiagnosticSeverity.Error));
-        Assert.Contains(diagnostics, d => d.Code == DiagnosticCodes.FontProblem);
-        Assert.Equal(BuiltInTheme.Create(PageSize.Letter).Body, theme.Body);
-    }
-
-    /// <summary>
-    ///     Proves that a theme null value and an extends cycle are rejected with the codes of the plan.
-    /// </summary>
-    [Fact]
-    public void ThemeFile_Load_NullAndCycles_AreRejected()
-    {
-        // Arrange
-        using var scratch = ScratchDirectory.Create("printmark_test_");
-        Write(scratch, "a.yaml", "printmark-theme: 1\nextends: b.yaml\n");
-        Write(scratch, "b.yaml", "printmark-theme: 1\nextends: a.yaml\n");
-        Write(scratch, "n.yaml", "printmark-theme: 1\ntypography: {kerning: null}\n");
-        Write(scratch, "ok.yaml", "printmark-theme: 1\nextends: base.yaml\ntypography: {widows: 3}\n");
-        Write(scratch, "base.yaml", "printmark-theme: 1\ntypography: {orphans: 4, widows: 9}\n");
-        using var scope = Scope.Trusted(scratch.Path);
-
-        // Act
-        var cycle = new List<Diagnostic>();
-        var cycleResult = ThemeLayers.LoadFile(scope, "a.yaml", [], cycle);
-        var nulls = new List<Diagnostic>();
-        var nullResult = ThemeLayers.LoadFile(scope, "n.yaml", [], nulls);
-        var good = new List<Diagnostic>();
-        var goodResult = ThemeLayers.LoadFile(scope, "ok.yaml", [], good);
-
-        // Assert
-        Assert.Null(cycleResult);
-        Assert.Contains(cycle, d => d.Code == DiagnosticCodes.ThemeCycle);
-        Assert.Null(nullResult);
-        Assert.Contains(nulls, d => d.Code == DiagnosticCodes.ProjectFileProblem);
-        Assert.NotNull(goodResult);
-        var typography = Bind([], goodResult).Typography;
-        Assert.Equal(4, typography.Orphans);
-        Assert.Equal(3, typography.Widows);
-    }
-
-    /// <summary>
-    ///     Proves that heading numbers follow the theme format and depth.
-    /// </summary>
-    [Fact]
-    public void HeadingNumbering_FormatAndDepth_AreHonored()
-    {
-        // Arrange
-        var numbering = new HeadingNumbering(true, "{1}.{2}", 2);
-
-        // Act / Assert
-        Assert.Equal("3", numbering.FormatNumber([3, 0, 0, 0, 0, 0], 1));
-        Assert.Equal("3.2", numbering.FormatNumber([3, 2, 0, 0, 0, 0], 2));
-        Assert.Null(numbering.FormatNumber([3, 2, 1, 0, 0, 0], 3));
-        Assert.Equal("3.2.1", (HeadingNumbering.Default with { Enabled = true }).FormatNumber([3, 2, 1, 0, 0, 0], 3));
     }
 
     /// <summary>

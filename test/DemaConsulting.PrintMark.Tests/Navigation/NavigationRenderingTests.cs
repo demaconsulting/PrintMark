@@ -29,7 +29,7 @@ public class NavigationRenderingTests
     ///     top level open, and each item leading to the page of its heading.
     /// </summary>
     [Fact]
-    public void PdfRenderer_Render_Headings_WriteOutlineWithNumbersAndPages()
+    public void NavigationSubsystem_Compile_Headings_WriteOutlineWithNumbersAndPages()
     {
         // Arrange: the second file starts after a long first file, so its heading is on a later page
         var (bytes, result) = Compile(
@@ -58,7 +58,7 @@ public class NavigationRenderingTests
     ///     that heading through its named destination, and that the document stays accessible.
     /// </summary>
     [Fact]
-    public void PdfRenderer_Render_CrossFileLink_GoesToNamedDestinationOnTheRightPage()
+    public void NavigationSubsystem_Compile_CrossFileLink_GoesToNamedDestinationOnTheRightPage()
     {
         // Arrange
         var (bytes, result) = Compile(
@@ -89,7 +89,7 @@ public class NavigationRenderingTests
     ///     Proves that two compilations of the same input give the same bytes with navigation in the file.
     /// </summary>
     [Fact]
-    public void PdfRenderer_Render_Navigation_IsDeterministic()
+    public void NavigationSubsystem_Compile_Navigation_IsDeterministic()
     {
         // Arrange
         (string, string)[] files = [("a.md", "# One\n\n[two](b.md#two)\n"), ("b.md", "# Two\n\n[one](a.md)\n")];
@@ -107,7 +107,7 @@ public class NavigationRenderingTests
     ///     Proves that a theme that turns the bookmarks off gives a file without an outline, whose links still work.
     /// </summary>
     [Fact]
-    public void PdfRenderer_Render_BookmarksDisabled_WritesNoOutline()
+    public void NavigationSubsystem_Render_BookmarksDisabled_WritesNoOutline()
     {
         // Arrange
         var theme = LayoutTestSupport.DefaultTheme();
@@ -154,7 +154,7 @@ public class NavigationRenderingTests
     ///     Proves that a custom heading identifier names the destination of the heading.
     /// </summary>
     [Fact]
-    public void PdfRenderer_Render_CustomIdentifier_NamesTheDestination()
+    public void NavigationSubsystem_Compile_CustomIdentifier_NamesTheDestination()
     {
         // Arrange
         var (bytes, _) = Compile(false, ("a.md", "# Getting Started {#start}\n\n[go](#getting-started) [id](#start)\n"));

@@ -26,7 +26,7 @@ public class NavigationLayoutTests
     ///     Proves that every heading defines one destination at the top of its row, on the page the heading is on.
     /// </summary>
     [Fact]
-    public void Paginator_Paginate_Headings_DefineOneDestinationEach()
+    public void NavigationSubsystem_Layout_Headings_DefineOneDestinationEach()
     {
         // Arrange: a heading near the end of a long first section, so that the second heading is on a later page
         var blocks = new List<Block> { Head(1, "Intro", "intro"), LayoutTestSupport.Para(LayoutTestSupport.Words(40)) };
@@ -54,7 +54,7 @@ public class NavigationLayoutTests
     ///     Proves that a heading the parser did not make still gets a destination of its own.
     /// </summary>
     [Fact]
-    public void Paginator_Paginate_HeadingWithoutAnchor_GetsGeneratedDestination()
+    public void NavigationSubsystem_Layout_HeadingWithoutAnchor_GetsGeneratedDestination()
     {
         // Act
         var layout = Lay(LayoutTestSupport.DefaultTheme(), LayoutTestSupport.Head(1, "One"), LayoutTestSupport.Head(2, "Two"));
@@ -69,7 +69,7 @@ public class NavigationLayoutTests
     ///     level open.
     /// </summary>
     [Fact]
-    public void Paginator_Paginate_NumberedHeadings_OutlineHasNumberAndText()
+    public void NavigationSubsystem_Layout_NumberedHeadings_OutlineHasNumberAndText()
     {
         // Act
         var layout = Lay(Numbered(), Head(1, "Intro", "intro"), Head(2, "Part", "part"), Head(3, "Deep", "deep"), Head(1, "Next", "next"));
@@ -85,7 +85,7 @@ public class NavigationLayoutTests
     ///     Proves that the outline shows the plain text when headings are not numbered.
     /// </summary>
     [Fact]
-    public void Paginator_Paginate_UnnumberedHeadings_OutlineHasTextOnly()
+    public void NavigationSubsystem_Layout_UnnumberedHeadings_OutlineHasTextOnly()
     {
         // Act
         var layout = Lay(LayoutTestSupport.DefaultTheme(), Head(1, "Intro", "intro"), Head(2, "Part", "part"));
@@ -99,7 +99,7 @@ public class NavigationLayoutTests
     ///     and that the outline can be turned off.
     /// </summary>
     [Fact]
-    public void Paginator_Paginate_BookmarkDepthAndSwitch_LimitTheOutline()
+    public void NavigationSubsystem_Layout_BookmarkDepthAndSwitch_LimitTheOutline()
     {
         // Arrange
         Block[] blocks = [Head(1, "A", "a"), Head(2, "B", "b"), Head(3, "C", "c")];
@@ -121,7 +121,7 @@ public class NavigationLayoutTests
     ///     area.
     /// </summary>
     [Fact]
-    public void Paginator_Paginate_LinkToDestination_HasNodeWithDestination()
+    public void NavigationSubsystem_Layout_LinkToDestination_HasNodeWithDestination()
     {
         // Arrange
         var link = new Link(string.Empty, [new TextRun("the intro")]) { Destination = "s1#intro" };

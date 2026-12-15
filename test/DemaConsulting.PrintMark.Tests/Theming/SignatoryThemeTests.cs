@@ -4,8 +4,8 @@ using DemaConsulting.PrintMark.Theming;
 namespace DemaConsulting.PrintMark.Tests.Theming;
 
 /// <summary>
-///     Tests for the <c>signatories</c> and <c>revisions</c> sections of a theme: the defaults, a full custom section, the
-///     problems the binder reports, and the value equality of the styles.
+///     Tests of the ThemeBinder unit for the <c>signatories</c> and <c>revisions</c> sections of a theme: the defaults a
+///     theme without the sections gets, a full custom section, and the problems the binder reports.
 /// </summary>
 public class SignatoryThemeTests
 {
@@ -19,7 +19,7 @@ public class SignatoryThemeTests
     ///     Proves that a theme that says nothing has the default signatory and revision styles, so that existing themes are unchanged.
     /// </summary>
     [Fact]
-    public void SignatoryStyle_Default_IsWhatAThemeWithoutTheSectionGets()
+    public void ThemeBinder_Bind_NoSignatoriesOrRevisions_GivesDefaultStyles()
     {
         // Act
         var diagnostics = new List<Diagnostic>();
@@ -39,7 +39,7 @@ public class SignatoryThemeTests
     ///     Proves that a full custom section binds: groups, columns with order, headers, and weights, the line, the anchors, and the revisions.
     /// </summary>
     [Fact]
-    public void SignatoryStyle_CustomSection_Binds()
+    public void ThemeBinder_Bind_SignatoriesAndRevisionsSections_BindsAllKeys()
     {
         // Arrange
         const string yaml = """
@@ -99,13 +99,13 @@ public class SignatoryThemeTests
     ///     Proves that wrong values are reported as project file problems and unknown keys as warnings with a suggestion.
     /// </summary>
     [Fact]
-    public void SignatoryStyle_BadValues_AreReported()
+    public void ThemeBinder_Bind_BadSignatoryAndRevisionValues_AreReportedAndDefaultsKept()
     {
         // Arrange
         const string yaml = """
             signatories:
               row-height: wide
-              colour: red
+              colors: red
               groups: [{id: a, key: x}, {id: a, key: y}, {key: z}]
               columns: [{header: No field}]
               line: {color: blue}
@@ -119,7 +119,7 @@ public class SignatoryThemeTests
         var theme = Bind(yaml, diagnostics);
 
         // Assert
-        Assert.Contains(diagnostics, d => d.Code == DiagnosticCodes.UnknownKey && d.Message.Contains("colour", StringComparison.Ordinal));
+        Assert.Contains(diagnostics, d => d.Code == DiagnosticCodes.UnknownKey && d.Message.Contains("colors", StringComparison.Ordinal));
         Assert.Contains(diagnostics, d => d.Message.Contains("'row-height' must be a number", StringComparison.Ordinal));
         Assert.Contains(diagnostics, d => d.Message.Contains("used more than once", StringComparison.Ordinal));
         Assert.Contains(diagnostics, d => d.Message.Contains("needs an 'id'", StringComparison.Ordinal));
@@ -129,25 +129,5 @@ public class SignatoryThemeTests
         Assert.Contains(diagnostics, d => d.Message.Contains("newest-first", StringComparison.Ordinal));
         Assert.Equal(SignatoryStyle.Default.RowHeight, theme.Signatories.RowHeight);
         Assert.Equal(RevisionStyle.Default.Columns, theme.Revisions.Columns);
-    }
-
-    /// <summary>
-    ///     Proves that two styles differ when a column changes, and that a theme with another signatory style is not equal.
-    /// </summary>
-    [Fact]
-    public void SignatoryStyle_Equals_ComparesListsByContent()
-    {
-        // Arrange
-        var first = SignatoryStyle.Default;
-        var same = SignatoryStyle.Default with { Columns = [.. SignatoryStyle.Default.Columns] };
-        var other = SignatoryStyle.Default with { Columns = [.. SignatoryStyle.Default.Columns.Skip(1)] };
-        var theme = BuiltInTheme.Create(PageSize.Letter);
-
-        // Assert
-        Assert.Equal(first, same);
-        Assert.Equal(first.GetHashCode(), same.GetHashCode());
-        Assert.NotEqual(first, other);
-        Assert.NotEqual(theme, theme with { Signatories = other });
-        Assert.NotEqual(theme, theme with { Revisions = RevisionStyle.Default with { NewestFirst = true } });
     }
 }

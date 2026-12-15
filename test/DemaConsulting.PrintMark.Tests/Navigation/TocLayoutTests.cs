@@ -93,7 +93,7 @@ public class TocLayoutTests
     [InlineData(1, 1)]
     [InlineData(2, 2)]
     [InlineData(6, 4)]
-    public void TocLayout_Entries_ListHeadingsUpToDepth(int? depth, int listedLevels)
+    public void NavigationSubsystem_TocLayout_Entries_ListHeadingsUpToDepth(int? depth, int listedLevels)
     {
         // Arrange: one heading of each of four levels
         var body = TocTestSupport.Body("# One\n\n## Two\n\n### Three\n\n#### Four\n\ntext\n");
@@ -110,7 +110,7 @@ public class TocLayoutTests
     ///     Proves that generated parts that follow each other share a page unless one asks for a new page, and that the content starts on a page of its own.
     /// </summary>
     [Fact]
-    public void TocLayout_ConsecutiveGeneratedParts_ShareAPageUnlessNewPageRequested()
+    public void NavigationSubsystem_TocLayout_ConsecutiveGeneratedParts_ShareAPageUnlessNewPageRequested()
     {
         // Arrange
         var markdown = "# One\n\nTable: First table\n\n| a |\n|---|\n| 1 |\n\n![A figure](pic.png)\n";
@@ -136,7 +136,7 @@ public class TocLayoutTests
     ///     Proves that the title of a list that follows a contents part on the same page has the space of a heading above it, so it does not touch the last entry.
     /// </summary>
     [Fact]
-    public void TocLayout_TitleAfterGeneratedPart_HasSpaceAbove()
+    public void NavigationSubsystem_TocLayout_TitleAfterGeneratedPart_HasSpaceAbove()
     {
         // Arrange
         var markdown = "# One\n\nTable: First table\n\n| a |\n|---|\n| 1 |\n";
@@ -159,7 +159,7 @@ public class TocLayoutTests
     ///     Proves that the titles are Contents, List of Figures, and List of Tables, and that a part title wins.
     /// </summary>
     [Fact]
-    public void TocLayout_Title_DefaultsAndOverride()
+    public void NavigationSubsystem_TocLayout_Title_DefaultsAndOverride()
     {
         // Arrange
         var body = TocTestSupport.Body("# One\n\ntext\n");
@@ -168,22 +168,22 @@ public class TocLayoutTests
         var layout = TocTestSupport.Lay([
             TocTestSupport.Generated(),
             TocTestSupport.Generated(PartKind.ListOfFigures, index: 1, newPage: true),
-            TocTestSupport.Generated(PartKind.ListOfTables, "Tabellen", index: 2, newPage: true),
-            TocTestSupport.Generated(title: "Inhalt", index: 3, newPage: true),
+            TocTestSupport.Generated(PartKind.ListOfTables, "Index of Tables", index: 2, newPage: true),
+            TocTestSupport.Generated(title: "Overview", index: 3, newPage: true),
             body with { Index = 4 }]);
 
         // Assert: the first line of each generated part is its title
         var titles = layout.Pages
             .Where(page => page.Identity!.PartId.StartsWith("toc", StringComparison.Ordinal))
             .Select(page => TocTestSupport.First(LayoutTestSupport.ContentOf(page)[0]));
-        Assert.Equal(["Contents", "List of Figures", "Tabellen", "Inhalt"], titles);
+        Assert.Equal(["Contents", "List of Figures", "Index of Tables", "Overview"], titles);
     }
 
     /// <summary>
     ///     Proves that a theme title for the table of contents is used when the part names none.
     /// </summary>
     [Fact]
-    public void TocLayout_Title_ComesFromTheme()
+    public void NavigationSubsystem_TocLayout_Title_ComesFromTheme()
     {
         // Arrange
         var theme = LayoutTestSupport.DefaultTheme();
@@ -201,7 +201,7 @@ public class TocLayoutTests
     ///     sits in front of the content on a page of its own.
     /// </summary>
     [Fact]
-    public void TocLayout_PageLabels_AreThoseOfTheHeadingPages()
+    public void NavigationSubsystem_TocLayout_PageLabels_AreThoseOfTheHeadingPages()
     {
         // Arrange: a document that is several pages long
         var layout = TocTestSupport.Lay([TocTestSupport.Generated(), TocTestSupport.Body(TocTestSupport.Chapters(20))]);
@@ -224,7 +224,7 @@ public class TocLayoutTests
     ///     Proves that levels are indented by the theme's indent and a level 3 entry is indented twice.
     /// </summary>
     [Fact]
-    public void TocLayout_Indent_FollowsLevel()
+    public void NavigationSubsystem_TocLayout_Indent_FollowsLevel()
     {
         // Act
         var layout = TocTestSupport.Lay([TocTestSupport.Generated(), TocTestSupport.Body("# A\n\n## B\n\n### C\n\ntext\n")]);
@@ -238,7 +238,7 @@ public class TocLayoutTests
     ///     Proves that the numbers of one level start a column and the titles after them line up.
     /// </summary>
     [Fact]
-    public void TocLayout_Numbers_FormAlignedColumn()
+    public void NavigationSubsystem_TocLayout_Numbers_FormAlignedColumn()
     {
         // Arrange: numbers of different width at one level
         var theme = LayoutTestSupport.DefaultTheme() with { NumberHeadings = true };
@@ -258,7 +258,7 @@ public class TocLayoutTests
     ///     Proves that the leader of every entry ends at the same place, and the page label ends at the right edge.
     /// </summary>
     [Fact]
-    public void TocLayout_Leader_EndsAtOnePlaceAndLabelsAreRightAligned()
+    public void NavigationSubsystem_TocLayout_Leader_EndsAtOnePlaceAndLabelsAreRightAligned()
     {
         // Arrange: labels of one and two digits
         var layout = TocTestSupport.Lay([TocTestSupport.Generated(), TocTestSupport.Body(TocTestSupport.Chapters(60))]);
@@ -276,7 +276,7 @@ public class TocLayoutTests
     ///     Proves that a theme leader character is used and a space turns the leader off.
     /// </summary>
     [Fact]
-    public void TocLayout_Leader_FollowsTheme()
+    public void NavigationSubsystem_TocLayout_Leader_FollowsTheme()
     {
         // Arrange
         var dashed = TableTestSupport.BindTheme("navigation:\n  toc:\n    leader: \"-\"\n    indent: 20\n", out var diagnostics);
@@ -300,7 +300,7 @@ public class TocLayoutTests
     ///     like the title.
     /// </summary>
     [Fact]
-    public void TocLayout_LongTitle_WrapsWithLabelOnLastLine()
+    public void NavigationSubsystem_TocLayout_LongTitle_WrapsWithLabelOnLastLine()
     {
         // Arrange
         var long_ = LayoutTestSupport.Words(30);
@@ -322,7 +322,7 @@ public class TocLayoutTests
     ///     Proves that an entry never splits across pages: each page of the table of contents ends with a line that carries a label.
     /// </summary>
     [Fact]
-    public void TocLayout_Entries_NeverSplitAcrossPages()
+    public void NavigationSubsystem_TocLayout_Entries_NeverSplitAcrossPages()
     {
         // Arrange: many wrapped entries, so that the table of contents is several pages long
         var body = string.Concat(Enumerable.Range(1, 90).Select(i => $"# {LayoutTestSupport.Words(14 + (i % 9))} {i}\n\ntext\n\n"));
@@ -345,7 +345,7 @@ public class TocLayoutTests
     ///     Proves that a document with no headings gets only the title and an Info diagnostic.
     /// </summary>
     [Fact]
-    public void TocLayout_NothingToList_TitleOnlyWithInfo()
+    public void NavigationSubsystem_TocLayout_NothingToList_TitleOnlyWithInfo()
     {
         // Act
         var layout = TocTestSupport.Lay([TocTestSupport.Generated(), TocTestSupport.Body("Just text.\n"), TocTestSupport.Generated(PartKind.ListOfTables, index: 2)]);
@@ -363,7 +363,7 @@ public class TocLayoutTests
     ///     number shows its text only.
     /// </summary>
     [Fact]
-    public void TocLayout_ListOfTables_ShowsCaptionsWithPages()
+    public void NavigationSubsystem_TocLayout_ListOfTables_ShowsCaptionsWithPages()
     {
         // Arrange
         var markdown = "# Intro\n\nTable: First caption\n\n| a |\n|---|\n| 1 |\n\n" + string.Join("\n\n", Enumerable.Range(0, 40).Select(i => LayoutTestSupport.Words(60 + i)))
@@ -384,7 +384,7 @@ public class TocLayoutTests
     ///     Proves that the list of figures lists figures and not tables, and that captions without number show text only.
     /// </summary>
     [Fact]
-    public void TocLayout_ListOfFigures_ListsFiguresWithOrWithoutNumber()
+    public void NavigationSubsystem_TocLayout_ListOfFigures_ListsFiguresWithOrWithoutNumber()
     {
         // Arrange
         using var workspace = new FigureWorkspace();
@@ -409,7 +409,7 @@ public class TocLayoutTests
     ///     entry point and from the explicit parts.
     /// </summary>
     [Fact]
-    public void TocLayout_NoGeneratedPart_IsLaidOutOnce()
+    public void NavigationSubsystem_TocLayout_NoGeneratedPart_IsLaidOutOnce()
     {
         // Arrange
         var document = TableTestSupport.Parse(TocTestSupport.Chapters(40)).Document;
