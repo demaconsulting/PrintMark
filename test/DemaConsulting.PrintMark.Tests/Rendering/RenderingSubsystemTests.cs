@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using DemaConsulting.PdfKit;
 using DemaConsulting.PrintMark.Layout;
+using DemaConsulting.PrintMark.Project;
 using DemaConsulting.PrintMark.Rendering;
 using DemaConsulting.PrintMark.Theming;
 using static DemaConsulting.PrintMark.Tests.Layout.LayoutTestSupport;
@@ -682,5 +683,153 @@ public class RenderingSubsystemTests
         Assert.Equal("]]> </rdf:RDF>", xmp.Description);
         Assert.Equal("a&b, <c>", xmp.Keywords);
         Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    private static Theme TemplateTheme(string yaml)
+    {
+        var diagnostics = new List<Diagnostic>();
+        var tree = ThemeLayers.FromText("printmark-theme: 1\n" + yaml, "test.yaml", diagnostics)
+            ?? throw new InvalidOperationException(string.Join("; ", diagnostics.Select(d => d.Message)));
+        var theme = ThemeBinder.Bind(ThemeLayers.Layer([ThemeLayers.BuiltIn(), tree]), diagnostics);
+        Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        return theme;
+    }
+
+    /// <summary>
+    ///     Proves that the headings of a laid-out document become the bookmarks of the file, nested by depth, each going
+    ///     to the page of its heading through a named destination.
+    /// </summary>
+    [Fact]
+    public void RenderingSubsystem_Render_Headings_WriteNestedBookmarksToTheirPages()
+    {
+        // Arrange
+        var layout = LayOut(Doc(Head(1, "Alpha"), Para(Words(900)), Head(2, "Beta"), Para("Short."), Head(1, "Gamma"), Para("End.")));
+
+        // Act
+        using var pdf = Open(layout);
+
+        // Assert
+        var items = pdf.Document.Outline.Descendants().ToList();
+        Assert.Equal(["Alpha", "Beta", "Gamma"], items.Select(item => item.Title).ToArray());
+        Assert.Equal([0, 1, 0], items.Select(item => item.Level).ToArray());
+        Assert.All(items, item => Assert.True(item.Destination?.IsResolved));
+        Assert.Equal(0, items[0].PageIndex);
+        Assert.Contains("Gamma", pdf.Text(items[2].PageIndex!.Value), StringComparison.Ordinal);
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves that pages of another size and the numbering runs of a layout reach the file: each page has its size and
+    ///     the page labels that a viewer shows are those of the runs.
+    /// </summary>
+    [Fact]
+    public void RenderingSubsystem_Render_PageRunsAndTemplates_WriteLabelsAndPageSizes()
+    {
+        // Arrange
+        var theme = TemplateTheme("""
+            page-templates:
+              default: {size: letter, margins: {top: 72, bottom: 72, left: 72, right: 72}}
+              wide: {inherits: default, orientation: landscape}
+            """);
+        var runs = new Dictionary<string, RunSpec>
+        {
+            ["front"] = new(PageNumberStyle.LowerRoman, 1, BlankPolicy.Count),
+            ["main"] = new(PageNumberStyle.Arabic, 1, BlankPolicy.Count)
+        };
+        PartInput[] parts =
+        [
+            new("front", 0, "wide", false, Doc(Para("Front."))) { Run = "front" },
+            new("body", 1, null, false, Doc(Para("Body."))) { Run = "main", Start = PartStart.Next, Restart = true }
+        ];
+        var layout = Paginator.Paginate(parts, theme, FontLibrary.Default, MetaMap.Empty.With("title", new MetaScalar("T")), false, new LayoutOptions(runs, PageSide.Recto, true));
+
+        // Act
+        using var pdf = Open(layout);
+
+        // Assert
+        Assert.Equal(2, pdf.PageCount);
+        Assert.Equal((792.0, 612.0), (pdf.Document.Pages[0].MediaBox.Width, pdf.Document.Pages[0].MediaBox.Height));
+        Assert.Equal((612.0, 792.0), (pdf.Document.Pages[1].MediaBox.Width, pdf.Document.Pages[1].MediaBox.Height));
+        Assert.Equal(["i", "1"], Enumerable.Range(0, 2).Select(i => pdf.Document.GetPageLabel(i)).ToArray());
+    }
+
+    /// <summary>
+    ///     Proves that a document identified as PDF/A-3 and carrying attachments passes the PDF/A and accessibility
+    ///     checks, with the attachments embedded under their names.
+    /// </summary>
+    [Fact]
+    public void RenderingSubsystem_Render_PdfAWithAttachments_PassesTheCheckers()
+    {
+        // Arrange
+        var layout = LayOut(MixedDocument());
+        var date = new DateTimeOffset(2026, 11, 30, 0, 0, 0, TimeSpan.Zero);
+        var settings = RenderingTestSupport.Settings() with
+        {
+            PdfA = PdfAConformance.A3b,
+            CreationDate = date,
+            AttachmentDate = date,
+            Attachments = [new AttachmentFile("source/a.md", System.Text.Encoding.UTF8.GetBytes("# A\n"), "text/markdown", null, PdfAssociatedFileRelationship.Source)]
+        };
+
+        // Act
+        using var pdf = Open(layout, settings);
+
+        // Assert
+        Assert.Equal((3, "B"), (pdf.Document.GetXmpInfo()?.PdfA?.Part ?? 0, pdf.Document.GetXmpInfo()?.PdfA?.Conformance));
+        Assert.Empty(PdfAChecker.Check(pdf.Document));
+        Assert.Empty(pdf.AccessibilityIssues);
+        Assert.Equal(["source/a.md"], pdf.Document.EmbeddedFiles.Select(file => file.Name).ToArray());
+    }
+
+    /// <summary>
+    ///     Proves that the layers of a page template reach the file as artifacts: the watermark text is marked as a
+    ///     watermark and is not part of the structure, and the file stays accessible.
+    /// </summary>
+    [Fact]
+    public void RenderingSubsystem_Render_PageLayers_AreArtifactsOutsideTheStructure()
+    {
+        // Arrange
+        var theme = TemplateTheme("""
+            page-templates:
+              default:
+                size: letter
+                margins: {top: 72, bottom: 72, left: 72, right: 72}
+                layers:
+                  - {id: band, kind: rect, fill: "#102030", box: {left: 0, right: 0, top: 0, height: 20}}
+                  - {id: mark, kind: watermark, text: DRAFT, rotate: 45, opacity: 0.2, z: over}
+            """);
+        var layout = Paginator.Paginate([new PartInput("a", 0, null, false, Doc(Para("Body text.")))], theme, FontLibrary.Default, MetaMap.Empty.With("title", new MetaScalar("T")));
+
+        // Act
+        using var pdf = Open(layout);
+
+        // Assert
+        var watermark = pdf.Letters(0).Where(letter => RenderingReadback.ArtifactSubtype(letter) == "Watermark").ToList();
+        Assert.Equal("DRAFT", string.Concat(watermark.Select(letter => letter.Text)));
+        Assert.DoesNotContain(RenderingReadback.Structure(pdf), element => RenderingReadback.FoldedText(element).Contains("DRAFT", StringComparison.Ordinal));
+        Assert.Contains(RenderingReadback.Rectangles(pdf, 0), rectangle => rectangle.Width > 600 && rectangle.ArtifactType == "Layout");
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves that text laid out with kerning is drawn with the widths that layout measured: a kerned word occupies
+    ///     exactly the width of its run.
+    /// </summary>
+    [Fact]
+    public void RenderingSubsystem_Render_KernedLayout_DrawsTheMeasuredWidths()
+    {
+        // Arrange
+        var fonts = new FontLibrary(kerning: true);
+        var layout = Paginator.Paginate(Doc(Para("AVATAR")), DefaultTheme(), fonts, "T");
+        var run = ContentOf(layout.Pages[0])[0].Runs[0];
+
+        // Act
+        using var pdf = Open(layout);
+
+        // Assert
+        var letters = pdf.Letters(0).Where(l => !string.IsNullOrWhiteSpace(l.Text) && !RenderingReadback.IsArtifact(l)).ToList();
+        var drawn = letters[^1].Origin.X + run.Face.Font.MeasureWidth(letters[^1].Text!, run.Size, false) - letters[0].Origin.X;
+        Assert.Equal(run.Width, drawn, 0.01);
+        Assert.True(run.Width < FontLibrary.Default.Resolve("Liberation Sans", false, false).Measure("AVATAR", run.Size) - 0.05);
     }
 }

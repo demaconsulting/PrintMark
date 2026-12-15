@@ -202,7 +202,7 @@ public class PdfAAttachmentTests
         // Arrange
         using var scratch = ScratchDirectory.Create("printmark_test_");
         Write(scratch, "a.md", "# A\n");
-        Write(scratch, "printmark.yaml", "printmark: 1\npdfa: a4\nattachments: {relationship: owner, files: [missing.bin]}\nparts: [{id: a, files: [a.md]}]\n");
+        Write(scratch, "printmark.yaml", "printmark: 1\n" + "pdfa: a4\nattachments: {relationship: owner, files: [missing.bin]}\nparts: [{id: a, files: [a.md]}]\n");
         Write(scratch, "second.yaml", "printmark: 1\nattachments: {files: [missing.bin]}\nparts: [{id: a, files: [a.md]}]\n");
 
         // Act

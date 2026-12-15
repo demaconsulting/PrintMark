@@ -44,7 +44,7 @@ public class ThemedProjectTests
         Write(scratch, "printmark.yaml", """
             printmark: 1
             theme: [t.yaml]
-            metadata: {title: Guide, docnumber: DN, version: "1", company: Acme, customer: Cust, company-address: Addr, docrev: B}
+            metadata: {title: Guide, docnumber: DN, version: "1", company: Acme, customer: Client, company-address: Addr, docrev: B}
             files: [a.md]
             """);
 

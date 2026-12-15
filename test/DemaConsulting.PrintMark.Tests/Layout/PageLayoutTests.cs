@@ -1,4 +1,5 @@
 using DemaConsulting.PrintMark.Layout;
+using DemaConsulting.PrintMark.Project;
 using DemaConsulting.PrintMark.Theming;
 using static DemaConsulting.PrintMark.Tests.Layout.LayoutTestSupport;
 
@@ -12,10 +13,10 @@ namespace DemaConsulting.PrintMark.Tests.Layout;
 public class PageLayoutTests
 {
     /// <summary>
-    ///     Proves that a box reports its right and bottom edges from the top-left corner and its size.
+    ///     Proves that an area reports its right and bottom edges from the top-left corner and its size.
     /// </summary>
     [Fact]
-    public void PageLayout_Box_Edges_AreOriginPlusSize()
+    public void PageLayout_Area_Edges_AreOriginPlusSize()
     {
         // Arrange
         var box = new Area(10, 20, 30, 40);
@@ -190,5 +191,87 @@ public class PageLayoutTests
         Assert.Equal([1, 2], layout.Pages.Select(page => page.Number));
         Assert.Same(diagnostic, layout.Diagnostics.Single());
         Assert.IsType<PlacedFill>(layout.Pages[1].Items.Single());
+    }
+
+    /// <summary>
+    ///     Proves that structure nodes carry the details of tables, figures, and links inside the document, and that
+    ///     the kinds for tables, captions, figures, and tables of contents exist.
+    /// </summary>
+    [Fact]
+    public void PageLayout_StructureNode_TableFigureAndDestinationDetails_AreKept()
+    {
+        // Arrange
+        var table = new StructureNode(StructureKind.Table, null);
+        var cell = new StructureNode(StructureKind.TableHeaderCell, table, columnSpan: 3);
+        var figure = new StructureNode(StructureKind.Figure, null, alt: "A chart of sales");
+        var link = new StructureNode(StructureKind.Link, null, dest: "section-1");
+
+        // Act / Assert
+        Assert.Equal(3, cell.ColumnSpan);
+        Assert.Equal(1, table.ColumnSpan);
+        Assert.Equal("A chart of sales", figure.Alt);
+        Assert.Null(table.Alt);
+        Assert.Equal("section-1", link.Dest);
+        Assert.Null(link.Uri);
+    }
+
+    /// <summary>
+    ///     Proves that a page has no identity and no size of its own and a layout has no page labels and no outline
+    ///     unless they are given, and that they are kept when they are.
+    /// </summary>
+    [Fact]
+    public void PageLayout_PageIdentityLabelsAndOutline_DefaultToNoneAndAreKeptWhenGiven()
+    {
+        // Arrange
+        var identity = new PageIdentity(2, PageSide.Verso, "body", 0, PageRole.Body, "main", 2, "ii");
+        var geometry = new PageGeometry(792, 612);
+        var labels = new List<PageLabelRange> { new(0, PageNumberStyle.LowerRoman, null, 1), new(2, PageNumberStyle.Arabic, "A-", 1) };
+        var outline = new List<OutlineEntry> { new("1 Intro", 1, "intro", true), new("1.1 Detail", 2, "detail") };
+
+        // Act
+        var bare = new Page(1, []);
+        var full = new Page(2, []) { Identity = identity, Geometry = geometry };
+        var layout = new PageLayout(DefaultTheme().Page, [bare, full], []) { Labels = labels, Outline = outline };
+        var plain = new PageLayout(DefaultTheme().Page, [bare], []);
+
+        // Assert
+        Assert.Null(bare.Identity);
+        Assert.Null(bare.Geometry);
+        Assert.Same(identity, full.Identity);
+        Assert.Equal((792.0, 612.0), (full.Geometry.Width, full.Geometry.Height));
+        Assert.Null(plain.Labels);
+        Assert.Empty(plain.Outline);
+        Assert.Equal(2, layout.Labels.Count);
+        Assert.Equal("A-", layout.Labels[1].Prefix);
+        Assert.Equal(["intro", "detail"], layout.Outline.Select(entry => entry.Dest).ToArray());
+        Assert.True(layout.Outline[0].IsOpen);
+        Assert.False(layout.Outline[1].IsOpen);
+    }
+
+    /// <summary>
+    ///     Proves that the decoration of a page layer keeps where it is drawn (behind or in front of the content), its
+    ///     opacity and rotation, and that a destination keeps its name and its area.
+    /// </summary>
+    [Fact]
+    public void PageLayout_PlacedDecoration_Records_KeepDrawingOrderOpacityAndRotation()
+    {
+        // Arrange
+        var area = new Area(10, 20, 30, 40);
+        var face = FontLibrary.Default.Resolve("Liberation Sans", false, false);
+        var line = new PlacedText(area, 50, [new PlacedRun("DRAFT", face, 40, new Rgb(0, 0, 0), 10, 100, false, false, null, null)], 0, ItemRole.Decoration, null);
+
+        // Act
+        var shape = new PlacedShape(area, true, 0.5, 15, new Rgb(1, 2, 3), null, 0, 4);
+        var block = new PlacedTextBlock(area, false, 0.2, 45, [line], true);
+        var destination = new PlacedDestination(area, "intro");
+
+        // Assert
+        Assert.True(shape.Over);
+        Assert.Equal((0.5, 15.0, 4.0), (shape.Opacity, shape.Rotate, shape.Radius));
+        Assert.Equal(new Rgb(1, 2, 3), shape.Fill);
+        Assert.False(block.Over);
+        Assert.True(block.Watermark);
+        Assert.Equal("DRAFT", Assert.Single(block.Lines).Text);
+        Assert.Equal(("intro", area), (destination.Name, destination.Bounds));
     }
 }

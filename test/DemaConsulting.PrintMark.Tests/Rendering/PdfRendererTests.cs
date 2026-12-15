@@ -1,5 +1,6 @@
 using DemaConsulting.PdfKit;
 using DemaConsulting.PrintMark.Layout;
+using DemaConsulting.PrintMark.Project;
 using DemaConsulting.PrintMark.Rendering;
 using DemaConsulting.PrintMark.Theming;
 using static DemaConsulting.PrintMark.Tests.Rendering.RenderingTestSupport;
@@ -696,5 +697,175 @@ public class PdfRendererTests
         var largeSize = ProgramSize(large);
         Assert.InRange(smallSize, 1, 20_000);
         Assert.True(largeSize > 2 * smallSize);
+    }
+
+    /// <summary>
+    ///     Proves that a page of another size than the setup gets its own page size, and that the page labels of the layout
+    ///     are written as ranges in the style and with the prefix and start number that the layout gives.
+    /// </summary>
+    [Fact]
+    public void PdfRenderer_Render_PageGeometryAndLabels_AreWrittenFromTheLayout()
+    {
+        // Arrange
+        Page[] pages =
+        [
+            new Page(1, []) { Geometry = new PageGeometry(792, 612) },
+            new Page(2, []),
+            new Page(3, [])
+        ];
+        var layout = new PageLayout(Setup, pages, [])
+        {
+            Labels = [new PageLabelRange(0, PageNumberStyle.LowerRoman, null, 1), new PageLabelRange(2, PageNumberStyle.Arabic, "A-", 5)]
+        };
+
+        // Act
+        using var pdf = Render(layout, out _);
+
+        // Assert
+        Assert.Equal((792.0, 612.0), (pdf.Document.Pages[0].MediaBox.Width, pdf.Document.Pages[0].MediaBox.Height));
+        Assert.Equal((612.0, 792.0), (pdf.Document.Pages[1].MediaBox.Width, pdf.Document.Pages[1].MediaBox.Height));
+        Assert.Equal(["i", "ii", "A-5"], Enumerable.Range(0, 3).Select(i => pdf.Document.GetPageLabel(i)).ToArray());
+    }
+
+    /// <summary>
+    ///     Proves that a PDF/A conformance level identifies the file next to the PDF/UA identification, that the files to
+    ///     embed are attached with their name, media type, relationship, and the fixed date, and that the file passes the
+    ///     checkers.
+    /// </summary>
+    [Fact]
+    public void PdfRenderer_Render_PdfALevelAndAttachments_IdentifyTheFileAndEmbedTheFiles()
+    {
+        // Arrange
+        var date = new DateTimeOffset(2026, 11, 30, 0, 0, 0, TimeSpan.Zero);
+        var source = System.Text.Encoding.UTF8.GetBytes("# Source\n");
+        var settings = Settings() with
+        {
+            PdfA = PdfAConformance.A3u,
+            CreationDate = date,
+            CompressStreams = false,
+            Attachments = [new AttachmentFile("docs/a.md", source, "text/markdown", "The source", PdfAssociatedFileRelationship.Source)],
+            AttachmentDate = date
+        };
+        var line = Line(new StructureNode(StructureKind.Paragraph, null), 100, 0, Run("Text"));
+
+        // Act
+        using var pdf = Render(Layout([line]), out var rendered, settings);
+        using var plain = Render(Layout([line]), out _);
+
+        // Assert
+        var claim = pdf.Document.GetXmpInfo()?.PdfA;
+        Assert.Equal((3, "U"), (claim?.Part ?? 0, claim?.Conformance));
+        Assert.Equal(1, pdf.Document.GetXmpInfo()?.PdfUaPart);
+        Assert.Empty(PdfAChecker.Check(pdf.Document));
+        Assert.Empty(pdf.AccessibilityIssues);
+        var file = Assert.Single(pdf.Document.EmbeddedFiles);
+        Assert.Equal(("docs/a.md", "text/markdown", "Source"), (file.Name, file.MediaType, file.Relationship?.ToString()));
+        Assert.Equal((date, date), (file.Created, file.Modified));
+        Assert.True(file.VerifyCheckSum());
+        Assert.Equal(source, file.GetBytes().ToArray());
+        Assert.Null(plain.Document.GetXmpInfo()?.PdfA);
+        Assert.Empty(plain.Document.EmbeddedFiles);
+        Assert.Empty(rendered.Diagnostics);
+    }
+
+    /// <summary>
+    ///     Proves that an empty signature field is added on the page at the rectangle of the layout and becomes a form
+    ///     element of its table cell, and that a field name that is used twice is reported and left out.
+    /// </summary>
+    [Fact]
+    public void PdfRenderer_Render_SignatureFields_AreFormElementsOfTheirCellAndDuplicatesAreReported()
+    {
+        // Arrange
+        var table = new StructureNode(StructureKind.Table, null);
+        var row = new StructureNode(StructureKind.TableRow, table);
+        var first = new StructureNode(StructureKind.TableCell, row);
+        var second = new StructureNode(StructureKind.TableCell, row);
+        var layout = Layout([
+            new PlacedSignatureField(new Area(100, 200, 150, 30), "Sig-1", first),
+            new PlacedSignatureField(new Area(300, 200, 150, 30), "Sig-1", second)
+        ]);
+
+        // Act
+        using var pdf = Render(layout, out var rendered);
+
+        // Assert
+        var widget = Assert.Single(pdf.Document.Pages[0].GetAnnotations(), annotation => annotation.Subtype?.Value == "Widget");
+        Assert.Equal(100, widget.Rectangle.Left, 0.01);
+        Assert.Equal(792 - 230, widget.Rectangle.Bottom, 0.01);
+        var warning = Assert.Single(rendered.Diagnostics);
+        Assert.Equal(DiagnosticCodes.SignatoryProblem, warning.Code);
+        Assert.Contains("Sig-1", warning.Message, StringComparison.Ordinal);
+        Assert.Contains(RenderingReadback.Structure(pdf), element => RenderingReadback.TypeOf(element) == "Form");
+    }
+
+    /// <summary>
+    ///     Proves that layer decoration is drawn as artifacts: a shape as a layout rectangle, and a watermark as text with
+    ///     the watermark subtype, so that neither is part of the structure.
+    /// </summary>
+    [Fact]
+    public void PdfRenderer_Render_LayerDecoration_IsDrawnAsArtifacts()
+    {
+        // Arrange
+        var shape = new PlacedShape(new Area(0, 0, 612, 50), false, 0.5, 0, new Rgb(0x10, 0x20, 0x30), new Rgb(255, 0, 0), 2, 6);
+        var watermarkLine = new PlacedText(new Area(100, 300, 300, 60), 350, [Run("DRAFT", 100)], 0, ItemRole.Decoration, null);
+        var block = new PlacedTextBlock(new Area(100, 300, 300, 60), true, 0.2, 45, [watermarkLine], true);
+        var layout = Layout([shape, Line(new StructureNode(StructureKind.Paragraph, null), 100, 0, Run("Body")), block]);
+
+        // Act
+        using var pdf = Render(layout, out _);
+
+        // Assert
+        Assert.All(RenderingReadback.Rectangles(pdf, 0).Where(r => r.Width > 600), AssertIsLayoutArtifact);
+        var watermark = pdf.Letters(0).Where(l => RenderingReadback.ArtifactSubtype(l) == "Watermark").ToList();
+        Assert.Equal(5, watermark.Count);
+        Assert.All(watermark, l => Assert.Equal("Pagination", RenderingReadback.ArtifactType(l)));
+        Assert.DoesNotContain(RenderingReadback.Structure(pdf), element => RenderingReadback.FoldedText(element).Contains("DRAFT", StringComparison.Ordinal));
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves that the picture of a figure is drawn inside its figure element with the alternative text, that a picture
+    ///     without an element is drawn as an artifact, and that the file stays accessible.
+    /// </summary>
+    [Fact]
+    public void PdfRenderer_Render_FigureImages_AreTaggedWithAlternativeTextOrDrawnAsArtifacts()
+    {
+        // Arrange
+        var figure = new StructureNode(StructureKind.Figure, null, alt: "Build pipeline");
+        var image = PdfImage.FromPng(TestImages.Png(40, 20));
+        var layout = Layout([new PlacedImage(new Area(72, 100, 200, 100), image, figure), new PlacedImage(new Area(72, 300, 100, 50), image, null)]);
+
+        // Act
+        using var pdf = Render(layout, out _);
+
+        // Assert
+        var figures = RenderingReadback.Structure(pdf).Where(element => RenderingReadback.TypeOf(element) == "Figure").ToList();
+        Assert.Equal("Build pipeline", Assert.Single(figures).AlternateDescription);
+        Assert.Equal(2, pdf.Operators(0).Count(op => op == "Do"));
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves that an empty table cell, which draws nothing, still exists in the structure, so that every row of a
+    ///     table has all its cells.
+    /// </summary>
+    [Fact]
+    public void PdfRenderer_Render_EmptyTableCell_IsPartOfTheStructure()
+    {
+        // Arrange
+        var table = new StructureNode(StructureKind.Table, null);
+        var body = new StructureNode(StructureKind.TableBody, table);
+        var row = new StructureNode(StructureKind.TableRow, body);
+        var filled = new StructureNode(StructureKind.TableCell, row);
+        var empty = new StructureNode(StructureKind.TableCell, row);
+        var layout = Layout([Line(filled, 100, 0, Run("Cell")), new PlacedCellAnchor(new Area(200, 100, 100, 16), empty)]);
+
+        // Act
+        using var pdf = Render(layout, out _);
+
+        // Assert
+        var cells = RenderingReadback.Structure(pdf).Where(element => RenderingReadback.TypeOf(element) == "TD").ToList();
+        Assert.Equal(2, cells.Count);
+        Assert.Equal(["Cell", string.Empty], cells.Select(RenderingReadback.FoldedText).ToArray());
     }
 }

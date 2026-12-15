@@ -1,4 +1,5 @@
 using DemaConsulting.PrintMark.Layout;
+using DemaConsulting.PrintMark.Project;
 using DemaConsulting.PrintMark.Theming;
 using static DemaConsulting.PrintMark.Tests.Layout.LayoutTestSupport;
 
@@ -751,5 +752,212 @@ public class LayoutSubsystemTests
 
         // Assert
         Assert.Equal(first, second);
+    }
+
+    private static Theme TemplateTheme(string yaml)
+    {
+        var diagnostics = new List<Diagnostic>();
+        var tree = ThemeLayers.FromText("printmark-theme: 1\n" + yaml, "test.yaml", diagnostics)
+            ?? throw new InvalidOperationException(string.Join("; ", diagnostics.Select(d => d.Message)));
+        var theme = ThemeBinder.Bind(ThemeLayers.Layer([ThemeLayers.BuiltIn(), tree]), diagnostics);
+        Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        return theme;
+    }
+
+    private static PageLayout PaginateParts(IReadOnlyList<PartInput> parts, Theme theme, LayoutOptions? options = null, FontLibrary? fonts = null) =>
+        Paginator.Paginate(parts, theme, fonts ?? FontLibrary.Default, MetaMap.Empty.With("title", new MetaScalar("Subsystem")), false, options);
+
+    /// <summary>
+    ///     Proves that parts with page templates, start rules, and mirrored margins give pages of the template of their
+    ///     part, insert a blank page where a start rule asks for one, and keep all content inside the content area of the
+    ///     page it is on, whatever the page size.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_Paginate_PartsWithTemplates_GivePagesOfTheirTemplateInsideTheirMargins()
+    {
+        // Arrange
+        var theme = TemplateTheme("""
+            page-templates:
+              default:
+                size: letter
+                margins: {top: 72, bottom: 72, left: 72, right: 72, gutter: 18, mirror: true}
+              wide:
+                inherits: default
+                orientation: landscape
+            """);
+        PartInput[] parts =
+        [
+            new("a", 0, null, false, Doc(Head(1, "One"), Para(Words(100)))),
+            new("b", 1, "wide", false, Doc(Para(Words(400)))) { Start = PartStart.Recto }
+        ];
+
+        // Act
+        var layout = PaginateParts(parts, theme);
+
+        // Assert
+        Assert.Contains(layout.Pages, page => page.Identity!.Role == PageRole.Blank);
+        Assert.Equal(["a", "b"], layout.Pages.Where(page => page.Identity!.Role != PageRole.Blank).Select(page => page.Identity!.PartId).Distinct().ToArray());
+        foreach (var page in layout.Pages)
+        {
+            var geometry = page.Geometry ?? new PageGeometry(layout.Setup.Width, layout.Setup.Height);
+            var content = page.Items.OfType<PlacedText>().Where(text => text.Role == ItemRole.Content).ToList();
+            Assert.All(content, text => Assert.True(text.Bounds.X >= 72 - 0.01 && text.Bounds.Right <= geometry.Width - 72 + 0.01 && text.Bounds.Bottom <= geometry.Height - 72 + 0.01, text.Text));
+            if (page.Identity!.PartId == "b" && page.Identity.Role != PageRole.Blank)
+            {
+                Assert.Equal((792.0, 612.0), (geometry.Width, geometry.Height));
+            }
+        }
+
+        Assert.Equal(PageSide.Recto, layout.Pages.First(page => page.Identity!.PartId == "b" && page.Identity.Role != PageRole.Blank).Identity!.Side);
+    }
+
+    /// <summary>
+    ///     Proves that page runs number the pages of the front matter in Roman numerals and the body in Arabic ones, that
+    ///     the running text shows the label and the number of pages of the run, and that the layout hands the label
+    ///     ranges to the renderer.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_Paginate_PageRuns_NumberPagesAndFillTheRunningText()
+    {
+        // Arrange
+        var theme = TemplateTheme("""
+            page-templates:
+              default:
+                size: letter
+                margins: {top: 72, bottom: 72, left: 72, right: 72}
+                footer: {all: {left: none, center: "{page} of {pages}", right: none}}
+            """);
+        var runs = new Dictionary<string, RunSpec>
+        {
+            ["front"] = new(PageNumberStyle.LowerRoman, 1, BlankPolicy.Count),
+            ["main"] = new(PageNumberStyle.Arabic, 1, BlankPolicy.Count)
+        };
+        PartInput[] parts =
+        [
+            new("preface", 0, null, false, Doc(Para("Preface."))) { Run = "front" },
+            new("body", 1, null, false, Doc(Para(Words(900)))) { Run = "main", Start = PartStart.Next, Restart = true }
+        ];
+
+        // Act
+        var layout = PaginateParts(parts, theme, new LayoutOptions(runs, PageSide.Recto, true));
+
+        // Assert
+        var footers = layout.Pages.Select(page => string.Concat(page.Items.OfType<PlacedText>().Where(text => text.Role == ItemRole.Footer).Select(text => text.Text))).ToList();
+        Assert.True(layout.PageCount >= 3);
+        Assert.Equal("i of 1", footers[0]);
+        Assert.Equal("1 of " + (layout.PageCount - 1), footers[1]);
+        Assert.Equal((layout.PageCount - 1) + " of " + (layout.PageCount - 1), footers[^1]);
+        Assert.Equal([PageNumberStyle.LowerRoman, PageNumberStyle.Arabic], layout.Labels!.Select(label => label.Style).ToArray());
+    }
+
+    /// <summary>
+    ///     Proves that the layers of a page template decorate every page behind and in front of the content, that a
+    ///     watermark is decoration and not content, and that the content is not moved by them.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_Paginate_PageLayers_DecorateBehindAndInFrontOfTheContent()
+    {
+        // Arrange
+        var layered = TemplateTheme("""
+            page-templates:
+              default:
+                size: letter
+                margins: {top: 72, bottom: 72, left: 72, right: 72}
+                layers:
+                  - {id: band, kind: rect, fill: "#102030", z: under, box: {left: 0, right: 0, top: 0, height: 30}}
+                  - {id: mark, kind: watermark, text: DRAFT, rotate: 45, opacity: 0.2, z: over}
+            """);
+        var plain = TemplateTheme("""
+            page-templates:
+              default:
+                size: letter
+                margins: {top: 72, bottom: 72, left: 72, right: 72}
+            """);
+        PartInput[] parts = [new("a", 0, null, false, Doc(Para(Words(900))))];
+
+        // Act
+        var decorated = PaginateParts(parts, layered);
+        var bare = PaginateParts(parts, plain);
+
+        // Assert
+        Assert.Equal(bare.PageCount, decorated.PageCount);
+        Assert.Equal(ContentLines(bare), ContentLines(decorated));
+        foreach (var page in decorated.Pages)
+        {
+            var items = page.Items.ToList();
+            var firstText = items.FindIndex(item => item is PlacedText { Role: ItemRole.Content });
+            Assert.IsType<PlacedShape>(items[0]);
+            Assert.True(items.FindIndex(item => item is PlacedTextBlock { Watermark: true }) > firstText);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that a library with kerning measures every word with the pairs of the font and that the line breaking
+    ///     uses those widths, so that a kerned line is narrower than the same line without kerning, and that a custom font
+    ///     that a style names is used for the text.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_Paginate_KerningAndCustomFonts_AreUsedForMeasuringAndDrawing()
+    {
+        // Arrange
+        using var scratch = DemaConsulting.FileScope.ScratchDirectory.Create("printmark_test_");
+        File.Copy(Path.Join(AppContext.BaseDirectory, "Fixtures", "Fonts", "PrintMarkTestCff-Regular.otf"), Path.Join(scratch.Path, "brand.otf"));
+        using var scope = DemaConsulting.FileScope.Scope.Trusted(scratch.Path);
+        var custom = CustomFonts.Load([new FontSpec("Brand", "brand.otf", null, null, null)], scope, []);
+        var theme = DefaultTheme();
+        var branded = theme with { Body = theme.Body with { Text = theme.Body.Text with { Family = "Brand" } } };
+        var document = Doc(Para("AVATAR WAVE AVATAR"));
+        var kerning = new FontLibrary(kerning: true);
+
+        // Act
+        var plainLine = ContentOf(Paginator.Paginate(document, theme, FontLibrary.Default, "T").Pages[0])[0];
+        var kernedLine = ContentOf(Paginator.Paginate(document, theme, kerning, "T").Pages[0])[0];
+        var brandLine = ContentOf(Paginator.Paginate(document, branded, new FontLibrary(false, custom), "T").Pages[0])[0];
+
+        // Assert
+        Assert.True(kernedLine.Bounds.Width < plainLine.Bounds.Width - 0.5, "kerning narrows the line");
+        Assert.All(kernedLine.Runs, run => Assert.Equal(run.Face.Measure(run.Text, run.Size), run.Width, 0.0001));
+        Assert.All(brandLine.Runs, run => Assert.Equal("Brand", run.Face.Family));
+        Assert.Equal("AVATAR WAVE AVATAR", brandLine.Text);
+    }
+
+    /// <summary>
+    ///     Proves that headings get destinations and outline entries, that a generated table of contents lists them with
+    ///     the labels of the pages they are really on, and that the labels hold when the table of contents shifts the
+    ///     content onto later pages.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_Paginate_HeadingsAndTableOfContents_GiveOutlineDestinationsAndSettledPageNumbers()
+    {
+        // Arrange
+        var body = Doc(
+            Head(1, "Alpha"),
+            Para(Words(700)),
+            Head(1, "Beta"),
+            Para(Words(700)),
+            Head(2, "Gamma"),
+            Para(Words(50)));
+        PartInput[] parts =
+        [
+            new("toc", 0, null, false, Doc()) { Kind = PartKind.Toc },
+            new("body", 1, null, false, body)
+        ];
+
+        // Act
+        var layout = PaginateParts(parts, DefaultTheme());
+
+        // Assert
+        Assert.Equal(["Alpha", "Beta", "Gamma"], layout.Outline.Select(entry => entry.Title).ToArray());
+        Assert.Equal([1, 1, 2], layout.Outline.Select(entry => entry.Depth).ToArray());
+        var destinations = layout.Pages.SelectMany(page => page.Items.OfType<PlacedDestination>().Select(d => (d.Name, page.Identity!.Label))).ToDictionary(pair => pair.Name, pair => pair.Label);
+        Assert.All(layout.Outline, entry => Assert.True(destinations.ContainsKey(entry.Dest), entry.Title));
+        var tocLines = layout.Pages.Where(page => page.Identity!.PartId == "toc").SelectMany(ContentOf).Select(line => line.Text).ToList();
+        foreach (var entry in layout.Outline)
+        {
+            var line = Assert.Single(tocLines, text => text.Contains(entry.Title, StringComparison.Ordinal) && text.Length > entry.Title.Length);
+            Assert.EndsWith(destinations[entry.Dest], line, StringComparison.Ordinal);
+        }
+
+        Assert.DoesNotContain(layout.Diagnostics, d => d.Code == DiagnosticCodes.TableOfContentsUnstable);
     }
 }
