@@ -13,15 +13,15 @@ package PrintMarkDesignViews {
         filter not (@SysML::Documentation);
     }
 
-    view PrintMarkLibraryView {
+    view PrintMarkLibraryView : InterconnectionView {
         expose PrintMarkLibrarySystem;
     }
 
-    view ThemingView {
+    view ThemingView : InterconnectionView {
         expose ThemingSubsystem;
     }
 
-    view ProjectView {
+    view ProjectView : InterconnectionView {
         expose ProjectSubsystem;
     }
 
@@ -29,7 +29,7 @@ package PrintMarkDesignViews {
         expose NavigationSubsystem;
     }
 
-    view LayoutView {
+    view LayoutView : InterconnectionView {
         expose LayoutSubsystem;
     }
 
@@ -72,7 +72,7 @@ package PrintMarkDesignViews {
         expose PrintMarkLibrary_FontLibrary::FontLibrary;
     }
 
-    view PrintMarkToolView {
+    view PrintMarkToolView : InterconnectionView {
         expose PrintMarkToolSystem;
     }
 

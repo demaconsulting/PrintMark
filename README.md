@@ -20,12 +20,15 @@ regulated compliance workflows. It is built on [DemaConsulting.PdfKit][link-pdfk
 [Markdig][link-markdig] (Markdown parsing), [YamlDotNet][link-yamldotnet] (project and theme files),
 [DemaConsulting.FileScope][link-filescope] (safe file access), and [CanvasNet][link-canvasnet] (diagrams).
 
-The diagram below shows how the tool or your application calls the library, which turns Markdown files, a project, and
-options into a tagged PDF file and diagnostics.
+The diagram below shows how the tool or your application calls the library. The library takes Markdown files, a
+project file, theme files, and options, runs them through the project, parser, layout, and rendering stages, and
+produces a tagged PDF file, optional PDF/A-3 identification and attachments, and diagnostics.
 
-![Architecture of PrintMark: the printmark tool or an application calls the Compiler of the library, which runs the
-Markdown parser, the layout engine, and the PDF renderer, and returns a tagged PDF file, the page count, and
-diagnostics][architecture]
+![Architecture of PrintMark: the printmark tool or an application calls the Compiler of the library, which takes
+Markdown files, a project file, theme files, and options and runs the Project, MarkdownParser, Layout, and Rendering
+stages in order, supported by Navigation and Theming, to produce a tagged PDF file, optional PDF/A-3 identification and
+attachments, the page count, and diagnostics; Markdig, YamlDotNet, the Liberation Fonts, PdfKit, FileScope, and
+CanvasNet are the runtime dependencies][architecture]
 
 ## Features
 
@@ -41,12 +44,13 @@ PrintMark provides:
 - 🔗 **Links and Bookmarks**: Links between files and headings, clickable contents, and a PDF outline
 - 🏷️ **Tagged and Accessible**: PDF/UA structure and embedded Liberation fonts, so the output does not depend on
   installed fonts
-- 🗄️ **PDF/A-3**: `--pdfa a3u` with the Markdown sources and project files embedded as attachments
+- 🗄️ **PDF/A-3**: `--pdfa a3a`, `a3b`, or `a3u` selects the conformance level; `--attach-sources` embeds the Markdown
+  sources, and `attachments: {project-files: true}` in the project embeds the project and theme files
 - ✍️ **Signatures**: Signature blocks and signature fields, with invisible anchors for e-signature services such as
   DocuSign
 - 📥 **Pandoc Import**: Reads a Pandoc `definition.yaml` defaults file and reports the keys it cannot use
-- ♻️ **Reproducible and Verifiable**: The same input gives the same bytes, and `printmark --validate` saves TRX or
-  JUnit results for CI
+- ♻️ **Reproducible and Verifiable**: The same input and options give the same bytes on one .NET runtime, and
+  `printmark --validate --results validation.trx` saves TRX or JUnit results for CI
 - ⚠️ **Diagnostics, Not Failures**: Stable `PM` codes for every problem; HTML and footnotes fall back to readable text
 - 🖥️ **Tool and Library**: `printmark book.md -o book.pdf`, help cards for people and AI agents, and a documented API
 - 🔄 **Modern .NET**: Works with .NET 10 and .NET 11 on Windows, Linux, and macOS
@@ -80,8 +84,9 @@ printmark intro.md usage.md -o manual.pdf --title "User Manual" --page-size a4 -
 # Document properties, a fixed language, and justified text
 printmark guide.md -o guide.pdf --author "A. Writer" --keywords "manual,build" --language de-DE --justify
 
-# Check that the tool works on this machine
+# Check that the tool works on this machine; add --results to save TRX (.trx) or JUnit (.xml) results
 printmark --validate
+printmark --validate --results validation.trx
 ```
 
 For a document with a cover, a contents page, and its own look, write a project file, and optionally a theme file. A
@@ -114,8 +119,11 @@ printmark printmark.yaml --theme brand.theme.yaml --pdfa a3u --attach-sources --
 printmark printmark.yaml --meta docnumber=GW-0042 --meta status=Released
 ```
 
-The PDF file gets a creation date only from the `SOURCE_DATE_EPOCH` environment variable or a `date` in the metadata
-(PDF/A and attachments record 1970-01-01 without one), so the same input always gives the same file. A Pandoc
+PrintMark never reads the clock, so the same sources and options give the same bytes on the same .NET runtime. The PDF
+file gets a creation date only from the `SOURCE_DATE_EPOCH` environment variable or a `date` in the metadata (PDF/A and
+attachments record 1970-01-01 without one). .NET 10 and .NET 11 give equivalent files that are not necessarily
+byte-identical, and the names of attachments are paths relative to the folder of the build, so run the build from the
+same folder when you embed files and need identical bytes (see [Reproducible output][link-guide-reproducible]). A Pandoc
 `definition.yaml` defaults file can be given in place of a `printmark.yaml`; keys that PrintMark cannot use are
 reported.
 
