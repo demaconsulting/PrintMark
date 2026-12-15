@@ -11,8 +11,7 @@ sections:
     requirements:
       - id: PrintMark-Lib-CompileMarkdown
         title: >-
-          The library shall compile Markdown sources into a PDF file and deliver it as bytes, to a stream, or to a file,
-          and shall report the number of pages of the document.
+          The library shall compile Markdown sources into a PDF file and deliver it as bytes, to a stream, or to a file.
         tags: [system]
         justification: |
           This is the purpose of the library: callers hand over Markdown and get a print-ready document, in whichever
@@ -22,12 +21,33 @@ sections:
         children:
           - PrintMark-Compiler-Pipeline
           - PrintMark-Compiler-Outputs
+          - PrintMark-Compiler-OutputStreamOpen
+          - PrintMark-Compiler-OutputStreamErrors
+          - PrintMark-Compiler-OutputStreamNoPartial
           - PrintMark-Compiler-FileOutput
+          - PrintMark-Compiler-FileOutputFolders
+          - PrintMark-Compiler-FileOutputLinks
+          - PrintMark-Compiler-FileOutputFailure
+          - PrintMark-Compiler-FileOutputErrors
           - PrintMark-Rendering-Pages
           - PrintMark-Rendering-Text
         tests:
           - PrintMarkLibrary_Compile_Markdown_WritesPdfToStreamFileAndBytes
           - PrintMarkLibrary_Compile_FailingOutput_ReportsIoErrorAndKeepsExistingOutput
+
+      - id: PrintMark-Lib-PageCount
+        title: >-
+          The library shall report the number of pages of the finished document to the caller with the result, whichever
+          form of delivery the caller chose.
+        tags: [system]
+        justification: |
+          Callers that deliver or index a document need its length without opening the file again, and the number
+          must be the one of the file that was delivered.
+        children:
+          - PrintMark-Compiler-Pipeline
+        tests:
+          - PrintMarkLibrary_PageCount_Result_IsTheNumberOfPagesOfTheFile
+          - PrintMarkLibrary_Compile_Markdown_WritesPdfToStreamFileAndBytes
 
       - id: PrintMark-Lib-MultipleSources
         title: >-
@@ -40,9 +60,13 @@ sections:
           assemble a book and find the text behind any problem that is reported.
         children:
           - PrintMark-MarkdownParser-Sources
+          - PrintMark-MarkdownParser-SourcesEmpty
+          - PrintMark-MarkdownParser-SourcesNull
           - PrintMark-MarkdownParser-SourceLocations
           - PrintMark-DocumentModel-SourceLocations
           - PrintMark-Compiler-Sources
+          - PrintMark-Compiler-SourceValue
+          - PrintMark-Compiler-SourceFiles
         tests:
           - PrintMarkLibrary_MarkdownSource_FromFile_ReadsUtf8TextAndKeepsPath
           - PrintMarkLibrary_MarkdownSource_FromFile_RelativePath_IsResolvedAgainstTheScopeBase
@@ -63,11 +87,16 @@ sections:
           that the caller did not allow, and the library has no file access of its own to audit.
         children:
           - PrintMark-Compiler-FileScope
+          - PrintMark-Compiler-FileScopeBase
+          - PrintMark-Compiler-FileScopeRoots
+          - PrintMark-Compiler-FileScopeErrors
           - PrintMark-Project-FileAccess
+          - PrintMark-Project-FileAccessRefusal
         tests:
           - PrintMarkLibrary_MarkdownSource_FromFile_RelativePath_IsResolvedAgainstTheScopeBase
           - PrintMarkLibrary_MarkdownSource_FromFile_LinkPolicyOfScope_GovernsWhichFilesAreRead
           - PrintMarkLibrary_Compile_FilePath_ScopeGovernsOutput_RefusesOutsideRootAndNeverWritesThroughLinks
+
       - id: PrintMark-Lib-Headings
         title: >-
           The library shall render the six levels of Markdown headings (written with number signs or with
@@ -79,7 +108,9 @@ sections:
         children:
           - PrintMark-MarkdownParser-Headings
           - PrintMark-MarkdownParser-HeadingIds
+          - PrintMark-MarkdownParser-HeadingIdsUnique
           - PrintMark-DocumentModel-Blocks
+          - PrintMark-DocumentModel-BlocksCopies
           - PrintMark-Layout-Headings
         tests:
           - PrintMarkLibrary_Headings_AllSixLevels_AppearInDocumentOrder
@@ -94,6 +125,8 @@ sections:
           never which words are printed, so the printed document says what the source says.
         children:
           - PrintMark-MarkdownParser-InlineFormatting
+          - PrintMark-MarkdownParser-InlineBreaks
+          - PrintMark-MarkdownParser-InlineEscapes
           - PrintMark-DocumentModel-Inlines
           - PrintMark-Layout-InlineFormatting
           - PrintMark-Rendering-Decorations
@@ -129,24 +162,56 @@ sections:
       - id: PrintMark-Lib-CodeBlocks
         title: >-
           The library shall render fenced and indented code blocks in a fixed-pitch typeface with every character of
-          every source line kept in order (tabs are expanded to four-column tab stops and trailing blank lines at the
-          end of the block are dropped), every blank line kept as vertical space, and no reflow of words: a new line
-          starts only where the source has one or where a line is longer than the content width, which is wrapped at the
-          content edge instead of being clipped.
+          every source line kept in order and no reflow of words, expanding tabs to four-column tab stops and dropping
+          the blank lines at the end of the block.
         tags: [system]
         justification: |
           Technical documentation is full of code and commands. Whitespace and line structure are part of the
-          content, so code must be reproduced as written; a line wider than the page must neither run off the page
-          nor lose its end, so it is wrapped at the edge of the content area, never re-flowed at word boundaries.
+          content, so code must be reproduced as written, in a face where columns line up, and nothing may be
+          re-flowed at word boundaries.
         children:
           - PrintMark-MarkdownParser-CodeBlocks
+          - PrintMark-MarkdownParser-CodeLanguage
           - PrintMark-Layout-CodeBlocks
           - PrintMark-Rendering-Decorations
         tests:
           - PrintMarkLibrary_CodeBlocks_FencedCode_PreservedVerbatim
           - PrintMarkLibrary_CodeBlocks_IndentedCode_PreservedVerbatimInFixedPitch
+          - PrintMarkLibrary_CodeBlocks_TabsAndTrailingBlankLines_AreExpandedAndDropped
+
+      - id: PrintMark-Lib-CodeBlockBlankLines
+        title: >-
+          The library shall keep every blank line inside a code block as vertical space, also where the block continues
+          over a page break.
+        tags: [system]
+        justification: |
+          Blank lines separate the parts of a listing (functions, sections of a script); dropping or collapsing them
+          would change how the code reads, and a page break must not change the spacing of the lines around it.
+        children:
+          - PrintMark-Layout-CodeBlocks
+        tests:
+          - PrintMarkLibrary_CodeBlocks_FencedCode_PreservedVerbatim
           - PrintMarkLibrary_CodeBlocks_LongLinesAndBlankLines_WrapAtContentEdgeAndKeepEveryLine
           - PrintMarkLibrary_CodeBlocks_LongBlockOverSeveralPages_ContinuesWithoutLossAndKeepsBlankLines
+
+      - id: PrintMark-Lib-CodeBlockLongLines
+        title: >-
+          The library shall wrap a line of a code block that is longer than the content width at the content edge
+          instead of clipping it, at its spaces and continuing under a hanging indent where it has spaces to break at,
+          and between characters only where a word does not fit, so that a new line starts only where the source has one
+          or where the line is too long.
+        tags: [system]
+        justification: |
+          A line that is wider than the page must neither run off the page nor lose its end. Breaking at spaces keeps
+          the words of a command whole, the hanging indent shows that a row continues the line above it, and only a word
+          that is wider than the page is cut between characters.
+        children:
+          - PrintMark-Layout-CodeBlocks
+          - PrintMark-Layout-LongContent
+        tests:
+          - PrintMarkLibrary_CodeBlocks_LongLinesAndBlankLines_WrapAtContentEdgeAndKeepEveryLine
+          - PrintMarkLibrary_CodeBlocks_LongLineWithSpaces_WrapsAtSpacesUnderAHangingIndent
+          - PrintMarkLibrary_CodeBlocks_WordWiderThanThePage_IsCutBetweenCharacters
 
       - id: PrintMark-Lib-ThematicBreaks
         title: The library shall render horizontal rules as a visible separation between the parts they divide.
@@ -173,6 +238,7 @@ sections:
           text rather than as links that do nothing or do harm.
         children:
           - PrintMark-MarkdownParser-Links
+          - PrintMark-MarkdownParser-LinksUnsupported
           - PrintMark-Layout-Hyperlinks
           - PrintMark-Rendering-Links
         tests:
@@ -187,28 +253,57 @@ sections:
           other tools, not text for the reader, so printing it would be a defect in every such file.
         children:
           - PrintMark-MarkdownParser-FrontMatter
+          - PrintMark-MarkdownParser-FrontMatterSurfaced
         tests:
           - PrintMarkLibrary_FrontMatter_Block_NotPrinted
 
       - id: PrintMark-Lib-UnsupportedConstructs
         title: >-
           The library shall never fail because of Markdown it cannot render: it shall replace an unsupported
-          construct (raw HTML, a footnote, a picture that cannot be found or read) by readable text and report it,
-          except HTML comments, which it drops silently.
+          construct (raw HTML or a footnote) by readable text and report it.
         tags: [system]
         justification: |
           Authors reuse Markdown written for other renderers. Failing on the first unsupported construct would
           make the tool unusable on such files, and silently dropping content would hide data loss, so the
-          document is completed with a fallback and every fallback is reported. A comment is invisible by definition,
-          so dropping it loses nothing.
+          document is completed with a fallback and every fallback is reported.
         children:
-          - PrintMark-MarkdownParser-UnsupportedHtml
+          - PrintMark-MarkdownParser-UnsupportedHtmlText
+          - PrintMark-MarkdownParser-UnsupportedHtmlReport
           - PrintMark-MarkdownParser-UnsupportedFootnotes
           - PrintMark-MarkdownParser-NeverFails
+          - PrintMark-MarkdownParser-NeverFailsReport
           - PrintMark-Layout-NeverFails
-          - PrintMark-Layout-PictureProblems
         tests:
           - PrintMarkLibrary_UnsupportedConstructs_TableImageHtml_WarnAndStillProducePdf
+
+      - id: PrintMark-Lib-HtmlComments
+        title: >-
+          The library shall drop an HTML comment, in a block of its own and inside a paragraph, without printing it and
+          without reporting it.
+        tags: [system]
+        justification: |
+          A comment is invisible by definition, so dropping it loses nothing, and a report for every comment would bury
+          the findings that matter.
+        children:
+          - PrintMark-MarkdownParser-UnsupportedHtml
+        tests:
+          - PrintMarkLibrary_HtmlComments_BlockAndInline_AreDroppedSilently
+
+      - id: PrintMark-Lib-PictureProblems
+        title: >-
+          The library shall report a picture that cannot be found, read, or drawn, and a picture at a remote address
+          that it never fetches, as a warning with the source and the line of the picture, and shall print a line of
+          text (the alternative text) in its place.
+        tags: [system]
+        justification: |
+          Pictures are files that go missing, get damaged, or are written as addresses. A bad picture must neither stop
+          the document nor vanish silently, and the build must not depend on the network.
+        children:
+          - PrintMark-Layout-PictureProblems
+          - PrintMark-MarkdownParser-FigureRemote
+        tests:
+          - PrintMarkLibrary_PictureProblems_MissingCorruptAndBrokenVector_AreReportedAndReplacedByText
+          - PrintMarkLibrary_PictureProblems_RemotePicture_IsNeverFetchedAndReported
 
       - id: PrintMark-Lib-Diagnostics
         title: >-
@@ -220,6 +315,11 @@ sections:
           where to look. A stable code lets them match on a kind of problem without parsing message text.
         children:
           - PrintMark-Compiler-Diagnostics
+          - PrintMark-Compiler-DiagnosticsInvariants
+          - PrintMark-Compiler-DiagnosticsCodes
+          - PrintMark-Compiler-DiagnosticsOrder
+          - PrintMark-Compiler-DiagnosticsResultCopy
+          - PrintMark-Compiler-DiagnosticsSuccess
           - PrintMark-MarkdownParser-DiagnosticLocations
         tests:
           - PrintMarkLibrary_Diagnostics_Construction_ExposesAllFields
@@ -233,8 +333,12 @@ sections:
           rest of the world.
         children:
           - PrintMark-Theming-PageSizes
+          - PrintMark-Theming-PageSizeTypography
+          - PrintMark-Theming-PageSizeOverride
           - PrintMark-Layout-Pages
           - PrintMark-Compiler-Options
+          - PrintMark-Compiler-OptionsKeywordsCopy
+          - PrintMark-Compiler-OptionsApplied
         tests:
           - PrintMarkLibrary_PageSize_A4AndLetter_ProduceMatchingMediaBoxes
 
@@ -248,6 +352,7 @@ sections:
           colors with enough contrast against the paper, make the output usable by readers with low vision.
         children:
           - PrintMark-Theming-DefaultAppearance
+          - PrintMark-Theming-TextContrast
           - PrintMark-Layout-BlockSpacing
           - PrintMark-Theming-Variants
         tests:
@@ -264,6 +369,7 @@ sections:
           build machine.
         children:
           - PrintMark-Theming-BundledFonts
+          - PrintMark-Theming-ThemeFonts
           - PrintMark-Layout-Fonts
           - PrintMark-Rendering-Fonts
           - PrintMark-Layout-Kerning
@@ -295,6 +401,7 @@ sections:
           require; they must follow the outline of the document so that they never skip or repeat.
         children:
           - PrintMark-Layout-HeadingNumbers
+          - PrintMark-Theming-HeadingNumbersOption
         tests:
           - PrintMarkLibrary_HeadingNumbers_NumberedHeadings_PrefixSectionNumbers
 
@@ -343,39 +450,51 @@ sections:
 
       - id: PrintMark-Lib-HeaderFooter
         title: >-
-          The library shall print a running header and footer on every page inside the margins, by default the document
-          title at the top and "Page N of M" at the bottom.
+          The library shall print a running header and footer inside the margins of every page whose page template
+          defines them, by default the document title at the top and "Page N of M" at the bottom of every page of the
+          default template, and shall print none on a page whose template defines none (a cover, a contents page, or a
+          back cover).
         tags: [system]
         justification: |
           Page numbers and the title keep loose pages identifiable and let readers refer to a page. Organizations
-          that need other furniture define it in the page templates of a theme.
+          that need other furniture define it in the page templates of a theme, and pages such as a cover or a back
+          cover are deliberately left without furniture by their templates.
         children:
           - PrintMark-Layout-HeaderFooter
         tests:
           - PrintMarkLibrary_HeaderFooter_EveryPage_ShowsTitleAndPageNumbers
+          - PrintMarkLibrary_HeaderFooter_CoverTemplate_HasNoFurnitureAndBodyKeepsIt
 
       - id: PrintMark-Lib-UnencodableCharacters
         title: >-
-          The library shall replace each character that the bundled fonts cannot show by a question mark and report
-          each distinct such character once as a warning.
+          The library shall replace each character that the bundled fonts cannot show by a question mark, or by a
+          look-alike that the fonts can show where one is known (for example the status symbols of generated reports),
+          and shall report each distinct such character once as a warning, except the zero-width characters that only
+          allow or forbid a line break, which are not reported.
         tags: [system]
         justification: |
           A character without a glyph would be drawn as an empty box and make the document inaccessible; replacing it
-          and warning the author completes the document without hiding the loss.
+          and warning the author completes the document without hiding the loss. A zero-width space or word joiner has
+          no glyph by design, so reporting it would only be noise.
         children:
           - PrintMark-Layout-UnencodableCharacters
         tests:
           - PrintMarkLibrary_UnencodableCharacters_Text_ReplacedByQuestionMarkAndReported
+          - PrintMarkLibrary_StatusSymbols_Text_ReplacedByLookAlikesAndReportedAsWarning
+          - PrintMarkLibrary_UnencodableCharacters_ZeroWidthBreakCharacters_AreNotReported
 
       - id: PrintMark-Lib-TaggedPdf
         title: >-
           The library shall record the structure of the document (headings, paragraphs, lists with their markers,
-          quotations, code, and links) in the PDF output as tagged structure that an accessibility checker accepts, and
-          shall mark page decoration as such.
+          quotations, code, and links) in the PDF output as tagged structure for which the accessibility checker of the
+          PDF library (the PDF/UA checks of PdfKit) reports no finding, and shall mark page decoration as such.
         tags: [system]
         justification: |
           Tagged structure is what makes a PDF file usable with assistive technology and is a requirement for
-          accessible, regulated documentation.
+          accessible, regulated documentation. The pass condition is objective: the checker of the PDF library, which
+          applies the structural rules of PDF/UA that it implements (tags, heading levels, alternative text, title, and
+          language), finds nothing in the finished file. The checker finds common defects and is not a validator of the
+          whole standard, so the requirement claims tagged structure that passes it, not conformance beyond it.
         children:
           - PrintMark-Layout-StructureInformation
           - PrintMark-Rendering-Structure
@@ -390,30 +509,40 @@ sections:
       - id: PrintMark-Lib-Deterministic
         title: >-
           The library shall produce byte-identical output for identical sources and options on the same .NET runtime,
-          without reading the clock, the machine, the user, or random values (a creation date is recorded only when
-          the options supply one), and shall produce equivalent output, with the same decoded content, but not
-          necessarily the same bytes, on different .NET runtimes.
+          without reading the clock, the machine, the user, or random values (a creation date is recorded only when the
+          options supply one, with the single exception that PDF/A and attachments need a date: then the date of the
+          metadata, else the fixed date 1970-01-01 with an information, PM0033, is recorded), and shall produce
+          equivalent output, with the same decoded content, but not necessarily the same bytes, on different .NET
+          runtimes.
         tags: [system]
         justification: |
           Reproducible output lets documents be rebuilt and compared, which compliance workflows depend on. The output
-          records a creation date only when the caller supplies one, so no clock reading can make two runs differ.
+          records a creation date only when the caller supplies one, so no clock reading can make two runs differ; a
+          PDF/A file and embedded files cannot do without a date, so a fixed date stands in, reported to the author,
+          instead of the clock.
           Two .NET runtimes can compress the streams of a file differently while both results are valid and decode to
           the same content, so the library promises identical bytes per runtime and identical content across runtimes.
         children:
           - PrintMark-Layout-Determinism
           - PrintMark-Rendering-Determinism
           - PrintMark-Compiler-Deterministic
+          - PrintMark-Compiler-DeterministicThreads
+          - PrintMark-Compiler-DeterministicInputs
+          - PrintMark-Compiler-DeterministicDate
         tests:
           - PrintMarkLibrary_Deterministic_SameInputTwice_GivesIdenticalBytes
+          - PrintMarkLibrary_PdfA_WithoutDate_RecordsTheFixedDateAndNeverTheClock
 
       - id: PrintMark-Lib-Metadata
         title: >-
           The library shall record the title, author, subject, keywords, and language that the caller gives, and the
-          creation date when the caller gives one, in the PDF file, and shall derive a title when none is given.
+          creation date when the caller gives one (or the fixed date of the PDF/A and attachment exception of the
+          deterministic output), in the PDF file, and shall derive a title when none is given.
         tags: [system]
         justification: |
           Metadata identifies a document in file managers and archives, and the title and language are required for an
-          accessible document; a caller who gives no title must still get a document that has one.
+          accessible document; a caller who gives no title must still get a document that has one. The date is recorded
+          only when supplied, except for PDF/A and attachments, which need one (see the deterministic output).
         children:
           - PrintMark-Rendering-Metadata
           - PrintMark-Rendering-MetadataCreationDate
@@ -421,6 +550,7 @@ sections:
           - PrintMark-Compiler-Title
         tests:
           - PrintMarkLibrary_Metadata_Options_AreWrittenToInfoAndXmp
+          - PrintMarkLibrary_PdfA_WithoutDate_RecordsTheFixedDateAndNeverTheClock
 
       - id: PrintMark-Lib-EmptyInput
         title: >-
@@ -446,15 +576,18 @@ sections:
           - PrintMark-Compiler-SourceList
           - PrintMark-Compiler-OutputArgument
           - PrintMark-Compiler-OptionValidation
+          - PrintMark-Compiler-OptionValidationAccepted
+          - PrintMark-Compiler-OptionValidationPdfA
+          - PrintMark-Compiler-OptionValidationLinkBase
         tests:
           - PrintMarkLibrary_InvalidArguments_NullEmptyDuplicateAndBadOptions_ThrowArgumentExceptions
 
       - id: PrintMark-Lib-ProjectFile
         title: >-
           The library shall compile one document from a native project file that lists the Markdown files in order,
-          grouped into parts (Markdown files and generated cover, contents, list, signatory, and revision parts), with
-          the metadata, the theme files, the output name, and the page runs of the document, and shall report every
-          mistake in the project with the file and line where it is.
+          grouped into parts (Markdown files and generated cover, back-cover, contents, list of figures, list of tables,
+          signatory, and revision parts), with the metadata, the theme files, the output name, and the page runs of the
+          document, and shall report every mistake in the project with the file and line where it is.
         tags: [system]
         justification: |
           Organizations assemble controlled documents from many files and many settings. One project file that states
@@ -462,14 +595,35 @@ sections:
           line is fixed in one step instead of being found in the printed result.
         children:
           - PrintMark-Project-NativeProject
+          - PrintMark-Project-NativeProjectMetadata
+          - PrintMark-Project-NativeProjectTheme
+          - PrintMark-Project-NativeProjectOutput
           - PrintMark-Project-Parts
+          - PrintMark-Project-PartsPatternExpansion
+          - PrintMark-Project-PartsEachFile
+          - PrintMark-Project-PartsSettings
           - PrintMark-Project-OutputName
+          - PrintMark-Project-OutputNameOutsideFolder
+          - PrintMark-Project-OutputNameLateField
+          - PrintMark-Project-OutputNameInputFile
+          - PrintMark-Project-OutputNameCommandLine
           - PrintMark-Project-Diagnostics
+          - PrintMark-Project-DiagnosticsUnknownKeys
+          - PrintMark-Project-DiagnosticsStrict
           - PrintMark-Project-HostileInput
+          - PrintMark-Project-HostileInputLimits
           - PrintMark-Compiler-ProjectCompile
           - PrintMark-Compiler-ProjectLoading
+          - PrintMark-Compiler-ProjectErrors
+          - PrintMark-Compiler-ProjectArguments
+          - PrintMark-Compiler-ProjectDiagnostics
+          - PrintMark-Compiler-ProjectOverridesCopy
+          - PrintMark-Compiler-ProjectLoadingArguments
+          - PrintMark-Compiler-ProjectLoadingDiagnostics
         tests:
           - PrintMarkLibrary_ProjectFile_PartsMetadataAndOutput_CompileInOrder
+          - PrintMarkLibrary_ProjectFile_PartOfEveryKindWithRunsAndTheme_CompileInOrder
+          - PrintMarkLibrary_ProjectFile_BackCover_IsTheLastPageWithoutFurniture
 
       - id: PrintMark-Lib-PandocImport
         title: >-
@@ -482,25 +636,35 @@ sections:
           meaning here tells them what will differ.
         children:
           - PrintMark-Project-PandocDefaults
+          - PrintMark-Project-PandocTableOfContents
+          - PrintMark-Project-PandocPaths
+          - PrintMark-Project-PandocReporting
         tests:
           - PrintMarkLibrary_PandocImport_DefinitionAndTitle_CompileWithMetadata
 
       - id: PrintMark-Lib-MetadataLayers
         title: >-
           The library shall resolve each metadata value from the YAML front matter of the Markdown files (lowest
-          precedence), the metadata of the project, and the values that the caller supplies (highest precedence), and
-          shall use the result for the fields of headers and footers and for the properties of the PDF file.
+          precedence), the metadata files of the project, the metadata of the project, and the values that the caller
+          supplies (highest precedence), and shall use the result for the fields of headers and footers and for the
+          properties of the PDF file.
         tags: [system]
         justification: |
-          A document is described at several levels: the author in the file, the team in the project, and the build
-          in the command line. A documented order of precedence makes the result predictable, and one resolved value
-          for every use keeps the printed page and the file properties consistent.
+          A document is described at several levels: the author in the file, the team in metadata files, the project,
+          and the build in the command line. A documented order of precedence makes the result predictable, and one
+          resolved value for every use keeps the printed page and the file properties consistent.
         children:
           - PrintMark-Project-MetadataLevels
+          - PrintMark-Project-MetadataPdfInformation
           - PrintMark-Compiler-ProjectMetadata
+          - PrintMark-Compiler-ProjectMetadataPrecedence
           - PrintMark-Theming-HeaderFooterFields
+          - PrintMark-Theming-PageFields
+          - PrintMark-Theming-MissingFields
+          - PrintMark-Theming-FieldSyntax
         tests:
           - PrintMarkLibrary_MetadataLayers_FrontMatterProjectAndOptions_WinInThatOrder
+          - PrintMarkLibrary_MetadataLayers_MetadataFile_WinsOverFrontMatterAndLosesToTheProject
 
       - id: PrintMark-Lib-Themes
         title: >-
@@ -515,13 +679,18 @@ sections:
           a mistake from silently producing the wrong look.
         children:
           - PrintMark-Theming-YamlThemes
+          - PrintMark-Theming-LayerPrecedence
           - PrintMark-Theming-ThemeDiagnostics
+          - PrintMark-Theming-ThemeRecovery
           - PrintMark-Theming-DefaultAppearance
+          - PrintMark-Theming-TextContrast
           - PrintMark-Theming-PageSizes
+          - PrintMark-Theming-PageSizeTypography
+          - PrintMark-Theming-PageSizeOverride
           - PrintMark-Theming-Variants
         tests:
-          - ThemedProject_SampleTheme_DrawsFurnitureRulesAndMirroredFrame
-          - ThemedProject_BadTemplates_ReportPm0023AndWidthMismatch
+          - PrintMarkLibrary_Themes_BuiltInThemeFileAndOverrides_LayerInThatOrder
+          - PrintMarkLibrary_Themes_UnknownKeyAndInvalidValue_AreReportedWithFileAndLine
 
       - id: PrintMark-Lib-PageTemplates
         title: >-
@@ -536,13 +705,20 @@ sections:
           templates state each kind once so that every part uses it the same way.
         children:
           - PrintMark-Theming-PageTemplates
+          - PrintMark-Theming-PageTemplateInheritance
+          - PrintMark-Theming-HeaderFooterRows
+          - PrintMark-Theming-PageLayers
+          - PrintMark-Theming-PageTemplateDefaults
           - PrintMark-Layout-PageTemplates
+          - PrintMark-Layout-PageMirroring
+          - PrintMark-Layout-TemplateErrors
           - PrintMark-Layout-PageLayers
           - PrintMark-Rendering-PageLayers
         tests:
-          - ThemedProject_Parts_UseTheirTemplatesAndCountTogether
-          - PageFlow_LandscapePart_HasItsOwnMediaBox
-          - ThemedProject_SampleTheme_DrawsFurnitureRulesAndMirroredFrame
+          - PrintMarkLibrary_PageTemplates_SampleTheme_DrawsFurnitureRulesAndMirroredFrame
+          - PrintMarkLibrary_PageTemplates_PartsUseTheirTemplatesAndCountTogether
+          - PrintMarkLibrary_PageTemplates_LandscapeTemplate_GivesItsPartItsOwnMediaBox
+          - PrintMarkLibrary_PageTemplates_UnknownTemplateAndWidthMismatch_AreReported
 
       - id: PrintMark-Lib-HeaderFields
         title: >-
@@ -554,10 +730,13 @@ sections:
           place, the theme, while the values come from the document, so a new version changes every page at once.
         children:
           - PrintMark-Theming-HeaderFooterFields
+          - PrintMark-Theming-PageFields
+          - PrintMark-Theming-MissingFields
+          - PrintMark-Theming-FieldSyntax
           - PrintMark-Layout-HeaderFooter
         tests:
-          - ThemedProject_SampleTheme_DrawsFurnitureRulesAndMirroredFrame
-          - ThemedProject_SectionField_FollowsLevelOneHeadings
+          - PrintMarkLibrary_HeaderFields_NamedFieldsAndAnyMetadataKey_AreSubstituted
+          - PrintMarkLibrary_HeaderFields_SectionField_FollowsLevelOneHeadings
 
       - id: PrintMark-Lib-PageNumbering
         title: >-
@@ -574,9 +753,11 @@ sections:
           - PrintMark-Layout-PageNumbering
           - PrintMark-Rendering-PageLabels
           - PrintMark-Theming-HeadingNumbers
+          - PrintMark-Theming-HeadingNumbersOption
         tests:
-          - PageFlow_PageRuns_WriteLabelsAndCountPerRun
-          - PageFlow_NoPageRuns_NoLabels_CoverCountsAsPageOne
+          - PrintMarkLibrary_PageNumbering_PageRuns_WriteLabelsAndCountPerRun
+          - PrintMarkLibrary_PageNumbering_PrefixStartAndRestart_ShapeTheLabels
+          - PrintMarkLibrary_PageNumbering_NoPageRuns_NoLabels_CoverCountsAsPageOne
 
       - id: PrintMark-Lib-PartTemplates
         title: >-
@@ -590,23 +771,31 @@ sections:
         children:
           - PrintMark-Layout-PartFlow
           - PrintMark-Project-Parts
+          - PrintMark-Project-PartsSettings
         tests:
-          - PageFlow_StartRecto_InsertsCountedBlankVerso
-          - PageFlow_EachFile_MakesOnePartPerFileWithBlankVersos
+          - PrintMarkLibrary_PartTemplates_StartRecto_InsertsCountedBlankVerso
+          - PrintMarkLibrary_PartTemplates_StartVerso_FirstPart_GetsBlankPageInFront
+          - PrintMarkLibrary_PartTemplates_BlanksSkip_BlankPageTakesNoNumber
+          - PrintMarkLibrary_PartTemplates_EachFile_MakesOnePartPerFileWithBlankVersos
 
       - id: PrintMark-Lib-Tables
         title: >-
-          The library shall lay out pipe tables and grid tables with the borders, alignment, column and row spans, and
-          header cells that the table states, repeat the header on every page that continues a table, keep a caption
-          with its table, and record the table in the tagged structure of the PDF file.
+          The library shall lay out pipe tables and grid tables with the borders, alignment, column spans, and header
+          cells that the table states, repeat the header on every page that continues a table, keep a caption with its
+          table, and record the table in the tagged structure of the PDF file.
         tags: [system]
         justification: |
           Tables are how technical documents present data. They must fit the page, stay readable across page breaks,
-          and be navigable by assistive technology, or a document that depends on them cannot be used.
+          and be navigable by assistive technology, or a document that depends on them cannot be used. Only column spans
+          are supported; a cell that spans rows is handled by its own requirement.
         children:
           - PrintMark-MarkdownParser-Tables
+          - PrintMark-MarkdownParser-TableColumnSpans
+          - PrintMark-MarkdownParser-TableWidths
+          - PrintMark-MarkdownParser-TableCellContent
           - PrintMark-MarkdownParser-TableCaptions
           - PrintMark-DocumentModel-Tables
+          - PrintMark-DocumentModel-TablesCopies
           - PrintMark-Layout-Tables
           - PrintMark-Layout-TableHeadersAndCaptions
           - PrintMark-Rendering-Tables
@@ -614,27 +803,70 @@ sections:
           - PrintMark-Theming-ContentStyles
         tests:
           - PrintMarkLibrary_Tables_PipeTable_IsTaggedWithHeaderAndDataCells
+          - PrintMarkLibrary_Tables_GridTableColumnSpan_IsOneCellInTheStructure
+
+      - id: PrintMark-Lib-TableRowSpans
+        title: >-
+          The library shall write a cell of a grid table that spans several rows once, in its own row, because a row
+          span is not supported, and shall report it once with an information that names the source and the line,
+          without losing the content of any cell.
+        tags: [system]
+        justification: |
+          Only column spans are promised. A row span must not lose the content of its cell, and the author must be told
+          that the printed table differs from what was written.
+        children:
+          - PrintMark-MarkdownParser-TableRowSpans
+        tests:
+          - PrintMarkLibrary_TableRowSpans_RowSpan_FallsBackToOneRowAndReportsInfo
 
       - id: PrintMark-Lib-Images
         title: >-
-          The library shall embed raster pictures and vector pictures (found relative to the Markdown file) as inline
-          pictures and as numbered figures with captions and alternative text, and shall report a picture that cannot be
-          found or drawn and print a line of text in its place.
+          The library shall embed raster pictures (PNG and JPEG) and vector pictures (SVG), found relative to the
+          Markdown file, as figures where a picture stands alone in a paragraph, at its natural or requested size.
         tags: [system]
         justification: |
-          Pictures carry much of the meaning of technical documents. They must appear where the author put them, be
-          described for readers who cannot see them, and never stop the document when one file is missing.
+          Pictures carry much of the meaning of technical documents. They must appear where the author put them, in the
+          flow of the text, and in the size that the author chose.
         children:
           - PrintMark-MarkdownParser-Figures
-          - PrintMark-MarkdownParser-InlineImages
+          - PrintMark-MarkdownParser-FigureSizes
           - PrintMark-DocumentModel-Figures
           - PrintMark-Compiler-PictureFiles
+          - PrintMark-Compiler-PictureFilesNoScope
           - PrintMark-Layout-Figures
-          - PrintMark-Layout-PictureProblems
           - PrintMark-Rendering-Figures
           - PrintMark-Theming-ContentStyles
+          - PrintMark-Theming-FigureStyles
         tests:
           - PrintMarkLibrary_Images_PngFigure_IsTaggedWithAlternativeTextAndCaption
+          - PrintMarkLibrary_Images_RasterAndVectorFigures_AreEmbeddedWithCaptionsAndAlternativeText
+
+      - id: PrintMark-Lib-FigureCaptions
+        title: >-
+          The library shall give each figure a caption and alternative text for readers who cannot see it, taken from
+          the alternative text of the picture (else its title), and shall treat a picture with neither as decoration.
+        tags: [system]
+        justification: |
+          A figure is numbered and listed by its caption, and an assistive technology announces its alternative text;
+          a picture that is only decoration must not be announced at all.
+        children:
+          - PrintMark-MarkdownParser-FigureCaptions
+        tests:
+          - PrintMarkLibrary_Images_PngFigure_IsTaggedWithAlternativeTextAndCaption
+          - PrintMarkLibrary_Images_RasterAndVectorFigures_AreEmbeddedWithCaptionsAndAlternativeText
+
+      - id: PrintMark-Lib-InlineImages
+        title: >-
+          The library shall replace a picture that is inside running text by its alternative text and report it once
+          with the source and the line, because such a picture cannot be placed.
+        tags: [system]
+        justification: |
+          A picture inside a sentence cannot be placed; the alternative text keeps the sentence readable, and the author
+          is told how to get a figure instead.
+        children:
+          - PrintMark-MarkdownParser-InlineImages
+        tests:
+          - PrintMarkLibrary_InlineImages_PictureInsideText_IsReplacedByItsAlternativeTextAndReported
 
       - id: PrintMark-Lib-Diagrams
         title: >-
@@ -646,9 +878,12 @@ sections:
           drift away from it. A failing diagram must not hide its source.
         children:
           - PrintMark-MarkdownParser-Diagrams
+          - PrintMark-MarkdownParser-DiagramFallback
+          - PrintMark-MarkdownParser-DiagramsOtherCode
           - PrintMark-Layout-Diagrams
         tests:
           - PrintMarkLibrary_Diagrams_MermaidFence_IsDrawnAsFigureWithCaption
+          - PrintMarkLibrary_Diagrams_FailingDiagram_ShowsItsSourceAndReports
 
       - id: PrintMark-Lib-FigureTableNumbering
         title: >-
@@ -660,36 +895,63 @@ sections:
           that the tool assigns never skip or repeat.
         children:
           - PrintMark-Navigation-CaptionNumbering
+          - PrintMark-Navigation-CaptionRecords
           - PrintMark-Navigation-ListsOfFiguresAndTables
+          - PrintMark-Navigation-EmptyLists
         tests:
           - PrintMarkLibrary_FigureTableNumbering_Captions_AreNumberedAndListed
 
       - id: PrintMark-Lib-CodeHighlighting
         title: >-
           The library shall highlight code in C#, PowerShell, JSON, YAML, and XML with the token colors of the theme
-          without changing any character of the code, and shall honor the attributes of a code fence (font size,
-          wrapping, line numbers, highlighted lines, and caption).
+          without changing any character of the code.
         tags: [system]
         justification: |
-          Technical documents are full of listings; color and line numbers make them quicker to read and to refer to.
-          The
-          highlighter must change only the color, never the text, so that a listing can still be copied and compared.
+          Technical documents are full of listings; color makes them quicker to read. The highlighter must change only
+          the color, never the text, so that a listing can still be copied and compared, and code in any other language
+          stays plain.
         children:
           - PrintMark-CodeHighlighter-Languages
+          - PrintMark-CodeHighlighter-UnknownLanguage
           - PrintMark-CodeHighlighter-CSharp
+          - PrintMark-CodeHighlighter-CSharpStrings
+          - PrintMark-CodeHighlighter-CSharpAnnotations
           - PrintMark-CodeHighlighter-PowerShell
+          - PrintMark-CodeHighlighter-PowerShellText
           - PrintMark-CodeHighlighter-Json
+          - PrintMark-CodeHighlighter-JsonValues
           - PrintMark-CodeHighlighter-Yaml
+          - PrintMark-CodeHighlighter-YamlBlockScalars
+          - PrintMark-CodeHighlighter-YamlFlow
           - PrintMark-CodeHighlighter-Xml
+          - PrintMark-CodeHighlighter-XmlSpecial
           - PrintMark-CodeHighlighter-LineTokens
+          - PrintMark-CodeHighlighter-MultilineConstructs
           - PrintMark-CodeHighlighter-TextPreserved
+          - PrintMark-CodeHighlighter-ImmutableDefinitions
           - PrintMark-CodeHighlighter-ArgumentChecks
+          - PrintMark-Theming-ContentStyles
+          - PrintMark-Theming-CodeStyles
+        tests:
+          - PrintMarkLibrary_CodeHighlighting_EachLanguage_ColorsTokensAndKeepsTheCode
+          - PrintMarkLibrary_CodeHighlighting_FenceOptions_ReachThePdfWithoutChangingTheCode
+
+      - id: PrintMark-Lib-CodeFenceOptions
+        title: >-
+          The library shall honor the attributes of a code fence: the font size, wrapping, line numbers (from a first
+          line number), highlighted lines, and a caption.
+        tags: [system]
+        justification: |
+          Authors choose how a listing is shown (a smaller type for wide output, numbers to refer to a line, a marked
+          line to draw the eye, a caption to number the listing); the attributes of Pandoc are what they already write.
+        children:
           - PrintMark-MarkdownParser-CodeOptions
           - PrintMark-DocumentModel-CodeAndAdmonitions
+          - PrintMark-DocumentModel-CodeAndAdmonitionsCopies
           - PrintMark-Layout-CodeFeatures
-          - PrintMark-Theming-ContentStyles
         tests:
           - PrintMarkLibrary_CodeHighlighting_FenceOptions_ReachThePdfWithoutChangingTheCode
+          - PrintMarkLibrary_CodeFenceOptions_FontSizeWrappingAndHighlightedLines_ReachThePdf
 
       - id: PrintMark-Lib-Admonitions
         title: >-
@@ -703,8 +965,10 @@ sections:
           - PrintMark-MarkdownParser-Admonitions
           - PrintMark-Layout-Admonitions
           - PrintMark-Theming-ContentStyles
+          - PrintMark-Theming-AdmonitionStyles
         tests:
           - PrintMarkLibrary_Admonitions_NoteAndWarning_AreBoxedWithTitles
+          - PrintMarkLibrary_Admonitions_CustomStyle_IsBoxedWithThemeTitleAndTagged
 
       - id: PrintMark-Lib-TableOfContents
         title: >-
@@ -717,12 +981,25 @@ sections:
           layout, which depend on the length of the contents itself, so the tool settles them instead of the author.
         children:
           - PrintMark-Navigation-TableOfContents
+          - PrintMark-Navigation-TocTitle
+          - PrintMark-Navigation-TocNumbers
+          - PrintMark-Navigation-TocIndent
+          - PrintMark-Navigation-TocLeaders
+          - PrintMark-Navigation-TocEntriesIntact
+          - PrintMark-Navigation-GeneratedPartSpacing
           - PrintMark-Navigation-TocLinks
+          - PrintMark-Navigation-TocAccessibility
+          - PrintMark-Navigation-TocPageTemplate
           - PrintMark-Navigation-TocPageNumbers
+          - PrintMark-Navigation-TocFrontPageLabels
+          - PrintMark-Navigation-TocAfterContent
+          - PrintMark-Navigation-TocUnstable
+          - PrintMark-Theming-NavigationStyles
           - PrintMark-Layout-Navigation
           - PrintMark-Rendering-TableOfContents
         tests:
           - PrintMarkLibrary_TableOfContents_TocPart_ListsHeadingsWithPageNumbersAsLinks
+          - PrintMarkLibrary_TableOfContents_ThemeDepthAndLeader_ConfigureTheAppearance
 
       - id: PrintMark-Lib-Bookmarks
         title: >-
@@ -734,11 +1011,17 @@ sections:
           places jump to, and both must agree with the headings of the printed document.
         children:
           - PrintMark-Navigation-NamedDestinations
+          - PrintMark-Navigation-CaptionDestinations
+          - PrintMark-Navigation-DestinationNames
           - PrintMark-Navigation-Bookmarks
+          - PrintMark-Navigation-BookmarkDepth
+          - PrintMark-Navigation-BookmarksOff
+          - PrintMark-Navigation-BookmarksWithoutToc
           - PrintMark-Layout-Navigation
           - PrintMark-Rendering-Navigation
         tests:
           - PrintMarkLibrary_Bookmarks_Headings_AreOutlineWithNamedDestinations
+          - PrintMarkLibrary_Bookmarks_CaptionDestinations_AreReachedFromTheLists
 
       - id: PrintMark-Lib-CrossFileLinks
         title: >-
@@ -753,15 +1036,29 @@ sections:
           points nowhere.
         children:
           - PrintMark-Navigation-HeadingAnchors
+          - PrintMark-Navigation-CustomAnchors
+          - PrintMark-Navigation-AnchorLookup
           - PrintMark-Navigation-FileLinks
+          - PrintMark-Navigation-RelativeFileLinks
+          - PrintMark-Navigation-FileLinkDefaultTarget
           - PrintMark-Navigation-ExternalLinks
+          - PrintMark-Navigation-ExternalLinkFallback
           - PrintMark-Navigation-StrictLinks
+          - PrintMark-Navigation-MissingTargetText
           - PrintMark-MarkdownParser-CrossFileLinks
+          - PrintMark-MarkdownParser-CrossFileLinksOutside
+          - PrintMark-MarkdownParser-CrossFileLinksNotFound
+          - PrintMark-MarkdownParser-LinksStrict
           - PrintMark-MarkdownParser-HeadingAnchors
+          - PrintMark-MarkdownParser-HeadingCustomIds
           - PrintMark-DocumentModel-Destinations
           - PrintMark-Compiler-LinkBaseUrl
+          - PrintMark-Compiler-LinkBaseUrlMissing
           - PrintMark-Compiler-StrictMode
+          - PrintMark-Compiler-StrictModeLinkText
           - PrintMark-Rendering-Navigation
+          - PrintMark-Rendering-InternalLinks
+          - PrintMark-Rendering-UnresolvedLinks
         tests:
           - PrintMarkLibrary_CrossFileLinks_FileAnchor_IsInternalLinkAndStrictModeReportsMissingTargets
 
@@ -774,13 +1071,13 @@ sections:
         tags: [system]
         justification: |
           Controlled documents are approved by signature. The block must stay complete across pages, work with
-          electronic
-          signing services, and let the PDF file itself be signed without printing it.
+          electronic signing services, and let the PDF file itself be signed without printing it.
         children:
           - PrintMark-Layout-Signatories
           - PrintMark-Rendering-SignatureFields
-          - PrintMark-Compiler-GeneratedParts
+          - PrintMark-Compiler-GeneratedSignatories
           - PrintMark-Theming-ContentStyles
+          - PrintMark-Theming-SignatoryStyles
         tests:
           - PrintMarkLibrary_Signatories_Part_ListsGroupsSignersAndLines
           - PrintMarkLibrary_Signatories_ManySigners_RollOverWithRepeatedHeadings
@@ -798,6 +1095,7 @@ sections:
           - PrintMark-Compiler-GeneratedParts
           - PrintMark-Layout-Tables
           - PrintMark-Theming-ContentStyles
+          - PrintMark-Theming-RevisionStyles
         tests:
           - PrintMarkLibrary_Revisions_Part_PrintsTheTableAndTheHeading
           - PrintMarkLibrary_Revisions_ManyAndNone_RepeatHeaderAndShowEmptyText
@@ -805,36 +1103,64 @@ sections:
       - id: PrintMark-Lib-Attachments
         title: >-
           The library shall embed the files that a project lists, and optionally the source Markdown files, in the PDF
-          file as attachments that state their relation to the document.
+          file as attachments that state their relation to the document, each under a name that is relative to the
+          folder of the project or of the sources and never depends on the working folder.
         tags: [system]
         justification: |
           Records that must travel with a document (the source, a data set, the project) are safest inside the file
-          itself, where no one can separate them from it.
+          itself, where no one can separate them from it. The same document built in two folders must give the same
+          file, so a name never reveals or depends on the folder structure of the machine that built it.
         children:
           - PrintMark-Compiler-Attachments
+          - PrintMark-Compiler-AttachmentNames
+          - PrintMark-Compiler-AttachmentFiles
+          - PrintMark-Compiler-AttachmentDuplicates
+          - PrintMark-Compiler-AttachmentsNone
           - PrintMark-Project-Attachments
+          - PrintMark-Project-AttachmentNames
+          - PrintMark-Project-AttachmentsUniqueNames
+          - PrintMark-Project-AttachmentsUnreadable
           - PrintMark-Rendering-Attachments
         tests:
-          - PdfRenderer_Render_AttachmentsSources_AreEmbeddedAsAssociatedFiles
-          - PdfRenderer_Render_AttachmentsProject_EmbedsSourcesProjectFilesAndExtraFiles
+          - PrintMarkLibrary_Attachments_Sources_AreEmbeddedAsAssociatedFiles
+          - PrintMarkLibrary_Attachments_Project_EmbedsSourcesProjectFilesAndExtraFiles
+          - PrintMarkLibrary_Attachments_MissingFileAndDuplicateName_AreReported
 
       - id: PrintMark-Lib-PdfA
         title: >-
-          The library shall, when asked, write a PDF/A-3 file (conformance level a3u), in addition to the PDF/UA tagging
-          that every output has, and shall report a finding of the conformance check as a warning (as an error in strict
-          mode).
+          The library shall, when asked, write a PDF/A-3 file at the conformance level a3a, a3b, or a3u that the caller
+          names, in addition to the PDF/UA tagging that every output has, shall write no PDF/A identification when no
+          level is named, and shall report a finding of the conformance check as a warning (as an error in strict mode).
         tags: [system]
         justification: |
           Archives and regulators accept long-term documents in the PDF/A format, and PDF/A-3 allows the attachments
-          that
-          the library embeds. A document that claims a standard it does not meet is worse than one that does not claim
-          it.
+          that the library embeds. The three levels of PDF/A-3 (accessible, basic, and Unicode) suit different archives.
+          A document that claims a standard it does not meet is worse than one that does not claim it.
         children:
           - PrintMark-Compiler-PdfA
+          - PrintMark-Compiler-PdfADate
+          - PrintMark-Compiler-PdfACheck
+          - PrintMark-Compiler-PdfANone
           - PrintMark-Rendering-PdfA
         tests:
-          - PdfRenderer_Render_PdfALevel_IdentifiesTheFileAndPassesTheCheckers
-          - PdfRenderer_Render_PdfADefault_LeavesTheOutputAsItWas
+          - PrintMarkLibrary_PdfA_EachLevel_IdentifiesTheFileAndPassesTheCheckers
+          - PrintMarkLibrary_PdfA_Default_LeavesTheOutputAsItWas
+          - PrintMarkLibrary_PdfA_WithoutDate_RecordsTheFixedDateAndNeverTheClock
+          - PrintMarkLibrary_PdfA_ConformingDocument_ReportsNoFindingEvenWhenStrict
+
+      - id: PrintMark-Lib-PdfASignatureFields
+        title: >-
+          The library shall refuse a PDF/A level together with empty signature fields: it shall report an error and
+          write no PDF/A identification into the file.
+        tags: [system]
+        justification: |
+          An empty signature field has no appearance, which the PDF/A rules do not allow, so the file cannot conform. A
+          file that claims a standard it does not meet is worse than one that does not claim it, and a build that asks
+          for both must fail visibly instead of producing a false claim.
+        children:
+          - PrintMark-Rendering-PdfASignatureFields
+        tests:
+          - PrintMarkLibrary_PdfA_WithSignatureFields_IsAnErrorAndWritesNoClaim
 
       - id: PrintMark-Lib-CustomFonts
         title: >-
@@ -847,7 +1173,9 @@ sections:
           can be fixed, but must not stop the document or change it silently.
         children:
           - PrintMark-Theming-BundledFonts
+          - PrintMark-Theming-ThemeFonts
           - PrintMark-Layout-CustomFonts
         tests:
-          - ThemedProject_CustomFont_IsLoadedAndUsed_AndBadFontIsPm0018
-          - ThemedProject_CustomCffFont_IsSubsetWithoutDiagnostic
+          - PrintMarkLibrary_CustomFonts_TrueTypeFont_IsLoadedUsedAndBadFontIsReported
+          - PrintMarkLibrary_CustomFonts_CffFont_IsSubsetWithoutDiagnostic
+          - PrintMarkLibrary_CustomFonts_FontOutsideTheScope_IsRefused

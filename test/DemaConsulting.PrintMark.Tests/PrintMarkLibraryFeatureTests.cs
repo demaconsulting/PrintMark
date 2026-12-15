@@ -1,3 +1,6 @@
+using System.Globalization;
+using System.Text;
+using System.Text.RegularExpressions;
 using DemaConsulting.FileScope;
 using DemaConsulting.PdfKit;
 
@@ -10,6 +13,46 @@ namespace DemaConsulting.PrintMark.Tests;
 /// </summary>
 public class PrintMarkLibraryFeatureTests
 {
+    /// <summary>
+    ///     The date that the PDF/A and attachment scenarios give to the options.
+    /// </summary>
+    private static readonly DateTimeOffset GivenDate = new(2026, 11, 30, 0, 0, 0, TimeSpan.Zero);
+
+    /// <summary>
+    ///     The options that keep the streams of the file readable, so that a test can look at the drawing operators.
+    /// </summary>
+    private static CompileOptions Uncompressed => new() { CompressStreams = false };
+
+    /// <summary>
+    ///     Writes a project file to a scratch folder, compiles it, and opens the result.
+    /// </summary>
+    /// <param name="scratch">The scratch folder.</param>
+    /// <param name="yaml">The text of the project file <c>printmark.yaml</c>.</param>
+    /// <param name="result">Receives the compile result.</param>
+    /// <param name="options">The options, or <see langword="null"/> for uncompressed streams.</param>
+    /// <returns>The PDF file read back.</returns>
+    private static PdfReadback Build(ScratchDirectory scratch, string yaml, out CompileResult result, CompileOptions? options = null)
+    {
+        Write(scratch, "printmark.yaml", yaml);
+        return CompileProject(scratch, "printmark.yaml", out result, options ?? Uncompressed);
+    }
+
+    /// <summary>
+    ///     Lists the page labels of a file, separated by commas.
+    /// </summary>
+    /// <param name="pdf">The file.</param>
+    /// <returns>The label of every page.</returns>
+    private static string Labels(PdfReadback pdf) =>
+        string.Join(",", Enumerable.Range(0, pdf.PageCount).Select(i => pdf.Document.GetPageLabel(i)));
+
+    /// <summary>
+    ///     Counts the distinct fill colors that the page contents of an uncompressed file set.
+    /// </summary>
+    /// <param name="pdf">The file, compiled without stream compression.</param>
+    /// <returns>The number of distinct <c>rg</c> operands.</returns>
+    private static int FillColors(PdfReadback pdf) =>
+        Regex.Matches(pdf.Raw, @"[\d.]+ [\d.]+ [\d.]+ rg", RegexOptions.None, TimeSpan.FromSeconds(5)).Select(m => m.Value).Distinct().Count();
+
     /// <summary>
     ///     Writes a text file below a scratch folder, creating its folders.
     /// </summary>
@@ -391,5 +434,1362 @@ public class PrintMarkLibraryFeatureTests
         Assert.Equal(DiagnosticSeverity.Warning, missing.Severity);
         Assert.Equal(DiagnosticSeverity.Error, Assert.Single(strictResult.Diagnostics, d => d.Code == DiagnosticCodes.LinkTargetNotFound).Severity);
         Assert.False(strictResult.Success);
+    }
+
+    // ----- Themes, page templates, header fields, page numbering, and part starts -----
+
+    /// <summary>
+    ///     Proves that the result reports the number of pages of the finished document, for a document of several pages and
+    ///     for the three forms of delivery.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_PageCount_Result_IsTheNumberOfPagesOfTheFile()
+    {
+        // Arrange: enough text for several pages
+        var markdown = string.Join("\n\n", Enumerable.Range(0, 40).Select(i => string.Join(' ', Enumerable.Repeat($"para{i}", 60))));
+        MarkdownSource[] sources = [new("doc.md", markdown)];
+        var compiler = new PrintMarkCompiler();
+        using var stream = new MemoryStream();
+
+        // Act
+        var bytes = compiler.Compile(sources, out var bytesResult);
+        var streamResult = compiler.Compile(sources, stream);
+
+        // Assert
+        using var pdf = PdfReadback.Open(bytes);
+        Assert.True(pdf.PageCount > 2);
+        Assert.Equal(pdf.PageCount, bytesResult.PageCount);
+        Assert.Equal(pdf.PageCount, streamResult.PageCount);
+    }
+
+    /// <summary>
+    ///     Proves that the look of a document is layered: the built-in theme, then the theme files of the project, then the
+    ///     overrides of the project, each changing only what it names.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Themes_BuiltInThemeFileAndOverrides_LayerInThatOrder()
+    {
+        // Arrange: three projects over the same file: no theme, a theme file for the footer, and the same with an override
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "Body text.\n");
+        Write(scratch, "t.yaml", "printmark-theme: 1\npage-templates:\n  default:\n    footer: {all: {center: \"Theme {page}\"}}\n");
+        Write(scratch, "builtin.yaml", "printmark: 1\nfiles: [a.md]\nmetadata: {title: Guide}\n");
+        Write(scratch, "theme.yaml", "printmark: 1\nfiles: [a.md]\nmetadata: {title: Guide}\ntheme: [t.yaml]\n");
+        Write(scratch, "override.yaml", "printmark: 1\nfiles: [a.md]\nmetadata: {title: Guide}\ntheme: [t.yaml]\noverrides:\n  page-templates:\n    default:\n      footer: {all: {center: \"Override {page}\"}}\n");
+
+        // Act
+        using var builtIn = CompileProject(scratch, "builtin.yaml", out _);
+        using var themed = CompileProject(scratch, "theme.yaml", out _);
+        using var overridden = CompileProject(scratch, "override.yaml", out _);
+
+        // Assert: the footer follows the highest layer that names it, and the header of the built-in theme stays everywhere
+        Assert.Contains("Page 1 of 1", builtIn.Text(0), StringComparison.Ordinal);
+        Assert.Contains("Theme 1", themed.Text(0), StringComparison.Ordinal);
+        Assert.DoesNotContain("Page 1 of 1", themed.Text(0), StringComparison.Ordinal);
+        Assert.Contains("Override 1", overridden.Text(0), StringComparison.Ordinal);
+        Assert.DoesNotContain("Theme 1", overridden.Text(0), StringComparison.Ordinal);
+        Assert.All([builtIn, themed, overridden], pdf => Assert.Contains("Guide", pdf.Lines(0).First(l => l.Top < 72).Text, StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Proves that a misspelled key and an invalid value of a theme file are reported with the file and the line, and
+    ///     that the project that names the theme cannot be compiled until the value is fixed.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Themes_UnknownKeyAndInvalidValue_AreReportedWithFileAndLine()
+    {
+        // Arrange: line 2 is a misspelled section, and line 4 is a size that is not a number
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "t.yaml", "printmark-theme: 1\ntypographic: {kerning: false}\nstyles:\n  body: {size: huge}\n");
+        Write(scratch, "a.md", "Text.\n");
+        Write(scratch, "printmark.yaml", "printmark: 1\nfiles: [a.md]\ntheme: [t.yaml]\n");
+        using var scope = Scope.Trusted(scratch.Path);
+
+        // Act
+        var project = PrintMarkProject.Load(scope, "printmark.yaml");
+
+        // Assert: the unknown key is a warning with a hint, the invalid value is an error, both name file and line
+        var unknown = Assert.Single(project.Diagnostics, d => d.Code == DiagnosticCodes.UnknownKey);
+        Assert.Equal((DiagnosticSeverity.Warning, 2), (unknown.Severity, unknown.Line));
+        Assert.EndsWith("t.yaml", unknown.Source, StringComparison.Ordinal);
+        Assert.Contains("typography", unknown.Message, StringComparison.Ordinal);
+        var invalid = Assert.Single(project.Diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.Equal(4, invalid.Line);
+        Assert.EndsWith("t.yaml", invalid.Source, StringComparison.Ordinal);
+        Assert.Contains("'size'", invalid.Message, StringComparison.Ordinal);
+        Assert.True(project.HasErrors);
+    }
+
+    /// <summary>
+    ///     Proves the look of the sample theme, which is a page template: a mirrored footer <c>Page X of Y</c>, a double rule
+    ///     under the header and a single rule above the footer, header text swapped on left-hand pages, and a frame that
+    ///     moves with the gutter.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_PageTemplates_SampleTheme_DrawsFurnitureRulesAndMirroredFrame()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        File.Copy(Path.Join(AppContext.BaseDirectory, "Samples", "themes", "build-notes.theme.yaml"), Path.Join(scratch.Path, "t.yaml"));
+        var body = string.Join(' ', Enumerable.Range(0, 40).Select(i => "word" + (i % 17)));
+        Write(scratch, "a.md", $"# Alpha\n\nAlpha text. {body}\n\n# Beta\n\nBeta text. {body}\n\n# Gamma\n\nGamma text. {body}\n");
+
+        // Act
+        using var pdf = Build(scratch, """
+            printmark: 1
+            theme: [t.yaml]
+            metadata: {title: Guide, docnumber: DN, version: "1", company: Acme, customer: Client, company-address: Addr, docrev: B}
+            files: [a.md]
+            """, out var result);
+
+        // Assert: three pages (every level-1 heading starts a page), and "Page X of Y" counts all of them
+        Assert.Equal(3, pdf.PageCount);
+        Assert.Empty(pdf.AccessibilityIssues);
+        Assert.Contains("Page 1 of 3", pdf.Text(0), StringComparison.Ordinal);
+        Assert.Contains("Page 2 of 3", pdf.Text(1), StringComparison.Ordinal);
+        Assert.Contains("Page 3 of 3", pdf.Text(2), StringComparison.Ordinal);
+        Assert.True(pdf.Lines(0).First(l => l.Text.Contains("DN-1", StringComparison.Ordinal)).Left < 100, "the right-hand page header id starts at the left");
+        Assert.True(pdf.Lines(1).First(l => l.Text.Contains("DN-1", StringComparison.Ordinal)).Left > 300, "the left-hand page header id is on the right");
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+
+        // The rules: two header lines and one footer line, as wide as the frame, which moves by the gutter
+        var recto = pdf.Rectangles(0);
+        var verso = pdf.Rectangles(1);
+        Assert.Equal(3, recto.Count);
+        Assert.All(recto, r => Assert.Equal(450, r.Width, 0.5));
+        Assert.All(recto, r => Assert.Equal(90, r.Left, 0.5));
+        Assert.All(verso, r => Assert.Equal(72, r.Left, 0.5));
+    }
+
+    /// <summary>
+    ///     Proves that each part of a document gets the pages of the template that it names: a part with another template
+    ///     starts a page, a part without one continues with the default template, and the page count covers all parts.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_PageTemplates_PartsUseTheirTemplatesAndCountTogether()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "First part.\n");
+        Write(scratch, "b.md", "Second part.\n");
+        Write(scratch, "c.md", "Third part.\n");
+
+        // Act
+        using var pdf = Build(scratch, """
+            printmark: 1
+            parts:
+              - {id: one, files: [a.md], template: plain}
+              - {id: two, files: [b.md]}
+              - {id: three, files: [c.md], start: next}
+            overrides:
+              page-templates:
+                plain: {footer: {all: {center: "P{page}/{pages} {part}"}}}
+            """, out var result);
+
+        // Assert: a different template and start: next both start pages; the other parts use the default footer
+        Assert.Equal(3, pdf.PageCount);
+        Assert.Contains("P1/3 one", pdf.Text(0), StringComparison.Ordinal);
+        Assert.Contains("Page 2 of 3", pdf.Text(1), StringComparison.Ordinal);
+        Assert.Contains("Page 3 of 3", pdf.Text(2), StringComparison.Ordinal);
+        Assert.Contains("Second part.", pdf.Text(1), StringComparison.Ordinal);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+    }
+
+    /// <summary>
+    ///     Proves that a page template with a landscape orientation gives its part pages of that size in the same file,
+    ///     with the footer centered on the wide page and inside it.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_PageTemplates_LandscapeTemplate_GivesItsPartItsOwnMediaBox()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "Portrait part.\n");
+        Write(scratch, "b.md", "Landscape part.\n");
+        Write(scratch, "c.md", "Back to portrait.\n");
+
+        // Act
+        using var pdf = Build(scratch, """
+            printmark: 1
+            parts:
+              - {id: one, files: [a.md]}
+              - {id: two, files: [b.md], template: wide}
+              - {id: three, files: [c.md], template: body, start: next}
+            overrides: {page-templates: {wide: {orientation: landscape}}}
+            """, out var result);
+
+        // Assert
+        Assert.Equal(3, pdf.PageCount);
+        Assert.Equal((612.0, 792.0), (Math.Round(pdf.Document.Pages[0].MediaBox.Width), Math.Round(pdf.Document.Pages[0].MediaBox.Height)));
+        Assert.Equal((792.0, 612.0), (Math.Round(pdf.Document.Pages[1].MediaBox.Width), Math.Round(pdf.Document.Pages[1].MediaBox.Height)));
+        Assert.Equal(612, pdf.Document.Pages[2].MediaBox.Width, 0.01);
+        Assert.Contains("Landscape part.", pdf.Text(1), StringComparison.Ordinal);
+        var footer = pdf.Lines(1).First(l => l.Text.Contains("Page 2 of 3", StringComparison.Ordinal));
+        Assert.Equal(396, (footer.Left + footer.Right) / 2, 2);
+        Assert.True(footer.Top > 500 && footer.Top < 612);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+    }
+
+    /// <summary>
+    ///     Proves that a template that does not exist is reported, and that a first-page template with another content width
+    ///     than its part is reported too, both with the name of the template.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_PageTemplates_UnknownTemplateAndWidthMismatch_AreReported()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "A.\n");
+        Write(scratch, "b.md", "B.\n");
+
+        // Act
+        using var pdf = Build(scratch, """
+            printmark: 1
+            parts:
+              - {id: one, files: [a.md], template: missing}
+              - {id: two, files: [b.md], template: big, first-template: narrow, start: next}
+            overrides:
+              page-templates:
+                big: {size: a4}
+                narrow: {size: a4, margins: {left: 3in}}
+            """, out var result);
+
+        // Assert: a different page size alone is fine; a first-page template with another content width is not
+        Assert.False(result.Success);
+        Assert.Contains(result.Diagnostics, d => d.Code == DiagnosticCodes.UnknownTemplate && d.Message.Contains("missing", StringComparison.Ordinal));
+        Assert.Contains(result.Diagnostics, d => d.Code == DiagnosticCodes.GeometryMismatch && d.Message.Contains("narrow", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Proves that the fields of a header and a footer are replaced by the title, the document number, the version, the
+    ///     date, the page numbers, and any other metadata key of the document.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_HeaderFields_NamedFieldsAndAnyMetadataKey_AreSubstituted()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "# Alpha\n\nText.\n");
+
+        // Act
+        using var pdf = Build(scratch, """
+            printmark: 1
+            files: [a.md]
+            metadata: {title: Guide, docnumber: DN-7, version: "3", date: 2026-03-04, customer: Acme}
+            overrides:
+              page-templates:
+                default:
+                  header: {all: {left: "{title}|{docnumber}|{version}|{date}", right: "{customer}"}}
+                  footer: {all: {center: "{page}/{pages}"}}
+            """, out var result);
+
+        // Assert
+        var header = pdf.Lines(0).First(l => l.Text.Contains("DN-7", StringComparison.Ordinal));
+        Assert.Matches(@"Guide\|DN-7\|3\|2026", header.Text);
+        Assert.Contains("Acme", pdf.Text(0), StringComparison.Ordinal);
+        Assert.Contains("1/1", pdf.Text(0), StringComparison.Ordinal);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+    }
+
+    /// <summary>
+    ///     Proves that the field <c>{section}</c> follows the level-one headings, so that each page names its chapter.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_HeaderFields_SectionField_FollowsLevelOneHeadings()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "# Alpha\n\nAlpha text.\n\n# Beta\n\nBeta text.\n\n# Gamma\n\nGamma text.\n");
+
+        // Act
+        using var pdf = Build(scratch, """
+            printmark: 1
+            files: [a.md]
+            overrides:
+              styles: {h1: {start: next}}
+              page-templates: {default: {header: {all: {left: "Sec: {section}"}}}}
+            """, out _);
+
+        // Assert
+        Assert.Equal(3, pdf.PageCount);
+        Assert.Contains("Sec: Alpha", pdf.Text(0), StringComparison.Ordinal);
+        Assert.Contains("Sec: Beta", pdf.Text(1), StringComparison.Ordinal);
+        Assert.Contains("Sec: Gamma", pdf.Text(2), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves page runs: a cover and a preface in lower Roman numerals, the body in Arabic numerals from 1, with the PDF
+    ///     page labels and <c>Page X of Y</c> counted per run.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_PageNumbering_PageRuns_WriteLabelsAndCountPerRun()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "pref.md", "Preface.\n");
+        Write(scratch, "a.md", "Body one.\n\n## More\n\nBody two.\n");
+
+        // Act
+        using var pdf = Build(scratch, """
+            printmark: 1
+            page-runs:
+              front: {style: lower-roman}
+              main: {style: arabic, start: 1}
+            parts:
+              - {id: cover, kind: cover, run: front}
+              - {id: preface, files: [pref.md], run: front, template: body, start: next}
+              - {id: body, files: [a.md], start: next}
+            overrides: {styles: {h2: {start: next}}}
+            """, out var result);
+
+        // Assert: cover i, preface ii, body 1 and 2
+        Assert.Equal(4, pdf.PageCount);
+        Assert.Equal("i,ii,1,2", Labels(pdf));
+        Assert.Contains("Page ii of 2", pdf.Text(1), StringComparison.Ordinal);
+        Assert.Contains("Page 1 of 2", pdf.Text(2), StringComparison.Ordinal);
+        Assert.Contains("Page 2 of 2", pdf.Text(3), StringComparison.Ordinal);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves the other label settings of a run: a prefix, a start value, upper-case letters, and a run that restarts.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_PageNumbering_PrefixStartAndRestart_ShapeTheLabels()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        foreach (var name in new[] { "a", "b", "c", "d", "e" })
+        {
+            Write(scratch, $"{name}.md", $"{name.ToUpperInvariant()}.\n");
+        }
+
+        // Act
+        using var pdf = Build(scratch, """
+            printmark: 1
+            page-runs:
+              main: {style: arabic, start: 5}
+              app: {style: upper-alpha, prefix: "App-", start: 1}
+            parts:
+              - {id: a, files: [a.md]}
+              - {id: b, files: [b.md], start: next}
+              - {id: c, files: [c.md], start: next, run: app}
+              - {id: d, files: [d.md], start: next, run: app}
+              - {id: e, files: [e.md], start: next, run: app, restart: true}
+            """, out _);
+
+        // Assert
+        Assert.Equal("5,6,App-A,App-B,App-A", Labels(pdf));
+        Assert.Contains("Page App-B of 2", pdf.Text(3), StringComparison.Ordinal);
+        Assert.Contains("Page 6 of 2", pdf.Text(1), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that without page runs no page labels are written, and that the cover counts as page 1.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_PageNumbering_NoPageRuns_NoLabels_CoverCountsAsPageOne()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "Body.\n");
+
+        // Act
+        using var pdf = Build(scratch, "printmark: 1\nparts:\n  - {id: cover, kind: cover}\n  - {id: body, files: [a.md]}\n", out _);
+
+        // Assert
+        Assert.Equal(2, pdf.PageCount);
+        Assert.Null(pdf.Document.PageLabels);
+        Assert.Equal(string.Empty, pdf.Text(0).Trim());
+        Assert.Contains("Page 2 of 2", pdf.Text(1), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a part that asks to start on a right-hand page gets a blank left-hand page in front of it when the
+    ///     previous part ends on a right-hand page, that the blank page has no furniture, and that it takes a number.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_PartTemplates_StartRecto_InsertsCountedBlankVerso()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "First part.\n");
+        Write(scratch, "b.md", "Second part.\n");
+
+        // Act
+        using var pdf = Build(scratch, "printmark: 1\nparts:\n  - {id: one, files: [a.md]}\n  - {id: two, files: [b.md], start: recto}\n", out var result);
+
+        // Assert: page 2 is blank and counts, so the next page is page 3 of 3
+        Assert.Equal(3, pdf.PageCount);
+        Assert.Contains("First part.", pdf.Text(0), StringComparison.Ordinal);
+        Assert.Equal(string.Empty, pdf.Text(1).Trim());
+        Assert.Contains("Second part.", pdf.Text(2), StringComparison.Ordinal);
+        Assert.Contains("Page 3 of 3", pdf.Text(2), StringComparison.Ordinal);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves that a part that asks to start on a left-hand page and would begin on page 1 starts on page 2, behind a
+    ///     blank page.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_PartTemplates_StartVerso_FirstPart_GetsBlankPageInFront()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "Only part.\n");
+
+        // Act
+        using var pdf = Build(scratch, "printmark: 1\nparts:\n  - {id: one, files: [a.md], start: verso}\n", out _);
+
+        // Assert
+        Assert.Equal(2, pdf.PageCount);
+        Assert.Equal(string.Empty, pdf.Text(0).Trim());
+        Assert.Contains("Only part.", pdf.Text(1), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the numbering of a run decides whether an inserted blank page is numbered: with <c>blanks: skip</c>
+    ///     the blank page has no label and is not counted.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_PartTemplates_BlanksSkip_BlankPageTakesNoNumber()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "First part.\n");
+        Write(scratch, "b.md", "Second part.\n");
+
+        // Act
+        using var pdf = Build(scratch, """
+            printmark: 1
+            page-runs: {main: {style: arabic, start: 1, blanks: skip}}
+            parts:
+              - {id: one, files: [a.md]}
+              - {id: two, files: [b.md], start: recto}
+            """, out _);
+
+        // Assert
+        Assert.Equal(3, pdf.PageCount);
+        Assert.Equal("1,,2", Labels(pdf));
+        Assert.Contains("Page 1 of 2", pdf.Text(0), StringComparison.Ordinal);
+        Assert.Contains("Page 2 of 2", pdf.Text(2), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that with one part per file every file starts on a right-hand page behind blank left-hand pages, with
+    ///     the fields of the part (chapter number, title, identifier, and file) in each header.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_PartTemplates_EachFile_MakesOnePartPerFileWithBlankVersos()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "chapters/one.md", "# Alpha\n\nText one.\n");
+        Write(scratch, "chapters/two.md", "# Beta\n\nText two.\n");
+        Write(scratch, "chapters/three.md", "---\ntitle: Gamma Title\n---\n\n# Gamma\n\nText three.\n");
+
+        // Act
+        using var pdf = Build(scratch, """
+            printmark: 1
+            parts:
+              - {id: ch, files: ["chapters/*.md"], each-file: true, start: recto}
+            overrides:
+              page-templates: {default: {header: {all: {left: "Ch {part.chapter}: {part.title} [{part.id}] {part.file}"}}}}
+            """, out var result);
+
+        // Assert: files in ordinal order (one, three, two), chapters on pages 1, 3, 5
+        Assert.Equal(5, pdf.PageCount);
+        Assert.Contains("Ch 1: Alpha [ch-1] one", pdf.Text(0), StringComparison.Ordinal);
+        Assert.Contains("Ch 2: Gamma Title [ch-2] three", pdf.Text(2), StringComparison.Ordinal);
+        Assert.Contains("Ch 3: Beta [ch-3] two", pdf.Text(4), StringComparison.Ordinal);
+        Assert.Equal(string.Empty, pdf.Text(1).Trim());
+        Assert.Equal(string.Empty, pdf.Text(3).Trim());
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+    }
+
+    // ----- Attachments, PDF/A, and custom fonts -----
+
+    /// <summary>
+    ///     Creates the two sources of the attachment and PDF/A scenarios, which sit in a folder.
+    /// </summary>
+    /// <returns>The sources.</returns>
+    private static MarkdownSource[] AttachmentSources() =>
+        [new("docs/a.md", "# Alpha\n\nAlpha text with a [link](https://example.com).\n"), new("docs/b.md", "# Beta\n\nBeta \u00E9\u00E8 text.\n")];
+
+    /// <summary>
+    ///     Proves that the source files are embedded as associated files that state their relation to the document: each
+    ///     under its name relative to the common folder of the sources (never the working folder), as UTF-8 text with the
+    ///     media type of Markdown, with a valid checksum.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Attachments_Sources_AreEmbeddedAsAssociatedFiles()
+    {
+        // Arrange
+        var sources = AttachmentSources();
+
+        // Act
+        var bytes = new PrintMarkCompiler(new CompileOptions { AttachSources = true, CreationDate = GivenDate }).Compile(sources, out _);
+
+        // Assert
+        using var pdf = PdfReadback.Open(bytes);
+        var files = pdf.Document.EmbeddedFiles.ToList();
+        Assert.Equal(["a.md", "b.md"], files.Select(f => f.Name));
+        for (var i = 0; i < files.Count; i++)
+        {
+            Assert.Equal("text/markdown", files[i].MediaType);
+            Assert.Equal("Source", files[i].Relationship?.ToString());
+            Assert.Equal(GivenDate, files[i].Created);
+            Assert.True(files[i].VerifyCheckSum());
+            Assert.Equal(new UTF8Encoding(false).GetBytes(sources[i].Text), files[i].GetBytes().ToArray());
+        }
+
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves that a project lists the files to embed: the sources, the project and theme files, and extra files with
+    ///     the name, description, media type, and relationship that the project gives them, and that without the settings
+    ///     nothing is embedded.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Attachments_Project_EmbedsSourcesProjectFilesAndExtraFiles()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "# A\n\ntext\n");
+        Write(scratch, "t.theme.yaml", "printmark-theme: 1\nname: T\n");
+        Write(scratch, "data/results.csv", "a,b\n1,2\n");
+        const string Yaml = """
+            printmark: 1
+            metadata: {title: P, date: 2026-11-30}
+            theme: [t.theme.yaml]
+            pdfa: a3b
+            attachments:
+              sources: true
+              project-files: true
+              files:
+                - data/results.csv
+                - {path: a.md, name: extra/readme.md, description: A copy, media-type: text/plain, relationship: supplement}
+            parts: [{id: a, files: [a.md]}]
+            """;
+
+        // Act
+        using var pdf = Build(scratch, Yaml, out _);
+        using var off = Build(scratch, Yaml, out _, new CompileOptions { PdfA = PdfALevel.None, AttachSources = false, CompressStreams = false });
+        Write(scratch, "none.yaml", "printmark: 1\nparts: [{id: a, files: [a.md]}]\n");
+        using var none = CompileProject(scratch, "none.yaml", out _);
+
+        // Assert
+        var files = pdf.Document.EmbeddedFiles.ToDictionary(f => f.Name!);
+        Assert.Equal(["a.md", "data/results.csv", "extra/readme.md", "printmark.yaml", "t.theme.yaml"], files.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal("Source", files["a.md"].Relationship?.ToString());
+        Assert.Equal("Source", files["printmark.yaml"].Relationship?.ToString());
+        Assert.Equal("text/csv", files["data/results.csv"].MediaType);
+        Assert.Equal("Supplement", files["data/results.csv"].Relationship?.ToString());
+        Assert.Equal(("text/plain", "A copy"), (files["extra/readme.md"].MediaType, files["extra/readme.md"].Description));
+        Assert.All(files.Values, f => Assert.Equal(GivenDate, f.Modified));
+
+        // The options win over the project, and a project without the settings embeds nothing
+        Assert.DoesNotContain(off.Document.EmbeddedFiles, f => f.Name == "a.md");
+        Assert.Empty(none.Document.EmbeddedFiles);
+    }
+
+    /// <summary>
+    ///     Proves that a file that cannot be embedded is reported when the project is loaded: a missing file is an error, and
+    ///     so is a name that two attachments share.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Attachments_MissingFileAndDuplicateName_AreReported()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "# A\n");
+        Write(scratch, "x/data.csv", "1\n");
+        Write(scratch, "y/data.csv", "2\n");
+        Write(scratch, "missing.yaml", "printmark: 1\nattachments: {files: [missing.bin]}\nparts: [{id: a, files: [a.md]}]\n");
+        Write(scratch, "dup.yaml", "printmark: 1\nattachments:\n  files:\n    - {path: x/data.csv, name: data.csv}\n    - {path: y/data.csv, name: data.csv}\nparts: [{id: a, files: [a.md]}]\n");
+        using var scope = Scope.Trusted(scratch.Path);
+
+        // Act
+        var missing = PrintMarkProject.Load(scope, "missing.yaml");
+        var duplicate = PrintMarkProject.Load(scope, "dup.yaml");
+
+        // Assert
+        Assert.True(missing.HasErrors);
+        Assert.Contains(missing.Diagnostics, d => d.Severity == DiagnosticSeverity.Error && d.Message.Contains("missing.bin", StringComparison.Ordinal));
+        Assert.True(duplicate.HasErrors);
+        Assert.Contains(duplicate.Diagnostics, d => d.Severity == DiagnosticSeverity.Error && d.Message.Contains("'data.csv' is used more than once", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Proves that each PDF/A-3 level (a3a, a3b, a3u) identifies the file with its conformance letter next to the
+    ///     PDF/UA identification, that the checkers of the file find nothing, and that the given dates are kept.
+    /// </summary>
+    /// <param name="level">The conformance level to ask for.</param>
+    /// <param name="letter">The conformance letter that the file must carry.</param>
+    [Theory]
+    [InlineData(PdfALevel.A3a, "A")]
+    [InlineData(PdfALevel.A3b, "B")]
+    [InlineData(PdfALevel.A3u, "U")]
+    public void PrintMarkLibrary_PdfA_EachLevel_IdentifiesTheFileAndPassesTheCheckers(PdfALevel level, string letter)
+    {
+        // Act
+        var bytes = new PrintMarkCompiler(new CompileOptions { PdfA = level, CreationDate = GivenDate, CompressStreams = false, Title = "Doc" })
+            .Compile(AttachmentSources(), out var result);
+
+        // Assert
+        using var pdf = PdfReadback.Open(bytes);
+        var claim = pdf.Document.GetXmpInfo()?.PdfA;
+        Assert.Equal((3, letter), (claim?.Part ?? 0, claim?.Conformance));
+        Assert.Equal(1, pdf.Document.GetXmpInfo()?.PdfUaPart);
+        Assert.Empty(PdfAChecker.Check(pdf.Document));
+        Assert.Empty(pdf.AccessibilityIssues);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.Equal(GivenDate, pdf.Document.Info.CreationDate);
+        Assert.Equal(GivenDate, pdf.Document.Info.ModificationDate);
+    }
+
+    /// <summary>
+    ///     Proves that a document that nobody asked to identify as PDF/A carries no PDF/A identification, no attachment, and
+    ///     the same bytes as a document compiled with the settings off.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_PdfA_Default_LeavesTheOutputAsItWas()
+    {
+        // Act
+        var plain = new PrintMarkCompiler(Uncompressed).Compile(AttachmentSources(), out _);
+        var none = new PrintMarkCompiler(new CompileOptions { CompressStreams = false, PdfA = PdfALevel.None, AttachSources = false }).Compile(AttachmentSources(), out _);
+
+        // Assert
+        Assert.Equal(plain, none);
+        using var pdf = PdfReadback.Open(plain);
+        Assert.Null(pdf.Document.GetXmpInfo()?.PdfA);
+        Assert.Empty(pdf.Document.EmbeddedFiles);
+        Assert.DoesNotContain("pdfaid", pdf.Raw, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves the one exception to "a date only when supplied": a PDF/A file needs a date, so without one the fixed date
+    ///     1970-01-01 is recorded and reported with an information, the clock is never read (two compiles are identical),
+    ///     and a file without PDF/A and without a date has no date at all.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_PdfA_WithoutDate_RecordsTheFixedDateAndNeverTheClock()
+    {
+        // Arrange
+        var archive = new CompileOptions { PdfA = PdfALevel.A3u, CompressStreams = false };
+
+        // Act
+        var first = new PrintMarkCompiler(archive).Compile(AttachmentSources(), out var result);
+        var second = new PrintMarkCompiler(archive).Compile(AttachmentSources(), out _);
+        using var plain = PdfReadback.Open(new PrintMarkCompiler(Uncompressed).Compile(AttachmentSources(), out var plainResult));
+
+        // Assert
+        Assert.Equal(first, second);
+        using var pdf = PdfReadback.Open(first);
+        Assert.Equal(DateTimeOffset.UnixEpoch, pdf.Document.Info.CreationDate);
+        var info = Assert.Single(result.Diagnostics, d => d.Code == DiagnosticCodes.NoDocumentDate);
+        Assert.Equal(DiagnosticSeverity.Info, info.Severity);
+        Assert.Null(plain.Document.Info.CreationDate);
+        Assert.DoesNotContain(plainResult.Diagnostics, d => d.Code == DiagnosticCodes.NoDocumentDate);
+    }
+
+    /// <summary>
+    ///     Proves that a PDF/A level together with empty signature fields is refused: an error, and the file carries no
+    ///     PDF/A claim, because an empty field has no appearance and a claim that cannot be met is worse than none.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_PdfA_WithSignatureFields_IsAnErrorAndWritesNoClaim()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "# Intro\n\nBody.\n");
+
+        // Act
+        using var pdf = Build(scratch, """
+            printmark: 1
+            metadata:
+              title: Doc
+              date: 2026-01-01
+              approver:
+                - {name: Person 1, role: Role}
+            pdfa: a3u
+            parts:
+              - {id: a, files: [a.md]}
+              - {id: sign, kind: signatories, signature-fields: true}
+            """, out var result);
+
+        // Assert
+        Assert.False(result.Success);
+        var problem = Assert.Single(result.Diagnostics, d => d.Code == DiagnosticCodes.SignatoryProblem && d.Message.Contains("6.3.3", StringComparison.Ordinal));
+        Assert.Equal(DiagnosticSeverity.Error, problem.Severity);
+        Assert.Null(pdf.Document.GetXmpInfo()?.PdfA);
+        Assert.DoesNotContain("pdfaid", pdf.Raw, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the PDF/A check finds nothing to report in a document that follows its rules, also when strict mode
+    ///     would turn a finding into an error.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_PdfA_ConformingDocument_ReportsNoFindingEvenWhenStrict()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "# Alpha\n\nText.\n");
+
+        // Act
+        using var pdf = Build(scratch, "printmark: 1\nstrict: true\nmetadata: {title: Doc, date: 2026-01-01}\npdfa: a3u\nfiles: [a.md]\n", out var result);
+
+        // Assert
+        Assert.True(result.Success);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code == DiagnosticCodes.PdfAFinding);
+        Assert.Equal("U", pdf.Document.GetXmpInfo()?.PdfA?.Conformance);
+    }
+
+    /// <summary>
+    ///     Proves that a TrueType family named by a theme is found next to the theme file, used by a style, and embedded,
+    ///     and that a font file that is not a font is reported as an error.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_CustomFonts_TrueTypeFont_IsLoadedUsedAndBadFontIsReported()
+    {
+        // Arrange: a copy of a bundled TrueType font under another name stands for a custom font
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        using (var resource = typeof(PrintMarkCompiler).Assembly.GetManifestResourceStream("DemaConsulting.PrintMark.Fonts.LiberationSerif-Regular.ttf")!)
+        {
+            Directory.CreateDirectory(Path.Join(scratch.Path, "themes", "fonts"));
+            using var file = File.Create(Path.Join(scratch.Path, "themes", "fonts", "Body-Regular.ttf"));
+            resource.CopyTo(file);
+        }
+
+        Write(scratch, "themes/t.yaml", "printmark-theme: 1\nfonts: {body: {regular: fonts/Body-Regular.ttf}}\nstyles: {body: {font: body}}\n");
+        Write(scratch, "a.md", "Custom font text.\n");
+        Write(scratch, "themes/bad.yaml", "printmark-theme: 1\nfonts: {junk: {regular: fonts/junk.ttf}}\n");
+        Write(scratch, "themes/fonts/junk.ttf", "this is not a font");
+        Write(scratch, "bad.yaml", "printmark: 1\nfiles: [a.md]\ntheme: [themes/bad.yaml]\n");
+        using var scope = Scope.Trusted(scratch.Path);
+
+        // Act
+        using var pdf = Build(scratch, "printmark: 1\nfiles: [a.md]\ntheme: [themes/t.yaml]\n", out var result);
+        var bad = PrintMarkProject.Load(scope, "bad.yaml");
+
+        // Assert
+        Assert.Contains("LiberationSerif", pdf.Lines(0).First(l => l.Text.Contains("Custom", StringComparison.Ordinal)).FontName, StringComparison.Ordinal);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code == DiagnosticCodes.FontProblem);
+        Assert.True(bad.HasErrors);
+        Assert.Contains(bad.Diagnostics, d => d.Code == DiagnosticCodes.FontProblem && d.Severity == DiagnosticSeverity.Error && d.Message.Contains("junk.ttf", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Proves that an OpenType family with CFF outlines (<c>.otf</c>) is used and embedded as a subset of its characters:
+    ///     no diagnostic, a subset tag on the font, and a font program that is a fraction of the font file.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_CustomFonts_CffFont_IsSubsetWithoutDiagnostic()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Directory.CreateDirectory(Path.Join(scratch.Path, "themes", "fonts"));
+        File.Copy(Path.Join(AppContext.BaseDirectory, "Fixtures", "Fonts", "PrintMarkTestCff-Regular.otf"), Path.Join(scratch.Path, "themes", "fonts", "Body-Regular.otf"));
+        Write(scratch, "themes/t.yaml", "printmark-theme: 1\nfonts: {body: {regular: fonts/Body-Regular.otf}}\nstyles: {body: {font: body}}\n");
+        Write(scratch, "a.md", "Custom CFF font text AVATAR.\n");
+
+        // Act
+        using var pdf = Build(scratch, "printmark: 1\nfiles: [a.md]\ntheme: [themes/t.yaml]\n", out var result);
+
+        // Assert: no PM0018 of any severity, the text is drawn with the CFF font, embedded as a subset
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code == DiagnosticCodes.FontProblem);
+        Assert.Matches("^[A-Z]{6}\\+", pdf.Lines(0).First(l => l.Text.Contains("Custom", StringComparison.Ordinal)).FontName);
+        var fontSize = new FileInfo(Path.Join(scratch.Path, "themes", "fonts", "Body-Regular.otf")).Length;
+        var program = Regex.Match(pdf.Raw, "/Subtype /CIDFontType0C[^>]*?/Length (\\d+)");
+        Assert.True(program.Success, "the font program is a CID-keyed CFF subset");
+        Assert.True(long.Parse(program.Groups[1].Value, CultureInfo.InvariantCulture) < fontSize / 2, $"the font program holds a subset of the {fontSize} byte font");
+    }
+
+    /// <summary>
+    ///     Proves that a font file outside the allowed roots of the file scope is refused when the project is loaded.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_CustomFonts_FontOutsideTheScope_IsRefused()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        using var outside = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "p/t.yaml", $"printmark-theme: 1\nfonts: {{body: {{regular: \"{outside.Path.Replace('\\', '/')}/x.ttf\"}}}}\n");
+        Write(outside, "x.ttf", "x");
+        Write(scratch, "p/a.md", "A.\n");
+        Write(scratch, "p/printmark.yaml", "printmark: 1\nfiles: [a.md]\ntheme: [t.yaml]\n");
+        using var scope = Scope.Create(new ScopeOptions { BaseDirectory = Path.Join(scratch.Path, "p"), LinkMode = LinkMode.Within, Roots = ["."] });
+
+        // Act
+        var project = PrintMarkProject.Load(scope, "printmark.yaml");
+
+        // Assert
+        Assert.True(project.HasErrors);
+        Assert.Contains(project.Diagnostics, d => d.Code == DiagnosticCodes.FontProblem);
+    }
+
+    // ----- Content constructs: pictures, code, admonitions, tables, contents, destinations, project parts -----
+
+    /// <summary>
+    ///     Proves that raster pictures (PNG and JPEG) and a vector picture (SVG) that are found next to the Markdown file and
+    ///     stand alone in a paragraph are embedded as numbered figures with their captions, each as an image of the file
+    ///     with its alternative text in the structure.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Images_RasterAndVectorFigures_AreEmbeddedWithCaptionsAndAlternativeText()
+    {
+        // Arrange: a PNG, a JPEG, and an SVG picture, each in a paragraph of its own, and a picture with neither alternative
+        // text nor title
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "docs/guide.md", "# Guide\n\n![Red square](red.png)\n\n![Photo](photo.jpg)\n\n![Blue logo](logo.svg)\n\n![](deco.png)\n");
+        File.WriteAllBytes(Path.Join(scratch.Path, "docs", "red.png"), TestImages.Png(20, 20));
+        File.WriteAllBytes(Path.Join(scratch.Path, "docs", "deco.png"), TestImages.Png(10, 10));
+        File.WriteAllBytes(Path.Join(scratch.Path, "docs", "photo.jpg"), TestImages.Jpeg(30, 18));
+        Write(scratch, "docs/logo.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"60\" height=\"30\" viewBox=\"0 0 60 30\"><rect width=\"60\" height=\"30\" fill=\"#2060c0\"/></svg>");
+        using var scope = Scope.Trusted(scratch.Path);
+
+        // Act
+        using var pdf = Compile([MarkdownSource.FromFile(scope, "docs/guide.md")], new CompileOptions { ImageScope = scope }, out var result);
+
+        // Assert: four images in the file, three figures with numbered captions and alternative text, the fourth is decoration
+        Assert.True(result.Success);
+        Assert.Empty(result.Diagnostics);
+        Assert.Equal(4, Regex.Matches(pdf.Raw, @"/Subtype\s*/Image", RegexOptions.None, TimeSpan.FromSeconds(5)).Count);
+        Assert.Equal(["Red square", "Photo", "Blue logo"], pdf.Elements.Where(e => e.Type == "Figure").Select(e => e.Alt));
+        var text = pdf.FoldedAllText;
+        foreach (var caption in new[] { "Figure 1: Red square", "Figure 2: Photo", "Figure 3: Blue logo" })
+        {
+            Assert.Contains(caption, text, StringComparison.Ordinal);
+        }
+
+        Assert.DoesNotContain("Figure 4", text, StringComparison.Ordinal);
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves that a picture inside running text, which cannot be placed, is replaced by its alternative text in the
+    ///     sentence and reported once with the file and the line, so that the author can put it on a line of its own.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_InlineImages_PictureInsideText_IsReplacedByItsAlternativeTextAndReported()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "docs/guide.md", "# Guide\n\nBefore ![red square](red.png) after.\n");
+        File.WriteAllBytes(Path.Join(scratch.Path, "docs", "red.png"), TestImages.Png(20, 20));
+        using var scope = Scope.Trusted(scratch.Path);
+
+        // Act
+        using var pdf = Compile([MarkdownSource.FromFile(scope, "docs/guide.md")], new CompileOptions { ImageScope = scope }, out var result);
+
+        // Assert: the sentence reads on with the alternative text, no image is embedded, and one warning names the line
+        Assert.Matches(@"Before\s+red square\s+after\.", pdf.FoldedText(0));
+        Assert.DoesNotContain("/Subtype /Image", pdf.Raw, StringComparison.Ordinal);
+        var warning = Assert.Single(result.Diagnostics);
+        Assert.Equal((DiagnosticSeverity.Warning, "docs/guide.md", 3), (warning.Severity, warning.Source?.Replace('\\', '/'), warning.Line));
+    }
+
+    /// <summary>
+    ///     Proves that a picture that cannot be found, a raster file that cannot be decoded, and a vector file that cannot
+    ///     be drawn are each reported as a warning with the file and the line of the picture, and each is replaced by a
+    ///     line of text (the alternative text) without stopping the document.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_PictureProblems_MissingCorruptAndBrokenVector_AreReportedAndReplacedByText()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "docs/guide.md", "# Guide\n\n![Gone picture](gone.png)\n\n![Broken raster](broken.png)\n\n![Broken vector](broken.svg)\n\nThe end.\n");
+        Write(scratch, "docs/broken.png", "not a png at all");
+        Write(scratch, "docs/broken.svg", "<svg><this is not closed");
+        using var scope = Scope.Trusted(scratch.Path);
+
+        // Act
+        using var pdf = Compile([MarkdownSource.FromFile(scope, "docs/guide.md")], new CompileOptions { ImageScope = scope }, out var result);
+
+        // Assert: three warnings at lines 3, 5, and 7 of the file, the text in place of each picture, and a complete document
+        var problems = result.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Warning).ToList();
+        Assert.Equal([3, 5, 7], problems.Select(d => d.Line.GetValueOrDefault()));
+        Assert.All(problems, d => Assert.Equal("docs/guide.md", d.Source?.Replace('\\', '/')));
+        Assert.Equal(DiagnosticCodes.ImageNotFound, problems[0].Code);
+        Assert.Equal(DiagnosticCodes.ImageNotDecodable, problems[1].Code);
+        Assert.Contains(problems[2].Code, new[] { DiagnosticCodes.ImageNotDecodable, DiagnosticCodes.DiagramRenderFailed });
+        var text = pdf.FoldedAllText;
+        foreach (var expected in new[] { "Gone picture", "Broken raster", "Broken vector", "The end." })
+        {
+            Assert.Contains(expected, text, StringComparison.Ordinal);
+        }
+
+        Assert.DoesNotContain(pdf.Elements, e => e.Type == "Figure");
+    }
+
+    /// <summary>
+    ///     Proves that a code fence in each of the five languages is highlighted with colors that a plain fence of the same
+    ///     code does not have, and that the characters of the code are the same with and without highlighting.
+    /// </summary>
+    /// <param name="language">The language that the fence names.</param>
+    /// <param name="code">The code, with at least one token of every highlighted kind of its language.</param>
+    [Theory]
+    [InlineData("csharp", "var total = 1 + 2; // sum\nreturn \"done\";")]
+    [InlineData("powershell", "$items = Get-ChildItem -Path . # list\nWrite-Output \"done $items\"")]
+    [InlineData("json", "{\"name\": \"value\", \"count\": 42, \"ok\": true, \"none\": null}")]
+    [InlineData("yaml", "# comment\nname: value\ncount: 42\nlist: [a, b]\nflag: true")]
+    [InlineData("xml", "<root attr=\"v\">text<!-- note --><![CDATA[raw]]></root>")]
+    public void PrintMarkLibrary_CodeHighlighting_EachLanguage_ColorsTokensAndKeepsTheCode(string language, string code)
+    {
+        // Act
+        using var highlighted = Compile([new MarkdownSource("doc.md", $"```{language}\n{code}\n```\n")], Uncompressed, out var result);
+        using var plain = Compile([new MarkdownSource("doc.md", $"```text\n{code}\n```\n")], Uncompressed, out _);
+
+        // Assert: the code lines are the same, and the highlighted listing has more colors than the plain one
+        Assert.True(result.Success);
+        var codeLines = code.Split('\n');
+        Assert.Equal(codeLines, highlighted.Lines(0).Where(l => l.FontName.Contains("Mono", StringComparison.Ordinal)).Select(l => l.Text));
+        Assert.Equal(plain.FoldedText(0), highlighted.FoldedText(0));
+        Assert.True(FillColors(highlighted) >= FillColors(plain) + 2, $"{language}: {FillColors(highlighted)} colors against {FillColors(plain)} without highlighting");
+    }
+
+    /// <summary>
+    ///     Proves that a block of a custom style (one that the theme defines) is a box with the title and the text of the
+    ///     theme, and that its content is one division of the tagged structure.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Admonitions_CustomStyle_IsBoxedWithThemeTitleAndTagged()
+    {
+        // Arrange: a theme that defines the style "verdict", and a note next to it
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "::: verdict\nThe verdict text.\n:::\n\n::: note\nThe note text.\n:::\n");
+
+        // Act
+        using var pdf = Build(scratch, "printmark: 1\nfiles: [a.md]\noverrides:\n  styles:\n    admonitions:\n      verdict: {title: Final Verdict, fill: \"#FFF3C4\", bar: \"#AA6600\"}\n", out var result);
+
+        // Assert: the title of the theme and the text on a filled box, and the content is a division in the structure
+        Assert.True(result.Success, string.Join("; ", result.Diagnostics.Select(d => d.Message)));
+        var text = pdf.FoldedText(0);
+        Assert.Contains("Final Verdict", text, StringComparison.Ordinal);
+        Assert.Contains("The verdict text.", text, StringComparison.Ordinal);
+        Assert.True(pdf.Rectangles(0).Count >= 2);
+        var division = Assert.Single(pdf.Elements, e => e.Type == "Div" && e.Text.Contains("The verdict text.", StringComparison.Ordinal));
+        Assert.Contains("Final Verdict", division.Text, StringComparison.Ordinal);
+        Assert.Contains(pdf.Elements, e => e.Type == "Div" && e.Text.Contains("The note text.", StringComparison.Ordinal));
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves that a grid table with a cell that spans columns keeps the span: the wide cell is one data cell in the
+    ///     tagged structure, next to the header cells.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Tables_GridTableColumnSpan_IsOneCellInTheStructure()
+    {
+        // Arrange
+        const string Markdown = "+-----+-----+\n| a   | b   |\n+=====+=====+\n| wide      |\n+-----+-----+\n| x   | y   |\n+-----+-----+\n";
+
+        // Act
+        using var pdf = Compile(Markdown, out var result);
+
+        // Assert: two header cells, one cell that holds "wide", and the two cells of the last row
+        Assert.True(result.Success);
+        Assert.Equal(["a", "b"], pdf.Elements.Where(e => e.Type == "TH").Select(e => e.Text));
+        Assert.Equal(["wide", "x", "y"], pdf.Elements.Where(e => e.Type == "TD").Select(e => e.Text));
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code == DiagnosticCodes.UnsupportedTable);
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves that a row span is not supported: the cell is written once, in its own row, none of the content is lost,
+    ///     and the author is told once with an information that names the file and the line.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_TableRowSpans_RowSpan_FallsBackToOneRowAndReportsInfo()
+    {
+        // Arrange: a grid table whose first cell covers two rows
+        const string Markdown = "Intro.\n\n+-------+-------+\n| one   | 1     |\n+       +-------+\n|       | 2     |\n+-------+-------+\n";
+
+        // Act
+        using var pdf = Compile([new MarkdownSource("t.md", Markdown)], new CompileOptions(), out var result);
+
+        // Assert: every cell is in the document once, and exactly one information explains the fallback
+        var cells = pdf.Elements.Where(e => e.Type is "TD" or "TH").Select(e => e.Text).ToList();
+        Assert.Equal(1, cells.Count(c => c == "one"));
+        Assert.Contains("1", cells);
+        Assert.Contains("2", cells);
+        var info = Assert.Single(result.Diagnostics, d => d.Code == DiagnosticCodes.UnsupportedTable);
+        Assert.Equal((DiagnosticSeverity.Info, "t.md"), (info.Severity, info.Source));
+        Assert.True(info.Line > 0);
+        Assert.True(result.Success);
+    }
+
+    /// <summary>
+    ///     Proves that tabs of a code block are expanded to four-column tab stops, that the blank lines at the end of the
+    ///     block are dropped, and that every other character of every line is kept.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_CodeBlocks_TabsAndTrailingBlankLines_AreExpandedAndDropped()
+    {
+        // Arrange: a tab at the start of a line and inside a line, and two blank lines at the end of the block
+        const string Markdown = "```\n\tindented\nab\tc\n\n\n```\n\nAfter.\n";
+
+        // Act
+        using var pdf = Compile(Markdown, out _);
+
+        // Assert: spaces up to the next tab stop of four columns, and no row for the trailing blank lines
+        var code = pdf.Lines(0).Where(l => l.FontName.Contains("Mono", StringComparison.Ordinal)).ToList();
+        Assert.Equal(["    indented", "ab  c"], code.Select(l => l.Text));
+        var after = pdf.Lines(0).First(l => l.Text == "After.");
+        Assert.True(after.Top - code[^1].Top < 4 * (code[1].Top - code[0].Top), "the blank lines at the end of the block take no vertical space");
+    }
+
+    /// <summary>
+    ///     Proves that a comment of HTML is dropped without a trace: no text, no warning, and no change of the text around
+    ///     it, in a block of its own and inside a paragraph.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_HtmlComments_BlockAndInline_AreDroppedSilently()
+    {
+        // Arrange
+        const string Markdown = "Before.\n\n<!-- a hidden block comment -->\n\nAfter <!-- hidden inline --> text.\n";
+
+        // Act
+        using var pdf = Compile(Markdown, out var result);
+
+        // Assert
+        Assert.Empty(result.Diagnostics);
+        var text = pdf.FoldedAllText;
+        Assert.DoesNotContain("hidden", text, StringComparison.Ordinal);
+        Assert.Contains("Before.", text, StringComparison.Ordinal);
+        Assert.Matches(@"After\s+text\.", text);
+    }
+
+    /// <summary>
+    ///     Proves that the break-only zero-width characters (zero-width space, word joiner, byte-order mark) are not
+    ///     unsupported characters: they are neither replaced nor reported.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_UnencodableCharacters_ZeroWidthBreakCharacters_AreNotReported()
+    {
+        // Arrange: a zero-width space, a word joiner, and a byte-order mark inside words
+        var zeroWidth = new[] { 0x200B, 0x2060, 0xFEFF }.Select(char.ConvertFromUtf32).ToArray();
+        var markdown = $"Long{zeroWidth[0]}identifier{zeroWidth[1]}name and{zeroWidth[2]} more.";
+
+        // Act
+        using var pdf = Compile(markdown, out var result);
+
+        // Assert
+        Assert.Empty(result.Diagnostics);
+        Assert.DoesNotContain("?", pdf.FoldedAllText, StringComparison.Ordinal);
+        Assert.Contains("identifier", pdf.FoldedAllText, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a cover page and a body page of a project differ in their furniture: the page template of the cover
+    ///     defines none and the body pages carry the running header and the footer, with the cover counted as page 1.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_HeaderFooter_CoverTemplate_HasNoFurnitureAndBodyKeepsIt()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "Body.\n");
+
+        // Act
+        using var pdf = Build(scratch, "printmark: 1\nmetadata: {title: Guide}\nparts:\n  - {id: cover, kind: cover}\n  - {id: body, files: [a.md]}\n", out _);
+
+        // Assert
+        Assert.Equal(2, pdf.PageCount);
+        Assert.DoesNotContain("Guide", pdf.Text(0), StringComparison.Ordinal);
+        Assert.DoesNotContain("Page 1", pdf.Text(0), StringComparison.Ordinal);
+        Assert.Contains("Guide", pdf.Text(1), StringComparison.Ordinal);
+        Assert.Contains("Page 2 of 2", pdf.Text(1), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a contents part follows the depth, the leader, and the title of the theme: with the built-in theme
+    ///     the contents lists three levels with dot leaders, and with a theme that asks for one level and dashes it lists
+    ///     only the chapters with dash leaders.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_TableOfContents_ThemeDepthAndLeader_ConfigureTheAppearance()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "# Alpha\n\ntext\n\n## Alpha One\n\ntext\n\n# Beta\n\ntext\n");
+        const string Parts = "parts:\n  - {id: contents, kind: toc, title: Contents}\n  - {id: body, files: [a.md], start: next}\n";
+        Write(scratch, "default.yaml", "printmark: 1\n" + Parts);
+        Write(scratch, "themed.yaml", "printmark: 1\n" + Parts + "overrides:\n  navigation:\n    toc: {depth: 1, leader: \"-\"}\n");
+
+        // Act
+        using var builtIn = CompileProject(scratch, "default.yaml", out _);
+        using var themed = CompileProject(scratch, "themed.yaml", out var result);
+
+        // Assert
+        Assert.True(result.Success, string.Join("; ", result.Diagnostics.Select(d => d.Message)));
+        var defaults = builtIn.FoldedText(0);
+        Assert.Matches(@"Alpha(\s*\.){5,}", defaults);
+        Assert.Contains("Alpha One", defaults, StringComparison.Ordinal);
+        var chosen = themed.FoldedText(0);
+        Assert.Matches(@"Alpha(\s*-){5,}", chosen);
+        Assert.Matches(@"Beta(\s*-){5,}", chosen);
+        Assert.DoesNotContain("Alpha One", chosen, StringComparison.Ordinal);
+        Assert.DoesNotContain(". . . .", chosen, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the captions of figures and tables are named destinations too: the lists of figures and tables link
+    ///     to them, and each link goes to the page that holds its caption.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Bookmarks_CaptionDestinations_AreReachedFromTheLists()
+    {
+        // Arrange: lists first, then a body with filler so that the figure and the table are on later pages
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        var filler = string.Join("\n\n", Enumerable.Range(0, 30).Select(i => string.Join(' ', Enumerable.Repeat("filler", 60))));
+        Write(scratch, "a.md", $"# Doc\n\n{filler}\n\n```mermaid {{caption=\"The flow\"}}\ngraph LR\n  A --> B\n```\n\n{filler}\n\nTable: The sizes\n\n| A | B |\n|---|---|\n| 1 | 2 |\n");
+
+        // Act
+        using var pdf = Build(scratch, """
+            printmark: 1
+            parts:
+              - {id: lof, kind: list-of-figures, title: Figures}
+              - {id: lot, kind: list-of-tables, title: Tables, start: next}
+              - {id: body, files: [a.md], start: next}
+            """, out var result, new CompileOptions());
+
+        // Assert: one link in each list, to a resolved destination of its caption, on the page that shows the caption
+        Assert.True(result.Success, string.Join("; ", result.Diagnostics.Select(d => d.Message)));
+        var figure = Assert.IsType<PdfGoToAction>(Assert.Single(pdf.Links(0)).Action).Destination;
+        var table = Assert.IsType<PdfGoToAction>(Assert.Single(pdf.Links(1)).Action).Destination;
+        Assert.NotNull(figure);
+        Assert.NotNull(table);
+        Assert.True(figure.IsResolved);
+        Assert.True(table.IsResolved);
+        Assert.Contains("Figure 1: The flow", pdf.FoldedText(figure.PageIndex.GetValueOrDefault()), StringComparison.Ordinal);
+        Assert.Contains("Table 1: The sizes", pdf.FoldedText(table.PageIndex.GetValueOrDefault()), StringComparison.Ordinal);
+        Assert.NotEqual(figure.PageIndex, table.PageIndex);
+    }
+
+    /// <summary>
+    ///     Proves that the metadata file sits between the front matter and the project: it wins over the front matter of the
+    ///     Markdown file, and the metadata of the project wins over it, for the header and for the file properties.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_MetadataLayers_MetadataFile_WinsOverFrontMatterAndLosesToTheProject()
+    {
+        // Arrange: three keys, each set at the levels that the name says
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "---\ntitle: Front Title\ndocnumber: FRONT\nauthor: Front Author\n---\n# Heading\n\nText.\n");
+        Write(scratch, "m.yaml", "docnumber: FILE\nauthor: File Author\n");
+
+        // Act
+        using var pdf = Build(scratch, """
+            printmark: 1
+            files: [a.md]
+            metadata-files: [m.yaml]
+            metadata: {author: Project Author}
+            overrides:
+              page-templates: {default: {header: {all: {left: "{title}|{docnumber}|{author}"}}}}
+            """, out var result);
+
+        // Assert: the title only has the front matter, the number is the metadata file's, the author is the project's
+        Assert.True(result.Success, string.Join("; ", result.Diagnostics.Select(d => d.Message)));
+        Assert.Matches(@"Front Title\|FILE\|Project Author", pdf.FoldedText(0));
+        Assert.Equal("Front Title", pdf.Document.Info.Title);
+        Assert.Equal("Project Author", pdf.Document.Info.Author);
+    }
+
+    /// <summary>
+    ///     Proves that a project with a part of every kind (cover, contents, lists, body, signatories, revision history,
+    ///     and back cover), with page runs, a theme, and an output name, compiles to one file in the listed order, with the
+    ///     labels of the runs and every generated part in it.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_ProjectFile_PartOfEveryKindWithRunsAndTheme_CompileInOrder()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "# Alpha\n\nBody text.\n\n```mermaid {caption=\"The flow\"}\ngraph LR\n  A --> B\n```\n\nTable: The sizes\n\n| A | B |\n|---|---|\n| 1 | 2 |\n");
+        Write(scratch, "t.yaml", "printmark-theme: 1\npage-templates:\n  default:\n    footer: {all: {center: \"Theme {page}\"}}\n");
+        Write(scratch, "printmark.yaml", """
+            printmark: 1
+            output: "out/{title}.pdf"
+            theme: [t.yaml]
+            page-runs:
+              front: {style: lower-roman}
+              main: {style: arabic, start: 1}
+            metadata:
+              title: Handbook
+              revisions:
+                - {version: "1.0", date: 2026-01-02, description: First release., author: Ann}
+              approver:
+                - {name: Person One, role: Lead}
+            parts:
+              - {id: cover, kind: cover, run: front}
+              - {id: contents, kind: toc, title: Contents, run: front, start: next}
+              - {id: figures, kind: list-of-figures, title: Figures, run: front, start: next}
+              - {id: tables, kind: list-of-tables, title: Tables, run: front, start: next}
+              - {id: body, files: [a.md], start: next}
+              - {id: sign, kind: signatories, start: next}
+              - {id: rev, kind: revisions, start: next}
+              - {id: back, kind: back-cover}
+            """);
+        using var scope = Scope.Trusted(scratch.Path);
+
+        // Act
+        var project = PrintMarkProject.Load(scope, "printmark.yaml");
+        Assert.False(project.HasErrors, string.Join("; ", project.Diagnostics.Select(d => d.Message)));
+        var result = new PrintMarkCompiler(Uncompressed).Compile(project, scope);
+
+        // Assert: the file is named from the metadata and has the eight pages in the listed order
+        Assert.True(result.Success, string.Join("; ", result.Diagnostics.Select(d => d.Message)));
+        using var pdf = PdfReadback.Open(File.ReadAllBytes(Path.Join(scratch.Path, "out", "Handbook.pdf")));
+        Assert.Equal(8, pdf.PageCount);
+        Assert.Equal("i,ii,iii,iv,1,2,3,4", Labels(pdf));
+        Assert.Equal(string.Empty, pdf.Text(0).Trim());
+        Assert.Contains("Contents", pdf.Text(1), StringComparison.Ordinal);
+        Assert.Contains("Alpha", pdf.Text(1), StringComparison.Ordinal);
+        Assert.Contains("Figure 1: The flow", pdf.Text(2), StringComparison.Ordinal);
+        Assert.Contains("Table 1: The sizes", pdf.Text(3), StringComparison.Ordinal);
+        Assert.Contains("Body text.", pdf.Text(4), StringComparison.Ordinal);
+        Assert.Contains("Theme 1", pdf.Text(4), StringComparison.Ordinal);
+        Assert.Contains("Person One", pdf.Text(5), StringComparison.Ordinal);
+        Assert.Contains("First release.", pdf.Text(6), StringComparison.Ordinal);
+        Assert.Equal(string.Empty, pdf.Text(7).Trim());
+        Assert.Equal("Handbook", pdf.Document.Info.Title);
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves that a back-cover part is the last page of the document and carries no running header and no footer, and
+    ///     that the project loads it like any other part.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_ProjectFile_BackCover_IsTheLastPageWithoutFurniture()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "Body text.\n");
+
+        // Act
+        using var pdf = Build(scratch, "printmark: 1\nmetadata: {title: Guide}\nparts:\n  - {id: body, files: [a.md]}\n  - {id: back, kind: back-cover}\n", out var result);
+
+        // Assert
+        Assert.True(result.Success, string.Join("; ", result.Diagnostics.Select(d => d.Message)));
+        Assert.Equal(2, pdf.PageCount);
+        Assert.Contains("Page 1 of 2", pdf.Text(0), StringComparison.Ordinal);
+        Assert.Equal(string.Empty, pdf.Text(1).Trim());
+    }
+
+    /// <summary>
+    ///     Proves that a code line with spaces that is longer than the content width is wrapped at its spaces, so that every
+    ///     word stays whole, and that the rows after the first continue under a hanging indent.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_CodeBlocks_LongLineWithSpaces_WrapsAtSpacesUnderAHangingIndent()
+    {
+        // Arrange: a command with many words, much wider than the page
+        var words = Enumerable.Range(0, 40).Select(i => $"word{i:00}").ToList();
+        var line = "run " + string.Join(' ', words);
+
+        // Act
+        using var pdf = Compile($"```\n{line}\n```\n", out _);
+
+        // Assert: several rows, every word whole, the text complete, and the later rows start right of the first one
+        var rows = pdf.Lines(0).Where(l => l.FontName.Contains("Mono", StringComparison.Ordinal)).ToList();
+        Assert.True(rows.Count > 1, "The long line must wrap onto several rows");
+        Assert.All(rows, row => Assert.All(row.Text.Split(' ', StringSplitOptions.RemoveEmptyEntries), word => Assert.Matches(@"^(run|word\d\d)$", word)));
+        Assert.Equal(line, string.Join(' ', rows.Select(r => r.Text.Trim())));
+        Assert.All(rows.Skip(1), row => Assert.True(row.Left > rows[0].Left, $"row '{row.Text}' at {row.Left} is not indented against {rows[0].Left}"));
+    }
+
+    /// <summary>
+    ///     Proves that a word that is wider than the content width is cut between characters at the content edge, so that no
+    ///     character is lost and no row runs past the margin.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_CodeBlocks_WordWiderThanThePage_IsCutBetweenCharacters()
+    {
+        // Arrange: one word of 200 characters
+        var word = string.Concat(Enumerable.Range(0, 20).Select(i => $"abcdefghi{i % 10}"));
+
+        // Act
+        using var pdf = Compile($"```\n{word}\n```\n", out _);
+
+        // Assert
+        var rows = pdf.Lines(0).Where(l => l.FontName.Contains("Mono", StringComparison.Ordinal)).ToList();
+        Assert.True(rows.Count > 1);
+        Assert.Equal(word, string.Concat(rows.Select(r => r.Text)));
+        Assert.All(rows, row => Assert.True(row.Right <= 612 - 72 + 1.5, $"row ends at {row.Right}"));
+    }
+
+    /// <summary>
+    ///     Proves that a picture at a remote address is never fetched: it is reported as a warning with the file and the line,
+    ///     and its alternative text is printed in its place.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_PictureProblems_RemotePicture_IsNeverFetchedAndReported()
+    {
+        // Arrange
+        const string Markdown = "# Guide\n\n![Remote chart](https://example.invalid/chart.png)\n";
+
+        // Act
+        using var pdf = Compile([new MarkdownSource("guide.md", Markdown)], new CompileOptions(), out var result);
+
+        // Assert
+        var warning = Assert.Single(result.Diagnostics);
+        Assert.Equal((DiagnosticSeverity.Warning, "guide.md", 3), (warning.Severity, warning.Source, warning.Line));
+        Assert.Contains("Remote chart", pdf.FoldedAllText, StringComparison.Ordinal);
+        Assert.DoesNotContain("/Subtype /Image", pdf.Raw, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a diagram that cannot be drawn is reported as a warning with its place, and that its source is shown
+    ///     as code instead of being hidden.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Diagrams_FailingDiagram_ShowsItsSourceAndReports()
+    {
+        // Arrange: a Mermaid fence whose text is not a diagram
+        const string Markdown = "# Flow\n\n```mermaid\nthis is @@ not a diagram\n```\n";
+
+        // Act
+        using var pdf = Compile([new MarkdownSource("flow.md", Markdown)], new CompileOptions(), out var result);
+
+        // Assert
+        var warning = Assert.Single(result.Diagnostics, d => d.Severity == DiagnosticSeverity.Warning);
+        Assert.Equal(("flow.md", 3), (warning.Source, warning.Line));
+        Assert.Contains("this is @@ not a diagram", pdf.FoldedAllText, StringComparison.Ordinal);
+        Assert.DoesNotContain(pdf.Elements, e => e.Type == "Figure");
+    }
+
+    /// <summary>
+    ///     Proves that the attributes of a code fence reach the file: a font size changes the size of the code, a
+    ///     highlighted line adds a filled box behind that line, and switching wrapping off keeps a long line in one row.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_CodeFenceOptions_FontSizeWrappingAndHighlightedLines_ReachThePdf()
+    {
+        // Arrange: a line that is a little wider than the page, so that switching wrapping off can shrink it to fit
+        var longLine = "x = " + string.Concat(Enumerable.Range(0, 11).Select(i => $"item{i:00}, "));
+        string Fence(string attributes) => $"```{{{attributes}}}\nfirst\nsecond\n{longLine}\n```\n";
+
+        // Act
+        using var plain = Compile(Fence(".txt"), out _);
+        using var small = Compile(Fence(".txt font-size=7"), out _);
+        using var marked = Compile(Fence(".txt highlight=2"), out _);
+        using var unwrapped = Compile(Fence(".txt wrap=false"), out _);
+
+        // Assert
+        List<ReadLine> Rows(PdfReadback pdf) => pdf.Lines(0).Where(l => l.FontName.Contains("Mono", StringComparison.Ordinal)).ToList();
+        Assert.True(Rows(small).All(row => row.FontSize < Rows(plain)[0].FontSize), "the code is set in the smaller size");
+        Assert.Equal(7, Rows(small)[0].FontSize, 0.01);
+        Assert.True(marked.Rectangles(0).Count > plain.Rectangles(0).Count, "the highlighted line has a box of its own");
+        Assert.True(Rows(plain).Count > 3, "by default the long line wraps onto more rows");
+        Assert.Equal(3, Rows(unwrapped).Count);
+        Assert.True(Rows(unwrapped)[2].FontSize < Rows(plain)[0].FontSize, "the text is shrunk to keep the line in one row");
     }
 }

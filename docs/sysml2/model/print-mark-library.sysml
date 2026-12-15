@@ -26,13 +26,8 @@ package PrintMarkLibrary {
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryFeatureTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/PdfReadback.cs",
-                "test/DemaConsulting.PrintMark.Tests/Layout/PageFlowTests.cs",
-                "test/DemaConsulting.PrintMark.Tests/Layout/ThemedProjectTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/SignatoryTests.cs",
-                "test/DemaConsulting.PrintMark.Tests/Layout/SignatoriesLayerTests.cs",
-                "test/DemaConsulting.PrintMark.Tests/Layout/SignatureFieldTests.cs",
-                "test/DemaConsulting.PrintMark.Tests/Layout/PageLayerTests.cs",
-                "test/DemaConsulting.PrintMark.Tests/Rendering/PdfAAttachmentTests.cs");
+                "test/DemaConsulting.PrintMark.Tests/Layout/SignatureFieldTests.cs");
             designFiles = ("docs/design/print-mark-library.md");
             verificationFiles = ("docs/verification/print-mark-library.md");
             requirementFiles = ("docs/reqstream/print-mark-library.yaml", "docs/reqstream/print-mark-library/platform-requirements.yaml");

@@ -24,7 +24,8 @@ internal sealed record ReadLine(string Text, double Left, double Right, double T
 /// <param name="Text">The text of the element and its descendants.</param>
 /// <param name="Depth">The nesting depth; 1 for a child of the structure tree root.</param>
 /// <param name="PageCount">The number of pages that the element's own content is on.</param>
-internal sealed record ReadElement(string Type, string Text, int Depth, int PageCount = 0);
+/// <param name="Alt">The alternative description of the element, or <see langword="null"/> when it has none.</param>
+internal sealed record ReadElement(string Type, string Text, int Depth, int PageCount = 0, string? Alt = null);
 
 /// <summary>
 ///     Opens a PDF file the way a consumer would, with the PDF library, and offers what the system tests assert on:
@@ -92,7 +93,8 @@ internal sealed class PdfReadback : IDisposable
                 element.StandardType?.Value ?? string.Empty,
                 element.GetText().Trim(),
                 element.Depth,
-                element.PageIndexes.Count))
+                element.PageIndexes.Count,
+                element.AlternateDescription))
             .ToList();
 
     /// <summary>

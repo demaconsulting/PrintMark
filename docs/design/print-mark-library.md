@@ -78,9 +78,16 @@ values.
 - **`PdfALevel`** (inbound, enumeration `None`, `A3a`, `A3b`, `A3u`): the PDF/A-3 conformance level to write.
 - **PDF file** (outbound): a tagged PDF file with embedded font subsets, the title, language, and metadata that were
   asked for, bookmarks, named destinations, page labels, and optionally PDF/A-3 identification, attachments, and empty
-  signature fields, and no date unless one was given.
+  signature fields, and no date unless one was given (the exception is PDF/A and attachments, which record the date of
+  the metadata or else the fixed date 1970-01-01, reported as PM0033, and never the clock). A PDF/A level together with
+  empty signature fields is an error and the file then carries no PDF/A identification, because an empty field has no
+  appearance.
 
-All public types are immutable and safe to share between threads.
+The result and value types of the API (`CompileResult`, `Diagnostic`, and `MarkdownSource`) are immutable, and
+`CompileOptions` and `ProjectOverrides` copy the lists that the caller gives them, so the caller cannot change them
+afterwards. One `PrintMarkCompiler` can be used from several threads at the same time and gives the same output (the
+compiler keeps no state between calls); the `Scope` that the caller supplies is governed by the guarantees of FileScope,
+and the other public types make no further promise.
 
 ## Dependencies
 
@@ -147,24 +154,36 @@ destination inside the document.
 - **Determinism**: every stage is a pure function of its inputs: no clock, random values, machine names, user names, or
   locale influence the result. Identical sources and options on the same .NET runtime give byte-identical output. A
   creation date is recorded only when the caller supplies one (the command-line tool takes it from
-  `SOURCE_DATE_EPOCH`). Across runtimes the output is equivalent but not necessarily byte-identical: .NET 10 and .NET 11
+  `SOURCE_DATE_EPOCH`); the one exception is PDF/A and attachments, which need a date and then record the date of the
+  metadata, else the fixed date 1970-01-01 with an information (PM0033), so that the clock is still never used. Across
+  runtimes the output is equivalent but not necessarily byte-identical: .NET 10 and .NET 11
   can compress the streams of the file differently (both results are valid and decode to the same content), so only
   the decoded content is promised across runtimes. The library does not work around this with its own compression
   encoder.
 - **Never fail on Markdown**: Markdown has no syntax errors; unsupported constructs and unusable pictures degrade to
-  text and are reported. Mistakes in project and theme files are reported with a file and a line.
+  text and are reported (a comment of HTML is the one construct that is dropped without a report). Mistakes in project
+  and theme files are reported with a file and a line. A character that the bundled fonts cannot show is replaced by a
+  question mark, or by a look-alike where one is known (the status symbols of generated reports), and each distinct
+  such character is reported once as a warning; the zero-width characters that only allow or forbid a line break are
+  not reported.
 - **Code is reproduced, not reflowed**: the characters, spaces, and blank lines of a code block are kept (tabs expand to
   four-column tab stops, and trailing blank lines at the end of the block are dropped); a line wider than the content
   area is wrapped (at a space under a hanging indent where it has one, otherwise between characters) instead of being
   clipped, and a code block continues over page breaks without losing a line.
+- **Page furniture**: the default page template prints the document title and "Page N of M" on every page that uses it;
+  a page template may define none (the templates of a cover, a contents page, and a back cover), and a page of such a
+  template carries no header and no footer.
 - **Accessibility**: everything drawn is tagged content or an artifact, headings follow the outline, and the title and
-  language are always set; the result is checked with the accessibility checker of PdfKit, which finds common problems
-  and is not a conformance validator.
+  language are always set; the result is checked with the accessibility checker of PdfKit (the PDF/UA checks that
+  PdfKit implements, with the pass condition "no finding"), which finds common problems and is not a conformance
+  validator.
 - **Quality**: zero compiler warnings, documentation on every member, and every behavior linked to a requirement.
 - **Portability**: only the .NET base class library and the runtime dependencies listed above are used; there is no
   native interop and no operating-system-specific API.
-- **Not supported**: multi-column layout, the "(Section x, page y)" link suffix, and vector diagrams in the PDF file
-  (diagrams are drawn as raster pictures) are not provided.
+- **Not supported**: multi-column layout, the "(Section x, page y)" link suffix, row spans of tables (the cell is
+  written once, in its own row, and reported with an information), pictures inside running text (replaced by their
+  alternative text and reported), and vector diagrams in the PDF file (diagrams are drawn as raster pictures) are not
+  provided.
 
 ### Platform Support
 
