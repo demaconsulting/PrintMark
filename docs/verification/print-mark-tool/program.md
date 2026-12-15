@@ -92,6 +92,11 @@ usage contains the `<project.yaml>` argument form and every option of the compil
 `--allow-root`), confirming that the usage matches the options that `Context` accepts. This scenario is tested by
 `Program_Run_WithHelpFlag_ListsEveryCompileOption`.
 
+**Program_Run_WithHelpFlag_DescribesStrictScopeAndResultAlias**: `Program.Run` is called with a context from
+`["--help"]`; the `--strict` line of the usage names what the flag makes an error (links, project, metadata, and theme
+warnings, and PDF/A findings), the vague wording "Treat warnings as errors" is gone, and `--result <file>` is listed as
+the legacy alias. This scenario is tested by `Program_Run_WithHelpFlag_DescribesStrictScopeAndResultAlias`.
+
 **Program_Run_ProjectFile_CompilesProject**: `Program.Run` is called with a context from `--project <project.yaml>` and
 `-o <file>.pdf`, where the project lists one Markdown file and sets a title; the output has the banner and the
 `Wrote <file> (1 page)` line, the exit code is 0, and the PDF file has the title of the project, confirming that a

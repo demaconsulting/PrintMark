@@ -108,19 +108,9 @@ internal sealed class PdfRenderer
     private readonly PdfDocument _document;
 
     /// <summary>
-    ///     Whether the document is identified as PDF/A.
-    /// </summary>
-    private readonly bool _pdfA;
-
-    /// <summary>
     ///     The zero-based index of the page being drawn.
     /// </summary>
     private int _pageIndex;
-
-    /// <summary>
-    ///     Whether the warning about signature fields in a PDF/A document was given.
-    /// </summary>
-    private bool _reportedFieldsInPdfA;
 
     /// <summary>
     ///     The height of the page being drawn, which the conversion from the top-down layout coordinates needs.
@@ -143,10 +133,8 @@ internal sealed class PdfRenderer
     /// </summary>
     /// <param name="layout">The layout to draw.</param>
     /// <param name="document">The PDF document that receives the pages, already set up for tagging.</param>
-    /// <param name="pdfA">Whether the document is identified as PDF/A, which a signature field without appearance does not conform to.</param>
-    private PdfRenderer(PageLayout layout, PdfDocument document, bool pdfA)
+    private PdfRenderer(PageLayout layout, PdfDocument document)
     {
-        _pdfA = pdfA;
         _layout = layout;
         _document = document;
         _tagger = new StructureTagger(document.StructureBuilder);
@@ -166,6 +154,11 @@ internal sealed class PdfRenderer
     /// <exception cref="ArgumentException">
     ///     Thrown when the title or the language of <paramref name="settings"/> is null, empty, or white space.
     /// </exception>
+    /// <remarks>
+    ///     A PDF/A level together with visible empty signature fields cannot give a conforming file: an empty field has
+    ///     no appearance, which ISO 19005-3 (6.3.3) requires for every visible field. That combination is reported once
+    ///     as an error, and the file then carries no PDF/A identification, so it makes no claim that it cannot keep.
+    /// </remarks>
     public static RenderedPdf Render(PageLayout layout, RenderSettings settings)
     {
         ArgumentNullException.ThrowIfNull(layout);
@@ -173,10 +166,24 @@ internal sealed class PdfRenderer
         ArgumentException.ThrowIfNullOrWhiteSpace(settings.Title);
         ArgumentException.ThrowIfNullOrWhiteSpace(settings.Language);
 
-        using var document = PdfDocument.Create();
-        ApplyMetadata(document, settings);
+        // The identification is decided before the metadata is written: it cannot be taken back afterwards
+        var fieldsConflict = settings.PdfA is not null
+            && layout.Pages.Any(page => page.Items.OfType<PlacedSignatureField>().Any());
 
-        var renderer = new PdfRenderer(layout, document, settings.PdfA is not null);
+        using var document = PdfDocument.Create();
+        ApplyMetadata(document, settings, identifyPdfA: !fieldsConflict);
+
+        var renderer = new PdfRenderer(layout, document);
+        if (fieldsConflict)
+        {
+            renderer._diagnostics.Add(new Diagnostic(
+                DiagnosticSeverity.Error,
+                DiagnosticCodes.SignatoryProblem,
+                "PDF/A cannot be combined with empty signature fields: they have no appearance, which PDF/A (ISO 19005-3, 6.3.3) requires for every visible field, so the file would not conform; turn off 'signature-fields' or 'pdfa'.",
+                null,
+                null));
+        }
+
         renderer.DrawPages();
         AddAttachments(document, settings);
 
@@ -189,7 +196,11 @@ internal sealed class PdfRenderer
     /// </summary>
     /// <param name="document">The document to describe.</param>
     /// <param name="settings">The metadata.</param>
-    private static void ApplyMetadata(PdfDocument document, RenderSettings settings)
+    /// <param name="identifyPdfA">
+    ///     Whether the PDF/A level of <paramref name="settings"/> is written; <see langword="false"/> leaves the file
+    ///     without a PDF/A claim.
+    /// </param>
+    private static void ApplyMetadata(PdfDocument document, RenderSettings settings, bool identifyPdfA)
     {
         // The XMP packet must exist before the PDF/UA identification is added, which extends it instead of replacing it
         document.SetXmpMetadata(BuildXmp(settings));
@@ -210,7 +221,7 @@ internal sealed class PdfRenderer
         }
 
         // PDF/A synchronizes the XMP packet with the information dictionary, so it comes after both are complete
-        if (settings.PdfA is { } level)
+        if (identifyPdfA && settings.PdfA is { } level)
         {
             document.EnablePdfA(level);
         }
@@ -486,16 +497,6 @@ internal sealed class PdfRenderer
         var form = _document.StructureBuilder.BeginElement(PdfStandardStructureType.Form, cell);
         form.AddAnnotation(pdfPage, annotations[^1]);
         form.End();
-        if (_pdfA && !_reportedFieldsInPdfA)
-        {
-            _reportedFieldsInPdfA = true;
-            _diagnostics.Add(new Diagnostic(
-                DiagnosticSeverity.Warning,
-                DiagnosticCodes.SignatoryProblem,
-                "The empty signature fields have no appearance, which PDF/A (ISO 19005-3, 6.3.3) requires for every visible field, so a PDF/A validator reports them; turn off 'signature-fields' or 'pdfa'.",
-                null,
-                null));
-        }
     }
 
     /// <summary>
@@ -584,6 +585,15 @@ internal sealed class PdfRenderer
         }
     }
 
+    /// <summary>
+    ///     Draws the filled and outlined box of a shape layer as a layout artifact, so that assistive technology skips it.
+    /// </summary>
+    /// <param name="content">The content builder of the page.</param>
+    /// <param name="shape">The shape: its bounds, optional fill, optional stroke with its width, and the corner radius.</param>
+    /// <remarks>
+    ///     The outline lies inside the bounds, like a border, so that a box of the size of the page keeps its whole
+    ///     edge. A shape without a fill and without a stroke draws nothing. The caller has already set opacity and rotation.
+    /// </remarks>
     private void DrawShape(PdfContentBuilder content, PlacedShape shape)
     {
         var bounds = shape.Bounds;
@@ -611,6 +621,14 @@ internal sealed class PdfRenderer
         }
     }
 
+    /// <summary>
+    ///     Draws one line of text of a text layer (not part of the content) as an artifact: a watermark is a pagination
+    ///     artifact of the watermark subtype, every other decoration text a layout artifact.
+    /// </summary>
+    /// <param name="content">The content builder of the page.</param>
+    /// <param name="line">The line with its runs and its baseline, measured from the top of the page.</param>
+    /// <param name="watermark">Whether the line belongs to a watermark.</param>
+    /// <remarks>The text is marked as an artifact, so it is never read as content and never tagged.</remarks>
     private void DrawDecorationText(PdfContentBuilder content, PlacedText line, bool watermark)
     {
         var baseline = _pageHeight - line.Baseline;

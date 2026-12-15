@@ -44,7 +44,7 @@ public class PdfAAttachmentTests
     [InlineData(PdfALevel.A3a, "A")]
     [InlineData(PdfALevel.A3b, "B")]
     [InlineData(PdfALevel.A3u, "U")]
-    public void PdfA_Level_IdentifiesTheFileAndPassesTheCheckers(PdfALevel level, string letter)
+    public void PdfRenderer_Render_PdfALevel_IdentifiesTheFileAndPassesTheCheckers(PdfALevel level, string letter)
     {
         // Act
         var bytes = Compile(new CompileOptions { PdfA = level, CreationDate = Date, CompressStreams = false, Title = "Doc" }, out var result);
@@ -69,7 +69,7 @@ public class PdfAAttachmentTests
     ///     Proves that without the option the file carries no PDF/A identification, no attachment, and no change of output.
     /// </summary>
     [Fact]
-    public void PdfA_Default_LeavesTheOutputAsItWas()
+    public void PdfRenderer_Render_PdfADefault_LeavesTheOutputAsItWas()
     {
         // Act
         var plain = Compile(new CompileOptions { CompressStreams = false }, out _);
@@ -91,7 +91,7 @@ public class PdfAAttachmentTests
     [InlineData(false, false)]
     [InlineData(true, false)]
     [InlineData(false, true)]
-    public void PdfA_WithAttachments_IsByteIdenticalOnTwoCompiles(bool compress, bool withDate)
+    public void PdfRenderer_Render_PdfAWithAttachments_IsByteIdenticalOnTwoCompiles(bool compress, bool withDate)
     {
         // Arrange
         var options = new CompileOptions
@@ -118,7 +118,7 @@ public class PdfAAttachmentTests
     ///     fixed date, a valid checksum, and the exact text as UTF-8 without a byte-order mark.
     /// </summary>
     [Fact]
-    public void Attachments_Sources_AreEmbeddedAsAssociatedFiles()
+    public void PdfRenderer_Render_AttachmentsSources_AreEmbeddedAsAssociatedFiles()
     {
         // Arrange
         var sources = Sources();
@@ -148,7 +148,7 @@ public class PdfAAttachmentTests
     ///     metadata, embeds the project and theme files and extra files with their overrides, and that the options win over the project.
     /// </summary>
     [Fact]
-    public void Attachments_Project_EmbedsSourcesProjectFilesAndExtraFiles()
+    public void PdfRenderer_Render_AttachmentsProject_EmbedsSourcesProjectFilesAndExtraFiles()
     {
         // Arrange
         using var scratch = ScratchDirectory.Create("printmark_test_");
@@ -197,7 +197,7 @@ public class PdfAAttachmentTests
     ///     Proves that a missing attachment file and a bad value are reported when the project is loaded, not thrown.
     /// </summary>
     [Fact]
-    public void Attachments_Project_ProblemsAreReported()
+    public void PdfRenderer_Render_AttachmentsProject_ProblemsAreReported()
     {
         // Arrange
         using var scratch = ScratchDirectory.Create("printmark_test_");

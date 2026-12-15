@@ -33,7 +33,7 @@ public class TableRenderingTests
     ///     cell for every column of every row, including the empty ones.
     /// </summary>
     [Fact]
-    public void TableRendering_Structure_TableCaptionHeadBodyRowsCells()
+    public void PdfRenderer_Render_TableStructure_TableCaptionHeadBodyRowsCells()
     {
         // Act
         using var pdf = TableTestSupport.Pdf(Sample);
@@ -59,7 +59,7 @@ public class TableRenderingTests
     ///     Proves that header cells say they head a column, and that the link in a cell is a Link element inside the cell.
     /// </summary>
     [Fact]
-    public void TableRendering_Structure_HeaderScopeColumnAndLinkInCell()
+    public void PdfRenderer_Render_TableStructure_HeaderScopeColumnAndLinkInCell()
     {
         // Act
         using var pdf = TableTestSupport.Pdf(Sample);
@@ -78,7 +78,7 @@ public class TableRenderingTests
     ///     link, a table across pages with a repeated header, and a table with a spanning cell.
     /// </summary>
     [Fact]
-    public void TableRendering_Accessibility_CheckerFindsNothing()
+    public void PdfRenderer_Render_TableAccessibility_CheckerFindsNothing()
     {
         // Arrange
         const string grid = "# Grid\n\n+-----+-----+\n| a   | b   |\n+=====+=====+\n| wide      |\n+-----+-----+\n| x   | y   |\n+-----+-----+\n";
@@ -100,7 +100,7 @@ public class TableRenderingTests
     ///     Proves that all the text of the cells is in the structure or artifacts: no untagged letters on a table page.
     /// </summary>
     [Fact]
-    public void TableRendering_Text_AllTaggedOrArtifact()
+    public void PdfRenderer_Render_TableText_AllTaggedOrArtifact()
     {
         // Act
         using var pdf = TableTestSupport.Pdf(TableTestSupport.Rows(90));
@@ -114,7 +114,7 @@ public class TableRenderingTests
     ///     Proves that a cell that spans two columns is tagged with the span.
     /// </summary>
     [Fact]
-    public void TableRendering_Structure_SpanningCellHasColSpan()
+    public void PdfRenderer_Render_TableStructure_SpanningCellHasColSpan()
     {
         // Arrange
         const string grid = "+-----+-----+\n| a   | b   |\n+=====+=====+\n| wide      |\n+-----+-----+\n";
@@ -133,7 +133,7 @@ public class TableRenderingTests
     ///     for horizontal, and two stripe rectangles fewer without a stripe fill.
     /// </summary>
     [Fact]
-    public void TableRendering_Painting_FillsAndBorders()
+    public void PdfRenderer_Render_TablePainting_FillsAndBorders()
     {
         // Arrange
         const string table = "| a | b |\n|---|---|\n| 1 | 2 |\n| 3 | 4 |\n| 5 | 6 |\n| 7 | 8 |\n| 9 | 0 |\n";
@@ -161,7 +161,7 @@ public class TableRenderingTests
     ///     Proves that the borders are layout artifacts and that the fills are not tagged content.
     /// </summary>
     [Fact]
-    public void TableRendering_Painting_RectanglesAreArtifacts()
+    public void PdfRenderer_Render_TablePainting_RectanglesAreArtifacts()
     {
         // Act
         using var pdf = TableTestSupport.Pdf(Sample);
@@ -176,7 +176,7 @@ public class TableRenderingTests
     ///     Proves where the caption goes: above the table by default and below it when the theme says so.
     /// </summary>
     [Fact]
-    public void TableRendering_Caption_AboveOrBelow()
+    public void PdfRenderer_Render_TableCaption_AboveOrBelow()
     {
         // Arrange
         var below = TableTestSupport.BindTheme("styles: {table: {caption: below}}", out _);
@@ -200,7 +200,7 @@ public class TableRenderingTests
     ///     Proves that captions are numbered in document order, with the label of the theme, and that the label is bold.
     /// </summary>
     [Fact]
-    public void TableRendering_Numbering_CountsTablesInOrder()
+    public void PdfRenderer_Render_TableNumbering_CountsTablesInOrder()
     {
         // Act
         using var pdf = TableTestSupport.Pdf("Table: First\n\n| a |\n|---|\n| 1 |\n\nTable: Second\n\n| b |\n|---|\n| 2 |\n\nTable: Third\n\n| c |\n|---|\n| 3 |\n");
@@ -219,7 +219,7 @@ public class TableRenderingTests
     ///     label can be changed, including the position of the number in it.
     /// </summary>
     [Fact]
-    public void TableRendering_Numbering_OffAndCustomLabel()
+    public void PdfRenderer_Render_TableNumbering_OffAndCustomLabel()
     {
         // Arrange
         const string markdown = "Table: First\n\n| a |\n|---|\n| 1 |\n\nTable: Second\n\n| b |\n|---|\n| 2 |\n";
@@ -239,7 +239,7 @@ public class TableRenderingTests
     ///     Proves that a table without a caption takes no number and that the next caption is still number 1.
     /// </summary>
     [Fact]
-    public void TableRendering_Numbering_TableWithoutCaptionTakesNoNumber()
+    public void PdfRenderer_Render_TableNumbering_TableWithoutCaptionTakesNoNumber()
     {
         // Act
         using var pdf = TableTestSupport.Pdf("| a |\n|---|\n| 1 |\n\nTable: Only\n\n| b |\n|---|\n| 2 |\n");
@@ -254,7 +254,7 @@ public class TableRenderingTests
     ///     Proves that the table numbers continue from one part of a document to the next.
     /// </summary>
     [Fact]
-    public void TableRendering_Numbering_ContinuesAcrossParts()
+    public void PdfRenderer_Render_TableNumbering_ContinuesAcrossParts()
     {
         // Arrange
         var first = TableTestSupport.Parse("# One\n\nTable: A\n\n| a |\n|---|\n| 1 |\n").Document;

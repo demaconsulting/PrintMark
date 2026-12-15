@@ -62,7 +62,7 @@ Markdown files or exactly one project file, not both.
 | `--keywords <list>` | Comma-separated keywords; repeatable. |
 | `--language <tag>` | The document language, such as `de-DE`; default `en-US`. |
 | `--meta <key=value>` | Set a metadata value; the key may be a path such as `author.0.name`. |
-| `--strict` | Make the warnings of the project and theme files, and links to missing headings, errors. |
+| `--strict` | Make unresolved links, file and theme warnings, and PDF/A findings errors. |
 | `--theme <file>` | A theme file, layered after the project's themes and below its `overrides`; repeatable. |
 | `--page-size <size>` | `letter` or `a4`; beats themes. |
 | `--justify` | Justify the body text; beats themes. |
@@ -74,7 +74,7 @@ Markdown files or exactly one project file, not both.
 document, as [[getting-started]] shows. Any other YAML file is read as Pandoc defaults; keys PrintMark cannot use
 are reported (`PM0014`, `PM0017`). Native paths are relative to the project folder, Pandoc paths to the working
 folder. Metadata, lowest level first: front matter of the input files, metadata files, the project `metadata`, then
-`--meta`, `--title`, `--author`. With `--theme`, Markdown files form a one-part project.
+`--meta`, `--title`, `--author`. With `--theme`, `--strict`, or `--meta`, Markdown files form a one-part project.
 
 The command that [[#compile]] prints writes one file, and the one that [[#many]] prints sets several options. The PDF
 file is written only when the compilation has no error, and replaces an existing output file only then.
@@ -95,7 +95,7 @@ file is written only when the compilation has no error, and replaces an existing
 inside an allowed root, and `block` refuses every link; both require every path (the Markdown files, the PDF file,
 the log, and the results file) to be inside a root. `--allow-root` names a root (repeatable; alone it implies
 `within`); the default root is the working folder. A refused path is an `Error:` and nothing is written. The output, the
-log, and the results file never replace an input.
+log, and the results file never replace an input, a project, a theme, or each other.
 
 **Diagnostics.** Markdown that the tool cannot render (HTML, footnotes, an image inside running text, a link to
 a file outside the document) is replaced by readable text and reported as
@@ -105,8 +105,8 @@ as a missing input file or an invalid project, exits 1 and writes no PDF file.
 
 **Reproducible output.** The environment variable `SOURCE_DATE_EPOCH`, whole seconds since 1970-01-01 UTC from
 0 to 253402300799, sets the creation date of the PDF file, as [[#reproducible]] shows. Without it (or when it is
-empty) the file has no date, so the same input always gives the same file on one .NET runtime. Any other value is an
-error.
+empty) the file has no date, so the same input, options, and .NET runtime give the same file. Any
+other value is an error.
 
 **Order and errors.** `--version`, when all arguments are valid, prints only the version. Otherwise the tool prints a
 banner, then handles the first of `--help`, `--validate`, or the compilation. [[#silent-log]] writes the version to

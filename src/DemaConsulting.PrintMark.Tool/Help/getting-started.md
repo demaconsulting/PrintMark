@@ -35,7 +35,7 @@ examples:
       - name: Restore the local .NET tools
         run: dotnet tool restore
       - name: Compile the document
-        run: dotnet {{tool}} README.md docs/guide.md --output guide.pdf --title "Guide"
+        run: dotnet tool run {{tool}} README.md docs/guide.md --output guide.pdf --title "Guide"
   - name: version
     kind: command
     language: shell
@@ -94,7 +94,7 @@ other program and no network.
    tool. Run the commands that [[#install-local]] prints once, without `dotnet new tool-manifest` when
    `.config/dotnet-tools.json` exists, and commit that file. In GitHub Actions, copy the steps that
    [[#ci-steps]] prints. They set up .NET 10 with `actions/setup-dotnet`, run `dotnet tool restore`, and
-   then compile a document with `dotnet {{tool}}`. For one machine, install it globally and run it as
+   then compile a document with `dotnet tool run {{tool}}`. For one machine, install it globally and run it as
    `{{tool}}`:
 
    ```bash

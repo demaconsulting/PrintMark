@@ -242,50 +242,93 @@ sections:
                   - PrintMark-Shared-PdfKit-Outlines
                   - PrintMark-Shared-PdfKit-NamedDestinations
                 tests:
-                  - NavigationSubsystem_Compile_Headings_WriteOutlineWithNumbersAndPages
-                  - NavigationSubsystem_Render_BookmarksDisabled_WritesNoOutline
+                  - PdfRenderer_Render_Outline_NestsByDepthAndLeadsToDestinationPages
+                  - PdfRenderer_Render_NoOutlineEntries_WritesNoOutline
 
               - id: PrintMark-PdfRenderer-InternalLinks
                 title: >-
                   The PdfRenderer shall write a link to a place inside the document as a clickable area that goes to the
-                  named destination on its page, also when the destination is on a later page, and shall report as a
-                  warning, and write the text without a link, a link whose destination the document does not define.
+                  named destination on its page, also when the destination is on a later page.
                 justification: |
-                  Cross-references and tables of contents are only useful when they jump to the right place; a dead link
-                  must be reported and must not stop the document.
+                  Cross-references and tables of contents are only useful when they jump to the right place.
                 children:
                   - PrintMark-Shared-PdfKit-NamedDestinations
                 tests:
-                  - NavigationSubsystem_Compile_CrossFileLink_GoesToNamedDestinationOnTheRightPage
+                  - PdfRenderer_Render_InternalLink_GoesToNamedDestinationOnLaterPage
+
+              - id: PrintMark-PdfRenderer-UnresolvedLinks
+                title: >-
+                  The PdfRenderer shall report as a warning, and write the text without a link, a link whose destination
+                  the document does not define.
+                justification: |
+                  A dead link must be reported and must not stop the document.
+                tests:
                   - PdfRenderer_Render_UnknownDestination_ReportsAndWritesNoLink
-                  - NavigationSubsystem_Compile_CustomIdentifier_NamesTheDestination
 
               - id: PrintMark-PdfRenderer-PdfA
                 title: >-
                   The PdfRenderer shall identify the file as PDF/A-3 at the conformance level that the settings name (a,
-                  b, or u) in addition to the PDF/UA identification, shall keep the file free of accessibility findings,
-                  and shall write no PDF/A identification when no level is named.
+                  b, or u) in addition to the PDF/UA identification, and shall write no PDF/A identification when no
+                  level is named.
                 justification: |
-                  Archives and regulated workflows require PDF/A-3; the identification must be exact and must not cost
-                  the
-                  accessibility of the file.
+                  Archives and regulated workflows require PDF/A-3; the identification must be exact.
                 children:
                   - PrintMark-Shared-PdfKit-PdfA3
                 tests:
                   - PdfRenderer_Render_PdfALevelAndAttachments_IdentifyTheFileAndEmbedTheFiles
+                  - PdfRenderer_Render_PdfALevel_IsIdentifiedNextToPdfUa
+                  - PdfRenderer_Render_SignatureFieldsOrPdfAAlone_RaiseNoDiagnostic
+
+              - id: PrintMark-PdfRenderer-PdfAAccessible
+                title: >-
+                  The PdfRenderer shall keep a file that is identified as PDF/A-3 free of accessibility findings and of
+                  findings of the PDF/A checker.
+                justification: |
+                  PDF/A must not cost the accessibility of the file, and a claim that the checker rejects is worthless.
+                tests:
+                  - PdfRenderer_Render_PdfALevel_IsIdentifiedNextToPdfUa
+
+              - id: PrintMark-PdfRenderer-PdfASignatureFields
+                title: >-
+                  The PdfRenderer shall report an error, and write no PDF/A identification, when the settings name a
+                  PDF/A level and the layout has empty signature fields, which have no appearance (ISO 19005-3,
+                  6.3.3) and so cannot conform.
+                justification: |
+                  A file that claims PDF/A conformance and then fails the validator is worse than no claim; the
+                  combination is refused instead of written, so that the author turns one of the two off.
+                tests:
+                  - PdfRenderer_Render_PdfAWithSignatureFields_ReportsErrorAndWritesNoPdfAClaim
 
               - id: PrintMark-PdfRenderer-Attachments
                 title: >-
                   The PdfRenderer shall embed the files of the settings in the PDF file under their names with their
-                  media type, description, and relationship to the document, with the fixed date of the settings as
-                  their creation and modification date, and with a valid checksum.
+                  media type, description, and relationship to the document.
                 justification: |
                   Embedding the sources and data files with the document lets readers and auditors find what the
-                  document was made from; a fixed date keeps the output reproducible.
+                  document was made from.
                 children:
                   - PrintMark-Shared-PdfKit-EmbeddedFiles
                 tests:
                   - PdfRenderer_Render_PdfALevelAndAttachments_IdentifyTheFileAndEmbedTheFiles
+                  - PdfRenderer_Render_Attachments_WriteNameMediaTypeDescriptionAndRelationship
+
+              - id: PrintMark-PdfRenderer-AttachmentDates
+                title: >-
+                  The PdfRenderer shall give every attachment the fixed date of the settings as its creation and
+                  modification date, and shall read no clock.
+                justification: |
+                  A date that is read from the clock would make two renderings of one document differ.
+                tests:
+                  - PdfRenderer_Render_Attachments_DatesAreTheFixedDateOfTheSettings
+
+              - id: PrintMark-PdfRenderer-AttachmentChecksums
+                title: >-
+                  The PdfRenderer shall write a valid checksum for every attachment, and the attachment shall hold
+                  exactly the bytes that were given.
+                justification: |
+                  Readers and auditors verify an embedded file by its checksum.
+                tests:
+                  - PdfRenderer_Render_Attachments_HaveValidChecksumAndTheGivenBytes
 
               - id: PrintMark-PdfRenderer-SignatureFields
                 title: >-
@@ -303,14 +346,31 @@ sections:
               - id: PrintMark-PdfRenderer-LayerDecoration
                 title: >-
                   The PdfRenderer shall draw the decoration that page layers add (shapes, pictures, and text blocks)
-                  behind or in front of the content with the opacity and rotation that layout gave, clipped to its box,
-                  as artifacts, and shall mark a watermark as a watermark.
+                  clipped to its box, as artifacts, and shall mark a watermark as a watermark.
                 justification: |
                   Backgrounds, logos, and watermarks are decoration; assistive technology must skip them and a viewer
-                  must
-                  be able to recognize a watermark.
+                  must be able to recognize a watermark.
                 tests:
                   - PdfRenderer_Render_LayerDecoration_IsDrawnAsArtifacts
+                  - PdfRenderer_Render_LayerPictureAndTextBlock_AreClippedArtifacts
+
+              - id: PrintMark-PdfRenderer-LayerOpacityRotation
+                title: >-
+                  The PdfRenderer shall draw a layer with the opacity and rotation that layout gave it, and shall not
+                  let either change anything else on the page.
+                justification: |
+                  A translucent or rotated logo or watermark is a common design; the effect must stay with its layer.
+                tests:
+                  - PdfRenderer_Render_LayerOpacityAndRotation_AreAppliedToTheLayerAlone
+
+              - id: PrintMark-PdfRenderer-LayerOrder
+                title: >-
+                  The PdfRenderer shall draw a layer that layout puts behind the content before the content, and a layer
+                  that it puts in front of the content after the content.
+                justification: |
+                  A background must not cover the text, and a watermark in front must not be hidden by it.
+                tests:
+                  - PdfRenderer_Render_LayerBehindAndInFront_AreDrawnBeforeAndAfterTheContent
 
               - id: PrintMark-PdfRenderer-FigureImages
                 title: >-
@@ -323,6 +383,8 @@ sections:
                   - PrintMark-Shared-PdfKit-PngImages
                 tests:
                   - PdfRenderer_Render_FigureImages_AreTaggedWithAlternativeTextOrDrawnAsArtifacts
+                  - PdfRenderer_Render_FigureStructure_FigureWithAltAndCaptionSibling
+                  - PdfRenderer_Render_FigureStructure_DecorativeImage_ArtifactNoFigure
 
               - id: PrintMark-PdfRenderer-EmptyCells
                 title: >-
@@ -332,6 +394,7 @@ sections:
                   A row with a missing cell is a malformed table to assistive technology.
                 tests:
                   - PdfRenderer_Render_EmptyTableCell_IsPartOfTheStructure
+                  - PdfRenderer_Render_TableStructure_TableCaptionHeadBodyRowsCells
 
               - id: PrintMark-PdfRenderer-Kerning
                 title: >-

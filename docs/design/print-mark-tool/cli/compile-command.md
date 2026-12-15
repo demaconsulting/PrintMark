@@ -45,7 +45,10 @@ Steps:
    run; a project takes the whole job and names its own inputs. Otherwise continue with the steps for Markdown files.
 2. Check the command line and the environment with `CheckArguments` and `TryGetCreationDate`, before any file is read;
    stop after the first of the two that reports an error.
-3. When the context has theme files, call `RunThemedFiles` (below) and end the run.
+3. When the context has theme files, is strict (`--strict`), or has `--meta` pairs, call `RunThemedFiles` (below) and
+   end the run: the theme layering, the strict mode, and the metadata tree exist only in a project, so the files must be
+   loaded as one for those options to take effect (without this step `--strict` and `--meta` were silently ignored for
+   Markdown files). Plain files without any of the three take the direct path below.
 4. Read every input file, in command-line order, with `MarkdownSource.FromFile(context.Files, path)` (UTF-8, through
    the scope). The name of a source is the path as typed, so diagnostics name the file the way the user wrote it.
 5. Create a `PrintMarkCompiler` with the options from `CreateOptions` and compile the sources. The compile call goes
@@ -62,34 +65,40 @@ Steps:
 - *Parameters*: `Context context`.
 - *Returns*: `void`.
 
-Calls `CheckProjectArguments` and `TryGetCreationDate`, stopping after the first that reports an error. Then loads the
+Calls `CheckProjectArguments` and `TryGetCreationDate`, stopping after the first that reports an error (the pending log
+is opened first, with nothing to compare, so that the error reaches the log). Then loads the
 project with `PrintMarkProject.Load(context.Files, projectFile, overrides)`, where the overrides come from
 `CreateProjectOverrides`, and hands the loaded project to `CompileLoaded`. The library decides whether the file is
 native or Pandoc defaults and resolves the paths in it; every file it names is read through the scope of the context, so
 `--file-access` governs it.
 
-**RunThemedFiles**: Compiles Markdown files that come with `--theme` files.
+**RunThemedFiles**: Compiles Markdown files that need the project machinery: `--theme` files, `--strict`, or `--meta`.
 
 - *Parameters*: `Context context`, `DateTimeOffset? creationDate`.
 - *Returns*: `void`.
 
 Loads the input files as a project of one content part with `PrintMarkProject.LoadFiles(context.Files, inputFiles,
-overrides)`, so that the theme layering of the library applies, and compiles it with `CompileLoaded`. The checks of the
-input files have already been made by `CheckArguments`.
+overrides)`, so that the theme layering, the strict mode, and the `--meta` values of the library apply, and compiles it
+with `CompileLoaded`. The checks of the input files have already been made by `CheckArguments`. There is no project
+file, and the log (not deferred without a project file) is already open.
 
 **CompileLoaded**: Compiles a loaded project and writes the PDF file.
 
 - *Parameters*: `Context context`, `PrintMarkProject project`, `string projectName` — names the project in messages,
-  `DateTimeOffset? creationDate`.
+  `string? projectFile` — the project file, or `null` for Markdown files, `DateTimeOffset? creationDate`.
 - *Returns*: `void`.
 
-When the project has an error diagnostic (a missing input file, an unusable theme, or, under strict mode, any warning),
-reports the diagnostics and `Error: The project '{name}' has errors and was not compiled`, and ends the run. Otherwise
-takes the output file from the context (taken literally) or else from the resolved `output` of the project, and reports
-an error when neither names one, and when the output is the same file (`Context.IsSameFile`) as any input file of the
-project. Then compiles the project with a `PrintMarkCompiler` built from `CreateOptions`, reports the diagnostics, and
-writes the file as described under *Output writing*, only when the compilation has no error. An `ArgumentException` of
-the library is reported as in `Run`.
+First takes the output file from the context (taken literally) or else from the resolved `output` of the project, and
+opens the pending log with `Context.OpenPendingLog`, passing the project file, every input file of the project, and the
+output file: the log replaces the file at its path, so it is compared with every file that the project resolved before
+it is opened (bug B10; a collision is reported as `Error: The log file cannot be used: ...` and the run ends, with every
+file unchanged and nothing compiled). When the project has an error diagnostic (a missing input file, an unusable theme,
+or, under strict mode, a finding that strict mode makes an error), reports the diagnostics and
+`Error: The project '{name}' has errors and was not compiled`, and ends the run. Otherwise reports an error when no
+output file is named, when the output is the same file (`Context.IsSameFile`) as any input file of the project, and when
+it is the project file. Then compiles the project with a `PrintMarkCompiler` built from `CreateOptions`, reports the
+diagnostics, and writes the file as described under *Output writing*, only when the compilation has no error. An
+`ArgumentException` of the library is reported as in `Run`.
 
 **CheckProjectArguments**: Checks the project arguments of the context.
 
@@ -111,6 +120,13 @@ Builds the metadata map from the `--meta` pairs in order (the last of a repeated
 same key; passes `Title` and `Author` (which the library lets beat the metadata map), the output file (used literally,
 with no fields expanded), the theme files, and `Strict` only when the flag was given (`null` leaves the decision to the
 project).
+
+The precedence of a metadata value, highest first: for `title` and `author`, the option (`--title`, `--author`), then
+`--meta`, then the project and its metadata files, then the front matter of the Markdown files; for `subject`,
+`language`, and `keywords`, the option (`--subject`, `--language`, `--keywords`, the entries of repeated `--keywords`
+options being joined), then `--meta`, then the same lower levels; for every other key, `--meta`, with the last of a
+repeated key winning, then the lower levels. A repeated `--title`, `--author`, `--subject`, or `--language` is decided
+by the parser of the context (the last one wins).
 
 **CheckArguments**: Checks the input files and the output file of the context.
 
@@ -183,13 +199,16 @@ output, an output that is an input of the project), a project with an error diag
 `--strict`), a missing theme file, a bad `SOURCE_DATE_EPOCH`, an option value that the library rejects, and a
 compilation with an error diagnostic. The exit code of the program is then 1, whether or not `--silent` hides the
 message, and the message is in the log file when `--log` is given. Warnings are written with `Context.WriteWarning` and
-do not change the exit code, unless `--strict` makes the library report them as errors; strict mode is applied when a
-project is loaded (a project file, or Markdown files with `--theme` files), so Markdown files that are compiled without
-a project or a theme file have no project to be strict about and the flag does not change them. File-system exceptions
-while reading an input file, creating the folder, or writing or replacing the output (`IOException`,
-`UnauthorizedAccessException` for a path that the scope refuses, or `ArgumentException` for a malformed path) propagate
-to `Program.Main`, which reports them as one `Error:` line with exit code 1; the scope has removed its temporary file
-and left an existing output file untouched by then. An unexpected exception of the library is not caught.
+do not change the exit code, unless `--strict` makes the library report them as errors. Strict mode (owner decision D4)
+makes errors of the findings of the load of the project and of the references of the Markdown files: a link or anchor
+that has no target, the warnings about the project, metadata, and theme files, a missing template field, and a PDF/A
+finding; the warnings that arise while the pages are laid out stay warnings. It is applied when a project is loaded, and
+Markdown files with `--strict` are loaded as a project of one part for that reason (step 3 of *Run*), so the flag has
+the same effect with and without a project file. File-system exceptions while reading an input file, creating the
+folder, or writing or replacing the output (`IOException`, `UnauthorizedAccessException` for a path that the scope
+refuses, or `ArgumentException` for a malformed path) propagate to `Program.Main`, which reports them as one `Error:`
+line with exit code 1; the scope has removed its temporary file and left an existing output file untouched by then. An
+unexpected exception of the library is not caught.
 
 **Determinism**: the unit adds no clock, machine, or random value (the temporary file name is random but never part of
 the output), so the same inputs, options, and `SOURCE_DATE_EPOCH` give byte-identical files on the same .NET runtime;

@@ -624,6 +624,24 @@ public class ContextTests
     }
 
     /// <summary>
+    ///     Test that a malformed log path (one with a NUL character) is reported as an InvalidOperationException that
+    ///     wraps the argument exception of the scope, which is the one contract for every log file that cannot be opened.
+    /// </summary>
+    [Fact]
+    public void Context_Create_LogFlag_PathWithNulCharacter_ThrowsInvalidOperationExceptionWrappingArgumentException()
+    {
+        // Arrange: a path that no file system accepts
+        var malformed = "run\0.log";
+
+        // Act
+        var exception = Assert.Throws<InvalidOperationException>(() => Context.Create(["--log", malformed]));
+
+        // Assert: the original exception is kept as the cause
+        Assert.IsAssignableFrom<ArgumentException>(exception.InnerException);
+        Assert.Contains("Failed to open log file", exception.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Test that --log creates the folder of the log file when it does not exist.
     /// </summary>
     [Fact]
@@ -1156,6 +1174,110 @@ public class ContextTests
     }
 
     /// <summary>
+    ///     Test that FindCollision also names a project file and a theme file of the command line, because a report
+    ///     file would replace them.
+    /// </summary>
+    [Fact]
+    public void Context_FindCollision_ProjectFileAndThemeFile_NamesTheCollision()
+    {
+        // Arrange: a project file and a theme file as arguments
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var project = folder.WriteText("printmark.yaml", "printmark: 1\n");
+        var theme = folder.WriteText("brand.theme.yaml", "page: {}\n");
+        using var context = Context.Create([project, "--theme", theme]);
+
+        // Act & Assert
+        Assert.Equal("the file is also a project file", context.FindCollision(project));
+        Assert.Equal("the file is also a theme file", context.FindCollision(theme));
+    }
+
+    /// <summary>
+    ///     Test that after a log replaced a symbolic link, the former target is not taken for the log, while the log
+    ///     path itself still is.
+    /// </summary>
+    [Fact]
+    public void Context_FindCollision_LogReplacedSymbolicLink_TargetIsNotTheLog()
+    {
+        // Arrange: a file and a symbolic link to it that is named as the log file; opening the log replaces the link
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var target = folder.WriteText("other.txt", "precious");
+        var log = LinkGate.Create(folder, LinkKind.SymbolicLinkFile, "run.log", "other.txt");
+        using var context = Context.Create(["--silent", "--log", log]);
+
+        // Act & Assert: the target is only a safe file now, the log is the new file at the link path, and the target is intact
+        Assert.Null(context.FindCollision(target));
+        Assert.Equal("the file is also the log file", context.FindCollision(log));
+        Assert.Equal("precious", File.ReadAllText(target));
+    }
+
+    /// <summary>
+    ///     Test that a log file whose opening is deferred (a run with a project file) is refused when it names a file
+    ///     of the loaded project, is opened with the entries written so far otherwise, and that nothing is created before.
+    /// </summary>
+    [Fact]
+    public void Context_OpenPendingLog_ProjectRun_ComparesThenOpensWithEarlierEntries()
+    {
+        // Arrange: a project run with a log; the log is not created yet, and an early entry is written
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var project = folder.WriteText("printmark.yaml", "printmark: 1\n");
+        var input = folder.WriteText("a.md", "text\n");
+        var log = folder.PathOf("run.log");
+        using var context = Context.Create(["--silent", project, "--log", log]);
+        context.WriteLine("early entry");
+        var createdBefore = File.Exists(log);
+
+        // Act: a project input that is the log is a collision; another input is not
+        using var other = Context.Create(["--silent", project, "--log", input]);
+        var collision = other.OpenPendingLog([input]);
+        var opened = context.OpenPendingLog([input]);
+        context.WriteLine("late entry");
+
+        // Assert: the log was created only by the opening, holds both entries in order, and the colliding file is unchanged
+        Assert.False(createdBefore);
+        Assert.Equal("the file is also a file of the project", collision);
+        Assert.Equal("text\n", File.ReadAllText(input));
+        Assert.Null(opened);
+        context.Dispose();
+        Assert.Equal("early entry\nlate entry\n", File.ReadAllText(log).Replace("\r\n", "\n"));
+    }
+
+    /// <summary>
+    ///     Test that a deferred log that was never opened by the command is opened by Dispose, so that no entry is lost.
+    /// </summary>
+    [Fact]
+    public void Context_Dispose_PendingLog_OpensLogWithEntries()
+    {
+        // Arrange
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var project = folder.WriteText("printmark.yaml", "printmark: 1\n");
+        var log = folder.PathOf("run.log");
+        var context = Context.Create(["--silent", project, "--log", log]);
+        context.WriteLine("only entry");
+
+        // Act
+        context.Dispose();
+
+        // Assert
+        Assert.Equal("only entry", File.ReadAllText(log).Trim());
+    }
+
+    /// <summary>
+    ///     Test that Dispose releases the file scope, so that a later use of the scope is refused.
+    /// </summary>
+    [Fact]
+    public void Context_Dispose_ReleasesFileScope()
+    {
+        // Arrange
+        var context = Context.Create([]);
+
+        // Act
+        context.Dispose();
+
+        // Assert: the scope refuses every operation after the disposal
+        Assert.Throws<ObjectDisposedException>(() => context.Files.Resolve("a.md"));
+    }
+
+    /// <summary>
     ///     Test that the file scope follows links and enforces no root by default, and resolves relative paths against
     ///     the working directory.
     /// </summary>
@@ -1336,6 +1458,7 @@ public class ContextTests
     [Theory]
     [InlineData("--meta", "plain", "--meta requires key=value, not 'plain'")]
     [InlineData("--meta", "=x", "--meta requires key=value, not '=x'")]
+    [InlineData("--meta", "  =x", "--meta requires key=value, not '  =x'")]
     [InlineData("--meta", "--strict", "--meta requires a key=value argument")]
     public void Context_Create_MetaFlag_BadValue_ThrowsArgumentException(string option, string value, string message)
     {

@@ -26,6 +26,18 @@ sections:
             tests:
               - SelfTestSubsystem_ValidationWorkflow_NoResultFiles_CompletesSuccessfully
 
+          - id: PrintMark-SelfTest-FailureReported
+            title: >-
+              The tool shall report a failing self-test by name with its reason, count it in the summary, record it as
+              failed in the results, and exit with code 1, while the other self-tests still run.
+            justification: |
+              A failure of the tool in its deployment environment is what the qualification evidence exists to show;
+              it must be visible, must be part of the results, and must change the exit code of the build.
+            children:
+              - PrintMark-Validation-FailureReported
+            tests:
+              - SelfTestSubsystem_ValidationWorkflow_SelfTestFails_ReportedRecordedAndExitOne
+
           - id: PrintMark-SelfTest-CompileChecks
             title: >-
               The tool shall include in its self-validation a test that compiles a sample document, and report

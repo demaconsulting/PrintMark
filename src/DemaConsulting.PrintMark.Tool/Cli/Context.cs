@@ -48,6 +48,22 @@ internal sealed class Context : IDisposable
     private string? _logRealPath;
 
     /// <summary>
+    ///     The path of a log file whose opening is deferred until the files of a project are known, or
+    ///     <see langword="null"/> when no opening is pending.
+    /// </summary>
+    /// <remarks>
+    ///     Opening a log replaces whatever is at its path, and the files that a project lists are known only after
+    ///     the project is loaded, so a run with a project file defers the opening until
+    ///     <see cref="OpenPendingLog"/> has compared the log path with those files.
+    /// </remarks>
+    private string? _pendingLogFile;
+
+    /// <summary>
+    ///     The entries written while the opening of the log is pending, in order; they are the first entries of the log.
+    /// </summary>
+    private readonly List<string> _pendingLogEntries = [];
+
+    /// <summary>
     ///     Indicates whether errors have been reported.
     /// </summary>
     private bool _hasErrors;
@@ -250,7 +266,16 @@ internal sealed class Context : IDisposable
             var opened = false;
             try
             {
-                result.OpenLogFile(parser.LogFile);
+                // A project names its files itself, so the opening waits until they are known and compared
+                if (result.ProjectFiles.Count > 0)
+                {
+                    result.DeferLogFile(parser.LogFile);
+                }
+                else
+                {
+                    result.OpenLogFile(parser.LogFile);
+                }
+
                 opened = true;
             }
             finally
@@ -338,8 +363,10 @@ internal sealed class Context : IDisposable
     ///     the file collides with nothing.
     /// </returns>
     /// <remarks>
-    ///     A report file replaces whatever is at its path, so a path that is the same file as an input file, as the
-    ///     output file, or as the log file would destroy that file. The check needs only the parsed arguments.
+    ///     A report file replaces whatever is at its path, so a path that is the same file as an input file, a project
+    ///     file, a theme file, the output file, or the log file would destroy that file. The check needs only the
+    ///     parsed arguments; the files that a project lists are compared when the log is opened
+    ///     (<see cref="OpenPendingLog"/>).
     /// </remarks>
     /// <exception cref="ArgumentException">Thrown when a path is malformed (<see cref="PathException"/>).</exception>
     public string? FindCollision(string path)
@@ -350,18 +377,42 @@ internal sealed class Context : IDisposable
             return "the file is also the log file";
         }
 
+        var argumentCollision = FindArgumentCollision(path);
+        if (argumentCollision is not null)
+        {
+            return argumentCollision;
+        }
+
+        return _logRealPath is not null && PathIdentity.Comparer.Equals(RealPath(path), _logRealPath)
+            ? "the file is also the log file"
+            : null;
+    }
+
+    /// <summary>
+    ///     Finds out whether a path is the same file as one that the command line names as a source or as the output.
+    /// </summary>
+    /// <param name="path">The path as the user wrote it.</param>
+    /// <returns>The reason as a phrase, or <see langword="null"/> when the path collides with none of them.</returns>
+    /// <exception cref="ArgumentException">Thrown when a path is malformed (<see cref="PathException"/>).</exception>
+    private string? FindArgumentCollision(string path)
+    {
         if (InputFiles.Any(input => IsSameFile(path, input)))
         {
             return "the file is also an input file";
         }
 
-        if (OutputFile is not null && IsSameFile(path, OutputFile))
+        if (ProjectFiles.Any(project => IsSameFile(path, project)))
         {
-            return "the file is also the output file";
+            return "the file is also a project file";
         }
 
-        return _logRealPath is not null && PathIdentity.Comparer.Equals(RealPath(path), _logRealPath)
-            ? "the file is also the log file"
+        if (ThemeFiles.Any(theme => IsSameFile(path, theme)))
+        {
+            return "the file is also a theme file";
+        }
+
+        return OutputFile is not null && IsSameFile(path, OutputFile)
+            ? "the file is also the output file"
             : null;
     }
 
@@ -374,6 +425,102 @@ internal sealed class Context : IDisposable
         Files.TryGetRealPath(path, out var real, out _) ? real : Files.Resolve(path);
 
     /// <summary>
+    ///     Finds the real path that a log file has after it was opened: the real path of its folder and its own name.
+    /// </summary>
+    /// <param name="logFile">The log path as the user wrote it.</param>
+    /// <returns>The real path of the log file that now exists.</returns>
+    /// <remarks>
+    ///     Opening the log replaces a link at its path by a new regular file, so the real path of the link before the
+    ///     open (the target) is not the path of the log. The name is therefore taken as written and only the folder is
+    ///     resolved, which also works on Windows, where the open log cannot be queried through its own path.
+    /// </remarks>
+    private string LogRealPath(string logFile)
+    {
+        var resolved = Files.Resolve(logFile);
+        var folder = Path.GetDirectoryName(resolved);
+        return folder is null ? resolved : FsPath.Join(RealPath(folder), Path.GetFileName(resolved));
+    }
+
+    /// <summary>
+    ///     Records the log file whose opening waits until the files of a project are known.
+    /// </summary>
+    /// <param name="logFile">Log file path.</param>
+    /// <remarks>
+    ///     The log is compared with the arguments at once, exactly as <see cref="OpenLogFile"/> does, so that a log
+    ///     that names an input, a project file, a theme file, or the output is refused before the run starts; nothing is
+    ///     created. Entries written before <see cref="OpenPendingLog"/> are kept and become the first entries of the log.
+    /// </remarks>
+    /// <exception cref="InvalidOperationException">Thrown when the log file collides with a file of the arguments.</exception>
+    private void DeferLogFile(string logFile)
+    {
+        try
+        {
+            var collision = FindCollision(logFile);
+            if (collision is not null)
+            {
+                throw new InvalidOperationException(collision);
+            }
+
+            _logFile = logFile;
+            _logRealPath = RealPath(logFile);
+            _pendingLogFile = logFile;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException
+                                       or ArgumentException or InvalidOperationException)
+        {
+            throw new InvalidOperationException($"Failed to open log file '{logFile}': {ex.Message}", ex);
+        }
+    }
+
+    /// <summary>
+    ///     Opens the log file whose opening was deferred, after comparing it with the files of the loaded project.
+    /// </summary>
+    /// <param name="protectedFiles">The files that the log must not replace: the project file, every input the project
+    ///     lists, and the output file; entries that are null or empty are ignored.</param>
+    /// <returns>
+    ///     <see langword="null"/> when the log was opened or no opening was pending; otherwise the reason (for example
+    ///     <c>the file is also an input file of the project</c>), in which case no log is created and the entries that
+    ///     were written so far are not logged.
+    /// </returns>
+    /// <remarks>
+    ///     The log replaces whatever is at its path, so a path that names a file of the project is refused here, before
+    ///     any file is replaced. A failure to open the log is thrown, like at the start of a run without a project.
+    /// </remarks>
+    /// <exception cref="InvalidOperationException">Thrown when the log file cannot be opened.</exception>
+    internal string? OpenPendingLog(IEnumerable<string?> protectedFiles)
+    {
+        ArgumentNullException.ThrowIfNull(protectedFiles);
+
+        var logFile = _pendingLogFile;
+        if (logFile is null)
+        {
+            return null;
+        }
+
+        _pendingLogFile = null;
+        string? collision = null;
+        try
+        {
+            collision = protectedFiles.Any(file => !string.IsNullOrWhiteSpace(file) && IsSameFile(logFile, file))
+                ? "the file is also a file of the project"
+                : null;
+        }
+        catch (ArgumentException ex)
+        {
+            throw new InvalidOperationException($"Failed to open log file '{logFile}': {ex.Message}", ex);
+        }
+
+        if (collision is not null)
+        {
+            _pendingLogEntries.Clear();
+            return collision;
+        }
+
+        OpenLogFile(logFile);
+        return null;
+    }
+
+    /// <summary>
     ///     Opens the log file for writing
     /// </summary>
     /// <param name="logFile">Log file path</param>
@@ -383,30 +530,38 @@ internal sealed class Context : IDisposable
     ///     <see cref="Scope.CreateOrReplace"/>, which creates the missing folder and replaces an existing log file when
     ///     the new one is opened, so the previous log is kept when the open fails, and a link or hard link at the log
     ///     path is replaced as a name and never written through. The stream is an ordinary write stream, so every
-    ///     entry that was flushed survives a crash. The check needs only the parsed arguments, so it is made here,
-    ///     before the open, and the open is not deferred until the inputs and the output are validated.
+    ///     entry that was flushed survives a crash. The check against the arguments needs only the parsed arguments, so
+    ///     it is made here, before the open. Entries that were written while the opening was pending are written first.
     /// </remarks>
     /// <exception cref="InvalidOperationException">
-    ///     Thrown when the log file is an input file or the output file, when the scope refuses the path, when the
-    ///     folder cannot be created, or when the file cannot be opened.
+    ///     Thrown when the log file is an input file, a project file, a theme file, or the output file, when the scope
+    ///     refuses the path (<see cref="PathException"/> and <see cref="UnauthorizedAccessException"/>), when the folder
+    ///     cannot be created, or when the file cannot be opened; the original exception is the inner exception.
     /// </exception>
     private void OpenLogFile(string logFile)
     {
         try
         {
             // Refuse a log file that would replace an input file or collide with the output file
-            var collision = FindCollision(logFile);
+            var collision = _logFile is null ? FindCollision(logFile) : FindArgumentCollision(logFile);
             if (collision is not null)
             {
                 throw new InvalidOperationException(collision);
             }
 
-            // Find the real path while the file can still be queried, then open with AutoFlush enabled so log entries
-            // are immediately written to disk even if the application terminates unexpectedly before Dispose is called
-            var realPath = RealPath(logFile);
+            // Open with AutoFlush enabled so log entries are immediately written to disk even if the application
+            // terminates unexpectedly before Dispose is called
             _logWriter = new StreamWriter(Files.CreateOrReplace(logFile), new UTF8Encoding(false)) { AutoFlush = true };
             _logFile = logFile;
-            _logRealPath = realPath;
+
+            // The log is a new file now (a link at its path was replaced), so its identity is found after the open
+            _logRealPath = LogRealPath(logFile);
+            foreach (var entry in _pendingLogEntries)
+            {
+                _logWriter.WriteLine(entry);
+            }
+
+            _pendingLogEntries.Clear();
         }
         // Only the exceptions that FileScope and the open stream document are wrapped with context, which Main then
         // reports as an expected 'Error:' line with exit code 1; a malformed path, such as one with a NUL character,
@@ -415,6 +570,22 @@ internal sealed class Context : IDisposable
                                        or ArgumentException or InvalidOperationException)
         {
             throw new InvalidOperationException($"Failed to open log file '{logFile}': {ex.Message}", ex);
+        }
+    }
+
+    /// <summary>
+    ///     Writes a line to the log: to the open log file, or to the pending entries while the opening is deferred.
+    /// </summary>
+    /// <param name="message">The line to write.</param>
+    private void WriteToLog(string message)
+    {
+        if (_logWriter is not null)
+        {
+            _logWriter.WriteLine(message);
+        }
+        else if (_pendingLogFile is not null)
+        {
+            _pendingLogEntries.Add(message);
         }
     }
 
@@ -746,16 +917,18 @@ internal sealed class Context : IDisposable
         /// <param name="arg">Argument name.</param>
         /// <param name="value">The option value, <c>key=value</c>.</param>
         /// <returns>The key and the value.</returns>
-        /// <exception cref="ArgumentException">Thrown when there is no equals sign or the key is empty.</exception>
+        /// <exception cref="ArgumentException">Thrown when there is no equals sign or the trimmed key is empty.</exception>
         private static KeyValuePair<string, string> ParseMeta(string arg, string value)
         {
+            // The key is trimmed before it is validated, so a key of only white space is as empty as no key
             var separator = value.IndexOf('=', StringComparison.Ordinal);
-            if (separator <= 0)
+            var key = separator < 0 ? string.Empty : value[..separator].Trim();
+            if (key.Length == 0)
             {
                 throw new ArgumentException($"{arg} requires key=value, not '{value}'");
             }
 
-            return new KeyValuePair<string, string>(value[..separator].Trim(), value[(separator + 1)..]);
+            return new KeyValuePair<string, string>(key, value[(separator + 1)..]);
         }
 
         /// <summary>
@@ -878,7 +1051,7 @@ internal sealed class Context : IDisposable
         }
 
         // Write to log file if logging is enabled
-        _logWriter?.WriteLine(message);
+        WriteToLog(message);
     }
 
     /// <summary>
@@ -906,7 +1079,7 @@ internal sealed class Context : IDisposable
         }
 
         // Write to log file if logging is enabled
-        _logWriter?.WriteLine(message);
+        WriteToLog(message);
     }
 
     /// <summary>
@@ -930,19 +1103,38 @@ internal sealed class Context : IDisposable
         }
 
         // Write to log file if logging is enabled
-        _logWriter?.WriteLine(message);
+        WriteToLog(message);
     }
 
     /// <summary>
     ///     Disposes resources used by the Context.
     /// </summary>
     /// <remarks>
-    ///     Never throws and may be called more than once. Every log entry is flushed when it is written
+    ///     Never throws and may be called more than once. A log whose opening was still pending (a run with a
+    ///     project that ended before the project files were known) is opened now, so the entries of that run reach the
+    ///     log; a failure to open it is ignored here. Every log entry is flushed when it is written
     ///     (<c>AutoFlush</c>), so nothing is pending when the log file is closed, and a failure while closing
-    ///     it loses no entry; such a failure is ignored.
+    ///     it loses no entry; such a failure is ignored. The file scope is released even when closing the log fails, and
+    ///     a file-system failure while releasing the scope is ignored.
     /// </remarks>
     public void Dispose()
     {
+        // A pending log is opened now, so that the entries written so far are not lost
+        var pending = _pendingLogFile;
+        _pendingLogFile = null;
+        if (pending is not null && _logWriter is null)
+        {
+            try
+            {
+                OpenLogFile(pending);
+            }
+            catch (InvalidOperationException)
+            {
+                // Dispose never throws; the open failure was reported when the same path was refused or is reported
+                // by the operating system again on the next run
+            }
+        }
+
         // Close and dispose the log file writer if it exists
         var writer = _logWriter;
         _logWriter = null;
@@ -958,8 +1150,22 @@ internal sealed class Context : IDisposable
         {
             // Every entry was flushed when it was written, so a failure to close the file loses nothing
         }
-
-        // Release the file scope
-        Files.Dispose();
+        finally
+        {
+            // Release the file scope, whatever happened to the log; a failure to release it changes nothing the
+            // caller can still use
+            try
+            {
+                Files.Dispose();
+            }
+            catch (IOException)
+            {
+                // Nothing is pending in the scope, so the failure loses nothing
+            }
+            catch (UnauthorizedAccessException)
+            {
+                // Nothing is pending in the scope, so the failure loses nothing
+            }
+        }
     }
 }

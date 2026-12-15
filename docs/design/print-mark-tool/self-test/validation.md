@@ -37,6 +37,18 @@ Calls `PrintValidationHeader`, constructs a `TestResults` object named `"PrintMa
 `RunVersionTest`, `RunHelpTest`, `RunCompileSampleTest`, and `RunDeterministicOutputTest`, prints totals (using
 `WriteError` if any tests failed), and calls `WriteResultsFile` if `context.ResultsFile` is set.
 
+When a self-test fails, the failure is reported on the error channel as `✗ {name} - Failed: {reason}` (the reason is the
+first condition that failed, or the message of an exception that the test raised, reported as
+`✗ {name} - FAILED: {message}`), the test is recorded as `Failed` with that reason in the results, the summary line
+`Failed: {n}` is an error, and the exit code is 1; the remaining tests still run, and the results file (when requested)
+is still written, with the failed outcomes in it, so the failure is part of the qualification evidence and is never
+lost.
+
+The files of the run are the scratch folders and the two files that the user names. Every test that touches files
+creates a scratch folder of its own (`ScratchPrefix`) with `ScratchDirectory.Create`; the folder is deleted when the
+test ends, also when it fails, and nothing is written to the working directory. Only the log file and the results file
+that the user named are written outside a scratch folder.
+
 **PrintValidationHeader**: Writes the report heading and the information table.
 
 - *Parameters*: `Context context` — the output channel and heading depth.

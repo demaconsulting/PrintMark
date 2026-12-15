@@ -40,8 +40,9 @@ fails it when `FILESCOPE_REQUIRE_LINKS=1` (CI).
 - `--pdfa` makes the file identify itself with the level, and `--attach-sources` embeds the Markdown sources.
 - Failures of the `help` command are covered by the `HelpCommand` unit tests and by the system tests, which run the
   tool as a process.
-- A log file that is an input file or the output file, and an output file that is an input file, are refused with an
-  `Error:` line on standard error and exit code 1, and none of the files is modified.
+- A log file that is an input file, a project file, an input that a project lists, or the output file, and an output
+  file that is an input file or the project file, are refused with an `Error:` line on standard error and exit code 1,
+  and none of the files is modified.
 - The file access options reach the file scope of every file: with `--file-access block` the compile command refuses an
   input reached through a link, writes nothing, and exits with 1, while the default follows the link.
 
@@ -169,3 +170,50 @@ and with `--pdfa a3u --attach-sources`; the plain file has no PDF/A identificati
 file identifies itself as PDF/A-3 with conformance `U` and embeds the Markdown source, confirming that both options
 reach the compilation. This scenario is tested by
 `CliSubsystem_PdfAFlow_ContextAndCompileCommand_IdentifiesFileAndEmbedsSources`.
+
+**CliSubsystem_CompileFlow_TwoFilesAndNewOutputFolder_JoinsInOrderCreatesFolderAndReplacesOutput**: `Program.Main` is
+run with two Markdown files named in the reverse of their alphabetical order and an output below folders that do not
+exist; the folders are created and the file is written, then a stale file is put at the output path and the run is
+repeated; the stale file is replaced by a PDF file, and the text of the first named file comes before the text of the
+second. This scenario is tested by
+`CliSubsystem_CompileFlow_TwoFilesAndNewOutputFolder_JoinsInOrderCreatesFolderAndReplacesOutput`.
+
+**CliSubsystem_MetaFlow_PlainFiles_ReachesPdfMetadataOnly**: A plain Markdown file (no project, no theme) is compiled
+without and with `--meta subject=...`; the subject is in the information dictionary of the second file only, and the
+title of both files is the same. This scenario is tested by `CliSubsystem_MetaFlow_PlainFiles_ReachesPdfMetadataOnly`.
+
+**CliSubsystem_MetaFlow_Project_OverriddenValueIsInPdf**: A project with a subject is compiled without and with
+`--meta subject=...`; the first file has the subject of the project and the second the subject of the option. This
+scenario is tested by `CliSubsystem_MetaFlow_Project_OverriddenValueIsInPdf`.
+
+**CliSubsystem_JustifyFlow_OnlyLayoutChanges**: A long paragraph is compiled without and with `--justify`; the title and
+author of the two files are the same and their bytes differ, so the option changes the layout and nothing else. This
+scenario is tested by `CliSubsystem_JustifyFlow_OnlyLayoutChanges`.
+
+**CliSubsystem_StrictFlow_PlainFiles_BrokenLinkBecomesError**: `Program.Main` is run for a plain Markdown file with a
+link to a heading that does not exist, without and with `--strict`; the first run writes a `Warning:` and the file, the
+second writes an `Error:` with code `PM0028`, exits with 1, and writes no file. This scenario is tested by
+`CliSubsystem_StrictFlow_PlainFiles_BrokenLinkBecomesError`.
+
+**CliSubsystem_CompileErrors_DuplicateInputAndBadOptionValues_ExitOneAndKeepOutput**: `Program.Main` is run with a file
+named twice and with an unknown page size, an unknown PDF/A level, a `--depth` of 9, a `--meta` without a value, an
+unknown `--file-access` value, and a `--keywords` without a value; each writes an `Error:` line and exits with 1, the
+duplicate is reported as `is listed more than once`, and the existing output file keeps its content. This scenario is
+tested by `CliSubsystem_CompileErrors_DuplicateInputAndBadOptionValues_ExitOneAndKeepOutput`.
+
+**CliSubsystem_ThemeFlow_RepeatedThemes_LastWinsAndBeatsProjectTheme**: A project with a theme of A5 pages is compiled
+alone, with one extra A4 theme, and with an A4 theme and a Letter theme in both orders; the pages are A5, A4, Letter,
+and A4, so the themes layer in the order given, the last wins, and they beat the theme of the project. This scenario is
+tested by `CliSubsystem_ThemeFlow_RepeatedThemes_LastWinsAndBeatsProjectTheme`.
+
+**CliSubsystem_FileAccess_AllowRoot_OutputAndLogMustBeInsideRoot**: With `--allow-root` for the folder of the input, an
+output inside the root is written; an output outside the root, and a log file outside the root, are refused with exit
+code 1 and nothing is created; `--file-access follow` together with `--allow-root` is an error that names
+`--allow-root`. This scenario is tested by `CliSubsystem_FileAccess_AllowRoot_OutputAndLogMustBeInsideRoot`.
+
+**CliSubsystem_FileProtection_Main_LogIsProjectFileInputOrOutputOrOutputIsProjectFile_ReportsErrorAndKeepsFiles**:
+`Program.Main` is run for a project with one input and an existing output, with the `--log` file named as the project
+file, as the input that the project lists, and as the output that the project names, and with the output named as the
+project file; each exits with 1 with an error that says project file or log file, and the project file, the input, and
+the output keep their content (the log of a project run is opened only after the comparison). This scenario is tested by
+`CliSubsystem_FileProtection_Main_LogIsProjectFileInputOrOutputOrOutputIsProjectFile_ReportsErrorAndKeepsFiles`.

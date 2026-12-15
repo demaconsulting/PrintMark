@@ -7,11 +7,11 @@ This document describes the unit-level verification strategy for the `PdfRendere
 The unit is verified by unit tests in `Rendering/PdfRendererTests.cs` that build page layouts by hand (with the helpers
 in `Rendering/RenderingTestSupport.cs`: runs, lines, link areas, and pages with exact positions), render them, and read
 the resulting file back with PdfKit through `PdfReadback.cs`. Building the layout by hand makes each scenario about one
-kind of placed item at a known position. The tests of the navigation feature in `Navigation/NavigationRenderingTests.cs`
-and of kerning in `Rendering/PdfRendererKerningTests.cs` call the renderer the same way (the first compile small
-documents and read back bookmarks and destinations) and are named in the scenarios. The test PNG of the figure test
-comes from `TestImages.cs`. `StructureTagger`, `FontLibrary` (for real font faces), the layout types, and PdfKit are
-documented dependencies and are used for real. Nothing is mocked.
+kind of placed item at a known position. The test of an unknown destination in `Navigation/NavigationRenderingTests.cs`
+and the tests of kerning in `Rendering/PdfRendererKerningTests.cs` call the renderer the same way and are named in the
+scenarios; the tests of figures and tables in `Layout/` compile small documents and read the structure back. The test
+PNG of the figure test comes from `TestImages.cs`. `StructureTagger`, `FontLibrary` (for real font faces), the layout
+types, and PdfKit are documented dependencies and are used for real. Nothing is mocked.
 
 #### Test Environment
 
@@ -24,10 +24,11 @@ color, a missing page, a line of content that is not tagged or an empty line of 
 accepted, a decoration that is tagged or untagged instead of an artifact, a justified word at the wrong place, a link
 without area, description, or target, a field of the metadata that is missing, wrong, or invented, metadata that is not
 well-formed or that loses a valid character, a file that differs between two runs on one runtime, a page without its
-size or label, a missing or wrong bookmark or destination, a missing or wrong PDF/A claim, an attachment that is missing
-or altered, a signature field at the wrong place or outside the structure, decoration or watermark text in the
-structure, a picture without its element or alternative text, a drawn word that is not as wide as it was measured, or a
-finding of the accessibility checker is a failure.
+size or label, a missing or wrong bookmark or destination, a missing or wrong PDF/A claim, a PDF/A claim together with
+empty signature fields, an attachment that is missing or altered or without its description, date, or checksum, an
+opacity, rotation, clip, or order of a layer that is wrong, a signature field at the wrong place or outside the
+structure, decoration or watermark text in the structure, a picture without its element or alternative text, a drawn
+word that is not as wide as it was measured, or a finding of the accessibility checker is a failure.
 
 #### Test Scenarios
 
@@ -82,23 +83,50 @@ finding of the accessibility checker is a failure.
   3 and conformance U next to the PDF/UA claim, passes both checkers, embeds the attachment with its name, media type,
   relationship, fixed date, valid checksum, and exact bytes, and the same layout without a level has no claim and no
   attachment.
+- `PdfRenderer_Render_PdfALevel_IsIdentifiedNextToPdfUa` (levels a, b, and u): each level is written as asked next to
+  the PDF/UA identification, the PDF/A checker and the accessibility checker find nothing, and no diagnostic is raised.
+- `PdfRenderer_Render_SignatureFieldsOrPdfAAlone_RaiseNoDiagnostic`: empty signature fields without a PDF/A level, and a
+  PDF/A level without fields, raise no diagnostic, and the level keeps its identification.
+- `PdfRenderer_Render_PdfAWithSignatureFields_ReportsErrorAndWritesNoPdfAClaim`: a PDF/A level together with two empty
+  signature fields gives exactly one error `PM0032` that names PDF/A and ISO 19005-3 6.3.3, no PDF/A claim in the file,
+  and both widgets still written.
+- `PdfRenderer_Render_Attachments_WriteNameMediaTypeDescriptionAndRelationship`,
+  `PdfRenderer_Render_Attachments_DatesAreTheFixedDateOfTheSettings`, and
+  `PdfRenderer_Render_Attachments_HaveValidChecksumAndTheGivenBytes`: two attachments (one without a description) are
+  embedded with their names, media types, descriptions (a missing one stays missing), and relationships; both dates of
+  every attachment are the fixed date of the settings; every checksum verifies and the bytes are those given.
 - `PdfRenderer_Render_SignatureFields_AreFormElementsOfTheirCellAndDuplicatesAreReported`: one widget at the layout
   rectangle (converted to PDF coordinates), a form element in the structure, and one warning `PM0032` for the second
   field of the same name.
 - `PdfRenderer_Render_LayerDecoration_IsDrawnAsArtifacts`: a shape is an artifact of the type layout, a watermark is
   text with the pagination type and the watermark subtype that is in no structure element, and the file has no finding.
+- `PdfRenderer_Render_LayerPictureAndTextBlock_AreClippedArtifacts`: a picture and a text block each have a clip, the
+  image is drawn inside a marked-content sequence for an artifact, the text of the block is an artifact of the type
+  layout, and the file has no finding.
+- `PdfRenderer_Render_LayerOpacityAndRotation_AreAppliedToTheLayerAlone`: one graphics state for each translucent layer
+  and none for the body text, and the rotation of 30 degrees is in the content as a matrix with its cosine and sine.
+- `PdfRenderer_Render_LayerBehindAndInFront_AreDrawnBeforeAndAfterTheContent`: the image of a layer behind the content
+  is drawn before the first text operator, and the text of a layer in front after the text of the body.
 - `PdfRenderer_Render_FigureImages_AreTaggedWithAlternativeTextOrDrawnAsArtifacts`: a picture with a figure element has
   the alternative text, one without is drawn as well, both are drawn, and the file has no finding.
 - `PdfRenderer_Render_EmptyTableCell_IsPartOfTheStructure`: an empty cell is a `TD` element beside the cell with text.
-- `NavigationSubsystem_Compile_Headings_WriteOutlineWithNumbersAndPages`,
-  `NavigationSubsystem_Render_BookmarksDisabled_WritesNoOutline`,
-  `NavigationSubsystem_Compile_CrossFileLink_GoesToNamedDestinationOnTheRightPage`,
-  `PdfRenderer_Render_UnknownDestination_ReportsAndWritesNoLink`, and
-  `NavigationSubsystem_Compile_CustomIdentifier_NamesTheDestination` (in `Navigation/NavigationRenderingTests.cs`): the
-  bookmarks with their numbers, nesting, and pages, no outline when the layout has none, links that go to the
-  destination of a heading (also a later one), a warning and no link for an unknown destination, and the names of
-  destinations.
-- `PdfRenderer_Render_KernedWord_DrawnAdvanceEqualsMeasuredWidth`,
+- `PdfRenderer_Render_FigureStructure_FigureWithAltAndCaptionSibling`,
+  `PdfRenderer_Render_FigureStructure_DecorativeImage_ArtifactNoFigure`, and
+  `PdfRenderer_Render_TableStructure_TableCaptionHeadBodyRowsCells` (in `Layout/FigureRenderingTests.cs` and
+  `Layout/TableRenderingTests.cs`, renamed from `FigureRendering_*` and `TableRendering_*`): documents compiled from
+  Markdown give a figure element with its alternative text and a caption beside it, a decorative picture as an artifact,
+  and a table with caption, head, body, rows, and cells including empty ones.
+- `PdfRenderer_Render_Outline_NestsByDepthAndLeadsToDestinationPages`: three outline entries of the layout (and one with
+  an unknown destination) give bookmarks nested by depth with the open state of the entry, each on the page of its
+  destination, and the entry with the unknown destination is left out.
+- `PdfRenderer_Render_NoOutlineEntries_WritesNoOutline`: a layout with destinations but no outline entries gives no
+  outline and no diagnostic.
+- `PdfRenderer_Render_InternalLink_GoesToNamedDestinationOnLaterPage`: a link on the first page to a destination on the
+  second page is one clickable area with a resolved named destination on that page and its text as description, and no
+  diagnostic.
+- `PdfRenderer_Render_UnknownDestination_ReportsAndWritesNoLink` (in `Navigation/NavigationRenderingTests.cs`): a link
+  to a destination that no page defines gives a warning and no annotation.-
+  `PdfRenderer_Render_KernedWord_DrawnAdvanceEqualsMeasuredWidth`,
   `PdfRenderer_Render_KernedText_NoKerningAcrossSpaces`,
   `PdfRenderer_Render_TextWithoutKerning_DrawnAdvanceEqualsPlainWidth`, and
   `PdfRenderer_Render_CffFont_KernedAndSubsettable` (in `Rendering/PdfRendererKerningTests.cs`): a drawn word advances

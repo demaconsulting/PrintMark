@@ -14,9 +14,14 @@ file), decide whether two paths name one file, and derive the exit code from whe
 
 **_logWriter**: `StreamWriter?` — Log file writer; `null` when logging is not active.
 
-**_logFile**: `string?` — the path of the log file as given, and **_logRealPath**: `string?` — its real path, found
-before the log was opened (on Windows an open log cannot be queried through its path); both `null` when logging is not
-active.
+**_logFile**: `string?` — the path of the log file as given, and **_logRealPath**: `string?` — the real path of the log
+file: the real path of its folder and its own name, found after the log was opened (opening replaces a link at the path
+by a new regular file, so the real path of the link before the open, which is its target, is not the path of the log;
+and on Windows an open log cannot be queried through its own path); both `null` when logging is not active.
+
+**_pendingLogFile**: `string?` and **_pendingLogEntries**: `List<string>` — for a run with a project file, the log path
+whose opening is deferred until the files of the project are known, and the entries written meanwhile (see *Create*);
+`null` and empty otherwise.
 
 **Files**: `Scope` — the FileScope scope through which every file of the run is read and written: a trusted scope
 (links followed, no roots, base folder the working directory taken once when the scope is created) by default, or a
@@ -37,18 +42,21 @@ same invocation.
 
 **HeadingDepth**: `int` — Heading depth for markdown output; valid range 1–6, default 1; supplied via `--depth`.
 
-**InputFiles**: `IReadOnlyList<string>` — the arguments that are not options and are not YAML files, in the order given;
-empty by default.
+**InputFiles**: `IReadOnlyList<string>` — every positional argument that is not a project file (a `.yaml` or `.yml`
+argument is a project file instead), in the order given; empty by default. The two groups are mutually exclusive: a
+command line with both is refused by `CompileCommand`.
 
 **ProjectFiles**: `IReadOnlyList<string>` — the values of `--project` and every argument that is not an option and ends
 with `.yaml` or `.yml` (in any letter case), in the order given; empty by default. A native `printmark.yaml` and a
 Pandoc defaults file are told apart when the library loads the file, not here.
 
 **Meta**: `IReadOnlyList<KeyValuePair<string, string>>` — the `--meta` options as key and value in the order given. The
-value is split at the first equals sign, the key is trimmed, and the value is kept as written; the key is a dotted path
+value is split at the first equals sign, the key is trimmed (before it is checked, so a key of only white space is as
+empty as no key), and the value is kept as written; the key is a dotted path
 into the metadata, such as `author.0.name`.
 
-**Strict**: `bool` — `true` when `--strict` was present (warnings are errors); `false` by default.
+**Strict**: `bool` — `true` when `--strict` was present (the findings that `--strict` makes errors, see
+*CompileCommand*, are errors); `false` by default.
 
 **ThemeFiles**: `IReadOnlyList<string>` — the values of the `--theme` options in the order given; empty by default. They
 apply after the theme files of a project and below its overrides.
@@ -87,7 +95,8 @@ or `block`, in any letter case; none when absent) and the folders of every `--al
 - *Returns*: `Context` — a new instance with all properties set.
 - *Preconditions*: `args` is not null (`ArgumentNullException` otherwise).
 - *Postconditions*: All properties reflect the parsed argument state; the file scope exists; the log file is open if
-  `--log` was supplied, and no input file or output file was replaced by it.
+  `--log` was supplied and no project file is named (with a project file its opening is pending, see below), and no
+  input file, project file, theme file, or output file was replaced by it.
 
 Delegates to the private `ArgumentParser` helper to parse the arguments, then creates the file scope with `CreateScope`
 and opens the log file by calling `OpenLogFile` if `--log` was present. `CreateScope` follows the command-line contract
@@ -97,19 +106,32 @@ is an error; for `within` and `block` the scope is created with `Scope.Create` f
 scope, the link mode, and the roots (a relative root is resolved against the working directory, and without a root the
 only root is the working directory), and FileScope refuses a root that does not exist. All of this happens before any
 input is read. Opening the log replaces the file at its path, so `OpenLogFile` first checks with `FindCollision` that
-the log file is not an input file and not the output file, and throws before anything is opened or created when it is;
-the check needs only the parsed arguments, so it is made at the open and the open is not deferred until the inputs and
-the output have been validated by `CompileCommand`. `OpenLogFile` then opens the log with `Scope.CreateOrReplace`, which
-creates the folders that do not exist yet, keeps the previous log when the open fails, and replaces a link or hard link
-at the path as a name instead of writing through it, and wraps the stream in a `StreamWriter` with `AutoFlush`; if the
-open fails, a `finally` block disposes the half-built context so that its scope is not leaked (no exception is caught).
-The parser reads the arguments left to right. An argument that names an option sets the matching value, taking the next
-argument as its value when the option has one (`--project`, `--theme`, `--meta`, and `--pdfa` among them, with their
-value checks described under *Error Handling*; `--strict`, `--justify`, `--number-headings`, and `--attach-sources` take
-none). An argument that starts with a dash and is not a known option is an error; any other argument is a project file
-when it ends with `.yaml` or `.yml` and an input file otherwise. Throws `ArgumentException` for unknown or malformed
-arguments; throws `InvalidOperationException` if the log file is an input file or the output file, if the scope refuses
-the path, if the folder cannot be created, or if the log file cannot be opened.
+the log file is not an input file, a project file, a theme file, or the output file of the command line, and throws
+before anything is opened or created when it is. For Markdown files the check needs only the parsed arguments, so the
+log is opened at once. A project file names its inputs itself, and they are known only after `PrintMarkProject.Load`, so
+for a run with a project file `DeferLogFile` makes the same check against the arguments, records the path, and opens
+nothing: the entries written before the project is loaded (the banner, for instance) are kept in `_pendingLogEntries`,
+and `OpenPendingLog` (called by `CompileCommand` once the project is loaded) compares the log path with the project
+file, every input the project lists, and the output file before opening it, writes the kept entries first, and then
+continues as an open log. If the comparison finds a collision, no log is created, the entries are dropped, and the
+reason is returned; `CompileCommand` reports it as an error and compiles nothing, so no file of the project is replaced.
+A run that ends before the project is loaded (a missing project file) leaves the opening to `Dispose`, which opens a
+pending log so that no entry of the run is lost. `OpenLogFile` opens the log with `Scope.CreateOrReplace`, which creates
+the folders that do not exist yet, keeps the previous log when the open fails, and replaces a link or hard link at the
+path as a name instead of writing through it, and wraps the stream in a `StreamWriter` with `AutoFlush`; after the open
+it records the real path of the new log (`LogRealPath`: the real path of the folder and the name as written), so that a
+path to the former target of a replaced link is not taken for the log. If the open fails, a `finally` block disposes the
+half-built context so that its scope is not leaked. The parser reads the arguments left to right. An argument that names
+an option sets the matching value, taking the next argument as its value when the option has one (`--project`,
+`--theme`, `--meta`, and `--pdfa` among them, with their value checks described under *Error Handling*; `--strict`,
+`--justify`, `--number-headings`, and `--attach-sources` take none). An argument that starts with a dash and is not a
+known option is an error; any other argument is a project file when it ends with `.yaml` or `.yml` and an input file
+otherwise. Throws `ArgumentException` for unknown or malformed arguments; throws `InvalidOperationException` if the log
+file is an input file, a project file, a theme file, or the output file, if the scope refuses the path (including a
+malformed path, which FileScope reports as a `PathException`), if the folder cannot be created, or if the log file
+cannot be opened. That is the one contract for a log file that cannot be opened: every failure to open it reaches the
+caller as an `InvalidOperationException` with the text "Failed to open log file '{path}': {detail}", and the original
+exception (`PathException`, `IOException`, or `UnauthorizedAccessException`) is its inner exception.
 
 **IsSameFile**: Decides whether two paths name the same file.
 
@@ -125,12 +147,24 @@ the path, if the folder cannot be created, or if the log file cannot be opened.
 **FindCollision**: Finds out why a report file must not replace the file at a path.
 
 - *Parameters*: `string path` — the path of the log file or the results file.
-- *Returns*: `string?` — "the file is also an input file", "the file is also the output file", "the file is also the log
-  file", or `null`.
+- *Returns*: `string?` — "the file is also an input file", "the file is also a project file", "the file is also a theme
+  file", "the file is also the output file", "the file is also the log file", or `null`.
 - *Preconditions*: The path is not malformed.
 - *Postconditions*: Nothing was created or changed. The path of the open log is compared by its lexical resolution and
   by the real path found before it was opened, because on Windows the handle of the open log allows no other open that
   does not share deletion.
+
+**OpenPendingLog**: Opens the log file whose opening `Create` deferred, after comparing it with the files of the
+project.
+
+- *Parameters*: `IEnumerable<string?> protectedFiles` — the project file, every input that the project lists, and the
+  output file; null and empty entries are ignored.
+- *Returns*: `string?` — `null` when the log was opened (or no opening was pending); otherwise "the file is also a file
+  of the project", in which case no log was created and the entries written so far are not logged.
+- *Preconditions*: `protectedFiles` is not null; each path is not malformed.
+- *Postconditions*: A pending log is no longer pending: it is open, or refused. Nothing that is named in
+  `protectedFiles` was replaced. Throws `InvalidOperationException` ("Failed to open log file ...") when the log cannot
+  be opened, as `Create` does.
 
 **WriteLine**: Writes a message to standard output and to the log file.
 
@@ -160,8 +194,10 @@ the path, if the folder cannot be created, or if the log file cannot be opened.
 - *Parameters*: None.
 - *Returns*: `void`.
 - *Preconditions*: None.
-- *Postconditions*: `_logWriter` is disposed and set to null, and the scope is released. Every log entry was flushed
-  when it was written (`AutoFlush`), so closing the file loses nothing. May be called more than once.
+- *Postconditions*: A log whose opening was still pending is opened first (so that no entry is lost; a failure to open
+  it is ignored here), `_logWriter` is disposed and set to null, and the scope is released even when closing the log
+  failed. Every log entry was flushed when it was written (`AutoFlush`), so closing the file loses nothing. May be
+  called more than once.
 
 #### Error Handling
 
@@ -172,26 +208,30 @@ whole number from 1 to 6 ("--depth requires an integer between 1 and 6 for ...")
 `none`, `a3a`, `a3b`, or `a3u` ("--pdfa requires 'none', 'a3a', 'a3b', or 'a3u', not '{value}'"; the comparison ignores
 case), a `--meta` value without an equals sign or with an empty key ("--meta requires key=value, not '{value}'"), a
 missing `--project`, `--theme`, `--meta`, or `--pdfa` value ("{option} requires a project file argument", "a theme file
-argument", "a key=value argument", or "a level argument"), a `--file-access` value that
-is not `follow`, `within`, or `block` ("Option value '{value}' is not valid; --file-access takes follow, within, or
-block."), or `--allow-root` combined with `--file-access follow` ("Option value '--allow-root' is not valid; it cannot
-be used with --file-access follow."); it throws `PathException` (an `ArgumentException`) for a root that does not exist,
-with the message of FileScope. A token that is one of the tool's own option names (an exact match against the parser's
-list of known options) is treated as a missing value, so `--log --silent` is an error rather than a log file named
-`--silent`; any other value, including one that starts with `-`, is accepted. The exception is created without a
-parameter name, so its message is exactly the text above with no `(Parameter 'args')` suffix. It throws
-`InvalidOperationException` ("Failed to open log file '{path}': {detail}") when the `--log` file is also an input file
-(`{detail}` is "the file is also an input file") or the output file ("the file is also the output file"), when the scope
-refuses the log path (a path outside the roots, or a link that the mode refuses), when the folder of the `--log` file
-cannot be created, or when the file cannot be opened; an input file or an output file is never opened or changed by the
-log. These exceptions propagate to `Program.Main`.
+argument", "a key=value argument", or "a level argument"), a `--file-access` value that is not `follow`, `within`, or
+`block` ("Option value '{value}' is not valid; --file-access takes follow, within, or block."), or `--allow-root`
+combined with `--file-access follow` ("Option value '--allow-root' is not valid; it cannot be used with --file-access
+follow."); it throws `PathException` (an `ArgumentException`) for a root that does not exist, with the message of
+FileScope. A token that is one of the tool's own option names (an exact match against the parser's list of known
+options) is treated as a missing value, so `--log --silent` is an error rather than a log file named `--silent`; any
+other value, including one that starts with `-`, is accepted. The exception is created without a parameter name, so its
+message is exactly the text above with no `(Parameter 'args')` suffix. It throws `InvalidOperationException` ("Failed to
+open log file '{path}': {detail}") when the `--log` file is also an input file (`{detail}` is "the file is also an input
+file"), a project file, a theme file, or the output file ("the file is also the output file"), when the scope refuses
+the log path (a path outside the roots, a link that the mode refuses, or a malformed path), when the folder of the
+`--log` file cannot be created, or when the file cannot be opened; an input file, a project file, a theme file, or an
+output file is never opened or changed by the log. The exception that FileScope or the file system raised is kept as the
+inner exception. These exceptions propagate to `Program.Main`.
 
 `WriteLine`, `WriteWarning`, and `WriteError` do not throw for the console channels. A failure to write the log file
 (for example a full disk) is not hidden: it surfaces as an `IOException` from the method that wrote the entry, because
 the log is audit evidence and losing it silently would be worse than failing; `WriteError` has set the error state
 before it writes, so the exit code stays 1. `Program.Main` reports the exception as an expected failure.
 
-`Dispose` never throws: a failure while closing the log file is ignored, since every entry was already flushed.
+`Dispose` never throws: a failure while opening a pending log, while closing the log file, or while releasing the scope
+(an `IOException` or `UnauthorizedAccessException`) is ignored, since every entry was already flushed and the scope
+holds nothing that is still pending; the scope is released in a `finally` block, so a failure to close the log never
+keeps it open.
 
 #### Dependencies
 

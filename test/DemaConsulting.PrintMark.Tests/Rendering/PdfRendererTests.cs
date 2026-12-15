@@ -868,4 +868,319 @@ public class PdfRendererTests
         Assert.Equal(2, cells.Count);
         Assert.Equal(["Cell", string.Empty], cells.Select(RenderingReadback.FoldedText).ToArray());
     }
+
+    /// <summary>
+    ///     Builds a layout of two pages whose destinations <c>a</c> (page 1) and <c>b</c> and <c>c</c> (page 2) have a
+    ///     known place, for the tests of the outline and of the internal links.
+    /// </summary>
+    /// <returns>The layout without an outline.</returns>
+    private static PageLayout LayoutWithDestinations() => Layout(
+        [new PlacedDestination(new Area(72, 100, 100, 16), "a")],
+        [new PlacedDestination(new Area(72, 200, 100, 16), "b"), new PlacedDestination(new Area(72, 400, 100, 16), "c")]);
+
+    /// <summary>
+    ///     Proves that the outline entries of the layout become the bookmarks of the file, nested by their depth, with
+    ///     the open state that the entry asks for, each going to the page of its named destination, and that an entry
+    ///     whose destination no page defines is left out.
+    /// </summary>
+    [Fact]
+    public void PdfRenderer_Render_Outline_NestsByDepthAndLeadsToDestinationPages()
+    {
+        // Arrange
+        var layout = LayoutWithDestinations() with
+        {
+            Outline =
+            [
+                new OutlineEntry("Alpha", 1, "a", true),
+                new OutlineEntry("Beta", 2, "b"),
+                new OutlineEntry("Lost", 2, "nowhere"),
+                new OutlineEntry("Gamma", 1, "c")
+            ]
+        };
+
+        // Act
+        using var pdf = Render(layout, out _);
+
+        // Assert
+        var items = pdf.Document.Outline.Descendants().ToList();
+        Assert.Equal(["Alpha", "Beta", "Gamma"], items.Select(item => item.Title).ToArray());
+        Assert.Equal([0, 1, 0], items.Select(item => item.Level).ToArray());
+        Assert.Equal([true, false, false], items.Select(item => item.IsOpen).ToArray());
+        Assert.Equal([0, 1, 1], items.Select(item => item.PageIndex).ToArray());
+        Assert.All(items, item => Assert.True(item.Destination?.IsResolved));
+    }
+
+    /// <summary>
+    ///     Proves that a layout without outline entries gives a file without an outline, although its pages define destinations.
+    /// </summary>
+    [Fact]
+    public void PdfRenderer_Render_NoOutlineEntries_WritesNoOutline()
+    {
+        // Arrange / Act
+        using var pdf = Render(LayoutWithDestinations(), out var rendered);
+
+        // Assert
+        Assert.Empty(pdf.Document.Outline);
+        Assert.Empty(rendered.Diagnostics);
+    }
+
+    /// <summary>
+    ///     Proves that a link to a place inside the document is a clickable area that goes to the named destination on
+    ///     its page, also when that page is later than the page of the link, and that nothing is reported.
+    /// </summary>
+    [Fact]
+    public void PdfRenderer_Render_InternalLink_GoesToNamedDestinationOnLaterPage()
+    {
+        // Arrange: a link on page 1 to the destination "b" on page 2
+        var paragraph = new StructureNode(StructureKind.Paragraph, null);
+        var link = new StructureNode(StructureKind.Link, paragraph, dest: "b");
+        var run = Run("see below", 72, link);
+        var line = Line(link, 100, 0, run);
+        var layout = Layout(
+            [line, Area(line, link, run, run)],
+            [new PlacedDestination(new Area(72, 200, 100, 16), "b")]);
+
+        // Act
+        using var pdf = Render(layout, out var rendered);
+
+        // Assert: one link, to a resolved destination of that name on the second page, with its description
+        var annotation = Assert.Single(pdf.Links(0));
+        var destination = Assert.IsType<PdfGoToAction>(annotation.Action).Destination;
+        Assert.Equal("b", destination?.Name);
+        Assert.True(destination?.IsResolved);
+        Assert.Equal(1, destination?.PageIndex);
+        Assert.Equal("see below", annotation.Contents);
+        Assert.Empty(rendered.Diagnostics);
+    }
+
+    /// <summary>
+    ///     Proves that a PDF/A level together with an empty signature field is an error with no PDF/A identification in
+    ///     the file, because an empty field has no appearance, and that the field is still written.
+    /// </summary>
+    [Fact]
+    public void PdfRenderer_Render_PdfAWithSignatureFields_ReportsErrorAndWritesNoPdfAClaim()
+    {
+        // Arrange
+        var table = new StructureNode(StructureKind.Table, null);
+        var row = new StructureNode(StructureKind.TableRow, table);
+        var cell = new StructureNode(StructureKind.TableCell, row);
+        var layout = Layout([new PlacedSignatureField(new Area(100, 200, 150, 30), "Sig-1", cell), new PlacedSignatureField(new Area(300, 200, 150, 30), "Sig-2", cell)]);
+
+        // Act
+        using var pdf = Render(layout, out var rendered, Settings() with { PdfA = PdfAConformance.A3u });
+
+        // Assert: exactly one error that names PDF/A and the requirement, no claim, and both fields are in the file
+        var error = Assert.Single(rendered.Diagnostics);
+        Assert.Equal((DiagnosticSeverity.Error, DiagnosticCodes.SignatoryProblem), (error.Severity, error.Code));
+        Assert.Contains("PDF/A", error.Message, StringComparison.Ordinal);
+        Assert.Contains("6.3.3", error.Message, StringComparison.Ordinal);
+        Assert.Null(pdf.Document.GetXmpInfo()?.PdfA);
+        Assert.Equal(2, pdf.Document.Pages[0].GetAnnotations().Count(annotation => annotation.Subtype?.Value == "Widget"));
+    }
+
+    /// <summary>
+    ///     Proves that empty signature fields without a PDF/A level raise no diagnostic, and that a PDF/A level without
+    ///     fields keeps its identification and raises none.
+    /// </summary>
+    [Fact]
+    public void PdfRenderer_Render_SignatureFieldsOrPdfAAlone_RaiseNoDiagnostic()
+    {
+        // Arrange
+        var cell = new StructureNode(StructureKind.TableCell, new StructureNode(StructureKind.TableRow, new StructureNode(StructureKind.Table, null)));
+        var withField = Layout([new PlacedSignatureField(new Area(100, 200, 150, 30), "Sig-1", cell)]);
+        var withoutField = Layout([Line(new StructureNode(StructureKind.Paragraph, null), 100, 0, Run("Text"))]);
+
+        // Act
+        using var fieldOnly = Render(withField, out var fieldResult);
+        using var pdfAOnly = Render(withoutField, out var pdfAResult, Settings() with { PdfA = PdfAConformance.A3b });
+
+        // Assert
+        Assert.Empty(fieldResult.Diagnostics);
+        Assert.Empty(pdfAResult.Diagnostics);
+        Assert.Equal((3, "B"), (pdfAOnly.Document.GetXmpInfo()?.PdfA?.Part ?? 0, pdfAOnly.Document.GetXmpInfo()?.PdfA?.Conformance));
+    }
+
+    /// <summary>
+    ///     Proves that each PDF/A-3 conformance level is written exactly as asked, next to the PDF/UA identification, and
+    ///     that the file passes the PDF/A checker and has no accessibility finding.
+    /// </summary>
+    [Theory]
+    [InlineData(PdfAConformance.A3a, "A")]
+    [InlineData(PdfAConformance.A3b, "B")]
+    [InlineData(PdfAConformance.A3u, "U")]
+    public void PdfRenderer_Render_PdfALevel_IsIdentifiedNextToPdfUa(PdfAConformance level, string letter)
+    {
+        // Arrange
+        var layout = Layout([Line(new StructureNode(StructureKind.Paragraph, null), 100, 0, Run("Archive"))]);
+
+        // Act
+        using var pdf = Render(layout, out var rendered, Settings() with { PdfA = level });
+
+        // Assert
+        var info = pdf.Document.GetXmpInfo();
+        Assert.Equal((3, letter), (info?.PdfA?.Part ?? 0, info?.PdfA?.Conformance));
+        Assert.Equal(1, info?.PdfUaPart);
+        Assert.Empty(PdfAChecker.Check(pdf.Document));
+        Assert.Empty(pdf.AccessibilityIssues);
+        Assert.Empty(rendered.Diagnostics);
+    }
+
+    /// <summary>
+    ///     Creates the settings and the layout of the attachment tests: two attachments, one with a description and
+    ///     one without, and a fixed attachment date.
+    /// </summary>
+    /// <param name="date">The fixed attachment date.</param>
+    /// <param name="first">The bytes of the first attachment.</param>
+    /// <param name="second">The bytes of the second attachment.</param>
+    /// <returns>The settings that identify the file as PDF/A-3u and attach both files.</returns>
+    private static RenderSettings AttachmentSettings(DateTimeOffset date, byte[] first, byte[] second) => Settings() with
+    {
+        PdfA = PdfAConformance.A3u,
+        AttachmentDate = date,
+        Attachments =
+        [
+            new AttachmentFile("docs/a.md", first, "text/markdown", "The source", PdfAssociatedFileRelationship.Source),
+            new AttachmentFile("data/b.yaml", second, "application/yaml", null, PdfAssociatedFileRelationship.Data)
+        ]
+    };
+
+    /// <summary>
+    ///     Proves that every attachment is written under its name with its media type, description, and relationship,
+    ///     and that a missing description stays missing.
+    /// </summary>
+    [Fact]
+    public void PdfRenderer_Render_Attachments_WriteNameMediaTypeDescriptionAndRelationship()
+    {
+        // Arrange
+        var settings = AttachmentSettings(new DateTimeOffset(2026, 11, 30, 12, 30, 15, TimeSpan.Zero), [1], [2]);
+        var layout = Layout([Line(new StructureNode(StructureKind.Paragraph, null), 100, 0, Run("Text"))]);
+
+        // Act
+        using var pdf = Render(layout, out _, settings);
+
+        // Assert
+        var files = pdf.Document.EmbeddedFiles.OrderBy(file => file.Name, StringComparer.Ordinal).ToList();
+        Assert.Equal(["data/b.yaml", "docs/a.md"], files.Select(file => file.Name).ToArray());
+        Assert.Equal(["application/yaml", "text/markdown"], files.Select(file => file.MediaType).ToArray());
+        Assert.Equal(["Data", "Source"], files.Select(file => file.Relationship?.ToString()).ToArray());
+        Assert.True(string.IsNullOrEmpty(files[0].Description));
+        Assert.Equal("The source", files[1].Description);
+    }
+
+    /// <summary>
+    ///     Proves that the creation date and the modification date of every attachment are the fixed date of the settings.
+    /// </summary>
+    [Fact]
+    public void PdfRenderer_Render_Attachments_DatesAreTheFixedDateOfTheSettings()
+    {
+        // Arrange
+        var date = new DateTimeOffset(2026, 11, 30, 12, 30, 15, TimeSpan.Zero);
+        var layout = Layout([Line(new StructureNode(StructureKind.Paragraph, null), 100, 0, Run("Text"))]);
+
+        // Act
+        using var pdf = Render(layout, out _, AttachmentSettings(date, [1], [2]));
+
+        // Assert
+        Assert.Equal(2, pdf.Document.EmbeddedFiles.Count);
+        Assert.All(pdf.Document.EmbeddedFiles, file => Assert.Equal((date, date), (file.Created, file.Modified)));
+    }
+
+    /// <summary>
+    ///     Proves that every attachment carries a valid checksum and holds exactly the bytes that were given.
+    /// </summary>
+    [Fact]
+    public void PdfRenderer_Render_Attachments_HaveValidChecksumAndTheGivenBytes()
+    {
+        // Arrange
+        var first = System.Text.Encoding.UTF8.GetBytes("# Source\n");
+        var second = System.Text.Encoding.UTF8.GetBytes("key: value\n");
+        var layout = Layout([Line(new StructureNode(StructureKind.Paragraph, null), 100, 0, Run("Text"))]);
+
+        // Act
+        using var pdf = Render(layout, out _, AttachmentSettings(new DateTimeOffset(2026, 11, 30, 0, 0, 0, TimeSpan.Zero), first, second));
+
+        // Assert
+        var files = pdf.Document.EmbeddedFiles.OrderBy(file => file.Name, StringComparer.Ordinal).ToList();
+        Assert.All(files, file => Assert.True(file.VerifyCheckSum()));
+        Assert.Equal(second, files[0].GetBytes().ToArray());
+        Assert.Equal(first, files[1].GetBytes().ToArray());
+    }
+
+    /// <summary>
+    ///     Creates a layout with a rotated, translucent picture behind the body text and a translucent text block in
+    ///     front of it, which the layer decoration tests read back.
+    /// </summary>
+    /// <returns>The layout.</returns>
+    private static PageLayout LayerLayout()
+    {
+        var image = PdfImage.FromPng(TestImages.Png(40, 20));
+        var picture = new PlacedPicture(new Area(100, 100, 200, 100), false, 0.5, 30, image, new Area(100, 100, 200, 100));
+        var frontLine = new PlacedText(new Area(100, 300, 200, 20), 315, [Run("Front", 100)], 0, ItemRole.Decoration, null);
+        var block = new PlacedTextBlock(new Area(100, 300, 200, 20), true, 0.3, 0, [frontLine], false);
+        var body = Line(new StructureNode(StructureKind.Paragraph, null), 400, 0, Run("Body"));
+        return Layout([body, picture, block]);
+    }
+
+    /// <summary>
+    ///     Proves that a picture and a text block of a layer are clipped to their box and drawn as artifacts, so that
+    ///     they are not part of the structure.
+    /// </summary>
+    [Fact]
+    public void PdfRenderer_Render_LayerPictureAndTextBlock_AreClippedArtifacts()
+    {
+        // Arrange / Act
+        using var pdf = Render(LayerLayout(), out _);
+
+        // Assert: one clip for each, and the image operator sits inside a marked-content sequence for an artifact
+        var operators = pdf.Operators(0);
+        Assert.Equal(2, operators.Count(op => op == "W"));
+        var imageIndex = operators.ToList().IndexOf("Do");
+        Assert.True(imageIndex > 0);
+        var beforeImage = operators.Take(imageIndex).ToList();
+        Assert.True(beforeImage.LastIndexOf("BDC") > beforeImage.LastIndexOf("EMC"));
+
+        // Assert: the text of the block is an artifact of the layout type, and the file is accessible
+        var front = pdf.Letters(0).Where(RenderingReadback.IsArtifact).ToList();
+        Assert.Equal("Front", string.Concat(front.Select(letter => letter.Text)));
+        Assert.All(front, letter => Assert.Equal("Layout", RenderingReadback.ArtifactType(letter)));
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves that the opacity of a layer below 1 sets a graphics state for that layer alone, and that its rotation
+    ///     is written as a rotation matrix.
+    /// </summary>
+    [Fact]
+    public void PdfRenderer_Render_LayerOpacityAndRotation_AreAppliedToTheLayerAlone()
+    {
+        // Arrange / Act
+        using var pdf = Render(LayerLayout(), out _);
+
+        // Assert: one graphics state for each translucent layer, none for the body text
+        Assert.Equal(2, pdf.Operators(0).Count(op => op == "gs"));
+
+        // Assert: the rotation of 30 degrees is in the content, as a matrix with cosine and sine
+        var matrices = pdf.Document.Pages[0].GetContentOperations().Where(operation => operation.Operator == "cm")
+            .Select(operation => operation.Operands.Select(operand => ((DemaConsulting.PdfKit.Objects.PdfNumber)operand).ToDouble()).ToArray())
+            .ToList();
+        Assert.Contains(matrices, m => Math.Abs(m[0] - Math.Cos(Math.PI / 6)) < 0.001 && Math.Abs(m[1] - Math.Sin(Math.PI / 6)) < 0.001);
+    }
+
+    /// <summary>
+    ///     Proves that a layer behind the content is drawn before the body text and a layer in front of it after the
+    ///     body text.
+    /// </summary>
+    [Fact]
+    public void PdfRenderer_Render_LayerBehindAndInFront_AreDrawnBeforeAndAfterTheContent()
+    {
+        // Arrange / Act
+        using var pdf = Render(LayerLayout(), out _);
+
+        // Assert: the image of the layer behind comes before the first glyph of the body, the text in front after it
+        var operators = pdf.Operators(0).ToList();
+        var firstText = operators.FindIndex(op => op is "Tj" or "TJ");
+        Assert.True(operators.IndexOf("Do") < firstText);
+        var text = string.Concat(pdf.Letters(0).Select(letter => letter.Text));
+        Assert.True(text.IndexOf("Body", StringComparison.Ordinal) < text.IndexOf("Front", StringComparison.Ordinal));
+    }
 }

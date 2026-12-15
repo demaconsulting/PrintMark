@@ -157,6 +157,7 @@ sections:
             tests:
               - RenderingSubsystem_Render_Fonts_AreEmbeddedAsSubsets
               - RenderingSubsystem_Render_PlainDocument_EmbedsOnlyTheFaceItUses
+              - RenderingSubsystem_Render_Fonts_SubsetExcludesGlyphsThatNoTextUses
             children:
               - PrintMark-PdfRenderer-Fonts
 
@@ -226,17 +227,37 @@ sections:
           - id: PrintMark-Rendering-Navigation
             title: >-
               The Rendering subsystem shall write the headings of the document as the bookmarks of the PDF file, nested
-              by depth, and every link to a place inside the document as a clickable area that goes to the page and
-              height of that place, and shall report a link whose place the document does not have.
+              by depth, each going to the page and height of its heading, and shall write no bookmarks when the
+              layout has none.
             justification: |
-              Bookmarks and internal links are how readers move through a long document; a dead link must be reported
-              rather than silently written.
+              Bookmarks are how readers move through a long document; each must land on the place of its heading.
             tests:
               - RenderingSubsystem_Render_Headings_WriteNestedBookmarksToTheirPages
             children:
               - PrintMark-PdfRenderer-Bookmarks
+
+          - id: PrintMark-Rendering-InternalLinks
+            title: >-
+              The Rendering subsystem shall write every link to a place inside the document as a clickable area that
+              goes to the page and height of that place, also when the place is on a later page.
+            justification: |
+              Cross-references and tables of contents are only useful when they jump to the right place.
+            tests:
+              - RenderingSubsystem_Render_InternalLinks_GoToDestinationsOnTheirPages
+            children:
               - PrintMark-PdfRenderer-InternalLinks
               - PrintMark-StructureTagger-DestinationAreas
+
+          - id: PrintMark-Rendering-UnresolvedLinks
+            title: >-
+              The Rendering subsystem shall report as a warning, and write as text without a link, a link to a place
+              that the document does not have.
+            justification: |
+              A dead link must be reported rather than silently written, and it must not stop the document.
+            tests:
+              - RenderingSubsystem_Render_UnresolvedLinks_AreReportedAndWrittenAsText
+            children:
+              - PrintMark-PdfRenderer-UnresolvedLinks
 
           - id: PrintMark-Rendering-PdfA
             title: >-
@@ -248,21 +269,39 @@ sections:
               must not break.
             tests:
               - RenderingSubsystem_Render_PdfAWithAttachments_PassesTheCheckers
+              - RenderingSubsystem_Render_PdfALevels_AreIdentifiedWithPdfUa
+              - RenderingSubsystem_Render_NoPdfALevel_IdentifiesPdfUaOnly
             children:
               - PrintMark-PdfRenderer-PdfA
+              - PrintMark-PdfRenderer-PdfAAccessible
+
+          - id: PrintMark-Rendering-PdfASignatureFields
+            title: >-
+              The Rendering subsystem shall report an error, and write no PDF/A identification, when a PDF/A level is
+              asked for together with empty signature fields, which have no appearance and so cannot conform.
+            justification: |
+              A file that claims PDF/A conformance and then fails the validator is worse than no claim; the
+              combination is refused instead of written.
+            tests:
+              - RenderingSubsystem_Render_PdfAWithSignatureFields_IsAnErrorWithoutPdfAClaim
+            children:
+              - PrintMark-PdfRenderer-PdfASignatureFields
 
           - id: PrintMark-Rendering-Attachments
             title: >-
               The Rendering subsystem shall embed the files that it is given in the PDF file under their names, with
-              their media type, description, and relationship to the document, and with a fixed date so that the output
-              stays reproducible.
+              their media type, description, and relationship to the document, with a valid checksum, and with a fixed
+              date so that the output stays reproducible.
             justification: |
               Embedding the Markdown sources and data files with the document lets readers and auditors find what it was
               made from.
             tests:
               - RenderingSubsystem_Render_PdfAWithAttachments_PassesTheCheckers
+              - RenderingSubsystem_Render_Attachments_WriteMetadataChecksumAndFixedDate
             children:
               - PrintMark-PdfRenderer-Attachments
+              - PrintMark-PdfRenderer-AttachmentDates
+              - PrintMark-PdfRenderer-AttachmentChecksums
 
           - id: PrintMark-Rendering-SignatureFields
             title: >-
@@ -272,7 +311,7 @@ sections:
               Documents that are signed after they are produced need signature fields where the signers sign, and
               assistive technology must be able to reach them.
             tests:
-              - PrintMarkLibrary_SignatureFields_Enabled_AreOnTheSignatureLinesAndTagged
+              - RenderingSubsystem_Render_SignatureFields_AreWidgetsWithFormElements
             children:
               - PrintMark-PdfRenderer-SignatureFields
 
@@ -286,18 +325,22 @@ sections:
               recognize a watermark.
             tests:
               - RenderingSubsystem_Render_PageLayers_AreArtifactsOutsideTheStructure
+              - RenderingSubsystem_Render_PageLayerVariants_AreArtifactsWithOpacityRotationAndOrder
             children:
               - PrintMark-PdfRenderer-LayerDecoration
+              - PrintMark-PdfRenderer-LayerOpacityRotation
+              - PrintMark-PdfRenderer-LayerOrder
 
           - id: PrintMark-Rendering-Kerning
             title: >-
               The Rendering subsystem shall draw text that layout measured with kerning with the same pair adjustments,
-              so that a drawn word is as wide as it was measured.
+              so that every drawn glyph, and so every drawn word, is where it was measured.
             justification: |
               Lines are broken by the measured width, and a drawn width that differs from it would leave gaps at the
               margin or run into it.
             tests:
               - RenderingSubsystem_Render_KernedLayout_DrawsTheMeasuredWidths
+              - RenderingSubsystem_Render_KernedLayout_PlacesEveryGlyphWhereLayoutMeasured
             children:
               - PrintMark-PdfRenderer-Kerning
 
@@ -310,10 +353,7 @@ sections:
               A table can only be understood with a screen reader when its structure is in the file; its fills and
               borders are decoration.
             tests:
-              - TableRendering_Structure_TableCaptionHeadBodyRowsCells
-              - TableRendering_Structure_HeaderScopeColumnAndLinkInCell
-              - TableRendering_Structure_SpanningCellHasColSpan
-              - TableRendering_Painting_RectanglesAreArtifacts
+              - RenderingSubsystem_Render_Tables_AreTaggedWithHeadsSpansAndArtifactBorders
             children:
               - PrintMark-StructureTagger-TableElements
               - PrintMark-PdfRenderer-EmptyCells
@@ -326,8 +366,7 @@ sections:
               A picture needs a description for readers who cannot see it, and a decoration must not clutter the reading
               order.
             tests:
-              - FigureRendering_Structure_FigureWithAltAndCaptionSibling
-              - FigureRendering_Structure_DecorativeImage_ArtifactNoFigure
+              - RenderingSubsystem_Render_Figures_HaveAlternativeTextOrAreArtifacts
             children:
               - PrintMark-StructureTagger-FigureAlternativeText
               - PrintMark-PdfRenderer-FigureImages
@@ -339,6 +378,6 @@ sections:
             justification: |
               Assistive technology offers to jump through a table of contents when it is tagged as one.
             tests:
-              - NavigationSubsystem_TocRendering_Structure_IsTocItemLinkAndAccessible
+              - RenderingSubsystem_Render_TableOfContents_IsTaggedWithItemsAndLinks
             children:
               - PrintMark-StructureTagger-TableOfContentsElements

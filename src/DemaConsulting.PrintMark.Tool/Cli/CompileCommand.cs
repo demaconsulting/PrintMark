@@ -111,8 +111,9 @@ internal static class CompileCommand
             return;
         }
 
-        // Theme files apply through a project, so the files are loaded as one (the output and the checks are the same)
-        if (context.ThemeFiles.Count > 0)
+        // Theme files, --strict, and --meta apply through a project, so the files are loaded as one (the output and
+        // the checks are the same): the plain compile path has no theme layers, no strict mode, and no metadata tree
+        if (context.ThemeFiles.Count > 0 || context.Strict || context.Meta.Count > 0)
         {
             RunThemedFiles(context, creationDate);
             return;
@@ -161,23 +162,26 @@ internal static class CompileCommand
         // Check the command line and the environment before any file is read
         if (!CheckProjectArguments(context, out var projectFile) || !TryGetCreationDate(context, out var creationDate))
         {
+            // Nothing was loaded, so no file of a project can collide with the log; open it for the messages so far
+            context.OpenPendingLog([]);
             return;
         }
 
         var project = PrintMarkProject.Load(context.Files, projectFile, CreateProjectOverrides(context));
-        CompileLoaded(context, project, projectFile, creationDate);
+        CompileLoaded(context, project, projectFile, projectFile, creationDate);
     }
 
     /// <summary>
-    ///     Compiles Markdown files that come with theme files (<c>--theme</c>): the files are loaded as a project of one
-    ///     content part so that the theme layering applies, and then compiled like any project.
+    ///     Compiles Markdown files that need the project machinery: <c>--theme</c> files (theme layering), <c>--strict</c>
+    ///     (warnings of the load become errors), and <c>--meta</c> (metadata paths). The files are loaded as a project of
+    ///     one content part, and then compiled like any project.
     /// </summary>
     /// <param name="context">The context with the command-line arguments and the output channels.</param>
     /// <param name="creationDate">The creation date, or <see langword="null"/> for none.</param>
     private static void RunThemedFiles(Context context, DateTimeOffset? creationDate)
     {
         var project = PrintMarkProject.LoadFiles(context.Files, context.InputFiles, CreateProjectOverrides(context));
-        CompileLoaded(context, project, "the input files", creationDate);
+        CompileLoaded(context, project, "the input files", null, creationDate);
     }
 
     /// <summary>
@@ -186,9 +190,27 @@ internal static class CompileCommand
     /// <param name="context">The context with the command-line arguments and the output channels.</param>
     /// <param name="project">The loaded project.</param>
     /// <param name="projectName">Names the project in messages.</param>
+    /// <param name="projectFile">The project file, or <see langword="null"/> for Markdown files without a project file.</param>
     /// <param name="creationDate">The creation date, or <see langword="null"/> for none.</param>
-    private static void CompileLoaded(Context context, PrintMarkProject project, string projectName, DateTimeOffset? creationDate)
+    /// <remarks>
+    ///     The files that the project resolved are compared with the log file and the output file before anything is
+    ///     written: the log is opened only after the comparison (<see cref="Context.OpenPendingLog"/>), and an output
+    ///     file that is the project file or an input file is refused.
+    /// </remarks>
+    private static void CompileLoaded(Context context, PrintMarkProject project, string projectName, string? projectFile, DateTimeOffset? creationDate)
     {
+        // The output is the option, else the project; it must be named, and must never be a file of the project
+        var output = context.OutputFile ?? project.ResolvedOutputPath;
+
+        // The log replaces whatever is at its path, so it is opened only now that every file of the project is known
+        var protectedFiles = new List<string?>(project.InputFiles) { projectFile, output };
+        var logCollision = context.OpenPendingLog(protectedFiles);
+        if (logCollision is not null)
+        {
+            context.WriteError($"Error: The log file cannot be used: {logCollision}");
+            return;
+        }
+
         if (project.HasErrors)
         {
             ReportDiagnostics(context, project.Diagnostics);
@@ -196,8 +218,6 @@ internal static class CompileCommand
             return;
         }
 
-        // The output is the option, else the project; it must be named, and must never be one of the inputs
-        var output = context.OutputFile ?? project.ResolvedOutputPath;
         if (string.IsNullOrWhiteSpace(output))
         {
             context.WriteError("Error: No output file. Use --output <file.pdf> or set 'output' in the project");
@@ -207,6 +227,12 @@ internal static class CompileCommand
         if (project.InputFiles.Any(input => context.IsSameFile(input, output)))
         {
             context.WriteError($"Error: The output file '{output}' is also an input file");
+            return;
+        }
+
+        if (projectFile is not null && context.IsSameFile(projectFile, output))
+        {
+            context.WriteError($"Error: The output file '{output}' is also the project file");
             return;
         }
 

@@ -123,33 +123,161 @@ public class ProjectCommandTests
     }
 
     /// <summary>
-    ///     Test the argument errors of project mode.
+    ///     Test that two project files are refused with an error and exit code 1, and nothing is written.
     /// </summary>
     [Fact]
-    public void CompileCommand_Run_BadProjectArguments_ReportEachErrorAndExitOne()
+    public void CompileCommand_Run_TwoProjectFiles_ReportsErrorAndWritesNothing()
     {
         // Arrange
         using var folder = ScratchDirectory.Create("printmark_test_");
         var a = folder.WriteText("a.yaml", "printmark: 1\nfiles: [x.md]\n");
         var b = folder.WriteText("b.yaml", "printmark: 1\nfiles: [x.md]\n");
-        var md = folder.WriteText("x.md", "x\n");
+        folder.WriteText("x.md", "x\n");
+        var output = folder.PathOf("o.pdf");
 
         // Act
-        var two = Run(a, b, "-o", folder.PathOf("o.pdf"));
-        var mixed = Run(a, md, "-o", folder.PathOf("o.pdf"));
-        var missing = Run(folder.PathOf("none.yaml"), "-o", folder.PathOf("o.pdf"));
-        var noOutput = Run(a);
-        var overInput = Run(a, "-o", md);
+        var result = Run(a, b, "-o", output);
 
         // Assert
-        Assert.Contains("Only one project file", two.Error, StringComparison.Ordinal);
-        Assert.Contains("cannot be listed next to a project file", mixed.Error, StringComparison.Ordinal);
-        Assert.Contains("was not found", missing.Error, StringComparison.Ordinal);
-        Assert.Contains("No output file", noOutput.Error, StringComparison.Ordinal);
-        Assert.Contains("is also an input file", overInput.Error, StringComparison.Ordinal);
-        Assert.All(new[] { two, mixed, missing, noOutput, overInput }, r => Assert.Equal(1, r.ExitCode));
+        Assert.Equal(1, result.ExitCode);
+        Assert.Contains("Only one project file", result.Error, StringComparison.Ordinal);
+        Assert.False(File.Exists(output));
     }
 
+    /// <summary>
+    ///     Test that Markdown files next to a project file are refused with an error and exit code 1, and nothing is written.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_MarkdownFilesNextToProject_ReportsErrorAndWritesNothing()
+    {
+        // Arrange
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var project = folder.WriteText("a.yaml", "printmark: 1\nfiles: [x.md]\n");
+        var markdown = folder.WriteText("x.md", "x\n");
+        var output = folder.PathOf("o.pdf");
+
+        // Act
+        var result = Run(project, markdown, "-o", output);
+
+        // Assert
+        Assert.Equal(1, result.ExitCode);
+        Assert.Contains("cannot be listed next to a project file", result.Error, StringComparison.Ordinal);
+        Assert.False(File.Exists(output));
+    }
+
+    /// <summary>
+    ///     Test that a project file that does not exist is an error naming it, with exit code 1 and nothing written.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_MissingProjectFile_ReportsErrorAndWritesNothing()
+    {
+        // Arrange
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var output = folder.PathOf("o.pdf");
+
+        // Act
+        var result = Run(folder.PathOf("none.yaml"), "-o", output);
+
+        // Assert
+        Assert.Equal(1, result.ExitCode);
+        Assert.Contains("was not found", result.Error, StringComparison.Ordinal);
+        Assert.False(File.Exists(output));
+    }
+
+    /// <summary>
+    ///     Test that a project that names no output, with no output option, is an error with exit code 1 and nothing written.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_ProjectWithoutOutput_ReportsErrorAndWritesNothing()
+    {
+        // Arrange: a project without an output, and no --output option
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.WriteText("x.md", "x\n");
+        var project = folder.WriteText("a.yaml", "printmark: 1\nfiles: [x.md]\n");
+
+        // Act
+        var result = Run(project);
+
+        // Assert
+        Assert.Equal(1, result.ExitCode);
+        Assert.Contains("No output file", result.Error, StringComparison.Ordinal);
+        Assert.Empty(Directory.GetFiles(folder.Path, "*.pdf"));
+    }
+
+    /// <summary>
+    ///     Test that an output file that is an input file of the project is refused, and the input keeps its content.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_ProjectOutputIsInputOfProject_ReportsErrorAndKeepsInput()
+    {
+        // Arrange
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("x.md", "x\n");
+        var project = folder.WriteText("a.yaml", "printmark: 1\nfiles: [x.md]\n");
+
+        // Act
+        var result = Run(project, "-o", input);
+
+        // Assert
+        Assert.Equal(1, result.ExitCode);
+        Assert.Contains("is also an input file", result.Error, StringComparison.Ordinal);
+        Assert.Equal("x\n", File.ReadAllText(input));
+    }
+
+    /// <summary>
+    ///     Test that a metadata value that is given both by a direct option and by --meta is decided by the option for
+    ///     the subject, keywords, and language, that the last of a repeated direct option wins (the keywords of repeated
+    ///     options are joined), and that the title and author options beat --meta too.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_MetaCollidingWithDirectOptions_OptionsWinAndLastRepeatWins()
+    {
+        // Arrange
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.WriteText("a.md", "Text.\n");
+        var project = folder.WriteText("printmark.yaml", "printmark: 1\nfiles: [a.md]\nmetadata: {title: P, subject: P, language: de-DE}\n");
+        var output = folder.PathOf("out.pdf");
+
+        // Act: every metadata key is given by --meta and by a direct option; some options are repeated
+        var result = Run(
+            project, "-o", output,
+            "--meta", "subject=Meta Subject", "--meta", "keywords=meta", "--meta", "language=fr-FR",
+            "--meta", "title=Meta Title", "--meta", "author=Meta Author",
+            "--subject", "First Subject", "--subject", "Option Subject",
+            "--keywords", "one, two", "--keywords", "three",
+            "--language", "en-GB", "--title", "Option Title", "--author", "Option Author");
+
+        // Assert
+        Assert.Equal(0, result.ExitCode);
+        using var document = PdfFile.Open(output);
+        Assert.Equal("Option Subject", document.Info.Subject);
+        Assert.Equal("one, two, three", document.Info.Keywords);
+        Assert.Equal("en-GB", document.Language);
+        Assert.Equal("Option Title", document.Info.Title);
+        Assert.Equal("Option Author", document.Info.Author);
+    }
+
+    /// <summary>
+    ///     Test that --meta alone, without a direct option, decides the subject, keywords, and language over the project.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_MetaWithoutDirectOption_BeatsProject()
+    {
+        // Arrange
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.WriteText("a.md", "Text.\n");
+        var project = folder.WriteText("printmark.yaml", "printmark: 1\nfiles: [a.md]\nmetadata: {title: P, subject: P, language: de-DE}\n");
+        var output = folder.PathOf("out.pdf");
+
+        // Act
+        var result = Run(project, "-o", output, "--meta", "subject=Meta Subject", "--meta", "subject=Last Meta Subject", "--meta", "language=fr-FR");
+
+        // Assert: the last repeated --meta key wins, and the value beats the project
+        Assert.Equal(0, result.ExitCode);
+        using var document = PdfFile.Open(output);
+        Assert.Equal("Last Meta Subject", document.Info.Subject);
+        Assert.Equal("fr-FR", document.Language);
+    }
     /// <summary>
     ///     Test that a project with a missing input file reports the diagnostics and exits with 1.
     /// </summary>
@@ -406,5 +534,196 @@ public class ProjectCommandTests
         Assert.Equal(1, result.ExitCode);
         Assert.Contains("outside.md", result.Error, StringComparison.Ordinal);
         Assert.False(File.Exists(output));
+    }
+
+    /// <summary>
+    ///     Test that --strict applies to plain Markdown files without a project: the broken link is an error, nothing is
+    ///     written, and without --strict the same files compile with a warning.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_PlainFilesWithStrict_BrokenLinkIsErrorAndNothingWritten()
+    {
+        // Arrange: a plain file (no project, no theme) with a link to an anchor that does not exist
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var markdown = folder.WriteText("a.md", "# Intro\n\nSee [the gone section](#gone).\n");
+        var lax = folder.PathOf("lax.pdf");
+        var strict = folder.PathOf("strict.pdf");
+
+        // Act
+        var laxResult = Run(markdown, "-o", lax);
+        var strictResult = Run(markdown, "-o", strict, "--strict");
+
+        // Assert: a warning without --strict; with it an error with exit code 1 and no output file
+        Assert.Equal(0, laxResult.ExitCode);
+        Assert.Contains("PM0028", laxResult.Error, StringComparison.Ordinal);
+        Assert.True(File.Exists(lax));
+        Assert.Equal(1, strictResult.ExitCode);
+        Assert.Contains("Error:", strictResult.Error, StringComparison.Ordinal);
+        Assert.Contains("PM0028", strictResult.Error, StringComparison.Ordinal);
+        Assert.False(File.Exists(strict));
+    }
+
+    /// <summary>
+    ///     Test that --meta applies to plain Markdown files without a project and beats the front matter of the file.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_PlainFilesWithMeta_ValueIsInPdfAndBeatsFrontMatter()
+    {
+        // Arrange: a plain file whose front matter sets the subject
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var markdown = folder.WriteText("a.md", "---\nsubject: Front Subject\n---\n\n# Intro\n\nText.\n");
+        var output = folder.PathOf("out.pdf");
+
+        // Act
+        var result = Run(markdown, "-o", output, "--meta", "subject=Meta Subject");
+
+        // Assert: the subject of the option is in the PDF information dictionary
+        Assert.Equal(0, result.ExitCode);
+        using var document = PdfDocument.Open(File.ReadAllBytes(output));
+        Assert.Equal("Meta Subject", document.Info.Subject);
+    }
+
+    /// <summary>
+    ///     Test that a log file that is the project file is refused when the context is created, and the project file is unchanged.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_LogIsProjectFile_IsRefusedAndKeepsProject()
+    {
+        // Arrange
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.WriteText("a.md", "Text.\n");
+        var content = "printmark: 1\nfiles: [a.md]\n";
+        var project = folder.WriteText("printmark.yaml", content);
+
+        // Act
+        var exception = Assert.Throws<InvalidOperationException>(() => Run(project, "-o", folder.PathOf("out.pdf"), "--log", project));
+
+        // Assert: the reason is named and the project file keeps its content
+        Assert.Contains("project file", exception.Message, StringComparison.Ordinal);
+        Assert.Equal(content, File.ReadAllText(project));
+    }
+
+    /// <summary>
+    ///     Test that a log file that is an input file that the project lists is refused after the project is loaded,
+    ///     before the log is created, so the input file keeps its content and nothing is compiled.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_LogIsInputOfProject_IsRefusedAndKeepsInput()
+    {
+        // Arrange: the project lists a.md, and the log argument is a.md
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("a.md", "Text of the input.\n");
+        var project = folder.WriteText("printmark.yaml", "printmark: 1\nfiles: [a.md]\n");
+        var output = folder.PathOf("out.pdf");
+
+        // Act
+        var result = Run(project, "-o", output, "--log", input);
+
+        // Assert: exit code 1 with the reason, the input is unchanged, and no PDF file is written
+        Assert.Equal(1, result.ExitCode);
+        Assert.Contains("log file", result.Error, StringComparison.Ordinal);
+        Assert.Equal("Text of the input.\n", File.ReadAllText(input));
+        Assert.False(File.Exists(output));
+    }
+
+    /// <summary>
+    ///     Test that a log file that is the output file that the project names is refused, and the existing output keeps its content.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_LogIsOutputOfProject_IsRefusedAndKeepsOutput()
+    {
+        // Arrange: the project names its output, which already exists
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.WriteText("a.md", "Text.\n");
+        var project = folder.WriteText("printmark.yaml", "printmark: 1\nfiles: [a.md]\noutput: kept.pdf\n");
+        var output = folder.WriteText("kept.pdf", "existing output");
+
+        // Act
+        var result = Run(project, "--log", output);
+
+        // Assert
+        Assert.Equal(1, result.ExitCode);
+        Assert.Contains("log file", result.Error, StringComparison.Ordinal);
+        Assert.Equal("existing output", File.ReadAllText(output));
+    }
+
+    /// <summary>
+    ///     Test that an output file that is the project file is refused and the project file keeps its content.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_OutputIsProjectFile_IsRefusedAndKeepsProject()
+    {
+        // Arrange
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.WriteText("a.md", "Text.\n");
+        var content = "printmark: 1\nfiles: [a.md]\n";
+        var project = folder.WriteText("printmark.yaml", content);
+
+        // Act
+        var result = Run(project, "-o", project);
+
+        // Assert
+        Assert.Equal(1, result.ExitCode);
+        Assert.Contains("is also the project file", result.Error, StringComparison.Ordinal);
+        Assert.Equal(content, File.ReadAllText(project));
+    }
+
+    /// <summary>
+    ///     Test that a log of a project run is opened after the project is loaded and holds everything the run wrote,
+    ///     including the entries that were written before it was opened.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_ProjectWithLog_LogHoldsEntriesFromTheStart()
+    {
+        // Arrange
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.WriteText("a.md", "Text.\n");
+        var project = folder.WriteText("printmark.yaml", "printmark: 1\nfiles: [a.md]\n");
+        var log = folder.PathOf("run.log");
+        var output = folder.PathOf("out.pdf");
+
+        // Act: the banner is written before the project is loaded
+        var originalOut = Console.Out;
+        try
+        {
+            Console.SetOut(TextWriter.Null);
+            Assert.Equal(0, Program.Execute([project, "-o", output, "--log", log], Program.Run));
+        }
+        finally
+        {
+            Console.SetOut(originalOut);
+        }
+
+        // Assert: the banner and the result line are both in the log, in order
+        var text = File.ReadAllText(log);
+        Assert.StartsWith("PrintMark version", text, StringComparison.Ordinal);
+        Assert.True(text.IndexOf("Wrote", StringComparison.Ordinal) > text.IndexOf("Copyright", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Test that a project run that fails before the project is loaded (a missing project file) still writes its
+    ///     error to the log.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_ProjectWithLog_MissingProjectFile_ErrorReachesLog()
+    {
+        // Arrange
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var log = folder.PathOf("run.log");
+
+        // Act
+        var originalError = Console.Error;
+        try
+        {
+            Console.SetError(TextWriter.Null);
+            Assert.Equal(1, Program.Execute([folder.PathOf("missing.yaml"), "-o", folder.PathOf("o.pdf"), "--log", log], Program.Run));
+        }
+        finally
+        {
+            Console.SetError(originalError);
+        }
+
+        // Assert
+        Assert.Contains("was not found", File.ReadAllText(log), StringComparison.Ordinal);
     }
 }

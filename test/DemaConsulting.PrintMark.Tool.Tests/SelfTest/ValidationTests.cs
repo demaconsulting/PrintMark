@@ -307,5 +307,122 @@ public class ValidationTests
         Assert.Contains("Error: Failed to write results file: the file is also an input file", File.ReadAllText(logFile));
         Assert.Equal("<keep/>", File.ReadAllText(input));
     }
+
+    /// <summary>
+    ///     Test that Run refuses a results file that is the output file of the run, and leaves that file unchanged.
+    /// </summary>
+    [Fact]
+    public void Validation_Run_ResultsFileIsOutputFile_ReportsErrorAndKeepsOutput()
+    {
+        // Arrange: an existing file that is named both as the output file and as the results file
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        var output = scratch.WriteText("results.xml", "<keep/>");
+        var logFile = scratch.PathOf("file.log");
+        using (var context = Context.Create(["--silent", "--log", logFile, "-o", output, "--results", output]))
+        {
+            // Act
+            Validation.Run(context);
+
+            // Assert
+            Assert.Equal(1, context.ExitCode);
+        }
+
+        // Assert: the refusal names the output file, and the file is unchanged
+        Assert.Contains("Error: Failed to write results file: the file is also the output file", File.ReadAllText(logFile));
+        Assert.Equal("<keep/>", File.ReadAllText(output));
+    }
+
+    /// <summary>
+    ///     Test that Run refuses a results file that is the log file of the run, and keeps the log.
+    /// </summary>
+    [Fact]
+    public void Validation_Run_ResultsFileIsLogFile_ReportsErrorAndKeepsLog()
+    {
+        // Arrange: one path named as the log file and as the results file
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        var shared = scratch.PathOf("shared.xml");
+        using (var context = Context.Create(["--silent", "--log", shared, "--results", shared]))
+        {
+            // Act
+            Validation.Run(context);
+
+            // Assert
+            Assert.Equal(1, context.ExitCode);
+        }
+
+        // Assert: the log is intact (it holds the report and the refusal) and is not a results document
+        var text = File.ReadAllText(shared);
+        Assert.Contains("Error: Failed to write results file: the file is also the log file", text);
+        Assert.Contains("Total Tests: 4", text);
+        Assert.DoesNotContain("<testsuites", text);
+    }
+
+    /// <summary>
+    ///     Test that a failing self-test is reported by name with its reason on the error channel, counted in the
+    ///     summary, recorded as failed in the results file, and sets exit code 1.
+    /// </summary>
+    [Fact]
+    public void Validation_Run_SelfTestFails_ReportsFailureRecordsItAndExitsOne()
+    {
+        // Arrange: an invalid SOURCE_DATE_EPOCH makes every compilation of the sample fail
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        var logFile = scratch.PathOf("file.log");
+        var trxFile = scratch.PathOf("file.trx");
+        var original = Environment.GetEnvironmentVariable(CompileCommand.SourceDateEpochVariable);
+        try
+        {
+            Environment.SetEnvironmentVariable(CompileCommand.SourceDateEpochVariable, "not a date");
+            using var context = Context.Create(["--silent", "--log", logFile, "--results", trxFile]);
+
+            // Act
+            Validation.Run(context);
+
+            // Assert: the exit code is 1
+            Assert.Equal(1, context.ExitCode);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(CompileCommand.SourceDateEpochVariable, original);
+        }
+
+        // Assert: the failing tests are named with a reason, the summary counts them, and the results file records them
+        var log = File.ReadAllText(logFile);
+        Assert.Contains("✗ PrintMark_CompileSample - Failed: Exit code 1", log);
+        Assert.Contains("✗ PrintMark_DeterministicOutput - Failed:", log);
+        Assert.Contains("Passed: 2", log);
+        Assert.Contains("Failed: 2", log);
+        var trx = File.ReadAllText(trxFile);
+        Assert.Contains("outcome=\"Failed\"", trx);
+        Assert.Contains("outcome=\"Passed\"", trx);
+    }
+
+    /// <summary>
+    ///     Test that the self-tests keep their files in scratch folders of their own that are deleted afterwards, and
+    ///     that the run writes nothing else outside them: the working directory gets no new entry, and no scratch
+    ///     folder remains.
+    /// </summary>
+    [Fact]
+    public void Validation_Run_ScratchFolders_AreRemovedAndWorkingDirectoryIsUntouched()
+    {
+        // Arrange: the entries of the working directory and the scratch folders of earlier runs
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        var workingEntries = Directory.GetFileSystemEntries(Directory.GetCurrentDirectory()).ToHashSet(StringComparer.Ordinal);
+        var scratchBefore = Directory.GetDirectories(Path.GetTempPath(), "printmark_validation_*").ToHashSet(StringComparer.Ordinal);
+        var trxFile = scratch.PathOf("file.trx");
+        var logFile = scratch.PathOf("file.log");
+
+        // Act: run the self-validation with a log and a results file, the only two files the user names
+        using (var context = Context.Create(["--silent", "--log", logFile, "--results", trxFile]))
+        {
+            Validation.Run(context);
+            Assert.Equal(0, context.ExitCode);
+        }
+
+        // Assert: no new entry in the working directory, no scratch folder left, and the two named files exist
+        Assert.All(Directory.GetFileSystemEntries(Directory.GetCurrentDirectory()), entry => Assert.Contains(entry, workingEntries));
+        Assert.All(Directory.GetDirectories(Path.GetTempPath(), "printmark_validation_*"), entry => Assert.Contains(entry, scratchBefore));
+        Assert.True(File.Exists(trxFile));
+        Assert.True(File.Exists(logFile));
+    }
 }
 
