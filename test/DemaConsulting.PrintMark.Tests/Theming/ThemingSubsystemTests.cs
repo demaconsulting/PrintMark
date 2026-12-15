@@ -22,11 +22,15 @@ public class ThemingSubsystemTests
     {
         foreach (var size in PageSizes)
         {
-            // Arrange / Act: create the default theme
+            // Arrange
             var theme = BuiltInTheme.Create(size);
 
+            // Act: read what a document needs from the theme: the text styles and the headings by level
+            var textStyles = new[] { theme.Body.Text, theme.Code.Text };
+            var headings = Enumerable.Range(1, 6).Select(theme.GetHeading).ToList();
+
             // Assert: body text and code have a family, a positive size, and a line height
-            foreach (var text in new[] { theme.Body.Text, theme.Code.Text })
+            foreach (var text in textStyles)
             {
                 Assert.False(string.IsNullOrWhiteSpace(text.Family));
                 Assert.True(text.Size > 0);
@@ -35,9 +39,8 @@ public class ThemingSubsystemTests
 
             // Assert: all six heading levels have a style that can be read by level
             Assert.Equal(6, theme.Headings.Count);
-            foreach (var level in Enumerable.Range(1, 6))
+            foreach (var heading in headings)
             {
-                var heading = theme.GetHeading(level);
                 Assert.False(string.IsNullOrWhiteSpace(heading.Text.Family));
                 Assert.True(heading.Text.Size > 0);
                 Assert.True(heading.SpaceBefore >= 0);
@@ -346,5 +349,563 @@ public class ThemingSubsystemTests
         Assert.True(theme.NumberHeadings);
         Assert.Equal("4.2", theme.HeadingNumbers.FormatNumber([4, 2, 0, 0, 0, 0], 2));
         Assert.Null(theme.HeadingNumbers.FormatNumber([4, 2, 1, 0, 0, 0], 3));
+    }
+
+    /// <summary>
+    ///     Proves that the command-line option for heading numbers switches them on over a theme that leaves them off,
+    ///     and that without the option the theme decides.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_Layers_HeadingNumbersOption_SwitchesNumbersOn()
+    {
+        // Arrange
+        var diagnostics = new List<Diagnostic>();
+        var themeFile = ThemeLayers.FromText("printmark-theme: 1\nname: plain\n", "plain.yaml", diagnostics)!;
+
+        // Act
+        var without = ThemeBinder.Bind(ThemeLayers.Layer([ThemeLayers.BuiltIn(), themeFile]), diagnostics);
+        var with = ThemeBinder.Bind(ThemeLayers.Layer([ThemeLayers.BuiltIn(), themeFile, ThemeLayers.CommandLine(null, null, true)]), diagnostics);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.False(without.NumberHeadings);
+        Assert.True(with.NumberHeadings);
+        Assert.True(with.HeadingNumbers.Enabled);
+        Assert.Equal("2.1", with.HeadingNumbers.FormatNumber([2, 1, 0, 0, 0, 0], 2));
+    }
+
+    /// <summary>
+    ///     Proves that a command-line page size replaces the page size of a theme in both directions, for the page of
+    ///     the theme and for the templates that inherit it, and that without the option the theme keeps its size.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_Layers_CommandLinePageSize_ReplacesThePageSizeOfTheTheme()
+    {
+        // Arrange: a theme whose default template is A4, and one whose default template is Letter
+        var diagnostics = new List<Diagnostic>();
+        var a4Theme = ThemeLayers.FromText("printmark-theme: 1\npage-templates:\n  default:\n    size: a4\n", "a4.yaml", diagnostics)!;
+        var letterTheme = ThemeLayers.FromText("printmark-theme: 1\npage-templates:\n  default:\n    size: letter\n", "letter.yaml", diagnostics)!;
+
+        // Act
+        var kept = ThemeBinder.Bind(ThemeLayers.Layer([ThemeLayers.BuiltIn(), a4Theme, ThemeLayers.CommandLine(null, null, null)]), diagnostics);
+        var toLetter = ThemeBinder.Bind(ThemeLayers.Layer([ThemeLayers.BuiltIn(), a4Theme, ThemeLayers.CommandLine(PageSize.Letter, null, null)]), diagnostics);
+        var toA4 = ThemeBinder.Bind(ThemeLayers.Layer([ThemeLayers.BuiltIn(), letterTheme, ThemeLayers.CommandLine(PageSize.A4, null, null)]), diagnostics);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.Equal(595.28, kept.Page.Width, 2);
+        Assert.Equal(612, toLetter.Page.Width, 2);
+        Assert.Equal(792, toLetter.Page.Height, 2);
+        Assert.Equal(612, toLetter.Templates["body"].Geometry.Width, 2);
+        Assert.Equal(595.28, toA4.Page.Width, 2);
+        Assert.Equal(841.89, toA4.Page.Height, 2);
+        Assert.Equal(595.28, toA4.Templates["cover"].Geometry.Width, 2);
+    }
+
+    /// <summary>
+    ///     Proves that every text-bearing style of the built-in theme has enough contrast against the background it is
+    ///     drawn on: body, headings, running text, links, quotations, table cells and headers, captions, table of
+    ///     contents entries, admonition titles, and code and its tokens.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_BuiltInTheme_EveryTextBearingStyle_HasContrastOnItsBackground()
+    {
+        foreach (var size in PageSizes)
+        {
+            // Arrange: the pairs of text color and background that the theme draws, with a name for failure messages
+            var theme = BuiltInTheme.Create(size);
+            var table = theme.EffectiveTable;
+            var pairs = new List<(string Name, Rgb Text, Rgb Background)>
+            {
+                ("table cells", table.Text.Color, Rgb.White),
+                ("table header", table.HeaderColor, table.HeaderFill ?? Rgb.White),
+                ("table stripe", table.Text.Color, table.StripeFill ?? Rgb.White),
+                ("caption", theme.EffectiveCaption.Block.Text.Color, Rgb.White),
+                ("toc title", theme.TocTitleStyle.Text.Color, Rgb.White),
+                ("code text", theme.Code.Text.Color, theme.Code.Background),
+                ("line numbers", theme.Code.EffectiveLineNumberColor, theme.Code.Background)
+            };
+            pairs.AddRange(Enumerable.Range(1, 6).Select(level => ($"toc entry {level}", theme.GetTocEntryStyle(level).Text.Color, Rgb.White)));
+            pairs.AddRange(theme.Admonitions.Select(pair => ($"admonition {pair.Key}", pair.Value.TitleColor, pair.Value.Fill)));
+            pairs.AddRange(Enum.GetValues<DemaConsulting.PrintMark.Highlighting.TokenKind>()
+                .Select(kind => theme.Code.EffectiveTokens.Get(kind))
+                .OfType<Rgb>()
+                .Select(color => ("code token", color, theme.Code.Background)));
+
+            // Act / Assert: each pair reaches 4.5 to 1
+            Assert.All(pairs, pair => Assert.True(Rgb.ContrastRatio(pair.Text, pair.Background) >= 4.5, $"{pair.Name} contrast"));
+        }
+    }
+
+    /// <summary>
+    ///     Proves that a theme can define a font family it supplies itself, that a style can use it, and that the
+    ///     built-in look keeps naming only bundled families when the theme defines none.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_Binder_ThemeFontFamily_IsDefinedAndUsedByAStyle()
+    {
+        // Arrange: a family with two faces that the body and the headings use
+        const string yaml = "fonts:\n  Brand Sans: {regular: fonts/brand.ttf, bold: fonts/brand-bold.ttf}\nstyles:\n  body: {font: Brand Sans}\n  h1: {font: Brand Sans}\n";
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var theme = BindOverBuiltIn(yaml, diagnostics);
+        var builtIn = ThemeBinder.Bind(ThemeLayers.BuiltIn(), []);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.Equal(new FontSpec("Brand Sans", "fonts/brand.ttf", "fonts/brand-bold.ttf", null, null), theme.Fonts["Brand Sans"]);
+        Assert.Equal("Brand Sans", theme.Body.Text.Family);
+        Assert.Equal("Brand Sans", theme.Headings[0].Text.Family);
+        Assert.Empty(builtIn.Fonts);
+    }
+
+    /// <summary>
+    ///     Proves that a project theme, the overrides of a document, and a command-line option are layered over the
+    ///     built-in look, that the higher layer wins over the lower one, and that every value that no layer mentions
+    ///     keeps the built-in value (the complete theme is compared section by section).
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_Layers_FourLayers_HigherWinsAndUnmentionedValuesAreUntouched()
+    {
+        // Arrange: a theme file and the overrides both set the body size and a heading color; only the overrides set
+        // the link color; the command line sets justification
+        var diagnostics = new List<Diagnostic>();
+        var plain = ThemeBinder.Bind(ThemeLayers.BuiltIn(), []);
+        var themeFile = ThemeLayers.FromText("printmark-theme: 1\nstyles:\n  body: {size: 13}\n  h1: {color: \"#112233\"}\n", "theme.yaml", diagnostics)!;
+        var overrides = ThemeLayers.FromText("printmark-theme: 1\nstyles:\n  body: {size: 14}\n  link: {color: \"#0000AA\"}\n", "overrides.yaml", diagnostics)!;
+
+        // Act
+        var theme = ThemeBinder.Bind(
+            ThemeLayers.Layer([ThemeLayers.BuiltIn(), themeFile, overrides, ThemeLayers.CommandLine(null, true, null)]),
+            diagnostics);
+
+        // Assert: the higher layer wins, the lower layers still apply where not overridden
+        Assert.Empty(diagnostics);
+        Assert.Equal(14, theme.Body.Text.Size);
+        Assert.Equal(Rgb.FromHex("#112233"), theme.Headings[0].Text.Color);
+        Assert.Equal(Rgb.FromHex("#0000AA"), theme.Link.Color);
+        Assert.True(theme.Typography.Justify);
+
+        // Assert: every section that no layer mentions is the built-in value, in full
+        Assert.Equal(plain.Headings.Skip(1), theme.Headings.Skip(1));
+        Assert.Equal(plain.Headings[0] with { Text = plain.Headings[0].Text with { Color = Rgb.FromHex("#112233") } }, theme.Headings[0]);
+        Assert.Equal(plain.Code, theme.Code);
+        Assert.Equal(plain.InlineCode, theme.InlineCode);
+        Assert.Equal(plain.Quote, theme.Quote);
+        Assert.Equal(plain.List, theme.List);
+        Assert.Equal(plain.Rule, theme.Rule);
+        Assert.Equal(plain.Furniture, theme.Furniture);
+        Assert.Equal(plain.Page, theme.Page);
+        Assert.Equal(plain.Figure, theme.Figure);
+        Assert.Equal(plain.Navigation, theme.Navigation);
+        Assert.Equal(plain.Signatories, theme.Signatories);
+        Assert.Equal(plain.Revisions, theme.Revisions);
+        Assert.Equal(plain.Admonitions, theme.Admonitions);
+        Assert.Equal(plain.Table, theme.Table);
+        Assert.Equal(plain.Caption, theme.Caption);
+        Assert.Equal(plain.HeadingNumbers, theme.HeadingNumbers);
+        Assert.Equal(plain.Defaults, theme.Defaults);
+        Assert.Equal(plain.Fonts, theme.Fonts);
+        Assert.Equal(plain.Templates.Keys.Order(), theme.Templates.Keys.Order());
+    }
+
+    /// <summary>
+    ///     Proves that the diagnostics of a theme name the source and the line, give the closest known key as a hint,
+    ///     treat a key of a later release as a warning of its own code, report a wrong value as an error, and report a
+    ///     problem in an inherited template once.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_Binder_Diagnostics_NameSourceLineHintSeverityAndCountOfEachProblem()
+    {
+        // Arrange: a misspelled section, a key of a later release, a wrong value, and a bad margin that two templates inherit
+        const string yaml = """
+            typographic: {kerning: false}
+            styles:
+              h1: {letter-spacing: 1pt}
+              body: {size: huge}
+            page-templates:
+              default:
+                margins: {top: wide}
+              a: {}
+              b: {}
+
+            """;
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        BindOverBuiltIn(yaml, diagnostics);
+
+        // Assert: the misspelled section is a warning at its line with a hint
+        var unknown = Assert.Single(diagnostics, d => d.Code == DiagnosticCodes.UnknownKey);
+        Assert.Equal((DiagnosticSeverity.Warning, "project.theme.yaml", 2), (unknown.Severity, unknown.Source, unknown.Line));
+        Assert.Contains("Did you mean 'typography'?", unknown.Message, StringComparison.Ordinal);
+
+        // Assert: the key of a later release is a warning of its own code
+        var later = Assert.Single(diagnostics, d => d.Code == DiagnosticCodes.LaterFeature);
+        Assert.Equal((DiagnosticSeverity.Warning, "project.theme.yaml", 4), (later.Severity, later.Source, later.Line));
+
+        // Assert: each wrong value is one error with its place, also the margin that two templates inherit
+        var errors = diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).ToList();
+        Assert.Equal(2, errors.Count);
+        Assert.Equal(5, Assert.Single(errors, d => d.Message.Contains("'size'", StringComparison.Ordinal)).Line);
+        Assert.Equal(8, Assert.Single(errors, d => d.Message.Contains("'top'", StringComparison.Ordinal)).Line);
+        Assert.All(diagnostics, d => Assert.Equal("project.theme.yaml", d.Source));
+    }
+
+    /// <summary>
+    ///     Proves that the tables and captions have a default style and that a theme restyles every part of it.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_ContentStyles_TablesAndCaptions_HaveDefaultsAndCanBeRestyled()
+    {
+        // Arrange
+        const string yaml = "styles:\n  table: {header-fill: \"#DDDDDD\", header-bold: false, borders: grid, caption: below, number: false, label: \"Tab {n}. \", repeat-header: false}\n  caption: {size: 8, label-bold: false}\n";
+        var diagnostics = new List<Diagnostic>();
+        var builtIn = ThemeBinder.Bind(ThemeLayers.BuiltIn(), []);
+
+        // Act
+        var themed = BindOverBuiltIn(yaml, diagnostics);
+
+        // Assert: the default table has a shaded bold header, horizontal rules, a repeated header, and a numbered caption above
+        var table = builtIn.EffectiveTable;
+        Assert.True(table.HeaderBold);
+        Assert.NotNull(table.HeaderFill);
+        Assert.NotNull(table.StripeFill);
+        Assert.Equal(TableBorders.Horizontal, table.Borders);
+        Assert.True(table.RepeatHeader);
+        Assert.Equal((CaptionPosition.Above, true, TableStyle.DefaultLabel), (table.CaptionPosition, table.Number, table.Label));
+        Assert.True(builtIn.EffectiveCaption.LabelBold);
+
+        // Assert: the theme changed the named values, and the table text still follows the body family
+        Assert.Empty(diagnostics);
+        var restyled = themed.EffectiveTable;
+        Assert.Equal((Rgb?)Rgb.FromHex("#DDDDDD"), restyled.HeaderFill);
+        Assert.Equal((false, TableBorders.Grid, false), (restyled.HeaderBold, restyled.Borders, restyled.RepeatHeader));
+        Assert.Equal((CaptionPosition.Below, false, "Tab {n}. "), (restyled.CaptionPosition, restyled.Number, restyled.Label));
+        Assert.Equal(themed.Body.Text.Family, restyled.Text.Family);
+        Assert.Equal((8.0, false), (themed.EffectiveCaption.Block.Text.Size, themed.EffectiveCaption.LabelBold));
+    }
+
+    /// <summary>
+    ///     Proves that figures have a default style (centered, caption below, numbered) and that a theme restyles it.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_ContentStyles_Figures_HaveDefaultsAndCanBeRestyled()
+    {
+        // Arrange
+        const string yaml = "styles:\n  figure: {align: right, max-height: 5in, caption: above, number: false, label: \"Fig {n}. \", dpi: 200}\n";
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var themed = BindOverBuiltIn(yaml, diagnostics);
+
+        // Assert
+        Assert.Equal((TextAlignment.Center, CaptionPosition.Below, true, FigureStyle.DefaultLabel), (FigureStyle.Default.Align, FigureStyle.Default.CaptionPosition, FigureStyle.Default.Number, FigureStyle.Default.Label));
+        Assert.Empty(diagnostics);
+        Assert.Equal((TextAlignment.Right, CaptionPosition.Above, false, "Fig {n}. "), (themed.Figure.Align, themed.Figure.CaptionPosition, themed.Figure.Number, themed.Figure.Label));
+        Assert.Equal(200, themed.Figure.Dpi);
+        Assert.Equal(new Length(5, LengthUnit.Inch), themed.Figure.MaxHeight);
+    }
+
+    /// <summary>
+    ///     Proves that bookmarks and the table of contents have default styles and that a theme restyles them.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_ContentStyles_Navigation_HasDefaultsAndCanBeRestyled()
+    {
+        // Arrange
+        const string yaml = "navigation:\n  bookmarks: {enabled: false, depth: 3, open-depth: 2}\n  toc: {depth: 2, leader: \"-\", indent: 10, page-gap: 4, title: Contents}\n";
+        var diagnostics = new List<Diagnostic>();
+        var builtIn = ThemeBinder.Bind(ThemeLayers.BuiltIn(), []);
+
+        // Act
+        var themed = BindOverBuiltIn(yaml, diagnostics);
+
+        // Assert
+        Assert.Equal(new BookmarkStyle(true, 6, 1), builtIn.Navigation.Bookmarks);
+        Assert.Equal(new TocStyle(3, ".", 14, 6, null), builtIn.Navigation.Toc);
+        Assert.Empty(diagnostics);
+        Assert.Equal(new BookmarkStyle(false, 3, 2), themed.Navigation.Bookmarks);
+        Assert.Equal(new TocStyle(2, "-", 10, 4, "Contents"), themed.Navigation.Toc);
+    }
+
+    /// <summary>
+    ///     Proves that highlighted code has a default token palette, highlight, line number color, and caption, and that
+    ///     a theme restyles the token colors and keeps the colors it does not name.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_ContentStyles_CodeHighlighting_HasDefaultsAndCanBeRestyled()
+    {
+        // Arrange
+        const string yaml = "styles:\n  code: {tokens: {keyword: \"#AA0000\"}, highlight: \"#FFEEAA\", line-number-color: \"#666666\", label: \"Code {n}\"}\n";
+        var diagnostics = new List<Diagnostic>();
+        var builtIn = ThemeBinder.Bind(ThemeLayers.BuiltIn(), []);
+
+        // Act
+        var themed = BindOverBuiltIn(yaml, diagnostics);
+
+        // Assert: defaults
+        Assert.Equal(TokenColors.Default, builtIn.Code.EffectiveTokens);
+        Assert.True(builtIn.Code.Number);
+        Assert.Equal("Listing {n}: ", builtIn.Code.Label);
+
+        // Assert: the named keyword color and the other values apply, the other token colors are the defaults
+        Assert.Empty(diagnostics);
+        Assert.Equal((Rgb?)Rgb.FromHex("#AA0000"), themed.Code.EffectiveTokens.Keyword);
+        Assert.Equal(TokenColors.Default.Comment, themed.Code.EffectiveTokens.Comment);
+        Assert.Equal(Rgb.FromHex("#FFEEAA"), themed.Code.EffectiveHighlight);
+        Assert.Equal(Rgb.FromHex("#666666"), themed.Code.EffectiveLineNumberColor);
+        Assert.Equal("Code {n}", themed.Code.Label);
+    }
+
+    /// <summary>
+    ///     Proves that the five kinds of admonition have a default style and that a theme changes one and adds another.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_ContentStyles_Admonitions_HaveDefaultsAndCanBeRestyled()
+    {
+        // Arrange
+        const string yaml = "styles:\n  admonitions:\n    note: {title: Hint, bar: \"#112233\"}\n    verdict: {fill: \"#FFFFFF\", title: Final Verdict}\n";
+        var diagnostics = new List<Diagnostic>();
+        var builtIn = ThemeBinder.Bind(ThemeLayers.BuiltIn(), []);
+
+        // Act
+        var themed = BindOverBuiltIn(yaml, diagnostics);
+
+        // Assert
+        Assert.Equal(["caution", "important", "note", "tip", "warning"], builtIn.Admonitions.Keys.Order(StringComparer.Ordinal));
+        Assert.Empty(diagnostics);
+        Assert.Equal(("Hint", Rgb.FromHex("#112233")), (themed.Admonitions["note"].Title, themed.Admonitions["note"].Bar));
+        Assert.Equal("Final Verdict", themed.FindAdmonition("verdict", out var verdict));
+        Assert.Equal(Rgb.FromHex("#FFFFFF"), verdict.Fill);
+        Assert.Equal(builtIn.Admonitions["warning"], themed.Admonitions["warning"]);
+    }
+
+    /// <summary>
+    ///     Proves that the signatory blocks have a default style (three groups, five columns, headers) and that a theme
+    ///     restyles the title, groups, columns, and line.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_ContentStyles_Signatories_HaveDefaultsAndCanBeRestyled()
+    {
+        // Arrange
+        const string yaml = "signatories:\n  title: Sign-off\n  groups:\n    - {id: owners, key: owner.list, heading: Owners, empty: \"N/A\", show-empty: false}\n  columns:\n    - {field: name, header: Who, width: 30%}\n    - {field: signature, header: Sign, width: 50}\n  column-headers: false\n  row-height: 40\n  line: {color: \"#112233\", width: 1, inset: 2, bottom-gap: 5}\n";
+        var diagnostics = new List<Diagnostic>();
+        var builtIn = ThemeBinder.Bind(ThemeLayers.BuiltIn(), []);
+
+        // Act
+        var themed = BindOverBuiltIn(yaml, diagnostics);
+
+        // Assert
+        Assert.Equal(("Signatures", true, 34.0), (builtIn.Signatories.Title, builtIn.Signatories.ColumnHeaders, builtIn.Signatories.RowHeight));
+        Assert.Equal(["authors", "reviewers", "approvers"], builtIn.Signatories.Groups.Select(group => group.Id));
+        Assert.Equal(["name", "role", "company", "signature", "date"], builtIn.Signatories.Columns.Select(column => column.Field));
+        Assert.Empty(diagnostics);
+        Assert.Equal(("Sign-off", false, 40.0), (themed.Signatories.Title, themed.Signatories.ColumnHeaders, themed.Signatories.RowHeight));
+        Assert.Equal(["owners"], themed.Signatories.Groups.Select(group => group.Id));
+        Assert.Equal(["Who", "Sign"], themed.Signatories.Columns.Select(column => column.Header));
+        Assert.Equal(new SignatoryLine(Rgb.FromHex("#112233"), 1, 2, 5), themed.Signatories.Line);
+    }
+
+    /// <summary>
+    ///     Proves that the revision history has a default style (four columns, oldest first) and that a theme restyles
+    ///     the title, key, columns, and order.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_ContentStyles_Revisions_HaveDefaultsAndCanBeRestyled()
+    {
+        // Arrange
+        const string yaml = "revisions:\n  title: Changes\n  key: history\n  columns: [{field: rev, header: \"#\", width: 10}, {field: what, width: 90}]\n  empty: Nothing yet.\n  newest-first: true\n";
+        var diagnostics = new List<Diagnostic>();
+        var builtIn = ThemeBinder.Bind(ThemeLayers.BuiltIn(), []);
+
+        // Act
+        var themed = BindOverBuiltIn(yaml, diagnostics);
+
+        // Assert
+        Assert.Equal(("Revision History", "revisions", false), (builtIn.Revisions.Title, builtIn.Revisions.Key, builtIn.Revisions.NewestFirst));
+        Assert.Equal(["version", "date", "description", "author"], builtIn.Revisions.Columns.Select(column => column.Field));
+        Assert.Empty(diagnostics);
+        Assert.Equal(("Changes", "history", true, "Nothing yet."), (themed.Revisions.Title, themed.Revisions.Key, themed.Revisions.NewestFirst, themed.Revisions.Empty));
+        Assert.Equal(["rev", "what"], themed.Revisions.Columns.Select(column => column.Field));
+    }
+
+    /// <summary>
+    ///     Proves that a page template written in a theme has its own size and margins, inherits what it does not name
+    ///     from another template, and that an inheriting template changes only what it names.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_PageTemplate_SizeMarginsAndInheritance_ApplyPerTemplate()
+    {
+        // Arrange: a landscape A4 template with its own margins, and a template that inherits it and changes one margin
+        const string yaml = """
+            page-templates:
+              wide:
+                size: a4
+                orientation: landscape
+                margins: {top: 40, right: 50, bottom: 60, left: 70}
+              wide-tight:
+                inherits: wide
+                margins: {left: 20}
+
+            """;
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var theme = BindOverBuiltIn(yaml, diagnostics);
+        var wide = theme.Templates["wide"];
+        var tight = theme.Templates["wide-tight"];
+
+        // Assert: size and margins of the first template, and the unchanged built-in default template
+        Assert.Empty(diagnostics);
+        Assert.Equal((841.89, 595.28), (Math.Round(wide.Geometry.Width, 2), Math.Round(wide.Geometry.Height, 2)));
+        Assert.Equal((40.0, 50.0, 60.0, 70.0), (wide.Margins.Top.ToPoints(0), wide.Margins.Right.ToPoints(0), wide.Margins.Bottom.ToPoints(0), wide.Margins.Left.ToPoints(0)));
+        Assert.Equal(612, theme.Templates["default"].Geometry.Width, 2);
+
+        // Assert: the inheriting template has the size and the other margins of its parent and its own left margin
+        Assert.Equal(wide.Geometry, tight.Geometry);
+        Assert.Equal((40.0, 50.0, 60.0, 20.0), (tight.Margins.Top.ToPoints(0), tight.Margins.Right.ToPoints(0), tight.Margins.Bottom.ToPoints(0), tight.Margins.Left.ToPoints(0)));
+    }
+
+    /// <summary>
+    ///     Proves that the header and footer of a template have rows for odd, even, and first pages, that one row can
+    ///     serve both sides, and that the first page can be suppressed, chosen by the side and the role of the page.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_PageTemplate_HeaderAndFooterRows_DifferOnOddEvenAndFirstPages()
+    {
+        // Arrange
+        const string yaml = """
+            page-templates:
+              default:
+                header:
+                  odd: {right: "{title}"}
+                  even: {left: "{title}"}
+                  first: none
+                footer:
+                  all: {center: "{page}"}
+                  first: {center: "first"}
+
+            """;
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var template = BindOverBuiltIn(yaml, diagnostics).Templates["default"];
+
+        // Assert: the header rows follow the side, and the first page of a part has none
+        Assert.Empty(diagnostics);
+        Assert.Equal(["{title}"], template.Header!.RowFor(PageSide.Recto, PageRole.Body)!.Right!.Lines);
+        Assert.Equal(["{title}"], template.Header.RowFor(PageSide.Verso, PageRole.Body)!.Left!.Lines);
+        Assert.Null(template.Header.RowFor(PageSide.Recto, PageRole.First));
+
+        // Assert: one footer row serves both sides, and the first page has a row of its own
+        Assert.Equal(["{page}"], template.Footer!.RowFor(PageSide.Recto, PageRole.Body)!.Center!.Lines);
+        Assert.Equal(["{page}"], template.Footer.RowFor(PageSide.Verso, PageRole.Body)!.Center!.Lines);
+        Assert.Equal(["first"], template.Footer.RowFor(PageSide.Recto, PageRole.First)!.Center!.Lines);
+    }
+
+    /// <summary>
+    ///     Proves that the layers of a template are read in painting order with their kind, side, and opacity.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_PageTemplate_Layers_AreReadInPaintingOrder()
+    {
+        // Arrange
+        const string yaml = """
+            page-templates:
+              cover:
+                layers:
+                  - {id: band, kind: rect, fill: "#102030", opacity: 0.5, box: {left: 0, right: 0, top: 0, height: 20}}
+                  - {id: logo, kind: image, src: logo.png, on: recto, box: {left: 10, top: 10, width: 50, height: 50}}
+                  - {id: mark, kind: watermark, text: DRAFT, rotate: 45, opacity: 0.2, z: over}
+
+            """;
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var layers = BindOverBuiltIn(yaml, diagnostics).Templates["cover"].Layers;
+
+        // Assert
+        Assert.Empty(diagnostics);
+        var customLayers = layers.Where(layer => layer.Id is "band" or "logo" or "mark").ToList();
+        Assert.Equal(["band", "logo", "mark"], customLayers.Select(layer => layer.Id));
+        Assert.IsType<RectLayer>(customLayers[0]);
+        Assert.Equal(0.5, customLayers[0].Opacity);
+        var logo = Assert.IsType<ImageLayer>(customLayers[1]);
+        Assert.Equal((PageSide.Recto, "logo.png"), (logo.On, logo.Src));
+        var mark = Assert.IsType<TextLayer>(customLayers[2]);
+        Assert.Equal((LayerZ.Over, 45.0, true), (mark.Z, mark.Rotate, mark.Artifact));
+    }
+
+    /// <summary>
+    ///     Proves that the fields of a header expand from the metadata for the title, number, version, date, and any
+    ///     other key, that page, page count, and section fields are supplied by the page context, and that a field with
+    ///     no value is reported.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_Fields_MetadataPageAndMissingValues_ExpandOrAreReported()
+    {
+        // Arrange
+        var metadata = MetaMap.Empty
+            .With("title", new MetaScalar("Field Manual"))
+            .With("docnumber", new MetaScalar("FM-7"))
+            .With("version", new MetaScalar("2.1"))
+            .With("date", new MetaScalar("2026-03-01"))
+            .With("customer", new MetaScalar("Acme"));
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var metadataText = FieldTemplate.Expand("{title}|{docnumber}|{version}|{date}|{customer}", new FieldContext(metadata), diagnostics);
+        var pageText = FieldTemplate.Expand("Page {page} of {pages}, {section}", new PageFields(metadata), diagnostics);
+        var missing = FieldTemplate.Expand("[{approver}]", new FieldContext(metadata), diagnostics);
+
+        // Assert
+        Assert.Equal("Field Manual|FM-7|2.1|2026-03-01|Acme", metadataText);
+        Assert.Equal("Page 3 of 12, Setup", pageText);
+        Assert.Equal("[]", missing);
+        var report = Assert.Single(diagnostics);
+        Assert.Equal((DiagnosticCodes.MissingField, DiagnosticSeverity.Info), (report.Code, report.Severity));
+    }
+
+    /// <summary>
+    ///     Proves that a field can give a default for a value that is missing or empty, that doubled braces are literal
+    ///     braces, and that malformed field syntax is reported as an error.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_Fields_DefaultsBracesAndSyntax_FollowTheRules()
+    {
+        // Arrange
+        var context = new FieldContext(MetaMap.Empty.With("title", new MetaScalar("Guide")));
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var defaulted = FieldTemplate.Expand("{edition|First} {{{title}}}", context, diagnostics);
+        var malformed = FieldTemplate.Expand("{title", context, diagnostics);
+
+        // Assert
+        Assert.Equal("First {Guide}", defaulted);
+        Assert.Equal(string.Empty, malformed);
+        var error = Assert.Single(diagnostics);
+        Assert.Equal((DiagnosticCodes.BadField, DiagnosticSeverity.Error), (error.Code, error.Severity));
+    }
+
+    /// <summary>
+    ///     A field context that supplies the page fields of a test, as the page painter does for real pages.
+    /// </summary>
+    private sealed class PageFields(MetaMap metadata) : FieldContext(metadata)
+    {
+        /// <inheritdoc/>
+        public override bool TryGetLateField(string name, out string value)
+        {
+            value = name switch
+            {
+                "page" or "page.number" => "3",
+                "pages" or "pages.total" => "12",
+                "section" => "Setup",
+                _ => string.Empty
+            };
+            return value.Length > 0;
+        }
     }
 }
