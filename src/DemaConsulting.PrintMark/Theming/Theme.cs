@@ -734,9 +734,20 @@ internal sealed record Theme(
         return DefaultTocEntry(level);
     }
 
+    /// <summary>
+    ///     Makes the default style of the title of a table of contents: the level-1 heading style without a page start,
+    ///     with room below, kept with the next block.
+    /// </summary>
+    /// <returns>The block style.</returns>
     private BlockStyle DefaultTocTitle() =>
         GetHeading(1) with { SpaceAfter = 12, StartsPage = false, StartSide = null, KeepWithNext = true };
 
+    /// <summary>
+    ///     Makes the default style of an entry of one level of a table of contents: the body text, bold with room above
+    ///     for level 1.
+    /// </summary>
+    /// <param name="level">The level of the heading, 1 through 6.</param>
+    /// <returns>The block style.</returns>
     private BlockStyle DefaultTocEntry(int level) =>
         new(Body.Text with { Bold = level == 1 || Body.Text.Bold }, level == 1 ? 6 : 0, 0, TextAlignment.Left);
 
