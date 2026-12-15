@@ -780,4 +780,262 @@ public class CliSubsystemTests
         Assert.Equal(1, block.ExitCode);
         Assert.False(File.Exists(blocked));
     }
+
+    /// <summary>
+    ///     Test the compile flow of several files: the files are joined in the order given, the folder of the output is
+    ///     created, and an existing output file is replaced by the PDF file.
+    /// </summary>
+    [Fact]
+    public void CliSubsystem_CompileFlow_TwoFilesAndNewOutputFolder_JoinsInOrderCreatesFolderAndReplacesOutput()
+    {
+        // Arrange: two files named in the reverse of their alphabetical order, and an output in a folder that does not exist
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var first = folder.WriteText("b.md", "# Beta\n\nBeta text.\n");
+        var second = folder.WriteText("a.md", "# Alpha\n\nAlpha text.\n");
+        var output = folder.PathOf("out/sub/joined.pdf");
+
+        // Act: compile twice; between the runs a different file stands in for the output
+        RunMainCapturingError(["--silent", first, second, "-o", output], out var firstExit);
+        var created = File.Exists(output);
+        File.WriteAllText(output, "stale output");
+        RunMainCapturingError(["--silent", first, second, "-o", output], out var secondExit);
+
+        // Assert: both runs succeeded, the folder was created, the stale file was replaced, and the files are in command-line order
+        Assert.Equal([0, 0], [firstExit, secondExit]);
+        Assert.True(created);
+        using var document = PdfFile.Open(output);
+        var text = PdfFile.AllText(document);
+        Assert.True(text.IndexOf("Beta text.", StringComparison.Ordinal) < text.IndexOf("Alpha text.", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Test that --meta reaches the metadata of the PDF file for plain Markdown files without a project, and that it
+    ///     changes only the metadata that it names.
+    /// </summary>
+    [Fact]
+    public void CliSubsystem_MetaFlow_PlainFiles_ReachesPdfMetadataOnly()
+    {
+        // Arrange: a plain file and no project
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", "# Guide\n\nHello world.\n");
+        var plain = folder.PathOf("plain.pdf");
+        var meta = folder.PathOf("meta.pdf");
+
+        // Act
+        RunMainCapturingError(["--silent", input, "-o", plain], out var plainExit);
+        RunMainCapturingError(["--silent", input, "-o", meta, "--meta", "subject=Meta Subject"], out var metaExit);
+
+        // Assert: the subject is in the information dictionary of the second file only, and the title is untouched
+        Assert.Equal([0, 0], [plainExit, metaExit]);
+        using var plainDocument = PdfFile.Open(plain);
+        using var metaDocument = PdfFile.Open(meta);
+        Assert.NotEqual("Meta Subject", plainDocument.Info.Subject);
+        Assert.Equal("Meta Subject", metaDocument.Info.Subject);
+        Assert.Equal(plainDocument.Info.Title, metaDocument.Info.Title);
+    }
+
+    /// <summary>
+    ///     Test that --meta overrides a metadata value of a project, and that the value is in the PDF file.
+    /// </summary>
+    [Fact]
+    public void CliSubsystem_MetaFlow_Project_OverriddenValueIsInPdf()
+    {
+        // Arrange: a project with a subject
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.WriteText("a.md", "Text.\n");
+        var project = folder.WriteText("printmark.yaml", "printmark: 1\nfiles: [a.md]\nmetadata: {title: Book, subject: Project Subject}\n");
+        var kept = folder.PathOf("kept.pdf");
+        var overridden = folder.PathOf("overridden.pdf");
+
+        // Act
+        RunMainCapturingError(["--silent", project, "-o", kept], out var keptExit);
+        RunMainCapturingError(["--silent", project, "-o", overridden, "--meta", "subject=Option Subject"], out var overriddenExit);
+
+        // Assert
+        Assert.Equal([0, 0], [keptExit, overriddenExit]);
+        using var keptDocument = PdfFile.Open(kept);
+        using var overriddenDocument = PdfFile.Open(overridden);
+        Assert.Equal("Project Subject", keptDocument.Info.Subject);
+        Assert.Equal("Option Subject", overriddenDocument.Info.Subject);
+    }
+
+    /// <summary>
+    ///     Test that --justify changes the layout of the document and nothing else: the metadata is the same, and the
+    ///     bytes of the file are not.
+    /// </summary>
+    [Fact]
+    public void CliSubsystem_JustifyFlow_OnlyLayoutChanges()
+    {
+        // Arrange: a long paragraph, which justification spreads
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var words = string.Join(' ', Enumerable.Range(0, 120).Select(i => $"w{i % 7}ord{i}"));
+        var input = folder.WriteText("guide.md", $"# Guide\n\n{words}\n");
+        var plain = folder.PathOf("plain.pdf");
+        var justified = folder.PathOf("justified.pdf");
+
+        // Act
+        RunMainCapturingError(["--silent", input, "-o", plain], out var plainExit);
+        RunMainCapturingError(["--silent", input, "-o", justified, "--justify"], out var justifiedExit);
+
+        // Assert
+        Assert.Equal([0, 0], [plainExit, justifiedExit]);
+        using var plainDocument = PdfFile.Open(plain);
+        using var justifiedDocument = PdfFile.Open(justified);
+        Assert.Equal(plainDocument.Info.Title, justifiedDocument.Info.Title);
+        Assert.Equal(plainDocument.Info.Author, justifiedDocument.Info.Author);
+        Assert.NotEqual(File.ReadAllBytes(plain), File.ReadAllBytes(justified));
+    }
+
+    /// <summary>
+    ///     Test that --strict makes a link without a target an error for plain Markdown files without a project, through
+    ///     Program.Main, and that no PDF file is written.
+    /// </summary>
+    [Fact]
+    public void CliSubsystem_StrictFlow_PlainFiles_BrokenLinkBecomesError()
+    {
+        // Arrange: a plain file with a link to a heading that does not exist
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("a.md", "# Intro\n\nSee [the gone section](#gone).\n");
+        var lax = folder.PathOf("lax.pdf");
+        var strict = folder.PathOf("strict.pdf");
+
+        // Act
+        var laxError = RunMainCapturingError([input, "-o", lax], out var laxExit);
+        var strictError = RunMainCapturingError([input, "-o", strict, "--strict"], out var strictExit);
+
+        // Assert
+        Assert.Equal(0, laxExit);
+        Assert.Contains("Warning: ", laxError);
+        Assert.Equal(1, strictExit);
+        Assert.Contains("Error: ", strictError);
+        Assert.Contains("PM0028", strictError);
+        Assert.False(File.Exists(strict));
+    }
+
+    /// <summary>
+    ///     Test that a duplicate input, and each rejected option value, are reported with exit code 1 and leave an
+    ///     existing output file unchanged.
+    /// </summary>
+    [Fact]
+    public void CliSubsystem_CompileErrors_DuplicateInputAndBadOptionValues_ExitOneAndKeepOutput()
+    {
+        // Arrange: an input and an existing output file
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", "# Guide\n\nHello world.\n");
+        var output = folder.WriteText("out.pdf", "previous result");
+        string[][] commands =
+        [
+            [input, input, "-o", output],
+            [input, "-o", output, "--page-size", "tabloid"],
+            [input, "-o", output, "--pdfa", "a9z"],
+            [input, "-o", output, "--depth", "9"],
+            [input, "-o", output, "--meta", "novalue"],
+            [input, "-o", output, "--file-access", "sideways"],
+            [input, "-o", output, "--keywords"]
+        ];
+
+        // Act
+        var results = commands.Select(args => (Error: RunMainCapturingError(args, out var exit), Exit: exit)).ToList();
+
+        // Assert: each failed with an error line and exit code 1, the duplicate by name, and the output is intact
+        Assert.All(results, result => Assert.Equal(1, result.Exit));
+        Assert.All(results, result => Assert.Contains("Error: ", result.Error));
+        Assert.Contains("is listed more than once", results[0].Error);
+        Assert.Equal("previous result", File.ReadAllText(output));
+    }
+
+    /// <summary>
+    ///     Test that repeated --theme options layer in the order given, that the last one wins, and that they beat the
+    ///     theme of a project.
+    /// </summary>
+    [Fact]
+    public void CliSubsystem_ThemeFlow_RepeatedThemes_LastWinsAndBeatsProjectTheme()
+    {
+        // Arrange: a project theme with A5 pages, and two command-line themes with A4 and Letter pages
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.WriteText("a.md", "Text.\n");
+        folder.WriteText("p.theme.yaml", "printmark-theme: 1\npage-templates:\n  default:\n    size: a5\n");
+        var a4 = folder.WriteText("a4.theme.yaml", "printmark-theme: 1\npage-templates:\n  default:\n    size: a4\n");
+        var letter = folder.WriteText("letter.theme.yaml", "printmark-theme: 1\npage-templates:\n  default:\n    size: letter\n");
+        var project = folder.WriteText("printmark.yaml", "printmark: 1\ntheme: [p.theme.yaml]\nfiles: [a.md]\n");
+
+        // Act: the project alone, one extra theme, and both extra themes in both orders
+        var widths = new List<double>();
+        foreach (var themes in new string[][] { [], [a4], [a4, letter], [letter, a4] })
+        {
+            var output = folder.PathOf($"out{widths.Count}.pdf");
+            var args = new List<string> { "--silent", project, "-o", output };
+            args.AddRange(themes.SelectMany(theme => new[] { "--theme", theme }));
+            RunMainCapturingError([.. args], out var exit);
+            Assert.Equal(0, exit);
+            using var document = PdfFile.Open(output);
+            widths.Add(document.Pages[0].MediaBox.Width);
+        }
+
+        // Assert: A5, A4, Letter (the later theme wins), and A4 (the later theme wins again)
+        Assert.Equal([419.53, 595.28, 612, 595.28], widths.Select(width => Math.Round(width, 2)));
+    }
+
+    /// <summary>
+    ///     Test the file access policy for the paths of the run: an output inside the allowed root is written, an output
+    ///     outside it is refused with nothing written, an incompatible option combination is an error, and a log file
+    ///     outside the root is refused.
+    /// </summary>
+    [Fact]
+    public void CliSubsystem_FileAccess_AllowRoot_OutputAndLogMustBeInsideRoot()
+    {
+        // Arrange: an input inside the root, and outputs inside and outside it
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("work/guide.md", "# Guide\n\nHello world.\n");
+        var root = folder.PathOf("work");
+        var inside = folder.PathOf("work/inside.pdf");
+        var outside = folder.PathOf("outside.pdf");
+        var outsideLog = folder.PathOf("outside.log");
+
+        // Act
+        RunMainCapturingError(["--silent", input, "-o", inside, "--allow-root", root], out var insideExit);
+        RunMainCapturingError(["--silent", input, "-o", outside, "--allow-root", root], out var outsideExit);
+        var conflictError = RunMainCapturingError(["--silent", input, "-o", inside, "--file-access", "follow", "--allow-root", root], out var conflictExit);
+        RunMainCapturingError(["--silent", input, "-o", inside, "--allow-root", root, "--log", outsideLog], out var logExit);
+
+        // Assert: only the output inside the root was written, the conflict is reported, and no log was created outside
+        Assert.Equal(0, insideExit);
+        Assert.True(PdfFile.HasPdfSignature(inside));
+        Assert.Equal(1, outsideExit);
+        Assert.False(File.Exists(outside));
+        Assert.Equal(1, conflictExit);
+        Assert.Contains("--allow-root", conflictError);
+        Assert.Equal(1, logExit);
+        Assert.False(File.Exists(outsideLog));
+    }
+
+    /// <summary>
+    ///     Test that a log file that names the project file, an input that the project lists, or the
+    ///     output file of the project is refused through Program.Main, with exit code 1 and every file unchanged.
+    /// </summary>
+    [Fact]
+    public void CliSubsystem_FileProtection_Main_LogIsProjectFileInputOrOutputOrOutputIsProjectFile_ReportsErrorAndKeepsFiles()
+    {
+        // Arrange: a project with one input and an existing output
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", "# Guide\n");
+        var project = folder.WriteText("printmark.yaml", "printmark: 1\nfiles: [guide.md]\noutput: kept.pdf\n");
+        var output = folder.WriteText("kept.pdf", "previous result");
+
+        // Act
+        var logProject = RunMainCapturingError([project, "--log", project], out var logProjectExit);
+        var logInput = RunMainCapturingError([project, "--log", input], out var logInputExit);
+        var logOutput = RunMainCapturingError([project, "--log", output], out var logOutputExit);
+        var outputProject = RunMainCapturingError([project, "-o", project], out var outputProjectExit);
+
+        // Assert: each is an error with exit code 1, and all three files are intact
+        Assert.Equal([1, 1, 1, 1], [logProjectExit, logInputExit, logOutputExit, outputProjectExit]);
+        Assert.Contains("project file", logProject);
+        Assert.Contains("log file", logInput);
+        Assert.Contains("log file", logOutput);
+        Assert.Contains("is also the project file", outputProject);
+        Assert.Equal("# Guide\n", File.ReadAllText(input));
+        Assert.Equal("previous result", File.ReadAllText(output));
+        Assert.Equal("printmark: 1\nfiles: [guide.md]\noutput: kept.pdf\n", File.ReadAllText(project));
+    }
 }

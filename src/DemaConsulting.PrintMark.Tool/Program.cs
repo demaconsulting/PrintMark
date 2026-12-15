@@ -133,9 +133,11 @@ internal static class Program
     /// <remarks>
     ///     These failures come from what the user supplied (arguments, files, data), so a one-line
     ///     <c>Error:</c> message and exit code 1 serve the user better than a stack trace and a runtime
-    ///     crash code. A tool that parses JSON, XML, or YAML, or uses the network, adds the parser
-    ///     exceptions it uses (such as <c>JsonException</c>, <c>XmlException</c>, or <c>YamlException</c>)
-    ///     and <c>HttpRequestException</c> to this list. Stateless and thread-safe.
+    ///     crash code. Malformed YAML (a project or theme file) never reaches this method as a parser
+    ///     exception: the library converts it into a diagnostic, which the compile command reports. The list
+    ///     therefore holds no YAML, JSON, or XML parser exceptions; a future feature that parses another
+    ///     format directly, or uses the network, adds the exceptions it uses to this list. Stateless and
+    ///     thread-safe.
     /// </remarks>
     private static bool IsExpectedError(Exception ex) =>
         ex is ArgumentException
@@ -217,7 +219,7 @@ internal static class Program
         context.WriteLine("  --keywords <list>          Comma-separated keywords");
         context.WriteLine("  --language <tag>           Document language tag (default: en-US)");
         context.WriteLine("  --meta <key=value>         Set a metadata value, key may be a path such as author.0.name (repeatable)");
-        context.WriteLine("  --strict                   Treat warnings as errors");
+        context.WriteLine("  --strict                   Unresolved links and anchors, project, metadata, and theme warnings, and PDF/A findings become errors");
         context.WriteLine("  --theme <file>             A theme file, applied after the project themes (repeatable)");
         context.WriteLine("  --page-size <size>         Page size: letter or a4; overrides every theme (default: the theme, letter)");
         context.WriteLine("  --justify                  Justify body text; overrides every theme");

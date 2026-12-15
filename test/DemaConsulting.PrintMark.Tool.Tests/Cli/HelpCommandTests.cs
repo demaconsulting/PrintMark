@@ -109,6 +109,76 @@ public class HelpCommandTests
     }
 
     /// <summary>
+    ///     Test that the getting-started card shows the local-tool invocation <c>dotnet tool run printmark</c> and never
+    ///     the invalid <c>dotnet printmark</c>.
+    /// </summary>
+    [Fact]
+    public void HelpCommand_TryRun_GettingStartedTopic_UsesDotnetToolRunForLocalTools()
+    {
+        // Arrange
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var command = HelpCommand.Create(output, error);
+
+        // Act
+        var answered = command.TryRun(["help", "getting-started"], out var exitCode);
+
+        // Assert: the CI step and the prose use the valid invocation, and the invalid one appears nowhere
+        Assert.True(answered);
+        Assert.Equal(0, exitCode);
+        var text = output.ToString();
+        Assert.Contains($"dotnet tool run {HelpCommand.ToolName}", text, StringComparison.Ordinal);
+        Assert.DoesNotContain($"dotnet {HelpCommand.ToolName}", text, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Test that the command-line card states the scope of <c>--strict</c> and the <c>--result</c> alias, and the
+    ///     self-validation card names the alias, so the cards match what the tool does.
+    /// </summary>
+    [Fact]
+    public void HelpCommand_TryRun_CommandLineTopic_StatesStrictScopeAndResultAlias()
+    {
+        // Arrange
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var command = HelpCommand.Create(output, error);
+
+        // Act
+        var answered = command.TryRun(["help", "command-line"], out _);
+        var validationAnswered = command.TryRun(["help", "self-validation"], out _);
+
+        // Assert
+        Assert.True(answered);
+        Assert.True(validationAnswered);
+        var text = output.ToString();
+        Assert.Contains("unresolved links", text, StringComparison.Ordinal);
+        Assert.Contains("PDF/A findings", text, StringComparison.Ordinal);
+        Assert.Contains("--result", text, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Test that the tool description (the source card) states the qualified determinism contract: same input,
+    ///     options, runtime, and <c>SOURCE_DATE_EPOCH</c>, instead of "identical for identical input".
+    /// </summary>
+    [Fact]
+    public void HelpCommand_Cards_SourceDescription_StatesQualifiedDeterminism()
+    {
+        // Arrange: the source card is embedded in the tool assembly
+        var assembly = typeof(HelpCommand).Assembly;
+        var name = assembly.GetManifestResourceNames().Single(n => n.EndsWith("_source.md", StringComparison.Ordinal));
+
+        // Act
+        using var stream = assembly.GetManifestResourceStream(name)!;
+        using var reader = new StreamReader(stream);
+        var text = Regex.Replace(reader.ReadToEnd(), "\\s+", " ");
+
+        // Assert
+        Assert.Contains("SOURCE_DATE_EPOCH", text, StringComparison.Ordinal);
+        Assert.Contains("same input files, options, and .NET runtime", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("identical for identical input", text, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Test that an argument list that does not start with the help verb is not answered and writes nothing.
     /// </summary>
     [Fact]
