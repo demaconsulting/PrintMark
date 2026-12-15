@@ -2,7 +2,7 @@ package PrintMarkTool_Program {
     private import SoftwareItemMetadata::*;
 
     part def Program {
-        doc /* Entry point and execution orchestrator: answers the help command, parses the command line, and dispatches to version, help, self-validation, or compilation in priority order. */
+        doc /* Entry point and execution orchestrator: answers the help command, parses the command line, and dispatches to version, help, self-validation, or compilation (of Markdown files or of a project file) in priority order. */
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.PrintMark.Tool/Program.cs");

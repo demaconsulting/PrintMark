@@ -1,0 +1,106 @@
+---
+# Software Unit Requirements for ImageLibrary
+#
+# These requirements describe what the ImageLibrary unit must do: find the pictures of figures and page layers through
+# the file scope, turn raster, vector, and diagram sources into images that the PDF file can embed at a resolution that
+# fits the size they are placed at, remember the outcome, and report what cannot be used instead of failing. Each is a
+# child of the Layout subsystem requirement it helps satisfy.
+
+sections:
+  - title: PrintMarkLibrary Requirements
+    sections:
+      - title: Layout Requirements
+        sections:
+          - title: ImageLibrary Requirements
+            requirements:
+              - id: PrintMark-ImageLibrary-Rasters
+                title: >-
+                  The ImageLibrary shall provide the PNG and JPEG pictures that a PDF file can embed (including palette
+                  and 16-bit PNG files) unchanged and with their size in pixels, and shall keep the transparency of a
+                  PNG that has an alpha channel.
+                justification: |
+                  Pictures of the document must reach the PDF file exactly as the author made them, and transparency
+                  must stay transparent.
+                tests:
+                  - ImageLibrary_TryGetPicture_PlainPng_PassedThrough
+                  - ImageLibrary_TryGetPicture_PngWithAlpha_KeepsAlpha
+                  - ImageLibrary_TryGetPicture_PalettePng_Usable
+                  - ImageLibrary_TryGetPicture_PngSubset_PassesThroughWhatPdfKitTakesAndDecodesTheRest
+                  - ImageLibrary_TryGetPicture_Jpeg_PassedThrough
+
+              - id: PrintMark-ImageLibrary-OtherRasters
+                title: >-
+                  The ImageLibrary shall make the pictures of other raster formats, and of the PNG and JPEG files that a
+                  PDF file cannot embed as they are, usable by decoding their pixels.
+                justification: |
+                  Authors use the formats their tools produce; a picture should not be refused because of its encoding
+                  when it can be shown.
+                tests:
+                  - ImageLibrary_TryGetPicture_Bmp_DecodedToPixels
+                  - ImageLibrary_TryGetPicture_PngWithAlpha_KeepsAlpha
+                  - ImageLibrary_TryGetPicture_PngSubset_PassesThroughWhatPdfKitTakesAndDecodesTheRest
+
+              - id: PrintMark-ImageLibrary-VectorPictures
+                title: >-
+                  The ImageLibrary shall draw a vector picture (SVG) at a resolution that fits the width it is placed at
+                  and the dots per inch of the figure style, limited to a maximum width in pixels and in total pixels,
+                  shall keep a drawing whose resolution is close to the wanted one, and shall never redraw a raster
+                  picture.
+                justification: |
+                  A vector picture must be sharp in print without drawing more pixels than a page can use, and drawing
+                  it again for every use wastes time.
+                tests:
+                  - ImageLibrary_TryGetPicture_Svg_DrawnAtResolutionOfPlacedWidth
+                  - ImageLibrary_TryGetPicture_Svg_WidthIsCapped
+                  - ImageLibrary_TryGetPicture_Svg_CloseResolutionKept_DpiFromStyle
+                  - ImageLibrary_TryGetPicture_Raster_NotRedrawn
+
+              - id: PrintMark-ImageLibrary-Diagrams
+                title: >-
+                  The ImageLibrary shall draw diagrams written as text (Mermaid, PlantUML, and Vega-Lite) from their
+                  source without needing a file or a file scope, and shall report a diagram that cannot be drawn as a
+                  diagram failure with the message of the renderer.
+                justification: |
+                  Diagrams kept as text next to the prose are easier to maintain and review than exported pictures, and
+                  a mistake in one must be reported where the author can find it.
+                tests:
+                  - ImageLibrary_TryGetPicture_Diagram_DrawnWithoutScope
+                  - ImageLibrary_TryGetPicture_InvalidMermaid_DiagramRenderFailed
+
+              - id: PrintMark-ImageLibrary-Lookup
+                title: >-
+                  The ImageLibrary shall look for the file of a picture next to the Markdown file that names it, then in
+                  the resource folders of the project, then as written, and shall read files only through the file
+                  scope, so that its roots and link policy apply.
+                justification: |
+                  Authors write image paths relative to their Markdown file, projects keep shared artwork in resource
+                  folders, and the caller decides which files a document may read.
+                tests:
+                  - ImageLibrary_TryGetPicture_Lookup_MarkdownFolderThenResourcePathThenAsWritten
+                  - ImageLibrary_TryGetPicture_OutsideRoot_Refused
+
+              - id: PrintMark-ImageLibrary-Problems
+                title: >-
+                  The ImageLibrary shall report a picture that cannot be used, without failing or throwing, as not found
+                  (a missing file or no file scope, naming the places that were looked in) or as not decodable (a
+                  damaged file, an interlaced PNG, an extension that is not supported), with the reason.
+                justification: |
+                  A bad picture must not stop the document, and the author needs a reason that says what to fix.
+                tests:
+                  - ImageLibrary_TryGetPicture_MissingFile_ImageNotFound
+                  - ImageLibrary_TryGetPicture_NoScope_ImageNotFound
+                  - ImageLibrary_TryGetPicture_InterlacedPng_NotDecodable
+                  - ImageLibrary_TryGetPicture_DamagedPng_ReportedAsDamaged
+                  - ImageLibrary_TryGetPicture_CorruptFile_NoCrashAndProblem
+                  - ImageLibrary_TryGetPicture_UnsupportedExtension_NotDecodable
+
+              - id: PrintMark-ImageLibrary-Reuse
+                title: >-
+                  The ImageLibrary shall draw or decode a picture once however often it is used (including another
+                  figure with the same file or the same diagram text) and shall look for a missing file once.
+                justification: |
+                  Documents repeat logos and diagrams; doing the work once keeps compilation fast and the pictures
+                  identical.
+                tests:
+                  - ImageLibrary_TryGetPicture_SameSourceTwice_Cached
+                  - ImageLibrary_TryGetPicture_FileAddedLater_StillMissing

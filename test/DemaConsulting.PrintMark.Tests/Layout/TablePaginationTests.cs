@@ -20,7 +20,7 @@ public class TablePaginationTests
     ///     Proves that a long table runs over several pages with every row on exactly one page, in order.
     /// </summary>
     [Fact]
-    public void TablePagination_LongTable_SpansPagesEveryRowOnce()
+    public void LayoutSubsystem_TablePagination_LongTable_SpansPagesEveryRowOnce()
     {
         // Act
         var layout = TableTestSupport.Layout(TableTestSupport.Rows(120));
@@ -36,7 +36,7 @@ public class TablePaginationTests
     ///     that the first page has no such copy.
     /// </summary>
     [Fact]
-    public void TablePagination_ContinuationPage_RepeatsHeaderAsDecoration()
+    public void LayoutSubsystem_TablePagination_ContinuationPage_RepeatsHeaderAsDecoration()
     {
         // Act
         var layout = TableTestSupport.Layout(TableTestSupport.Rows(120));
@@ -63,7 +63,7 @@ public class TablePaginationTests
     ///     Proves that a continuation page has at least two body rows beside the header, and that no page ends with a single row of the table.
     /// </summary>
     [Fact]
-    public void TablePagination_EveryPage_HasAtLeastTwoBodyRows()
+    public void LayoutSubsystem_TablePagination_EveryPage_HasAtLeastTwoBodyRows()
     {
         // Act: tables of many lengths, so that every possible break position is tried
         for (var rows = 20; rows < 70; rows += 3)
@@ -80,7 +80,7 @@ public class TablePaginationTests
     ///     Proves that a caption above the table never ends a page alone: the caption is on the page of the header, wherever the table starts.
     /// </summary>
     [Fact]
-    public void TablePagination_CaptionAbove_StaysWithHeader()
+    public void LayoutSubsystem_TablePagination_CaptionAbove_StaysWithHeader()
     {
         for (var filler = 1; filler <= 45; filler++)
         {
@@ -100,7 +100,7 @@ public class TablePaginationTests
     ///     Proves that a caption below the table is on the page of the last row of the table.
     /// </summary>
     [Fact]
-    public void TablePagination_CaptionBelow_StaysWithLastRow()
+    public void LayoutSubsystem_TablePagination_CaptionBelow_StaysWithLastRow()
     {
         // Arrange
         var theme = TableTestSupport.BindTheme("styles: {table: {caption: below}}", out _);
@@ -121,7 +121,7 @@ public class TablePaginationTests
     ///     Proves that no row of a table is cut by a page break: the lines of each row are all on one page.
     /// </summary>
     [Fact]
-    public void TablePagination_WrappedRows_AreAtomic()
+    public void LayoutSubsystem_TablePagination_WrappedRows_AreAtomic()
     {
         // Arrange: every row takes three lines
         var rows = string.Concat(Enumerable.Range(1, 60).Select(i => $"| R{i} | {LayoutTestSupport.Words(28)} | x |\n"));
@@ -145,7 +145,7 @@ public class TablePaginationTests
     ///     Proves that a row taller than a page is split across pages, loses no text, and does not fail.
     /// </summary>
     [Fact]
-    public void TablePagination_RowTallerThanPage_SplitsWithoutLosingText()
+    public void LayoutSubsystem_TablePagination_RowTallerThanPage_SplitsWithoutLosingText()
     {
         // Arrange: one cell of many hundreds of words
         var words = Enumerable.Range(0, 1500).Select(i => $"w{i}x");
@@ -168,7 +168,7 @@ public class TablePaginationTests
     ///     Proves that a table with <c>repeat-header: false</c> has no copy of the header on its continuation pages.
     /// </summary>
     [Fact]
-    public void TablePagination_RepeatHeaderOff_NoHeaderCopies()
+    public void LayoutSubsystem_TablePagination_RepeatHeaderOff_NoHeaderCopies()
     {
         // Arrange
         var theme = TableTestSupport.BindTheme("styles: {table: {repeat-header: false}}", out _);
@@ -185,7 +185,7 @@ public class TablePaginationTests
     ///     Proves that a table without a header paginates and repeats nothing.
     /// </summary>
     [Fact]
-    public void TablePagination_NoHeader_NothingRepeated()
+    public void LayoutSubsystem_TablePagination_NoHeader_NothingRepeated()
     {
         // Arrange: a table model with body rows only
         var cell = (string text) => new TableCellData([new TextRun(text)], 1);
@@ -206,7 +206,7 @@ public class TablePaginationTests
     ///     next page as a whole when it can be split.
     /// </summary>
     [Fact]
-    public void TablePagination_TableAfterText_StartsOnSamePageAndContinues()
+    public void LayoutSubsystem_TablePagination_TableAfterText_StartsOnSamePageAndContinues()
     {
         // Act
         var layout = TableTestSupport.Layout("Some text before.\n\n" + TableTestSupport.Rows(60));

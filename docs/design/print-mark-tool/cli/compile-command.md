@@ -4,12 +4,14 @@
 
 #### Purpose
 
-`CompileCommand` compiles the Markdown files named on the command line into one PDF file with the PrintMark library. It
-is the unit between the command line and the library: it checks the inputs, builds the compile options from the
-`Context` and the `SOURCE_DATE_EPOCH` environment variable, runs the compilation, reports every diagnostic, and writes
-the PDF file only when there is no error. It decides nothing about the appearance of the document; that is the
-library's work, and nothing about which files it may touch; that is the file scope of the `Context`, which holds the
-link mode and the roots that the user chose.
+`CompileCommand` compiles the Markdown files, or the project file, named on the command line into one PDF file with the
+PrintMark library. It is the unit between the command line and the library: it checks the inputs, builds the compile
+options and the project overrides from the `Context` and the `SOURCE_DATE_EPOCH` environment variable, runs the
+compilation, reports every diagnostic, and writes the PDF file only when there is no error. It decides nothing about the
+appearance of the document; that is the library's work, and nothing about which files it may touch; that is the file
+scope of the `Context`, which holds the link mode and the roots that the user chose. It also decides nothing about the
+content of a project, its parts, or its theme layers: the library loads and layers them, and this unit only names the
+files and passes the command-line values as the highest level.
 
 #### Data Model
 
@@ -22,13 +24,14 @@ the creation date of the PDF file, as defined by the Reproducible Builds project
 through which `Run(Context, CompileFunction)` compiles; tests replace the library with it to verify the handling of an
 error diagnostic, which the library reports for no Markdown today.
 
-The unit reads these values of the `Context`: `InputFiles`, `OutputFile`, `Title`, `Author`, `Subject`, `Keywords`,
-`Language`, `PageSize`, `Justify`, and `NumberHeadings`, and its `Files` scope and `IsSameFile` decision. It writes only
-through `WriteLine`, `WriteWarning`, and `WriteError`.
+The unit reads these values of the `Context`: `InputFiles`, `ProjectFiles`, `OutputFile`, `Title`, `Author`, `Subject`,
+`Keywords`, `Language`, `PageSize`, `Justify`, `NumberHeadings`, `PdfA`, `AttachSources`, `Meta`, `Strict`, and
+`ThemeFiles`, and its `Files` scope and `IsSameFile` decision. It writes only through `WriteLine`, `WriteWarning`, and
+`WriteError`.
 
 #### Key Methods
 
-**Run**: Compiles the input files of the context into the output file of the context.
+**Run**: Compiles the input files or the project file of the context into the output file.
 
 - *Parameters*: `Context context` — the command-line values and the output channels; not null.
 - *Returns*: `void`.
@@ -38,18 +41,76 @@ through `WriteLine`, `WriteWarning`, and `WriteError`.
 
 Steps:
 
-1. Check the command line and the environment with `CheckArguments` and `TryGetCreationDate`, before any file is read;
+1. When the context has a project file (`--project` or a positional YAML file), call `RunProject` (below) and end the
+   run; a project takes the whole job and names its own inputs. Otherwise continue with the steps for Markdown files.
+2. Check the command line and the environment with `CheckArguments` and `TryGetCreationDate`, before any file is read;
    stop after the first of the two that reports an error.
-2. Read every input file, in command-line order, with `MarkdownSource.FromFile(context.Files, path)` (UTF-8, through
+3. When the context has theme files, call `RunThemedFiles` (below) and end the run.
+4. Read every input file, in command-line order, with `MarkdownSource.FromFile(context.Files, path)` (UTF-8, through
    the scope). The name of a source is the path as typed, so diagnostics name the file the way the user wrote it.
-3. Create a `PrintMarkCompiler` with the options from `CreateOptions` and compile the sources. The compile call goes
+5. Create a `PrintMarkCompiler` with the options from `CreateOptions` and compile the sources. The compile call goes
    through the `CompileFunction` seam: `Run(Context)` passes the library, and tests pass a function that reports
    diagnostics the library never reports today (an error diagnostic). An `ArgumentException` of the library (for
    example an invalid language tag) is reported as an error, with the `(Parameter '...')` suffix removed from its
    message, and the run ends.
-4. Report every diagnostic with `ReportDiagnostics`. When the result is not a success (it has an error diagnostic),
+6. Report every diagnostic with `ReportDiagnostics`. When the result is not a success (it has an error diagnostic),
    report that the output file was not written and end the run.
-5. Write the bytes with `context.Files.Write` (see *Output writing* below) and report `Wrote {file} ({n} page|pages)`.
+7. Write the bytes with `context.Files.Write` (see *Output writing* below) and report `Wrote {file} ({n} page|pages)`.
+
+**RunProject**: Compiles the project that the context names, a native `printmark.yaml` or a Pandoc defaults file.
+
+- *Parameters*: `Context context`.
+- *Returns*: `void`.
+
+Calls `CheckProjectArguments` and `TryGetCreationDate`, stopping after the first that reports an error. Then loads the
+project with `PrintMarkProject.Load(context.Files, projectFile, overrides)`, where the overrides come from
+`CreateProjectOverrides`, and hands the loaded project to `CompileLoaded`. The library decides whether the file is
+native or Pandoc defaults and resolves the paths in it; every file it names is read through the scope of the context, so
+`--file-access` governs it.
+
+**RunThemedFiles**: Compiles Markdown files that come with `--theme` files.
+
+- *Parameters*: `Context context`, `DateTimeOffset? creationDate`.
+- *Returns*: `void`.
+
+Loads the input files as a project of one content part with `PrintMarkProject.LoadFiles(context.Files, inputFiles,
+overrides)`, so that the theme layering of the library applies, and compiles it with `CompileLoaded`. The checks of the
+input files have already been made by `CheckArguments`.
+
+**CompileLoaded**: Compiles a loaded project and writes the PDF file.
+
+- *Parameters*: `Context context`, `PrintMarkProject project`, `string projectName` — names the project in messages,
+  `DateTimeOffset? creationDate`.
+- *Returns*: `void`.
+
+When the project has an error diagnostic (a missing input file, an unusable theme, or, under strict mode, any warning),
+reports the diagnostics and `Error: The project '{name}' has errors and was not compiled`, and ends the run. Otherwise
+takes the output file from the context (taken literally) or else from the resolved `output` of the project, and reports
+an error when neither names one, and when the output is the same file (`Context.IsSameFile`) as any input file of the
+project. Then compiles the project with a `PrintMarkCompiler` built from `CreateOptions`, reports the diagnostics, and
+writes the file as described under *Output writing*, only when the compilation has no error. An `ArgumentException` of
+the library is reported as in `Run`.
+
+**CheckProjectArguments**: Checks the project arguments of the context.
+
+- *Parameters*: `Context context`; `out string projectFile` — the first project file.
+- *Returns*: `bool` — `true` when the project can be loaded; otherwise at least one error was reported.
+
+Reports an error when more than one project file is given ("Only one project file can be given"), when Markdown files
+are given next to it ("Markdown files cannot be listed next to a project file; list them in the project"), when the
+scope refuses the path, and when the project file does not exist ("Project file '{file}' was not found"); every problem
+is reported, so one run shows all of them.
+
+**CreateProjectOverrides**: Builds the `ProjectOverrides` of the library from the context.
+
+- *Parameters*: `Context context`.
+- *Returns*: `ProjectOverrides` — the highest level of the metadata and of the settings of a project.
+
+Builds the metadata map from the `--meta` pairs in order (the last of a repeated key wins), then sets `subject`,
+`language`, and (joined with `, `) `keywords` from their options, so that the specific options beat `--meta` for the
+same key; passes `Title` and `Author` (which the library lets beat the metadata map), the output file (used literally,
+with no fields expanded), the theme files, and `Strict` only when the flag was given (`null` leaves the decision to the
+project).
 
 **CheckArguments**: Checks the input files and the output file of the context.
 
@@ -94,8 +155,11 @@ failed write never touches an existing file. The unit has no writer of its own.
 
 - *Parameters*: `Context context`, `DateTimeOffset? creationDate`.
 - *Returns*: `CompileOptions` — the title, author, subject, keywords, language, page size, justification, heading
-  numbering, and creation date. A language that the user did not give keeps the default of `CompileOptions`; the
-  tool has no default of its own.
+  numbering, PDF/A level, attach-sources choice, creation date, and the file scope for images (`ImageScope`). Each of
+  the page size, justification, heading numbering, PDF/A level, and attach-sources choice is passed as the context holds
+  it: an option that the user did not give stays `null`, so the project and the theme decide, and one that was given
+  beats both. A language that the user did not give keeps the default of `CompileOptions`; the tool has no default of
+  its own.
 
 **ReportDiagnostics**: Writes each diagnostic to the context.
 
@@ -113,11 +177,16 @@ argument exception, because the message is for a user of the command line.
 #### Error Handling
 
 Everything that a user can correct is reported through the context with `Context.WriteError` and ends the run without
-writing the output file: a missing input or output, a missing, repeated, or overwritten input file, a bad
-`SOURCE_DATE_EPOCH`, an option value that the library rejects, and a compilation with an error diagnostic. The exit
-code of the program is then 1, whether or not `--silent` hides the message, and the message is in the log file when
-`--log` is given. Warnings are written with `Context.WriteWarning` and do not change the exit code. File-system
-exceptions while reading an input file, creating the folder, or writing or replacing the output (`IOException`,
+writing the output file: a missing input or output, a missing, repeated, or overwritten input file, an ambiguous or
+incomplete project command line (two project files, Markdown files next to a project, a project that does not exist, no
+output, an output that is an input of the project), a project with an error diagnostic (including every warning under
+`--strict`), a missing theme file, a bad `SOURCE_DATE_EPOCH`, an option value that the library rejects, and a
+compilation with an error diagnostic. The exit code of the program is then 1, whether or not `--silent` hides the
+message, and the message is in the log file when `--log` is given. Warnings are written with `Context.WriteWarning` and
+do not change the exit code, unless `--strict` makes the library report them as errors; strict mode is applied when a
+project is loaded (a project file, or Markdown files with `--theme` files), so Markdown files that are compiled without
+a project or a theme file have no project to be strict about and the flag does not change them. File-system exceptions
+while reading an input file, creating the folder, or writing or replacing the output (`IOException`,
 `UnauthorizedAccessException` for a path that the scope refuses, or `ArgumentException` for a malformed path) propagate
 to `Program.Main`, which reports them as one `Error:` line with exit code 1; the scope has removed its temporary file
 and left an existing output file untouched by then. An unexpected exception of the library is not caught.
@@ -128,16 +197,18 @@ the compressed streams of another runtime may differ while the decoded content i
 
 #### Dependencies
 
-- **PrintMarkLibrary** — `PrintMarkCompiler`, `CompileOptions`, `CompileResult`, `MarkdownSource`, `Diagnostic`, and
-  `DiagnosticSeverity`; the only code that turns Markdown into a PDF file.
+- **PrintMarkLibrary** — `PrintMarkCompiler`, `PrintMarkProject` (`Load` and `LoadFiles`), `ProjectOverrides`,
+  `CompileOptions`, `CompileResult`, `MarkdownSource`, `Diagnostic`, and `DiagnosticSeverity`; the only code that turns
+  Markdown or a project into a PDF file.
 - **Context** — the input values, the output channels, the file scope (`Files`), and `IsSameFile`, which decides whether
   two input names, or an input name and the output name, reach one file.
 - **FileScope** (Shared Package) — `Scope.TryFileExists`, `Scope.Write`, and (through the library)
-  `Scope.ReadAllText`.
+  `Scope.ReadAllText`; the project file and everything it names are read through the scope of the context.
 - **HelpCommand** — `ToolName` for the usage message.
 - **.NET BCL** — `Environment` and `DateTimeOffset`.
 
 #### Callers
 
-- **Program** — `Program.Run` calls `CompileCommand.Run` when no version, help, or validation action is requested.
+- **Program** — `Program.Run` calls `CompileCommand.Run` when no version, help, or validation action is requested, for
+  Markdown files and for a project file.
 - **Validation** — the two compile self-tests call `CompileCommand.Run` with a context of their own.

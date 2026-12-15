@@ -21,6 +21,28 @@ public class ImageLibraryPictureTests
     private static PictureRef Text(string text, string extension) => new(null, text, extension, null, null, null);
 
     /// <summary>
+    ///     Proves that a raster format that a PDF file cannot embed as it is (a 24-bit BMP) is decoded to pixels and is usable.
+    /// </summary>
+    [Fact]
+    public void ImageLibrary_TryGetPicture_Bmp_DecodedToPixels()
+    {
+        // Arrange: a 2 by 2 picture, bottom row first, each row padded to a multiple of four bytes
+        byte[] header = [(byte)'B', (byte)'M', 70, 0, 0, 0, 0, 0, 0, 0, 54, 0, 0, 0, 40, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 1, 0, 24, 0, 0, 0, 0, 0, 16, 0, 0, 0, 19, 11, 0, 0, 19, 11, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+        byte[] pixels = [0, 0, 255, 0, 255, 0, 0, 0, 255, 0, 0, 255, 255, 255, 0, 0];
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        scratch.Write("pic.bmp", [.. header, .. pixels]);
+        var library = new ImageLibrary(scratch.Scope, []);
+
+        // Act
+        var found = library.TryGetPicture(File("pic.bmp"), "doc.md", null, Style, out var picture, out var problem);
+
+        // Assert
+        Assert.True(found, problem?.Message);
+        Assert.Equal((2, 2), (picture.PixelWidth, picture.PixelHeight));
+        Assert.False(picture.IsVector);
+    }
+
+    /// <summary>
     ///     Proves that a PNG without an alpha channel is embedded unchanged and reports its size in pixels.
     /// </summary>
     [Fact]
@@ -80,7 +102,7 @@ public class ImageLibraryPictureTests
         // Assert
         Assert.False(found);
         Assert.Equal(DiagnosticCodes.ImageNotDecodable, problem.Code);
-        Assert.Contains("interlac", problem.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Matches("(?i)interlace", problem.Message);
     }
 
     /// <summary>
@@ -379,7 +401,7 @@ public class ImageLibraryPictureTests
     [Theory]
     [InlineData("pic.webp")]
     [InlineData("doc.pdf")]
-    [InlineData("noextension")]
+    [InlineData("README")]
     public void ImageLibrary_TryGetPicture_UnsupportedExtension_NotDecodable(string name)
     {
         // Act

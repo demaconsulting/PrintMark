@@ -6,7 +6,9 @@
 
 `Program` is the entry point and execution orchestrator for the PrintMark tool. Its single responsibility is to hand
 the `help` command to `HelpCommand`, otherwise create a `Context` from the command-line arguments, dispatch to the
-appropriate handler based on the parsed flags, and return the exit code.
+appropriate handler based on the parsed flags (compiling Markdown files or a project file by default), and return the
+exit code. It never looks at what the arguments name: whether the compile command compiles Markdown files or a project
+is decided from the parsed `Context`.
 
 ### Data Model
 
@@ -49,8 +51,10 @@ writes `"Unexpected error: {message}"` to stderr and re-throws so the runtime ca
 - *Postconditions*: None; the method has no side effects.
 
 The listed failures are caused by what the user supplied (arguments, files, or data), so they are reported as a plain
-error rather than as a defect. The tool parses no JSON, XML, or YAML and has no network code; a change that adds such
-code adds the exceptions it uses to this single list.
+error rather than as a defect. The tool does not parse JSON, XML, or YAML itself and has no network code: the library
+reads project and theme files and reports their problems as diagnostics, which `CompileCommand` writes through the
+context, so no parser exception reaches `Execute`. A change that adds such code to the tool adds the exceptions it uses
+to this single list.
 
 **Run**: Dispatches execution based on parsed flags.
 
@@ -61,16 +65,20 @@ code adds the exceptions it uses to this single list.
 
 Inspects flags in priority order: (1) if `context.Version` is true, calls `context.WriteLine(Version)` and returns;
 (2) calls `PrintBanner`; (3) if `context.Help` is true, calls `PrintHelp` and returns; (4) if `context.Validate` is
-true, calls `Validation.Run(context)`; (5) otherwise calls `CompileCommand.Run(context)`.
+true, calls `Validation.Run(context)`; (5) otherwise calls `CompileCommand.Run(context)`, which compiles the project
+file when the context has one (`--project` or a positional YAML file) and the Markdown files otherwise.
 
 **PrintBanner**: Writes the tool name, version, and copyright line to `context`.
 
 - *Parameters*: `Context context` — output target.
 - *Returns*: `void`.
 
-**PrintHelp**: Writes the usage synopsis (the compile usage and `printmark help [topic]`), the table of the compile
-options, and the table of the general options (including the legacy `--result` alias and the `--depth` range 1 to 6)
-to `context`, and ends with `HelpCommand.Default.Footer`, the pointer to the help command.
+**PrintHelp**: Writes the usage synopsis (the compile usage for Markdown files, the compile usage for a project file,
+and `printmark help [topic]`), the table of the compile options (the Markdown and project file arguments, `--project`,
+`--output`, the document options `--title`, `--author`, `--subject`, `--keywords`, `--language`, and `--meta`,
+`--strict`, `--theme`, `--page-size`, `--justify`, `--number-headings`, `--pdfa`, and `--attach-sources`), and the table
+of the general options (including the legacy `--result` alias, the `--depth` range 1 to 6, `--file-access`, and
+`--allow-root`) to `context`, and ends with `HelpCommand.Default.Footer`, the pointer to the help command.
 
 - *Parameters*: `Context context` — output target.
 - *Returns*: `void`.
@@ -92,7 +100,8 @@ compilation are reported through the context and do not reach `Execute`.
 - **Context** — `Program` reads parsed flags from `Context` and calls `Context.WriteLine` and `Context.WriteError` for
   all output.
 - **Validation** — `Program.Run` calls `Validation.Run(context)` when the `--validate` flag is set.
-- **CompileCommand** — `Program.Run` calls `CompileCommand.Run(context)` when no other action is requested.
+- **CompileCommand** — `Program.Run` calls `CompileCommand.Run(context)` when no other action is requested, for Markdown
+  files and for a project file alike.
 
 ### Callers
 

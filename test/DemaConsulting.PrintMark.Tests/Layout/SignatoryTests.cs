@@ -63,16 +63,16 @@ public class SignatoryTests
     ///     signature line and a date line for each of them, and that the file stays accessible.
     /// </summary>
     [Fact]
-    public void Signatories_Part_ListsGroupsSignersAndLines()
+    public void PrintMarkLibrary_Signatories_Part_ListsGroupsSignersAndLines()
     {
         // Arrange / Act
-        using var pdf = Signatures("  author: [{name: Ann Author, role: Writer, company: Acme}]\n  approver:\n" + People("Appr", 2));
+        using var pdf = Signatures("  author: [{name: Ann Author, role: Writer, company: Acme}]\n  approver:\n" + People("Pat", 2));
 
         // Assert
         var page = PageOf(pdf, "Signatures");
         var text = pdf.FoldedText(page);
         Assert.Contains("Signatures Authors Name Role Company Signature Date Ann Author Writer Acme", text, StringComparison.Ordinal);
-        Assert.Contains("Approvers Name Role Company Signature Date Appr 1 Role 1 Acme", text, StringComparison.Ordinal);
+        Assert.Contains("Approvers Name Role Company Signature Date Pat 1 Role 1 Acme", text, StringComparison.Ordinal);
         Assert.DoesNotContain("Reviewers", text, StringComparison.Ordinal);
 
         // Three signers: a signature line and a date line each
@@ -80,7 +80,7 @@ public class SignatoryTests
         Assert.Equal(6, lines.Count);
         Assert.Empty(pdf.AccessibilityIssues);
         Assert.Contains(pdf.Elements, e => e.Type == "TH" && e.Text == "Signature");
-        Assert.Contains(pdf.Elements, e => e.Type == "TD" && e.Text == "Appr 2");
+        Assert.Contains(pdf.Elements, e => e.Type == "TD" && e.Text == "Pat 2");
     }
 
     /// <summary>
@@ -88,10 +88,10 @@ public class SignatoryTests
     ///     and the column header again, that the repeated copies are not part of the structure, and that no signer is split.
     /// </summary>
     [Fact]
-    public void Signatories_ManySigners_RollOverWithRepeatedHeadings()
+    public void PrintMarkLibrary_Signatories_ManySigners_RollOverWithRepeatedHeadings()
     {
         // Arrange / Act
-        using var pdf = Signatures("  approver:\n" + People("Appr", 40));
+        using var pdf = Signatures("  approver:\n" + People("Pat", 40));
 
         // Assert
         var first = PageOf(pdf, "Signatures");
@@ -100,7 +100,7 @@ public class SignatoryTests
         {
             var text = pdf.FoldedText(page).Replace(" ", string.Empty, StringComparison.Ordinal);
             Assert.Contains("ApproversNameRoleCompanySignatureDate", text, StringComparison.Ordinal);
-            Assert.Equal(pdf.Lines(page).Count(l => l.Text.StartsWith("Appr ", StringComparison.Ordinal)), pdf.Rectangles(page).Count(r => r.Height is > 0.7 and < 0.8 && r.Width < 200 && r.Width > 80));
+            Assert.Equal(pdf.Lines(page).Count(l => l.Text.StartsWith("Pat ", StringComparison.Ordinal)), pdf.Rectangles(page).Count(r => r.Height is > 0.7 and < 0.8 && r.Width < 200 && r.Width > 80));
         }
 
         Assert.Equal(40, Enumerable.Range(first, pdf.PageCount - first).Sum(page => System.Text.RegularExpressions.Regex.Matches(pdf.Text(page), @"Role \d", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(5)).Count));
@@ -108,7 +108,7 @@ public class SignatoryTests
         // The structure has the group heading once and one header row, however many pages carry the copy
         Assert.Single(pdf.Elements, e => e.Type == "P" && e.Text == "Approvers");
         Assert.Equal(5, pdf.Elements.Count(e => e.Type == "TH"));
-        Assert.Equal(40, pdf.Elements.Count(e => e.Type == "TD" && e.Text.StartsWith("Appr ", StringComparison.Ordinal)));
+        Assert.Equal(40, pdf.Elements.Count(e => e.Type == "TD" && e.Text.StartsWith("Pat ", StringComparison.Ordinal)));
         Assert.Empty(pdf.AccessibilityIssues);
     }
 
@@ -116,14 +116,14 @@ public class SignatoryTests
     ///     Proves that a heading is never left alone at the bottom of a page: it stays with the column header and the first signer.
     /// </summary>
     [Fact]
-    public void Signatories_GroupHeading_StaysWithItsFirstSigner()
+    public void PrintMarkLibrary_Signatories_GroupHeading_StaysWithItsFirstSigner()
     {
         // Arrange / Act: authors fill most of the page so that the next group does not fit below them
-        using var pdf = Signatures("  author:\n" + People("Auth", 12) + "  approver:\n" + People("Appr", 3));
+        using var pdf = Signatures("  author:\n" + People("Auth", 12) + "  approver:\n" + People("Pat", 3));
 
         // Assert: wherever the Approvers heading is, the first approver is on the same page
         var page = PageOf(pdf, "Approvers");
-        Assert.Contains("Appr 1", pdf.Text(page), StringComparison.Ordinal);
+        Assert.Contains("Pat 1", pdf.Text(page), StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -131,10 +131,10 @@ public class SignatoryTests
     ///     groups, starting at the left end of its line, as small white artifact text that does not disturb accessibility.
     /// </summary>
     [Fact]
-    public void Signatories_Anchors_AreOnTheLinesInSignerOrder()
+    public void PrintMarkLibrary_Signatories_Anchors_AreOnTheLinesInSignerOrder()
     {
         // Arrange / Act
-        using var pdf = Signatures("  author: [{name: A One}]\n  reviewer: [{name: R One}]\n  approver:\n" + People("Appr", 2));
+        using var pdf = Signatures("  author: [{name: A One}]\n  reviewer: [{name: R One}]\n  approver:\n" + People("Pat", 2));
 
         // Assert
         var page = PageOf(pdf, "Signatures");
@@ -172,14 +172,14 @@ public class SignatoryTests
     ///     Proves that the anchor patterns, the date anchor, and the switch of a part are honored.
     /// </summary>
     [Fact]
-    public void Signatories_AnchorSettings_ChangePatternDateAndSwitch()
+    public void PrintMarkLibrary_Signatories_AnchorSettings_ChangePatternDateAndSwitch()
     {
         // Arrange
         var theme = "overrides:\n  signatories:\n    anchors: {signature: '/sig-{group}-{index}/', date: none}\n";
 
         // Act
-        using var custom = Signatures("  approver:\n" + People("Appr", 2), overrides: theme);
-        using var off = Signatures("  approver:\n" + People("Appr", 2), part: "{id: sign, kind: signatories, anchors: false}");
+        using var custom = Signatures("  approver:\n" + People("Pat", 2), overrides: theme);
+        using var off = Signatures("  approver:\n" + People("Pat", 2), part: "{id: sign, kind: signatories, anchors: false}");
 
         // Assert
         var page = PageOf(custom, "Signatures");
@@ -195,7 +195,7 @@ public class SignatoryTests
     ///     <c>show-empty: false</c> is left out, and naming the group in the part shows it anyway.
     /// </summary>
     [Fact]
-    public void Signatories_EmptyGroup_PrintsTheEmptyText()
+    public void PrintMarkLibrary_Signatories_EmptyGroup_PrintsTheEmptyText()
     {
         // Arrange
         var theme = """
@@ -226,7 +226,7 @@ public class SignatoryTests
     ///     Proves that the columns, their headers, and their order are configurable and that a list of plain names works.
     /// </summary>
     [Fact]
-    public void Signatories_CustomColumns_AreHonored()
+    public void PrintMarkLibrary_Signatories_CustomColumns_AreHonored()
     {
         // Arrange
         var theme = """
@@ -258,7 +258,7 @@ public class SignatoryTests
     ///     Proves that the numbering of the signers counts over all groups of the theme even when a part shows only some of them.
     /// </summary>
     [Fact]
-    public void Signatories_GroupFilter_KeepsDocumentWideNumbers()
+    public void PrintMarkLibrary_Signatories_GroupFilter_KeepsDocumentWideNumbers()
     {
         // Arrange / Act
         using var pdf = Signatures("  author: [{name: A One}]\n  approver: [{name: P One}]\n", part: "{id: sign, kind: signatories, groups: [approvers]}");
@@ -274,7 +274,7 @@ public class SignatoryTests
     ///     keeps its lines, that the newest-first order works, and that the heading is in the outline.
     /// </summary>
     [Fact]
-    public void Revisions_Part_PrintsTheTableAndTheHeading()
+    public void PrintMarkLibrary_Revisions_Part_PrintsTheTableAndTheHeading()
     {
         // Arrange
         var revisions = "  revisions:\n    - {version: \"1.0\", date: 2026-01-02, description: First release., author: Ann}\n    - version: \"1.1\"\n      date: 2026-02-03\n      description: |\n        Line one.\n        Line two.\n      author: Bob\n";
@@ -298,7 +298,7 @@ public class SignatoryTests
     ///     without revisions prints the empty text.
     /// </summary>
     [Fact]
-    public void Revisions_ManyAndNone_RepeatHeaderAndShowEmptyText()
+    public void PrintMarkLibrary_Revisions_ManyAndNone_RepeatHeaderAndShowEmptyText()
     {
         // Arrange
         var many = new StringBuilder("  revisions:\n");
@@ -324,7 +324,7 @@ public class SignatoryTests
     ///     another kind is reported.
     /// </summary>
     [Fact]
-    public void Signatories_PartKeys_AreCheckedPerKind()
+    public void PrintMarkLibrary_Signatories_PartKeys_AreCheckedPerKind()
     {
         // Arrange
         using var scratch = ScratchDirectory.Create("printmark_test_");

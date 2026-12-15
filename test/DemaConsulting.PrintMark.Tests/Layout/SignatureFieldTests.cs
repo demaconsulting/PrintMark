@@ -42,7 +42,7 @@ public class SignatureFieldTests
     ///     Proves that no signature field is written unless asked for.
     /// </summary>
     [Fact]
-    public void SignatureFields_Default_AreNotWritten()
+    public void PrintMarkLibrary_SignatureFields_Default_AreNotWritten()
     {
         // Arrange / Act
         using var pdf = Build("{id: sign, kind: signatories}", string.Empty, string.Empty, out _);
@@ -57,7 +57,7 @@ public class SignatureFieldTests
     ///     and tagged as a form element, so that the accessibility checker still finds nothing.
     /// </summary>
     [Fact]
-    public void SignatureFields_Enabled_AreOnTheSignatureLinesAndTagged()
+    public void PrintMarkLibrary_SignatureFields_Enabled_AreOnTheSignatureLinesAndTagged()
     {
         // Arrange / Act
         using var pdf = Build("{id: sign, kind: signatories, signature-fields: true}", "overrides:\n  signatories:\n    signature-fields: {name: \"Sig-{group}-{index}\", height: 20}\n", string.Empty, out var result);
@@ -90,7 +90,7 @@ public class SignatureFieldTests
     ///     Proves that the theme can switch the fields on for every signatories part.
     /// </summary>
     [Fact]
-    public void SignatureFields_ThemeSwitch_AppliesToThePart()
+    public void PrintMarkLibrary_SignatureFields_ThemeSwitch_AppliesToThePart()
     {
         // Arrange / Act
         using var pdf = Build("{id: sign, kind: signatories}", "overrides:\n  signatories:\n    signature-fields: {enabled: true}\n", string.Empty, out _);
@@ -105,7 +105,7 @@ public class SignatureFieldTests
     ///     fields in a PDF/A document are reported, because an empty field has no appearance.
     /// </summary>
     [Fact]
-    public void SignatureFields_ProblemsAreReported()
+    public void PrintMarkLibrary_SignatureFields_ProblemsAreReported()
     {
         // Arrange / Act
         using var duplicate = Build("{id: sign, kind: signatories, signature-fields: true}", "overrides:\n  signatories:\n    signature-fields: {name: Same}\n", string.Empty, out var duplicateResult);

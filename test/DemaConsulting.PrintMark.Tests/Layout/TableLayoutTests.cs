@@ -61,7 +61,7 @@ public class TableLayoutTests
     ///     Proves that the header and the body rows of a table are rows of one table flow, with the header marked.
     /// </summary>
     [Fact]
-    public void TableLayout_Rows_AreTableRowsWithHeaderMarked()
+    public void BlockLayouter_Layout_TableRows_AreTableRowsWithHeaderMarked()
     {
         // Act
         var rows = LayOut("| a | b |\n|---|---|\n| 1 | 2 |\n| 3 | 4 |\n");
@@ -79,7 +79,7 @@ public class TableLayoutTests
     ///     together, and that the other cells of the row put their text on the first slice only.
     /// </summary>
     [Fact]
-    public void TableLayout_WrappedCell_RowHasOneSlicePerLineAndKeepsTogether()
+    public void BlockLayouter_Layout_TableWrappedCell_RowHasOneSlicePerLineAndKeepsTogether()
     {
         // Arrange: a narrow description column forces wrapping
         var markdown = "| ID | Text |\n|---|---|\n| X1 | " + LayoutTestSupport.Words(80) + " |\n| X2 | short |\n";
@@ -103,7 +103,7 @@ public class TableLayoutTests
     ///     Proves that the header stays with the first body row.
     /// </summary>
     [Fact]
-    public void TableLayout_Header_KeepsWithFirstBodyRow()
+    public void BlockLayouter_Layout_TableHeader_KeepsWithFirstBodyRow()
     {
         // Act
         var rows = LayOut("| a | b |\n|---|---|\n| 1 | 2 |\n");
@@ -121,7 +121,7 @@ public class TableLayoutTests
     [Theory]
     [InlineData("--:", true)]
     [InlineData(":-:", false)]
-    public void TableLayout_Alignment_RightAndCenter_PlacedInColumn(string separator, bool right)
+    public void BlockLayouter_Layout_TableAlignment_RightAndCenter_PlacedInColumn(string separator, bool right)
     {
         // Arrange: an automatic-width table, so that the column is as wide as its widest cell plus padding
         var markdown = $"| head |\n|{separator}|\n| a |\n| a much longer cell text |\n";
@@ -148,7 +148,7 @@ public class TableLayoutTests
     ///     Proves that the padding of the table style moves the text and adds to the height of the row.
     /// </summary>
     [Fact]
-    public void TableLayout_Padding_MovesTextAndAddsHeight()
+    public void BlockLayouter_Layout_TablePadding_MovesTextAndAddsHeight()
     {
         // Act
         var plain = LayOut("| a |\n|---|\n| 1 |\n", "styles: {table: {padding: 0}}");
@@ -170,7 +170,7 @@ public class TableLayoutTests
     ///     width table is as wide as its content.
     /// </summary>
     [Fact]
-    public void TableLayout_Width_FullFillsFrameAutoFitsContent()
+    public void BlockLayouter_Layout_TableWidth_FullFillsFrameAutoFitsContent()
     {
         // Act
         var full = LayOut("| a | b |\n|---|---|\n| 1 | 2 |\n");
@@ -186,7 +186,7 @@ public class TableLayoutTests
     ///     Proves that a long cell takes the room the short columns do not need (for a table the source gives no widths).
     /// </summary>
     [Fact]
-    public void TableLayout_Width_ShortColumnsStayShortLongColumnGetsTheRest()
+    public void BlockLayouter_Layout_TableWidth_ShortColumnsStayShortLongColumnGetsTheRest()
     {
         // Arrange: a table model without relative widths, with a grid so that the lines between the columns show where they are
         var cell = (string text) => new TableCellData([new TextRun(text)], 1);
@@ -211,7 +211,7 @@ public class TableLayoutTests
     ///     Proves that relative widths from a long separator row are honored, with the lines between columns where they say.
     /// </summary>
     [Fact]
-    public void TableLayout_Width_RelativeWidthsHonored()
+    public void BlockLayouter_Layout_TableWidth_RelativeWidthsHonored()
     {
         // Arrange: widths 25% and 75% by the dashes
         var markdown = "| a | b |\n|" + new string('-', 20) + "|" + new string('-', 60) + "|\n| 1 | 2 |\n";
@@ -228,7 +228,7 @@ public class TableLayoutTests
     ///     Proves that squeezed columns are reported and the table still fills the frame.
     /// </summary>
     [Fact]
-    public void TableLayout_TooNarrow_ReportsAndFillsFrame()
+    public void BlockLayouter_Layout_TableTooNarrow_ReportsAndFillsFrame()
     {
         // Arrange: twelve columns of long unbreakable words
         var word = new string('W', 18);
@@ -257,7 +257,7 @@ public class TableLayoutTests
     ///     line across it.
     /// </summary>
     [Fact]
-    public void TableLayout_ColumnSpan_NoLineAcrossSpanningCell()
+    public void BlockLayouter_Layout_TableColumnSpan_NoLineAcrossSpanningCell()
     {
         // Arrange
         const string markdown = "+-----+-----+\n| a   | b   |\n+=====+=====+\n| wide      |\n+-----+-----+\n| x   | y   |\n+-----+-----+\n";
@@ -279,7 +279,7 @@ public class TableLayoutTests
     ///     Proves that the header has the header fill and every second body row the stripe fill.
     /// </summary>
     [Fact]
-    public void TableLayout_Fills_HeaderAndStripes()
+    public void BlockLayouter_Layout_TableFills_HeaderAndStripes()
     {
         // Arrange
         var theme = TableTestSupport.BindTheme("styles: {table: {header-fill: '#112233', stripe-fill: '#445566'}}", out _);
@@ -300,7 +300,7 @@ public class TableLayoutTests
     ///     Proves what each border mode draws: nothing, the lines along the rows, those and the frame, or every cell.
     /// </summary>
     [Fact]
-    public void TableLayout_Borders_ModesDrawTheirLines()
+    public void BlockLayouter_Layout_TableBorders_ModesDrawTheirLines()
     {
         // Arrange
         const string markdown = "| a | b |\n|---|---|\n| 1 | 2 |\n| 3 | 4 |\n";
@@ -325,7 +325,7 @@ public class TableLayoutTests
     ///     Proves that the line under the header uses the header rule width and color.
     /// </summary>
     [Fact]
-    public void TableLayout_HeaderRule_UsesItsWidthAndColor()
+    public void BlockLayouter_Layout_TableHeaderRule_UsesItsWidthAndColor()
     {
         // Act
         var rows = LayOut("| a |\n|---|\n| 1 |\n", "styles: {table: {header-rule-width: 3, header-rule-color: '#FF0000'}}");
@@ -343,7 +343,7 @@ public class TableLayoutTests
     ///     that the structure nodes are Table, THead, TBody, TR, TH, and TD in the right nesting.
     /// </summary>
     [Fact]
-    public void TableLayout_Structure_EveryRowHasAllCellsEmptyOnesAnchored()
+    public void BlockLayouter_Layout_TableStructure_EveryRowHasAllCellsEmptyOnesAnchored()
     {
         // Act
         var rows = LayOut("| a | b | c |\n|---|---|---|\n| 1 |   | 3 |\n");
@@ -365,7 +365,7 @@ public class TableLayoutTests
     ///     Proves that a short row is padded with empty cells and that a spanning cell remembers its span.
     /// </summary>
     [Fact]
-    public void TableLayout_Structure_ShortRowPaddedSpanRecorded()
+    public void BlockLayouter_Layout_TableStructure_ShortRowPaddedSpanRecorded()
     {
         // Arrange: a grid table whose spanning row has one cell
         const string markdown = "+-----+-----+\n| a   | b   |\n+=====+=====+\n| wide      |\n+-----+-----+\n";
@@ -383,7 +383,7 @@ public class TableLayoutTests
     ///     Proves that the cell text takes the header style in header cells: bold, in the header color.
     /// </summary>
     [Fact]
-    public void TableLayout_HeaderText_BoldInHeaderColor()
+    public void BlockLayouter_Layout_TableHeaderText_BoldInHeaderColor()
     {
         // Act
         var rows = LayOut("| head |\n|---|\n| body |\n", "styles: {table: {header-color: '#0000FF'}}");
@@ -398,10 +398,34 @@ public class TableLayoutTests
     }
 
     /// <summary>
+    ///     Proves that the caption of a table is laid out above it by default and below it when the style says so, with the
+    ///     label and the number of the table, in a caption element, and that a table without a caption takes no number.
+    /// </summary>
+    [Theory]
+    [InlineData("", true)]
+    [InlineData("styles: {table: {caption: below}}", false)]
+    public void BlockLayouter_Layout_TableCaption_NumberedAboveByDefaultOrBelow(string yaml, bool above)
+    {
+        // Arrange
+        var markdown = "Intro.\n\nTable: Data\n\n| b |\n|---|\n| 2 |\n\nOutro.\n\n| c |\n|---|\n| 3 |\n";
+
+        // Act
+        var rows = LayOut(markdown, yaml.Length == 0 ? null : yaml);
+
+        // Assert
+        var captions = Texts(rows).Where(text => text.Node.Kind == StructureKind.Caption).ToList();
+        var caption = Assert.Single(captions);
+        Assert.Equal("Table 1: Data", caption.Line.Text);
+        var captionRow = rows.First(row => row.Items.Contains(caption));
+        var cellOfSecond = rows.First(row => Texts([row]).Any(text => text.Line.Text == "b"));
+        Assert.Equal(above, rows.ToList().IndexOf(captionRow) < rows.ToList().IndexOf(cellOfSecond));
+    }
+
+    /// <summary>
     ///     Proves that inline formatting and links in a cell are laid out with their styles and link elements.
     /// </summary>
     [Fact]
-    public void TableLayout_CellInlines_FormattingAndLinks()
+    public void BlockLayouter_Layout_TableCellInlines_FormattingAndLinks()
     {
         // Act
         var rows = LayOut("| a |\n|---|\n| **b** `c` [d](https://example.org) |\n");

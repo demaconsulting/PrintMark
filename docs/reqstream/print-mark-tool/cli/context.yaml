@@ -3,7 +3,7 @@
 #
 # The Context class handles command-line argument parsing and program output.
 # It is the primary interface between the user's command-line invocation and
-# the tool's internal logic.
+# the tool's internal logic. It also owns the file scope of the run.
 
 sections:
   - title: PrintMarkTool Requirements
@@ -59,11 +59,14 @@ sections:
               - id: PrintMark-Context-PageSize
                 title: >-
                   The Context class shall take the page size from the `--page-size` option, accept `letter` and
-                  `a4`, default to Letter, and reject any other value.
+                  `a4` in any letter case, leave the page size unset when the option is absent so that the theme
+                  decides, and reject any other value.
                 justification: |
                   Only the sizes that the compiler supports may be chosen, and a mistyped size must be an error
-                  instead of a silent fallback.
+                  instead of a silent fallback. An absent option must not pretend that the user chose a size, because
+                  the page size of a theme applies only when the user gave none.
                 tests:
+                  - Context_Create_NoArguments_ReturnsDefaultContext
                   - Context_Create_PageSizeFlag_Letter_SetsLetter
                   - Context_Create_PageSizeFlag_A4_SetsA4
                   - Context_Create_PageSizeFlag_UnknownValue_ThrowsArgumentException
@@ -71,11 +74,90 @@ sections:
               - id: PrintMark-Context-LayoutFlags
                 title: >-
                   The Context class shall set the justification and the heading numbering when the `--justify` and
-                  `--number-headings` flags are present.
+                  `--number-headings` flags are present, and leave both unset when they are absent so that the
+                  project and the theme decide.
                 justification: |
-                  The two layout choices are switches that an author turns on for a document.
+                  The two layout choices are switches that an author turns on for a document. An absent switch is not
+                  a choice to turn the feature off, so it must not override a project or a theme that turns it on.
                 tests:
+                  - Context_Create_NoArguments_ReturnsDefaultContext
                   - Context_Create_JustifyAndNumberHeadingsFlags_SetTrue
+
+              - id: PrintMark-Context-Project
+                title: >-
+                  The Context class shall take the project files from the `--project` option and from every
+                  argument that is not an option and ends with `.yaml` or `.yml` in any letter case, keep them in
+                  command-line order apart from the Markdown input files, and reject the option when its value is
+                  missing.
+                justification: |
+                  A project file takes the place of the list of Markdown files, so the command line must tell the one
+                  from the other. The extension is how a user already tells them apart, and the option is the explicit
+                  form for a file whose name is unusual. An option without its value would otherwise swallow the next
+                  option.
+                tests:
+                  - Context_Create_NoArguments_ProjectOptionsAreUnset
+                  - Context_Create_ProjectFlagAndYamlArguments_AreProjectFilesInOrder
+                  - Context_Create_ProjectOrThemeFlag_WithoutValue_ThrowsArgumentException
+
+              - id: PrintMark-Context-Meta
+                title: >-
+                  The Context class shall take every `--meta` option as a key and a value split at the first equals
+                  sign, with the key trimmed and the value kept as written, keep the pairs in command-line order, and
+                  reject a value without an equals sign, with an empty key, or with no value at all.
+                justification: |
+                  The command line sets one metadata value per option, and a key is a path into the metadata of the
+                  document. A value may itself contain an equals sign, so only the first one separates. An error for a
+                  malformed pair is better than a metadata value that is silently lost.
+                tests:
+                  - Context_Create_MetaFlag_SplitsAtFirstEqualsAndKeepsOrder
+                  - Context_Create_MetaFlag_BadValue_ThrowsArgumentException
+
+              - id: PrintMark-Context-Strict
+                title: >-
+                  The Context class shall set the strict flag when `--strict` is present and keep it unset otherwise.
+                justification: |
+                  Strict mode is a switch that makes a build fail for a warning, so a build that does not ask for it
+                  must never be strict.
+                tests:
+                  - Context_Create_NoArguments_ProjectOptionsAreUnset
+                  - Context_Create_StrictFlag_SetsStrict
+
+              - id: PrintMark-Context-Theme
+                title: >-
+                  The Context class shall take every `--theme` option as a theme file, keep the theme files in
+                  command-line order, never take a theme file for an input or project file, and reject the option when
+                  its value is missing.
+                justification: |
+                  The order of the theme files is the order of their layers, so it must reach the compiler as given.
+                  A theme file is YAML like a project file, but it is not a project, so only the option names it.
+                tests:
+                  - Context_Create_ThemeFlag_Repeated_KeepsThemeFilesInOrder
+                  - Context_Create_ProjectOrThemeFlag_WithoutValue_ThrowsArgumentException
+
+              - id: PrintMark-Context-PdfA
+                title: >-
+                  The Context class shall take the PDF/A level from the `--pdfa` option, accept `none`, `a3a`, `a3b`,
+                  and `a3u` in any letter case, leave the level unset when the option is absent so that the project
+                  decides, and reject any other value or a missing value.
+                justification: |
+                  Only the levels that the compiler supports may be chosen, and a mistyped level must be an error
+                  instead of a file that silently lacks the archive properties. `none` is a choice (it switches a
+                  project level off) that differs from no choice.
+                tests:
+                  - Context_Create_NoArguments_ProjectOptionsAreUnset
+                  - Context_Create_PdfAFlag_KnownLevel_SetsLevel
+                  - Context_Create_PdfAFlag_UnknownOrMissingValue_ThrowsArgumentException
+
+              - id: PrintMark-Context-AttachSources
+                title: >-
+                  The Context class shall set the attach-sources choice when `--attach-sources` is present and leave
+                  it unset when it is absent so that the project decides.
+                justification: |
+                  Embedding the sources is a switch that an author turns on for a document. An absent switch is not a
+                  choice to leave the sources out, so it must not override a project that embeds them.
+                tests:
+                  - Context_Create_NoArguments_ProjectOptionsAreUnset
+                  - Context_Create_AttachSourcesFlag_SetsTrue
 
               - id: PrintMark-Context-WriteWarning
                 title: >-
@@ -147,6 +229,9 @@ sections:
                   - Context_Create_ResultAliasFlag_WithoutValue_ThrowsArgumentException
                   - Context_Create_OutputFlag_WithoutValue_ThrowsArgumentException
                   - Context_Create_PageSizeFlag_UnknownValue_ThrowsArgumentException
+                  - Context_Create_ProjectOrThemeFlag_WithoutValue_ThrowsArgumentException
+                  - Context_Create_MetaFlag_BadValue_ThrowsArgumentException
+                  - Context_Create_PdfAFlag_UnknownOrMissingValue_ThrowsArgumentException
 
               - id: PrintMark-Context-ConsoleOutput
                 title: The Context class shall write output to the console unless the silent flag is set.

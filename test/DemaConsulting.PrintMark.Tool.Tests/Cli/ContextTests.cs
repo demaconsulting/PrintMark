@@ -1267,6 +1267,155 @@ public class ContextTests
         var exception = Assert.Throws<PathException>(() => Context.Create(["--allow-root", folder.PathOf("missing")]));
         Assert.Equal(PathFault.NotFound, exception.Fault);
     }
+
+    /// <summary>
+    ///     Test that the project, strict, theme, PDF/A, and attachment settings are unset or empty by default.
+    /// </summary>
+    [Fact]
+    public void Context_Create_NoArguments_ProjectOptionsAreUnset()
+    {
+        // Act
+        using var context = Context.Create([]);
+
+        // Assert
+        Assert.Empty(context.ProjectFiles);
+        Assert.Empty(context.Meta);
+        Assert.False(context.Strict);
+        Assert.Empty(context.ThemeFiles);
+        Assert.Null(context.PdfA);
+        Assert.Null(context.AttachSources);
+    }
+
+    /// <summary>
+    ///     Test that --project values and positional YAML files are project files, and Markdown files stay inputs.
+    /// </summary>
+    [Fact]
+    public void Context_Create_ProjectFlagAndYamlArguments_AreProjectFilesInOrder()
+    {
+        // Act
+        using var context = Context.Create(["--project", "a.yaml", "b.YML", "c.md", "d.yml"]);
+
+        // Assert: the extension decides in any letter case, and the order of the command line is kept
+        Assert.Equal(["a.yaml", "b.YML", "d.yml"], context.ProjectFiles);
+        Assert.Equal(["c.md"], context.InputFiles);
+    }
+
+    /// <summary>
+    ///     Test that --project and --theme need a value and do not take another option in its place.
+    /// </summary>
+    [Theory]
+    [InlineData("--project", "a project file argument")]
+    [InlineData("--theme", "a theme file argument")]
+    public void Context_Create_ProjectOrThemeFlag_WithoutValue_ThrowsArgumentException(string option, string description)
+    {
+        // Act & Assert: the option at the end, and an option of the tool in place of the value
+        var missing = Assert.Throws<ArgumentException>(() => Context.Create([option]));
+        var swallowed = Assert.Throws<ArgumentException>(() => Context.Create([option, "--strict"]));
+        Assert.Equal($"{option} requires {description}", missing.Message);
+        Assert.Equal($"{option} requires {description}", swallowed.Message);
+    }
+
+    /// <summary>
+    ///     Test that --meta splits at the first equals sign and keeps the options in command-line order.
+    /// </summary>
+    [Fact]
+    public void Context_Create_MetaFlag_SplitsAtFirstEqualsAndKeepsOrder()
+    {
+        // Act
+        using var context = Context.Create(["--meta", "version=1.2=3", "--meta", " author.0.name =Z", "--meta", "empty="]);
+
+        // Assert: the key is trimmed and the value is everything after the first equals sign
+        Assert.Equal(
+            [("version", "1.2=3"), ("author.0.name", "Z"), ("empty", string.Empty)],
+            context.Meta.Select(pair => (pair.Key, pair.Value)));
+    }
+
+    /// <summary>
+    ///     Test that a --meta value without a key, without an equals sign, or without a value is rejected.
+    /// </summary>
+    [Theory]
+    [InlineData("--meta", "plain", "--meta requires key=value, not 'plain'")]
+    [InlineData("--meta", "=x", "--meta requires key=value, not '=x'")]
+    [InlineData("--meta", "--strict", "--meta requires a key=value argument")]
+    public void Context_Create_MetaFlag_BadValue_ThrowsArgumentException(string option, string value, string message)
+    {
+        // Act & Assert
+        var exception = Assert.Throws<ArgumentException>(() => Context.Create([option, value]));
+        Assert.Equal(message, exception.Message);
+    }
+
+    /// <summary>
+    ///     Test that --strict sets the strict flag.
+    /// </summary>
+    [Fact]
+    public void Context_Create_StrictFlag_SetsStrict()
+    {
+        // Act
+        using var context = Context.Create(["--strict"]);
+
+        // Assert
+        Assert.True(context.Strict);
+    }
+
+    /// <summary>
+    ///     Test that every --theme option adds a theme file, in command-line order.
+    /// </summary>
+    [Fact]
+    public void Context_Create_ThemeFlag_Repeated_KeepsThemeFilesInOrder()
+    {
+        // Act
+        using var context = Context.Create(["--theme", "t1.yaml", "a.md", "--theme", "t2.yaml"]);
+
+        // Assert: a theme file is not an input file, even though it ends with .yaml
+        Assert.Equal(["t1.yaml", "t2.yaml"], context.ThemeFiles);
+        Assert.Equal(["a.md"], context.InputFiles);
+        Assert.Empty(context.ProjectFiles);
+    }
+
+    /// <summary>
+    ///     Test that --pdfa takes none, a3a, a3b, and a3u in any letter case.
+    /// </summary>
+    [Theory]
+    [InlineData("none", PdfALevel.None)]
+    [InlineData("a3a", PdfALevel.A3a)]
+    [InlineData("A3B", PdfALevel.A3b)]
+    [InlineData("a3U", PdfALevel.A3u)]
+    public void Context_Create_PdfAFlag_KnownLevel_SetsLevel(string value, PdfALevel expected)
+    {
+        // Act
+        using var context = Context.Create(["--pdfa", value]);
+
+        // Assert
+        Assert.Equal(expected, context.PdfA);
+    }
+
+    /// <summary>
+    ///     Test that an unknown PDF/A level, or a missing one, is rejected with a message that names the choices.
+    /// </summary>
+    [Fact]
+    public void Context_Create_PdfAFlag_UnknownOrMissingValue_ThrowsArgumentException()
+    {
+        // Act & Assert
+        var unknown = Assert.Throws<ArgumentException>(() => Context.Create(["--pdfa", "x1"]));
+        var missing = Assert.Throws<ArgumentException>(() => Context.Create(["--pdfa"]));
+        Assert.Equal("--pdfa requires 'none', 'a3a', 'a3b', or 'a3u', not 'x1'", unknown.Message);
+        Assert.Equal("--pdfa requires a level argument", missing.Message);
+    }
+
+    /// <summary>
+    ///     Test that --attach-sources sets the flag and that it is unset otherwise.
+    /// </summary>
+    [Fact]
+    public void Context_Create_AttachSourcesFlag_SetsTrue()
+    {
+        // Act
+        using var given = Context.Create(["--attach-sources"]);
+        using var absent = Context.Create([]);
+
+        // Assert
+        Assert.True(given.AttachSources);
+        Assert.Null(absent.AttachSources);
+    }
 }
 
 

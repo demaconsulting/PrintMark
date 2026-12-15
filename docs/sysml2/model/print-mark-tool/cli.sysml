@@ -5,7 +5,7 @@ package PrintMarkTool_CliSubsystem {
     private import SoftwareItemMetadata::*;
 
     part def CliSubsystem {
-        doc /* Command-line argument parsing, output-channel management, exit-code tracking, the built-in help command, and the compile command that turns the Markdown files into the PDF file. */
+        doc /* Command-line argument parsing, output-channel management, exit-code tracking, the built-in help command, and the compile command that turns the Markdown files or a project file into the PDF file. */
 
         metadata info : SoftwareInfo {
             testFiles = ("test/DemaConsulting.PrintMark.Tool.Tests/Cli/CliSubsystemTests.cs");

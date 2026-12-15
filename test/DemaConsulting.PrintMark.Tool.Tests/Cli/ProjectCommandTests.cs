@@ -5,14 +5,29 @@ using DemaConsulting.PrintMark.Tool.Cli;
 namespace DemaConsulting.PrintMark.Tool.Tests.Cli;
 
 /// <summary>
-///     Unit tests for the project mode of the Context and CompileCommand classes: <c>--project</c>, positional YAML
-///     files, <c>--meta</c>, <c>--strict</c>, and <c>--theme</c>.
+///     Unit tests for the project mode of the CompileCommand class: <c>--project</c>, positional YAML files,
+///     <c>--meta</c>, <c>--strict</c>, <c>--theme</c>, <c>--pdfa</c>, and <c>--attach-sources</c>.
 /// </summary>
+/// <remarks>
+///     The tests run the command on a context built from real arguments and files in a scratch folder and read the
+///     written PDF file back with the PDF library. The options themselves are verified in the context tests.
+/// </remarks>
 [Collection("Sequential")]
 public class ProjectCommandTests
 {
+    /// <summary>
+    ///     The result of running the command: exit code, standard output, and standard error.
+    /// </summary>
+    /// <param name="ExitCode">The exit code of the context.</param>
+    /// <param name="Output">What the command wrote to standard output.</param>
+    /// <param name="Error">What the command wrote to standard error.</param>
     private sealed record RunResult(int ExitCode, string Output, string Error);
 
+    /// <summary>
+    ///     Runs the compile command on a context created from arguments, capturing the console.
+    /// </summary>
+    /// <param name="args">The command-line arguments.</param>
+    /// <returns>The exit code and the captured output.</returns>
     private static RunResult Run(params string[] args)
     {
         var originalOut = Console.Out;
@@ -33,56 +48,6 @@ public class ProjectCommandTests
             Console.SetOut(originalOut);
             Console.SetError(originalError);
         }
-    }
-
-    /// <summary>
-    ///     Test that the project options have empty defaults.
-    /// </summary>
-    [Fact]
-    public void Context_Create_NoArguments_ProjectOptionsAreEmpty()
-    {
-        // Act
-        using var context = Context.Create([]);
-
-        // Assert
-        Assert.Empty(context.ProjectFiles);
-        Assert.Empty(context.Meta);
-        Assert.False(context.Strict);
-        Assert.Empty(context.ThemeFiles);
-    }
-
-    /// <summary>
-    ///     Test that --project, positional YAML files, --meta, --strict, and --theme are read; Markdown stays an input.
-    /// </summary>
-    [Fact]
-    public void Context_Create_ProjectOptions_AreRead()
-    {
-        // Act
-        using var context = Context.Create(
-            ["--project", "a.yaml", "b.YML", "c.md", "--meta", "version=1.2=3", "--meta", "author.0.name=Z", "--strict", "--theme", "t1.yaml", "--theme", "t2.yaml"]);
-
-        // Assert: the value of --meta keeps everything after the first equals sign
-        Assert.Equal(["a.yaml", "b.YML"], context.ProjectFiles);
-        Assert.Equal(["c.md"], context.InputFiles);
-        Assert.Equal([("version", "1.2=3"), ("author.0.name", "Z")], context.Meta.Select(pair => (pair.Key, pair.Value)));
-        Assert.True(context.Strict);
-        Assert.Equal(["t1.yaml", "t2.yaml"], context.ThemeFiles);
-    }
-
-    /// <summary>
-    ///     Test that a bad --meta value and missing option values are rejected.
-    /// </summary>
-    [Theory]
-    [InlineData("--meta", "novalue", "requires key=value")]
-    [InlineData("--meta", "=x", "requires key=value")]
-    [InlineData("--meta", "--strict", "--meta requires")]
-    [InlineData("--project", "--strict", "--project requires")]
-    [InlineData("--theme", "--strict", "--theme requires")]
-    public void Context_Create_BadProjectOption_Throws(string option, string value, string message)
-    {
-        // Act / Assert
-        var ex = Assert.Throws<ArgumentException>(() => Context.Create([option, value]));
-        Assert.Contains(message, ex.Message, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -139,7 +104,7 @@ public class ProjectCommandTests
         // Arrange: an unknown key (a warning)
         using var folder = ScratchDirectory.Create("printmark_test_");
         folder.WriteText("a.md", "Text.\n");
-        var project = folder.WriteText("printmark.yaml", "printmark: 1\nfiles: [a.md]\noutptu: x\n");
+        var project = folder.WriteText("printmark.yaml", "printmark: 1\nfiles: [a.md]\nbogus: x\n");
         var output = folder.PathOf("out.pdf");
 
         // Act
@@ -153,7 +118,7 @@ public class ProjectCommandTests
         Assert.Contains("PM0013", lax.Error, StringComparison.Ordinal);
         Assert.Equal(1, strict.ExitCode);
         Assert.Contains("Error:", strict.Error, StringComparison.Ordinal);
-        Assert.Contains("Did you mean 'output'?", strict.Error, StringComparison.Ordinal);
+        Assert.Contains("PM0013", strict.Error, StringComparison.Ordinal);
         Assert.False(File.Exists(output));
     }
 
@@ -231,7 +196,7 @@ public class ProjectCommandTests
     }
 
     /// <summary>
-    ///     Test that --theme is carried and reported as not applied yet (a warning, not an error).
+    ///     Test that a theme file given with --theme is applied to a project, and sets its page size.
     /// </summary>
     [Fact]
     public void CompileCommand_Run_ThemeOption_AppliesTheTheme()
@@ -293,5 +258,153 @@ public class ProjectCommandTests
         // Assert
         Assert.NotEqual(0, result.ExitCode);
         Assert.Contains("PM0012", result.Error, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Test that --subject, --keywords, and --language replace the metadata of a project.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_ProjectWithDocumentOptions_AppliedToPdf()
+    {
+        // Arrange: a project that sets its own subject and language
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.WriteText("a.md", "Text.\n");
+        var project = folder.WriteText("printmark.yaml", "printmark: 1\nfiles: [a.md]\nmetadata: {title: Doc, subject: Inline Subject, language: en-US}\n");
+        var output = folder.PathOf("o.pdf");
+
+        // Act
+        var result = Run(project, "-o", output, "--subject", "Option Subject", "--keywords", "alpha, beta", "--language", "de-DE");
+
+        // Assert: the command line wins over the project
+        Assert.Equal(0, result.ExitCode);
+        using var document = PdfFile.Open(output);
+        Assert.Equal("Doc", document.Info.Title);
+        Assert.Equal("Option Subject", document.Info.Subject);
+        Assert.Equal("alpha, beta", document.Info.Keywords);
+        Assert.Equal("de-DE", document.Language);
+    }
+
+    /// <summary>
+    ///     Test that --meta values replace the metadata of a project, also in the fields of its output name.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_ProjectWithMetaOption_OverridesMetadataAndOutputName()
+    {
+        // Arrange: a project whose output name uses the version field
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.WriteText("p/a.md", "Text.\n");
+        var project = folder.WriteText("p/printmark.yaml", "printmark: 1\nfiles: [a.md]\noutput: \"Book {version}.pdf\"\nmetadata: {title: Book, version: \"1\", subject: Inline Subject}\n");
+
+        // Act
+        var result = Run(project, "--meta", "version=2", "--meta", "subject=Meta Subject");
+
+        // Assert: the output has the version of the option, and the subject of the option is in the file
+        Assert.Equal(0, result.ExitCode);
+        var written = Path.Join(Path.GetDirectoryName(project)!, "Book 2.pdf");
+        Assert.True(File.Exists(written));
+        Assert.False(File.Exists(Path.Join(Path.GetDirectoryName(project)!, "Book 1.pdf")));
+        using var document = PdfDocument.Open(File.ReadAllBytes(written));
+        Assert.Equal("Meta Subject", document.Info.Subject);
+    }
+
+    /// <summary>
+    ///     Test that --strict turns a link that has no target into an error, and that without it the link is a warning.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_StrictProjectWithBrokenLink_ExitsOneAndWritesNothing()
+    {
+        // Arrange: a link to an anchor that does not exist
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.WriteText("a.md", "# Intro\n\nSee [the gone section](#gone).\n");
+        var project = folder.WriteText("printmark.yaml", "printmark: 1\nfiles: [a.md]\n");
+        var lax = folder.PathOf("lax.pdf");
+        var strict = folder.PathOf("strict.pdf");
+
+        // Act
+        var laxResult = Run(project, "-o", lax);
+        var strictResult = Run(project, "-o", strict, "--strict");
+
+        // Assert: a warning with the file is written without --strict; with it the code is an error and nothing is written
+        Assert.Equal(0, laxResult.ExitCode);
+        Assert.Contains("Warning:", laxResult.Error, StringComparison.Ordinal);
+        Assert.Contains("PM0028", laxResult.Error, StringComparison.Ordinal);
+        Assert.True(File.Exists(lax));
+        Assert.Equal(1, strictResult.ExitCode);
+        Assert.Contains("Error:", strictResult.Error, StringComparison.Ordinal);
+        Assert.Contains("PM0028", strictResult.Error, StringComparison.Ordinal);
+        Assert.False(File.Exists(strict));
+    }
+
+    /// <summary>
+    ///     Test that --pdfa gives a file its level, replaces the level of a project, and that none switches PDF/A off.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_PdfAOption_SetsLevelAndOverridesProject()
+    {
+        // Arrange: a project that asks for PDF/A-3b, and a plain Markdown file
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var markdown = folder.WriteText("a.md", "Text.\n");
+        var project = folder.WriteText("printmark.yaml", "printmark: 1\nfiles: [a.md]\n" + "pdfa: a3b\n");
+
+        // Act
+        var inherited = Run(project, "-o", folder.PathOf("inherited.pdf"));
+        var none = Run(project, "-o", folder.PathOf("none.pdf"), "--pdfa", "none");
+        var plain = Run(markdown, "-o", folder.PathOf("plain.pdf"), "--pdfa", "a3u");
+
+        // Assert: the project level applies without the option, none removes it, and a plain file gets the given level
+        Assert.All(new[] { inherited, none, plain }, result => Assert.Equal(0, result.ExitCode));
+        using var inheritedDocument = PdfFile.Open(folder.PathOf("inherited.pdf"));
+        using var noneDocument = PdfFile.Open(folder.PathOf("none.pdf"));
+        using var plainDocument = PdfFile.Open(folder.PathOf("plain.pdf"));
+        Assert.Equal((3, "B"), (inheritedDocument.GetXmpInfo()?.PdfA?.Part ?? 0, inheritedDocument.GetXmpInfo()?.PdfA?.Conformance));
+        Assert.Null(noneDocument.GetXmpInfo()?.PdfA);
+        Assert.Equal((3, "U"), (plainDocument.GetXmpInfo()?.PdfA?.Part ?? 0, plainDocument.GetXmpInfo()?.PdfA?.Conformance));
+    }
+
+    /// <summary>
+    ///     Test that --attach-sources embeds the Markdown sources of a project and of plain files.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_AttachSourcesOption_EmbedsMarkdownSources()
+    {
+        // Arrange: a project and a plain file
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var markdown = folder.WriteText("a.md", "Text.\n");
+        var project = folder.WriteText("printmark.yaml", "printmark: 1\nfiles: [a.md]\n");
+
+        // Act
+        var without = Run(project, "-o", folder.PathOf("without.pdf"));
+        var withProject = Run(project, "-o", folder.PathOf("project.pdf"), "--pdfa", "a3u", "--attach-sources");
+        var withFiles = Run(markdown, "-o", folder.PathOf("files.pdf"), "--pdfa", "a3u", "--attach-sources");
+
+        // Assert: nothing is embedded without the option, and the source is embedded with it
+        Assert.All(new[] { without, withProject, withFiles }, result => Assert.Equal(0, result.ExitCode));
+        using var withoutDocument = PdfFile.Open(folder.PathOf("without.pdf"));
+        using var projectDocument = PdfFile.Open(folder.PathOf("project.pdf"));
+        using var filesDocument = PdfFile.Open(folder.PathOf("files.pdf"));
+        Assert.Empty(withoutDocument.EmbeddedFiles);
+        Assert.EndsWith("a.md", Assert.Single(projectDocument.EmbeddedFiles).Name, StringComparison.Ordinal);
+        Assert.EndsWith("a.md", Assert.Single(filesDocument.EmbeddedFiles).Name, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Test that a contained file scope refuses a file of a project that is outside the allowed root.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_ProjectFileAccessWithin_InputOutsideRoot_IsRefused()
+    {
+        // Arrange: the project is inside the root, and names an input in the parent folder of the root
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.WriteText("outside.md", "secret\n");
+        var project = folder.WriteText("work/printmark.yaml", "printmark: 1\nfiles: [../outside.md]\n");
+        var output = folder.PathOf("work/o.pdf");
+
+        // Act
+        var result = Run(project, "-o", output, "--allow-root", folder.PathOf("work"));
+
+        // Assert: the input is reported, the exit code is 1, and nothing is written
+        Assert.Equal(1, result.ExitCode);
+        Assert.Contains("outside.md", result.Error, StringComparison.Ordinal);
+        Assert.False(File.Exists(output));
     }
 }

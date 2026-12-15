@@ -42,7 +42,7 @@ public class SignatoriesLayerTests
     ///     Proves that the layer draws the blocks inside its box with a border, as content of the document with signature lines.
     /// </summary>
     [Fact]
-    public void SignatoriesLayer_Box_DrawsBlocksWithBorderAndTagsThem()
+    public void PrintMarkLibrary_SignatoriesLayer_Box_DrawsBlocksWithBorderAndTagsThem()
     {
         // Arrange / Act
         using var pdf = Build("{kind: signatories, box: {of: content, left: 0, right: 0, top: 100}, border: {color: \"#888888\", width: 1pt}, padding: 6}", Both, out var result);
@@ -64,7 +64,7 @@ public class SignatoriesLayerTests
     ///     Proves that a layer can choose its groups and columns, and that the signers keep their document-wide numbers.
     /// </summary>
     [Fact]
-    public void SignatoriesLayer_GroupsAndColumns_SelectAndKeepNumbers()
+    public void PrintMarkLibrary_SignatoriesLayer_GroupsAndColumns_SelectAndKeepNumbers()
     {
         // Arrange / Act
         using var pdf = Build("{kind: signatories, groups: [approvers], columns: [signature, name], box: {of: content, left: 0, right: 0, top: 50}}", Both, out _);
@@ -82,7 +82,7 @@ public class SignatoriesLayerTests
     ///     Proves that the layer can switch the anchors off and can show a title.
     /// </summary>
     [Fact]
-    public void SignatoriesLayer_AnchorsOffAndTitle_AreHonored()
+    public void PrintMarkLibrary_SignatoriesLayer_AnchorsOffAndTitle_AreHonored()
     {
         // Arrange / Act
         using var pdf = Build("{kind: signatories, anchors: false, title: Approvals, title-style: h2, box: {of: content, left: 0, right: 0, top: 50}}", Both, out _);
@@ -97,7 +97,7 @@ public class SignatoriesLayerTests
     ///     overflow code, and never splits a signer.
     /// </summary>
     [Fact]
-    public void SignatoriesLayer_BoxTooSmall_DropsRowsAndWarns()
+    public void PrintMarkLibrary_SignatoriesLayer_BoxTooSmall_DropsRowsAndWarns()
     {
         // Arrange / Act
         using var pdf = Build("{kind: signatories, box: {of: content, left: 0, right: 0, top: 50, height: 150}}", "  author:\n" + People("Auth", 6), out var result);
@@ -116,7 +116,7 @@ public class SignatoriesLayerTests
     ///     Proves that a layer and a part agree on the numbers of the signers, and that a bad layer key is reported.
     /// </summary>
     [Fact]
-    public void SignatoriesLayer_WithPart_UsesTheSameSignerNumbers()
+    public void PrintMarkLibrary_SignatoriesLayer_WithPart_UsesTheSameSignerNumbers()
     {
         // Arrange / Act
         using var pdf = Build("{kind: signatories, anchors: false, box: {of: content, left: 0, right: 0, top: 50}}", Both, out _, "  - {id: sign, kind: signatories, groups: [approvers]}\n");
