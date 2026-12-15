@@ -93,6 +93,11 @@ internal sealed class ImageLibrary
     private readonly Scope? _scope;
 
     /// <summary>
+    ///     Reads the bytes of a file that exists; the scope's own reader unless a test supplies another.
+    /// </summary>
+    private readonly FileReader? _reader;
+
+    /// <summary>
     ///     The resource folders searched after the path as written.
     /// </summary>
     private readonly IReadOnlyList<string> _folders;
@@ -118,10 +123,38 @@ internal sealed class ImageLibrary
     /// <param name="scope">The file scope images are read through, or <see langword="null"/> for a library with no files.</param>
     /// <param name="folders">The resource folders searched after the path as written.</param>
     public ImageLibrary(Scope? scope, IReadOnlyList<string> folders)
+        : this(scope, folders, scope is null ? null : scope.TryReadAllBytes)
+    {
+    }
+
+    /// <summary>
+    ///     Initializes a new instance of the <see cref="ImageLibrary"/> class with its own way of reading the bytes of a file.
+    /// </summary>
+    /// <remarks>
+    ///     The scope still decides whether a file exists and may be asked about; only the reading of a file that exists
+    ///     goes through <paramref name="reader"/>. This lets a test produce a read failure on every operating system,
+    ///     which the file system cannot do without privileges or platform-specific tricks. The behavior of the library
+    ///     is the same as with the scope's own reader.
+    /// </remarks>
+    /// <param name="scope">The file scope images are looked for through, or <see langword="null"/> for a library with no files.</param>
+    /// <param name="folders">The resource folders searched after the path as written.</param>
+    /// <param name="reader">Reads the bytes of an existing file, or <see langword="null"/> for a library with no files.</param>
+    internal ImageLibrary(Scope? scope, IReadOnlyList<string> folders, FileReader? reader)
     {
         _scope = scope;
         _folders = folders;
+        _reader = reader;
     }
+
+    /// <summary>
+    ///     Reads the bytes of a file like <see cref="Scope.TryReadAllBytes"/>: true with the bytes when the file was read,
+    ///     false with the reason when it was refused, and an exception when the operating system fails.
+    /// </summary>
+    /// <param name="path">The path as written.</param>
+    /// <param name="content">Receives the bytes when the file was read.</param>
+    /// <param name="decision">Receives the decision of the read.</param>
+    /// <returns><see langword="true"/> when the file was read.</returns>
+    internal delegate bool FileReader(string path, out byte[]? content, out PathDecision decision);
 
     /// <summary>
     ///     Gets a library that finds no image: a new library for every call, because a library caches the pictures that
@@ -553,7 +586,7 @@ internal sealed class ImageLibrary
                     continue;
                 }
 
-                if (_scope.TryReadAllBytes(candidate, out var bytes, out var decision))
+                if (_reader!(candidate, out var bytes, out var decision))
                 {
                     return bytes;
                 }

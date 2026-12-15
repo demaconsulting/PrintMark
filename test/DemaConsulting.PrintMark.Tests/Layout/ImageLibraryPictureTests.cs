@@ -1,4 +1,3 @@
-using System.Runtime.Versioning;
 using DemaConsulting.FileScope;
 using DemaConsulting.PrintMark.Layout;
 using DemaConsulting.PrintMark.Theming;
@@ -22,46 +21,23 @@ public class ImageLibraryPictureTests
     private static PictureRef Text(string text, string extension) => new(null, text, extension, null, null, null);
 
     /// <summary>
-    ///     Makes an existing file unreadable for the current process in the way the operating system offers: an exclusive
-    ///     lock on Windows (where a lock is enforced), no permissions on Linux and macOS (where .NET locks are only
-    ///     advisory). The test is skipped when the process can read the file anyway (for example when running as root).
+    ///     Gets a library whose reader fails with an I/O error for the files whose path ends with a given name, as the
+    ///     operating system does for a file that exists but cannot be read, and reads every other file through the scope.
+    ///     No file-system trick is used (a lock, a permission), because none of them behaves the same on every system.
     /// </summary>
-    /// <param name="path">The full path of the file.</param>
-    /// <returns>An object that undoes the change when disposed.</returns>
-    private static IDisposable MakeUnreadable(string path)
-    {
-        if (OperatingSystem.IsWindows())
-        {
-            return new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None);
-        }
+    private static ImageLibrary LibraryWithUnreadable(ScratchDirectory scratch, string unreadableName, string[] folders) =>
+        new(
+            scratch.Scope,
+            folders,
+            (string path, out byte[]? content, out PathDecision decision) =>
+            {
+                if (FsPath.ToForwardSlashes(path).EndsWith(unreadableName, StringComparison.Ordinal))
+                {
+                    throw new IOException($"The file '{path}' is being used by another process.");
+                }
 
-        var original = System.IO.File.GetUnixFileMode(path);
-        System.IO.File.SetUnixFileMode(path, UnixFileMode.None);
-        var restore = new RestoreMode(path, original);
-        try
-        {
-            using var probe = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-        }
-        catch (UnauthorizedAccessException)
-        {
-            return restore;
-        }
-
-        restore.Dispose();
-        Assert.Skip("The process can read a file without permissions (it runs with elevated privileges).");
-        return restore;
-    }
-
-    /// <summary>
-    ///     Restores the permissions of a file when disposed.
-    /// </summary>
-    [UnsupportedOSPlatform("windows")]
-    private sealed class RestoreMode(string path, UnixFileMode mode) : IDisposable
-    {
-        /// <inheritdoc />
-        public void Dispose() => System.IO.File.SetUnixFileMode(path, mode);
-    }
-
+                return scratch.Scope.TryReadAllBytes(path, out content, out decision);
+            });
     /// <summary>
     ///     Proves that a raster format that a PDF file cannot embed as it is (a 24-bit BMP) is decoded to pixels and is usable.
     /// </summary>
@@ -638,12 +614,11 @@ public class ImageLibraryPictureTests
     [Fact]
     public void ImageLibrary_TryGetPicture_UnreadableCandidate_FallsBackToTheNextPlace()
     {
-        // Arrange: the copy next to the Markdown file is locked, the one in the resource folder is fine
+        // Arrange: the copy next to the Markdown file cannot be read, the one in the resource folder is fine
         using var scratch = ScratchDirectory.Create("printmark_test_");
         scratch.Write("docs/pic.png", TestImages.Png(10, 10));
         scratch.Write("assets/pic.png", TestImages.Png(20, 20));
-        var library = new ImageLibrary(scratch.Scope, ["assets"]);
-        using var locked = MakeUnreadable(scratch.PathOf("docs/pic.png"));
+        var library = LibraryWithUnreadable(scratch, "docs/pic.png", ["assets"]);
 
         // Act
         var found = library.TryGetPicture(File("pic.png"), "docs/a.md", null, Style, out var picture, out var problem);
@@ -663,8 +638,7 @@ public class ImageLibraryPictureTests
         // Arrange
         using var scratch = ScratchDirectory.Create("printmark_test_");
         scratch.Write("docs/pic.png", TestImages.Png(10, 10));
-        var library = new ImageLibrary(scratch.Scope, ["assets"]);
-        using var locked = MakeUnreadable(scratch.PathOf("docs/pic.png"));
+        var library = LibraryWithUnreadable(scratch, "docs/pic.png", ["assets"]);
 
         // Act
         var found = library.TryGetPicture(File("pic.png"), "docs/a.md", null, Style, out _, out var problem);
