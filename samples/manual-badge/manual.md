@@ -24,7 +24,7 @@ Table: Technical data of the Kestrel KE-300
 | Rated voltage | 220-240 V, 50/60 Hz |
 | Rated power | 1,350 W |
 | Pump pressure | 15 bar |
-| Water tank capacity | 1.6 litres |
+| Water tank capacity | 1.6 liters |
 | Bean hopper capacity | 250 g |
 | Warm-up time | About 40 seconds |
 | Dimensions (W x D x H) | 290 x 360 x 390 mm |

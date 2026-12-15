@@ -1,0 +1,150 @@
+# Links, Contents, and Bookmarks
+
+A PDF file that is read on a screen should be easy to move around in, and one that is printed should say where to look.
+PrintMark makes the headings, figures, and tables of a document into destinations, links between them, a table of
+contents, lists of figures and tables, and a bookmark outline for the PDF viewer.
+
+## Links
+
+A link is clickable in the PDF file. The text of the link keeps the link style of the theme, which is blue and
+underlined by default. These targets are followed:
+
+| Target | Example | Result |
+| ----------------------------------- | -------------------------------- | ------------------------------------------- |
+| A web or mail address | `[Docs](https://example.com)` | An external link; `http`, `https`, and `mailto` |
+| A heading of the same file | `[Setup](#setup)` | A jump inside the PDF file |
+| A heading of another file | `[Storage](b.md#storage)` | A jump inside the PDF file |
+| A file of the document | `[Next chapter](b.md)` | A jump to the first heading of that file |
+| A file outside the document | `[The script](../tools/build.ps1)` | An external link when `link-base-url` is set |
+
+A bare address such as `https://example.com` and an address in angle brackets are links too. A link with no text shows
+its address.
+
+### Links Between Files
+
+The path of a link to a file is relative to the Markdown file that holds the link, and it names a file by its real path,
+so `sub/../b.md`, another letter case on Windows, and a symbolic link all name the same file. A link to a file of the
+document, with or without an anchor, becomes a jump inside the PDF file, so Markdown that links its files for a
+repository viewer works unchanged in the PDF file. A query such as `?plain=1` is ignored.
+
+A link to a file that is not part of the document needs a place to point at, because a printed page cannot open a file.
+Set `link-base-url` in the project to an absolute `http` or `https` address, and the path of the file, relative to the
+project folder, and its anchor, are appended to it:
+
+```yaml
+link-base-url: https://github.com/example/orchid/blob/main/
+```
+
+With it, `[the script](../tools/build.ps1)` in `notes/a.md` links to
+`https://github.com/example/orchid/blob/main/tools/build.ps1`. Without it, or for a file outside the project folder,
+the link text is written without a link and a warning explains why (`PM0006`). The library offers the same as
+`CompileOptions.LinkBaseUrl`.
+
+### Anchors
+
+An anchor is the name of a heading in a link. PrintMark makes anchors the way GitHub does, so links that work in a
+repository viewer work in the PDF file:
+
+- The text of the heading is turned into lower case, and letters, digits, underscores, and hyphens are kept.
+- Spaces become hyphens, and every other character is dropped. Runs of hyphens are not merged.
+- A repeated anchor in one file gets `-1`, `-2`, and so on, in order of appearance.
+- A heading with nothing to keep gets the anchor `heading`.
+
+`## Release Checklist` has the anchor `release-checklist`. A custom identifier replaces it:
+`## Release Checklist {#checklist}` has the anchor `checklist`, and the automatic anchor still finds it. A link that
+differs from an anchor only in letter case also finds the heading.
+
+A link to a heading that does not exist, to a file that has no headings, or to an anchor that is not in the file is
+reported (`PM0028`) and its text is written without a link. It is a warning, and an error in strict mode, so a build can
+refuse a document with a broken link.
+
+### Destinations in the PDF File
+
+Every heading, and every figure or table that has a caption, is a named destination of the PDF file. The name is built
+from the position of the file in the document and the anchor, not from the name of the file, so the same content gives
+the same PDF file wherever the project is stored. The links, the table of contents, and the bookmarks all use these
+destinations.
+
+## Table of Contents
+
+A part with `kind: toc` is a generated table of contents. It lists the headings of the whole document, with their
+section numbers when headings are numbered, a leader, and the page label of the page that the heading is on:
+
+```yaml
+parts:
+  - {id: contents, kind: toc, title: Contents, depth: 3, start: next}
+```
+
+Every entry is one clickable area that jumps to its heading, and the whole entry is tagged as a table of contents item.
+The page label is the label that the page prints, so Roman pages show `iv` and a prefixed run shows `A-2`. The page
+numbers depend on how many pages the contents take, so PrintMark lays the document out again until they settle, at most
+five passes. When they do not settle, the numbers of the last pass are printed and a warning says that some may be off
+by a page (`PM0029`).
+
+The `depth` of the part, then `toc.depth` of the project, then `navigation.toc.depth` of the theme (3 by default),
+choose how many heading levels are listed. The title comes from the `title` of the part, then `toc.title` of the
+project, then `navigation.toc.title` of the theme, then "Contents". The title is a heading of its own that is not
+listed. A contents part that finds no heading is reported as a note (`PM0030`) and prints only its title.
+
+### The Look of a Table of Contents
+
+The theme styles the entries. Level `n` uses the style `toc-n` (`toc-1` to `toc-6`), and the title uses `toc-title`;
+without them, level 1 is the body style in bold and the title is the `h1` style. The `navigation.toc` key of the theme
+sets the rest:
+
+| Key | Meaning |
+| ------------ | ---------------------------------------------------------------------------------- |
+| `depth` | The deepest level that a contents part lists when it names no depth, 1 to 6; default 3 |
+| `leader` | One printable character that fills the space before the page label; default `.`, a space for none |
+| `indent` | How far each level is indented more than the one above, in points; default 14 |
+| `page-gap` | The least space between the end of an entry and its page label, in points; default 6 |
+| `title` | The title when neither the part nor the project names one |
+
+```yaml
+navigation:
+  toc: {depth: 2, leader: ".", indent: 16, page-gap: 8, title: Table of Contents}
+styles:
+  toc-1: {bold: true, space-before: 8}
+  toc-2: {size: 9.5}
+```
+
+## Lists of Figures and Tables
+
+A part with `kind: list-of-figures` lists the figures that have a caption, and `kind: list-of-tables` lists the tables
+that have one. An entry shows the label and the number ("Figure 3: Boot timing"), a leader, and the page label, and is a
+link to the figure or table. A figure with no caption, which is decoration, and a table with no caption are not listed.
+The captions are numbered in the order of the document ("Figure 1", "Table 1"), and the label text and the numbering
+come from the `figure` and `table` styles, see *Themes*.
+
+```yaml
+- {id: tables, kind: list-of-tables, title: List of Tables}
+- {id: figures, kind: list-of-figures, title: List of Figures}
+```
+
+The default titles are "List of Figures" and "List of Tables". Consecutive generated parts share one page unless one of
+them has `start: next`, so a contents page can be followed by its lists on the same page. A list that finds nothing is
+a note (`PM0030`).
+
+## Bookmarks
+
+The PDF file gets a bookmark outline, which a viewer shows as a navigation pane, built from the headings in document
+order. The `navigation.bookmarks` key of the theme controls it:
+
+| Key | Meaning |
+| ------------- | ----------------------------------------------------------------------------------- |
+| `enabled` | `true` (the default) writes the outline; `false` leaves it out |
+| `depth` | The deepest heading level that gets a bookmark, 1 to 6; default 6 |
+| `open-depth` | The deepest level that is expanded when the file opens, 0 to 6; default 1; 0 collapses all |
+
+```yaml
+navigation:
+  bookmarks: {enabled: true, depth: 3, open-depth: 1}
+```
+
+The heading of a table of contents or a list is not a bookmark, and a bookmark shows the section number of its heading
+when headings are numbered.
+
+## Page Labels
+
+When a project writes `page-runs`, the PDF file also records page labels, so the page list of a viewer shows the number
+that the page prints (`iii`, `A-2`, `14`) instead of its position in the file. See *Page Templates and Numbering*.

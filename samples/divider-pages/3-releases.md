@@ -15,7 +15,7 @@ never installed by accident, which is exactly the point.
 Every package is signed in the last stage of the pipeline, on a machine that does nothing else. The signing key never
 leaves that machine and no developer holds a copy.
 
-```
+```text
 sign --key release --input packages/ --timestamp
 verify --input packages/
 ```

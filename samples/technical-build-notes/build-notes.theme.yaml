@@ -53,7 +53,8 @@ styles:
     note: {bar: $accent, title-color: $accent}
   figure: {align: center, caption: below, space-before: 6, space-after: 12}
   cover-id: {font: Liberation Serif, size: 13, bold: true, color: $ink, space-after: 6, align: center}
-  cover-title: {font: Liberation Serif, size: 26, bold: true, color: $ink, line-height: 1.15, space-after: 6, align: center}
+  cover-title: {font: Liberation Serif, size: 26, bold: true, color: $ink, line-height: 1.15, space-after: 6,
+                align: center}
   cover-sub: {font: Liberation Serif, size: 17, color: $ink, align: center}
   meta-label: {font: Liberation Sans, size: 10, bold: true, color: $ink, space-after: 9}
   meta-value: {font: Liberation Sans, size: 10, color: $ink, space-after: 9}
@@ -87,7 +88,8 @@ page-templates:
           - {style: cover-id, text: "{docnumber}-{version}"}
           - {style: cover-title, text: "{title}"}
           - {style: cover-sub, text: "Build Notes"}
-      - {id: frame, kind: rect, stroke: {color: "#333333", width: 0.75pt}, box: {of: content, left: 0, right: 0, top: 3.5in, height: 1.9in}}
+      - {id: frame, kind: rect, stroke: {color: "#333333", width: 0.75pt},
+         box: {of: content, left: 0, right: 0, top: 3.5in, height: 1.9in}}
       - id: labels
         kind: text
         box: {of: content, left: 0, right: 0, top: 3.5in, height: 1.9in}
@@ -116,4 +118,5 @@ page-templates:
           - {style: meta-value, text: "{date}"}
           - {style: meta-value, text: "{status}"}
           - {style: meta-value, text: "{customer}"}
-      - {id: note, kind: text, style: furn, box: {of: content, anchor: bottom, y: 0.3in, width: 100%}, align: center, text: "{justification}"}
+      - {id: note, kind: text, style: furn, box: {of: content, anchor: bottom, y: 0.3in, width: 100%},
+         align: center, text: "{justification}"}

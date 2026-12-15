@@ -23,6 +23,14 @@ Each feature has one requirement in `docs/reqstream/shared/file-scope.yaml`.
   are refused in the contained modes unless the options allow them.
 - **Whole-file reads** (`PrintMark-Shared-FileScope-ReadFile`) — `Scope.ReadAllText` (UTF-8, a byte order mark honored)
   and `Scope.ReadAllBytes` read a regular file; a missing file is a `FileNotFoundException` that names the path.
+- **Reads without exceptions** (`PrintMark-Shared-FileScope-TryRead`) — `Scope.TryReadAllText` and
+  `Scope.TryReadAllBytes` give the content, or answer `false` with the decision (a message and a stable fault) for a
+  missing file or a path that the scope refuses. The project, theme, font, and picture readers use them so that a file
+  that cannot be read becomes a diagnostic that names the file and the reason.
+- **Glob matching** (`PrintMark-Shared-FileScope-Glob`) — `Scope.Glob(PatternList, GlobOptions)` lists the files that
+  match a pattern below the base folder of the scope in a fixed order, and returns the diagnostics of the walk. A folder
+  link is reported and not entered unless the options say so, so a pattern does not reach files that the link policy
+  of the scope does not allow. The project loader expands the file patterns of a part with it (`GlobOptions.Default`).
 - **Atomic output writes** (`PrintMark-Shared-FileScope-AtomicWrite`) — `Scope.WriteFile`, `Scope.WriteAllText`, and
   `Scope.Write(path, Action<Stream>)` write a temporary file in the folder of the destination and rename it over the
   destination in one step, create the missing folders, replace a symbolic link or hard link at the destination instead
@@ -65,7 +73,7 @@ Each feature has one requirement in `docs/reqstream/shared/file-scope.yaml`.
   property `FileScopeBannedApis` enables it for the Roslyn banned-API analyzer. It has no requirement of its own,
   because it has no behavior to test: the build fails (rule RS0030) when the library or the tool uses a banned API.
 
-FileScope also offers globbing, listing, metadata queries, deletion, exclusive creation, and a read-only scope.
+FileScope also offers listing, metadata queries, deletion, exclusive creation, and a read-only scope.
 PrintMark does not use these features and does not claim them. The shared command-line helper for the file access
 options (`FileAccessCommandLine`) is planned in FileScope and is not part of the release that PrintMark uses, so the
 tool parses `--file-access` and `--allow-root` itself, following the command-line contract of FileScope.
@@ -96,7 +104,10 @@ tool parses `--file-access` and `--allow-root` itself, following the command-lin
   whether the inputs exist (`TryFileExists`), reads them through `MarkdownSource.FromFile`, and saves the PDF file
   (`Write` with a stream callback). `Validation` writes the results file (`WriteAllText`) and creates a
   `ScratchDirectory` for each self-test. The `Compiler` unit of the library reads and writes through the scope of the
-  caller.
+  caller. The project loader reads the project, theme, metadata, and attachment files (`TryFileExists`,
+  `TryReadAllText`, `TryReadAllBytes`), expands file patterns (`Glob`), and writes a matched path relative to the base
+  folder (`BaseDirectory`); the font and picture readers read through `TryReadAllBytes`; and the link targets resolve
+  a linked file to its real path (`TryGetRealPath`).
 - **The log file.** `Context.OpenLogFile` opens the log with `Scope.CreateOrReplace` and wraps the stream in a
   `StreamWriter` with `AutoFlush`. The destination is replaced when the stream is opened, so the previous log is kept
   when the open fails, the missing folder is created, and a link or hard link at the log path is replaced as a name and
@@ -119,7 +130,7 @@ tool parses `--file-access` and `--allow-root` itself, following the command-lin
   a requirement through a hard link or a junction need no privilege on Windows and run everywhere; the symbolic link
   tests are additional evidence where the machine allows them.
 - **Framework and prerelease.** FileScope targets `net10.0` and `net11.0` among others, the same as PrintMark, and has
-  no runtime dependencies. The version in use is 0.1.0-beta.4, a prerelease package, so PrintMark is a prerelease
+  no runtime dependencies. The package is a prerelease, so PrintMark is a prerelease
   version (see *Shared Package Integration Design*).
 - **Package references.** The library project, the tool project, the library and tool test projects, and the OTS test
   project reference the package directly.

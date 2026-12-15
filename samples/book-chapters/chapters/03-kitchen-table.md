@@ -31,7 +31,7 @@ cloth overnight, and shaped at dawn, so that by the time the table is laid it ha
 Everything that happens at the table ends up in the notebook: the weather, the first tomato, a remark worth keeping. The
 entries are short on purpose. A long entry is a job, and a job is the one thing the notebook is not meant to be.
 
-```
+```text
 3 June  First lettuce. Bread good.
 ```
 

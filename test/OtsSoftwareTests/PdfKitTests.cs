@@ -1,5 +1,6 @@
 using System.Text;
 using DemaConsulting.PdfKit;
+using DemaConsulting.PdfKit.Signing;
 
 namespace OtsSoftwareTests;
 
@@ -468,5 +469,274 @@ public class PdfKitTests
         Assert.DoesNotContain("/CreationDate", Encoding.Latin1.GetString(undated), StringComparison.Ordinal);
         Assert.Equal(new DateTimeOffset(2024, 3, 5, 6, 7, 8, TimeSpan.Zero), datedDocument.Info.CreationDate);
         Assert.Equal(firstDated, secondDated);
+    }
+
+    /// <summary>
+    ///     Reads one embedded font file of the test assembly.
+    /// </summary>
+    /// <param name="fileName">The file name with its extension.</param>
+    /// <returns>The font file bytes.</returns>
+    private static byte[] ReadFontFile(string fileName)
+    {
+        using var stream = typeof(PdfKitTests).Assembly.GetManifestResourceStream($"Fonts.{fileName}")
+            ?? throw new InvalidOperationException($"The embedded font '{fileName}' is missing.");
+        using var buffer = new MemoryStream();
+        stream.CopyTo(buffer);
+        return buffer.ToArray();
+    }
+
+    /// <summary>
+    ///     Draws one line of text with a font at a position of a new one-page document, and reads the glyphs back.
+    /// </summary>
+    /// <param name="font">The font.</param>
+    /// <param name="text">The text.</param>
+    /// <param name="kerning">Whether the text is drawn with the kerning pairs of the font.</param>
+    /// <returns>The advance from the start of the first glyph to the end of the last glyph.</returns>
+    private static double DrawnAdvance(PdfEmbeddedFont font, string text, bool kerning)
+    {
+        using var document = PdfDocument.Create();
+        var page = document.AddPage(PdfPageSize.Letter);
+        var content = page.BeginContent();
+        content.BeginText().SetFont(font, 11).MoveText(72, 700).ShowText(text, kerning).EndText();
+        content.Finish();
+        using var reopened = PdfDocument.Open(document.ToArray());
+        var letters = PdfTextExtractor.Extract(reopened.Pages[0], null, TestContext.Current.CancellationToken).Letters;
+        var first = letters[0];
+        var last = letters[^1];
+        return last.Origin.X + font.MeasureWidth(last.Text!, 11, false) - first.Origin.X;
+    }
+
+    /// <summary>
+    ///     Proves that text can be measured with the pair kerning of a font or without it, that the pairs narrow a word
+    ///     that has them and leave a word without pairs alone, and that text drawn with kerning advances by exactly the
+    ///     width measured with kerning (so layout and drawing agree), and text drawn without by the plain width.
+    /// </summary>
+    [Fact]
+    public void PdfKit_Kerning_MeasuredAndDrawnText_PairsNarrowWordsAndDrawingMatchesMeasure()
+    {
+        // Arrange
+        const string kerned = "AVATAR";
+        const string plain = "mmm";
+
+        // Act
+        var withPairs = Sans.MeasureWidth(kerned, 11, true);
+        var withoutPairs = Sans.MeasureWidth(kerned, 11, false);
+
+        // Assert: the pair A-V is kerned, the word is narrower, and a word without pairs does not change
+        Assert.True(Sans.GetKerning('A', 'V', 11) < 0);
+        Assert.True(withPairs < withoutPairs - 0.05);
+        Assert.Equal(Sans.MeasureWidth(plain, 11, false), Sans.MeasureWidth(plain, 11, true), 9);
+
+        // Assert: the drawn advance equals the measured width, with and without kerning
+        Assert.Equal(withPairs, DrawnAdvance(Sans, kerned, true), 0.01);
+        Assert.Equal(withoutPairs, DrawnAdvance(Sans, kerned, false), 0.01);
+    }
+
+    /// <summary>
+    ///     Proves that an OpenType font with CFF outlines (and <c>GPOS</c> kerning) is loaded, is reported as subsettable,
+    ///     kerns like a TrueType font, and is embedded as a subset of its CFF program, which is much smaller than the file.
+    /// </summary>
+    [Fact]
+    public void PdfKit_FontSubsets_OpenTypeFontWithCffOutlines_IsKernedAndEmbeddedAsSubset()
+    {
+        // Arrange
+        var file = ReadFontFile("PrintMarkTestCff-Regular.otf");
+        var font = PdfEmbeddedFont.Load(file);
+        using var document = PdfDocument.Create();
+        var page = document.AddPage(PdfPageSize.Letter);
+        var content = page.BeginContent();
+        content.BeginText().SetFont(font, 11).MoveText(72, 700).ShowText("AVATAR", true).EndText();
+        content.Finish();
+
+        // Act
+        var bytes = document.ToArray(new PdfSaveOptions { CompressStreams = false });
+        var raw = Encoding.Latin1.GetString(bytes);
+
+        // Assert: the outline format, subsetting, and kerning
+        Assert.Equal(PdfFontOutlineFormat.Cff, font.OutlineFormat);
+        Assert.True(font.IsSubsettable);
+        Assert.True(font.GetKerning('A', 'V', 11) < 0);
+        Assert.True(font.MeasureWidth("AVATAR", 11, true) < font.MeasureWidth("AVATAR", 11, false) - 0.05);
+
+        // Assert: a CFF subset is embedded, and the whole document is far smaller than the font file
+        Assert.Contains("/CIDFontType0C", raw, StringComparison.Ordinal);
+        Assert.True(bytes.Length < file.Length / 2, $"The document of {bytes.Length} bytes is not smaller than half of the font.");
+    }
+
+    /// <summary>
+    ///     Proves that a plain PNG file is accepted with its size, that the kinds of PNG file that PdfKit does not embed as
+    ///     they are are refused with the error code of their reason (an alpha channel and interlacing), that a damaged file
+    ///     is refused as malformed, and that pixels that were decoded elsewhere can be made an image.
+    /// </summary>
+    [Fact]
+    public void PdfKit_Image_PngFiles_AcceptsPlainPngAndRefusesTheRestWithErrorCodes()
+    {
+        // Arrange
+        var plain = TestPictures.Png(10, 6, TestPictures.PngColor.Rgb);
+        var translucent = TestPictures.Png(10, 6, TestPictures.PngColor.Rgba, 128);
+        var interlaced = TestPictures.Png(10, 6, TestPictures.PngColor.Rgb, interlaced: true);
+        var damaged = TestPictures.WithBadChecksum(plain);
+
+        // Act
+        var image = PdfImage.FromPng(plain);
+        var alpha = Assert.Throws<PdfUnsupportedFeatureException>(() => PdfImage.FromPng(translucent));
+        var adam7 = Assert.Throws<PdfUnsupportedFeatureException>(() => PdfImage.FromPng(interlaced));
+        Assert.Throws<PdfFormatException>(() => PdfImage.FromPng(damaged));
+        var pixels = new byte[10 * 6 * 4];
+        var fromPixels = PdfImage.FromPixels(pixels, 10, 6, PdfPixelFormat.Rgba32);
+
+        // Assert
+        Assert.Equal((10, 6), (image.Width, image.Height));
+        Assert.Equal(PdfErrorCodes.ImagePngAlpha, alpha.Code);
+        Assert.Equal(PdfErrorCodes.ImagePngInterlaced, adam7.Code);
+        Assert.Equal((10, 6), (fromPixels.Width, fromPixels.Height));
+    }
+
+    /// <summary>
+    ///     Proves that named destinations and an outline can be written and are read back: each name leads to its page,
+    ///     the outline items nest, an item that is created with a name resolves through the name, and an item shows open
+    ///     only when it is asked to and has children.
+    /// </summary>
+    [Fact]
+    public void PdfKit_Navigation_OutlineAndNamedDestinations_AreWrittenAndResolvedOnReadBack()
+    {
+        // Arrange: three pages with a destination on the second and third
+        using var document = PdfDocument.Create();
+        var first = document.AddPage(PdfPageSize.Letter);
+        var second = document.AddPage(PdfPageSize.Letter);
+        var third = document.AddPage(PdfPageSize.Letter);
+        document.NamedDestinationBuilder.Set("chapter-two", PdfDestinationTarget.Position(second, 0, 700));
+        document.NamedDestinationBuilder.Set("appendix", PdfDestinationTarget.Position(third, 0, 650));
+        var chapter = document.OutlineBuilder.Add("One", PdfDestinationTarget.Position(first, 0, 700), true);
+        chapter.Add("One point one", PdfDestinationTarget.Named("chapter-two"), false);
+        document.OutlineBuilder.Add("Appendix", PdfDestinationTarget.Named("appendix"), false);
+
+        // Act
+        using var reopened = PdfDocument.Open(document.ToArray());
+        var items = reopened.Outline.Descendants().ToList();
+
+        // Assert: titles, nesting, open state, and the pages that the items lead to (the named ones through their names)
+        Assert.Equal(["One", "One point one", "Appendix"], items.Select(item => item.Title));
+        Assert.Equal([0, 1, 0], items.Select(item => item.Level));
+        Assert.Equal([true, false, false], items.Select(item => item.IsOpen));
+        Assert.Equal([0, 1, 2], items.Select(item => item.PageIndex));
+        Assert.Equal("chapter-two", items[1].Destination?.Name);
+        Assert.All(items, item => Assert.True(item.Destination?.IsResolved));
+    }
+
+    /// <summary>
+    ///     Proves that page label ranges are written and read back: a roman range followed by an arabic range that
+    ///     restarts at one, and a range with a prefix, each page getting the label of its range.
+    /// </summary>
+    [Fact]
+    public void PdfKit_PageLabels_RangesWithStylesPrefixAndStart_GiveEachPageItsLabel()
+    {
+        // Arrange: pages 0-1 roman, pages 2-4 arabic from one, pages 5-6 arabic with a prefix
+        using var document = PdfDocument.Create();
+        for (var i = 0; i < 7; i++)
+        {
+            document.AddPage(PdfPageSize.Letter);
+        }
+
+        document.SetPageLabels(
+        [
+            new PdfPageLabelRange(0, PdfPageLabelStyle.LowerRoman, null, 1),
+            new PdfPageLabelRange(2, PdfPageLabelStyle.DecimalArabic, null, 1),
+            new PdfPageLabelRange(5, PdfPageLabelStyle.DecimalArabic, "A-", 1)
+        ]);
+
+        // Act
+        using var reopened = PdfDocument.Open(document.ToArray());
+        var labels = reopened.PageLabels;
+
+        // Assert
+        Assert.NotNull(labels);
+        Assert.Equal(3, labels.Count);
+        Assert.Equal(["i", "ii", "1", "2", "3", "A-1", "A-2"], Enumerable.Range(0, 7).Select(labels.GetLabel));
+    }
+
+    /// <summary>
+    ///     Proves that a file is embedded as an associated file with its name, media type, description, relationship, and
+    ///     fixed dates, that the bytes read back are the bytes that were embedded, and that a document that is identified as
+    ///     PDF/A-3 (with its XMP information synchronized) passes the PDF/A checker and carries the claim.
+    /// </summary>
+    [Fact]
+    public void PdfKit_Attachments_EmbeddedFileAndPdfA3_AreReadBackAndPassTheChecker()
+    {
+        // Arrange
+        var date = new DateTimeOffset(2026, 11, 30, 0, 0, 0, TimeSpan.Zero);
+        var payload = Encoding.UTF8.GetBytes("# Source\n\nText of the source file.\n");
+        using var document = PdfDocument.Create();
+        document.StructureBuilder.Language = "en-US";
+        document.StructureBuilder.EnablePdfUa("Archive");
+        document.Info.CreationDate = date;
+        document.Info.ModificationDate = date;
+        document.AddPage(PdfPageSize.Letter);
+        document.EmbeddedFileBuilder.Add(
+            "docs/source.md",
+            payload,
+            new PdfEmbeddedFileOptions
+            {
+                MediaType = "text/markdown",
+                Description = "The source",
+                Created = date,
+                Modified = date,
+                Relationship = PdfAssociatedFileRelationship.Source
+            });
+        document.EnablePdfA(PdfAConformance.A3u);
+
+        // Act
+        using var reopened = PdfDocument.Open(document.ToArray(new PdfSaveOptions { CompressStreams = false }));
+        var file = Assert.Single(reopened.EmbeddedFiles);
+
+        // Assert: the file and its properties
+        Assert.Equal("docs/source.md", file.Name);
+        Assert.Equal("text/markdown", file.MediaType);
+        Assert.Equal("The source", file.Description);
+        Assert.Equal("Source", file.Relationship?.ToString());
+        Assert.Equal(date, file.Created);
+        Assert.Equal(date, file.Modified);
+        Assert.True(file.VerifyCheckSum());
+        Assert.Equal(payload, file.GetBytes().ToArray());
+
+        // Assert: the identification and the checker
+        var claim = reopened.GetXmpInfo()?.PdfA;
+        Assert.Equal((3, "U"), (claim?.Part ?? 0, claim?.Conformance));
+        Assert.Equal(1, reopened.GetXmpInfo()?.PdfUaPart);
+        Assert.Empty(PdfAChecker.Check(reopened));
+    }
+
+    /// <summary>
+    ///     Proves that an empty signature field can be added to a page with a name and a rectangle, that it is a widget
+    ///     annotation of a signature field on that page (so that a later signer can sign it), and that a second field of the
+    ///     same name is refused.
+    /// </summary>
+    [Fact]
+    public void PdfKit_Signing_EmptySignatureField_IsAWidgetOnThePageAndNamesAreUnique()
+    {
+        // Arrange
+        using var document = PdfDocument.Create();
+        document.AddPage(PdfPageSize.Letter);
+        document.AddPage(PdfPageSize.Letter);
+
+        // Act
+        PdfDocumentSigner.AddEmptySignatureField(document, "Sig-1", 1, new PdfRectangle(72, 100, 272, 130));
+        var duplicate = Record.Exception(() =>
+            PdfDocumentSigner.AddEmptySignatureField(document, "Sig-1", 1, new PdfRectangle(72, 200, 272, 230)));
+        var bytes = document.ToArray(new PdfSaveOptions { CompressStreams = false });
+        using var reopened = PdfDocument.Open(bytes);
+
+        // Assert: one widget, on the second page only, at the rectangle, and the field is a signature field with its name
+        Assert.Empty(reopened.Pages[0].GetAnnotations());
+        var widget = Assert.Single(reopened.Pages[1].GetAnnotations());
+        Assert.Equal("Widget", widget.Subtype?.Value);
+        Assert.Equal(72, widget.Rectangle.Left, 0.01);
+        Assert.Equal(130, widget.Rectangle.Top, 0.01);
+        var raw = Encoding.Latin1.GetString(bytes);
+        Assert.Contains("/FT /Sig", raw, StringComparison.Ordinal);
+        Assert.Contains("(Sig-1)", raw, StringComparison.Ordinal);
+
+        // Assert: the second field of the same name is refused by one of the exceptions of the packages
+        Assert.True(duplicate is ArgumentException or PdfSigningException, duplicate?.GetType().Name);
     }
 }

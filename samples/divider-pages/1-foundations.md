@@ -1,6 +1,6 @@
 ## Why a pipeline at all
 
-A build that works only on one machine is a rumour, not a build. The pipeline exists to turn the rumour into a fact:
+A build that works only on one machine is a rumor, not a build. The pipeline exists to turn the rumor into a fact:
 every change is built the same way, on a clean machine, with the same tools, and the result is kept so that anyone can
 examine it later.
 
@@ -28,7 +28,7 @@ the pipeline, and it must satisfy both before it is allowed to join the main lin
 Run the same commands the pipeline runs before you push. A failure on your own machine costs seconds; a failure in the
 pipeline costs a queue slot and everyone's patience.
 
-```
+```text
 ./build.ps1
 ./test.ps1 --quick
 ```

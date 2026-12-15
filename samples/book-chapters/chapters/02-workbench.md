@@ -34,7 +34,7 @@ felt along the back of the edge. Then, and only then, turn the tool over.
 The old rule is true, but it hides a better one: measure from the same end every time. Most errors in a piece of work
 come from changing the point of reference halfway through, not from reading the rule wrongly.
 
-```
+```text
 mark   from the left edge
 cut    on the waste side of the line
 check  against the first piece, not the rule

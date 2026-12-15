@@ -94,4 +94,5 @@ page-templates:
         padding: [3mm, 4mm, 1mm, 4mm]
         border: {color: "#8C8C8C", width: 0.75pt}
         columns: [name, role, signature, date]
-      - {id: foot, kind: text, style: cover-meta, box: {left: 24mm, right: 24mm, bottom: 24mm}, text: ["{company}", "{phone}"]}
+      - {id: foot, kind: text, style: cover-meta, box: {left: 24mm, right: 24mm, bottom: 24mm},
+         text: ["{company}", "{phone}"]}

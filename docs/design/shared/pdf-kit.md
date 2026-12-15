@@ -1,7 +1,8 @@
 ## PdfKit
 
 This document describes the integration and usage design for the `PdfKit` Shared Package (the
-`DemaConsulting.PdfKit.Core` NuGet package). PdfKit is produced by another repository of the same program, so this
+`DemaConsulting.PdfKit.Core` and `DemaConsulting.PdfKit.Signing` NuGet packages, which are released together). PdfKit is
+produced by another repository of the same program, so this
 document records the advertised features that PrintMark relies on and how PrintMark consumes them, not the design of the
 package.
 
@@ -43,28 +44,65 @@ package.
   random value, a value derived from the clock) is written unless it is set. Different .NET runtimes may compress
   streams to different bytes, so the files that they write are equivalent (they decode to the same content) but not
   necessarily byte-identical.
+- **Kerning** (`PrintMark-Shared-PdfKit-Kerning`): measuring the width of text with or without the pair kerning of a
+  font (`MeasureWidth`, `GetKerning`) and drawing text with the same setting (`ShowText` with kerning), so that a
+  measured width is exactly the width that is drawn. PrintMark applies kerning inside words only, never across a
+  space, because layout measures words and spaces separately and justification widens each space (see *FontLibrary
+  Design*); it draws a kerned run piece by piece for that reason.
+- **CFF font subsets** (`PrintMark-Shared-PdfKit-CffFontSubsets`): loading an OpenType font with CFF outlines
+  (`OutlineFormat`), asking whether it can be subset (`IsSubsettable`, false only when the license of the font forbids
+  subsetting), reading its pair kerning (including `GPOS`), and embedding the used glyphs as a subset of the CFF
+  program.
+- **PNG images** (`PrintMark-Shared-PdfKit-PngImages`): `PdfImage.FromPng` embeds a PNG file of its documented subset
+  as it is; it refuses the files outside the subset with a `PdfUnsupportedFeatureException` whose `Code` names the
+  reason (`ImagePngAlpha`, `ImagePngInterlaced`, `ImagePngPaletteTransparency`, `ImageUnsupported`) and a damaged file
+  with a `PdfFormatException`; `PdfImage.FromPixels` makes an image from decoded RGBA pixels. PrintMark sends a
+  refused file to the renderer of the CanvasNet package for the reasons that pixels can cure, and reports a damaged or
+  unexpectedly refused file without decoding it.
+- **Named destinations** (`PrintMark-Shared-PdfKit-NamedDestinations`): `NamedDestinationBuilder.Set` registers a name
+  for a position on a page (`PdfDestinationTarget.Position`) in the name tree of the catalog; link annotations and
+  outline items lead to a name (`PdfDestinationTarget.Named`), and a reader resolves the name to its page.
+- **Outlines** (`PrintMark-Shared-PdfKit-Outlines`): `OutlineBuilder.Add` and the `Add` of an item write nested
+  bookmarks with a title and a destination, an item shown open or closed, and the outline is read back with its nesting.
+- **Page labels** (`PrintMark-Shared-PdfKit-PageLabels`): `SetPageLabels` writes ranges of pages with a style
+  (decimal, lower or upper Roman, lower or upper letters), a prefix, and a first number; `GetPageLabel` gives the label
+  of each page.
+- **Embedded files** (`PrintMark-Shared-PdfKit-EmbeddedFiles`): `EmbeddedFileBuilder.Add` embeds a file with a name, a
+  media type, a description, a relationship (`PdfAssociatedFileRelationship`), and creation and modification dates that
+  the caller gives, with a checksum; `EmbeddedFiles` reads them back with the bytes.
+- **PDF/A-3** (`PrintMark-Shared-PdfKit-PdfA3`): `EnablePdfA` identifies the document at level a, b, or u, synchronizes
+  the XMP packet with the information dictionary, and adds the sRGB output intent; `PdfAChecker.Check` reports each
+  problem. It keeps the PDF/UA identification. PrintMark calls `EnablePdfA` after the information dictionary is
+  complete.
+- **Signature fields** (`PrintMark-Shared-PdfKit-SignatureFields`, the `DemaConsulting.PdfKit.Signing` package):
+  `PdfDocumentSigner.AddEmptySignatureField` adds an empty field with a name to a page at a rectangle, as a widget
+  annotation that a later signer can sign; a second field of the same name is refused. PrintMark does not sign: it only
+  reserves the fields (see *PdfRenderer Design*), and it reports the PDF/A rule that a visible field needs an appearance
+  that an empty field does not have.
 
-PdfKit can write outlines, named destinations, page labels, attachments, and PDF/A-3, but PrintMark does not use
-these features and does not claim them. PdfKit can also apply pair kerning when text is drawn or measured with kerning
-on; PrintMark measures and draws with kerning off, so its layout does not depend on it.
+PdfKit also offers further features, for example encryption and the signing of documents (the signing package itself is
+used, see *Signature fields* above, only to add empty signature fields), and PrintMark does not use or claim them.
 
 ### Integration Pattern
 
 PdfKit is a runtime dependency referenced by the package reference of the library project and shipped as a dependency of
-the NuGet package; only the Core package is used. Fonts are loaded from byte arrays read from the embedded resources of
-the assembly by `FontLibrary`. A loaded font is immutable and safe for concurrent use, so one instance serves any number
+the NuGet package; the Core package and the Signing package are used (the Signing package only for the empty signature
+fields). Fonts are loaded from byte arrays read from the embedded resources of
+the assembly by `FontLibrary`, or, for the fonts of a theme, from the files that the theme names, read through the
+file scope. A loaded font is immutable and safe for concurrent use, so one instance serves any number
 of documents. The `PdfRenderer` unit creates one `PdfDocument` per rendering and disposes it when the bytes have been
 produced; the `StructureTagger` unit drives the structure builder of that document; the `Compiler` unit opens the
-finished bytes to run the accessibility checker. The font features, the accessibility checker, and the structure,
-compression, and reproducibility features are verified by direct tests of the package in `test/OtsSoftwareTests`
-(`LiberationFontsTests.cs` and `PdfKitTests.cs`); the other features are verified by tests of the Rendering units and
+finished bytes to run the accessibility checker and the PDF/A checker; the `ImageLibrary` unit loads the pictures. All
+features are verified by direct tests of the package in `test/OtsSoftwareTests` (`LiberationFontsTests.cs` and
+`PdfKitTests.cs`), and in addition by tests of the Rendering units and
 of the system, which read the produced files back with PdfKit (text extraction, logical structure, annotations, page
-boxes, and the accessibility checker).
+boxes, the outline, page labels, embedded files, and the checkers).
 
 ### Assumptions
 
 - A font that PdfKit loads without a license exception may be embedded; the bundled fonts do load without one.
-- Text widths measured without kerning match the widths of text drawn without kerning, so layout and drawing agree.
+- Text widths measured with a kerning setting match the widths of text drawn with the same setting, so layout and
+  drawing agree.
 - On one runtime, saving the same document twice, or building the same content twice, gives the same bytes, and PdfKit
   writes no date or random value unless one is set (a property that the reproducible output of PrintMark relies on and
   that the tests of the package and of the Rendering subsystem and the system verify). Across runtimes only the content

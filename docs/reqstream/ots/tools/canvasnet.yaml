@@ -1,25 +1,27 @@
 ---
 # CanvasNet OTS Software Requirements
 #
-# Requirements for the CanvasNet diagram and image tool used by the Pandoc filter.
+# Requirements for the CanvasNet command-line tool, which draws the diagrams and pictures of the documentation at
+# authoring time (for example the README banner). The CanvasNet runtime library that PrintMark ships is a Shared
+# Package with requirements of its own.
 
 sections:
   - title: OTS Software Requirements
     sections:
       - title: CanvasNet Requirements
         requirements:
-          - id: PrintMark-OTS-CanvasNet-PandocFilter
+          - id: PrintMark-OTS-CanvasNet-Render
             title: >-
-              CanvasNet shall render the diagram blocks (code blocks with a diagram class, such as Mermaid) and the
-              pictures that are not common raster images (such as SVG) of the Markdown documents through its Pandoc
-              filter.
+              CanvasNet shall render diagram sources (such as Mermaid) and vector pictures (such as SVG) to raster
+              images and shall compare two images against a tolerance.
             justification: |
-              Every document definition runs docs/filters/canvasnet.lua, which starts
-              'canvasnet pandoc-filter' for each document that contains a diagram block or such a picture, to draw
-              them into the HTML that WeasyPrint turns into PDF. A broken filter would break or silently degrade
-              every release document that has a figure.
+              The diagrams and the banner of the documentation are drawn from their sources with
+              'dotnet canvasnet', and the check of the banner compares the new drawing with the committed picture. A
+              broken renderer would leave the pictures of the documents stale or wrong. The tool's self-validation
+              runs in the build-docs job before the first document is compiled and records the result as OTS evidence.
             tags: [ots]
             tests:
-              - CanvasNetTool_PandocFilter
               - CanvasNetTool_RenderMermaid
               - CanvasNetTool_RenderSvg
+              - CanvasNetTool_RenderPng
+              - CanvasNetTool_Compare

@@ -270,6 +270,76 @@ public class FileScopeTests
     }
 
     /// <summary>
+    ///     Proves that the reads that do not throw return the whole content of a file as bytes or as text (a byte order
+    ///     mark honored), and answer a missing file and a path that the scope refuses with a decision that names the
+    ///     reason, so that a caller can report the problem as a diagnostic without catching exceptions.
+    /// </summary>
+    [Fact]
+    public void FileScope_TryReadAllBytesAndText_FileMissingAndRefused_ReturnContentOrDecision()
+    {
+        // Arrange: a file with a byte order mark, and a contained scope that refuses a path outside its root
+        using var scratch = ScratchDirectory.Create(Prefix);
+        var file = scratch.Write("root/chapter.md", [0xEF, 0xBB, 0xBF, 0x23, 0x20, 0xC3, 0xA9]);
+        scratch.WriteText("outside.md", "outside");
+        using var contained = Scope.Contained(scratch.PathOf("root"), ["."], LinkMode.Within);
+
+        // Act / Assert: the content of a file below the root
+        Assert.True(contained.TryReadAllBytes(file, out var bytes, out var decision));
+        Assert.Equal(7, bytes?.Length);
+        Assert.True(decision.IsAllowed);
+        Assert.True(contained.TryReadAllText(file, out var text, out _));
+        Assert.Equal("# \u00E9", text);
+
+        // Act / Assert: a path outside the root is a decision that names the reason, and no content
+        Assert.False(contained.TryReadAllBytes(scratch.PathOf("outside.md"), out bytes, out decision));
+        Assert.Null(bytes);
+        Assert.Equal(PathFault.OutsideRoots, decision.Fault);
+        Assert.False(string.IsNullOrWhiteSpace(decision.Message));
+        Assert.False(contained.TryReadAllText(scratch.PathOf("outside.md"), out text, out decision));
+        Assert.False(decision.IsAllowed);
+
+        // Act / Assert: a missing file below the root is also answered without an exception
+        var missing = Path.Join(scratch.PathOf("root"), "missing.md");
+        Assert.False(contained.TryReadAllBytes(missing, out bytes, out decision));
+        Assert.Null(bytes);
+        Assert.False(string.IsNullOrWhiteSpace(decision.Message));
+    }
+
+    /// <summary>
+    ///     Proves that a glob pattern lists the files that it matches below the base folder, in a fixed order that does not
+    ///     depend on the order in which the files were created, that a pattern that matches nothing gives no match, and that
+    ///     a folder that is a link leading out of the roots of a contained scope is not entered.
+    /// </summary>
+    [Fact]
+    public void FileScope_Glob_PatternsBelowTheBase_ListMatchesInAFixedOrderAndDoNotEnterEscapingLinks()
+    {
+        // Arrange: files created out of order, a text file, a nested file, and a link to a folder outside the root
+        using var scratch = ScratchDirectory.Create(Prefix);
+        scratch.WriteText("root/chapters/02-second.md", "two");
+        scratch.WriteText("root/chapters/01-first.md", "one");
+        scratch.WriteText("root/chapters/notes.txt", "notes");
+        scratch.WriteText("root/chapters/appendix/03-third.md", "three");
+        scratch.WriteText("outside/secret.md", "secret");
+        CreateLink(scratch, FolderKind, "root/to-outside", "outside");
+        using var root = Scope.Contained(scratch.PathOf("root"), ["."], LinkMode.Within);
+        string Relative(GlobResult result) => string.Join(
+            ";", result.Matches.Select(match => Path.GetRelativePath(scratch.PathOf("root"), match.FullPath).Replace('\\', '/')));
+
+        // Act
+        var flat = root.Glob(PatternList.Of("chapters/*.md"), GlobOptions.Default);
+        var deep = root.Glob(PatternList.Of("**/*.md"), GlobOptions.Default);
+        var none = root.Glob(PatternList.Of("chapters/*.rst"), GlobOptions.Default);
+
+        // Assert: a fixed order, nested files for a double star, and nothing for a pattern that matches nothing
+        Assert.Equal("chapters/01-first.md;chapters/02-second.md", Relative(flat));
+        Assert.Equal("chapters/01-first.md;chapters/02-second.md;chapters/appendix/03-third.md", Relative(deep));
+        Assert.Empty(none.Matches);
+
+        // Assert: the link that leaves the roots is not entered, so the file behind it is not matched
+        Assert.DoesNotContain(deep.Matches, match => match.FullPath.EndsWith("secret.md", StringComparison.Ordinal));
+    }
+
+    /// <summary>
     ///     Proves that an invalid path is an <see cref="ArgumentException"/>, a path that the scope refuses is an
     ///     <see cref="UnauthorizedAccessException"/>, and a missing file is an <see cref="IOException"/>, which are the
     ///     base types that the tool reports as expected failures.

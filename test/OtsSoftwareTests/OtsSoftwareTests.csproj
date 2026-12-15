@@ -52,6 +52,13 @@
   <ItemGroup>
     <PackageReference Include="Markdig" Version="1.6.0" />
     <PackageReference Include="DemaConsulting.PdfKit.Core" Version="0.1.0-beta.6" />
+    <!-- DemaConsulting.PdfKit.Signing is part of the PdfKit Shared Package: it writes the empty signature fields. -->
+    <PackageReference Include="DemaConsulting.PdfKit.Signing" Version="0.1.0-beta.6" />
+    <!-- YamlDotNet is a runtime OTS item, used here to prove the event parser that the project reader builds on. -->
+    <PackageReference Include="YamlDotNet" Version="18.1.1" />
+    <!-- DemaConsulting.CanvasNet.Viewer is a Shared Package, used here to prove that diagram sources and pictures are
+         drawn to pixels. -->
+    <PackageReference Include="DemaConsulting.CanvasNet.Viewer" Version="0.2.1" />
     <!-- DemaConsulting.FileScope is a Shared Package, used here to prove the file-access features that the library and the tool rely on. -->
     <PackageReference Include="DemaConsulting.FileScope" Version="0.1.0-beta.4" />
     <!-- Used by the tool to write its self-validation results; the version must match src/DemaConsulting.PrintMark.Tool. -->
@@ -62,6 +69,9 @@
        files that ship and never depend on the working directory or installed fonts. -->
   <ItemGroup>
     <EmbeddedResource Include="..\..\src\DemaConsulting.PrintMark\Layout\Fonts\thirdparty\liberation-fonts-2.1.5\*.ttf" LogicalName="Fonts.%(Filename)%(Extension)" />
+    <!-- The OpenType font with CFF outlines and GPOS kerning that the library tests use, shared read-only to prove the
+         CFF subsetting of PdfKit. -->
+    <EmbeddedResource Include="..\DemaConsulting.PrintMark.Tests\Fixtures\Fonts\PrintMarkTestCff-Regular.otf" LogicalName="Fonts.PrintMarkTestCff-Regular.otf" />
   </ItemGroup>
 
   <!-- Code Analysis Dependencies -->

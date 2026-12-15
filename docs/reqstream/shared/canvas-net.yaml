@@ -1,0 +1,78 @@
+---
+# CanvasNet Shared Package Requirements
+#
+# Requirements for the DemaConsulting.CanvasNet.Viewer package, with which PrintMark draws pictures and diagrams into
+# pixels. CanvasNet is produced by another repository of the same program, so these requirements name only the
+# advertised features that PrintMark relies on, never the internal design of the package. Each one is a child of the
+# PrintMarkLibrary requirement that uses the feature, and is verified by tests of this repository that exercise the
+# feature end to end: directly by the tests in test/OtsSoftwareTests, and additionally by the tests of the Layout units
+# and of the system, which draw figures and diagrams. The CanvasNet command-line tool is an OTS tool with requirements
+# of its own.
+
+sections:
+  - title: Shared Package Requirements
+    sections:
+      - title: CanvasNet Requirements
+        requirements:
+          - id: PrintMark-Shared-CanvasNet-VectorPictures
+            title: >-
+              CanvasNet shall draw an SVG picture into pixels at the natural size of the picture or at a requested
+              width, with the proportions of the picture kept and its colors in the pixels.
+            justification: |
+              A figure may be a vector picture, which PrintMark draws at the resolution that the print size needs. The
+              drawing is CanvasNet functionality that PrintMark does not reimplement.
+            tags: [shared]
+            tests:
+              - CanvasNet_Render_Svg_DrawsPixelsAtRequestedWidthKeepingProportions
+              - ImageLibrary_TryGetPicture_Svg_DrawnAtResolutionOfPlacedWidth
+              - FigureLayout_Vector_DrawnAtResolutionOfPlacedWidth
+
+          - id: PrintMark-Shared-CanvasNet-Diagrams
+            title: >-
+              CanvasNet shall draw the text of a Mermaid, a PlantUML, or a Vega-Lite diagram into pixels.
+            justification: |
+              Authors write diagrams as text in a fenced block of their Markdown, and the document must show them as
+              pictures without a separate rendering step or a tool outside the build.
+            tags: [shared]
+            tests:
+              - CanvasNet_Render_DiagramSources_DrawMermaidPlantUmlAndVegaLite
+              - ImageLibrary_TryGetPicture_Diagram_DrawnWithoutScope
+              - FigureLayout_Diagram_MermaidDrawnWithCaption
+
+          - id: PrintMark-Shared-CanvasNet-RasterPictures
+            title: >-
+              CanvasNet shall decode raster pictures that the PDF library does not embed as they are (a PNG file with an
+              alpha channel, and files such as BMP) into pixels of the size of the picture, with the alpha channel kept.
+            justification: |
+              Pictures come in many formats. The files that cannot be embedded as they are are decoded by CanvasNet, so
+              that a document can use them and keeps their transparency.
+            tags: [shared]
+            tests:
+              - CanvasNet_Render_RasterPictures_DecodesPngWithAlphaAndBmpToPixels
+              - ImageLibrary_TryGetPicture_PngWithAlpha_KeepsAlpha
+
+          - id: PrintMark-Shared-CanvasNet-PixelLimit
+            title: >-
+              CanvasNet shall refuse a picture that has more pixels than a limit that the caller sets, before it
+              allocates them.
+            justification: |
+              A document may come from an author whom the person who runs the tool does not trust, and a picture with an
+              enormous size must end with a diagnostic and not exhaust the memory of the machine.
+            tags: [shared]
+            tests:
+              - CanvasNet_Render_PixelLimit_RefusesLargerPictureWithViewerException
+
+          - id: PrintMark-Shared-CanvasNet-ErrorReporting
+            title: >-
+              CanvasNet shall report a source that cannot be drawn (a damaged picture, a diagram with an error, or a
+              file that is not a picture) with one kind of exception that carries a code and a message, and not with an
+              exception of another kind.
+            justification: |
+              A picture that cannot be drawn must become a diagnostic of the document that names the problem, and the
+              run must go on; PrintMark can handle the failure in one place only when the package reports every
+              failure of the input in the same way.
+            tags: [shared]
+            tests:
+              - CanvasNet_Render_InvalidSources_AreReportedAsViewerExceptionWithCode
+              - ImageLibrary_TryGetPicture_InvalidMermaid_DiagramRenderFailed
+              - FigureLayout_Fallback_InvalidDiagram_SourceShownAsCode

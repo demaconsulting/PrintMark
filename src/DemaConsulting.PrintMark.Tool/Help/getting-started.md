@@ -52,6 +52,33 @@ examples:
     language: shell
     description: Compile a Markdown file into a PDF file.
     content: '{{tool}} guide.md --output guide.pdf'
+  - name: project-file
+    kind: snippet
+    language: yaml
+    save-as: printmark.yaml
+    description: A project with a cover, a contents page, and two Markdown files; it needs no theme file.
+    content: |
+      printmark: 1
+      output: guide.pdf
+      metadata:
+        title: Gateway Guide
+        author: A. Writer
+      parts:
+        - {id: cover, kind: cover}
+        - {id: contents, kind: toc, title: Contents, depth: 2, start: next}
+        - {id: guide, files: [intro.md, usage.md], start: next}
+  - name: project
+    kind: snippet
+    language: shell
+    save-as: build-project.sh
+    description: Build the project. Its paths are relative to the project folder, and it names the output file.
+    content: '{{tool}} --project printmark.yaml'
+  - name: themed
+    kind: snippet
+    language: shell
+    save-as: build-themed.sh
+    description: Add a theme file, embed the sources, write PDF/A-3u, and make project warnings errors.
+    content: '{{tool}} --project printmark.yaml --theme brand.theme.yaml --pdfa a3u --attach-sources --strict -o build/guide.pdf'
   - name: topic
     kind: command
     language: shell
@@ -80,7 +107,13 @@ other program and no network.
 3. **Compile a document.** The command that [[#compile]] prints turns `guide.md` into `guide.pdf`, a tagged
    PDF file with embedded fonts, page numbers in the footer, and the title in the header. Name several
    Markdown files to join them in the order given.
-4. **Learn the options.** [[command-line]] lists every option, the diagnostics, and how to make the output
+4. **Build a project.** For a document with a cover, a contents page, and its own look, write a project file
+   ([[#project-file]]) that sets the metadata and lists the `parts`: `cover`, `toc`, `list-of-tables`,
+   `list-of-figures`, `revisions`, `signatories`, and parts of Markdown `files`. A theme file (`theme: [file]` or
+   `--theme`) defines the page templates with headers, footers, and fields such as `{title}` and `{page}`, the
+   layers, and the styles. The command that [[#project]] prints builds it, and the one that [[#themed]] prints adds a
+   theme and more options. A Pandoc defaults file also works as a project.
+5. **Learn the options.** [[command-line]] lists every option, the diagnostics, and how to make the output
    reproducible.
 
 Print any help topic with `{{tool}} help <topic>`, as in the command that [[#topic]] prints. Add

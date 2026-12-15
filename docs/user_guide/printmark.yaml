@@ -14,3 +14,16 @@ parts:
     files:
       - title.txt
       - introduction.md
+      - command-line.md
+      - project-files.md
+      - pandoc-import.md
+      - paths-and-file-access.md
+      - metadata.md
+      - markdown.md
+      - navigation.md
+      - themes.md
+      - page-templates.md
+      - signatories-revisions-attachments.md
+      - pdf-output.md
+      - library.md
+      - diagnostics.md

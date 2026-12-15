@@ -189,6 +189,39 @@ sections:
               - CompileCommand_Run_MissingInputFile_ReportsErrorAndWritesNothing
               - CompileCommand_Run_FileAccessBlock_InputThroughLinkedFolder_IsRefused
 
+          - id: PrintMark-Shared-FileScope-TryRead
+            title: >-
+              FileScope shall read a whole file as bytes or as text (UTF-8, with a byte order mark honored) without
+              throwing, and shall answer a file that does not exist or a path that the scope refuses with `false` and
+              the decision (a message and a stable fault).
+            justification: |
+              The project loader, the theme loader, and the readers of fonts and pictures take their files from a scope
+              that the caller of the library chose, and each of them reports a file that cannot be read as a diagnostic
+              that names the file and the reason, and goes on with the other files. The non-throwing form gives the
+              reason directly, so these readers need no exception handling for an ordinary question.
+            tags: [shared]
+            tests:
+              - FileScope_TryReadAllBytesAndText_FileMissingAndRefused_ReturnContentOrDecision
+              - ProjectLoader_Load_WithinScope_RefusesFilesOutsideRoots
+              - ThemedProject_CustomFont_OutsideScope_IsRefused
+              - ImageLibrary_TryGetPicture_OutsideRoot_Refused
+
+          - id: PrintMark-Shared-FileScope-Glob
+            title: >-
+              FileScope shall list the files that match a glob pattern (with `*` and `**`) below the base folder
+              of a scope in a fixed order that does not depend on the order in which the files were created, shall
+              report a pattern that matches nothing as an empty list, and shall not enter a folder link that leaves the
+              roots of a contained scope.
+            justification: |
+              A project names the files of a part by pattern, such as `chapters/*.md`, and the order of the files is the
+              order of the document, so it must be the same on every machine and in every run. A pattern must not
+              reach files that the person who runs the tool did not allow, which the same link policy that governs a
+              single read decides.
+            tags: [shared]
+            tests:
+              - FileScope_Glob_PatternsBelowTheBase_ListMatchesInAFixedOrderAndDoNotEnterEscapingLinks
+              - ProjectLoader_Load_MissingFiles_ReportsWarningForPatternAndErrorForLiteral
+
           - id: PrintMark-Shared-FileScope-ScratchWorkspace
             title: >-
               FileScope shall create a uniquely named scratch folder with a scope over it and delete it with
