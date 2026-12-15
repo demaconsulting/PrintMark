@@ -23,7 +23,8 @@ No setup beyond the standard test runner: the tests use only in-memory strings.
 
 All scenarios below pass on every target framework. Each scenario asserts the model (kinds, text, levels, lines, source
 names, destinations, options) and the diagnostics (code, severity, source name, line) exactly, so a wrong construct, a
-lost word, a wrong line, a link that goes to the wrong place, or a missing or extra diagnostic is a failure.
+lost word, a wrong line, a link that goes to the wrong place, a link that cannot be resolved and is not an error in
+strict mode, or a missing or extra diagnostic is a failure.
 
 ### Test Scenarios
 
@@ -38,8 +39,8 @@ lost word, a wrong line, a link that goes to the wrong place, or a missing or ex
 - `MarkdownParser_Parse_Paragraphs_ReturnsBlocksWithOneBasedLines`: blocks report one-based start lines.
 - `MarkdownParser_Parse_FrontMatter_IsSkippedAndLinesStayCorrect`: front matter is skipped silently and the following
   heading keeps its source line.
-- `MarkdownParser_Parse_FrontMatter_SurfacedWithOffsetAndNotPrinted` (in `Project/DocumentMetadataTests.cs`): the front
-  matter text and its line offset are handed to the caller and are not part of the document.
+- `MarkdownParser_Parse_FrontMatter_SurfacedWithOffsetAndNotPrinted`: the front matter text and its line offset are
+  handed to the caller and are not part of the document.
 - `MarkdownParser_Parse_MultipleSources_DiagnosticsNameTheirSource`: a warning names the source and line that caused it.
 - `MarkdownParser_Parse_InlineDiagnostics_NameTheLineOfTheConstruct`: constructs on the second and third line of one
   paragraph, in a quotation, and in a list item are reported at their own lines (image, inline HTML, link target, and
@@ -50,9 +51,12 @@ lost word, a wrong line, a link that goes to the wrong place, or a missing or ex
 - `MarkdownParser_Parse_AtxHeadings_ReturnsLevelsOneToSix` and
   `MarkdownParser_Parse_SetextHeadings_ReturnsLevelsOneAndTwo`: both heading styles with their levels and text.
 - `MarkdownParser_Parse_HeadingIds_AreSlugsMadeUnique` and
-  `MarkdownParser_Parse_HeadingIds_PunctuationOnlyHeadingsAreUnique`: punctuation, repeated headings, repeated hyphens,
-  and headings without letters or digits (including an empty heading and a heading named `Heading`, across two sources),
-  all with distinct, non-empty identifiers.
+  `MarkdownParser_Parse_HeadingIds_PunctuationOnlyHeadingsAreUnique`: punctuation, repeated headings, repeated hyphens
+  (`A  --  B` gives `a------b`, the hyphen run is preserved), and headings without letters or digits (including an
+  empty heading and a heading named `Heading`, across two sources), all with distinct, non-empty identifiers.
+- `MarkdownParser_Parse_HeadingIdAndAnchor_UseTheSameSlugAlgorithm` (in `Navigation/MarkdownParserLinkTests.cs`): a
+  heading with a hyphen run gets an identifier equal to the anchor of the GitHub slug, and a link written with that
+  anchor resolves to the heading.
 - `MarkdownParser_Parse_AnchorInSameFile_LinksToHeadingDestination` and
   `MarkdownParser_Parse_AnchorVariants_StillResolve`: the anchor and destination of a heading, with a custom identifier,
   other case, and percent escapes.
@@ -65,6 +69,8 @@ lost word, a wrong line, a link that goes to the wrong place, or a missing or ex
   `MarkdownParser_Parse_IndentedAndPlainFencedCode_HaveNoLanguage`, and
   `MarkdownParser_Parse_CodeWithWindowsLineEndings_NormalizesToLineFeeds`: code text, the language as the first word of
   the info string, and line endings.
+- `MarkdownParser_Parse_CodeWithLoneCarriageReturns_NormalizesToLineFeeds`: a lone carriage return, in a fenced block
+  and next to a line feed, becomes a line feed and the trailing blank lines are removed.
 - `MarkdownParser_Parse_FenceAttributes_AreReadAsOptions` (in `CodeBlockTests.cs`): a plain fence has no options; an
   attribute block gives the language and the font size, line numbers and first line, highlighted ranges, wrapping, and
   caption; a word followed by braces gives options too.
@@ -85,6 +91,9 @@ lost word, a wrong line, a link that goes to the wrong place, or a missing or ex
   than the limit.
 - `MarkdownParser_Table_BlockContentInCell_PlainTextWithInfo`: block content in a cell is plain text with one `PM0001`
   Info.
+- `MarkdownParser_Table_RowSpan_FallsBackToOneRowAndReportsInfo`: a grid table whose first cell covers two rows gives
+  one table whose cells keep their content in their own rows, and exactly one `PM0001` Info with the source and a line;
+  a table with a column span only gives no such diagnostic.
 - `MarkdownParser_Parse_Table_BecomesTableBlockWithoutDiagnostics`: a plain table gives a table block and no diagnostic.
 - `MarkdownParser_Table_CaptionBefore_BecomesCaption`, `MarkdownParser_Table_CaptionAfter_ColonFormAndLabelDropped`,
   `MarkdownParser_Table_NoCaption_StaysNullAndPlainParagraphKept`, and
@@ -130,6 +139,10 @@ lost word, a wrong line, a link that goes to the wrong place, or a missing or ex
 - `MarkdownParser_Parse_UnknownAnchor_WarnsAndKeepsText`, `MarkdownParser_Parse_UnknownAnchorStrict_IsError`, and
   `MarkdownParser_Parse_LinkToFileWithoutHeading_Warns`: links that cannot be found, with the source and line, the
   severity in strict mode, and the text kept.
+- `MarkdownParser_Parse_UnresolvedLinkTargetStrict_IsErrorAndLaxIsWarning` (a file outside the document without a base
+  address, an unsafe scheme, and an absolute path): the same target is `PM0006` as an Error in strict mode and as a
+  Warning otherwise, with the text kept; `MarkdownParser_Parse_ResolvedLinksStrict_ReportNothing`: in strict mode a link
+  that resolves (a file outside the document under a base address, and a web address) reports nothing.
 - `MarkdownParser_Parse_FileOutsideDocument_WithoutBaseUrl_Warns`,
   `MarkdownParser_Parse_FileOutsideDocument_WithBaseUrl_BecomesAbsoluteLink`,
   `MarkdownParser_Parse_PathOutsideRoot_StaysUnsupported`, and
@@ -142,6 +155,9 @@ lost word, a wrong line, a link that goes to the wrong place, or a missing or ex
   `MarkdownParser_Parse_InlineHtmlComment_IsDroppedWithoutWarning`, and
   `MarkdownParser_Parse_InlineHtml_DropsTagsKeepsTextWithWarnings`: HTML text kept, block and inline comments silent,
   `PM0003` and `PM0004` (two for a tag pair, none for a comment next to a tag).
+- `MarkdownParser_Parse_HtmlBlockWithQuotedGreaterThan_KeepsOnlyVisibleText`: a `>` inside a quoted attribute value
+  (double or single quotes, also in a nested tag) does not end the tag, so only the visible text is kept, and a `>` in
+  the text between tags is kept.
 - `MarkdownParser_Parse_Footnote_BecomesTextWithWarnings`: reference and definition as text, `PM0005`.
 - `MarkdownParser_Parse_ExcessiveNesting_IsCutOffWithWarning`: nesting below and beyond the limit of Markdig is cut off
   with `PM0007` and still returns a document.

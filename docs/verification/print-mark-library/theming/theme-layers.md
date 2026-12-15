@@ -10,6 +10,13 @@ verified without the `ThemeBinder` unit. Theme files are written to a scratch fo
 scope; the YAML reader, the path helpers of the project file, the theme file of `BuiltInTheme`, `Diagnostic`, and the
 file scope are documented dependencies and are used for real. Nothing is mocked.
 
+The tests of `Theming/ThemeFileTests.cs` are not tests of this unit: they bind the merged trees with `ThemeBinder` and
+lay out pages, so they exercise `ThemeLayers` together with `ThemeBinder`, `FontLibrary`, `Paginator`, and
+`FieldTemplate`. They are cross-unit integration tests of the Theming pipeline and are covered by the verification of
+the Theming subsystem, not by this document. The resource-path behavior is verified here at the level of the tree that
+`ThemeLayers` returns: the tests build themes with competing files in theme folders and resource folders (including a
+nested theme) and check the path that each tree names, which is exactly what later lookups use.
+
 #### Test Environment
 
 The file tests create a scratch folder through the file scope package, which deletes it when the test ends. No other
@@ -22,8 +29,11 @@ a value that a higher layer replaces, that does not remove a node for `none`, or
 it; page layers that are not merged by id; a layer that has the wrong precedence; a command-line option that is applied
 when it was not given; a file that is accepted without the header, that is not a map, or that is missing; an `extends`
 that is not resolved against the file that names it, a cycle or a chain over the limit that is not reported or that is
-accepted; and a font or image path that is not found beside the theme file or in the resource folders, that loses its
-origin after merging, or a path with a field that is rewritten, is a failure.
+accepted; theme text that extends another theme and is accepted; and a font or image path that is not found beside the
+theme file or in the resource folders, that loses its origin after merging, that is taken from a resource folder or
+another theme although the theme folder holds it, or a path with a field that loses its field or is not anchored to the
+folder that holds its static part; and a path of the overrides of a project that is not resolved as the path of a theme
+file, is a failure.
 
 #### Test Scenarios
 
@@ -45,6 +55,8 @@ origin after merging, or a path with a field that is rewritten, is a failure.
   one is given, and names the file as its source.
 - `ThemeLayers_FromText_HeaderAndShape_AreChecked`: a good theme has its keys without the header keys, and text without
   the header, with another version, or that is a list gives no tree and one error with the source.
+- `ThemeLayers_FromText_ExtendsOtherThanDefault_IsReportedAsError`: theme text that extends another file gives no tree
+  and one `PM0012` error at the line of the `extends` key, and theme text that extends `default` is accepted.
 - `ThemeLayers_LoadFile_GoodAndBadFiles_GiveTreeOrProblem`: a good file gives its keys, and a missing file, a file
   without the header, and a file with a null value give no tree and a problem.
 - `ThemeLayers_LoadFile_Extends_StartsFromTheParentTheme`: a file that extends `default` has the built-in values under
@@ -59,5 +71,16 @@ origin after merging, or a path with a field that is rewritten, is a failure.
   folder, and the path beside the file.
 - `ThemeLayers_LoadFile_FontPathOfExtendedTheme_StaysRelativeToItsOwnFile`: the fonts of a parent and of a child in
   different folders are named by the path of the folder of the file that named them.
-- `ThemeLayers_LoadFile_ImagePaths_AreFoundBesideTheFileAndFieldPathsAreKept`: the paths of a background image and of an
-  image layer are rewritten, and a path with a field is left as written.
+- `ThemeLayers_LoadFile_ImagePaths_AreFoundBesideTheFileAndFieldPathsAreAnchored`: the paths of a background image and
+  of
+  an image layer are rewritten to the path beside the theme file, and a path with a field keeps its field and is
+  anchored to the folder of the theme file.
+- `ThemeLayers_LoadFile_NestedThemeFieldPaths_KeepTheFolderOfTheNamingTheme`: a child theme that extends a parent in
+  another folder, with a resource folder that holds the same relative folders as both themes (competing files), keeps
+  each field path in the folder of the theme file that wrote it, so the theme folder wins over the resource folder and
+  the origin of the nested theme survives the merge.
+- `ThemeLayers_LoadFile_FieldPathInResourceFolder_IsAnchoredToTheResourceFolder`: a field path whose static folder is
+  only in the resource folder is anchored there (the resource fallback for field paths).
+- `ThemeLayers_ResolveResources_FontAndImagePaths_AreResolvedAgainstFolderAndResourcePath`: the shared resolver, called
+  as the project loader calls it for the overrides of a project, rewrites a font that is in the given folder and an
+  image that is only in a resource folder.

@@ -691,4 +691,275 @@ public class PrintMarkCompilerTests
         Assert.Equal(date, b.Info.CreationDate);
         Assert.Equal(date, b.Info.ModificationDate);
     }
+
+    /// <summary>
+    ///     Proves that an undefined PDF/A level is rejected when the compiler is created, with the argument name of the
+    ///     options, while every defined level and no choice are accepted (finding Compiler#3).
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_Constructor_UndefinedPdfALevel_ThrowsArgumentOutOfRangeException()
+    {
+        // Act / Assert: undefined values are rejected, also the ones next to a defined one
+        var error = Assert.Throws<ArgumentOutOfRangeException>(() => new PrintMarkCompiler(new CompileOptions { PdfA = (PdfALevel)42 }));
+        Assert.Equal("options", error.ParamName);
+        Assert.Throws<ArgumentOutOfRangeException>(() => new PrintMarkCompiler(new CompileOptions { PdfA = (PdfALevel)(-1) }));
+        foreach (var level in Enum.GetValues<PdfALevel>())
+        {
+            Assert.NotNull(new PrintMarkCompiler(new CompileOptions { PdfA = level }));
+        }
+
+        Assert.NotNull(new PrintMarkCompiler(new CompileOptions { PdfA = null }));
+    }
+
+    /// <summary>
+    ///     Proves that the link base address must be an absolute http or https address and is rejected otherwise when the
+    ///     compiler is created, so no other scheme can become an active external address (finding Compiler#2).
+    /// </summary>
+    [Theory]
+    [InlineData("ftp://example.com/")]
+    [InlineData("file:///c:/docs/")]
+    [InlineData("javascript:alert(1)")]
+    [InlineData("mailto:a@example.com")]
+    [InlineData("relative/path/")]
+    [InlineData("//example.com/repo/")]
+    [InlineData("")]
+    public void PrintMarkCompiler_Constructor_LinkBaseUrlNotWebAddress_ThrowsArgumentException(string baseUrl)
+    {
+        // Act / Assert
+        var error = Assert.Throws<ArgumentException>(() => new PrintMarkCompiler(new CompileOptions { LinkBaseUrl = baseUrl }));
+        Assert.Equal("options", error.ParamName);
+    }
+
+    /// <summary>
+    ///     Proves that an absolute http or https link base address is accepted and used.
+    /// </summary>
+    [Theory]
+    [InlineData("https://example.com/repo/blob/main/")]
+    [InlineData("http://example.com/")]
+    public void PrintMarkCompiler_Constructor_LinkBaseUrlWebAddress_IsAccepted(string baseUrl)
+    {
+        // Act
+        var bytes = Compile("[x](other/file.md)", new CompileOptions { LinkBaseUrl = baseUrl }, out var result);
+
+        // Assert
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code == DiagnosticCodes.UnsupportedLinkTarget);
+        Assert.NotEmpty(bytes);
+    }
+
+    /// <summary>
+    ///     Proves finding Compiler#5: a diagnostic enforces its documented invariants when it is created and when a
+    ///     property is changed with a with-expression: the code is PM and four digits, the source is a name or null and
+    ///     never empty, and a line is at least 1 or null.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_Diagnostic_InvalidCodeSourceOrLine_IsRejected()
+    {
+        // Arrange
+        var valid = new Diagnostic(DiagnosticSeverity.Info, "PM0035", "message", "s.md", 1);
+
+        // Act / Assert: codes
+        foreach (var code in new[] { string.Empty, "PM", "PM001", "PM00001", "pm0001", "XX0001", "PM00A1", "PM 001", " PM0001" })
+        {
+            Assert.Throws<ArgumentException>(() => new Diagnostic(DiagnosticSeverity.Info, code, "m", null, null));
+            Assert.Throws<ArgumentException>(() => valid with { Code = code });
+        }
+
+        Assert.Throws<ArgumentException>(() => new Diagnostic(DiagnosticSeverity.Info, null!, "m", null, null));
+
+        // Act / Assert: sources and lines
+        Assert.Throws<ArgumentException>(() => new Diagnostic(DiagnosticSeverity.Info, "PM0001", "m", string.Empty, null));
+        Assert.Throws<ArgumentException>(() => valid with { Source = "  " });
+        Assert.Throws<ArgumentOutOfRangeException>(() => new Diagnostic(DiagnosticSeverity.Info, "PM0001", "m", "s.md", 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => valid with { Line = -3 });
+
+        // Assert: the boundaries are accepted
+        Assert.Equal(1, new Diagnostic(DiagnosticSeverity.Info, "PM0000", "m", "s.md", 1).Line);
+        Assert.Null(new Diagnostic(DiagnosticSeverity.Info, "PM9999", "m", null, null).Line);
+        Assert.Equal("PM0002", (valid with { Code = "PM0002" }).Code);
+    }
+
+    /// <summary>
+    ///     Proves finding Compiler#1 for the library: an explicit default language (<c>en-US</c>) and an explicit empty
+    ///     keyword list in the options take the place of the language and the keywords of a project, while options that were
+    ///     not set leave the project's values alone.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_CompileProject_ExplicitDefaultLanguageAndEmptyKeywords_OverrideTheProject()
+    {
+        // Arrange: a project with a language and keywords
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        scratch.WriteText("a.md", "# A\n");
+        scratch.WriteText("printmark.yaml", "printmark: 1\nfiles: [a.md]\nlanguage: fr-FR\nmetadata: {title: P, keywords: [p1, p2]}\n");
+        using var scope = Scope.Trusted(scratch.Path);
+        var project = PrintMarkProject.Load(scope, "printmark.yaml");
+
+        // Act
+        var unset = new PrintMarkCompiler(new CompileOptions { CompressStreams = false }).Compile(project, out _);
+        var explicitDefaults = new PrintMarkCompiler(new CompileOptions { Language = "en-US", Keywords = [], CompressStreams = false }).Compile(project, out _);
+        var explicitValues = new PrintMarkCompiler(new CompileOptions { Language = "de-DE", Keywords = ["o1"], CompressStreams = false }).Compile(project, out _);
+
+        // Assert
+        using var fromProject = PdfDocument.Open(unset);
+        using var overridden = PdfDocument.Open(explicitDefaults);
+        using var changed = PdfDocument.Open(explicitValues);
+        Assert.Equal(("fr-FR", "p1, p2"), (fromProject.Language, fromProject.Info.Keywords));
+        Assert.Equal("en-US", overridden.Language);
+        Assert.True(string.IsNullOrEmpty(overridden.Info.Keywords));
+        Assert.Equal(("de-DE", "o1"), (changed.Language, changed.Info.Keywords));
+    }
+
+    /// <summary>
+    ///     Proves decision D1: PDF/A and attached sources record the fixed date 1970-01-01 when neither the options nor the
+    ///     metadata give a date, the clock is never used (the date is the fixed one, not a date of today), and the
+    ///     fixed date is reported as PM0033.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_Compile_PdfAWithoutDate_RecordsTheFixedDateNeverTheClock()
+    {
+        // Arrange
+        MarkdownSource[] sources = [new("doc.md", "# Title\n\ntext\n")];
+        var compiler = new PrintMarkCompiler(new CompileOptions { PdfA = PdfALevel.A3b, AttachSources = true, CompressStreams = false });
+
+        // Act
+        var first = compiler.Compile(sources, out var result);
+        var second = compiler.Compile(sources, out _);
+
+        // Assert: the recorded date is the fixed one (the clock would give a date of this year), and the output is repeatable
+        Assert.Equal(first, second);
+        using var pdf = PdfDocument.Open(first);
+        Assert.Equal(DateTimeOffset.UnixEpoch, pdf.Info.CreationDate);
+        Assert.Equal(DateTimeOffset.UnixEpoch, pdf.Info.ModificationDate);
+        Assert.Contains(result.Diagnostics, d => d is { Code: DiagnosticCodes.NoDocumentDate, Severity: DiagnosticSeverity.Info });
+    }
+
+    /// <summary>
+    ///     Proves the file-scope requirement at the unit level: a relative path is resolved against the base folder of the
+    ///     scope that the caller supplies, never against the working folder of the process, and the name stays the path as
+    ///     supplied.
+    /// </summary>
+    [Fact]
+    public void MarkdownSource_FromFile_RelativePath_IsResolvedAgainstTheScopeBase()
+    {
+        // Arrange: a file below the base folder of the scope
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        scratch.WriteText("docs/chapter.md", "# Chapter\n");
+
+        // Act
+        var source = MarkdownSource.FromFile(scratch.Scope, "docs/chapter.md");
+
+        // Assert
+        Assert.Equal(("# Chapter\n", "docs/chapter.md"), (source.Text, source.Name));
+    }
+
+    /// <summary>
+    ///     Proves that the standard .NET exceptions report a missing file, a malformed path, and a null scope when a Markdown
+    ///     file is read through the scope.
+    /// </summary>
+    [Fact]
+    public void MarkdownSource_FromFile_MissingMalformedOrNullArguments_ThrowStandardExceptions()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+
+        // Act / Assert
+        Assert.Throws<FileNotFoundException>(() => MarkdownSource.FromFile(scratch.Scope, "missing.md"));
+        Assert.ThrowsAny<ArgumentException>(() => MarkdownSource.FromFile(scratch.Scope, "bad\0name.md"));
+        Assert.Throws<ArgumentNullException>(() => MarkdownSource.FromFile(null!, "a.md"));
+        Assert.Throws<ArgumentNullException>(() => MarkdownSource.FromFile(scratch.Scope, null!));
+    }
+
+    /// <summary>
+    ///     Proves that the roots of the scope govern which Markdown file may be read: a file outside the roots is refused with
+    ///     an UnauthorizedAccessException and a file inside is read.
+    /// </summary>
+    [Fact]
+    public void MarkdownSource_FromFile_RootsOfScope_GovernWhichFilesAreRead()
+    {
+        // Arrange: a root folder and a file next to it
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        scratch.WriteText("root/inside.md", "# Inside\n");
+        scratch.WriteText("outside.md", "# Outside\n");
+        using var contained = Scope.Contained(scratch.PathOf("root"), ["."], LinkMode.Within);
+
+        // Act / Assert
+        Assert.Equal("# Inside\n", MarkdownSource.FromFile(contained, "inside.md").Text);
+        Assert.ThrowsAny<UnauthorizedAccessException>(() => MarkdownSource.FromFile(contained, "../outside.md"));
+    }
+
+    /// <summary>
+    ///     Proves that the scope that the caller supplies governs where the PDF file is written: a path outside the roots is
+    ///     refused and nothing is created there, a relative path is written below the base folder, and a null scope is
+    ///     rejected.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_Compile_FilePath_ScopeGovernsOutput_RefusesOutsideRootAndWritesBelowBase()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        scratch.CreateFolder("root");
+        using var contained = Scope.Contained(scratch.PathOf("root"), ["."], LinkMode.Within);
+        var compiler = new PrintMarkCompiler();
+        MarkdownSource[] sources = [new("doc.md", "# Title\n")];
+
+        // Act / Assert: an output outside the root is refused and nothing is created there
+        Assert.ThrowsAny<UnauthorizedAccessException>(() => compiler.Compile(sources, contained, "../outside.pdf"));
+        Assert.False(File.Exists(scratch.PathOf("outside.pdf")));
+
+        // Act: a relative output is written below the base folder of the scope
+        compiler.Compile(sources, contained, "out/doc.pdf");
+
+        // Assert
+        Assert.StartsWith("%PDF-", Encoding.Latin1.GetString(File.ReadAllBytes(scratch.PathOf("root/out/doc.pdf")), 0, 5), StringComparison.Ordinal);
+        Assert.Throws<ArgumentNullException>(() => compiler.Compile(sources, (Scope)null!, "x.pdf"));
+    }
+
+    /// <summary>
+    ///     Proves that a compilation that throws leaves a writable stream empty and open: nothing is written to it, and the
+    ///     caller can still use it.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_Compile_Stream_FailedCompilation_WritesNothingToTheStream()
+    {
+        // Arrange: two sources with one name make the compilation throw
+        using var stream = new MemoryStream();
+        MarkdownSource[] sources = [new("doc.md", "# A\n"), new("doc.md", "# B\n")];
+
+        // Act
+        Assert.Throws<ArgumentException>(() => new PrintMarkCompiler().Compile(sources, stream));
+
+        // Assert: nothing was written, and the stream is still open and writable
+        Assert.Equal(0, stream.Length);
+        Assert.True(stream.CanWrite);
+    }
+
+    /// <summary>
+    ///     Proves that the PDF file replaces a hard link at its path: the name becomes the new document and the file that
+    ///     shared its content is unchanged (skipped where the machine cannot create hard links).
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_Compile_FilePath_DestinationIsLink_ReplacesTheLinkAndLeavesItsTarget()
+    {
+        // Arrange: a hard link inside the root to a file that is also inside it
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        var other = scratch.WriteText("root/other.txt", "precious");
+        if (!scratch.CanCreateLink(LinkKind.HardLink, out var reason))
+        {
+            if (ScratchDirectory.IsLinkRequired(LinkKind.HardLink))
+            {
+                Assert.Fail(reason);
+            }
+
+            Assert.Skip(reason);
+        }
+
+        Assert.True(scratch.TryCreateLink(LinkKind.HardLink, "root/out.pdf", "root/other.txt", out _, out reason), reason);
+        using var scope = Scope.Create(new ScopeOptions { BaseDirectory = scratch.PathOf("root"), LinkMode = LinkMode.Follow, AllowHardLinks = true });
+
+        // Act
+        new PrintMarkCompiler().Compile([new MarkdownSource("doc.md", "# Title\n")], scope, "out.pdf");
+
+        // Assert: the name holds the PDF file and the other name still holds the old content
+        Assert.StartsWith("%PDF-", Encoding.Latin1.GetString(File.ReadAllBytes(scratch.PathOf("root/out.pdf")), 0, 5), StringComparison.Ordinal);
+        Assert.Equal("precious", File.ReadAllText(other));
+    }
 }

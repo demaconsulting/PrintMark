@@ -11,11 +11,15 @@ namespace DemaConsulting.PrintMark.Project;
 ///     <para>
 ///         The reader uses the event parser of the YAML library and builds its own tree, so no input can make the
 ///         library allocate or recurse beyond the caps here: the text may be at most <see cref="MaxTextLength"/>
-///         characters, nested at most <see cref="MaxDepth"/> levels, and contain at most <see cref="MaxNodes"/> nodes.
+///         (1,048,576) characters, nested at most <see cref="MaxDepth"/> (32) levels, and contain at most
+///         <see cref="MaxNodes"/> (50,000) nodes. Each limit is inclusive: text of exactly that many characters, a node at
+///         exactly that depth (the root is depth 1), and exactly that many nodes are accepted, and one more is rejected
+///         with <see cref="DiagnosticCodes.ProjectFileProblem"/> naming the limit.
 ///     </para>
 ///     <para>
 ///         The accepted language is a plain subset: anchors, aliases, tags, merge keys (<c>&lt;&lt;</c>), null values
-///         (an empty value, <c>~</c>, or <c>null</c>; the message advises <c>none</c>), non-text keys, and duplicate
+///         and null keys (an empty value, <c>~</c>, <c>null</c>, <c>Null</c>, or <c>NULL</c>; the message advises
+///         <c>none</c>), non-text keys, and duplicate
 ///         keys are all rejected with <see cref="DiagnosticCodes.ProjectFileProblem"/>. All scalars stay text: the
 ///         plain keyword <c>none</c> is preserved (see <see cref="YamlScalar.IsNone"/>) and a binder decides what
 ///         <c>true</c> or <c>12</c> mean in its place.
@@ -312,7 +316,7 @@ internal static class YamlReader
                     throw Reject(key.Start, "Merge keys ('<<') are not supported; write the entries out.");
                 }
 
-                if (key.Style == ScalarStyle.Plain && key.Value is "" or "~" or "null")
+                if (key.Style == ScalarStyle.Plain && key.Value is "" or "~" or "null" or "Null" or "NULL")
                 {
                     throw Reject(key.Start, "A null (empty) key is not supported.");
                 }

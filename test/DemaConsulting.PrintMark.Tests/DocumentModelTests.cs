@@ -29,7 +29,7 @@ public class DocumentModelTests
     [Fact]
     public void DocumentModel_Block_AllKinds_CarrySourceNameAndLine()
     {
-        // Arrange / Act: one block of each kind, each with a distinct line
+        // Arrange / Act: one block of each kind (including the table, the figure, and the admonition), each with a distinct line
         Block[] blocks =
         [
             new Heading(1, [new TextRun("h")], "h", "s.md", 1),
@@ -38,11 +38,14 @@ public class DocumentModelTests
             new ListItem([], "s.md", 4),
             new BlockQuote([], "s.md", 5),
             new CodeBlock("code", null, "s.md", 6),
-            new ThematicBreak("s.md", 7)
+            new ThematicBreak("s.md", 7),
+            new TableBlock([new TableColumnInfo(ColumnAlign.Default, null)], [], [], null, "s.md", 8),
+            new FigureBlock(new PictureRef("a.png", null, ".png", null, null, null), "Alt", [], null, "s.md", 9),
+            new Admonition("note", null, [], "s.md", 10)
         ];
 
         // Assert: each block reports where it came from
-        Assert.Equal([1, 2, 3, 4, 5, 6, 7], blocks.Select(b => b.Line));
+        Assert.Equal([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], blocks.Select(b => b.Line));
         Assert.All(blocks, b => Assert.Equal("s.md", b.SourceName));
     }
 
@@ -335,5 +338,37 @@ public class DocumentModelTests
         Assert.Equal(("intro", "s1#intro"), (named.Anchor, named.Destination));
         Assert.Equal((string.Empty, "s1#intro"), (internalLink.Uri, internalLink.Destination));
         Assert.Null(webLink.Destination);
+    }
+
+    /// <summary>
+    ///     Proves that the code options and the admonition copy the lists they are given and the lists that are set later,
+    ///     so changing the caller's list afterwards does not change the model (findings DocumentModel#1 and #2).
+    /// </summary>
+    [Fact]
+    public void DocumentModel_CodeOptionsAndAdmonition_Collections_AreCopiedWhenCreatedOrDerived()
+    {
+        // Arrange: producer lists that the model is built from
+        var highlight = new List<LineRange> { new(1, 2) };
+        var blocks = new List<Block> { new ThematicBreak("s.md", 1) };
+        var options = new CodeOptions(null, false, 1, highlight, null, null);
+        var note = new Admonition("note", null, blocks, "s.md", 1);
+
+        // Act: the producer changes its lists, and variants are derived from new lists that are changed as well
+        highlight.Add(new LineRange(5, 6));
+        blocks.Add(new ThematicBreak("s.md", 2));
+        var derivedHighlight = new List<LineRange> { new(7, 8) };
+        var derivedBlocks = new List<Block> { new ThematicBreak("s.md", 3) };
+        var derivedOptions = options with { Highlight = derivedHighlight };
+        var derivedNote = note with { Blocks = derivedBlocks };
+        derivedHighlight.Clear();
+        derivedBlocks.Clear();
+
+        // Assert: the model still holds what it was given
+        Assert.Equal([new LineRange(1, 2)], options.Highlight);
+        Assert.Single(note.Blocks);
+        Assert.Equal([new LineRange(7, 8)], derivedOptions.Highlight);
+        Assert.Single(derivedNote.Blocks);
+        Assert.Throws<ArgumentNullException>(() => new CodeOptions(null, false, 1, null!, null, null));
+        Assert.Throws<ArgumentNullException>(() => new Admonition("note", null, null!, "s.md", 1));
     }
 }

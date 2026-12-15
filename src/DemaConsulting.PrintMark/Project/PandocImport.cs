@@ -20,15 +20,27 @@ namespace DemaConsulting.PrintMark.Project;
 internal static class PandocImport
 {
     /// <summary>
-    ///     The keys that steer Pandoc only; each is reported as an Info and ignored.
+    ///     The keys of the Pandoc defaults schema that steer Pandoc only (readers, writers, filters, citations, includes,
+    ///     the PDF engine, and the logging of Pandoc itself); each is reported as an Info and ignored. The list follows the
+    ///     defaults schema of Pandoc, so that a valid defaults file is not reported as full of unknown keys.
     /// </summary>
     private static readonly string[] IgnoredKeys =
     [
         "filters", "lua-filter", "embed-resources", "self-contained", "standalone", "pdf-engine", "pdf-engine-opt",
         "from", "to", "reader", "writer", "css", "output-file", "verbosity", "data-dir", "defaults", "shift-heading-level-by",
-        "highlight-style", "top-level-division", "columns", "dpi", "eol", "wrap", "tab-stop", "preserve-tabs", "strip-comments"
+        "highlight-style", "top-level-division", "columns", "dpi", "eol", "wrap", "tab-stop", "preserve-tabs", "strip-comments",
+        "citeproc", "bibliography", "csl", "citation-abbreviations", "cite-method", "natbib", "biblatex",
+        "include-in-header", "include-before-body", "include-after-body", "syntax-definitions", "listings",
+        "extract-media", "reference-doc", "request-headers", "sandbox", "fail-if-warnings", "log-file", "trace",
+        "default-image-extension", "file-scope", "indented-code-classes", "abbreviations", "section-divs",
+        "identifier-prefix", "title-prefix", "number-offset", "slide-level", "incremental", "reference-links",
+        "reference-location", "figure-caption-position", "table-caption-position", "html-q-tags", "email-obfuscation",
+        "ascii", "toc-title", "epub-metadata", "epub-cover-image", "epub-fonts", "epub-chapter-level", "epub-subdirectory"
     ];
 
+    /// <summary>
+    ///     The keys that PrintMark maps to its own project model.
+    /// </summary>
     private static readonly string[] MappedKeys =
     [
         "input-files", "metadata-files", "metadata", "variables", "resource-path", "table-of-contents", "toc", "toc-depth",
@@ -67,15 +79,20 @@ internal static class PandocImport
 
         var parts = new List<PartSpec>();
 
-        // A table of contents is a part of its own that comes before the body
+        // A table of contents is a part of its own that comes before the body; both spellings are validated, then one part is added
+        var wantsToc = false;
         foreach (var key in new[] { "table-of-contents", "toc" })
         {
             if (root.Find(key) is { } toc && binder.AsBool(toc.Value, $"'{key}'") == true)
             {
-                int? depth = root.Find("toc-depth") is { } depthEntry ? binder.AsInt(depthEntry.Value, "'toc-depth'", 1, 6) : null;
-                parts.Add(new PartSpec("toc", PartKind.Toc, null, null, PartStart.Any, ProjectFile.DefaultRun, false, [], Depth: depth));
-                break;
+                wantsToc = true;
             }
+        }
+
+        if (wantsToc)
+        {
+            int? depth = root.Find("toc-depth") is { } depthEntry ? binder.AsInt(depthEntry.Value, "'toc-depth'", 1, 6) : null;
+            parts.Add(new PartSpec("toc", PartKind.Toc, null, null, PartStart.Any, ProjectFile.DefaultRun, false, [], Depth: depth));
         }
 
         if (inputs.Count == 0)

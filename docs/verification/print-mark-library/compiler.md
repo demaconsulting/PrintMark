@@ -22,10 +22,12 @@ No setup beyond the standard test runner. The tests need no network and no insta
 ### Acceptance Criteria
 
 All scenarios below pass on every target framework. Misuse that is not rejected with the documented exception, output
-that differs between two runs on the same runtime, a date in the file that nobody asked for, a file that is replaced or
-damaged after a failed compilation or write, a temporary file left behind, a closed stream, a project with errors that
-compiles, an option that does not win over the project, a link problem that is not an error in a strict project, a PDF/A
-claim or an attachment that is missing or wrong, or a diagnostic out of the order of the stages is a failure.
+that differs between two runs on the same runtime, a date in the file that nobody asked for (the only date without a
+request is the fixed 1970-01-01 of PDF/A and attachments, reported as `PM0033`; a value of the clock is always a
+failure), a file that is replaced or damaged after a failed compilation or write, a temporary file left behind, a
+closed stream, a project with errors that compiles, an option that does not win over the project, a link problem that
+is not an error in a strict project, a PDF/A claim or an attachment that is missing or wrong, or a diagnostic out of
+the order of the stages is a failure.
 
 ### Test Scenarios
 
@@ -39,6 +41,8 @@ claim or an attachment that is missing or wrong, or a diagnostic out of the orde
   byte array overload and leaves the stream open.
 - `PrintMarkCompiler_Compile_FailingStream_ThrowsIoExceptionAndLeavesStreamOpen`: a stream whose write fails surfaces
   its own `IOException` and is not closed.
+- `PrintMarkCompiler_Compile_Stream_FailedCompilation_WritesNothingToTheStream`: a compilation that throws (two sources
+  with one name) leaves a writable stream empty, open, and still writable.
 - `PrintMarkCompiler_Compile_FilePath_WritesOnlyAfterSuccess`: a failed call (duplicate names) leaves an existing file
   untouched and a successful call replaces it with a PDF file.
 - `PrintMarkCompiler_Compile_FilePath_Success_LeavesOnlyTheDestinationFile`: after a successful write the folder holds
@@ -48,6 +52,9 @@ claim or an attachment that is missing or wrong, or a diagnostic out of the orde
   caller, the folder and its content are intact, and no temporary file is left in the parent folder.
 - `PrintMarkCompiler_Compile_FilePath_MissingFolder_CreatesFolders`: the scope creates the missing folders of the
   output path and the file is written below them.
+- `PrintMarkCompiler_Compile_FilePath_DestinationIsLink_ReplacesTheLinkAndLeavesItsTarget`: a hard link at the output
+  path is replaced by the PDF file and the file that shared its content keeps its content (skipped where the machine
+  cannot create hard links).
 - `PrintMarkCompiler_Compile_MissingOutput_ThrowsArgumentExceptionsAndWritesNothing`: a null stream, a null path, an
   empty path, a white-space path, and a read-only stream are rejected with the documented exception types naming
   `output` or `outputPath`, and the read-only stream is untouched.
@@ -59,12 +66,24 @@ claim or an attachment that is missing or wrong, or a diagnostic out of the orde
 - `PrintMarkCompiler_MarkdownSource_Construction_ValidatesAndComparesByValue`: argument validation, value equality, and
   a byte order mark that is honored when reading a file through a scope; a null scope, a null path, and an empty path
   are rejected.
-- `PrintMarkCompiler_Compile_MissingOutput_ThrowsArgumentExceptionsAndWritesNothing`: a null stream, a null scope, a
-  null, empty, or white-space path, and a read-only stream are rejected with exceptions that name the argument.
+- `MarkdownSource_FromFile_RelativePath_IsResolvedAgainstTheScopeBase`: a relative path is read against the base folder
+  of the scope (not the working folder) and the name of the source stays the path as supplied.
+- `MarkdownSource_FromFile_RootsOfScope_GovernWhichFilesAreRead`: a file outside the roots of the scope is refused with
+  an `UnauthorizedAccessException` and a file inside is read.
+- `MarkdownSource_FromFile_MissingMalformedOrNullArguments_ThrowStandardExceptions`: a missing file is a
+  `FileNotFoundException`, a malformed path an `ArgumentException`, and a null scope an `ArgumentNullException`.
+- `PrintMarkCompiler_Compile_FilePath_ScopeGovernsOutput_RefusesOutsideRootAndWritesBelowBase`: a path outside the roots
+  of the scope is refused and nothing is created there, a relative path is written below the base folder, and a null
+  scope is rejected.
 - `PrintMarkCompiler_CompileOptions_Defaults_AreDocumented`: every default (the options that follow the theme or the
   project are null).
 - `PrintMarkCompiler_Constructor_InvalidOptions_ThrowsArgumentException`: empty title, bad language tags, a null
   keyword, and an undefined paper size are rejected, naming the options parameter.
+- `PrintMarkCompiler_Constructor_UndefinedPdfALevel_ThrowsArgumentOutOfRangeException`: a PDF/A level that is not a
+  defined value is rejected, naming the options parameter.
+- `PrintMarkCompiler_Constructor_LinkBaseUrlNotWebAddress_ThrowsArgumentException` and
+  `PrintMarkCompiler_Constructor_LinkBaseUrlWebAddress_IsAccepted`: a link base that is not an absolute http or https
+  address is rejected, naming the options parameter, and a web address is accepted.
 - `PrintMarkCompiler_Constructor_ValidOptions_AreAccepted`: no options, and a range of language tags, including one with
   surrounding spaces, which the file records trimmed.
 - `PrintMarkCompiler_CompileOptions_Keywords_AreCopiedWhenSet`: the options keep their own copy of the keyword list, and
@@ -89,6 +108,9 @@ claim or an attachment that is missing or wrong, or a diagnostic out of the orde
   guide loads and compiles to a file with its title, author, subject, language, and keywords.
 - `PrintMarkCompiler_CompileProject_Options_WinOverProjectMetadata`: the same project compiled with and without options;
   the metadata fills what the options leave unset and the options win where given.
+- `PrintMarkCompiler_CompileProject_ExplicitDefaultLanguageAndEmptyKeywords_OverrideTheProject`: a language set to the
+  default `en-US` and an empty keyword list, both set explicitly, take the place of the language and the keywords of the
+  project, while options that are not set leave the values of the project alone.
 - `PrintMarkProject_Load_InvalidArguments_ThrowArgumentExceptions`: a null scope, a null or white-space path, and a null
   or empty list of files are rejected; a missing project file is an error of the project, not an exception.
 - `PrintMarkProject_LoadFiles_MarkdownFilesOnly_AreOneDocumentWithTheOverrides`: a list of files compiles with the title
@@ -96,18 +118,28 @@ claim or an attachment that is missing or wrong, or a diagnostic out of the orde
 - `PrintMarkCompiler_CompileProject_Strict_UnresolvedLinkIsAnErrorOtherwiseAWarning`: the same broken link is an error
   with its source and line (and a result that is not successful) in a strict project and a warning otherwise, with the
   text kept.
+- `PrintMarkCompiler_CompileProject_Strict_UnresolvedFileLinkIsAnErrorOtherwiseAWarning`: a link to a file outside the
+  document without a base address (`PM0006`) is an error with its source and line (and a result that is not
+  successful) in a strict project and a warning otherwise, with the text kept in both.
 - `PrintMarkCompiler_Compile_LinkBaseUrl_MakesLinksToOtherFilesAbsolute`: a link to a file outside the document is
   reported and written as text without the option, and is a link annotation to the base address plus the path with it.
 - `PrintMarkCompiler_Compile_ImageScope_ReadsPicturesRelativeToTheMarkdownFile`: a picture next to the Markdown file is
   drawn with the scope and reported as not found without one.
 - `PrintMarkCompiler_Compile_PdfALevel_IdentifiesTheFileAndRecordsADate`: level B with a date, level U without one (the
   fixed date and the note `PM0033`), and no level give the expected identification, dates, and checker results.
+- `PrintMarkCompiler_Compile_PdfAWithoutDate_RecordsTheFixedDateNeverTheClock`: PDF/A and attached sources without a
+  date from the options or the metadata record the fixed date 1970-01-01 (not a date of today) and report `PM0033`;
+  this is the one exception to the rule that a date is recorded only when it is supplied.
 - `PrintMarkCompiler_CompileProject_PdfA_FollowsProjectAndOptionsWin`: `pdfa` and `date` of a project give the
   identification and the date, and an option of none wins.
 - `PrintMarkCompiler_CheckPdfA_Findings_AreWarningsOrErrorsWhenStrict`: (in `PdfAAttachmentTests.cs`, cited from there)
   a file without the identification gives findings with the PDF/A code, warnings or errors when strict.
-- `PrintMarkCompiler_Compile_AttachSources_EmbedsEachSourceOnce`: each source is embedded once with its name, the
-  Markdown media type, and its exact UTF-8 text; without the option nothing is embedded.
+- `PrintMarkCompiler_Compile_AttachSources_EmbedsEachSourceOnce`: each source is embedded once with its name (relative
+  to the folder of the project, not to the working folder), the Markdown media type, and its exact UTF-8 text; without
+  the option nothing is embedded. (That the names and the bytes do not depend on the working folder is also proved with
+  two working folders by the ProjectLoader tests
+  `ProjectLoader_CompilePlainFiles_AttachedSourceNames_DoNotDependOnWorkingFolder` and
+  `ProjectLoader_CompileProject_AttachmentsAndSources_GiveIdenticalBytesFromTwoWorkingFolders`.)
 - `PrintMarkCompiler_CompileProject_DuplicateAttachmentName_IsLeftOutWithWarning`: an extra file with the name of an
   attached source is left out with a warning and the other extra file is embedded.
 - `PrintMarkCompiler_CompileProject_RevisionsAndSignatoriesParts_PrintTheMetadata`: the revision table has the revisions
@@ -117,6 +149,9 @@ claim or an attachment that is missing or wrong, or a diagnostic out of the orde
 
 - `PrintMarkCompiler_Diagnostic_Construction_CarriesFieldsAndHasValueEquality`: fields are readable; equal values are
   equal and a different line is not.
+- `PrintMarkCompiler_Diagnostic_InvalidCodeSourceOrLine_IsRejected`: a code that is not `PM` and four digits, an empty
+  or white-space source, and a line below 1 are rejected when the diagnostic is created and when a property is changed
+  with a `with` expression; a null source and a null line are valid.
 - `PrintMarkCompiler_DiagnosticCodes_AllCodes_AreWellFormedAndUnique`: one document for each kind of problem that a
   caller can cause (table, image, HTML block, inline HTML, footnote, unsupported link, nesting beyond the limit, an
   unencodable character, and no content) is compiled; each reports exactly its own code, every code has the shape `PM`
@@ -138,5 +173,7 @@ claim or an attachment that is missing or wrong, or a diagnostic out of the orde
 - `PrintMarkCompiler_Compile_ConcurrentCalls_GiveIdenticalOutput`: eight parallel compilations with one compiler give
   the same bytes.
 - `PrintMarkCompiler_Compile_CreationDate_IsOnlyWrittenWhenGiven`: no dates without the option; the given date in the
-  file when given. Identical bytes are promised per runtime only: the scenarios run on each target framework, so each
+  file when given. The one exception is the fixed date of PDF/A and attachments, a constant and never a value of the
+  clock (`PrintMarkCompiler_Compile_PdfAWithoutDate_RecordsTheFixedDateNeverTheClock`, see *Projects and options*).
+  Identical bytes are promised per runtime only: the scenarios run on each target framework, so each
   runtime proves its own identity (see the system verification for the cross-runtime position).

@@ -13,7 +13,8 @@ internal enum PartKind
     Content,
 
     /// <summary>
-    ///     A page built from a template only, with no flowing content (a cover; not rendered yet).
+    ///     A page built from a template only, with no flowing content (a cover); it is laid out and rendered from the cover
+    ///     template of the theme.
     /// </summary>
     Cover,
 
@@ -188,7 +189,11 @@ internal sealed record OutputSpec(string? Template, string? Path);
 ///     built-in theme until the theme layering step replaces it with the layered result.
 /// </remarks>
 /// <param name="Metadata">The layered metadata.</param>
-/// <param name="Parts">The parts in document order (only content parts are laid out today).</param>
+/// <param name="Parts">
+///     The parts in document order: content parts hold files, covers and back covers are template-only pages, and the
+///     generated kinds (table of contents, lists, signatories, revisions) are built from the rest of the document; every
+///     kind is laid out.
+/// </param>
 /// <param name="Runs">The page runs by name.</param>
 /// <param name="Theme">The theme.</param>
 /// <param name="Output">The output.</param>

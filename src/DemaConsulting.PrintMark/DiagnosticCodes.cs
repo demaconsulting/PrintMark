@@ -11,13 +11,15 @@ namespace DemaConsulting.PrintMark;
 internal static class DiagnosticCodes
 {
     /// <summary>
-    ///     A part of a table that PrintMark cannot render (a row span, or a block such as a list inside a cell) was
-    ///     written in a simpler form: a span is ignored and block content in a cell is written as plain text (Info).
+    ///     A part of a table that PrintMark cannot render was written in a simpler form (Info): a row span is ignored, so the
+    ///     cell stays in its own row, or block content in a cell (a list or code in a grid table) is written as plain text.
     /// </summary>
     public const string UnsupportedTable = "PM0001";
 
     /// <summary>
-    ///     An image was found; images are not rendered, so its alternative text is written instead.
+    ///     An image that cannot become a figure was replaced by its alternative text (Warning): the image is inside running
+    ///     text and is not placed, or its address is empty or remote (a scheme such as <c>https:</c>) and is never fetched.
+    ///     An image on a line of its own with a local file name becomes a figure; its problems use PM0024 to PM0026.
     /// </summary>
     public const string UnsupportedImage = "PM0002";
 
@@ -38,8 +40,9 @@ internal static class DiagnosticCodes
     public const string UnsupportedFootnote = "PM0005";
 
     /// <summary>
-    ///     A link target is not an absolute <c>http</c>, <c>https</c>, or <c>mailto</c> address; the link text is
-    ///     written without a link.
+    ///     A link target cannot be linked: it is not an absolute <c>http</c>, <c>https</c>, or <c>mailto</c> address, a heading,
+    ///     or a file of the document, or it is a file outside the document and no <c>link-base-url</c> is known; the link text
+    ///     is written without a link (Warning; an Error in strict mode).
     /// </summary>
     public const string UnsupportedLinkTarget = "PM0006";
 
@@ -154,8 +157,8 @@ internal static class DiagnosticCodes
     public const string ThemeCycle = "PM0020";
 
     /// <summary>
-    ///     The page templates used by the parts of a document have different page sizes; until per-part page sizes are
-    ///     supported every used template must have the same size (Error).
+    ///     The first-page template of a part has another content width than the template of the part; the templates of one
+    ///     part must have the same content width, while their heights and top and bottom margins may differ (Error).
     /// </summary>
     public const string GeometryMismatch = "PM0021";
 
@@ -165,8 +168,8 @@ internal static class DiagnosticCodes
     public const string UnknownTemplate = "PM0023";
 
     /// <summary>
-    ///     An image of a page layer cannot be used: the file is missing, unreadable, not a PNG or JPEG, or a kind of PNG
-    ///     that the PDF library cannot embed (with an alpha channel, interlaced); the layer is left out (Warning).
+    ///     An image of a page layer cannot be used: the file is missing, cannot be read, or cannot be decoded or embedded;
+    ///     the layer is left out (Warning).
     /// </summary>
     public const string ImageProblem = "PM0019";
 

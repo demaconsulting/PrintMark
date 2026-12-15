@@ -3,9 +3,10 @@
 #
 # These requirements describe what the Project subsystem must provide to the compiler: the description of one document
 # as a project of parts, metadata, theme files, and an output, read from a native project file or a Pandoc defaults
-# file through the file scope of the caller, with every problem of the files reported as a diagnostic. Each is a child
-# of the system requirement it helps satisfy and links down to the unit requirements of the YamlReader, ProjectFile,
-# ProjectLoader, PandocImport, and DocumentMetadata units.
+# file through the file scope of the caller, with every problem of the files reported as a diagnostic. Each states one
+# obligation and is a child of the system requirement it helps satisfy; it links down to the unit requirements of the
+# YamlReader, ProjectFile, ProjectLoader, PandocImport, and DocumentMetadata units. Subsystem requirements cite only
+# subsystem tests (ProjectSubsystem_*).
 
 sections:
   - title: PrintMarkLibrary Requirements
@@ -15,44 +16,120 @@ sections:
           - id: PrintMark-Project-NativeProject
             title: >-
               The Project subsystem shall read a native project file into a project that holds the Markdown files in the
-              order written, the parts and page runs, the metadata, the theme files and overrides applied to the theme,
-              the language, and the output path.
+              order written and the parts and page runs of the document.
             justification: |
-              A document of many files, with its own metadata and look, must be described once, in a file that is kept
-              with the document and can be reviewed, instead of by a list of command-line options.
+              A document of many files, with its own parts and page numbering, must be described once, in a file that
+              is kept with the document and can be reviewed, instead of by a list of command-line options.
             tests:
               - ProjectSubsystem_Load_NativeProject_ReadsFilesPartsMetadataThemeAndOutput
             children:
               - PrintMark-ProjectFile-Keys
               - PrintMark-ProjectFile-Paths
+              - PrintMark-ProjectFile-PathsInvalid
               - PrintMark-ProjectFile-FilesShorthand
+              - PrintMark-ProjectFile-FilesShorthandConflict
               - PrintMark-ProjectFile-PageRuns
-              - PrintMark-ProjectLoader-ThemeLayers
+              - PrintMark-ProjectFile-PageRunBoundaries
+              - PrintMark-ProjectFile-FirstPageSide
+              - PrintMark-ProjectFile-UndefinedRun
               - PrintMark-YamlReader-Subset
+
+          - id: PrintMark-Project-NativeProjectMetadata
+            title: >-
+              The Project subsystem shall read the language and the inline metadata of a native project file into the
+              metadata of the project.
+            justification: |
+              The title, the authors, and the language of a document belong with its definition, so that the file that
+              says what the document consists of also says what it is called.
+            tests:
+              - ProjectSubsystem_Load_NativeProject_ReadsFilesPartsMetadataThemeAndOutput
+
+          - id: PrintMark-Project-NativeProjectTheme
+            title: >-
+              The Project subsystem shall apply the theme files, the heading numbering, and the overrides of a native
+              project file to the theme of the project.
+            justification: |
+              The look of a document is part of its definition; the project must say which theme files and which
+              changes of the theme belong to it, so that it looks the same wherever it is built.
+            tests:
+              - ProjectSubsystem_Load_NativeProject_ReadsFilesPartsMetadataThemeAndOutput
+            children:
+              - PrintMark-ProjectFile-HeadingNumbers
+              - PrintMark-ProjectLoader-ThemeLayers
+              - PrintMark-ProjectLoader-ThemeResources
+
+          - id: PrintMark-Project-NativeProjectOutput
+            title: >-
+              The Project subsystem shall read the output name of a native project file into the output path of the
+              project.
+            justification: |
+              The name of the file that a document is written to is part of its definition; stating it once lets every
+              build of the project write the same file.
+            tests:
+              - ProjectSubsystem_Load_NativeProject_ReadsFilesPartsMetadataThemeAndOutput
 
           - id: PrintMark-Project-PandocDefaults
             title: >-
               The Project subsystem shall read a Pandoc defaults file into the same project as a native file would give,
-              with its input files as the body, its table of contents before the body, its metadata, and its paths
-              relative to the working folder, and shall report what PrintMark ignores.
+              with its input files as the body and its metadata.
             justification: |
               Existing documentation is built with Pandoc defaults files. Reading them lets a document move to PrintMark
-              without rewriting its definition, and the report tells the author what no longer has an effect.
+              without rewriting its definition.
             tests:
               - ProjectSubsystem_Load_PandocDefaults_ImportsIntoTheSameProject
             children:
               - PrintMark-PandocImport-Mapping
-              - PrintMark-PandocImport-TableOfContents
-              - PrintMark-PandocImport-Paths
-              - PrintMark-PandocImport-Reporting
+              - PrintMark-PandocImport-Metadata
+              - PrintMark-PandocImport-HeadingNumbers
+              - PrintMark-PandocImport-InputRequired
               - PrintMark-ProjectLoader-FormatDetection
+
+          - id: PrintMark-Project-PandocTableOfContents
+            title: >-
+              The Project subsystem shall place the table of contents that a Pandoc defaults file asks for before the
+              body of the project, with the depth that the file gives.
+            justification: |
+              A Pandoc document with a table of contents must keep it where Pandoc put it, or the converted document
+              differs from the one that the authors know.
+            tests:
+              - ProjectSubsystem_Load_PandocDefaults_ImportsIntoTheSameProject
+            children:
+              - PrintMark-PandocImport-TableOfContents
+              - PrintMark-PandocImport-TocAliases
+              - PrintMark-PandocImport-TocDepth
+
+          - id: PrintMark-Project-PandocPaths
+            title: >-
+              The Project subsystem shall read the paths of a Pandoc defaults file relative to the working folder, as
+              Pandoc does.
+            justification: |
+              Pandoc resolves the paths of a defaults file against the folder it is run from; a different rule would
+              make the same defaults file name other files.
+            tests:
+              - ProjectSubsystem_Load_PandocDefaults_ImportsIntoTheSameProject
+            children:
+              - PrintMark-PandocImport-Paths
+
+          - id: PrintMark-Project-PandocReporting
+            title: >-
+              The Project subsystem shall report what a Pandoc defaults file asks for and PrintMark ignores, as a
+              diagnostic that names the key.
+            justification: |
+              The report tells the author what no longer has an effect, instead of leaving a setting that is silently
+              dropped.
+            tests:
+              - ProjectSubsystem_Load_PandocDefaults_ImportsIntoTheSameProject
+            children:
+              - PrintMark-PandocImport-Reporting
+              - PrintMark-PandocImport-IgnoredKeys
+              - PrintMark-PandocImport-UnknownKeys
+              - PrintMark-PandocImport-DiagnosticLines
 
           - id: PrintMark-Project-MetadataLevels
             title: >-
               The Project subsystem shall combine the metadata of a document from four levels, the front matter of the
               Markdown files, the metadata files, the metadata of the project, and the values of the command line, with
-              each level winning over the ones before it key by key, and shall map the result to the document
-              information of the PDF file.
+              each level winning over the ones before it key by key.
             justification: |
               A document is described in several places, by several people, at several times; a fixed order lets
               each of them predict which value ends up in the document, and the command line must be able to change
@@ -62,15 +139,30 @@ sections:
             children:
               - PrintMark-DocumentMetadata-Tree
               - PrintMark-DocumentMetadata-Layering
-              - PrintMark-DocumentMetadata-PdfInformation
+              - PrintMark-DocumentMetadata-Lookup
+              - PrintMark-DocumentMetadata-Flatten
+              - PrintMark-DocumentMetadata-ImmutableSet
+              - PrintMark-DocumentMetadata-YamlConversion
+              - PrintMark-DocumentMetadata-RootDiagnostics
               - PrintMark-ProjectLoader-MetadataLevels
+              - PrintMark-ProjectLoader-MetadataOrigin
+
+          - id: PrintMark-Project-MetadataPdfInformation
+            title: >-
+              The Project subsystem shall map the combined metadata of a document to the document information of the PDF
+              file.
+            justification: |
+              The title and the authors of the document must reach the PDF file, where readers and archives look for
+              them, without being written a second time.
+            tests:
+              - ProjectSubsystem_Load_MetadataLevels_HigherLevelsWinKeyByKey
+            children:
+              - PrintMark-DocumentMetadata-PdfInformation
 
           - id: PrintMark-Project-Parts
             title: >-
               The Project subsystem shall describe a document as parts in the order written (content, cover, back cover,
-              table of contents, list of figures, list of tables, revision history, and signatories), expand a file
-              pattern in place in the order it is written, optionally make one part of each matched file, and keep the
-              settings of each part (template, start, page run, numbering, title, depth).
+              table of contents, list of figures, list of tables, revision history, and signatories).
             justification: |
               Documents are built from a cover, front matter, chapters, and back matter that start on their own pages
               with their own look; the project must say which part is which and where it starts.
@@ -78,87 +170,268 @@ sections:
               - ProjectSubsystem_Load_PartsOfEveryKind_KeepOrderAndExpandPatterns
             children:
               - PrintMark-ProjectFile-Parts
+              - PrintMark-ProjectFile-PartIdentifiers
+              - PrintMark-ProjectFile-ContentPartFiles
+
+          - id: PrintMark-Project-PartsPatternExpansion
+            title: >-
+              The Project subsystem shall expand a file pattern of a part in place, in the order that the entries are
+              written and with the files that one pattern matches in ordinal order.
+            justification: |
+              Chapter order is the author's decision, not the file system's; a pattern must not move its files away from
+              the place where it is written.
+            tests:
+              - ProjectSubsystem_Load_PartsOfEveryKind_KeepOrderAndExpandPatterns
+            children:
+              - PrintMark-ProjectLoader-FileExpansion
+              - PrintMark-ProjectLoader-FileExpansionRepeats
+
+          - id: PrintMark-Project-PartsEachFile
+            title: >-
+              The Project subsystem shall, when a part asks for it, make one part of each file that its entries match.
+            justification: |
+              Documents whose chapters are files must be able to start each chapter on its own page with its own
+              settings without writing one part for each file.
+            tests:
+              - ProjectSubsystem_Load_PartsOfEveryKind_KeepOrderAndExpandPatterns
+            children:
+              - PrintMark-ProjectLoader-FileExpansionEachFile
+
+          - id: PrintMark-Project-PartsSettings
+            title: >-
+              The Project subsystem shall keep the settings of each part (template, first-page template, start, page
+              run, numbering, restart, title, and depth) in every part that the project describes or expands.
+            justification: |
+              The settings decide where a part starts and how it looks and is numbered; a part that lost them in the
+              expansion would be laid out differently from what the author wrote.
+            tests:
+              - ProjectSubsystem_Load_PartSettings_ReachEveryExpandedPart
+            children:
               - PrintMark-ProjectFile-PartKeys
               - PrintMark-ProjectFile-TocDefaults
-              - PrintMark-ProjectLoader-FileExpansion
+              - PrintMark-ProjectFile-TocDefaultsRange
+              - PrintMark-ProjectFile-ContentPartSettings
 
           - id: PrintMark-Project-OutputName
             title: >-
               The Project subsystem shall work out the output path of a project from a name that may contain fields of
               the metadata, with the characters that a file name cannot hold replaced, relative to the folder of the
-              project, shall refuse a name that leaves that folder, uses a field that is known only when pages are laid
-              out, or is also an input file, and shall use a path given on the command line as it is.
+              project.
             justification: |
-              Documents are named by title and version, but a title is data and must never be able to write a file
-              elsewhere or overwrite a source.
+              Documents are named by title and version, so the name of the file is made from the metadata and must be a
+              name that every platform can hold.
             tests:
               - ProjectSubsystem_Load_OutputTemplate_ExpandsSafelyAndRefusesUnsafePaths
             children:
               - PrintMark-ProjectLoader-OutputName
+              - PrintMark-ProjectLoader-OutputNameMissingField
+
+          - id: PrintMark-Project-OutputNameOutsideFolder
+            title: >-
+              The Project subsystem shall refuse an output name that leaves the folder of the project, with an error and
+              no output path.
+            justification: |
+              A title is data and must never be able to write a file elsewhere than below the project.
+            tests:
+              - ProjectSubsystem_Load_OutputTemplate_ExpandsSafelyAndRefusesUnsafePaths
+            children:
+              - PrintMark-ProjectLoader-OutputNameRefusals
+
+          - id: PrintMark-Project-OutputNameLateField
+            title: >-
+              The Project subsystem shall refuse an output name that uses a field that is known only when pages are laid
+              out, with an error that names the field (PM0016) and no output path.
+            justification: |
+              The output path is needed before the pages exist; a name that depends on the page count could not be
+              worked out and must stop the build instead of producing a wrong name.
+            tests:
+              - ProjectSubsystem_Load_OutputWithPageTimeField_IsRefusedWithoutAPath
+            children:
+              - PrintMark-ProjectLoader-OutputNameLateField
+
+          - id: PrintMark-Project-OutputNameInputFile
+            title: >-
+              The Project subsystem shall refuse an output name that is also an input file, with an error and no output
+              path.
+            justification: |
+              A document must never overwrite a source that it was built from.
+            tests:
+              - ProjectSubsystem_Load_OutputTemplate_ExpandsSafelyAndRefusesUnsafePaths
+            children:
+              - PrintMark-ProjectLoader-OutputNameInputFile
+
+          - id: PrintMark-Project-OutputNameCommandLine
+            title: >-
+              The Project subsystem shall use an output path given on the command line as it is.
+            justification: |
+              A person who writes a path on the command line means that path; the rules for names that come from data
+              do not apply to it.
+            tests:
+              - ProjectSubsystem_Load_OutputTemplate_ExpandsSafelyAndRefusesUnsafePaths
+            children:
+              - PrintMark-ProjectLoader-OutputNameCommandLine
 
           - id: PrintMark-Project-Attachments
             title: >-
               The Project subsystem shall read the files that a project embeds in the PDF file (the project file and the
               theme files that were applied, and the extra files it lists with their own name, description, media type,
-              and relationship) through the file scope, with a unique name for each, and shall report a file that cannot
-              be read as an error.
+              and relationship) through the file scope.
             justification: |
               A regulated document may have to carry the data and definitions it was built from; every file that goes
-              into the document must come through the policy of the caller and have a name that can be found again.
+              into the document must come through the policy of the caller.
+            tests:
+              - ProjectSubsystem_Load_Attachments_ReadTheProjectFilesAndExtraFiles
+              - ProjectSubsystem_Load_AttachmentSettings_AreCarriedAndNamesAreUnique
+            children:
+              - PrintMark-ProjectFile-Attachments
+              - PrintMark-ProjectFile-AttachmentErrors
+              - PrintMark-ProjectFile-AttachmentName
+              - PrintMark-ProjectFile-PdfALevel
+              - PrintMark-ProjectLoader-Attachments
+              - PrintMark-ProjectLoader-AttachmentNames
+
+          - id: PrintMark-Project-AttachmentNames
+            title: >-
+              The Project subsystem shall name each embedded file relative to the folder of the project file (or by the
+              name that the project gives), so that the names, and the PDF file, do not depend on the folder that the
+              build runs in.
+            justification: |
+              The same project must give the same PDF file wherever it is built; a name that leaked the working folder
+              would make the output differ between machines.
+            tests:
+              - ProjectSubsystem_Load_AttachmentNames_DoNotDependOnWorkingFolder
+            children:
+              - PrintMark-ProjectLoader-AttachmentNames
+
+          - id: PrintMark-Project-AttachmentsUniqueNames
+            title: >-
+              The Project subsystem shall give each embedded file a name that is unique in the document, and report two
+              files with one name as an error.
+            justification: |
+              Embedded files are found again by their name; one name must not hide another file.
+            tests:
+              - ProjectSubsystem_Load_AttachmentSettings_AreCarriedAndNamesAreUnique
+            children:
+              - PrintMark-ProjectLoader-AttachmentErrors
+
+          - id: PrintMark-Project-AttachmentsUnreadable
+            title: >-
+              The Project subsystem shall report an embedded file that cannot be read as an error that names the file.
+            justification: |
+              A document that claims to carry a file must not be written without it.
             tests:
               - ProjectSubsystem_Load_Attachments_ReadTheProjectFilesAndExtraFiles
             children:
-              - PrintMark-ProjectFile-Attachments
-              - PrintMark-ProjectFile-PdfALevel
-              - PrintMark-ProjectLoader-Attachments
+              - PrintMark-ProjectLoader-AttachmentErrors
 
           - id: PrintMark-Project-Diagnostics
             title: >-
               The Project subsystem shall report every mistake in a project, metadata, or front matter file as a
-              diagnostic that names the file and line, never as an exception, warn about a key that it does not know
-              with the nearest known key, and in strict mode make every warning an error.
+              diagnostic that names the file and line, never as an exception.
             justification: |
               The people who write project files are authors, not programmers; one run must list every mistake with
-              its place so that they can be fixed together, and a controlled build must be able to refuse a project
-              that only warns.
+              its place so that they can be fixed together.
             tests:
               - ProjectSubsystem_Load_Mistakes_AreDiagnosticsWithFileAndLine
-              - ProjectSubsystem_Load_Strict_WarningsBecomeErrors
+              - ProjectSubsystem_Load_RefusedProjectFile_IsAnErrorWithoutParts
             children:
               - PrintMark-ProjectFile-Validation
-              - PrintMark-ProjectFile-UnknownKeys
+              - PrintMark-ProjectFile-ValidationValues
+              - PrintMark-ProjectFile-NoContent
+              - PrintMark-ProjectFile-NoModelOnError
               - PrintMark-ProjectFile-LinkBaseUrl
-              - PrintMark-ProjectLoader-Strict
               - PrintMark-ProjectLoader-UnusableFiles
+              - PrintMark-ProjectLoader-FileExpansionMissing
+              - PrintMark-ProjectLoader-FileExpansionEmptyPattern
+              - PrintMark-ProjectLoader-NoInputFiles
+              - PrintMark-ProjectLoader-BrokenFrontMatter
               - PrintMark-YamlReader-Diagnostics
               - PrintMark-YamlReader-TypedAccess
+
+          - id: PrintMark-Project-DiagnosticsUnknownKeys
+            title: >-
+              The Project subsystem shall warn about a key of a project file that it does not know, with the nearest
+              known key, and ignore a free-form key that starts with x- without a report.
+            justification: |
+              A mistyped key would otherwise silently leave a setting at its default; free-form keys let teams add
+              their own notes without noise.
+            tests:
+              - ProjectSubsystem_Load_Mistakes_AreDiagnosticsWithFileAndLine
+            children:
+              - PrintMark-ProjectFile-UnknownKeys
+              - PrintMark-ProjectFile-FreeFormKeys
+
+          - id: PrintMark-Project-DiagnosticsStrict
+            title: >-
+              The Project subsystem shall, in strict mode (asked for by the project file or by the command line), make
+              every warning of the load an error, including a key that it does not know and the Pandoc template that it
+              ignores, also when the project file cannot be used, and leave a note as it is.
+            justification: |
+              A controlled build must be able to refuse a project that a casual build only warns about; the refusal must
+              not depend on whether the rest of the file was usable.
+            tests:
+              - ProjectSubsystem_Load_Strict_WarningsBecomeErrors
+              - ProjectSubsystem_Load_Strict_FailedProjectAndPandocTemplate_AreErrors
+            children:
+              - PrintMark-ProjectLoader-Strict
+              - PrintMark-ProjectLoader-UnusableFilesStrict
 
           - id: PrintMark-Project-FileAccess
             title: >-
               The Project subsystem shall read every file of a project (the project file, metadata files, theme files,
-              Markdown files, and attachments) only through the file scope that the caller supplies, report a file that
-              the scope refuses or cannot read as an error of the project, and read nothing that the scope refuses.
+              Markdown files, and attachments) only through the file scope that the caller supplies, and read nothing
+              that the scope refuses.
             justification: |
               The caller, not the project file, knows whether the files that a project names can be trusted; a project
               from an untrusted source must not be able to read files outside the roots that the caller allows.
             tests:
               - ProjectSubsystem_Load_ScopeRefusal_IsADiagnosticAndPermittedFilesStillLoad
+              - ProjectSubsystem_Load_ScopeRefusal_AppliesToThemeFilesAndAttachments
             children:
               - PrintMark-ProjectLoader-FileScope
               - PrintMark-Shared-FileScope-LinkPolicy
               - PrintMark-Shared-FileScope-ReadFile
 
+          - id: PrintMark-Project-FileAccessRefusal
+            title: >-
+              The Project subsystem shall report a file that the scope refuses or that cannot be read as an error of the
+              project that names the file, without an exception, and still load the files that are permitted.
+            justification: |
+              A refusal is the expected answer to an untrusted project; it must be reported with the other problems,
+              not stop the build with an exception.
+            tests:
+              - ProjectSubsystem_Load_ScopeRefusal_IsADiagnosticAndPermittedFilesStillLoad
+              - ProjectSubsystem_Load_ScopeRefusal_AppliesToThemeFilesAndAttachments
+              - ProjectSubsystem_Load_RefusedProjectFile_IsAnErrorWithoutParts
+            children:
+              - PrintMark-ProjectLoader-FileScopeRefusal
+
           - id: PrintMark-Project-HostileInput
             title: >-
-              The Project subsystem shall reject YAML that uses anchors, aliases, tags, merge keys, null values, or
-              duplicate keys, or that exceeds the limits for the size of the text, the depth of nesting, and the number
-              of nodes, with a diagnostic and without exhausting the memory or the stack of the process.
+              The Project subsystem shall reject YAML that uses anchors, aliases, tags, merge keys, null values, null
+              keys, or duplicate keys with a diagnostic (PM0012) that names the file and line.
             justification: |
-              Project files may come from outside the organization. A restricted language that is cheap to read
-              leaves no room for the expansion and recursion attacks that general YAML allows, and no place for a
-              value to mean something other than what it shows.
+              Project files may come from outside the organization. A restricted language that is cheap to read leaves
+              no room for the expansion attacks that general YAML allows, and no place for a value to mean something
+              other than what it shows.
             tests:
               - ProjectSubsystem_Load_HostileYaml_IsRejectedWithDiagnostics
             children:
               - PrintMark-YamlReader-Rejections
+
+          - id: PrintMark-Project-HostileInputLimits
+            title: >-
+              The Project subsystem shall reject YAML that is longer than 1,048,576 characters, nested deeper than 32
+              levels (the root map is level 1, and a scalar is a level), or made of more than 50,000 nodes (every
+              scalar, sequence, and map is a node), where each limit is inclusive, so that exactly the limit is accepted
+              and one more is rejected, with a diagnostic (PM0012, an error) that names the limit and the line, and
+              without exhausting the memory or the stack of the process.
+            justification: |
+              A project file that is huge or deeply nested can exhaust the memory or the stack of a build that reads it;
+              fixed and exactly stated limits make the refusal predictable, so that an author knows how large a file may
+              be.
+            tests:
+              - ProjectSubsystem_Load_HostileYaml_IsRejectedWithDiagnostics
+              - ProjectSubsystem_Load_YamlLimits_AreInclusiveAndNameTheLimit
+            children:
               - PrintMark-YamlReader-Limits

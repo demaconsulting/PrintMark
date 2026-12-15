@@ -68,11 +68,6 @@ internal static class MarkdownParser
     private const int MaxNestingDepth = 64;
 
     /// <summary>
-    ///     The identifier base of a heading whose text has no letters, digits, or underscores.
-    /// </summary>
-    private const string EmptyHeadingId = "heading";
-
-    /// <summary>
     ///     The longest line of a table in characters for which the column widths follow the content; a table with a
     ///     longer line takes the widths from the dashes of its separator row (the Pandoc rule).
     /// </summary>
@@ -330,7 +325,7 @@ internal static class MarkdownParser
             if (syntax is null)
             {
                 Report(DiagnosticCodes.UnsupportedConstruct, "The source is nested too deeply to parse as Markdown; its text was kept as a code block.", 1);
-                output.Add(new CodeBlock(source.Text.Replace("\r\n", "\n", StringComparison.Ordinal).TrimEnd('\n'), null, _source, 1));
+                output.Add(new CodeBlock(source.Text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n').TrimEnd('\n'), null, _source, 1));
                 return;
             }
 
@@ -860,8 +855,8 @@ internal static class MarkdownParser
         /// <returns>The model code block.</returns>
         private CodeBlock ConvertCode(Md.CodeBlock code, int line, bool withOptions = true)
         {
-            // Normalize line endings and drop the trailing blank lines the parser keeps, so the text is stable
-            var text = code.Lines.ToString().Replace("\r\n", "\n", StringComparison.Ordinal).TrimEnd('\n');
+            // Normalize line endings (CRLF and a lone CR both become LF) and drop the trailing blank lines the parser keeps, so the text is stable
+            var text = code.Lines.ToString().Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n').TrimEnd('\n');
 
             // The language is the first word of the info string after the opening fence, or the first class of a Pandoc
             // attribute block ({.csharp font-size=8pt}); the rest are attributes that style this block
@@ -1462,9 +1457,12 @@ internal static class MarkdownParser
             destination = null;
             url = null;
 
+            // Strict mode makes every unresolved link an error: a target that cannot be linked (this one, a file outside the
+            // document without a base address) as well as a heading that does not exist
+            var severity = _links.Strict ? DiagnosticSeverity.Error : DiagnosticSeverity.Warning;
             var unsupported = (DiagnosticCodes.UnsupportedLinkTarget,
                 $"The link target '{address}' is not an absolute http, https, or mailto address, a heading, or a file of the document; the link text was written without a link.",
-                DiagnosticSeverity.Warning);
+                severity);
             var trimmed = address.Trim();
             if (trimmed.Length == 0 || HasScheme(trimmed) || trimmed.StartsWith('/') || trimmed.StartsWith('\\')
                 || (trimmed.Length >= 2 && char.IsAsciiLetter(trimmed[0]) && trimmed[1] == ':'))
@@ -1479,7 +1477,6 @@ internal static class MarkdownParser
             var query = path.IndexOf('?', StringComparison.Ordinal);
             path = DecodeUrl(query >= 0 ? path[..query] : path);
 
-            var severity = _links.Strict ? DiagnosticSeverity.Error : DiagnosticSeverity.Warning;
             var targetSource = _source;
             if (path.Length > 0)
             {
@@ -1496,7 +1493,7 @@ internal static class MarkdownParser
                         ? null
                         : (DiagnosticCodes.UnsupportedLinkTarget,
                             $"The link target '{address}' is not part of the document; set 'link-base-url' to link to files outside it. The link text was written without a link.",
-                            DiagnosticSeverity.Warning);
+                            severity);
                 }
             }
 
@@ -1556,33 +1553,17 @@ internal static class MarkdownParser
         ///     Derives a document-unique heading identifier from the heading text.
         /// </summary>
         /// <remarks>
-        ///     Letters, digits, and underscores are kept (lower case), runs of spaces and hyphens become one hyphen,
-        ///     and other punctuation is dropped; a heading without any of those gets the base identifier
-        ///     <c>heading</c>. A repeated identifier gets a numeric suffix.
+        ///     The base identifier is the GitHub slug of <see cref="AnchorSlug"/> (lower case; letters, digits, marks,
+        ///     underscores, and hyphens kept; spaces become hyphens, runs of hyphens are preserved; other punctuation is
+        ///     dropped), so the identifier and the anchor that links use are made by one algorithm. A heading without
+        ///     any of those gets the base identifier <c>heading</c>. A repeated identifier gets a numeric suffix.
         /// </remarks>
         /// <param name="content">The heading content.</param>
         /// <returns>The identifier; never empty.</returns>
         private string MakeId(IReadOnlyList<IInline> content)
         {
-            var builder = new StringBuilder();
-            foreach (var character in InlineText.ToPlainText(content).ToLowerInvariant())
-            {
-                if (char.IsLetterOrDigit(character) || character == '_')
-                {
-                    builder.Append(character);
-                }
-                else if ((char.IsWhiteSpace(character) || character == '-') && builder.Length > 0 && builder[^1] != '-')
-                {
-                    builder.Append('-');
-                }
-            }
-
-            // Every heading needs an identifier, also one made only of punctuation or without text
-            var slug = builder.ToString().TrimEnd('-');
-            if (slug.Length == 0)
-            {
-                slug = EmptyHeadingId;
-            }
+            // Every heading needs an identifier, also one made only of punctuation or without text (the slug is then "heading")
+            var slug = AnchorSlug.Slug(InlineText.ToPlainText(content));
 
             // Make the identifier unique by appending the first free counter
             var candidate = slug;
@@ -1614,22 +1595,39 @@ internal static class MarkdownParser
         private static string StripTags(string html)
         {
             // Remove everything between angle brackets, replacing each tag by a space so adjacent words stay apart
+            // A greater-than sign inside a quoted attribute value (title="a > b") does not end the tag
             var builder = new StringBuilder(html.Length);
             var inTag = false;
+            var quote = '\0';
             foreach (var character in html)
             {
-                if (character == '<')
+                if (!inTag)
                 {
-                    inTag = true;
-                    builder.Append(' ');
+                    if (character == '<')
+                    {
+                        inTag = true;
+                        builder.Append(' ');
+                    }
+                    else
+                    {
+                        builder.Append(character);
+                    }
                 }
-                else if (character == '>' && inTag)
+                else if (quote != '\0')
+                {
+                    // Inside a quoted attribute value only the closing quote matters
+                    if (character == quote)
+                    {
+                        quote = '\0';
+                    }
+                }
+                else if (character is '"' or '\'')
+                {
+                    quote = character;
+                }
+                else if (character == '>')
                 {
                     inTag = false;
-                }
-                else if (!inTag)
-                {
-                    builder.Append(character);
                 }
             }
 

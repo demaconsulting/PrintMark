@@ -39,6 +39,9 @@ internal static class ThemeLayers
     /// </summary>
     public const string CommandLineSource = "command line";
 
+    /// <summary>
+    ///     The keys of a font family that name a font file.
+    /// </summary>
     private static readonly string[] FaceKeys = ["regular", "bold", "italic", "bold-italic"];
 
     /// <summary>
@@ -65,16 +68,31 @@ internal static class ThemeLayers
 
     /// <summary>
     ///     Reads a theme from text (for tests and callers that hold the text); <c>extends</c> may name only
-    ///     <c>default</c> here.
+    ///     <c>default</c> here, because there is no file to resolve another name against.
     /// </summary>
     /// <param name="text">The theme text.</param>
     /// <param name="name">The name for diagnostics.</param>
-    /// <param name="diagnostics">Receives problems.</param>
+    /// <param name="diagnostics">Receives problems; an <c>extends</c> other than <c>default</c> is a PM0012 error.</param>
     /// <returns>The tree, or <see langword="null"/> when a problem makes the text unusable.</returns>
     public static YamlMap? FromText(string text, string name, List<Diagnostic> diagnostics)
     {
         var root = YamlReader.Read(text, name, diagnostics);
-        return root is YamlMap map && CheckHeader(map, name, diagnostics) ? StripHeader(map) : ReportNotMap(root, name, diagnostics);
+        if (root is not YamlMap map || !CheckHeader(map, name, diagnostics))
+        {
+            return ReportNotMap(root, name, diagnostics);
+        }
+
+        if (map.Find("extends") is { } extends && extends.Value is not YamlScalar { Value: BuiltInThemeYaml.Name })
+        {
+            diagnostics.Add(Problem(
+                DiagnosticCodes.ProjectFileProblem,
+                $"A theme read from text can extend only '{BuiltInThemeYaml.Name}'; use a theme file to extend another theme.",
+                name,
+                extends.Line));
+            return null;
+        }
+
+        return StripHeader(map);
     }
 
     /// <summary>
@@ -130,6 +148,9 @@ internal static class ThemeLayers
     ///     Merges two lists of layers by <c>id</c>: a layer of the higher list with the id of a lower layer is merged
     ///     over it (so <c>{id: x, enabled: false}</c> switches it off); every other layer is appended.
     /// </summary>
+    /// <param name="lower">The layers of the lower theme.</param>
+    /// <param name="higher">The layers of the higher theme.</param>
+    /// <returns>The merged list, in the order of the lower list followed by the new layers.</returns>
     private static YamlSequence MergeLayers(YamlSequence lower, YamlSequence higher)
     {
         var items = new List<YamlNode>(lower.Items);
@@ -150,6 +171,11 @@ internal static class ThemeLayers
         return new YamlSequence(higher.Source, higher.Line, higher.Column, items);
     }
 
+    /// <summary>
+    ///     Reads the <c>id</c> of a layer of a page template.
+    /// </summary>
+    /// <param name="node">The layer node.</param>
+    /// <returns>The id, or <see langword="null"/> when the node is not a map or has no text id.</returns>
     private static string? IdOf(YamlNode node) =>
         node is YamlMap map && map.Find("id")?.Value is YamlScalar scalar ? scalar.Value : null;
 
@@ -199,6 +225,15 @@ internal static class ThemeLayers
         return new YamlMap(source, 1, 1, [Entry("heading-numbers", new YamlMap(source, 1, 1, entries))]);
     }
 
+    /// <summary>
+    ///     Reads one theme file and, first, the theme that it extends.
+    /// </summary>
+    /// <param name="scope">The file scope.</param>
+    /// <param name="path">The path of the file.</param>
+    /// <param name="resourcePaths">The resource folders of the project.</param>
+    /// <param name="diagnostics">Receives problems.</param>
+    /// <param name="chain">The full paths of the files that extend this one, to find a cycle.</param>
+    /// <returns>The tree with the extended theme merged below it, or <see langword="null"/> after a problem.</returns>
     private static YamlMap? Load(Scope scope, string path, IReadOnlyList<string> resourcePaths, List<Diagnostic> diagnostics, List<string> chain)
     {
         var name = FsPath.ToForwardSlashes(path);
@@ -264,15 +299,44 @@ internal static class ThemeLayers
             }
         }
 
-        var own = ResolveImages(ResolveFonts(StripHeader(map), scope, folder, resourcePaths), scope, folder, resourcePaths);
+        var own = ResolveResources(StripHeader(map), scope, folder, resourcePaths);
         return parent is null ? own : (YamlMap)Merge(parent, own);
+    }
+
+    /// <summary>
+    ///     Rewrites the font and image paths of a theme tree to paths the scope can open, so that a merged tree holds the
+    ///     right file whichever file named it: the folder of the file that holds the tree first, then the resource path of
+    ///     the project. Theme files get this when they are read, and the <c>overrides</c> of a project get it from the
+    ///     project loader with the folder of the project file, so one rule covers every tree that names a resource.
+    /// </summary>
+    /// <param name="tree">The theme tree. Must not be null.</param>
+    /// <param name="scope">The file scope through which files are tested. Must not be null.</param>
+    /// <param name="folder">The folder of the file that holds the tree, as a path of the scope (empty for the base folder).</param>
+    /// <param name="resourcePaths">The resource folders searched after <paramref name="folder"/>. Must not be null.</param>
+    /// <returns>A new tree; the one that was passed in is not changed.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when an argument other than <paramref name="folder"/> is null.</exception>
+    public static YamlMap ResolveResources(YamlMap tree, Scope scope, string folder, IReadOnlyList<string> resourcePaths)
+    {
+        ArgumentNullException.ThrowIfNull(tree);
+        ArgumentNullException.ThrowIfNull(scope);
+        ArgumentNullException.ThrowIfNull(folder);
+        ArgumentNullException.ThrowIfNull(resourcePaths);
+
+        return ResolveImages(ResolveFonts(tree, scope, folder, resourcePaths), scope, folder, resourcePaths);
     }
 
     /// <summary>
     ///     Rewrites the literal image paths of the layers and backgrounds of the page templates to paths that exist
     ///     (the folder of the theme file first, then the resource path), so that the origin of an image survives merging.
-    ///     A path with a field (<c>{part.hero}</c>) is left as it is and is searched when pages are laid out.
+    ///     A path with a field (<c>{part.hero}</c>) cannot be tested before the pages are laid out, so it is anchored to
+    ///     the folder that holds its static folder part (the folder of the theme file first, then the resource path); see
+    ///     <see cref="FindTemplate"/>.
     /// </summary>
+    /// <param name="map">The theme tree.</param>
+    /// <param name="scope">The file scope through which files and folders are tested.</param>
+    /// <param name="folder">The folder of the file that holds the tree, as a path of the scope.</param>
+    /// <param name="resourcePaths">The resource folders searched after the folder of the file.</param>
+    /// <returns>The tree with the image paths rewritten.</returns>
     private static YamlMap ResolveImages(YamlMap map, Scope scope, string folder, IReadOnlyList<string> resourcePaths)
     {
         if (map.Find("page-templates") is not { Value: YamlMap templates } entry)
@@ -280,10 +344,18 @@ internal static class ThemeLayers
             return map;
         }
 
-        YamlNode Source(YamlNode node) =>
-            node is YamlScalar scalar && !scalar.Value.Contains('{', StringComparison.Ordinal)
-                ? new YamlScalar(scalar.Source, scalar.Line, scalar.Column, FindFont(scope, folder, resourcePaths, scalar.Value), scalar.IsPlain)
-                : node;
+        YamlNode Source(YamlNode node)
+        {
+            if (node is not YamlScalar scalar)
+            {
+                return node;
+            }
+
+            var resolved = HasField(scalar.Value)
+                ? FindTemplate(scope, folder, resourcePaths, scalar.Value)
+                : FindFont(scope, folder, resourcePaths, scalar.Value);
+            return new YamlScalar(scalar.Source, scalar.Line, scalar.Column, resolved, scalar.IsPlain);
+        }
 
         YamlMap Layer(YamlMap layer) =>
             new(layer.Source, layer.Line, layer.Column, [.. layer.Entries.Select(e => e.Key == "src" ? e with { Value = Source(e.Value) } : e)]);
@@ -314,6 +386,13 @@ internal static class ThemeLayers
             [.. map.Entries.Select(e => e.Key == "page-templates" ? entry with { Value = new YamlMap(templates.Source, templates.Line, templates.Column, rewritten) } : e)]);
     }
 
+    /// <summary>
+    ///     Checks the <c>printmark-theme: 1</c> header of a theme file.
+    /// </summary>
+    /// <param name="map">The root map.</param>
+    /// <param name="name">The name for diagnostics.</param>
+    /// <param name="diagnostics">Receives the problem.</param>
+    /// <returns><see langword="true"/> when the header is right.</returns>
     private static bool CheckHeader(YamlMap map, string name, List<Diagnostic> diagnostics)
     {
         var version = map.Find("printmark-theme");
@@ -330,6 +409,13 @@ internal static class ThemeLayers
         return false;
     }
 
+    /// <summary>
+    ///     Reports a theme file whose root is not a map; nothing is reported when the root is missing (the reader already did).
+    /// </summary>
+    /// <param name="root">The root node, or <see langword="null"/>.</param>
+    /// <param name="name">The name for diagnostics.</param>
+    /// <param name="diagnostics">Receives the problem.</param>
+    /// <returns>Always <see langword="null"/>, so that a caller can return it.</returns>
     private static YamlMap? ReportNotMap(YamlNode? root, string name, List<Diagnostic> diagnostics)
     {
         if (root is not null && root is not YamlMap)
@@ -340,12 +426,22 @@ internal static class ThemeLayers
         return null;
     }
 
+    /// <summary>
+    ///     Removes the keys that describe a theme file and are not theme settings (the header, <c>extends</c>, and <c>name</c>).
+    /// </summary>
+    /// <param name="map">The root map.</param>
+    /// <returns>The map without those keys.</returns>
     private static YamlMap StripHeader(YamlMap map) =>
         new(map.Source, map.Line, map.Column, [.. map.Entries.Where(entry => entry.Key is not ("printmark-theme" or "extends" or "name"))]);
 
     /// <summary>
     ///     Rewrites the face paths of <c>fonts</c> to paths that exist, so that the origin of a font survives merging.
     /// </summary>
+    /// <param name="map">The theme tree.</param>
+    /// <param name="scope">The file scope.</param>
+    /// <param name="folder">The folder of the file that holds the tree.</param>
+    /// <param name="resourcePaths">The resource folders.</param>
+    /// <returns>The tree with the font paths rewritten.</returns>
     private static YamlMap ResolveFonts(YamlMap map, Scope scope, string folder, IReadOnlyList<string> resourcePaths)
     {
         if (map.Find("fonts") is not { Value: YamlMap fonts } fontsEntry)
@@ -378,6 +474,18 @@ internal static class ThemeLayers
             [.. map.Entries.Select(entry => entry.Key == "fonts" ? fontsEntry with { Value = rewritten } : entry)]);
     }
 
+    /// <summary>
+    ///     Finds the path of a font or an image that has no field: the first folder (the folder of the file, then the
+    ///     resource folders) in which the file exists.
+    /// </summary>
+    /// <param name="scope">The file scope.</param>
+    /// <param name="folder">The folder of the file that names the resource.</param>
+    /// <param name="resourcePaths">The resource folders.</param>
+    /// <param name="text">The path as written.</param>
+    /// <returns>
+    ///     The path of the file where it exists; else the path against the first folder where the text is a valid path, so
+    ///     that a later problem names a path that includes the origin; else the text.
+    /// </returns>
     private static string FindFont(Scope scope, string folder, IReadOnlyList<string> resourcePaths, string text)
     {
         var first = string.Empty;
@@ -398,6 +506,58 @@ internal static class ThemeLayers
         return first.Length == 0 ? text : first;
     }
 
+    /// <summary>
+    ///     Tests whether an image path has a field (such as <c>{part.hero}</c>), which is known only when pages are laid
+    ///     out. The text <c>${.}</c> (the folder of the file) is not a field.
+    /// </summary>
+    /// <param name="text">The path as written.</param>
+    /// <returns><see langword="true"/> when the path has a field.</returns>
+    private static bool HasField(string text) =>
+        text.Replace("${.}", string.Empty, StringComparison.Ordinal).Contains('{', StringComparison.Ordinal);
+
+    /// <summary>
+    ///     Anchors an image path with a field to the folder that its static folder part names: the file that the field
+    ///     chooses is only known when pages are laid out, but the folder of a theme-local image is known now. The first
+    ///     folder (the folder of the theme file, then the resource folders) that holds the static folder part wins, so a
+    ///     nested theme finds its own images and not those of another theme with the same relative path; a path with no
+    ///     static folder part, or that no folder holds, is anchored to the folder of the theme file.
+    /// </summary>
+    /// <param name="scope">The file scope.</param>
+    /// <param name="folder">The folder of the theme file that names the image.</param>
+    /// <param name="resourcePaths">The resource folders.</param>
+    /// <param name="text">The path as written, with a field.</param>
+    /// <returns>The path with the folder in front, still holding the field; the text when it is not a valid path.</returns>
+    private static string FindTemplate(Scope scope, string folder, IReadOnlyList<string> resourcePaths, string text)
+    {
+        var open = text.IndexOf('{', StringComparison.Ordinal);
+        var slash = text[..open].LastIndexOfAny(['/', '\\']);
+        var directory = slash > 0 ? text[..slash] : string.Empty;
+        var first = string.Empty;
+        foreach (var baseFolder in new[] { folder }.Concat(resourcePaths))
+        {
+            if (!ProjectPaths.TryResolve(text, baseFolder, folder, out var candidate, out _))
+            {
+                continue;
+            }
+
+            first = first.Length == 0 ? candidate : first;
+            if (directory.Length > 0
+                && ProjectPaths.TryResolve(directory, baseFolder, folder, out var staticFolder, out _)
+                && FolderExists(scope, staticFolder))
+            {
+                return candidate;
+            }
+        }
+
+        return first.Length == 0 ? text : first;
+    }
+
+    /// <summary>
+    ///     Tests whether a file exists, treating a refusal or a malformed path as "no".
+    /// </summary>
+    /// <param name="scope">The file scope.</param>
+    /// <param name="path">The path.</param>
+    /// <returns><see langword="true"/> when the scope allows the question and the file exists.</returns>
     private static bool Exists(Scope scope, string path)
     {
         try
@@ -410,6 +570,33 @@ internal static class ThemeLayers
         }
     }
 
+    /// <summary>
+    ///     Tests whether a folder exists, treating a refusal or a malformed path as "no".
+    /// </summary>
+    /// <param name="scope">The file scope.</param>
+    /// <param name="path">The path.</param>
+    /// <returns><see langword="true"/> when the scope allows the question and the folder exists.</returns>
+    private static bool FolderExists(Scope scope, string path)
+    {
+        try
+        {
+            return scope.TryFolderExists(path, out var exists, out _) && exists;
+        }
+        catch (Exception ex) when (ex is PathException or IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    ///     Reads a theme file through the scope, reporting a file that cannot be read.
+    /// </summary>
+    /// <param name="scope">The file scope.</param>
+    /// <param name="path">The path as written.</param>
+    /// <param name="name">The name for diagnostics.</param>
+    /// <param name="diagnostics">Receives the problem.</param>
+    /// <param name="text">Receives the text.</param>
+    /// <returns><see langword="true"/> when the file was read.</returns>
     private static bool TryRead(Scope scope, string path, string name, List<Diagnostic> diagnostics, out string text)
     {
         text = string.Empty;
@@ -443,12 +630,37 @@ internal static class ThemeLayers
         return false;
     }
 
+    /// <summary>
+    ///     Creates an error diagnostic.
+    /// </summary>
+    /// <param name="code">The diagnostic code.</param>
+    /// <param name="message">The message.</param>
+    /// <param name="source">The file the problem is in.</param>
+    /// <param name="line">The line, or null.</param>
+    /// <returns>The diagnostic.</returns>
     private static Diagnostic Problem(string code, string message, string source, int? line = null) =>
         new(DiagnosticSeverity.Error, code, message, source, line);
 
+    /// <summary>
+    ///     Creates a map entry for a layer that the code builds (not read from a file).
+    /// </summary>
+    /// <param name="key">The key.</param>
+    /// <param name="value">The value.</param>
+    /// <returns>The entry.</returns>
     private static YamlEntry Entry(string key, YamlNode value) => new(key, 1, 1, value);
 
+    /// <summary>
+    ///     Creates a map for a layer that the code builds from the command line.
+    /// </summary>
+    /// <param name="entries">The entries.</param>
+    /// <returns>The map.</returns>
     private static YamlMap Map(params YamlEntry[] entries) => new(CommandLineSource, 1, 1, entries);
 
+    /// <summary>
+    ///     Creates a plain scalar for a layer that the code builds.
+    /// </summary>
+    /// <param name="value">The text.</param>
+    /// <param name="source">The source named in diagnostics; the command line by default.</param>
+    /// <returns>The scalar.</returns>
     private static YamlScalar Scalar(string value, string source = CommandLineSource) => new(source, 1, 1, value, true);
 }

@@ -44,21 +44,27 @@ Constructs and their treatment:
 | Fenced code, with attributes | `CodeBlock` with language and `CodeOptions` | none |
 | Fence of a diagram language | `FigureBlock` plus fallback code | none |
 | Fenced div | `Admonition` | none |
-| Pipe table, grid table | `TableBlock` | `PM0001` (Info), block in a cell |
+| Pipe table, grid table | `TableBlock` | `PM0001` (Info), row span or block in a cell |
 | `Table:` or `:` paragraph by a table | the caption of the table | none |
 | Image alone in a paragraph | `FigureBlock` of a file | `PM0002` if remote (text) |
 | Image inside text | its alternative text, or `[image]` | `PM0002` |
 | Absolute web or mail link | `Link` with normalized address | none |
-| Link to a heading or file inside | `Link` with the heading destination | `PM0028` if not found |
-| Link to a file outside | `Link` with an address under the base | `PM0006` without a base |
-| Any other link target | its text (the target if no text) | `PM0006` |
+| Link to a heading or file inside | `Link` with the heading destination | `PM0028` if not found (error if strict) |
+| Link to a file outside | `Link` with an address under the base | `PM0006` without a base (error if strict) |
+| Any other link target | its text (the target if no text) | `PM0006` (error if strict) |
 | Front matter, definitions, comments | dropped (front matter goes to the caller) | none |
 | HTML block | a paragraph with the text content | `PM0003` |
 | Inline HTML tag | tag dropped, text kept | `PM0004` |
 | Footnote reference and definition | label in brackets, paragraph | `PM0005` |
 | Unknown construct, nesting too deep | its text, or dropped | `PM0007` |
 
-The severity of a diagnostic is a warning unless stated: `PM0001` is an Info, and `PM0028` is an error in strict mode.
+The severity of a diagnostic is a warning unless stated: `PM0001` is an Info. Strict mode (the `Strict` flag of the
+`LinkTargets` that the caller passes) makes every unresolved link an error, without exception: `PM0006` (a target that
+cannot be linked: an unsafe scheme, an absolute or invalid path, or a file outside the document without a base address)
+as well as `PM0028` (a heading or file of the document that is not found), also for plain Markdown files that have no
+project. The links that resolve report nothing in either mode. The parser changes only these link diagnostics; the other
+strict rules (unknown and ignored project keys) belong to the project loader, and warnings found later, at layout time,
+stay warnings.
 
 ### Key Methods
 
@@ -80,11 +86,14 @@ Converts blocks recursively and inlines by a flat switch on the Markdig type. No
   the inline construct itself, taken from the position that Markdig records for the inline, so a long paragraph points
   at the right line. A table row uses the line of the row.
 - Text runs: adjacent text is merged, so layout sees whole runs and an escape or entity does not split a word.
-- Heading identifiers: lower-case letters, digits, and underscores are kept, runs of whitespace and hyphens become one
-  hyphen, other punctuation is dropped, and a repeated identifier gets the first free numeric suffix (`intro`,
-  `intro-1`, `intro-2`); a heading without letters or digits gets the base identifier `heading`, so every identifier is
-  non-empty and unique across all sources. The anchor and destination come from the anchor table of the source
-  (`AnchorSlug`): the GitHub slug made unique within its file, or the identifier written as `{#id}`.
+- Heading identifiers: the base identifier is the GitHub slug of `AnchorSlug.Slug` applied to the plain text of the
+  heading, the same algorithm that makes the anchors that links use, so that the identifier and the anchor cannot
+  disagree: the text is trimmed and made lower case, letters, digits, marks, underscores, and hyphens are kept, spaces
+  and tabs become hyphens, and other punctuation is dropped. Runs of hyphens are preserved, not merged (`A  --  B` gives
+  `a------b`). A repeated identifier gets the first free numeric suffix (`intro`, `intro-1`, `intro-2`); a heading
+  without anything to keep gets the base identifier `heading`, so every identifier is non-empty and unique across all
+  sources. The anchor and destination come from the anchor table of the source (`AnchorSlug`): the GitHub slug made
+  unique within its file, or the identifier written as `{#id}`.
 - Links: an address that parses as an absolute URI with scheme `http`, `https`, or `mailto` is stored in its normalized
   form (`Uri.AbsoluteUri`, ASCII). Any other target is resolved against the folder of the file that holds the link
   (`ResolveRelative`): a path is made absolute with the rules of the project paths and looked up among the sources
@@ -92,8 +101,11 @@ Converts blocks recursively and inlines by a flat switch on the Markdig type. No
   fragment, else the heading that the fragment names, tried case-insensitively and percent-decoded); a file outside the
   document gives `LinkTargets.MakeUrl` (null without a base address); anything else (a scheme, a rooted path, a drive
   letter) is unsupported. A link without text shows its address. A link that cannot be followed is replaced by its
-  text, or by the target as written when it has no text, so that nothing disappears.
-- Code: line endings are normalized to line feeds and trailing blank lines at the end of the block are removed; every
+  text, or by the target as written when it has no text, so that nothing disappears. In strict mode the diagnostic of
+  every such link, an unsupported target as well as a file outside the document without a base address, has the severity
+  Error; the severity is chosen once, from the `Strict` flag, before any target is examined.
+- Code: line endings are normalized to line feeds (CRLF and a lone CR both become LF, also for the text of a source that
+  is nested too deeply to parse) and trailing blank lines at the end of the block are removed; every
   other character, space, and blank line is kept as written. The language is the first word of the info string, or the
   first class of an attribute block (`{.cs font-size=8pt}`); the remaining words are attributes (`ParseAttributes`:
   `key=value` pairs whose value may be quoted, and bare words as switches) that `ReadCodeOptions` turns into
@@ -107,14 +119,18 @@ Converts blocks recursively and inlines by a flat switch on the Markdig type. No
   is kept as the fallback.
 - Tables: Markdig's pipe and grid tables become `TableBlock`: header rows are the rows Markdig marks as header, column
   alignment comes from the separator row, a cell keeps the inlines of its paragraphs (separated by hard breaks), the
-  column span is kept, and block content in a cell is written as plain text once per table with `PM0001`. Relative
+  column span is kept, and block content in a cell is written as plain text once per table with `PM0001`. A row span
+  is not supported (only column spans are promised): the cell stays in its own row and the fallback is reported once per
+  table with `PM0001` (Info), naming the source and the line of the table. Relative
   column widths are used only when the longest line of the table is longer than 72 characters (the Pandoc rule).
   A paragraph that starts with `Table:` or `: ` directly before or after a table (and the table has no caption yet)
   is that table's caption, without the prefix and without a trailing `{#label}`.
 - Admonitions: the text after the opening colons of a fenced div gives the kind (the first word, the `custom-style`, or
   the first class; lower case, spaces as hyphens) and an optional `title`.
 - Comments: an HTML comment is dropped silently, both as a block and inside a line of text, because it is invisible by
-  definition; every other HTML construct is reported.
+  definition; every other HTML construct is reported. The visible text of an HTML block is what remains after the tags
+  are removed (`StripTags`, each tag replaced by a space); the scan is aware of quotes, so a `>` inside a quoted
+  attribute value (`title="a > b"`) does not end the tag, while a `>` in the text between tags is kept.
 - Emphasis: one delimiter is emphasis, two are strong, more are strong around emphasis, and a tilde is strikethrough.
 - Nesting limit: blocks nested deeper than 64 levels are cut off with a diagnostic so that hostile input cannot exhaust
   the stack.
@@ -125,7 +141,8 @@ Markdown has no syntax errors, so the parser reports only argument misuse by exc
 that nests beyond its own limit with an `ArgumentException`; the parser catches exactly that, keeps the whole source as
 one code block, and reports it (`PM0007`), so one pathological file never stops a document. Every other problem is a
 diagnostic with the severity given in the table above (`Warning` unless stated; `Info` for table content; `Error` for a
-link target that is not found in strict mode) that carries the source name and the one-based line; nothing is logged or
+link target that cannot be resolved in strict mode, `PM0006` and `PM0028`) that carries the source name and the
+one-based line; nothing is logged or
 printed by the unit.
 
 ### Dependencies

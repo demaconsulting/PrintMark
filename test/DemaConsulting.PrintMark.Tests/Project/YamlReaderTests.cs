@@ -69,6 +69,7 @@ public class YamlReaderTests
     [InlineData("a: ~\n")]
     [InlineData("a: null\n")]
     [InlineData("a: Null\n")]
+    [InlineData("a: NULL\n")]
     public void YamlReader_Read_NullValue_IsRejectedWithAdvice(string text)
     {
         // Act: read the null
@@ -81,6 +82,46 @@ public class YamlReaderTests
         Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity);
         Assert.Equal(1, diagnostic.Line);
         Assert.Contains("none", diagnostic.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that every plain null spelling is rejected as a map key too, not only as a value, while the same word
+    ///     quoted is an ordinary text key (finding YamlReader#2).
+    /// </summary>
+    [Theory]
+    [InlineData("~: 1\n")]
+    [InlineData("null: 1\n")]
+    [InlineData("Null: 1\n")]
+    [InlineData("NULL: 1\n")]
+    [InlineData("x: 0\n~: 1\n")]
+    public void YamlReader_Read_NullKey_IsRejected(string text)
+    {
+        // Act
+        var (node, diagnostics) = Read(text);
+
+        // Assert: one PM0012 error that names a null key
+        Assert.Null(node);
+        var diagnostic = Assert.Single(diagnostics);
+        Assert.Equal((DiagnosticCodes.ProjectFileProblem, DiagnosticSeverity.Error), (diagnostic.Code, diagnostic.Severity));
+        Assert.Contains("null", diagnostic.Message, StringComparison.Ordinal);
+        Assert.Equal(text.Count(c => c == '\n'), diagnostic.Line);
+    }
+
+    /// <summary>
+    ///     Proves that a quoted null word as a key is text.
+    /// </summary>
+    [Theory]
+    [InlineData("\"Null\": 1\n", "Null")]
+    [InlineData("'NULL': 1\n", "NULL")]
+    [InlineData("\"null\": 1\n", "null")]
+    public void YamlReader_Read_QuotedNullKey_IsText(string text, string key)
+    {
+        // Act
+        var (node, diagnostics) = Read(text);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.Equal(key, Assert.IsType<YamlMap>(node).Entries[0].Key);
     }
 
     /// <summary>
@@ -170,6 +211,64 @@ public class YamlReaderTests
         var (node, diagnostics) = Read(over);
         Assert.Null(node);
         Assert.Contains("deeper", Assert.Single(diagnostics).Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the three limits are inclusive: exactly the limit is accepted (text of 1,048,576 characters, 50,000
+    ///     nodes, 32 levels) and one more is rejected (finding Project#2, work item A-4).
+    /// </summary>
+    [Fact]
+    public void YamlReader_Read_LimitsAreInclusive_ExactlyTheLimitIsAccepted()
+    {
+        // Arrange: a comment of exactly the size cap, a list of exactly the node cap (the list counts as one node), and the depth cap
+        var sizeAtLimit = "#" + new string('x', YamlReader.MaxTextLength - 1);
+        var nodesAtLimit = "[" + string.Join(',', Enumerable.Repeat("1", YamlReader.MaxNodes - 1)) + "]";
+        var depthAtLimit = string.Concat(Enumerable.Repeat("[", YamlReader.MaxDepth)) + string.Concat(Enumerable.Repeat("]", YamlReader.MaxDepth));
+
+        // Act
+        var size = Read(sizeAtLimit);
+        var nodes = Read(nodesAtLimit);
+        var depth = Read(depthAtLimit);
+
+        // Assert: the numbers are the documented ones, and nothing at the limit is reported
+        Assert.Equal((1_048_576, 50_000, 32), (YamlReader.MaxTextLength, YamlReader.MaxNodes, YamlReader.MaxDepth));
+        Assert.Empty(size.Diagnostics);
+        Assert.Empty(nodes.Diagnostics);
+        Assert.Equal(YamlReader.MaxNodes - 1, Assert.IsType<YamlSequence>(nodes.Node).Items.Count);
+        Assert.Empty(depth.Diagnostics);
+    }
+
+    /// <summary>
+    ///     Proves that a document with tags, anchors, nulls, and the limits all fails with the same code and a line, so
+    ///     that every rejection class of the hostile-input requirement is visible in one place.
+    /// </summary>
+    [Fact]
+    public void YamlReader_Read_EveryRejectionClass_ReportsPM0012WithALine()
+    {
+        // Arrange: one hostile text per class
+        var texts = new[]
+        {
+            "a: !!binary x\n",
+            "a: &x 1\n",
+            "a: *x\n",
+            "a: ~\n",
+            "~: 1\n",
+            "<<: {a: 1}\n",
+            "a: 1\na: 2\n",
+            "#" + new string('x', YamlReader.MaxTextLength),
+            "[" + string.Join(',', Enumerable.Repeat("1", YamlReader.MaxNodes)) + "]",
+            string.Concat(Enumerable.Repeat("[", YamlReader.MaxDepth + 1)) + string.Concat(Enumerable.Repeat("]", YamlReader.MaxDepth + 1))
+        };
+
+        // Act / Assert
+        foreach (var text in texts)
+        {
+            var (node, diagnostics) = Read(text);
+            Assert.Null(node);
+            var diagnostic = Assert.Single(diagnostics);
+            Assert.Equal((DiagnosticCodes.ProjectFileProblem, DiagnosticSeverity.Error), (diagnostic.Code, diagnostic.Severity));
+            Assert.True(diagnostic.Line > 0);
+        }
     }
 
     /// <summary>
@@ -327,5 +426,29 @@ public class YamlReaderTests
         Assert.Contains("'quoted' must be true or false", diagnostics[0].Message, StringComparison.Ordinal);
         Assert.Contains("from 1 to 5", diagnostics[1].Message, StringComparison.Ordinal);
         Assert.Contains("must be text, not a list", diagnostics[2].Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that only a plain number has numeric meaning: a quoted number is text and the binder refuses it where a
+    ///     whole number is needed (finding YamlReader#1), while the plain number is accepted at both ends of the range.
+    /// </summary>
+    [Fact]
+    public void YamlBinder_AsInt_QuotedNumber_IsRefusedAndPlainNumberAccepted()
+    {
+        // Arrange
+        var (node, _) = Read("plain: 5\nquoted: \"5\"\nsingle: '5'\nlow: 1\n");
+        var map = (YamlMap)node!;
+        var diagnostics = new List<Diagnostic>();
+        var binder = new YamlBinder(diagnostics);
+
+        // Act
+        var accepted = (binder.AsInt(map.Find("plain")!.Value, "'plain'", 1, 5), binder.AsInt(map.Find("low")!.Value, "'low'", 1, 5));
+        var refused = new[] { binder.AsInt(map.Find("quoted")!.Value, "'quoted'", 1, 5), binder.AsInt(map.Find("single")!.Value, "'single'", 1, 5) };
+
+        // Assert
+        Assert.Equal((5, 1), accepted);
+        Assert.All(refused, Assert.Null);
+        Assert.Equal([2, 3], diagnostics.Select(d => d.Line ?? 0));
+        Assert.All(diagnostics, d => Assert.Contains("whole number from 1 to 5", d.Message, StringComparison.Ordinal));
     }
 }

@@ -17,9 +17,12 @@ concern it.
 All model types are immutable records in the `DemaConsulting.PrintMark` namespace and internal to the assembly.
 Collections are exposed as read-only lists, and each type takes its own copy of every collection it is given: in the
 constructor and when a variant is derived with `with` (a record's `init` accessor copies the list that is set), and an
-attribute bag is copied into a frozen dictionary. A producer that changes its own list after handing it over therefore
-cannot change the model, so a model that one stage hands to the next cannot change underneath it. The copies are made by
-the internal helper `ReadOnlyCopy` in the same file.
+attribute bag is copied into a frozen dictionary. This includes the lists that are easy to overlook: the
+`Highlight` ranges of `CodeOptions` and the `Blocks` of an `Admonition`, which keep a private backing field that is
+filled by `ReadOnlyCopy` in the constructor and in the `init` accessor, exactly as the lists of the other types. A
+producer that changes its own list after handing it over therefore cannot change the model, so a model that one stage
+hands to the next cannot change underneath it. The copies are made by the internal helper `ReadOnlyCopy` in the same
+file.
 
 | Type | Kind | Fields |
 | --- | --- | --- |

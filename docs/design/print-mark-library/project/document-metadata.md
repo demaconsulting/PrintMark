@@ -20,7 +20,10 @@ consistent.
 - **`MetaMap`** (public): `Entries` in the order first added, `Empty`, `Merge(over)` (maps merge by key, recursively; a
   text or a list of `over` replaces), and `With(path, value)` (a copy with a value set, creating maps for missing
   segments; a numeric segment addresses an item of an existing list; a node that cannot hold the segment is replaced by
-  a map).
+  a map). The insertion order is a guarantee by design: the entries are stored in an `OrderedDictionary` (an ordered
+  collection with a key index), never in a hash table whose enumeration order is not specified. A key that is added
+  again keeps its first place and takes the last value; `Merge` keeps the keys of the lower map first and appends new
+  keys of the upper map in their order; `With` keeps the place of an existing key and appends a new one.
 - **`PdfInfo`** (record, internal): `Title`, `Author`, `Subject`, `Keywords`, `Language`.
 - **`DocumentMetadata`** (static, internal): `FromYaml`, `FromRoot`, `Layer`, `ToPdfInfo`, and `TextOf`.
 
@@ -29,11 +32,17 @@ keeps the last value.
 
 #### Key Methods
 
+##### MetaValue.TryGet(path, out value)
+
+Parameters: `path` (`string`, not null; an empty string is the value itself) and the found `value`. A null path raises
+`ArgumentNullException`. A segment is a map key or a zero-based list index; an index that is past the end, negative, or
+not a number, a key that is not in the map, and a segment below a text all make the result false with no value.
+
 ##### DocumentMetadata.FromYaml(node) and FromRoot(root, diagnostics, severity)
 
 `FromYaml` converts scalars to `MetaScalar` (the plain word `none` becomes empty text, the file is the origin),
-sequences to `MetaList`, and maps to `MetaMap`. `FromRoot` accepts a map or no node (an empty file) and reports any
-other root as `PM0012` with the given severity.
+sequences to `MetaList`, and maps to `MetaMap`. `FromRoot` accepts a map or no node (an empty file, giving an empty map)
+and reports any other root as `PM0012` with the given severity, giving an empty map.
 
 ##### DocumentMetadata.Layer(levels)
 
@@ -42,8 +51,10 @@ Folds the maps from the lowest to the highest with `Merge`, so the later map alw
 ##### DocumentMetadata.ToPdfInfo(metadata)
 
 `Title` from `title`; `Subject` from `subject`, else `description`; `Language` from `language`, else `lang`; `Author`
-from the names in `author` (a text, a list of text, or a list of maps with `name`), joined with a comma and a space;
-`Keywords` from a list of text or one comma-separated text. A blank value counts as absent.
+from the names in `author` (a text, a list of text, a map with `name`, or a list whose items are texts or maps with
+`name`; blank and nameless items are skipped), joined with a comma and a space; `Keywords` from a list of text or one
+comma-separated text. A blank value counts as absent, so the fallback key is used when the preferred one is blank; when
+both are set the preferred key wins.
 
 #### Error Handling
 

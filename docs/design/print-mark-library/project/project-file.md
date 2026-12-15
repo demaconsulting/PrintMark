@@ -20,20 +20,25 @@ with values and never with text.
 - **`ProjectFile`** (record): `Path`, `Folder`, `Output` (template), `Language`, `MetadataFiles`, `Metadata`,
   `ThemeFiles`, `Overrides` (node tree), `ResourcePath`, `NumberHeadings`, `Runs`, `FirstPageSide`, `Strict`, and
   `Parts`, plus `HeadingDepth`, `TocDepth`, `TocTitle`, `HasPageRuns`, `LinkBaseUrl`, `LinkRootFolder`, `PdfA`, and
-  `Attachments`.
+  `Attachments`. The page runs and the layout are used by the compiler (the page labels and the side of the first
+  page); the theme files, the `overrides` node tree, and the resource path are carried to the theme layering step.
 - **`PartSpec`** (record): `Id`, `Kind` (`PartKind`: content, cover, back cover, table of contents, list of figures,
   list of tables, signatories, revisions), `Template`, `FirstTemplate`, `Start` (`PartStart`: any, next, recto, verso),
   `Run`, `Restart`, `Sources` (the entries as written, later the matched files), `EachFile`, `Numbered`, and for
-  generated kinds `Title`, `Depth`, `Groups`, `Anchors`, and `SignatureFields`.
+  generated kinds `Title`, `Depth`, `Groups`, `Anchors`, and `SignatureFields`. Every kind is laid out and rendered: a
+  content part holds files, covers and back covers are template-only pages, and the generated kinds are built from the
+  rest of the document (the comments of `DocumentSpec` say so).
 - **`RunSpec`** (record): `Style` (`PageNumberStyle`), `Start`, `Blanks` (`BlankPolicy`), `Prefix`.
 - **`OutputSpec`**, **`DocumentSpec`**: the output template and path; the metadata, parts, runs, theme, output, and
   strictness that the pipeline works from.
 - **`AttachmentSpec`**, **`AttachmentEntry`**, **`AttachmentFile`**: the `attachments` key, one extra file of it, and a
-  file that is read (name, bytes, media type, description, relationship); `AttachmentFile.NameOf`, `MediaTypeOf`, and
-  `TryParseRelationship` are its helpers.
+  file that is read (name, bytes, media type, description, relationship); `AttachmentFile.NameOf`, `NameIn`,
+  `CommonFolder`, `IsValidName`, `MediaTypeOf`, and `TryParseRelationship` are its helpers (`NameIn` and `CommonFolder`
+  make names relative to a folder, and are used by the loader; `IsValidName` is used by the parser).
 
-Invariants: every path of a `ProjectFile` is resolved; a model exists only when the file had no error; the part ids are
-unique; every part joins a run that exists (the implicit run `main` always does).
+Invariants: every path of a `ProjectFile` is resolved; a model exists only when the file had no error; a model has at
+least one content part with files; the part ids are non-empty and unique; every part joins a run that exists (the
+implicit run `main` always does); every attachment name that was written is a relative name.
 
 #### Key Methods
 
@@ -41,16 +46,35 @@ unique; every part joins a run that exists (the implicit run `main` always does)
 
 Reads the map with a `YamlBinder`: warns about unknown keys, checks `printmark` is `1`, reads each top-level key
 (output, language, strict, link base address, metadata files, theme files, resource path, inline metadata, heading
-numbers, page runs, layout, parts or files, toc defaults, `pdfa`, and `attachments`), and applies the top-level `toc`
-defaults to the table of contents parts. It reports an error for a part that joins an undefined run. When any error was
-added by this call it returns null; otherwise the model.
+numbers and their depth, page runs, layout, parts or files, toc defaults, `pdfa`, and `attachments`), and applies the
+top-level `toc` defaults to the table of contents parts. It reports an error for a part that joins an undefined run. A
+project without usable content is an error (see *ReadParts*). When any error was added by this call it returns null;
+otherwise the model.
+
+##### ReadParts
+
+Reads `files` or `parts` (both, or neither, is an error). The shorthand `files` list makes one content part named
+`body`; an empty list is the error "The project has no content: 'files' lists no file". With `parts`, every part is
+read; because generated parts (contents, lists, signatories, revisions) and covers need something to list or frame, at
+least one content part with files is required, and a list of parts without one is the error "The project has no
+content: 'parts' needs at least one content part with files". Both errors are PM0012 at the line of the list, so a
+project with nothing to print is refused here once, and the loader does not have to guess.
 
 ##### ReadPart
 
 Reads one part: the kind (default content), then every key valid for some kind but not this one is an error that names
 the kind, then unknown keys warn. A generated kind (toc and the lists) reads `start`, `restart`, `title`, `depth`; a
 signatories or revisions part reads its own keys; a content part needs `files`, and reads `each-file` and `numbered`.
-Missing `id` becomes `part-{index}`.
+A missing `id` becomes `part-{index}`; an `id` that is empty or only white space is an error at the line of the `id`
+(an empty identifier could not name the part in diagnostics or fields), and a repeated `id` is an error.
+
+##### ReadAttachments
+
+Reads the switches, the default relationship, and the extra files (a path, or a map with `path`, `name`, `description`,
+`media-type`, `relationship`). A `name` is checked with `AttachmentFile.IsValidName` when the file is read: an empty
+name, a rooted or drive-relative name, a name with an empty part, `.`, or `..` part, and a name with `:` or a control
+character is a PM0012 error at the line of the name, so such a name never reaches the file scope or the PDF file and
+cannot raise an exception later. A relative name is kept as written.
 
 ##### ProjectPaths.TryResolve(text, baseFolder, fileFolder, out resolved, out problem)
 
@@ -61,9 +85,10 @@ contained the token, or that is rooted, is not joined to the base folder; the re
 #### Error Handling
 
 All problems are diagnostics added to the list the caller gives: errors for values that are wrong (shape, range, allowed
-words, missing files in a content part, duplicate ids, an undefined run), warnings for unknown keys. The parser never
-throws for the content of a file. A `ProjectFile` is not created after an error, so later steps cannot work on a model
-that differs from what was written.
+words, a number written as text, missing files in a content part, a project without content, empty or duplicate ids, an
+unsafe attachment name, an undefined run), warnings for unknown keys. The parser never throws for the content of a
+file. A `ProjectFile` is not created after an error, so later steps cannot work on a model that differs from what was
+written. Numbers are read only from plain scalars: a quoted number is text and is refused where a number is needed.
 
 #### Dependencies
 

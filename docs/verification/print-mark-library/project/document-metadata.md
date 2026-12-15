@@ -20,11 +20,17 @@ that changes when a copy is made, or a wrong mapping to the PDF information is a
 
 #### Test Scenarios
 
-- `DocumentMetadata_TryGet_DottedPath_FindsNestedValues`: map keys and list indexes reach nested values; missing paths
-  are reported.
+- `DocumentMetadata_TryGet_DottedPath_FindsNestedValues`: map keys and list indexes reach nested values, with their
+  origin; missing paths are reported and the empty path is the tree itself.
+- `DocumentMetadata_TryGet_PathBoundaries_NullThrowsAndOutOfRangeFindsNothing`: a null path raises
+  `ArgumentNullException`; the last list index is found and an index past the end, a negative index, a non-numeric
+  segment on a list, and an empty trailing segment find nothing.
 - `DocumentMetadata_Flatten_Tree_GivesSortedDottedPaths`: every text value by sorted dotted path.
 - `MetaMap_With_DottedPath_SetsNestedValueWithoutChangingOriginal`: nested paths create maps, list items are addressed,
-  and the original is unchanged.
+  the original is unchanged, and a path with an empty segment is refused.
+- `MetaMap_Entries_KeepFirstAddedOrderThroughMergeAndWith`: with keys that no sort or hash order would give in that
+  sequence, the entries stay in the order first added through creation (a repeated key keeps its place and takes the
+  last value), `Merge`, and `With`.
 - `DocumentMetadata_FromYaml_NoneKeyword_BecomesEmptyText`: the plain word `none` is empty text and an empty file is an
   empty map.
 - `DocumentMetadata_FromRoot_ListRoot_ReportsProblem`: a root that is not a map is reported with the given severity.
@@ -34,3 +40,11 @@ that changes when a copy is made, or a wrong mapping to the PDF information is a
   language from `lang`, and keywords as a list.
 - `DocumentMetadata_ToPdfInfo_ScalarKeywordsAndNothingElse_MapsKeywordsOnly`: comma-separated keywords and absent
   fields.
+- `DocumentMetadata_ToPdfInfo_BlankAndPrecedence_FallBackInOrder`: a blank subject or language falls back to the
+  description or `lang`, a blank title and author give nothing, and the preferred key wins when both are set.
+- `DocumentMetadata_ToPdfInfo_AuthorShapes_MapToNames`: one text, a list of texts, a list of maps with a name, one map
+  with a name, and a mixed list in which blank and nameless entries are skipped each give the joined names.
+
+The parsing of front matter from a Markdown file is not a scenario of this unit: it is verified by
+`MarkdownParser_Parse_FrontMatter_SurfacedWithOffsetAndNotPrinted` in `MarkdownParserTests.cs`, which belongs to the
+Markdown parser unit.

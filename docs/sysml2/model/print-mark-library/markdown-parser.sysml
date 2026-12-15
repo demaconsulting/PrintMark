@@ -2,14 +2,16 @@ package PrintMarkLibrary_MarkdownParser {
     private import SoftwareItemMetadata::*;
 
     part def MarkdownParser {
-        doc /* Turns Markdown sources into the document model with Markdig (tables, figures, diagrams, code fence options, admonitions, and links between the files of a document included), replacing unsupported constructs by readable text and reporting them as diagnostics. */
+        doc /* Turns Markdown sources into the document model with Markdig (tables, figures, diagrams, code fence options, admonitions, and links between the files of a document included), replacing unsupported constructs by readable text and reporting them as diagnostics; in strict mode every link that cannot be resolved is an error. Heading identifiers and anchors come from one algorithm (the GitHub slug of AnchorSlug). */
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.PrintMark/MarkdownParser.cs");
             testFiles = (
                 "test/DemaConsulting.PrintMark.Tests/MarkdownParserTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/MarkdownParserTableTests.cs",
-                "test/DemaConsulting.PrintMark.Tests/MarkdownParserFigureTests.cs");
+                "test/DemaConsulting.PrintMark.Tests/MarkdownParserFigureTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Navigation/MarkdownParserLinkTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/CodeBlockTests.cs");
             designFiles = ("docs/design/print-mark-library/markdown-parser.md");
             verificationFiles = ("docs/verification/print-mark-library/markdown-parser.md");
             requirementFiles = ("docs/reqstream/print-mark-library/markdown-parser.yaml");

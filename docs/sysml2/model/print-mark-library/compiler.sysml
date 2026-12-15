@@ -30,7 +30,7 @@ package PrintMarkLibrary_Compiler {
     }
 
     attribute def CompileOptions {
-        doc /* The choices a caller makes when compiling; every one is optional and has a default (language en-US and compressed streams; the paper size, justification, heading numbers, PDF/A level, and attaching of the sources follow the theme or the project when not given). */
+        doc /* The choices a caller makes when compiling; every one is optional and has a default (language en-US and compressed streams; the paper size, justification, heading numbers, PDF/A level, and attaching of the sources follow the theme or the project when not given; no file scope for pictures). A language or keyword list that is set, also en-US or an empty list, takes the place of the project's value. */
         attribute title : String [0..1];
         attribute author : String [0..1];
         attribute 'subject' : String [0..1];
@@ -44,8 +44,12 @@ package PrintMarkLibrary_Compiler {
         attribute compressStreams : Boolean;
         attribute pdfA : PdfALevel [0..1];
         attribute attachSources : Boolean [0..1];
-        // The base address that links to files outside the document are made absolute with
+        // The base address that links to files outside the document are made absolute with; it must be an absolute
+        // http or https address, which a compiler checks when it is created
         attribute linkBaseUrl : String [0..1];
+        // The scope of FileScope through which the pictures named in the Markdown are read; absent by default, so that a
+        // compilation reads no picture file and reports each picture as not found
+        attribute imageScope : SharedPackages::FileScope [0..1];
     }
 
     attribute def ProjectOverrides {
@@ -68,7 +72,7 @@ package PrintMarkLibrary_Compiler {
     }
 
     attribute def Diagnostic {
-        doc /* One problem or note reported while compiling, with a stable code of the form PM and four digits; the source and line are optional. */
+        doc /* One problem or note reported while compiling, with a stable code of the form PM and four digits; the source (never empty) and the line (at least 1) are optional. The invariants are enforced when a diagnostic is created or changed. */
         attribute severity : DiagnosticSeverity;
         attribute code : String;
         attribute 'message' : String;
@@ -105,15 +109,16 @@ package PrintMarkLibrary_Compiler {
                 "src/DemaConsulting.PrintMark/GeneratedParts.cs");
             testFiles = (
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerTests.cs",
-                "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerProjectTests.cs");
+                "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerProjectTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Rendering/PdfAAttachmentTests.cs");
             designFiles = ("docs/design/print-mark-library/compiler.md");
             verificationFiles = ("docs/verification/print-mark-library/compiler.md");
             requirementFiles = ("docs/reqstream/print-mark-library/compiler.yaml");
         }
 
         // The compiler drives the stages in order: load the project, parse, theme, layout, render; the accessibility and
-        // PDF/A checks of the finished file use PdfKit directly, and the files that it reads and writes go through the
-        // FileScope scope of the caller
+        // PDF/A checks of the finished file use PdfKit directly, and the files that it reads and writes (Markdown files,
+        // the PDF file, and the pictures through the image scope of the options) go through the FileScope scope of the caller
         dependency Compiler to PrintMarkLibrary_ProjectLoader::ProjectLoader;
         dependency Compiler to PrintMarkLibrary_DocumentMetadata::DocumentMetadata;
         dependency Compiler to PrintMarkLibrary_YamlReader::YamlReader;

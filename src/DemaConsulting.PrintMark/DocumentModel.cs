@@ -286,7 +286,23 @@ internal sealed record CodeOptions(
     int FirstLine,
     IReadOnlyList<LineRange> Highlight,
     bool? Wrap,
-    string? Caption);
+    string? Caption)
+{
+    /// <summary>
+    ///     The copied highlighted line ranges.
+    /// </summary>
+    private readonly IReadOnlyList<LineRange> _highlight = ReadOnlyCopy.Of(Highlight);
+
+    /// <summary>
+    ///     Gets the lines (as numbered by <c>FirstLine</c>) that stand out on a colored background: a read-only copy, so
+    ///     changing the list that was passed in later does not change the model.
+    /// </summary>
+    public IReadOnlyList<LineRange> Highlight
+    {
+        get => _highlight;
+        init => _highlight = ReadOnlyCopy.Of(value);
+    }
+}
 
 /// <summary>
 ///     A box that sets a note, warning, or similar apart from the text (a fenced div of Pandoc).
@@ -301,7 +317,22 @@ internal sealed record Admonition(
     string? Title,
     IReadOnlyList<Block> Blocks,
     string SourceName,
-    int Line) : Block(SourceName, Line);
+    int Line) : Block(SourceName, Line)
+{
+    /// <summary>
+    ///     The copied blocks.
+    /// </summary>
+    private readonly IReadOnlyList<Block> _blocks = ReadOnlyCopy.Of(Blocks);
+
+    /// <summary>
+    ///     Gets the content: a read-only copy, so changing the list that was passed in later does not change the model.
+    /// </summary>
+    public IReadOnlyList<Block> Blocks
+    {
+        get => _blocks;
+        init => _blocks = ReadOnlyCopy.Of(value);
+    }
+}
 
 /// <summary>
 ///     A horizontal rule separating parts of the document.

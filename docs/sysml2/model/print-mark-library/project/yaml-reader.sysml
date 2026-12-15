@@ -10,7 +10,7 @@ package PrintMarkLibrary_YamlReader {
     }
 
     attribute def YamlScalar :> YamlNode {
-        doc /* Text, with the knowledge of whether it was written plain (without quotes); the plain word none means deliberately empty. */
+        doc /* A scalar text with the knowledge of whether it was written plain (without quotes); the plain word none means deliberately empty, and only a plain scalar has numeric or truth meaning when a binder reads it. */
         attribute value : String;
         attribute isPlain : Boolean;
     }
@@ -26,7 +26,7 @@ package PrintMarkLibrary_YamlReader {
     }
 
     part def YamlReader {
-        doc /* Reads the restricted YAML of project, metadata, and front matter files into a tree with positions, rejects everything that could make a value mean something other than what it shows or exhaust the process, and gives typed access to the tree with diagnostics. */
+        doc /* Reads the restricted YAML of project, metadata, and front matter files into a tree with positions, rejects everything that could make a value mean something other than what it shows (anchors, aliases, tags, merge keys, null values and keys, duplicate keys) or exhaust the process (text over 1,048,576 characters, nesting over 32 levels, more than 50,000 nodes; each limit inclusive), and gives typed access to the tree with diagnostics. */
 
         metadata info : SoftwareInfo {
             sourceFiles = (

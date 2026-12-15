@@ -29,12 +29,21 @@ otherwise, and continues with `Build`. `LoadFiles` builds a model of one content
 
 ##### Build (private)
 
+`Build` is the one staged pipeline behind both kinds of load; it is kept in one place so that every project is read,
+checked, and reported the same way. Its intent is documented on the method (why the stages exist, the inputs and
+outputs, the diagnostics, and the strict rule). The stages run in this order because each needs the result of the one
+before:
+
 1. `strict` is the strict flag of the model or of the overrides.
-2. For each part: parts other than content are kept; a content part expands its entries one at a time (a literal entry
-   is kept as written; a pattern is globbed through the scope, in ordinal order, with a warning when it matches
-   nothing), reads each file once through the scope (a file listed twice is an error; an unreadable file is an error),
-   and gives the part the files that were read; with `each-file` one part per file is made (`{id}-{n}`, only the first
-   restarts the run).
+2. Expand the content parts to files and read every file. Parts other than content are kept. A content part expands
+   its entries one at a time (a literal entry is kept as written; a pattern is globbed through the scope, in ordinal
+   order). A pattern that matches nothing gives exactly one PM0012 warning that names the pattern and the part: the
+   loader drops the `NoMatch` report of the file scope, so the same fact is never reported twice. Each file is read once
+   through the scope; an unreadable file is an error. A file that is listed twice is an error, where "twice" is decided
+   by the identity of the file, not by the text of the path: `IdentityKey` uses the file identity of the scope (volume
+   and file index, the same for a link and a hard link) when it is available, else the real path, and the keys are
+   compared with `PathIdentity.Comparer`, which follows the case rules of the platform (case-insensitive on Windows,
+   case-sensitive on Linux). With `each-file` one part per file is made (`{id}-{n}`, only the first restarts the run).
 3. A project with no input file and no other error gets the error "The project has no input files."
 4. `LayerMetadata`: level 1, the front matter of the input files (parsed with `MarkdownParser`, read with `YamlReader`
    at warning severity and the line offset of the block); level 2, the metadata files in order (error severity); level
@@ -42,18 +51,43 @@ otherwise, and continues with `Build`. `LoadFiles` builds a model of one content
    path, then `Title` and `Author`). `DocumentMetadata.Layer` merges the levels. The PDF information is derived and the
    language must be a language tag.
 5. `BuildTheme`: the layers built-in, theme files of the project, theme files of the command line, heading numbering of
-   the project, and the overrides are merged by `ThemeLayers.Layer` and typed by `ThemeBinder.Bind`; custom fonts are
-   loaded through the scope (`CustomFonts.Load`), and the images that page layers name are read once so that a problem
-   is reported when the layer is used.
+   the project, and the overrides are merged by `ThemeLayers.Layer` and typed by `ThemeBinder.Bind`. The `overrides`
+   first pass through `ThemeLayers.ResolveResources` with the project folder and the resource path, the resolver that
+   theme files use, so that a font or image path written in the project is found beside the project file, then on the
+   resource path, and a field path keeps the project folder. Custom fonts are loaded through the scope
+   (`CustomFonts.Load`), and the images that page layers name are read once so that a problem is reported when the
+   layer is used.
 6. `ResolveOutput`: a command-line output is used as given. Otherwise the template must be relative without `..`; its
    static fields are expanded with `FieldTemplate.Expand` using the metadata (the title falls back to the first heading,
    then the first file name) and `SanitizeFileNamePart` for each value (control and reserved characters become `-`, `..`
    becomes `-`, trailing dots and spaces are removed, and a reserved device name is prefixed with `_`); a late field is
-   an error; the path is joined to the folder of the project and may not be an input file.
-7. `LoadAttachments`: the project file and applied theme files (when `project-files`), then the extra files; names come
-   from the name given or the path relative to the base folder of the scope (the file name for a path outside it); a
-   name used twice or a file that cannot be read is an error; an extra file without a relationship has `Supplement`.
+   an error; the path is joined to the folder of the project and may not be an input file (compared by `IdentityKey`,
+   so a link or hard link to an input counts).
+7. `LoadAttachments`: the project file and applied theme files (when `project-files`), then the extra files. A name is
+   the name written (used as written, with forward slashes) or else made by `AttachmentFile.NameIn` from the folder of
+   the project file and the path: the path below the project folder with forward slashes, or only the file name for a
+   file outside it. A name therefore never depends on the working folder of the build, and the same project gives the
+   same names and the same PDF bytes from any folder. For a build without a project file, the embedded sources are named
+   relative to the common folder of the inputs (`AttachmentFile.CommonFolder`). A name used twice or a file that cannot
+   be read is an error; an extra file without a relationship has `Supplement`.
 8. `ApplyStrict` turns every warning into an error when `strict`; the project is created.
+
+##### Failed(overrides, diagnostics, rootStrict)
+
+A project file that cannot be used (missing, refused, empty, not a map, or invalid) gives a project with no parts and
+the errors. The strict rule still applies: `ReadModel` reports whether the root of the file said `strict: true`
+(`rootStrict`, read from the plain scalar even when the rest of the file is unusable), and `Failed` applies
+`ApplyStrict` to the diagnostics when the root or the overrides ask for strict mode, so a warning such as an unknown
+key is an error in a malformed strict project as it is in a good one. The `Spec.Strict` flag of the failed project
+says the same.
+
+#### Strict Mode
+
+Strict mode turns every Warning of the load into an Error and leaves Info as it is: an unknown project key (PM0013),
+the ignored Pandoc `template` (PM0014 as a warning), a pattern that matches nothing, a broken block of front matter, and
+a missing output field (which the output step reports as a warning in strict mode). It applies to a usable project and
+to a project file that cannot be used. Warnings that the layout finds later (for example PM0031) are not produced by
+the loader and keep their severity.
 
 #### Error Handling
 
@@ -67,7 +101,8 @@ Null scope arguments are rejected by the public front.
 - **ProjectFile**, **PandocImport**, **YamlReader**, **DocumentMetadata**: parsing and metadata.
 - **MarkdownParser**: the front matter of the sources.
 - **ThemeLayers**, **ThemeBinder**, **FieldTemplate** (Theming); **CustomFonts**, **ImageLibrary** (Layout).
-- **FileScope** (Shared Package): every read, the glob, and path normalization.
+- **FileScope** (Shared Package): every read, the glob, path normalization, the file identity, and `PathIdentity`
+  (the comparer that follows the case rules of the platform).
 - **PdfKit** (Shared Package): the associated-file relationship of attachments.
 
 #### Callers

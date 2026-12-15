@@ -266,6 +266,32 @@ public class PrintMarkCompilerProjectTests
     }
 
     /// <summary>
+    ///     Proves decision D4 at the compiler level: in a strict project a link to a file outside the document without a base
+    ///     address (PM0006) is an error and the result is not successful, while the same link is a warning otherwise and the
+    ///     text is written without a link in both.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_CompileProject_Strict_UnresolvedFileLinkIsAnErrorOtherwiseAWarning()
+    {
+        // Arrange
+        const string Markdown = "# Intro\n\nSee [the other file](other/file.md).\n";
+
+        // Act
+        using var strict = Build("printmark: 1\nstrict: true\nfiles: [a.md]\n", Markdown, out var strictResult);
+        using var lenient = Build("printmark: 1\nfiles: [a.md]\n", Markdown, out var lenientResult);
+
+        // Assert
+        var strictProblem = Assert.Single(strictResult.Diagnostics, d => d.Code == DiagnosticCodes.UnsupportedLinkTarget);
+        Assert.Equal((DiagnosticSeverity.Error, "a.md", 3), (strictProblem.Severity, strictProblem.Source, strictProblem.Line ?? 0));
+        Assert.False(strictResult.Success);
+        var lenientProblem = Assert.Single(lenientResult.Diagnostics, d => d.Code == DiagnosticCodes.UnsupportedLinkTarget);
+        Assert.Equal(DiagnosticSeverity.Warning, lenientProblem.Severity);
+        Assert.True(lenientResult.Success);
+        Assert.Contains("the other file", strict.FoldedAllText, StringComparison.Ordinal);
+        Assert.Contains("the other file", lenient.FoldedAllText, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Proves that the link base address of the options turns a link to a file outside the document into an
     ///     absolute link, while without it the link is reported and written as text.
     /// </summary>
@@ -369,8 +395,9 @@ public class PrintMarkCompilerProjectTests
     }
 
     /// <summary>
-    ///     Proves that the option to attach the sources embeds every source once, by name, as UTF-8 text with the media
-    ///     type of Markdown, and that without it nothing is embedded.
+    ///     Proves that the option to attach the sources embeds every source once, by name relative to the folder the sources
+    ///     share (never to the working folder), as UTF-8 text with the media type of Markdown, and that without it nothing is
+    ///     embedded.
     /// </summary>
     [Fact]
     public void PrintMarkCompiler_Compile_AttachSources_EmbedsEachSourceOnce()
@@ -385,7 +412,7 @@ public class PrintMarkCompilerProjectTests
         // Assert
         using var pdf = PdfReadback.Open(with);
         var files = pdf.Document.EmbeddedFiles.ToList();
-        Assert.Equal(["docs/a.md", "docs/b.md"], files.Select(f => f.Name));
+        Assert.Equal(["a.md", "b.md"], files.Select(f => f.Name));
         Assert.All(files, f => Assert.Equal("text/markdown", f.MediaType));
         Assert.Equal(new System.Text.UTF8Encoding(false).GetBytes("# Beta \u00E9\n"), files[1].GetBytes().ToArray());
         using var plain = PdfReadback.Open(without);
