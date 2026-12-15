@@ -1112,7 +1112,8 @@ public class PrintMarkLibraryTests
 
     /// <summary>
     ///     Proves that status symbols from generated reports (check mark, cross, warning sign) are printed as substitutes
-    ///     from the bundled fonts and reported as Info (PM0035) only, never as a warning, so a strict build still passes.
+    ///     from the bundled fonts and that every distinct substituted character is reported once as a warning (PM0035),
+    ///     never as the error of an unsupported character.
     /// </summary>
     [Fact]
     public void PrintMarkLibrary_StatusSymbols_Text_ReplacedByLookAlikesAndReportedAsWarning()
