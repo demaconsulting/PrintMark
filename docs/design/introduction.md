@@ -124,16 +124,21 @@ with its three units (`Context`, `HelpCommand`, and `CompileCommand`), and the `
 the library only through the public API of the `Compiler` unit.
 
 The diagram below complements the structure view by showing the library in its run-time context: the `printmark` tool or
-an application calls the public entry point of the library (`Compiler`), which loads the project (the `Project`
-subsystem), runs the parser, the `Layout` subsystem, and the `Rendering` subsystem in order, and the library relies on
-Markdig, YamlDotNet, the Liberation Fonts, PdfKit, FileScope, and CanvasNet (every file that it reads or writes goes
-through the scope of the caller). The `Theming` subsystem supplies the page templates and styles to the layout, and the
-`Navigation` subsystem supplies the anchors and link targets that the parser, the layout, and the renderer use. The
-SysML2 model remains the authority when the diagram and the model disagree.
+an application calls the public entry point of the library (`Compiler`) with Markdown files, a project file or Pandoc
+defaults, theme files, and options. The `Compiler` runs four stages in order: the `Project` subsystem loads the document
+(the project file, the layered metadata, the parts, and the attachments), the `MarkdownParser` turns the Markdown into
+the `DocumentModel`, the `Layout` subsystem turns the model into pages, and the `Rendering` subsystem writes the tagged
+PDF file, with PDF/A-3 identification and attachments when asked for, and reports the diagnostics. The `Theming`
+subsystem supplies the page templates and styles to the layout, and the `Navigation` subsystem supplies the anchors and
+link targets that the parser, the layout, and the renderer use. The library relies on Markdig, YamlDotNet, the
+Liberation Fonts, PdfKit, FileScope, and CanvasNet (every file that it reads or writes goes through the scope of the
+caller). The SysML2 model remains the authority when the diagram and the model disagree.
 
-![Architecture of PrintMark: the printmark tool or an application calls the Compiler of the library, which runs the
-Markdown parser, the layout engine, and the PDF renderer, and returns a tagged PDF file, the page count, and
-diagnostics](architecture.svg)
+![Architecture of PrintMark: the printmark tool or an application calls the Compiler of the library, which takes
+Markdown files, a project file, theme files, and options and runs the Project, MarkdownParser, Layout, and Rendering
+stages in order, supported by Navigation and Theming, to produce a tagged PDF file, optional PDF/A-3 identification and
+attachments, the page count, and diagnostics; Markdig, YamlDotNet, the Liberation Fonts, PdfKit, FileScope, and
+CanvasNet are the runtime dependencies](architecture.svg)
 
 ## Folder Layout
 
