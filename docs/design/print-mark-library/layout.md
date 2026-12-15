@@ -61,10 +61,13 @@ All coordinates are in points (1/72 inch) from the top-left corner of the page w
 
 ### Design
 
-The diagram below shows which unit uses which; most units also use the theme and the document model, which are left out
-of the diagram.
+The two diagrams below show which unit uses which: first the text units (fonts, line breaking, and the block layouter
+with its helpers), then the page units (pagination, numbering, layers, and the layout types). Most units also use the
+theme, the document model, and the compiler's diagnostics, which are left out of the diagrams.
 
-![Layout Dependencies](LayoutDependenciesView.svg)
+![Layout Text Dependencies](LayoutTextDependenciesView.svg)
+
+![Layout Page Dependencies](LayoutPageDependenciesView.svg)
 
 `Paginator.Paginate` works in two passes. In pass 1 it creates a `BlockLayouter`, chooses the page template of each
 part, asks for the rows of the part at the content width of that template, and splits the rows over pages: a page takes
