@@ -1,0 +1,153 @@
+---
+# Software Unit Requirements for ProjectFile
+#
+# These requirements describe what the ProjectFile unit must do: bind the native project file to a model of the
+# document (paths, parts, page runs, heading numbers, table of contents defaults, link base address, PDF/A level, and
+# attachments), resolve the paths it holds, and report what is wrong or unknown. Each is a child of the Project
+# subsystem requirement it helps satisfy.
+
+sections:
+  - title: PrintMarkLibrary Requirements
+    sections:
+      - title: Project Requirements
+        sections:
+          - title: ProjectFile Requirements
+            requirements:
+              - id: PrintMark-ProjectFile-Keys
+                title: >-
+                  The ProjectFile shall bind the keys of a native project file (the format version, output name,
+                  language, metadata files, inline metadata, theme files and overrides, resource path, heading numbers,
+                  page runs, layout, strict mode, parts or files, link base address, table of contents defaults, PDF/A
+                  level, and attachments) into the model of the project, and give a model only when the file has no
+                  error.
+                justification: |
+                  The project file is the one place that describes a document; every setting an author can write must
+                  reach the model, and a file with an error must not give a model that differs from what was written.
+                tests:
+                  - ProjectFile_Parse_CompleteFile_BindsAllKeysAndResolvesPaths
+
+              - id: PrintMark-ProjectFile-Paths
+                title: >-
+                  The ProjectFile shall resolve every path of the file relative to the folder of the project file (the
+                  text ${.} standing for the folder of the file itself), normalize it to forward slashes, keep a rooted
+                  path as written for the file scope to judge, and refuse an empty or malformed path with an error.
+                justification: |
+                  A project must build the same on every machine and from any working folder, and messages must not depend
+                  on the platform; whether a path may be read is the decision of the caller's file scope, not of the
+                  project.
+                tests:
+                  - ProjectFile_Parse_CompleteFile_BindsAllKeysAndResolvesPaths
+                  - ProjectFile_Paths_Resolve_RelativeTokenAndEmpty
+
+              - id: PrintMark-ProjectFile-FilesShorthand
+                title: >-
+                  The ProjectFile shall read a top-level list of files as one content part named body, and refuse a
+                  project that gives both files and parts, or neither.
+                justification: |
+                  Most documents are a list of Markdown files; the short form keeps the simple case simple while the
+                  full form stays unambiguous.
+                tests:
+                  - ProjectFile_Parse_FilesShorthand_MakesOneBodyPart
+                  - ProjectFile_Parse_Mistakes_AreErrors
+
+              - id: PrintMark-ProjectFile-PageRuns
+                title: >-
+                  The ProjectFile shall read the page runs (the number style arabic, roman, or alphabetic in lower or
+                  upper case, the first number, whether inserted blank pages count, and a prefix), the side of the first
+                  page, and the heading numbers (enabled, and depth), keep an implicit main run, and refuse a part that
+                  joins a run that is not defined and a value outside the allowed ones.
+                justification: |
+                  Books number their front matter and body differently and start chapters on chosen sides; the runs say
+                  how, and a part that names a run that does not exist would silently be numbered wrongly.
+                tests:
+                  - ProjectFile_Parse_CoverAndTocParts_AreKeptWithoutDiagnostics
+                  - ProjectFile_Parse_Mistakes_AreErrors
+                  - ProjectFile_Parse_UndefinedRun_IsError
+
+              - id: PrintMark-ProjectFile-Parts
+                title: >-
+                  The ProjectFile shall read the parts of a document in the order written, each with an identifier that
+                  is unique, one of the kinds content, cover, back cover, table of contents, list of figures, list of
+                  tables, signatories, and revisions, and the settings of the kind, and refuse an unknown kind, a
+                  repeated identifier, and a content part without files.
+                justification: |
+                  A document is its parts; an unknown kind or a repeated identifier would make the document differ from
+                  what the author meant.
+                tests:
+                  - ProjectFile_Parse_CoverAndTocParts_AreKeptWithoutDiagnostics
+                  - ProjectFile_Parse_GeneratedParts_ReadKindsAndKeys
+                  - ProjectFile_Parse_Mistakes_AreErrors
+
+              - id: PrintMark-ProjectFile-PartKeys
+                title: >-
+                  The ProjectFile shall report a key that is valid for some kind of part but not for the kind of the
+                  part that holds it as an error that names the kind, and a key that is valid for no part as unknown.
+                justification: |
+                  A setting that is silently ignored is worse than one that is refused; the message must say why the key
+                  does not apply.
+                tests:
+                  - ProjectFile_Parse_KeyInvalidForKind_IsErrorNamingKind
+                  - ProjectFile_Parse_KeyNotValidForKind_IsError
+
+              - id: PrintMark-ProjectFile-TocDefaults
+                title: >-
+                  The ProjectFile shall read the default depth (1 to 6) and title of the tables of contents from the top
+                  level and give them to every table of contents part that does not have its own, and report a depth out
+                  of range and an unknown key as problems.
+                justification: |
+                  Documents with several lists share one depth and title; writing them once avoids disagreement.
+                tests:
+                  - ProjectFile_Parse_TopLevelToc_SuppliesDefaults
+                  - ProjectFile_Parse_TocDepthOutOfRange_IsError
+                  - ProjectFile_Parse_TopLevelTocBadKeys_AreReported
+
+              - id: PrintMark-ProjectFile-LinkBaseUrl
+                title: >-
+                  The ProjectFile shall read the base address for links to files outside the document and accept only an
+                  absolute http or https address, with the project folder as the folder that paths are appended relative
+                  to.
+                justification: |
+                  A link target made from a base address must be an address that a reader can follow; a relative text would
+                  produce links that go nowhere.
+                tests:
+                  - ProjectFile_Parse_LinkBaseUrl_IsReadAndValidated
+
+              - id: PrintMark-ProjectFile-PdfALevel
+                title: >-
+                  The ProjectFile shall read the PDF/A level as none, a3a, a3b, or a3u, report any other value as an
+                  error, and leave the level unset when the key is absent.
+                justification: |
+                  The level decides what a file claims about itself; an unknown level must not be guessed.
+                tests:
+                  - ProjectFile_Parse_PdfALevel_ReadsLevelsAndRejectsOthers
+
+              - id: PrintMark-ProjectFile-Attachments
+                title: >-
+                  The ProjectFile shall read the attachments of a project (whether the sources and the project files are
+                  embedded, the default relationship, and the extra files, each a path or a path with a name,
+                  description, media type, and relationship) and report an entry without a path, an unknown
+                  relationship, and an unknown key.
+                justification: |
+                  What is embedded in a controlled document is part of its definition and must be stated exactly.
+                tests:
+                  - ProjectFile_Parse_Attachments_ReadSwitchesRelationshipAndFiles
+
+              - id: PrintMark-ProjectFile-Validation
+                title: >-
+                  The ProjectFile shall refuse, with an error at the place of the problem, a format version other than
+                  1, a value of the wrong shape or outside the allowed words, and a project without content.
+                justification: |
+                  A project that is not what this version of the library understands must stop the build instead of giving a
+                  document that looks plausible and is wrong.
+                tests:
+                  - ProjectFile_Parse_Mistakes_AreErrors
+
+              - id: PrintMark-ProjectFile-UnknownKeys
+                title: >-
+                  The ProjectFile shall warn about a key that it does not know, with the line of the key and the nearest
+                  known key, and ignore free-form keys that start with x- without a report.
+                justification: |
+                  A mistyped key would otherwise silently leave a setting at its default; free-form keys let teams add their
+                  own notes without noise.
+                tests:
+                  - ProjectFile_Parse_UnknownKey_WarnsWithSuggestion

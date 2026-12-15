@@ -1,0 +1,130 @@
+---
+# Software Unit Requirements for ProjectLoader
+#
+# These requirements describe what the ProjectLoader unit must do: detect the kind of project file, read the project and
+# everything it names through the file scope of the caller, expand the files in the order written, layer the metadata
+# and the theme, work out a safe output path, read the attachments, and apply strict mode. Each is a child of the
+# Project subsystem requirement it helps satisfy.
+
+sections:
+  - title: PrintMarkLibrary Requirements
+    sections:
+      - title: Project Requirements
+        sections:
+          - title: ProjectLoader Requirements
+            requirements:
+              - id: PrintMark-ProjectLoader-FormatDetection
+                title: >-
+                  The ProjectLoader shall read a file that has the top-level key printmark as a native project and any
+                  other file as Pandoc defaults, and load a list of Markdown files with no project file as one content
+                  part.
+                justification: |
+                  Authors should not have to say which kind of file they have; the key that every native project must
+                  have is an unambiguous marker, and a list of files is the simplest project there is.
+                tests:
+                  - ProjectLoader_Load_NativeProject_ExpandsEachEntryInPlaceKeepingOrder
+                  - ProjectLoader_Load_PandocDefaults_PathsAreWorkingFolderRelative
+
+              - id: PrintMark-ProjectLoader-FileExpansion
+                title: >-
+                  The ProjectLoader shall expand the file entries of a part one entry at a time so that the order
+                  written is the order of the document, with the files that one pattern matches in ordinal order, read
+                  each file once and report a file that is listed twice, report a pattern that matches no file as a
+                  warning and a literal file that is missing as an error, and make one part of each file when the part
+                  asks for it.
+                justification: |
+                  Chapter order is the author's decision, not the file system's; a missing chapter must never be dropped
+                  silently, but an empty pattern (an appendix folder that is not there yet) is not a mistake.
+                tests:
+                  - ProjectLoader_Load_NativeProject_ExpandsEachEntryInPlaceKeepingOrder
+                  - ProjectLoader_Load_MissingFiles_ReportsWarningForPatternAndErrorForLiteral
+                  - ProjectLoader_Load_RepeatedAndEachFile_ReportRepeatAndMakeOnePartPerFile
+
+              - id: PrintMark-ProjectLoader-MetadataLevels
+                title: >-
+                  The ProjectLoader shall build the metadata of a document from the front matter of the Markdown files
+                  in order, the metadata files in order, the language and inline metadata of the project, and the values
+                  of the command line (set by dotted path, so that a value can reach into a list), each level winning
+                  over the ones before it, keep the file in which each value was first written, and report a broken
+                  block of front matter as a warning at its line in the Markdown file without stopping the load.
+                justification: |
+                  Writers, editors, and build scripts each own a level of the metadata; a fixed order makes the result
+                  predictable, and a typo in one chapter's front matter must not stop the whole document.
+                tests:
+                  - ProjectLoader_Load_MetadataLevels_HigherLevelWinsAndMapsMerge
+                  - ProjectLoader_Load_FrontMatterOnly_LaterFileWinsAndOriginIsKept
+                  - ProjectLoader_Load_BrokenFrontMatter_IsWarningWithFileLine
+
+              - id: PrintMark-ProjectLoader-OutputName
+                title: >-
+                  The ProjectLoader shall expand the output name with the static fields of the metadata (the title
+                  falling back to the first heading and then the first file name), replace in each value the characters
+                  that a file name cannot hold and the names that the operating system reserves, join the result to the
+                  folder of the project, refuse a name that is rooted, contains a parent folder, uses a field known only
+                  when pages are laid out, expands to an invalid path, or is also an input file, report a missing field,
+                  and use an output path from the command line exactly as given.
+                justification: |
+                  A title or version is data from a file; it must not be able to write outside the project folder or over a
+                  source file, whatever characters it holds.
+                tests:
+                  - ProjectLoader_Load_OutputTemplate_ExpandsAndSanitizesFieldValues
+                  - ProjectLoader_SanitizeFileNamePart_Value_IsHarmless
+                  - ProjectLoader_Load_BadOutput_IsError
+                  - ProjectLoader_Load_OutputWithoutTitle_FallsBackToFirstHeadingAndReportsMissingField
+                  - ProjectLoader_Load_OutputOverride_IsUsedLiterally
+
+              - id: PrintMark-ProjectLoader-Strict
+                title: >-
+                  The ProjectLoader shall, when the project file or the command line asks for strict mode, turn every
+                  warning of the load into an error, and treat a missing field of the output name as a warning, so that
+                  the project has errors.
+                justification: |
+                  A build of controlled documents must fail on what a casual build only mentions.
+                tests:
+                  - ProjectLoader_Load_Strict_WarningsBecomeErrorsButInfoStays
+
+              - id: PrintMark-ProjectLoader-FileScope
+                title: >-
+                  The ProjectLoader shall read every file only through the file scope of the caller, report a file that
+                  the scope refuses or that cannot be read as an error that names the file, load the files that are
+                  permitted, and throw no exception for a refusal.
+                justification: |
+                  The caller decides what a project may read; a refusal is the expected answer to an untrusted project and
+                  must be reported, not crash the build.
+                tests:
+                  - ProjectLoader_Load_WithinScope_RefusesFilesOutsideRoots
+
+              - id: PrintMark-ProjectLoader-ThemeLayers
+                title: >-
+                  The ProjectLoader shall layer the theme of the project from the built-in theme, the theme files of the
+                  project, the theme files of the command line, the heading numbering of the project, and the overrides
+                  of the project in that order, type the result once so that a bad theme is reported when the project is
+                  loaded, and load the fonts that it defines through the file scope.
+                justification: |
+                  The look of a document is chosen in several places; a fixed order says which wins, and a theme problem
+                  belongs to the project, not to the moment the pages are laid out.
+                tests:
+                  - ProjectLoader_Load_ThemeInputs_AreLayeredAndApplied
+
+              - id: PrintMark-ProjectLoader-Attachments
+                title: >-
+                  The ProjectLoader shall read the project file, the applied theme files, and the extra files that the
+                  attachments of the project list, name each by its path from the base folder of the scope (or by the
+                  name given), give an extra file the relationship supplement unless it names one, and report a name
+                  that is used twice and a file that cannot be read as errors.
+                justification: |
+                  Embedded files must be the files that were used, found again by a stable name, and one name must not hide
+                  another file.
+                tests:
+                  - ProjectLoader_Load_Attachments_ReadFilesWithUniqueNames
+
+              - id: PrintMark-ProjectLoader-UnusableFiles
+                title: >-
+                  The ProjectLoader shall report a project file that is missing, empty, not a map, or invalid (for
+                  example a language that is not a language tag) as errors of the project, without throwing, and still
+                  return a project that has errors.
+                justification: |
+                  The caller decides what to do with a project that has errors; an exception would hide the other problems
+                  that were found.
+                tests:
+                  - ProjectLoader_Load_UnusableProjectFiles_ReportErrors

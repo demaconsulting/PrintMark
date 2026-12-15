@@ -1,0 +1,87 @@
+---
+# Software Unit Requirements for YamlReader
+#
+# These requirements describe what the YamlReader unit must do: read the restricted YAML of project, metadata, and
+# front matter files into a tree with positions, reject everything that could make a value mean something other than
+# what it shows or exhaust the process, report every problem with its file and line, and give typed access to the
+# tree. Each is a child of the Project subsystem requirement it helps satisfy.
+
+sections:
+  - title: PrintMarkLibrary Requirements
+    sections:
+      - title: Project Requirements
+        sections:
+          - title: YamlReader Requirements
+            requirements:
+              - id: PrintMark-YamlReader-Subset
+                title: >-
+                  The YamlReader shall read YAML text into a tree of text values, lists, and maps that remembers the
+                  file, line, and column of every node, keep every scalar as text (the plain word none stays
+                  recognizable as deliberately empty, and a quoted word is always ordinary text), keep the order of the
+                  keys, give no tree and no problem for empty text, and read the first document of a file written
+                  between two document markers.
+                justification: |
+                  Authors write project and metadata files by hand. A small, predictable language whose values are text
+                  that the caller interprets avoids the surprises of implicit typing (a version written as 1.10 must
+                  stay 1.10), and positions let every later message point at the text.
+                tests:
+                  - YamlReader_Read_SimpleMap_GivesScalarsWithPositions
+                  - YamlReader_Read_NoneKeyword_PreservedOnlyWhenPlain
+                  - YamlReader_Read_QuotedNull_IsText
+                  - YamlReader_Read_EmptyText_GivesNoNodeAndNoProblem
+                  - YamlReader_Read_MarkerBlock_ReadsFirstDocumentOnly
+
+              - id: PrintMark-YamlReader-Rejections
+                title: >-
+                  The YamlReader shall reject, with a diagnostic at the line of the construct, anchors, aliases, tags,
+                  merge keys, null values (an empty value, a tilde, or the word null, with the advice to write none),
+                  keys that are not text, duplicate keys in one map, and a second document that has content.
+                justification: |
+                  These constructs make a value depend on text elsewhere in the file, or give a key two meanings. Rejecting
+                  them keeps a reviewed file equal to what is built and closes the way for alias expansion attacks.
+                tests:
+                  - YamlReader_Read_NullValue_IsRejectedWithAdvice
+                  - YamlReader_Read_ForbiddenConstruct_IsRejected
+                  - YamlReader_Read_DuplicateKey_IsRejectedAtSecondKey
+                  - YamlReader_Read_MarkerBlock_ReadsFirstDocumentOnly
+
+              - id: PrintMark-YamlReader-Limits
+                title: >-
+                  The YamlReader shall refuse text that is longer than 1 MiB before parsing it, nests collections deeper
+                  than 32 levels, or has more than 50 000 nodes, with a diagnostic, accepting nesting exactly at the
+                  limit.
+                justification: |
+                  A file from outside the organization must not be able to make a build run out of memory or stack; fixed
+                  limits that are far above any real project file are cheap and easy to state.
+                tests:
+                  - YamlReader_Read_VeryDeepNesting_IsRejectedByDepthCap
+                  - YamlReader_Read_DepthAtLimit_AcceptedAndOneMoreRejected
+                  - YamlReader_Read_TooManyNodes_IsRejected
+                  - YamlReader_Read_TextOverSizeCap_IsRejected
+
+              - id: PrintMark-YamlReader-Diagnostics
+                title: >-
+                  The YamlReader shall report every problem as a diagnostic with a stable code, the name of the file,
+                  and the line of the problem (also for syntax that the YAML library rejects by throwing), never as an
+                  exception, with a line offset and a severity that the caller chooses, so that front matter inside a
+                  Markdown file reports the line in that file.
+                justification: |
+                  A mistake in a file is data, not a programming error: the author needs the file and line, and a failure
+                  to read one optional block must not stop the build.
+                tests:
+                  - YamlReader_Read_MalformedFlowCollection_IsReportedNotThrown
+                  - YamlReader_Read_WithOffsetAndWarningSeverity_ShiftsLinesAndSeverity
+                  - YamlReader_Read_SimpleMap_GivesScalarsWithPositions
+
+              - id: PrintMark-YamlReader-TypedAccess
+                title: >-
+                  The YamlReader shall give typed access to the tree (map, list, text, true or false, a whole number in
+                  a range, and a list of text where one text counts as a list of one), report a value of the wrong shape
+                  as an error at the place of the value that names the setting, and warn about each key that is not
+                  known with the nearest known key as a suggestion, never reporting a key that starts with x- .
+                justification: |
+                  The binders of the project file and of the Pandoc defaults need one consistent way to check values and
+                  keys, so that every message has the same form and a mistyped key is found with a hint.
+                tests:
+                  - YamlBinder_TypedAccess_WrongShapes_AreReportedAtThePlace
+                  - YamlBinder_CheckKeys_UnknownKey_WarnsWithSuggestionAndSkipsFreeForm

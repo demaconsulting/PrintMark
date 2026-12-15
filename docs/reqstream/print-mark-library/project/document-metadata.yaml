@@ -1,0 +1,56 @@
+---
+# Software Unit Requirements for DocumentMetadata
+#
+# These requirements describe what the DocumentMetadata unit must do: hold the metadata of a document as a tree of text
+# values, lists, and maps that can be read and set by dotted path, layer several such trees with a fixed precedence, and
+# map the result to the document information of the PDF file. The unit also owns the metadata value types. Each is a
+# child of the Project subsystem requirement it helps satisfy.
+
+sections:
+  - title: PrintMarkLibrary Requirements
+    sections:
+      - title: Project Requirements
+        sections:
+          - title: DocumentMetadata Requirements
+            requirements:
+              - id: PrintMark-DocumentMetadata-Tree
+                title: >-
+                  The DocumentMetadata shall hold metadata as text values, lists, and maps, read a value by dotted path
+                  (map keys and list indexes), list every text value by its path in order, set a value by path creating
+                  the maps on the way without changing the original, turn YAML into metadata with the plain word none as
+                  empty text, and report a metadata file whose root is not a map.
+                justification: |
+                  Header and footer fields, output names, and the command line all name metadata by path; one
+                  predictable tree makes that possible, and values that are only ever copied cannot be changed behind
+                  the back of another stage.
+                tests:
+                  - DocumentMetadata_TryGet_DottedPath_FindsNestedValues
+                  - DocumentMetadata_Flatten_Tree_GivesSortedDottedPaths
+                  - MetaMap_With_DottedPath_SetsNestedValueWithoutChangingOriginal
+                  - DocumentMetadata_FromYaml_NoneKeyword_BecomesEmptyText
+                  - DocumentMetadata_FromRoot_ListRoot_ReportsProblem
+
+              - id: PrintMark-DocumentMetadata-Layering
+                title: >-
+                  The DocumentMetadata shall layer metadata trees from the lowest to the highest level, merging maps key
+                  by key and letting a text value or a list at a higher level replace the one below, so that the later
+                  level always wins.
+                justification: |
+                  A document is described at several levels (front matter, files, project, command line); the rule that
+                  decides between them must be simple enough for an author to predict, and it deliberately differs from
+                  Pandoc, where front matter wins, so it must be stated.
+                tests:
+                  - DocumentMetadata_Layer_Levels_MergeMapsAndReplaceScalarsAndLists
+
+              - id: PrintMark-DocumentMetadata-PdfInformation
+                title: >-
+                  The DocumentMetadata shall map the metadata to the document information of the PDF file: the title,
+                  the authors (a text, a list of text, or a list of maps with a name, joined with commas), the subject
+                  (else the description), the keywords (a list or one comma-separated text), and the language (else
+                  lang), leaving out what is blank.
+                justification: |
+                  Viewers, search tools, and accessibility checks read the document information; it should come from the
+                  same metadata as the printed header, in the forms that authors and Pandoc users already write.
+                tests:
+                  - DocumentMetadata_ToPdfInfo_StructuredMetadata_MapsToInfo
+                  - DocumentMetadata_ToPdfInfo_ScalarKeywordsAndNothingElse_MapsKeywordsOnly
