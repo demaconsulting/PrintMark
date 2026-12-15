@@ -187,8 +187,9 @@ signatories:
 | `height` | The height of the field above the line in points, 1 to 200 | 22 |
 
 A name that is used twice is reported (`PM0032`), and the second field is left out. A field that has no appearance is
-not allowed in a PDF/A file for every visible field, so a document with `pdfa` and `signature-fields` is reported once
-(`PM0032`), and a PDF/A validator reports the fields as well. Choose one of the two.
+not allowed in a PDF/A file for every visible field, so a document with `pdfa` and `signature-fields` is an error
+(`PM0032`): the tool and the library write no PDF file, because a file that claimed PDF/A and carried the fields would
+not conform. Choose one of the two.
 
 ## Revision History
 
@@ -259,14 +260,16 @@ has the relationship `supplement`. The media type comes from the extension of th
 `.yaml` is `application/yaml`, `.json`, `.txt`, `.csv`, `.xml`, `.png`, `.jpg`, and `.pdf` are known, and anything else
 is `application/octet-stream`).
 
-The name of an embedded file is its path with forward slashes, relative to the folder in which the build runs when the
-file is inside it, and without `..` or a drive, unless you give a `name`. Two attachments may not have the
-same name: that is an error (`PM0012`). A file that cannot be read is an error. The Markdown sources are embedded as
-UTF-8 text with the description "Markdown source". `--attach-sources` on the command line embeds the sources for any
-project, and also for plain Markdown files, and overrides `sources` of the project; `project-files` and `files` are set
-in the project only.
+The name of an embedded file is its path with forward slashes, relative to the folder of the project file when the file
+is inside it (for plain Markdown files given with `--attach-sources`, relative to the folder that holds all of them),
+and without `..` or a drive, unless you give a `name`. A file that is not inside that folder is named with just its file
+name. The name never depends on the folder in which you start the build. Two attachments may not have the same name:
+that is an error (`PM0012`), and so is a `name` that is empty, rooted, has an empty, `.`, or `..` part, or contains `:`
+or a control character. A file that cannot be read is an error. The Markdown sources are embedded as UTF-8 text with the
+description "Markdown source". `--attach-sources` on the command line embeds the sources for any project, and also for
+plain Markdown files, and overrides `sources` of the project; `project-files` and `files` are set in the project only.
 
 Every attachment carries the same fixed date as the PDF file, so the output stays reproducible: the date is
-`SOURCE_DATE_EPOCH`, else the `date` metadata, else 1970-01-01 (`PM0033`), see *PDF Output*. Because the name of an
-attachment is a path relative to the folder in which the build runs, build from the same folder when you need the same
-bytes every time.
+`SOURCE_DATE_EPOCH`, else the `date` metadata, else 1970-01-01 (`PM0033`), see *PDF Output*. Because the names of the
+attachments do not depend on the folder in which the build runs, the same project gives the same PDF file from any
+folder.

@@ -1298,4 +1298,270 @@ public class IntegrationTests
         Assert.DoesNotContain("was not found", missingRootOutput);
         Assert.False(File.Exists(output));
     }
+
+    /// <summary>
+    ///     Test that a failure that the input did not cause is reported as an unexpected error and ends the process with
+    ///     the crash code of the runtime, not with exit code 1 (D8: the one exception to the exit-code rule).
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_UnexpectedError_Raised_ReportsUnexpectedErrorAndCrashesWithRuntimeCode()
+    {
+        // Arrange: the startup hook of the test assembly makes standard output fail with an exception that the tool does
+        // not expect; the tool itself has no hook and no code that exists only for tests
+        var hook = Path.Join(AppContext.BaseDirectory, "DemaConsulting.PrintMark.Tool.Tests.dll");
+        var environment = new Dictionary<string, string> { ["DOTNET_STARTUP_HOOKS"] = hook };
+
+        // Act: run the tool, which writes the version to standard output
+        var exitCode = Runner.RunWithEnvironment(out var stdout, out var stderr, null, environment, "dotnet", _dllPath, "--version");
+
+        // Assert: the defect is named on standard error, and the exit code is neither success nor the failure code 1
+        Assert.Matches(@"(?m)^Unexpected error: Injected fault of the system test\.\r?$", stderr);
+        Assert.DoesNotMatch(@"(?m)^Error: ", stderr);
+        Assert.Equal(string.Empty, stdout);
+        Assert.NotEqual(0, exitCode);
+        Assert.NotEqual(1, exitCode);
+    }
+
+    /// <summary>
+    ///     Test that --meta reaches the PDF file when plain Markdown files are compiled, wins over the front matter of the
+    ///     files for the keys that it names, and leaves the other keys of the front matter in place.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_MetaOption_PlainFiles_ReachesPdfAndBeatsFrontMatter()
+    {
+        // Arrange: a Markdown file whose front matter names an author, and no project or theme
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", "---\nauthor: Front Matter\n---\n# Guide\n\nText.\n");
+        var overridden = folder.PathOf("overridden.pdf");
+        var merged = folder.PathOf("merged.pdf");
+
+        // Act: name the author with --meta, and name another key with --meta
+        var overriddenExit = Runner.Run(out _, "dotnet", _dllPath, input, "-o", overridden, "--meta", "author=Command Line");
+        var mergedExit = Runner.Run(out _, "dotnet", _dllPath, input, "-o", merged, "--meta", "subject=Only Subject");
+
+        // Assert: the value of the command line is in the file and replaces the front matter; another key merges with it
+        Assert.Equal(0, overriddenExit);
+        Assert.Equal(0, mergedExit);
+        using var overriddenDocument = PdfFile.Open(overridden);
+        using var mergedDocument = PdfFile.Open(merged);
+        Assert.Equal("Command Line", overriddenDocument.Info.Author);
+        Assert.Equal("Only Subject", mergedDocument.Info.Subject);
+        Assert.Equal("Front Matter", mergedDocument.Info.Author);
+    }
+
+    /// <summary>
+    ///     Test that every PDF/A-3 level that --pdfa accepts identifies the file with its part and conformance letter,
+    ///     whatever the case of the value, and that the level none gives no identification.
+    /// </summary>
+    /// <param name="level">The value of --pdfa.</param>
+    /// <param name="conformance">The conformance letter that the file must carry, or an empty text for none.</param>
+    [Theory]
+    [InlineData("a3a", "A")]
+    [InlineData("a3b", "B")]
+    [InlineData("a3u", "U")]
+    [InlineData("A3B", "B")]
+    [InlineData("none", "")]
+    public void PrintMarkTool_PdfALevel_Provided_IdentifiesTheLevel(string level, string conformance)
+    {
+        // Arrange: a Markdown file
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", "# Intro\n\nText.\n");
+        var output = folder.PathOf("out.pdf");
+
+        // Act: run the tool with the level
+        var exitCode = Runner.Run(out var console, "dotnet", _dllPath, input, "-o", output, "--pdfa", level);
+
+        // Assert: the file carries part 3 and the conformance letter of the level, or no identification for none
+        Assert.Equal(0, exitCode);
+        Assert.DoesNotContain("Error:", console);
+        using var document = PdfFile.Open(output);
+        var pdfA = document.GetXmpInfo()?.PdfA;
+        if (conformance.Length == 0)
+        {
+            Assert.Null(pdfA);
+        }
+        else
+        {
+            Assert.Equal((3, conformance), (pdfA?.Part ?? 0, pdfA?.Conformance));
+        }
+    }
+
+    /// <summary>
+    ///     Test that a results file that is the output file is refused after the self-tests ran, and that the output file
+    ///     keeps its content.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_ResultsIsOutput_Provided_ReportsErrorAndKeepsOutput()
+    {
+        // Arrange: an existing file that is named as the output file and as the results file
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var output = folder.WriteText("out.xml", "<keep/>");
+
+        // Act: run the self-validation with that file as the output and as the results file
+        var exitCode = Runner.Run(out var console, "dotnet", _dllPath, "--validate", "--output", output, "--results", output);
+
+        // Assert: the tests ran, the write was refused with exit code 1, and the file is unchanged
+        Assert.Equal(1, exitCode);
+        Assert.Contains("Total Tests:", console);
+        Assert.Contains("Error: Failed to write results file: the file is also the output file", console);
+        Assert.Equal("<keep/>", File.ReadAllText(output));
+    }
+
+    /// <summary>
+    ///     Test that a results file that is the log file is refused, and that the log file is not replaced by the results.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_ResultsIsLog_Provided_ReportsErrorAndKeepsLog()
+    {
+        // Arrange: one path that is named as the log file and as the results file (the extension is a results extension)
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var both = folder.PathOf("both.xml");
+
+        // Act: run the self-validation
+        var exitCode = Runner.Run(out var console, "dotnet", _dllPath, "--validate", "--log", both, "--results", both);
+
+        // Assert: the tests ran, the write was refused with exit code 1, and the file is the log, not the results
+        Assert.Equal(1, exitCode);
+        Assert.Contains("Error: Failed to write results file: the file is also the log file", console);
+        var log = File.ReadAllText(both);
+        Assert.Contains("PrintMark version", log);
+        Assert.Contains("Total Tests:", log);
+        Assert.DoesNotContain("<testsuites", log);
+    }
+
+    /// <summary>
+    ///     Test that a results file that is a hard link to the output file is refused: the two names reach one file, and a
+    ///     hard link needs no privilege, so the check runs on every machine.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_ResultsIsHardLinkToOutput_Provided_ReportsErrorAndKeepsOutput()
+    {
+        // Arrange: an output file and a hard link to it that is named as the results file
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var output = folder.WriteText("out.xml", "<keep/>");
+        var link = LinkGate.Create(folder, LinkKind.HardLink, "results.xml", "out.xml");
+
+        // Act: run the self-validation
+        var exitCode = Runner.Run(out var console, "dotnet", _dllPath, "--validate", "--output", output, "--results", link);
+
+        // Assert: refused with exit code 1, and the output file is unchanged
+        Assert.Equal(1, exitCode);
+        Assert.Contains("Error: Failed to write results file: the file is also the output file", console);
+        Assert.Equal("<keep/>", File.ReadAllText(output));
+    }
+
+    /// <summary>
+    ///     Test that a results file that cannot be written, because a folder stands at its path, is an error with exit
+    ///     code 1 after the self-tests ran, and that no partial file is left.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_ResultsFlag_TargetIsFolder_ReportsErrorAndWritesNothing()
+    {
+        // Arrange: a folder that stands where the results file must be written
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var target = folder.CreateFolder("validation.trx");
+
+        // Act: run the self-validation with that path as the results file
+        var exitCode = Runner.Run(out var console, "dotnet", _dllPath, "--validate", "--results", target);
+
+        // Assert: the tests ran, one error line names the results file, and the exit code is 1, not a crash; the folder
+        // is still a folder and holds nothing, and nothing else was created
+        Assert.Equal(1, exitCode);
+        Assert.Contains("Total Tests:", console);
+        Assert.Contains("Error: Failed to write results file:", console);
+        Assert.DoesNotContain("Unexpected error", console);
+        Assert.True(Directory.Exists(target));
+        Assert.Empty(Directory.GetFileSystemEntries(target));
+        Assert.Equal(["validation.trx"], Directory.GetFileSystemEntries(folder.Path).Select(Path.GetFileName).ToArray());
+    }
+
+    /// <summary>
+    ///     Test that --file-access within refuses a PDF file, a log file, and a results file outside every root, before
+    ///     anything is written; the refusal needs no link.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_FileAccessWithin_OutputLogResultsOutsideRoot_AreRefusedBeforeAnyWrite()
+    {
+        // Arrange: a root that holds the input, and paths for the three kinds of output outside of it
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("root/guide.md", "Text.\n");
+        var root = folder.PathOf("root");
+        var pdfOutside = folder.PathOf("outside.pdf");
+        var logOutside = folder.PathOf("outside.log");
+        var resultsOutside = folder.PathOf("outside.trx");
+
+        // Act: refuse the PDF file, then the log file (the PDF file would be inside), then the results file
+        var pdfExit = Runner.Run(out var pdfOutput, "dotnet", _dllPath, input, "-o", pdfOutside, "--file-access", "within", "--allow-root", root);
+        var logExit = Runner.Run(out var logOutput, "dotnet", _dllPath, input, "-o", folder.PathOf("root/inside.pdf"), "--log", logOutside, "--file-access", "within", "--allow-root", root);
+        var resultsExit = Runner.Run(out var resultsOutput, "dotnet", _dllPath, "--validate", "--results", resultsOutside, "--file-access", "within", "--allow-root", root);
+
+        // Assert: each is an error about the allowed roots with exit code 1, and no file was written anywhere
+        Assert.Equal(1, pdfExit);
+        Assert.Equal(1, logExit);
+        Assert.Equal(1, resultsExit);
+        Assert.Contains("outside the allowed roots", pdfOutput);
+        Assert.Contains("outside the allowed roots", logOutput);
+        Assert.Contains("Error: Failed to write results file:", resultsOutput);
+        Assert.Contains("outside the allowed roots", resultsOutput);
+        Assert.DoesNotContain("Unexpected error", pdfOutput + logOutput + resultsOutput);
+        Assert.False(File.Exists(pdfOutside));
+        Assert.False(File.Exists(logOutside));
+        Assert.False(File.Exists(resultsOutside));
+        Assert.False(File.Exists(folder.PathOf("root/inside.pdf")), "The PDF file must not be written when the log file is refused.");
+    }
+
+    /// <summary>
+    ///     Test that the default mode, and follow, write a PDF file, a log file, and a results file through a linked folder.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_FileAccessDefault_OutputLogResultsThroughLinkedFolder_WritesFiles()
+    {
+        // Arrange: an input, a real folder, and a link to that folder
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", "Text.\n");
+        folder.CreateFolder("real");
+        var link = LinkGate.Create(folder, LinkGate.FolderKind, "link-to-real", "real");
+
+        // Act: write each kind of output through the link, with the default mode and with follow
+        var pdfExit = Runner.Run(out _, "dotnet", _dllPath, input, "-o", Path.Join(link, "out.pdf"), "--log", Path.Join(link, "run.log"));
+        var resultsExit = Runner.Run(out _, "dotnet", _dllPath, "--validate", "--results", Path.Join(link, "validation.trx"), "--file-access", "follow");
+
+        // Assert: all three files are in the real folder
+        Assert.Equal(0, pdfExit);
+        Assert.Equal(0, resultsExit);
+        Assert.True(PdfFile.HasPdfSignature(folder.PathOf("real/out.pdf")));
+        Assert.Contains("PrintMark version", File.ReadAllText(folder.PathOf("real/run.log")));
+        Assert.Contains("<TestRun", File.ReadAllText(folder.PathOf("real/validation.trx")));
+    }
+
+    /// <summary>
+    ///     Test that --file-access block refuses a PDF file, a log file, and a results file that are reached through a
+    ///     linked folder, before anything is written.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_FileAccessBlock_OutputLogResultsThroughLinkedFolder_AreRefusedAndWriteNothing()
+    {
+        // Arrange: an input, a real folder, and a link to that folder
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", "Text.\n");
+        folder.CreateFolder("real");
+        var link = LinkGate.Create(folder, LinkGate.FolderKind, "link-to-real", "real");
+        var scope = new[] { "--file-access", "block", "--allow-root", folder.Path };
+
+        // Act: refuse the PDF file, then the log file (the PDF file would be outside the link), then the results file
+        var pdfExit = Runner.Run(out var pdfOutput, "dotnet", [_dllPath, input, "-o", Path.Join(link, "out.pdf"), .. scope]);
+        var logExit = Runner.Run(out var logOutput, "dotnet", [_dllPath, input, "-o", folder.PathOf("out.pdf"), "--log", Path.Join(link, "run.log"), .. scope]);
+        var resultsExit = Runner.Run(out var resultsOutput, "dotnet", [_dllPath, "--validate", "--results", Path.Join(link, "validation.trx"), .. scope]);
+
+        // Assert: each is one error with exit code 1, not a crash, and nothing was written, in the folder or beside it
+        Assert.Equal(1, pdfExit);
+        Assert.Equal(1, logExit);
+        Assert.Equal(1, resultsExit);
+        Assert.Matches(@"(?m)^Error: .+$", pdfOutput);
+        Assert.Matches(@"(?m)^Error: Failed to open log file .+$", logOutput);
+        Assert.Matches(@"(?m)^Error: Failed to write results file: .+$", resultsOutput);
+        Assert.DoesNotContain("Unexpected error", pdfOutput + logOutput + resultsOutput);
+        Assert.Empty(Directory.GetFileSystemEntries(folder.PathOf("real")));
+        Assert.False(File.Exists(folder.PathOf("out.pdf")), "The PDF file must not be written when the log file is refused.");
+    }
 }

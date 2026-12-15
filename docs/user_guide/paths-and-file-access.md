@@ -21,6 +21,7 @@ the path, decides whether it may be used.
 | `extends` | A theme file | The folder of the theme file |
 | `fonts` faces | A theme file | The theme folder, then `resource-path` |
 | `src` and `image` of layers | A theme file | The theme folder, then `resource-path` |
+| `fonts` faces, `src` and `image` of layers | `overrides` of a project | The project folder, then `resource-path` |
 | Pictures of figures | A Markdown file | The Markdown file, then `resource-path` |
 | Links to other files | A Markdown file | The Markdown file that holds the link |
 | `--output`, `--theme`, `--log` | The command line | The working folder |
@@ -46,8 +47,10 @@ resource-path: [../images]
 ```
 
 A layer image whose path contains a field, such as `{part.hero}`, is looked up when the pages are laid out, with the
-same order. Put the paths of fonts and layer images in a theme file rather than in the `overrides` key of a project, so
-that they are made relative to a known folder.
+same order. The `overrides` key of a project works like a theme file whose folder is the folder of the project file, so
+a font or an image that it names is found next to the project file, or in the `resource-path`, and not relative to the
+folder in which you run the tool. Keep the fonts and images of a design in a theme file, and use `overrides` for the few
+values that a build changes.
 
 ## Patterns
 
@@ -63,8 +66,8 @@ parts:
     each-file: true
 ```
 
-A pattern that matches no file is a warning (`PM0012`). A file that more than one entry names is an error: every input
-file may appear once in a document.
+A pattern that matches no file is a warning (`PM0012`), reported once for each pattern, and an error with `--strict`. A
+file that more than one entry names is an error: every input file may appear once in a document.
 
 ## File Access Policy
 
@@ -96,7 +99,9 @@ printmark docs/guide.md -o build/guide.pdf --file-access within
 printmark docs/guide.md -o build/guide.pdf --file-access block --allow-root docs --allow-root build
 ```
 
-A path that the policy refuses is an error (`Error: ...`, exit code 1) and nothing is written. A mistake in the options
+A path that the policy refuses is an error (`Error: ...`, exit code 1) and nothing is written: this holds for the PDF
+file, the log file, and the results file as well as for the inputs, and a refused log file stops the run before the PDF
+file is written. A mistake in the options
 (an unknown value, a root that does not exist, `--allow-root` with `follow`) is reported before any input is read:
 
 ```text
@@ -104,7 +109,8 @@ Error: Path '../notes.md' is outside the allowed roots; add a folder that contai
 ```
 
 Whatever the mode, the tool never overwrites an input. The output file, the log file, and the results file must not be
-the same file as an input file, also through a link or a hard link. The files are written as a whole, to a temporary
+the same file as an input file, the project file, or a theme file, also through a link or a hard link, and the results
+file must not be the output file or the log file. The files are written as a whole, to a temporary
 file that replaces the old file, so a link or hard link at an output path is replaced and never written through.
 
 The options are the same in every tool of DEMA Consulting that is built on FileScope. In the library, the same choices

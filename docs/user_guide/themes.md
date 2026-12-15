@@ -46,6 +46,11 @@ theme is the lowest layer of every document. Write `extends: default` to say so,
 on another file, whose path is relative to the theme file. A chain of themes may be at most eight deep, and a theme that
 extends itself, directly or through the others, is an error (`PM0020`).
 
+Each theme is merged on top of the chain that it extends, so `extends: default` puts the whole built-in theme just under
+that file, above every layer that came before it. When several themes are meant to layer, as the `--theme` files of one
+command do, leave `extends` out of the later files (or name the earlier file that they refine); a later theme that
+writes `extends: default` gives back the built-in value of every key that the earlier themes changed.
+
 ## Layering
 
 PrintMark builds the theme of a document by merging layers, from the lowest to the highest:
@@ -77,11 +82,13 @@ styles:
   h2: none              # back to the built-in h2
 ```
 
-A wrong value is an error (`PM0012`) with the file and line, and a project with an error is not compiled. A key that
-PrintMark does not know is a warning (`PM0013`) that names the closest known key, for example "Unknown key 'colors' in
-the style 'body'; it is ignored. Did you mean 'color'?". Keys that start with `x-` are never reported. A key that a
-later release will honor is a warning (`PM0017`) and its value is ignored: `letter-spacing` and `text-transform` of a
-style, and `content.columns` of a page template. PrintMark has no multi-column flow.
+A wrong value is an error (`PM0012`) with the file and line, and a project with an error is not compiled; so is a theme
+file that cannot be read or is not valid YAML. A negative margin is a wrong value too, and so is an `inherits` that is
+not a single template name: the error names the key. A key that PrintMark does not know is a warning (`PM0013`) that
+names the closest known key, for example "Unknown key 'colors' in the style 'body'; it is ignored. Did you mean
+'color'?", and the document is still written; with `--strict` the warning is an error. Keys that start with `x-` are
+never reported. A key that a later release will honor is a warning (`PM0017`) and its value is ignored: `letter-spacing`
+and `text-transform` of a style, and `content.columns` of a page template. PrintMark has no multi-column flow.
 
 ## Colors and Lengths
 
@@ -131,7 +138,9 @@ as `PM0018`:
 - A font whose license forbids subsetting is embedded whole, and a note gives its size, because it makes the file
   larger.
 
-Put the `fonts` of a theme in the theme file, not in `overrides`, so that the paths are made relative to a known folder.
+The `fonts` of the `overrides` key of a project work the same way, with the folder of the project file in place of the
+folder of the theme file: a face path is looked for next to the project file, then in the `resource-path`. Even so, keep
+the `fonts` of a design in a theme file, and use `overrides` for the few values that a build changes.
 
 ## Typography
 
@@ -360,4 +369,6 @@ printmark guide.md -o guide.pdf --theme themes/report.theme.yaml --page-size a4
 ```
 
 The `--theme` option is repeatable, and the files apply in the order given, after the themes of a project and below its
-`overrides`.
+`overrides`. The last theme wins key by key: a value that a later theme does not give stays as the earlier theme set it.
+A theme file that cannot be read or is not valid is an error and the document is not written; an unknown key in a theme
+is a warning that names the file and the line, which `--strict` turns into an error.
