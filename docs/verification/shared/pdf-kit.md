@@ -156,7 +156,7 @@ channel, an interlaced file, and a palette file with a partly transparent entry 
 their reason (`image.png-alpha`, `image.png-interlaced`, and `image.png-palette-transparency`); a file with a damaged
 checksum is refused as malformed; and decoded pixels make an image. A plain RGB file, a palette file, and a palette file
 whose entry 0 is fully transparent are drawn on a page and the saved document is read back with the image extractor of
-PdfKit: each image has the size, the bit depth 8, the color space (`DeviceRGB` or `Indexed`), and the `FlateDecode`
+PdfKit: each image has the size, the bit depth 8, the color space (`DeviceRGB` or `Indexed`), and the one compression
 filter of its file, its encoded data equals the `IDAT` data of the file byte for byte (the pass-through), and the
 fully transparent palette entry is a color key mask. The PNG files are built by the test from scratch. Tested by
 `PdfKit_Image_PngFiles_AcceptsPlainPngAndRefusesTheRestWithErrorCodes`,

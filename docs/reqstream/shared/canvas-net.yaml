@@ -57,8 +57,8 @@ sections:
               picture exactly, and of a decoded JPEG picture within the loss of that format, and shall decode a picture
               without an alpha channel as fully opaque.
             justification: |
-              A figure must show the colors that its author chose. The levels of the channels are the observable result of
-              the decoding; a swapped or shifted channel would change the colors of every picture without any error.
+              A figure must show the colors that its author chose. The levels of the channels are the observable result
+              of the decoding; a swapped or shifted channel would change the colors of every picture without any error.
             tags: [shared]
             tests:
               - CanvasNet_Render_RasterFormats_KeepTheColorOfEveryPixel
@@ -83,8 +83,8 @@ sections:
             justification: |
               A document may come from an author whom the person who runs the tool does not trust, and a picture with an
               enormous size must end with a diagnostic and not exhaust the memory of the machine. The observable result
-              is the refusal of a picture above the limit without a returned drawing, and the drawing of a picture at the
-              limit, so that the boundary is exact.
+              is the refusal of a picture above the limit without a returned drawing, and the drawing of a picture at
+              the limit, so that the boundary is exact.
             tags: [shared]
             tests:
               - CanvasNet_Render_PixelLimit_RefusesLargerPictureWithViewerException
@@ -127,4 +127,4 @@ sections:
               the renderer with the picture and reports them.
             tags: [shared]
             tests:
-              - CanvasNet_Render_UndrawnPicture_ListsDiagnosticAndDrawsTheRest
+              - CanvasNet_Render_UnresolvedPicture_ListsDiagnosticAndDrawsTheRest

@@ -81,7 +81,7 @@ page text of a PDF file.
 #### FileAssert_Xml
 
 **Scenario**: FileAssert self-validation runs a test configuration that counts the elements of an XML document with an
-XPath query (the same mechanism as the SVG well-formedness check of the generated diagrams).
+XPath query (the same mechanism as the SVG check that the generated diagrams are well-formed documents).
 
 **Expected**: Passes when the element count matches the expected count.
 

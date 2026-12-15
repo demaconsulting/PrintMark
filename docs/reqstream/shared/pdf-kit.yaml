@@ -41,8 +41,8 @@ sections:
             title: >-
               PdfKit shall report how wide text is at a given size, in proportion to the size.
             justification: |
-              PrintMark measures text to break lines and to justify them. This is PdfKit functionality that PrintMark does
-              not reimplement.
+              PrintMark measures text to break lines and to justify them. This is PdfKit functionality that PrintMark
+              does not reimplement.
             tags: [shared]
             tests:
               - LiberationFonts_Metrics_Widths_ScaleWithSize
@@ -63,8 +63,8 @@ sections:
               PdfKit shall write text drawn with an embedded font so that the text can be extracted again from the saved
               document.
             justification: |
-              Extractable text is part of an accessible document and of a searchable one. This is PdfKit functionality that
-              PrintMark does not reimplement.
+              Extractable text is part of an accessible document and of a searchable one. This is PdfKit functionality
+              that PrintMark does not reimplement.
             tags: [shared]
             tests:
               - LiberationFonts_Embed_AllFaces_TextIsExtractableFromSavedDocument

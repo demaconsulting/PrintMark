@@ -28,13 +28,13 @@ sections:
           - id: PrintMark-OTS-CanvasNet-Compare
             title: >-
               CanvasNet shall compare two images of the same size and report how much they differ as the mean absolute
-              error (MAE), the root mean square error (RMSE), the peak signal-to-noise ratio (PSNR), the structural
-              similarity (SSIM), and the fraction of pixels that differ by more than a tolerance (difference ratio).
+              error (MAE), the root mean square error, the peak signal-to-noise ratio, the structural similarity, and
+              the fraction of pixels that differ by more than a tolerance (difference ratio).
             justification: |
               The check of the README banner (docs/images/render-hero.ps1 -Check) compares a fresh drawing with the
-              committed picture with 'canvasnet compare' and decides on the RMSE and difference-ratio values with the
-              limits rmse=1 and diff-ratio=0.001. The metrics are therefore the observable result that the repository
-              relies on. The tool's self-validation records the comparison scenario as OTS evidence.
+              committed picture with 'canvasnet compare' and decides on the root mean square error and difference-ratio
+              values with the limits rmse=1 and diff-ratio=0.001. The metrics are therefore the observable result that
+              the repository relies on. The tool's self-validation records the comparison scenario as OTS evidence.
             tags: [ots]
             tests:
               - CanvasNetTool_Compare

@@ -50,11 +50,12 @@ only through `render-hero.ps1 -Check`.
 
 #### CanvasNetTool_Compare
 
-**Scenario**: CanvasNet self-validation compares two images of the same size and reports the metrics (MAE, RMSE,
-PSNR, SSIM, and the difference ratio). The acceptance examples are the ones that the banner check relies on, with the
-limits `rmse=1` and `diff-ratio=0.001`: identical images report RMSE 0.00 and difference ratio 0.0000, are within both
-limits, and the command exits 0; a solid red and a solid blue picture report RMSE 208.21 and a difference ratio of
-1.0000, are beyond both limits, and the command exits 1 with the error `threshold-failed`.
+**Scenario**: CanvasNet self-validation compares two images of the same size and reports the metrics (the mean absolute
+error, the root mean square error, the peak signal-to-noise ratio, the structural similarity, and the difference ratio).
+The acceptance examples are the ones that the banner check relies on, with the limits `rmse=1` and `diff-ratio=0.001`:
+identical images report a root mean square error of 0.00 and a difference ratio of 0.0000, are within both limits, and
+the command exits 0; a solid red and a solid blue picture report a root mean square error of 208.21 and a difference
+ratio of 1.0000, are beyond both limits, and the command exits 1 with the error `threshold-failed`.
 
 **Expected**: Reports the metrics for the compared images; the self-validation passes when the metrics are reported.
 

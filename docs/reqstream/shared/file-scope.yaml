@@ -133,8 +133,8 @@ sections:
               FileScope shall create the missing folders of the destination when it writes a text content, a byte
               content, or a stream that a callback fills.
             justification: |
-              The folders of an output, such as `artifacts/docs/`, commonly do not exist yet, and the person who runs the
-              tool must not have to create them first.
+              The folders of an output, such as `artifacts/docs/`, commonly do not exist yet, and the person who runs
+              the tool must not have to create them first.
             tags: [shared]
             tests:
               - FileScope_Write_MissingFolders_AreCreatedForTextBytesAndStream

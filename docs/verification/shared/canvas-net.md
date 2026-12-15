@@ -79,4 +79,4 @@ that names the type keyword. Tested by `CanvasNet_Render_SourceErrors_CarryLocat
 
 **Diagnostics** (`PrintMark-Shared-CanvasNet-Diagnostics`): an SVG picture that embeds a file that cannot be loaded is
 drawn at its size, and the result lists one note with the code `svg-image-unresolved` that names the file. Tested by
-`CanvasNet_Render_UndrawnPicture_ListsDiagnosticAndDrawsTheRest`.
+`CanvasNet_Render_UnresolvedPicture_ListsDiagnosticAndDrawsTheRest`.

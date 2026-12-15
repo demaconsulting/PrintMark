@@ -350,7 +350,7 @@ public class CanvasNetTests
     ///     can report them: a picture that an SVG embeds and that cannot be loaded is a warning and the rest is drawn.
     /// </summary>
     [Fact]
-    public void CanvasNet_Render_UndrawnPicture_ListsDiagnosticAndDrawsTheRest()
+    public void CanvasNet_Render_UnresolvedPicture_ListsDiagnosticAndDrawsTheRest()
     {
         // Arrange: an SVG with a red background and an embedded picture that cannot be found
         const string source =
