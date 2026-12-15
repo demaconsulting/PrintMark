@@ -72,6 +72,31 @@ sections:
               - PrintMarkTool_FileAccessBlock_InputThroughLinkedFolder_ReportsErrorAndWritesNothing
               - PrintMarkTool_FileAccessWithin_LinkInsideAndOutsideRoot_FollowsOnlyInside
 
+          - id: PrintMark-Shared-FileScope-ScopeOptions
+            title: >-
+              FileScope shall refuse to create a scope that has roots in the follow mode, that has no root in the within
+              or block mode, or that has a root that is not an existing folder, and shall name the reason with a stable
+              fault.
+            justification: |
+              The tool and the callers of the library build the options of a scope from user input (`--file-access` and
+              `--allow-root`). A combination that would give less protection than the user asked for, such as a root
+              that is silently ignored, must fail when the scope is created and not when the first file is read.
+            tags: [shared]
+            tests:
+              - FileScope_ScopeOptions_InvalidCombinations_AreRefusedWhenTheScopeIsCreated
+
+          - id: PrintMark-Shared-FileScope-HardLinkPolicy
+            title: >-
+              FileScope shall refuse, in the within and block modes, to read a file that has more than one hard link,
+              unless the options allow hard links, and shall name the reason with a stable fault.
+            justification: |
+              A hard link inside a root can name a file outside every root, so a contained scope refuses such a file by
+              default. The tool reports the refusal as an error for an input, instead of reading a file outside the
+              roots that the person who runs the tool allowed.
+            tags: [shared]
+            tests:
+              - FileScope_ContainedModes_FileWithSeveralHardLinks_IsRefusedUnlessAllowed
+
           - id: PrintMark-Shared-FileScope-ReadFile
             title: >-
               FileScope shall read the whole content of a regular file as bytes or as text (UTF-8, with a byte order
@@ -91,47 +116,79 @@ sections:
           - id: PrintMark-Shared-FileScope-AtomicWrite
             title: >-
               FileScope shall write a text content, a byte content, or a stream that a callback fills to a file by
-              replacing the destination in one step, without holding the content in memory a second time, creating its
-              missing folders, replacing a link or hard link at the destination instead of writing through it, and
-              leaving neither a partial file nor a temporary file when the write fails.
+              replacing the content of the destination in one step.
+            justification: |
+              A failed or interrupted write must not destroy an existing output, so the destination changes in one
+              step from the old content to the new one. The tool streams the PDF file through the streaming form and
+              writes its results file with the text form, and the library writes the bytes of a compiled file with the
+              byte form. How the content is handed over (without holding it in memory a second time) is a matter of
+              design, not of the requirement.
+            tags: [shared]
+            tests:
+              - FileScope_Write_ExistingFile_ReplacesContentFromTextBytesAndStream
+              - CompileCommand_Run_ExistingOutput_ReplacedOnSuccess
+
+          - id: PrintMark-Shared-FileScope-AtomicWrite-Folders
+            title: >-
+              FileScope shall create the missing folders of the destination when it writes a text content, a byte
+              content, or a stream that a callback fills.
+            justification: |
+              The folders of an output, such as `artifacts/docs/`, commonly do not exist yet, and the person who runs the
+              tool must not have to create them first.
+            tags: [shared]
+            tests:
+              - FileScope_Write_MissingFolders_AreCreatedForTextBytesAndStream
+              - PrintMarkCompiler_Compile_FilePath_MissingFolder_CreatesFolders
+              - CompileCommand_Run_OutputFolderMissing_CreatesFolder
+              - Validation_Run_WithResultsFileInMissingFolder_WritesFile
+              - PrintMarkTool_OutputFiles_MissingFolder_CreatesFolders
+
+          - id: PrintMark-Shared-FileScope-AtomicWrite-Links
+            title: >-
+              FileScope shall replace a link or hard link at the destination of a write as a name, and never write
+              through it, so that the file the link points to keeps its content.
+            justification: |
+              An output that is a link to another file must not change that file.
+            tags: [shared]
+            tests:
+              - FileScope_WriteAndCreateOrReplace_HardLinkAtDestination_ReplacesLinkAndKeepsOtherName
+              - CompileCommand_Run_OutputIsHardLinkToOtherFile_ReplacesLinkAndKeepsOtherFile
+
+          - id: PrintMark-Shared-FileScope-AtomicWrite-Failure
+            title: >-
+              FileScope shall leave the previous content of the destination unchanged and no partial or temporary file
+              in its folder when a write fails.
             justification: |
               A failed or interrupted write must not destroy an existing output or leave a half-written file for a
-              later step to pick up, and an output that is a link to another file must not change that file. The
-              folders of an output, such as `artifacts/docs/`, commonly do not exist yet. The tool streams the PDF
-              file through the streaming form and writes its results file with the text form, and the library writes
-              the bytes of a compiled file with the byte form.
+              later step to pick up.
             tags: [shared]
             tests:
               - FileScope_Write_ExistingFileMissingFolderAndFailure_ReplacesAtomicallyAndKeepsOldContent
-              - FileScope_WriteAndCreateOrReplace_HardLinkAtDestination_ReplacesLinkAndKeepsOtherName
               - PrintMarkCompiler_Compile_FilePath_WritesOnlyAfterSuccess
-              - PrintMarkCompiler_Compile_FilePath_MissingFolder_CreatesFolders
               - PrintMarkCompiler_Compile_FilePath_Success_LeavesOnlyTheDestinationFile
               - PrintMarkCompiler_Compile_FilePath_FailedWrite_LeavesDestinationUntouchedAndNoTemporaryFile
               - PrintMarkLibrary_Compile_FailingOutput_ReportsIoErrorAndKeepsExistingOutput
-              - CompileCommand_Run_ExistingOutput_ReplacedOnSuccess
               - CompileCommand_Run_OutputIsFolder_ThrowsAndLeavesNoTemporaryFile
-              - CompileCommand_Run_OutputIsHardLinkToOtherFile_ReplacesLinkAndKeepsOtherFile
-              - CompileCommand_Run_OutputFolderMissing_CreatesFolder
-              - Validation_Run_WithResultsFileInMissingFolder_WritesFile
               - Validation_Run_WithResultsFolderBlockedByFile_ReportsError
-              - PrintMarkTool_OutputFiles_MissingFolder_CreatesFolders
 
           - id: PrintMark-Shared-FileScope-CrashSafeLog
             title: >-
               FileScope shall open a file for incremental writing by replacing the destination when it is opened,
               creating its missing folders, keeping the previous file when the open fails, and replacing a link or
-              hard link at the destination instead of writing through it, and shall return an ordinary write stream, so
-              that every entry written one by one survives a crash.
+              hard link at the destination instead of writing through it, and shall return an ordinary write stream,
+              so that every entry that was flushed is readable from a new handle after the writer is abandoned.
             justification: |
               The log of the tool is written entry by entry, so that a crash leaves everything that was logged before
               it, and it cannot be written in one step. The previous log must survive a log that cannot be opened, and a
               log path that is a link to another file must not change that file. The folder of a log commonly does not
               exist yet. A single stream that does all of this lets the tool open its log through FileScope, like every
-              other file, without a System.IO file stream of its own.
+              other file, without a System.IO file stream of its own. The durability promised is that of a flushed
+              write to an ordinary stream (visible to another handle without the writer being closed); a guarantee of
+              the storage device itself is not claimed.
             tags: [shared]
             tests:
               - FileScope_CreateOrReplace_ExistingLogAndFolderAtPath_ReplacesLogAndRefusesFolder
+              - FileScope_CreateOrReplace_FlushedEntriesWithoutDispose_AreReadableFromANewHandle
               - FileScope_WriteAndCreateOrReplace_HardLinkAtDestination_ReplacesLinkAndKeepsOtherName
               - Context_Create_LogFlag_MissingFolder_CreatesLogFile
               - Context_Create_LogFlag_ExistingLogFile_ReplacesOldContent
@@ -192,8 +249,9 @@ sections:
           - id: PrintMark-Shared-FileScope-TryRead
             title: >-
               FileScope shall read a whole file as bytes or as text (UTF-8, with a byte order mark honored) without
-              throwing, and shall answer a file that does not exist or a path that the scope refuses with `false` and
-              the decision (a message and a stable fault).
+              throwing, and shall answer a file that does not exist with `false` and a decision that is not allowed with
+              the fault `NotFound`, and a path that the scope refuses with `false` and the decision (a message and the
+              stable fault of the refusal, such as `OutsideRoots`).
             justification: |
               The project loader, the theme loader, and the readers of fonts and pictures take their files from a scope
               that the caller of the library chose, and each of them reports a file that cannot be read as a diagnostic
@@ -254,17 +312,22 @@ sections:
           - id: PrintMark-Shared-FileScope-LinkCreation
             title: >-
               FileScope shall create a hard link, a junction, or a symbolic link to a file or a folder inside a scratch
-              workspace, and report whether the machine can create the kind and why not when it cannot.
+              workspace, report whether the machine can create the kind and why not when it cannot (an answer, not an
+              exception), and refuse a link name or target that leaves the workspace with a `PathException` (fault
+              `Escapes`).
             justification: |
               The protection of an input against an output, a log, or a results file that reaches it through a link, and
               the link policy of the tool and the library, must be shown for every kind of link. Creating a link needs a
               platform call or privilege that differs by kind and operating system, and a refusal must be answered with
               a reason, so that a test can skip with that reason instead of failing on a machine that cannot create the
-              link. A hard link needs no privilege, so the tests that rely on it run on every platform.
+              link. A name or target outside the workspace is a mistake of the fixture, not a capability of the machine,
+              so it is an invalid argument and throws. A hard link needs no privilege, so the tests that rely on it run
+              on every platform.
             tags: [shared]
             tests:
               - FileScope_IsSameFile_HardLinkAndLinkedFolder_RecognizedAndRealPathsResolved
               - FileScope_LinkModes_FollowWithinBlock_DecideLinksAndRoots
+              - FileScope_ScratchDirectory_DisposeWithLink_DeletesTreeAndLeavesOtherWorkspaces
               - Context_Create_LogFlag_LogIsSymbolicLinkToOutput_ThrowsAndKeepsOutput
               - CompileCommand_Run_OutputIsLinkToInput_ReportsError
               - CompileCommand_Run_InputIsLinkToOutput_ReportsError

@@ -71,6 +71,14 @@ says, an output outside the roots creates nothing, and the options of the tool s
 `PrintMarkTool_FileAccessBlock_InputThroughLinkedFolder_ReportsErrorAndWritesNothing`, and
 `PrintMarkTool_FileAccessWithin_LinkInsideAndOutsideRoot_FollowsOnlyInside`.
 
+**Scope Options** (`PrintMark-Shared-FileScope-ScopeOptions`): a scope with roots in the follow mode, without a root in
+the within or block mode, or with a root that does not exist is refused when it is created, with the faults
+`InvalidOption` and `NotFound`. Tested by `FileScope_ScopeOptions_InvalidCombinations_AreRefusedWhenTheScopeIsCreated`.
+
+**Hard Link Policy** (`PrintMark-Shared-FileScope-HardLinkPolicy`): a file with a second hard link is refused by a
+`within` and a `block` scope with the fault `HardLinkRefused`, is read when the options allow hard links, and is read by
+a scope that follows links. Tested by `FileScope_ContainedModes_FileWithSeveralHardLinks_IsRefusedUnlessAllowed`.
+
 **Read File** (`PrintMark-Shared-FileScope-ReadFile`): a file is read whole as bytes or UTF-8 text with a byte order
 mark honored, and a missing file is a `FileNotFoundException` that names the path. Tested by
 `FileScope_ReadAllText_Utf8WithBomAndMissingFile_DecodesAndThrowsFileNotFound`,
@@ -79,28 +87,38 @@ mark honored, and a missing file is a `FileNotFoundException` that names the pat
 `PrintMarkCompiler_MarkdownSource_Construction_ValidatesAndComparesByValue`, and
 `CompileCommand_Run_OneFile_WritesPdfAndReportsPageCount`.
 
-**Atomic Write** (`PrintMark-Shared-FileScope-AtomicWrite`): an output replaces an existing file in one step with the
-missing folders created, a failing write leaves the old content and no temporary file, and a hard link at the
-destination is replaced as a name while the other name keeps its content; the library writes compiled bytes this way,
-and the tool writes the PDF file and the results file. Tested by
-`FileScope_Write_ExistingFileMissingFolderAndFailure_ReplacesAtomicallyAndKeepsOldContent`,
-`FileScope_WriteAndCreateOrReplace_HardLinkAtDestination_ReplacesLinkAndKeepsOtherName`,
+**Atomic Write** (`PrintMark-Shared-FileScope-AtomicWrite`): a text content, a byte content, and a stream that a callback
+fills each replace the content of an existing file in one step, and the folder holds only the output afterward; the
+library writes compiled bytes this way, and the tool writes the PDF file and the results file. Tested by
+`FileScope_Write_ExistingFile_ReplacesContentFromTextBytesAndStream` and
+`CompileCommand_Run_ExistingOutput_ReplacedOnSuccess`.
+
+**Atomic Write Folders** (`PrintMark-Shared-FileScope-AtomicWrite-Folders`): the missing folders of the destination are
+created for the text, byte, and stream forms. Tested by `FileScope_Write_MissingFolders_AreCreatedForTextBytesAndStream`,
+`PrintMarkCompiler_Compile_FilePath_MissingFolder_CreatesFolders`, `CompileCommand_Run_OutputFolderMissing_CreatesFolder`,
+`Validation_Run_WithResultsFileInMissingFolder_WritesFile`, and `PrintMarkTool_OutputFiles_MissingFolder_CreatesFolders`.
+
+**Atomic Write Links** (`PrintMark-Shared-FileScope-AtomicWrite-Links`): a hard link at the destination is replaced as a
+name while the other name of the file keeps its content. Tested by
+`FileScope_WriteAndCreateOrReplace_HardLinkAtDestination_ReplacesLinkAndKeepsOtherName` and
+`CompileCommand_Run_OutputIsHardLinkToOtherFile_ReplacesLinkAndKeepsOtherFile`.
+
+**Atomic Write Failure** (`PrintMark-Shared-FileScope-AtomicWrite-Failure`): a failing write leaves the old content and
+no temporary file. Tested by `FileScope_Write_ExistingFileMissingFolderAndFailure_ReplacesAtomicallyAndKeepsOldContent`,
 `PrintMarkCompiler_Compile_FilePath_WritesOnlyAfterSuccess`,
-`PrintMarkCompiler_Compile_FilePath_MissingFolder_CreatesFolders`,
 `PrintMarkCompiler_Compile_FilePath_Success_LeavesOnlyTheDestinationFile`,
 `PrintMarkCompiler_Compile_FilePath_FailedWrite_LeavesDestinationUntouchedAndNoTemporaryFile`,
 `PrintMarkLibrary_Compile_FailingOutput_ReportsIoErrorAndKeepsExistingOutput`,
-`CompileCommand_Run_ExistingOutput_ReplacedOnSuccess`,
-`CompileCommand_Run_OutputIsFolder_ThrowsAndLeavesNoTemporaryFile`,
-`CompileCommand_Run_OutputIsHardLinkToOtherFile_ReplacesLinkAndKeepsOtherFile`,
-`CompileCommand_Run_OutputFolderMissing_CreatesFolder`, `Validation_Run_WithResultsFileInMissingFolder_WritesFile`,
-`Validation_Run_WithResultsFolderBlockedByFile_ReportsError`, and
-`PrintMarkTool_OutputFiles_MissingFolder_CreatesFolders`.
+`CompileCommand_Run_OutputIsFolder_ThrowsAndLeavesNoTemporaryFile`, and
+`Validation_Run_WithResultsFolderBlockedByFile_ReportsError`.
 
 **Crash-Safe Log** (`PrintMark-Shared-FileScope-CrashSafeLog`): the log is opened by replacing the file at its path,
-with its folders created, an entry that is flushed is in the file before the stream is closed, a folder at the path is
-refused and the previous file kept, and a hard link at the path is replaced as a name. Tested by
+with its folders created, entries that are written and flushed are readable from a new handle while the writer is
+abandoned and never closed (the scenario does not kill a process; the claim is the durability of a flushed write to an
+ordinary stream), a folder at the path is refused as not a regular file (a `PathAccessException` with the fault
+`NotRegularFile`) and the previous file kept, and a hard link at the path is replaced as a name. Tested by
 `FileScope_CreateOrReplace_ExistingLogAndFolderAtPath_ReplacesLogAndRefusesFolder`,
+`FileScope_CreateOrReplace_FlushedEntriesWithoutDispose_AreReadableFromANewHandle`,
 `FileScope_WriteAndCreateOrReplace_HardLinkAtDestination_ReplacesLinkAndKeepsOtherName`,
 `Context_Create_LogFlag_MissingFolder_CreatesLogFile`, `Context_Create_LogFlag_ExistingLogFile_ReplacesOldContent`,
 `Context_Create_LogFlag_LogIsHardLinkToOtherFile_ReplacesLinkAndKeepsOtherFile`, and
@@ -129,8 +147,9 @@ path, and answers a refused path with the decision (a fault and a message) inste
 `CompileCommand_Run_FileAccessBlock_InputThroughLinkedFolder_IsRefused`.
 
 **Reads Without Exceptions** (`PrintMark-Shared-FileScope-TryRead`): the content of a file below the root is returned
-as bytes and as text (a byte order mark honored), and a path outside the root and a missing file are each answered with
-`false` and a decision that carries the fault and a message. Tested by
+as bytes and as text (a byte order mark honored), a path outside the root is answered with `false` and a decision with
+the fault `OutsideRoots`, and a missing file is answered, for the bytes and for the text, with `false`, no content, and a
+decision that is not allowed with the fault `NotFound` and a message. Tested by
 `FileScope_TryReadAllBytesAndText_FileMissingAndRefused_ReturnContentOrDecision`,
 `ProjectLoader_Load_WithinScope_RefusesFilesOutsideRoots`, `ThemedProject_CustomFont_OutsideScope_IsRefused`, and
 `ImageLibrary_TryGetPicture_OutsideRoot_Refused`.
@@ -155,12 +174,14 @@ below the scratch folder with their missing folders, and the full path is return
 `CompileCommand_Run_MissingInputFile_ReportsErrorAndWritesNothing`.
 
 **Link Creation** (`PrintMark-Shared-FileScope-LinkCreation`): a hard link, a junction, and a symbolic link are created
-in the scratch folder, and a refusal is answered with a reason. Tested by every test that uses a link, in particular
+in the scratch folder, a refusal of the machine to create a kind is answered with a reason, and a link name or target
+that leaves the scratch folder throws a `PathException` with the fault `Escapes` before anything is created. Tested by
 `FileScope_IsSameFile_HardLinkAndLinkedFolder_RecognizedAndRealPathsResolved`,
-`FileScope_LinkModes_FollowWithinBlock_DecideLinksAndRoots`,
-`Context_Create_LogFlag_LogIsSymbolicLinkToOutput_ThrowsAndKeepsOutput`,
+`FileScope_LinkModes_FollowWithinBlock_DecideLinksAndRoots`, and
+`FileScope_ScratchDirectory_DisposeWithLink_DeletesTreeAndLeavesOtherWorkspaces`. The link scenarios of the library and
+the tool (`Context_Create_LogFlag_LogIsSymbolicLinkToOutput_ThrowsAndKeepsOutput`,
 `CompileCommand_Run_OutputIsLinkToInput_ReportsError`, `CompileCommand_Run_InputIsLinkToOutput_ReportsError`, and
-`CompileCommand_Run_InputsThroughLinkedFolder_ReportsError`.
+`CompileCommand_Run_InputsThroughLinkedFolder_ReportsError`) create their links the same way.
 
 **Required Links** (`PrintMark-Shared-FileScope-RequiredLinks`): with `FILESCOPE_REQUIRE_LINKS=1` a test that cannot
 create a kind of link that the system can create fails instead of skipping. The evidence exists in the CI run, where the
