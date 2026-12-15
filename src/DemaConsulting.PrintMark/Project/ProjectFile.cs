@@ -107,8 +107,8 @@ internal static class ProjectPaths
 /// </summary>
 /// <remarks>
 ///     All paths are already resolved (see <see cref="ProjectPaths"/>). The theme files, the overrides node tree, and
-///     the resource path are carried through unchanged for the theme layering step; the layout and page runs are
-///     parsed and stored but not used yet.
+///     the resource path are carried through unchanged for the theme layering step; the page runs and the layout are
+///     parsed and used by the compiler (page labels and the side of the first page).
 /// </remarks>
 /// <param name="Path">The path of the file the project was read from.</param>
 /// <param name="Folder">The folder of that file.</param>
@@ -123,7 +123,7 @@ internal static class ProjectPaths
 /// <param name="Runs">The page runs by name.</param>
 /// <param name="FirstPageSide">The side of the first physical page (<c>recto</c> or <c>verso</c>), or null.</param>
 /// <param name="Strict">Whether warnings are errors.</param>
-/// <param name="Parts">All parts in order, including the kinds that are not rendered yet.</param>
+/// <param name="Parts">All parts in order, of every kind (content, cover, back cover, and the generated kinds).</param>
 internal sealed record ProjectFile(
     string Path,
     string Folder,
@@ -381,6 +381,13 @@ internal sealed record ProjectFile(
             binder.CheckKeys(map, ["path", "name", "description", "media-type", "relationship"], "an attachment");
             path = map.Find("path") is { } pathEntry ? binder.AsText(pathEntry.Value, "'path'") : null;
             name = TextOf(map, "name", binder);
+            if (name is not null && !AttachmentFile.IsValidName(name, out var nameProblem))
+            {
+                // A name that is rooted, has '..', or is empty must never reach the file scope or the PDF file
+                binder.Error(map.Find("name")!.Value, $"The attachment name '{name}' {nameProblem}.");
+                name = null;
+            }
+
             description = TextOf(map, "description", binder);
             mediaType = TextOf(map, "media-type", binder);
             if (TextOf(map, "relationship", binder) is { } text)
@@ -494,7 +501,7 @@ internal sealed record ProjectFile(
     }
 
     /// <summary>
-    ///     Reads <c>page-runs</c>: validated and stored, but not used yet.
+    ///     Reads <c>page-runs</c>: validated, and used for the page numbering and the page labels.
     /// </summary>
     /// <param name="root">The root map.</param>
     /// <param name="binder">The binder.</param>
@@ -583,7 +590,7 @@ internal sealed record ProjectFile(
     }
 
     /// <summary>
-    ///     Reads <c>layout</c>: validated and stored, but not used yet.
+    ///     Reads <c>layout</c>: validated, and used for the side of the first page.
     /// </summary>
     /// <param name="root">The root map.</param>
     /// <param name="binder">The binder.</param>
@@ -633,6 +640,11 @@ internal sealed record ProjectFile(
         if (files is not null)
         {
             var entries = ReadFileEntries(files.Value, "'files'", binder, folder);
+            if (entries.Count == 0)
+            {
+                binder.Error(files.Value, "The project has no content: 'files' lists no file.");
+            }
+
             parts.Add(NewContent(ShorthandPartId, entries));
             return parts;
         }
@@ -664,6 +676,13 @@ internal sealed record ProjectFile(
                     binder.Error(item, $"The part id '{part.Id}' is used more than once.");
                 }
             }
+        }
+
+        // Generated and template-only parts need something to generate from or to frame: at least one content part is required
+        // (a content part without files was reported on its own)
+        if (!parts.Any(part => part.Kind == PartKind.Content))
+        {
+            binder.Error(list.Value, "The project has no content: 'parts' needs at least one content part with files.");
         }
 
         return parts;
@@ -746,6 +765,13 @@ internal sealed record ProjectFile(
         binder.CheckKeys(map, AllPartKeys, "a part");
 
         var id = map.Find("id") is { } idEntry ? binder.AsText(idEntry.Value, "'id'") : null;
+        if (id is not null && string.IsNullOrWhiteSpace(id))
+        {
+            // An empty identifier cannot name the part in diagnostics or fields
+            binder.Error(map.Find("id")!.Value, "'id' must not be empty or white space.");
+            id = null;
+        }
+
         id ??= $"part-{index}";
         var template = TextOf(map, "template", binder);
         var run = TextOf(map, "run", binder) ?? DefaultRun;

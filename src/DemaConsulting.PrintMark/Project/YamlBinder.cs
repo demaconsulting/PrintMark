@@ -113,7 +113,8 @@ internal sealed class YamlBinder(List<Diagnostic> diagnostics)
     }
 
     /// <summary>
-    ///     Requires a whole number from a range.
+    ///     Requires a whole number from a range. Only a plain (unquoted) scalar has numeric meaning, so a quoted number is
+    ///     text and is refused.
     /// </summary>
     /// <param name="node">The node.</param>
     /// <param name="what">Names the value in the message.</param>
@@ -122,7 +123,7 @@ internal sealed class YamlBinder(List<Diagnostic> diagnostics)
     /// <returns>The value, or null after an error was reported.</returns>
     public int? AsInt(YamlNode node, string what, int min, int max)
     {
-        if (node is YamlScalar scalar
+        if (node is YamlScalar { IsPlain: true } scalar
             && int.TryParse(scalar.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var value)
             && value >= min && value <= max)
         {

@@ -65,8 +65,8 @@ internal static class ProjectLoader
     public static PrintMarkProject Load(Scope scope, string path, ProjectOverrides overrides)
     {
         var diagnostics = new List<Diagnostic>();
-        var model = ReadModel(scope, path, diagnostics);
-        return model is null ? Failed(overrides, diagnostics) : Build(scope, model, overrides, diagnostics);
+        var model = ReadModel(scope, path, diagnostics, out var rootStrict);
+        return model is null ? Failed(overrides, diagnostics, rootStrict) : Build(scope, model, overrides, diagnostics);
     }
 
     /// <summary>
@@ -85,6 +85,25 @@ internal static class ProjectLoader
         return Build(scope, model, overrides, []);
     }
 
+    /// <summary>
+    ///     Builds a project from the model of a project file: the one staged pipeline behind both kinds of load, kept in one
+    ///     place so that every project is read, checked, and reported the same way.
+    /// </summary>
+    /// <remarks>
+    ///     The stages run in this order, because each needs the result of the one before: (1) the content parts are expanded
+    ///     to files (a pattern once per entry, in the order written) and every file is read through the scope, a file listed
+    ///     twice under any spelling being reported once; (2) the four levels of metadata are layered; (3) the theme is
+    ///     layered from the built-in theme, the theme files, the heading numbering, and the overrides, and typed once so that
+    ///     a bad theme is reported at load time; (4) the fonts and the images of the layers are read while the scope is
+    ///     certainly open; (5) the output path is expanded; (6) the attachments are read. Every problem is a diagnostic and
+    ///     none is an exception; strict mode (the project or the overrides ask for it) turns the warnings of all stages into
+    ///     errors at the end, and Info stays Info.
+    /// </remarks>
+    /// <param name="scope">The file scope through which every file is read. The caller owns it.</param>
+    /// <param name="model">The model of the project file, or the synthetic model of a plain list of files.</param>
+    /// <param name="overrides">The command-line overrides, which rank above the project.</param>
+    /// <param name="diagnostics">The problems found while the model was read; more are added here.</param>
+    /// <returns>The project; check <see cref="PrintMarkProject.HasErrors"/>.</returns>
     private static PrintMarkProject Build(Scope scope, ProjectFile model, ProjectOverrides overrides, List<Diagnostic> diagnostics)
     {
         var strict = model.Strict || overrides.Strict == true;
@@ -92,12 +111,12 @@ internal static class ProjectLoader
         // Expand the parts to files and read them all, in document order
         var parts = new List<PartSpec>();
         var sources = new List<MarkdownSource>();
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var seen = new HashSet<string>(PathIdentity.Comparer);
         foreach (var part in model.Parts)
         {
             if (part.Kind != PartKind.Content)
             {
-                // Reported when the project was read; not laid out yet
+                // Not content: it holds no file to read, and the problems of its keys were reported when the project was read
                 parts.Add(part);
                 continue;
             }
@@ -106,7 +125,8 @@ internal static class ProjectLoader
             var accepted = new List<string>();
             foreach (var file in files)
             {
-                if (!seen.Add(scope.Resolve(file)))
+                // The same file under another spelling (case on a case-insensitive platform, a link, a hard link) counts as listed twice
+                if (!seen.Add(IdentityKey(scope, file)))
                 {
                     diagnostics.Add(Problem($"The input file '{file}' is listed more than once.", model.Path));
                 }
@@ -201,7 +221,7 @@ internal static class ProjectLoader
                 return;
             }
 
-            var attachmentName = AttachmentName(scope, name ?? path);
+            var attachmentName = name is null ? AttachmentName(model.Folder, path) : AttachmentFile.NameOf(name);
             if (!names.Add(attachmentName))
             {
                 diagnostics.Add(Problem($"The attachment name '{attachmentName}' is used more than once.", model.Path));
@@ -233,15 +253,39 @@ internal static class ProjectLoader
     }
 
     /// <summary>
-    ///     Makes the name of an attachment from a path: relative to the base folder of the scope with forward slashes, or just
-    ///     the file name for a path outside it.
+    ///     Makes the key that tells whether two spellings name one file: the file identity (volume and file index, the same
+    ///     for every link and hard link of a file) when the scope can read it, else the real path of the scope. Keys are
+    ///     compared with <see cref="PathIdentity.Comparer"/>, which follows the case rules of the platform.
     /// </summary>
-    private static string AttachmentName(Scope scope, string path)
+    /// <param name="scope">The file scope.</param>
+    /// <param name="path">The path as written.</param>
+    /// <returns>The key; two paths that name one file give keys that the comparer calls equal.</returns>
+    private static string IdentityKey(Scope scope, string path)
     {
-        var relative = Path.GetRelativePath(scope.BaseDirectory, scope.Resolve(path));
-        var name = relative.StartsWith("..", StringComparison.Ordinal) || Path.IsPathRooted(relative) ? Path.GetFileName(path) : relative;
-        return FsPath.ToForwardSlashes(name);
+        try
+        {
+            if (scope.TryGetInfo(path, out var info, out _) && !info.FileId.Equals(default(FileId)))
+            {
+                return "id:" + info.FileId;
+            }
+
+            return "path:" + (scope.TryGetRealPath(path, out var real, out _) ? real : scope.Resolve(path));
+        }
+        catch (Exception ex) when (ex is PathException or IOException or UnauthorizedAccessException)
+        {
+            // A path that cannot be examined is reported when the file is read; it is only itself here
+            return "path:" + path;
+        }
     }
+
+    /// <summary>
+    ///     Makes the name of an attachment from a path: relative to the folder of the project file with forward slashes, or
+    ///     just the file name for a path outside that folder, so that the name never depends on the working folder.
+    /// </summary>
+    /// <param name="folder">The folder of the project file, as a path of the scope (empty for the base folder).</param>
+    /// <param name="path">The path of the file, as a path of the scope.</param>
+    /// <returns>The name.</returns>
+    private static string AttachmentName(string folder, string path) => AttachmentFile.NameIn(folder, path);
 
     /// <summary>
     ///     Reads a binary file through the scope, reporting a file that cannot be read.
@@ -301,7 +345,10 @@ internal static class ProjectLoader
             layers.Add(ThemeLayers.HeadingNumbers(model.Path, model.HeadingDepth));
         }
 
-        layers.Add(model.Overrides as YamlMap);
+        // The overrides name resources relative to the project folder, like a theme file does relative to its own folder
+        layers.Add(model.Overrides is YamlMap overridesMap
+            ? ThemeLayers.ResolveResources(overridesMap, scope, model.Folder, model.ResourcePath)
+            : null);
         tree = ThemeLayers.Layer(layers);
         return ThemeBinder.Bind(tree, diagnostics);
     }
@@ -330,9 +377,14 @@ internal static class ProjectLoader
     /// <param name="scope">The file scope.</param>
     /// <param name="path">The path of the project file.</param>
     /// <param name="diagnostics">Receives problems.</param>
+    /// <param name="rootStrict">
+    ///     Receives whether the root of the file asks for strict mode (<c>strict: true</c>), also when the rest of the file is
+    ///     unusable, so that the failure is reported with the strictness that the project asked for.
+    /// </param>
     /// <returns>The model, or null when the file is unusable.</returns>
-    private static ProjectFile? ReadModel(Scope scope, string path, List<Diagnostic> diagnostics)
+    private static ProjectFile? ReadModel(Scope scope, string path, List<Diagnostic> diagnostics, out bool rootStrict)
     {
+        rootStrict = false;
         var name = FsPathText(path);
         if (ReadText(scope, path, diagnostics, "Project file") is not { } text)
         {
@@ -356,6 +408,7 @@ internal static class ProjectLoader
             return null;
         }
 
+        rootStrict = map.Find("strict")?.Value is YamlScalar { IsPlain: true, Value: "true" };
         return map.Find("printmark") is not null
             ? ProjectFile.Parse(map, name, diagnostics)
             : PandocImport.Parse(map, name, diagnostics);
@@ -366,17 +419,19 @@ internal static class ProjectLoader
     /// </summary>
     /// <param name="overrides">The overrides.</param>
     /// <param name="diagnostics">The diagnostics found.</param>
-    /// <returns>A project with errors.</returns>
-    private static PrintMarkProject Failed(ProjectOverrides overrides, List<Diagnostic> diagnostics)
+    /// <param name="rootStrict">Whether the project file asked for strict mode.</param>
+    /// <returns>A project with errors; strict mode applies to its diagnostics as it does to a usable project.</returns>
+    private static PrintMarkProject Failed(ProjectOverrides overrides, List<Diagnostic> diagnostics, bool rootStrict)
     {
+        var strict = rootStrict || overrides.Strict == true;
         var spec = new DocumentSpec(
             MetaMap.Empty,
             [],
             new Dictionary<string, RunSpec>(),
             Theming.BuiltInTheme.Create(PageSize.Letter),
             new OutputSpec(null, overrides.Output),
-            overrides.Strict == true);
-        return new PrintMarkProject(spec, null, [], DocumentMetadata.ToPdfInfo(MetaMap.Empty), overrides.ThemeFiles, diagnostics);
+            strict);
+        return new PrintMarkProject(spec, null, [], DocumentMetadata.ToPdfInfo(MetaMap.Empty), overrides.ThemeFiles, ApplyStrict(diagnostics, strict));
     }
 
     /// <summary>
@@ -440,12 +495,13 @@ internal static class ProjectLoader
             try
             {
                 var result = scope.Glob(PatternList.Of(entry), GlobOptions.Default);
-                foreach (var problem in result.Diagnostics)
+                foreach (var problem in result.Diagnostics.Where(problem => problem.Kind != PathDiagnosticKind.NoMatch))
                 {
                     diagnostics.Add(new Diagnostic(
                         DiagnosticSeverity.Warning, DiagnosticCodes.ProjectFileProblem, problem.Message, projectPath, null));
                 }
 
+                // The file scope also reports an empty match (NoMatch); the one report with the part is the only one
                 if (result.Matches.Count == 0)
                 {
                     diagnostics.Add(new Diagnostic(
@@ -653,8 +709,8 @@ internal static class ProjectLoader
             return null;
         }
 
-        var resolved = scope.Resolve(path);
-        if (sources.Any(source => string.Equals(scope.Resolve(source.Name), resolved, StringComparison.OrdinalIgnoreCase)))
+        var resolved = IdentityKey(scope, path);
+        if (sources.Any(source => PathIdentity.Comparer.Equals(IdentityKey(scope, source.Name), resolved)))
         {
             diagnostics.Add(Problem($"The output file '{path}' is also an input file.", model.Path));
             return null;

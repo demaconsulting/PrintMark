@@ -330,6 +330,24 @@ public class MarkdownParserTests
     }
 
     /// <summary>
+    ///     Proves that a lone carriage return (old Mac line ends) in fenced and indented code is normalized to a line feed
+    ///     too, so no code text keeps a carriage return (finding MarkdownParser#4).
+    /// </summary>
+    [Theory]
+    [InlineData("```\rline1\rline2\r\r```\r")]
+    [InlineData("```\nline1\rline2\n```\n")]
+    public void MarkdownParser_Parse_CodeWithLoneCarriageReturns_NormalizesToLineFeeds(string markdown)
+    {
+        // Act
+        var result = Parse(markdown);
+
+        // Assert: no carriage return survives in any code block
+        var code = Assert.IsType<CodeBlock>(Assert.Single(result.Document.Blocks));
+        Assert.DoesNotContain('\r', code.Text);
+        Assert.StartsWith("line1\nline2", code.Text, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Proves that a horizontal rule becomes a thematic break between paragraphs.
     /// </summary>
     [Fact]
@@ -497,6 +515,44 @@ public class MarkdownParserTests
     }
 
     /// <summary>
+    ///     Proves that a greater-than sign inside a quoted attribute value does not end the tag of an HTML block, so the
+    ///     text after the tag is the visible text and nothing of the attribute leaks into it (finding MarkdownParser#2).
+    /// </summary>
+    [Theory]
+    [InlineData("<div title=\"a > b\">Visible text</div>\n", "Visible text")]
+    [InlineData("<div title='x > y' data-k=\"1 > 0\">One <b title=\"a>b\">two</b></div>\n", "One two")]
+    [InlineData("<p>Plain > text</p>\n", "Plain > text")]
+    public void MarkdownParser_Parse_HtmlBlockWithQuotedGreaterThan_KeepsOnlyVisibleText(string html, string expected)
+    {
+        // Act
+        var result = Parse(html);
+
+        // Assert
+        Assert.Equal(expected, InlineText.ToPlainText(ParagraphContent(result)));
+        Assert.Equal(DiagnosticCodes.UnsupportedHtmlBlock, Assert.Single(result.Diagnostics).Code);
+    }
+
+    /// <summary>
+    ///     Proves that the parser surfaces front matter with the line offset and still skips it as content.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_FrontMatter_SurfacedWithOffsetAndNotPrinted()
+    {
+        // Arrange: a source with front matter on lines 1-4 and a heading on line 5
+        var source = new MarkdownSource("a.md", "---\ntitle: T\nsubtitle: S\n---\n# Head\n");
+
+        // Act
+        var result = MarkdownParser.Parse([source, new MarkdownSource("b.md", "No front matter.\n")]);
+
+        // Assert: one block, offset 1 (line 1 of the text is line 2 of the file), document has only the heading and text
+        var front = Assert.Single(result.FrontMatter);
+        Assert.Equal("a.md", front.Source);
+        Assert.Equal(1, front.LineOffset);
+        Assert.Contains("title: T", front.Text, StringComparison.Ordinal);
+        Assert.Equal(2, result.Document.Blocks.Count);
+    }
+
+    /// <summary>
     ///     Proves that an HTML comment is dropped silently.
     /// </summary>
     [Fact]
@@ -603,12 +659,13 @@ public class MarkdownParserTests
     [Fact]
     public void MarkdownParser_Parse_HeadingIds_AreSlugsMadeUnique()
     {
-        // Act: punctuation, repeats, and a heading without letters or digits
+        // Act: punctuation, repeats, a heading without letters or digits, and a run of spaces and hyphens
         var result = Parse("# Hello, World! 2\n\n# Intro\n\n# Intro\n\n# Intro\n\n# !!!\n\n# A  --  B\n");
 
-        // Assert: slugs follow the rules, duplicates are numbered, and the punctuation-only heading still has an identifier
+        // Assert: slugs follow the GitHub rules of AnchorSlug (a hyphen run is kept, as in a link anchor), duplicates are
+        // numbered, and the punctuation-only heading still has an identifier
         Assert.Equal(
-            ["hello-world-2", "intro", "intro-1", "intro-2", "heading", "a-b"],
+            ["hello-world-2", "intro", "intro-1", "intro-2", "heading", "a------b"],
             result.Document.Blocks.Cast<Heading>().Select(h => h.Id));
     }
 

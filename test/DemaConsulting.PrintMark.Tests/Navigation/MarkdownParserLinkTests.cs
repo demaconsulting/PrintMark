@@ -248,4 +248,59 @@ public class MarkdownParserLinkTests
         Assert.Equal(["https://example.com/x", "mailto:a@example.com"], LinksOf(result).Select(link => link.Uri));
         Assert.Equal(DiagnosticCodes.UnsupportedLinkTarget, Assert.Single(result.Diagnostics).Code);
     }
+
+    /// <summary>
+    ///     Proves bug B2 for the library: in strict mode every unresolved link is an error, also the targets that are not a
+    ///     heading problem (PM0006): a file outside the document without a base address, an unsafe scheme, and an
+    ///     absolute path; the same links are warnings in lax mode.
+    /// </summary>
+    [Theory]
+    [InlineData("other/file.md#frag")]
+    [InlineData("javascript:alert(1)")]
+    [InlineData("/etc/x.md")]
+    public void MarkdownParser_Parse_UnresolvedLinkTargetStrict_IsErrorAndLaxIsWarning(string target)
+    {
+        // Act
+        var strict = ParseAll(null, true, ("a.md", $"[x]({target})"));
+        var lax = ParseAll(null, false, ("a.md", $"[x]({target})"));
+
+        // Assert: the same code, the severity follows the mode, and the text stays without a link
+        var error = Assert.Single(strict.Diagnostics);
+        Assert.Equal((DiagnosticCodes.UnsupportedLinkTarget, DiagnosticSeverity.Error), (error.Code, error.Severity));
+        Assert.Equal(DiagnosticSeverity.Warning, Assert.Single(lax.Diagnostics).Severity);
+        Assert.Empty(LinksOf(strict));
+    }
+
+    /// <summary>
+    ///     Proves that strict mode does not report a link that resolves: a file outside the document under a base address
+    ///     and a web address.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_ResolvedLinksStrict_ReportNothing()
+    {
+        // Act
+        var result = ParseAll("https://example.com/repo/", true, ("docs/a.md", "[x](../src/code.cs) [w](https://example.com/y)"));
+
+        // Assert
+        Assert.Empty(result.Diagnostics);
+        Assert.Equal(2, LinksOf(result).Count);
+    }
+
+    /// <summary>
+    ///     Proves that the identifier of a heading and the anchor that links use come from one algorithm: a run of spaces
+    ///     and hyphens is kept as hyphens, so a link written for a repository viewer finds the heading.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_HeadingIdAndAnchor_UseTheSameSlugAlgorithm()
+    {
+        // Act: a heading with a hyphen run, and a link to its GitHub anchor
+        var result = ParseAll(("a.md", "# A  --  B\n\n[x](#a------b)\n"));
+
+        // Assert
+        var heading = Assert.IsType<Heading>(result.Document.Blocks[0]);
+        Assert.Equal("a------b", heading.Id);
+        Assert.Equal(heading.Id, heading.Anchor);
+        Assert.Equal("s1#a------b", Assert.Single(LinksOf(result)).Destination);
+        Assert.Empty(result.Diagnostics);
+    }
 }

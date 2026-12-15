@@ -165,22 +165,93 @@ public class DocumentMetadataTests
     }
 
     /// <summary>
-    ///     Proves that the parser surfaces front matter with the line offset and still skips it as content.
+    ///     Proves that a null path is rejected and that list-index boundaries are respected: an index past the end, a negative
+    ///     index, and a non-numeric segment on a list find nothing, and the last index is found.
     /// </summary>
     [Fact]
-    public void MarkdownParser_Parse_FrontMatter_SurfacedWithOffsetAndNotPrinted()
+    public void DocumentMetadata_TryGet_PathBoundaries_NullThrowsAndOutOfRangeFindsNothing()
     {
-        // Arrange: a source with front matter on lines 1-4 and a heading on line 5
-        var source = new MarkdownSource("a.md", "---\ntitle: T\nsubtitle: S\n---\n# Head\n");
+        // Arrange
+        var meta = Meta("author: [A, B]\n");
+
+        // Act / Assert
+        Assert.Throws<ArgumentNullException>(() => meta.TryGet(null!, out _));
+        Assert.True(meta.TryGet("author.1", out var last));
+        Assert.Equal("B", Assert.IsType<MetaScalar>(last).Text);
+        Assert.False(meta.TryGet("author.2", out _));
+        Assert.False(meta.TryGet("author.-1", out _));
+        Assert.False(meta.TryGet("author.first", out _));
+        Assert.False(meta.TryGet("author.", out _));
+    }
+
+    /// <summary>
+    ///     Proves that the entries of a map are kept in the order they were first added, through creation, merging, and
+    ///     setting a path, and that a key that is set again keeps its place (finding DocumentMetadata#3).
+    /// </summary>
+    [Fact]
+    public void MetaMap_Entries_KeepFirstAddedOrderThroughMergeAndWith()
+    {
+        // Arrange: keys that no sort order or hash order would give in this sequence
+        var meta = new MetaMap(
+        [
+            new KeyValuePair<string, MetaValue>("zeta", new MetaScalar("1")),
+            new KeyValuePair<string, MetaValue>("alpha", new MetaScalar("2")),
+            new KeyValuePair<string, MetaValue>("mid", new MetaScalar("3")),
+            new KeyValuePair<string, MetaValue>("zeta", new MetaScalar("4"))
+        ]);
 
         // Act
-        var result = MarkdownParser.Parse([source, new MarkdownSource("b.md", "No front matter.\n")]);
+        var merged = meta.Merge(new MetaMap([new KeyValuePair<string, MetaValue>("beta", new MetaScalar("5")), new KeyValuePair<string, MetaValue>("alpha", new MetaScalar("6"))]));
+        var changed = merged.With("zeta", new MetaScalar("7")).With("omega", new MetaScalar("8"));
 
-        // Assert: one block, offset 1 (line 1 of the text is line 2 of the file), document has only the heading and text
-        var front = Assert.Single(result.FrontMatter);
-        Assert.Equal("a.md", front.Source);
-        Assert.Equal(1, front.LineOffset);
-        Assert.Contains("title: T", front.Text, StringComparison.Ordinal);
-        Assert.Equal(2, result.Document.Blocks.Count);
+        // Assert
+        Assert.Equal(["zeta", "alpha", "mid"], meta.Entries.Keys);
+        Assert.Equal("4", Assert.IsType<MetaScalar>(meta.Entries["zeta"]).Text);
+        Assert.Equal(["zeta", "alpha", "mid", "beta"], merged.Entries.Keys);
+        Assert.Equal(["zeta", "alpha", "mid", "beta", "omega"], changed.Entries.Keys);
+    }
+
+    /// <summary>
+    ///     Proves the blank and precedence fallbacks of the PDF information: the subject falls back to the description and the
+    ///     language to <c>lang</c> when the first is missing or blank, a blank title and author give nothing, and the
+    ///     preferred key wins when both are set.
+    /// </summary>
+    [Fact]
+    public void DocumentMetadata_ToPdfInfo_BlankAndPrecedence_FallBackInOrder()
+    {
+        // Arrange
+        var blank = Meta("title: \"  \"\nsubject: \"\"\ndescription: Fallback\nlanguage: \" \"\nlang: fr-FR\nauthor: [\"\", \"  \"]\n");
+        var both = Meta("subject: Preferred\ndescription: Other\nlanguage: de-DE\nlang: fr-FR\n");
+
+        // Act
+        var blankInfo = DocumentMetadata.ToPdfInfo(blank);
+        var bothInfo = DocumentMetadata.ToPdfInfo(both);
+
+        // Assert
+        Assert.Null(blankInfo.Title);
+        Assert.Null(blankInfo.Author);
+        Assert.Equal("Fallback", blankInfo.Subject);
+        Assert.Equal("fr-FR", blankInfo.Language);
+        Assert.Equal("Preferred", bothInfo.Subject);
+        Assert.Equal("de-DE", bothInfo.Language);
+    }
+
+    /// <summary>
+    ///     Proves that every supported shape of the author maps to the names: one text, a list of texts, a list of maps with a
+    ///     name, one map with a name, and a mixed list in which blank and nameless entries are skipped.
+    /// </summary>
+    [Theory]
+    [InlineData("author: A. Writer\n", "A. Writer")]
+    [InlineData("author: [A. Writer, B. Editor]\n", "A. Writer, B. Editor")]
+    [InlineData("author: [{name: A. Writer}, {name: B. Editor, role: Editor}]\n", "A. Writer, B. Editor")]
+    [InlineData("author: {name: A. Writer}\n", "A. Writer")]
+    [InlineData("author: [A. Writer, {role: Nameless}, \"\", {name: B. Editor}]\n", "A. Writer, B. Editor")]
+    public void DocumentMetadata_ToPdfInfo_AuthorShapes_MapToNames(string yaml, string expected)
+    {
+        // Act
+        var info = DocumentMetadata.ToPdfInfo(Meta(yaml));
+
+        // Assert
+        Assert.Equal(expected, info.Author);
     }
 }

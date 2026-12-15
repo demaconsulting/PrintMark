@@ -492,10 +492,10 @@ public class ThemeLayersTests
 
     /// <summary>
     ///     Proves that the image paths of the layers and backgrounds of page templates are rewritten the same way, and that
-    ///     a path with a field in it is left as written.
+    ///     a path with a field in it stays a template that is anchored to the folder of the theme file.
     /// </summary>
     [Fact]
-    public void ThemeLayers_LoadFile_ImagePaths_AreFoundBesideTheFileAndFieldPathsAreKept()
+    public void ThemeLayers_LoadFile_ImagePaths_AreFoundBesideTheFileAndFieldPathsAreAnchored()
     {
         // Arrange: a template with a background and two image layers, one of which has a field in its path
         const string yaml = """
@@ -517,10 +517,104 @@ public class ThemeLayersTests
         // Act
         var tree = ThemeLayers.LoadFile(scope, "themes/t.yaml", [], []);
 
-        // Assert: the literal paths are beside the file and the path with a field is as written
+        // Assert: the literal paths are beside the file and the path with a field keeps the field and the folder of the file
         Assert.Equal("themes/art/background.png", Scalar(tree, "page-templates", "cover", "background", "image"));
         var layers = Assert.IsType<YamlSequence>(Node(tree, "page-templates", "cover", "layers"));
         Assert.Equal("themes/logo.png", Scalar(layers.Items[0], "src"));
-        Assert.Equal("{part.hero}", Scalar(layers.Items[1], "src"));
+        Assert.Equal("themes/{part.hero}", Scalar(layers.Items[1], "src"));
+    }
+
+    /// <summary>
+    ///     Proves that a field path of a nested theme keeps the folder of the theme file that named it, so that a theme with
+    ///     its own folder of images wins over a resource folder that holds the same relative path (findings ThemeLayers#1
+    ///     and #3).
+    /// </summary>
+    [Fact]
+    public void ThemeLayers_LoadFile_NestedThemeFieldPaths_KeepTheFolderOfTheNamingTheme()
+    {
+        // Arrange: a parent theme in themes/base, a child in themes/child, and a resource folder; both folders and the
+        // resource folder hold an images folder, and each theme names its image through a field
+        const string parent = "printmark-theme: 1\npage-templates:\n  cover:\n    layers:\n      - {id: hero, kind: image, src: \"images/{part.hero}\"}\n";
+        const string child = "printmark-theme: 1\nextends: ../base/base.yaml\npage-templates:\n  back:\n    layers:\n      - {id: logo, kind: image, src: \"art/{part.logo}.png\"}\n";
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "themes/base/base.yaml", parent);
+        Write(scratch, "themes/base/images/keep.txt", "x");
+        Write(scratch, "themes/child/child.yaml", child);
+        Write(scratch, "themes/child/art/keep.txt", "x");
+        Write(scratch, "res/images/keep.txt", "x");
+        Write(scratch, "res/art/keep.txt", "x");
+        using var scope = Scope.Trusted(scratch.Path);
+
+        // Act
+        var tree = ThemeLayers.LoadFile(scope, "themes/child/child.yaml", ["res"], []);
+
+        // Assert: each field path starts at the folder of the theme file that wrote it, not at the resource folder
+        Assert.Equal("themes/base/images/{part.hero}", Scalar(Assert.IsType<YamlSequence>(Node(tree, "page-templates", "cover", "layers")).Items[0], "src"));
+        Assert.Equal("themes/child/art/{part.logo}.png", Scalar(Assert.IsType<YamlSequence>(Node(tree, "page-templates", "back", "layers")).Items[0], "src"));
+    }
+
+    /// <summary>
+    ///     Proves that a field path whose folder part is in no theme folder but in the resource folder is anchored there, so
+    ///     the resource fallback still works for field paths.
+    /// </summary>
+    [Fact]
+    public void ThemeLayers_LoadFile_FieldPathInResourceFolder_IsAnchoredToTheResourceFolder()
+    {
+        // Arrange: the folder 'shared' exists only in the resource folder
+        const string yaml = "printmark-theme: 1\npage-templates:\n  cover:\n    layers:\n      - {id: hero, kind: image, src: \"shared/{part.hero}\"}\n";
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "themes/t.yaml", yaml);
+        Write(scratch, "res/shared/keep.txt", "x");
+        using var scope = Scope.Trusted(scratch.Path);
+
+        // Act
+        var tree = ThemeLayers.LoadFile(scope, "themes/t.yaml", ["res"], []);
+
+        // Assert
+        Assert.Equal("res/shared/{part.hero}", Scalar(Assert.IsType<YamlSequence>(Node(tree, "page-templates", "cover", "layers")).Items[0], "src"));
+    }
+
+    /// <summary>
+    ///     Proves bug B8 at the unit level: the shared resolver rewrites the font and image paths of any tree (the overrides
+    ///     of a project) against the given folder and resource path.
+    /// </summary>
+    [Fact]
+    public void ThemeLayers_ResolveResources_FontAndImagePaths_AreResolvedAgainstFolderAndResourcePath()
+    {
+        // Arrange: a tree that names a font in the folder and an image only in the resource folder
+        const string yaml = "fonts:\n  Mine: {regular: mine.ttf}\npage-templates:\n  cover:\n    layers:\n      - {id: logo, kind: image, src: logo.png}\n";
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "p/mine.ttf", "font");
+        Write(scratch, "res/logo.png", "image");
+        using var scope = Scope.Trusted(scratch.Path);
+        var tree = Assert.IsType<YamlMap>(YamlReader.Read(yaml, "overrides", []));
+
+        // Act
+        var resolved = ThemeLayers.ResolveResources(tree, scope, "p", ["res"]);
+
+        // Assert
+        Assert.Equal("p/mine.ttf", Scalar(resolved, "fonts", "Mine", "regular"));
+        Assert.Equal("res/logo.png", Scalar(Assert.IsType<YamlSequence>(Node(resolved, "page-templates", "cover", "layers")).Items[0], "src"));
+    }
+
+    /// <summary>
+    ///     Proves that a theme read from text that extends anything other than the built-in theme is rejected with PM0012
+    ///     instead of silently losing the inheritance (finding ThemeLayers#2).
+    /// </summary>
+    [Fact]
+    public void ThemeLayers_FromText_ExtendsOtherThanDefault_IsReportedAsError()
+    {
+        // Arrange
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var tree = ThemeLayers.FromText("printmark-theme: 1\nextends: other.yaml\n", "text", diagnostics);
+        var accepted = ThemeLayers.FromText("printmark-theme: 1\nextends: default\n", "text", []);
+
+        // Assert
+        Assert.Null(tree);
+        var problem = Assert.Single(diagnostics);
+        Assert.Equal((DiagnosticSeverity.Error, DiagnosticCodes.ProjectFileProblem, 2), (problem.Severity, problem.Code, problem.Line));
+        Assert.NotNull(accepted);
     }
 }

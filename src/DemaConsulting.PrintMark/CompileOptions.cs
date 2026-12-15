@@ -14,13 +14,20 @@ namespace DemaConsulting.PrintMark;
 ///     </para>
 ///     <para>
 ///         <b>Reproducible output.</b> PrintMark never reads the clock. The PDF file records a creation date only when
-///         <see cref="CreationDate"/> is set, so the same input and options give the same bytes on every run on the
-///         same .NET runtime. Two runtimes can compress the streams of the file differently: the output is then
-///         equivalent (the same decoded content) but not necessarily byte-identical.
+///         <see cref="CreationDate"/> is set, with one exception: PDF/A and embedded files need a date, so with
+///         <see cref="PdfA"/> or <see cref="AttachSources"/> and no date from the options or the <c>date</c> metadata the
+///         fixed date 1970-01-01 is recorded (and reported as PM0033). Either way the same input and options give the
+///         same bytes on every run on the same .NET runtime. Two runtimes can compress the streams of the file
+///         differently: the output is then equivalent (the same decoded content) but not necessarily byte-identical.
 ///     </para>
 /// </remarks>
 public sealed class CompileOptions
 {
+    /// <summary>
+    ///     The language of a document when neither the options nor a project give one.
+    /// </summary>
+    private const string DefaultLanguage = "en-US";
+
     /// <summary>
     ///     Gets the document title; shown by PDF readers, written to the metadata, and used in the running header.
     /// </summary>
@@ -48,18 +55,43 @@ public sealed class CompileOptions
     private IReadOnlyList<string> _keywords = [];
 
     /// <summary>
+    ///     Whether the keywords were set explicitly (also to an empty list).
+    /// </summary>
+    private bool _keywordsSet;
+
+    /// <summary>
+    ///     The language tag that was set, or <see langword="null"/> when none was.
+    /// </summary>
+    private string? _language = DefaultLanguage;
+
+    /// <summary>
+    ///     Whether the language was set explicitly (also to the default value).
+    /// </summary>
+    private bool _languageSet;
+
+    /// <summary>
     ///     Gets the keywords of the document, written to the metadata.
     /// </summary>
     /// <value>
     ///     A read-only copy of the list that was set, so changing that list afterwards has no effect; empty by default.
-    ///     The list must not be null and must not contain null entries; a compiler rejects null entries.
+    ///     The list must not be null and must not contain null entries; a compiler rejects null entries. A list that is
+    ///     set, also an empty one, takes the place of the keywords of a project; leave it unset to use those.
     /// </value>
     /// <exception cref="ArgumentNullException">Thrown when the list that is set is null.</exception>
     public IReadOnlyList<string> Keywords
     {
         get => _keywords;
-        init => _keywords = ReadOnlyCopy.Of(value);
+        init
+        {
+            _keywords = ReadOnlyCopy.Of(value);
+            _keywordsSet = true;
+        }
     }
+
+    /// <summary>
+    ///     Gets a value indicating whether the keywords were set, so that they take the place of the keywords of a project.
+    /// </summary>
+    internal bool KeywordsSet => _keywordsSet;
 
     /// <summary>
     ///     Gets the natural language of the document as a language tag, written to the file so that screen readers
@@ -67,9 +99,23 @@ public sealed class CompileOptions
     /// </summary>
     /// <value>
     ///     A tag such as <c>en-US</c> or <c>de</c>: letters, digits, and hyphens, starting with a language of two or three
-    ///     letters. The default is <c>en-US</c>.
+    ///     letters. The default is <c>en-US</c>. A tag that is set, also <c>en-US</c>, takes the place of the language of a
+    ///     project; leave it unset to use that.
     /// </value>
-    public string Language { get; init; } = "en-US";
+    public string Language
+    {
+        get => _language!;
+        init
+        {
+            _language = value;
+            _languageSet = true;
+        }
+    }
+
+    /// <summary>
+    ///     Gets a value indicating whether the language was set, so that it takes the place of the language of a project.
+    /// </summary>
+    internal bool LanguageSet => _languageSet;
 
     /// <summary>
     ///     Gets the paper size of the pages.
@@ -140,7 +186,7 @@ public sealed class CompileOptions
     ///     text and reported. With an absolute <c>http</c> or <c>https</c> address such as
     ///     <c>https://example.com/repo/blob/main/</c>, the path of the file relative to the folder of the project (the base
     ///     folder of the file scope without a project) is appended to it. A project can set the same with
-    ///     <c>link-base-url</c>; this option wins.
+    ///     <c>link-base-url</c>; this option wins. A compiler rejects a value that is not such an address.
     /// </value>
     public string? LinkBaseUrl { get; init; }
 

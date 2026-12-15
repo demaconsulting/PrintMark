@@ -251,6 +251,217 @@ public class ProjectFileTests
     }
 
     /// <summary>
+    ///     Proves that a project whose content is empty is rejected with an error that says so (finding ProjectFile#1, high):
+    ///     an empty <c>files</c> list, an empty <c>parts</c> list, and parts that are all generated or template-only.
+    /// </summary>
+    [Theory]
+    [InlineData("printmark: 1\nfiles: []\n", "lists no file")]
+    [InlineData("printmark: 1\nparts: []\n", "at least one content part")]
+    [InlineData("printmark: 1\nparts:\n  - {id: cover, kind: cover}\n  - {id: toc, kind: toc}\n", "at least one content part")]
+    [InlineData("printmark: 1\nparts:\n  - {id: sig, kind: signatories}\n  - {id: rev, kind: revisions}\n  - {id: lof, kind: list-of-figures}\n", "at least one content part")]
+    [InlineData("printmark: 1\nparts:\n  - {id: c, files: []}\n", "needs 'files'")]
+    public void ProjectFile_Parse_NoUsableContent_IsErrorWithDiagnostic(string yaml, string expected)
+    {
+        // Act
+        var (model, diagnostics) = Parse(yaml);
+
+        // Assert
+        Assert.Null(model);
+        var error = diagnostics.First(d => d.Severity == DiagnosticSeverity.Error && d.Message.Contains(expected, StringComparison.Ordinal));
+        Assert.Equal(DiagnosticCodes.ProjectFileProblem, error.Code);
+        Assert.True(error.Line > 0);
+    }
+
+    /// <summary>
+    ///     Proves that one content part among generated parts is enough, in any order.
+    /// </summary>
+    [Fact]
+    public void ProjectFile_Parse_OneContentPartAmongGeneratedParts_IsAccepted()
+    {
+        // Act
+        var (model, diagnostics) = Parse("printmark: 1\nparts:\n  - {id: toc, kind: toc}\n  - {id: a, files: [a.md]}\n  - {id: sig, kind: signatories}\n");
+
+        // Assert
+        Assert.NotNull(model);
+        Assert.Empty(diagnostics);
+        Assert.Equal([PartKind.Toc, PartKind.Content, PartKind.Signatories], model.Parts.Select(part => part.Kind));
+    }
+
+    /// <summary>
+    ///     Proves that an empty or white-space part identifier is an error on its own line, while a missing identifier gets
+    ///     the generated name and a repeated identifier is still refused (finding ProjectFile#3).
+    /// </summary>
+    [Theory]
+    [InlineData("printmark: 1\nparts:\n  - {id: \"\", files: [a.md]}\n", "must not be empty", 3)]
+    [InlineData("printmark: 1\nparts:\n  - {id: \"   \", files: [a.md]}\n", "must not be empty", 3)]
+    [InlineData("printmark: 1\nparts:\n  - {id: a, files: [a.md]}\n  - {id: a, files: [b.md]}\n", "more than once", 4)]
+    public void ProjectFile_Parse_EmptyOrRepeatedPartId_IsError(string yaml, string expected, int line)
+    {
+        // Act
+        var (model, diagnostics) = Parse(yaml);
+
+        // Assert
+        Assert.Null(model);
+        var error = diagnostics.First(d => d.Severity == DiagnosticSeverity.Error && d.Message.Contains(expected, StringComparison.Ordinal));
+        Assert.Equal(line, error.Line);
+    }
+
+    /// <summary>
+    ///     Proves that a part without an identifier is named by its position.
+    /// </summary>
+    [Fact]
+    public void ProjectFile_Parse_MissingPartId_IsNamedByPosition()
+    {
+        // Act
+        var (model, diagnostics) = Parse("printmark: 1\nparts:\n  - {files: [a.md]}\n  - {files: [b.md]}\n");
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.Equal(["part-1", "part-2"], model!.Parts.Select(part => part.Id));
+    }
+
+    /// <summary>
+    ///     Proves that an attachment name that is rooted, drive-relative, has a parent part, an empty part, or a forbidden
+    ///     character is an error with the source line at parse time and never reaches the file scope (finding
+    ///     ProjectFile#2, high), while a relative name is accepted.
+    /// </summary>
+    [Theory]
+    [InlineData("/etc/passwd")]
+    [InlineData("\\\\server\\share\\x")]
+    [InlineData("C:x.md")]
+    [InlineData("C:/x.md")]
+    [InlineData("../x.md")]
+    [InlineData("a/../x.md")]
+    [InlineData("a//x.md")]
+    [InlineData("a/")]
+    [InlineData("a:b.md")]
+    [InlineData("   ")]
+    public void ProjectFile_Parse_InvalidAttachmentName_IsErrorWithLine(string name)
+    {
+        // Act
+        var (model, diagnostics) = Parse($"printmark: 1\nfiles: [a.md]\nattachments:\n  files:\n    - {{path: a.md, name: '{name}'}}\n");
+
+        // Assert
+        Assert.Null(model);
+        var error = Assert.Single(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.Equal(DiagnosticCodes.ProjectFileProblem, error.Code);
+        Assert.Contains("attachment name", error.Message, StringComparison.Ordinal);
+        Assert.Equal(5, error.Line);
+    }
+
+    /// <summary>
+    ///     Proves that relative attachment names are accepted as written.
+    /// </summary>
+    [Theory]
+    [InlineData("copy.md")]
+    [InlineData("docs/copy of a.md")]
+    [InlineData("docs\\a.md")]
+    public void ProjectFile_Parse_RelativeAttachmentName_IsAccepted(string name)
+    {
+        // Act
+        var (model, diagnostics) = Parse($"printmark: 1\nfiles: [a.md]\nattachments:\n  files:\n    - {{path: a.md, name: '{name}'}}\n");
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.Equal(name, Assert.Single(model!.Attachments!.Files).Name);
+    }
+
+    /// <summary>
+    ///     Proves the heading-number settings and the table-of-contents defaults, with their boundaries (finding
+    ///     ProjectFile#4): the depth is a whole number from 1 to 6, only plain numbers count, and the toc defaults reach
+    ///     the table-of-contents parts that do not set their own.
+    /// </summary>
+    [Fact]
+    public void ProjectFile_Parse_HeadingNumbersAndTocDefaults_AreBoundAndRangeChecked()
+    {
+        // Act
+        var (model, diagnostics) = Parse("printmark: 1\nfiles: [a.md]\nheading-numbers: {enabled: true, depth: 3}\ntoc: {depth: 4, title: Contents}\n");
+        var (withToc, _) = Parse("printmark: 1\ntoc: {depth: 2, title: Chapters}\nparts:\n  - {id: own, kind: toc, depth: 5, title: Mine}\n  - {id: other, kind: toc}\n  - {id: a, files: [a.md]}\n");
+        var (low, lowDiagnostics) = Parse("printmark: 1\nfiles: [a.md]\nheading-numbers: {depth: 0}\n");
+        var (high, highDiagnostics) = Parse("printmark: 1\nfiles: [a.md]\ntoc: {depth: 7}\n");
+        var (quoted, quotedDiagnostics) = Parse("printmark: 1\nfiles: [a.md]\nheading-numbers: {depth: '3'}\n");
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.Equal((true, 3, 4, "Contents"), (model!.NumberHeadings, model.HeadingDepth, model.TocDepth, model.TocTitle));
+        Assert.Equal((5, "Mine"), (withToc!.Parts[0].Depth, withToc.Parts[0].Title));
+        Assert.Equal((2, "Chapters"), (withToc.Parts[1].Depth, withToc.Parts[1].Title));
+        Assert.Null(low);
+        Assert.Contains(lowDiagnostics, d => d.Message.Contains("whole number from 1 to 6", StringComparison.Ordinal));
+        Assert.Null(high);
+        Assert.Contains(highDiagnostics, d => d.Message.Contains("whole number from 1 to 6", StringComparison.Ordinal));
+        Assert.Null(quoted);
+        Assert.Contains(quotedDiagnostics, d => d.Message.Contains("whole number from 1 to 6", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Proves every setting of a page run (style, start, blanks, prefix), the boundaries of the start, and the layout
+    ///     key with its two sides (finding ProjectFile#4).
+    /// </summary>
+    [Fact]
+    public void ProjectFile_Parse_PageRunsAndLayout_BindEverySettingAndCheckBoundaries()
+    {
+        // Act
+        var (model, diagnostics) = Parse("printmark: 1\nfiles: [a.md]\npage-runs:\n  a: {style: upper-alpha, start: 100000, blanks: skip, prefix: 'A-'}\n  b: {style: upper-roman}\n  c: {style: lower-alpha, start: 2, prefix: ''}\nlayout: {first-page-side: recto}\n");
+        var (zero, zeroDiagnostics) = Parse("printmark: 1\nfiles: [a.md]\npage-runs: {a: {start: 0}}\n");
+        var (over, overDiagnostics) = Parse("printmark: 1\nfiles: [a.md]\npage-runs: {a: {start: 100001}}\n");
+        var (side, sideDiagnostics) = Parse("printmark: 1\nfiles: [a.md]\nlayout: {first-page-side: left}\n");
+        var (blanks, blanksDiagnostics) = Parse("printmark: 1\nfiles: [a.md]\npage-runs: {a: {blanks: maybe}}\n");
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.Equal(new RunSpec(PageNumberStyle.UpperAlpha, 100000, BlankPolicy.Skip, "A-"), model!.Runs["a"]);
+        Assert.Equal(new RunSpec(PageNumberStyle.UpperRoman, 1, BlankPolicy.Count), model.Runs["b"]);
+        Assert.Equal(new RunSpec(PageNumberStyle.LowerAlpha, 2, BlankPolicy.Count), model.Runs["c"]);
+        Assert.Equal("recto", model.FirstPageSide);
+        Assert.Equal(PageNumberStyle.Arabic, model.Runs["main"].Style);
+        Assert.Null(zero);
+        Assert.Contains(zeroDiagnostics, d => d.Message.Contains("'start' must be a whole number from 1 to 100000", StringComparison.Ordinal));
+        Assert.Null(over);
+        Assert.Contains(overDiagnostics, d => d.Message.Contains("'start' must be a whole number from 1 to 100000", StringComparison.Ordinal));
+        Assert.Null(side);
+        Assert.Contains(sideDiagnostics, d => d.Message.Contains("recto or verso", StringComparison.Ordinal));
+        Assert.Null(blanks);
+        Assert.Contains(blanksDiagnostics, d => d.Message.Contains("count or skip", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Proves that every setting of a content part is bound (template, first template, start, run, restart, each-file,
+    ///     numbered) and that the defaults hold when a setting is absent.
+    /// </summary>
+    [Fact]
+    public void ProjectFile_Parse_ContentPartSettings_AreBoundWithDefaults()
+    {
+        // Act
+        var (model, diagnostics) = Parse("printmark: 1\npage-runs: {front: {style: lower-roman}}\nparts:\n  - {id: all, files: [a.md], template: t, first-template: f, start: verso, run: front, restart: true, each-file: true, numbered: false}\n  - {id: defaults, files: [b.md]}\n");
+
+        // Assert
+        Assert.Empty(diagnostics);
+        var all = model!.Parts[0];
+        Assert.Equal(("t", "f", PartStart.Verso, "front", true, true, false), (all.Template, all.FirstTemplate, all.Start, all.Run, all.Restart, all.EachFile, all.Numbered));
+        var defaults = model.Parts[1];
+        Assert.Equal((null, null, PartStart.Any, "main", false, false, true), (defaults.Template, defaults.FirstTemplate, defaults.Start, defaults.Run, defaults.Restart, defaults.EachFile, defaults.Numbered));
+    }
+
+    /// <summary>
+    ///     Proves that a quoted number is text, not a number, for the numeric keys (finding YamlReader#1): the binder refuses
+    ///     it where it needs a whole number.
+    /// </summary>
+    [Fact]
+    public void ProjectFile_Parse_QuotedNumber_IsRefusedWhereANumberIsNeeded()
+    {
+        // Act
+        var (plain, plainDiagnostics) = Parse("printmark: 1\nfiles: [a.md]\npage-runs: {a: {start: 5}}\n");
+        var (quoted, quotedDiagnostics) = Parse("printmark: 1\nfiles: [a.md]\npage-runs: {a: {start: \"5\"}}\n");
+
+        // Assert
+        Assert.Empty(plainDiagnostics);
+        Assert.Equal(5, plain!.Runs["a"].Start);
+        Assert.Null(quoted);
+        Assert.Contains(quotedDiagnostics, d => d.Severity == DiagnosticSeverity.Error && d.Message.Contains("whole number", StringComparison.Ordinal));
+    }
+
+    /// <summary>
     ///     Proves that <c>attachments</c> reads the switches, the relationship, and the extra files (a path, or a map with
     ///     a name, description, media type, and relationship), and reports a missing path, a bad relationship, and an
     ///     unknown key.

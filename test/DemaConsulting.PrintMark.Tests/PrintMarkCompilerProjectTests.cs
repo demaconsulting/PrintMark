@@ -369,8 +369,9 @@ public class PrintMarkCompilerProjectTests
     }
 
     /// <summary>
-    ///     Proves that the option to attach the sources embeds every source once, by name, as UTF-8 text with the media
-    ///     type of Markdown, and that without it nothing is embedded.
+    ///     Proves that the option to attach the sources embeds every source once, by name relative to the folder the sources
+    ///     share (never to the working folder), as UTF-8 text with the media type of Markdown, and that without it nothing is
+    ///     embedded.
     /// </summary>
     [Fact]
     public void PrintMarkCompiler_Compile_AttachSources_EmbedsEachSourceOnce()
@@ -385,7 +386,7 @@ public class PrintMarkCompilerProjectTests
         // Assert
         using var pdf = PdfReadback.Open(with);
         var files = pdf.Document.EmbeddedFiles.ToList();
-        Assert.Equal(["docs/a.md", "docs/b.md"], files.Select(f => f.Name));
+        Assert.Equal(["a.md", "b.md"], files.Select(f => f.Name));
         Assert.All(files, f => Assert.Equal("text/markdown", f.MediaType));
         Assert.Equal(new System.Text.UTF8Encoding(false).GetBytes("# Beta \u00E9\n"), files[1].GetBytes().ToArray());
         using var plain = PdfReadback.Open(without);

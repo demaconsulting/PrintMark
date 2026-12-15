@@ -41,7 +41,9 @@ namespace DemaConsulting.PrintMark;
 ///     <para>
 ///         <b>Reproducible output.</b> The same sources and options always give the same bytes on the same .NET runtime:
 ///         nothing depends on the clock, the machine, the user, or random values, and a creation date is recorded only
-///         when the options supply one. Two runtimes can compress the streams of the file differently, so the output of
+///         when the options supply one (or the <c>date</c> metadata does, for PDF/A and attachments). PDF/A and embedded
+///         files need a date: without any, the fixed date 1970-01-01 is recorded and reported as PM0033; the clock is
+///         never used. Two runtimes can compress the streams of the file differently, so the output of
 ///         two runtimes is equivalent (the same decoded content) but not necessarily byte-identical; see
 ///         <see cref="CompileOptions.CompressStreams"/>.
 ///     </para>
@@ -89,9 +91,10 @@ public sealed class PrintMarkCompiler
     ///     The options of every compilation of this compiler, or <see langword="null"/> for the defaults.
     /// </param>
     /// <exception cref="ArgumentException">
-    ///     Thrown when the title is empty or white space, the language is not a valid language tag, or a keyword is null.
+    ///     Thrown when the title is empty or white space, the language is not a valid language tag, a keyword is null, or
+    ///     the link base address is not an absolute http or https address.
     /// </exception>
-    /// <exception cref="ArgumentOutOfRangeException">Thrown when the page size is not a defined value.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when the page size or the PDF/A level is not a defined value.</exception>
     public PrintMarkCompiler(CompileOptions? options = null)
     {
         _options = options ?? new CompileOptions();
@@ -114,6 +117,17 @@ public sealed class PrintMarkCompiler
             throw new ArgumentOutOfRangeException(nameof(options), pageSize, "Unknown page size.");
         }
 
+        if (_options.PdfA is { } pdfA && !Enum.IsDefined(pdfA))
+        {
+            throw new ArgumentOutOfRangeException(nameof(options), pdfA, "Unknown PDF/A level.");
+        }
+
+        if (_options.LinkBaseUrl is not null && !LinkTargets.IsValidBaseUrl(_options.LinkBaseUrl))
+        {
+            throw new ArgumentException(
+                $"The link base address must be an absolute http or https address such as 'https://example.com/repo/blob/main/', not '{_options.LinkBaseUrl}'.",
+                nameof(options));
+        }
         if (_options.Keywords.Any(keyword => keyword is null))
         {
             throw new ArgumentException("The keywords must be a list without null entries.", nameof(options));
@@ -476,10 +490,10 @@ public sealed class PrintMarkCompiler
             Title = _options.Title ?? info.Title,
             Author = _options.Author ?? info.Author,
             Subject = _options.Subject ?? info.Subject,
-            Keywords = _options.Keywords.Count > 0 ? _options.Keywords : info.Keywords,
-            Language = string.Equals(_options.Language, new CompileOptions().Language, StringComparison.Ordinal) && info.Language is not null
-                ? info.Language
-                : _options.Language,
+            Keywords = _options.KeywordsSet ? _options.Keywords : info.Keywords,
+            Language = _options.LanguageSet || info.Language is null
+                ? _options.Language
+                : info.Language,
             PageSize = _options.PageSize,
             Justify = _options.Justify,
             NumberHeadings = _options.NumberHeadings,
@@ -598,10 +612,13 @@ public sealed class PrintMarkCompiler
         var names = new HashSet<string>(StringComparer.Ordinal);
         if (options.AttachSources ?? project?.Model?.Attachments?.Sources ?? false)
         {
+            // Names are relative to the folder of the project file, or to the common folder of the inputs when there is no
+            // project file, so that the bytes of the PDF file never depend on the folder the build runs in
+            var folder = project?.Model is { Path.Length: > 0 } model ? model.Folder : AttachmentFile.CommonFolder(sources.Select(source => source.Name));
             var relationship = project?.Model?.Attachments?.Relationship ?? PdfAssociatedFileRelationship.Source;
             foreach (var source in sources)
             {
-                var name = AttachmentFile.NameOf(source.Name);
+                var name = AttachmentFile.NameIn(folder, source.Name);
                 if (names.Add(name))
                 {
                     attachments.Add(new AttachmentFile(name, new System.Text.UTF8Encoding(false).GetBytes(source.Text), AttachmentFile.MediaTypeOf(name), "Markdown source", relationship));

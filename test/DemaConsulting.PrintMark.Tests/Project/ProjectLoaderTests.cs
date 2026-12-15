@@ -432,12 +432,360 @@ public class ProjectLoaderTests
 
         // Assert
         Assert.Empty(project.Diagnostics);
-        Assert.Equal(["p/printmark.yaml", "p/t.yaml", "p/data/r.csv", "extra/a.md"], project.Attachments.Select(file => file.Name));
+        Assert.Equal(["printmark.yaml", "t.yaml", "data/r.csv", "extra/a.md"], project.Attachments.Select(file => file.Name));
         Assert.Equal("Copy", project.Attachments[3].Description);
         Assert.Equal("text/csv", project.Attachments[2].MediaType);
         Assert.Equal(DemaConsulting.PdfKit.PdfAssociatedFileRelationship.Supplement, project.Attachments[2].Relationship);
         Assert.Equal(DemaConsulting.PdfKit.PdfAssociatedFileRelationship.Source, project.Attachments[3].Relationship);
         Assert.Contains(duplicate.Diagnostics, d => d.Severity == DiagnosticSeverity.Error && d.Message.Contains("'same' is used more than once", StringComparison.Ordinal));
         Assert.Contains(missing.Diagnostics, d => d.Severity == DiagnosticSeverity.Error && d.Message.Contains("nothing.bin", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Proves bug B3: a pattern that matches no file is reported once, as a single warning that names the pattern and
+    ///     the part, not once by the file scope and once more by the loader.
+    /// </summary>
+    [Fact]
+    public void ProjectLoader_Load_PatternMatchingNothing_ReportsExactlyOneWarning()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "printmark.yaml", "printmark: 1\nfiles: [\"none/*.md\", here.md]\n");
+        Write(scratch, "here.md", "x\n");
+
+        // Act
+        var project = Load(scratch, "printmark.yaml");
+
+        // Assert: one PM0012 in total, a warning that names the pattern and the part
+        var problem = Assert.Single(project.Diagnostics, d => d.Code == DiagnosticCodes.ProjectFileProblem);
+        Assert.Equal(DiagnosticSeverity.Warning, problem.Severity);
+        Assert.Contains("'none/*.md'", problem.Message, StringComparison.Ordinal);
+        Assert.Contains("'body'", problem.Message, StringComparison.Ordinal);
+        Assert.False(project.HasErrors);
+    }
+
+    /// <summary>
+    ///     Proves bug B3 for a project whose only pattern matches nothing: the pattern is reported once, plus the one error
+    ///     that the project has no input files.
+    /// </summary>
+    [Fact]
+    public void ProjectLoader_Load_OnlyPatternMatchesNothing_ReportsPatternOnceAndNoInputs()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "printmark.yaml", "printmark: 1\nfiles: [\"none/*.md\"]\n");
+
+        // Act
+        var project = Load(scratch, "printmark.yaml");
+
+        // Assert
+        Assert.Single(project.Diagnostics, d => d.Message.Contains("'none/*.md'", StringComparison.Ordinal));
+        Assert.Single(project.Diagnostics, d => d.Severity == DiagnosticSeverity.Error && d.Message.Contains("no input files", StringComparison.Ordinal));
+        Assert.True(project.HasErrors);
+    }
+
+    /// <summary>
+    ///     Proves bug B4: the names of the embedded files are relative to the folder of the project file, so the same project
+    ///     compiled from two working folders gives the same names and bytes.
+    /// </summary>
+    [Fact]
+    public void ProjectLoader_Load_AttachmentNames_DoNotDependOnWorkingFolder()
+    {
+        // Arrange: the same project loaded through scopes with two different base folders
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "w/p/printmark.yaml", "printmark: 1\nfiles: [a.md]\ntheme: [t.yaml]\nattachments:\n  project-files: true\n  files: [data/r.csv, ../outside.txt]\n");
+        Write(scratch, "w/p/a.md", "x\n");
+        Write(scratch, "w/p/t.yaml", "printmark-theme: 1\n");
+        Write(scratch, "w/p/data/r.csv", "a,b\n");
+        Write(scratch, "w/outside.txt", "o\n");
+
+        // Act
+        using var wide = Scope.Trusted(scratch.Path);
+        using var narrow = Scope.Trusted(Path.Join(scratch.Path, "w"));
+        var fromWide = PrintMarkProject.Load(wide, "w/p/printmark.yaml");
+        var fromNarrow = PrintMarkProject.Load(narrow, "p/printmark.yaml");
+
+        // Assert: names relative to the project folder; a file outside it keeps only its file name
+        var expected = new[] { "printmark.yaml", "t.yaml", "data/r.csv", "outside.txt" };
+        Assert.Equal(expected, fromWide.Attachments.Select(file => file.Name));
+        Assert.Equal(expected, fromNarrow.Attachments.Select(file => file.Name));
+    }
+
+    /// <summary>
+    ///     Proves that an attachment name written in the project is used as written, with forward slashes.
+    /// </summary>
+    [Fact]
+    public void ProjectLoader_Load_ExplicitAttachmentName_IsUsedAsWritten()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "p/printmark.yaml", "printmark: 1\nfiles: [a.md]\nattachments: {files: [{path: a.md, name: 'docs\\a copy.md'}]}\n");
+        Write(scratch, "p/a.md", "x\n");
+
+        // Act
+        var project = Load(scratch, "p/printmark.yaml");
+
+        // Assert
+        Assert.Empty(project.Diagnostics);
+        Assert.Equal("docs/a copy.md", Assert.Single(project.Attachments).Name);
+    }
+
+    /// <summary>
+    ///     Proves bug B4 for plain files: the names of the embedded sources are relative to the common folder of the inputs,
+    ///     so the same sources compiled through scopes with different base folders embed the same names and the PDF files
+    ///     have the same bytes.
+    /// </summary>
+    [Fact]
+    public void ProjectLoader_CompilePlainFiles_AttachedSourceNames_DoNotDependOnWorkingFolder()
+    {
+        // Arrange: the same two sources below two different base folders
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "w/docs/a.md", "# Alpha\n");
+        Write(scratch, "w/docs/sub/b.md", "# Beta\n");
+        var compiler = new PrintMarkCompiler(new CompileOptions { AttachSources = true, CreationDate = new DateTimeOffset(2026, 11, 30, 0, 0, 0, TimeSpan.Zero), CompressStreams = false });
+
+        // Act
+        using var wide = Scope.Trusted(scratch.Path);
+        using var narrow = Scope.Trusted(Path.Join(scratch.Path, "w"));
+        var fromWide = compiler.Compile(PrintMarkProject.LoadFiles(wide, ["w/docs/a.md", "w/docs/sub/b.md"]), out _);
+        var fromNarrow = compiler.Compile(PrintMarkProject.LoadFiles(narrow, ["docs/a.md", "docs/sub/b.md"]), out _);
+
+        // Assert: identical bytes, and the names are relative to the folder the inputs share
+        Assert.Equal(fromWide, fromNarrow);
+        using var pdf = PdfReadback.Open(fromWide);
+        Assert.Equal(["a.md", "sub/b.md"], pdf.Document.EmbeddedFiles.Select(file => file.Name));
+    }
+
+    /// <summary>
+    ///     Proves bug B4 for a project file: compiling the same project from two base folders gives identical bytes and the
+    ///     same attachment names (the sources are relative to the project folder).
+    /// </summary>
+    [Fact]
+    public void ProjectLoader_CompileProject_AttachmentsAndSources_GiveIdenticalBytesFromTwoWorkingFolders()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "w/p/printmark.yaml", "printmark: 1\nfiles: [a.md, ch/b.md]\nmetadata: {title: P, date: 2026-11-30}\nattachments:\n  sources: true\n  project-files: true\n  files: [data/r.csv]\n");
+        Write(scratch, "w/p/a.md", "# Alpha\n");
+        Write(scratch, "w/p/ch/b.md", "# Beta\n");
+        Write(scratch, "w/p/data/r.csv", "a,b\n");
+        var compiler = new PrintMarkCompiler(new CompileOptions { CompressStreams = false });
+
+        // Act
+        using var wide = Scope.Trusted(scratch.Path);
+        using var narrow = Scope.Trusted(Path.Join(scratch.Path, "w", "p"));
+        var fromWide = compiler.Compile(PrintMarkProject.Load(wide, "w/p/printmark.yaml"), out _);
+        var fromNarrow = compiler.Compile(PrintMarkProject.Load(narrow, "printmark.yaml"), out _);
+
+        // Assert
+        Assert.Equal(fromWide, fromNarrow);
+        using var pdf = PdfReadback.Open(fromWide);
+        Assert.Equal(["a.md", "ch/b.md", "data/r.csv", "printmark.yaml"], pdf.Document.EmbeddedFiles.Select(file => file.Name).Order(StringComparer.Ordinal));
+    }
+
+    /// <summary>
+    ///     Proves finding ProjectLoader#1: a file that is listed twice under different spellings (a dot segment, a parent
+    ///     segment) is the same file and is reported once, in every platform.
+    /// </summary>
+    [Fact]
+    public void ProjectLoader_Load_SameFileUnderOtherSpellings_IsReportedAsRepeated()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "printmark.yaml", "printmark: 1\nfiles: [a.md, ./a.md, sub/../a.md, b.md]\n");
+        Write(scratch, "a.md", "x\n");
+        Write(scratch, "b.md", "y\n");
+        Directory.CreateDirectory(Path.Join(scratch.Path, "sub"));
+
+        // Act
+        var project = Load(scratch, "printmark.yaml");
+
+        // Assert: two repeats are reported and each file is read once
+        Assert.Equal(2, project.Diagnostics.Count(d => d.Severity == DiagnosticSeverity.Error && d.Message.Contains("listed more than once", StringComparison.Ordinal)));
+        Assert.Equal(["a.md", "b.md"], project.InputFiles);
+    }
+
+    /// <summary>
+    ///     Proves finding ProjectLoader#1 for the case rules of the platform: two spellings that differ only in case are
+    ///     one file on a case-insensitive file system (reported) and two names on a case-sensitive one (the second is a
+    ///     missing file, not a repeat).
+    /// </summary>
+    [Fact]
+    public void ProjectLoader_Load_SpellingsDifferingInCase_FollowTheCaseRulesOfThePlatform()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "printmark.yaml", "printmark: 1\nfiles: [a.md, A.MD]\n");
+        Write(scratch, "a.md", "x\n");
+
+        // Act
+        var project = Load(scratch, "printmark.yaml");
+
+        // Assert
+        var caseInsensitive = PathIdentity.Comparer.Equals("a", "A");
+        Assert.Equal(caseInsensitive, project.Diagnostics.Any(d => d.Message.Contains("listed more than once", StringComparison.Ordinal)));
+        Assert.Equal(!caseInsensitive, project.Diagnostics.Any(d => d.Message.Contains("not found", StringComparison.Ordinal)));
+    }
+
+    /// <summary>
+    ///     Proves finding ProjectLoader#1 for aliases: a hard link to an input file is the same file and is reported as
+    ///     repeated, and an output that is a hard link to an input is refused (skipped where the machine cannot create
+    ///     hard links).
+    /// </summary>
+    [Fact]
+    public void ProjectLoader_Load_HardLinkToAnInput_IsTheSameFile()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "x\n");
+        if (!scratch.CanCreateLink(LinkKind.HardLink, out var reason))
+        {
+            Assert.Skip(reason);
+        }
+
+        Assert.True(scratch.TryCreateLink(LinkKind.HardLink, "alias.md", "a.md", out _, out reason), reason);
+        Assert.True(scratch.TryCreateLink(LinkKind.HardLink, "out.pdf", "a.md", out _, out reason), reason);
+        Write(scratch, "twice.yaml", "printmark: 1\nfiles: [a.md, alias.md]\n");
+        Write(scratch, "out.yaml", "printmark: 1\noutput: out.pdf\nfiles: [a.md]\n");
+        using var scope = Scope.Create(new ScopeOptions { BaseDirectory = scratch.Path, LinkMode = LinkMode.Follow, AllowHardLinks = true });
+
+        // Act
+        var twice = PrintMarkProject.Load(scope, "twice.yaml");
+        var output = PrintMarkProject.Load(scope, "out.yaml");
+
+        // Assert
+        Assert.Contains(twice.Diagnostics, d => d.Severity == DiagnosticSeverity.Error && d.Message.Contains("listed more than once", StringComparison.Ordinal));
+        Assert.Equal(["a.md"], twice.InputFiles);
+        Assert.Contains(output.Diagnostics, d => d.Severity == DiagnosticSeverity.Error && d.Message.Contains("also an input file", StringComparison.Ordinal));
+        Assert.Null(output.ResolvedOutputPath);
+    }
+
+    /// <summary>
+    ///     Proves finding ProjectLoader#2: a project file that cannot be used still reports its diagnostics with the strict
+    ///     mode that it asked for (in the file or on the command line): the warnings are errors, as for a usable project.
+    /// </summary>
+    [Fact]
+    public void ProjectLoader_Load_MalformedStrictProject_AppliesStrictToItsDiagnostics()
+    {
+        // Arrange: an unknown key (a warning) and a missing content (an error), with strict in the file and without it
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "strict.yaml", "printmark: 1\nstrict: true\noutputs: x.pdf\n");
+        Write(scratch, "lax.yaml", "printmark: 1\noutputs: x.pdf\n");
+
+        // Act
+        var strict = Load(scratch, "strict.yaml");
+        var lax = Load(scratch, "lax.yaml");
+        var viaOption = Load(scratch, "lax.yaml", new ProjectOverrides { Strict = true });
+
+        // Assert
+        Assert.True(strict.HasErrors);
+        Assert.Contains(strict.Diagnostics, d => d.Code == DiagnosticCodes.UnknownKey);
+        Assert.DoesNotContain(strict.Diagnostics, d => d.Severity == DiagnosticSeverity.Warning);
+        Assert.Contains(lax.Diagnostics, d => d is { Code: DiagnosticCodes.UnknownKey, Severity: DiagnosticSeverity.Warning });
+        Assert.DoesNotContain(viaOption.Diagnostics, d => d.Severity == DiagnosticSeverity.Warning);
+        Assert.True(strict.Spec.Strict);
+        Assert.True(viaOption.Spec.Strict);
+        Assert.False(lax.Spec.Strict);
+    }
+
+    /// <summary>
+    ///     Proves bug B8: the font and image paths of the <c>overrides</c> of a project are resolved like those of a theme
+    ///     file: against the project folder first, then the resource path, and a field path keeps the project folder.
+    /// </summary>
+    [Fact]
+    public void ProjectLoader_Load_OverridesFontAndImagePaths_AreResolvedAgainstProjectFolderAndResourcePath()
+    {
+        // Arrange: the project is in p; the font and the first image are in p, the second image only in the resource folder
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        const string Yaml = """
+            printmark: 1
+            files: [a.md]
+            resource-path: [res]
+            overrides:
+              fonts:
+                Mine: {regular: fonts/mine.ttf}
+              page-templates:
+                cover:
+                  layers:
+                    - {id: logo, kind: image, src: brand/logo.png}
+                    - {id: shared, kind: image, src: only-in-res.png}
+                    - {id: hero, kind: image, src: "pics/{part.hero}.png"}
+            """;
+        Write(scratch, "p/printmark.yaml", Yaml);
+        Write(scratch, "p/a.md", "x\n");
+        Write(scratch, "p/fonts/mine.ttf", "font");
+        Write(scratch, "p/brand/logo.png", "png");
+        Write(scratch, "p/res/only-in-res.png", "png");
+        Write(scratch, "p/pics/keep.txt", "x");
+
+        // Act
+        var project = Load(scratch, "p/printmark.yaml");
+
+        // Assert: read from the merged tree of the project
+        var tree = project.ThemeTree!;
+        Assert.Equal("p/fonts/mine.ttf", NodeText(tree, "fonts", "Mine", "regular"));
+        var layers = Assert.IsType<YamlSequence>(NodeOf(tree, "page-templates", "cover", "layers")).Items;
+        Assert.Equal("p/brand/logo.png", NodeText(layers[0], "src"));
+        Assert.Equal("p/res/only-in-res.png", NodeText(layers[1], "src"));
+        Assert.Equal("p/pics/{part.hero}.png", NodeText(layers[2], "src"));
+    }
+
+    /// <summary>
+    ///     Reads a node of a tree by path.
+    /// </summary>
+    /// <param name="node">The start node.</param>
+    /// <param name="path">The keys.</param>
+    /// <returns>The node, or <see langword="null"/>.</returns>
+    private static YamlNode? NodeOf(YamlNode? node, params string[] path)
+    {
+        foreach (var key in path)
+        {
+            node = (node as YamlMap)?.Find(key)?.Value;
+        }
+
+        return node;
+    }
+
+    /// <summary>
+    ///     Reads the text of a scalar of a tree by path.
+    /// </summary>
+    /// <param name="node">The start node.</param>
+    /// <param name="path">The keys.</param>
+    /// <returns>The text, or <see langword="null"/>.</returns>
+    private static string? NodeText(YamlNode? node, params string[] path) => (NodeOf(node, path) as YamlScalar)?.Value;
+
+    /// <summary>
+    ///     Proves that the title.txt of each documentation set of the repository reads through the metadata layer of the
+    ///     loader as front matter: the standard keys are present and the keyword list is a list (moved here from the Pandoc
+    ///     import tests, because it never calls the importer).
+    /// </summary>
+    /// <param name="set">The name of the documentation set.</param>
+    /// <param name="infoCount">Unused; the data source is shared with the Pandoc import tests.</param>
+    [Theory]
+    [MemberData(nameof(PandocImportTests.DocumentationSets), MemberType = typeof(PandocImportTests))]
+    public void ProjectLoader_Load_DocumentationTitleText_ProvidesFrontMatterMetadata(string set, int infoCount)
+    {
+        // Arrange: the title.txt of the set as an input file, as the definition lists it first
+        _ = infoCount;
+        using var scope = Scope.Trusted(Path.Join(AppContext.BaseDirectory, "Fixtures"));
+        var source = MarkdownSource.FromFile(scope, $"docs/{set}/title.txt");
+
+        // Act: parse it and read its front matter like the loader does
+        var parsed = MarkdownParser.Parse([source]);
+        var front = Assert.Single(parsed.FrontMatter);
+        var diagnostics = new List<Diagnostic>();
+        var meta = DocumentMetadata.FromRoot(
+            YamlReader.Read(front.Text, front.Source, diagnostics, front.LineOffset, DiagnosticSeverity.Warning),
+            diagnostics,
+            DiagnosticSeverity.Warning);
+
+        // Assert: no problem; the standard keys are present, with the keyword list as a list
+        Assert.Empty(diagnostics);
+        Assert.Empty(parsed.Document.Blocks);
+        Assert.Equal("DEMA Consulting", meta.Flatten()["author"]);
+        Assert.Equal("en-US", meta.Flatten()["lang"]);
+        Assert.Contains(meta.Flatten().Keys, key => key.StartsWith("keywords.", StringComparison.Ordinal));
+        Assert.False(string.IsNullOrWhiteSpace(meta.Flatten()["title"]));
+        Assert.Equal("PrintMark", meta.Flatten()["keywords.0"]);
     }
 }

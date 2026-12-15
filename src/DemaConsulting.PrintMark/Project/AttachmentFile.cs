@@ -51,6 +51,118 @@ internal sealed record AttachmentFile(
     }
 
     /// <summary>
+    ///     Makes an attachment name from a path of a file relative to a folder, so that the name depends on where the file
+    ///     is inside the project and never on the working folder of the build.
+    /// </summary>
+    /// <param name="folder">
+    ///     The folder that names are relative to (the folder of the project file, or the common folder of the inputs), as a
+    ///     path of the scope; empty for the base folder of the scope.
+    /// </param>
+    /// <param name="path">The path of the file, as a path of the scope.</param>
+    /// <returns>
+    ///     The path below <paramref name="folder"/> with forward slashes, or just the file name when the file is not below
+    ///     the folder (or is at a root of the file system while the folder is empty); see <see cref="NameOf(string)"/>.
+    /// </returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="folder"/> or <paramref name="path"/> is null.</exception>
+    public static string NameIn(string folder, string path)
+    {
+        ArgumentNullException.ThrowIfNull(folder);
+        ArgumentNullException.ThrowIfNull(path);
+
+        var folderParts = Segments(folder);
+        var pathParts = Segments(path);
+        var normalized = path.Replace('\\', '/');
+        var rooted = normalized.StartsWith('/') || (normalized.Length >= 2 && char.IsAsciiLetter(normalized[0]) && normalized[1] == ':');
+        var inside = pathParts.Count > folderParts.Count
+            && !(rooted && folderParts.Count == 0)
+            && folderParts.Zip(pathParts).All(pair => string.Equals(pair.First, pair.Second, StringComparison.Ordinal));
+        string name;
+        if (inside)
+        {
+            name = string.Join('/', pathParts.Skip(folderParts.Count));
+        }
+        else
+        {
+            name = pathParts.Count > 0 ? pathParts[^1] : path;
+        }
+
+        return NameOf(name);
+    }
+
+    /// <summary>
+    ///     Finds the deepest folder that holds all the given files, so that names made relative to it are the same wherever
+    ///     the files are built from.
+    /// </summary>
+    /// <param name="paths">The paths of the files, as paths of the scope. Must not be null.</param>
+    /// <returns>The common folder with forward slashes; empty when the files share no folder.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="paths"/> is null.</exception>
+    public static string CommonFolder(IEnumerable<string> paths)
+    {
+        ArgumentNullException.ThrowIfNull(paths);
+
+        List<string>? common = null;
+        foreach (var path in paths)
+        {
+            // Only the folders count, so the last segment (the file name) is left out
+            var folders = Segments(path).SkipLast(1).ToList();
+            common = common is null
+                ? folders
+                : [.. common.Zip(folders).TakeWhile(pair => string.Equals(pair.First, pair.Second, StringComparison.Ordinal)).Select(pair => pair.First)];
+        }
+
+        return string.Join('/', common ?? []);
+    }
+
+    /// <summary>
+    ///     Checks an attachment name that a project writes: it must be a relative path of names, so that it cannot reach
+    ///     outside the document or depend on the machine.
+    /// </summary>
+    /// <param name="name">The name as written.</param>
+    /// <param name="problem">Receives what is wrong with the name, or an empty string.</param>
+    /// <returns><see langword="true"/> when the name is usable.</returns>
+    public static bool IsValidName(string name, out string problem)
+    {
+        problem = string.Empty;
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            problem = "is empty";
+            return false;
+        }
+
+        var normalized = name.Replace('\\', '/');
+        if (normalized.StartsWith('/') || (normalized.Length >= 2 && char.IsAsciiLetter(normalized[0]) && normalized[1] == ':'))
+        {
+            problem = "must be relative, not a rooted or drive path";
+            return false;
+        }
+
+        foreach (var part in normalized.Split('/'))
+        {
+            if (part.Length == 0 || part is "." or "..")
+            {
+                problem = "must not have an empty, '.', or '..' part";
+                return false;
+            }
+
+            if (part.Contains(':', StringComparison.Ordinal) || part.Any(char.IsControl))
+            {
+                problem = "must not contain ':' or control characters";
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    ///     Splits a path into its non-empty parts, treating both kinds of slash as separators.
+    /// </summary>
+    /// <param name="path">The path.</param>
+    /// <returns>The parts, without empty and <c>.</c> parts.</returns>
+    private static List<string> Segments(string path) =>
+        [.. path.Replace('\\', '/').Split('/').Where(part => part.Length > 0 && part != ".")];
+
+    /// <summary>
     ///     Reads a relationship name.
     /// </summary>
     /// <param name="text">The name: source, data, supplement, alternative, or unspecified.</param>

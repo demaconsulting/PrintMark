@@ -24,11 +24,117 @@ namespace DemaConsulting.PrintMark;
 /// </param>
 /// <param name="Line">
 ///     One-based line number in <paramref name="Source"/> where the construct starts, or <see langword="null"/> when
-///     there is no specific line.
+///     there is no specific line. A line that is given must be at least 1.
 /// </param>
+/// <exception cref="ArgumentException">
+///     Thrown when <paramref name="Code"/> is not <c>PM</c> followed by four digits, or <paramref name="Source"/> is
+///     empty or white space.
+/// </exception>
+/// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="Line"/> is given and less than 1.</exception>
 public sealed record Diagnostic(
     DiagnosticSeverity Severity,
     string Code,
     string Message,
     string? Source,
-    int? Line);
+    int? Line)
+{
+    /// <summary>
+    ///     The length of a code: <c>PM</c> and four digits.
+    /// </summary>
+    private const int CodeLength = 6;
+
+    /// <summary>
+    ///     The validated code.
+    /// </summary>
+    private readonly string _code = ValidateCode(Code);
+
+    /// <summary>
+    ///     The validated source name.
+    /// </summary>
+    private readonly string? _source = ValidateSource(Source);
+
+    /// <summary>
+    ///     The validated line.
+    /// </summary>
+    private readonly int? _line = ValidateLine(Line);
+
+    /// <summary>
+    ///     Gets the stable identifier of the kind of diagnostic: <c>PM</c> followed by four digits, for example <c>PM0001</c>.
+    /// </summary>
+    public string Code
+    {
+        get => _code;
+        init => _code = ValidateCode(value);
+    }
+
+    /// <summary>
+    ///     Gets the name of the <see cref="MarkdownSource"/> the diagnostic refers to, or <see langword="null"/> when it
+    ///     applies to the document as a whole; never empty.
+    /// </summary>
+    public string? Source
+    {
+        get => _source;
+        init => _source = ValidateSource(value);
+    }
+
+    /// <summary>
+    ///     Gets the one-based line number in <see cref="Source"/> where the construct starts, or <see langword="null"/>
+    ///     when there is no specific line.
+    /// </summary>
+    public int? Line
+    {
+        get => _line;
+        init => _line = ValidateLine(value);
+    }
+
+    /// <summary>
+    ///     Checks that a code has the form <c>PM</c> followed by four digits.
+    /// </summary>
+    /// <param name="code">The code to check.</param>
+    /// <returns>The code, unchanged.</returns>
+    /// <exception cref="ArgumentException">Thrown when the code is null, empty, or not of the form <c>PM0000</c>.</exception>
+    private static string ValidateCode(string code)
+    {
+        if (code is null
+            || code.Length != CodeLength
+            || !code.StartsWith("PM", StringComparison.Ordinal)
+            || code.AsSpan(2).ContainsAnyExceptInRange('0', '9'))
+        {
+            throw new ArgumentException("A diagnostic code is 'PM' followed by four digits, such as 'PM0001'.", nameof(code));
+        }
+
+        return code;
+    }
+
+    /// <summary>
+    ///     Checks that a source name, when there is one, is not empty.
+    /// </summary>
+    /// <param name="source">The source name, or <see langword="null"/>.</param>
+    /// <returns>The source name, unchanged.</returns>
+    /// <exception cref="ArgumentException">Thrown when the name is empty or white space.</exception>
+    private static string? ValidateSource(string? source)
+    {
+        if (source is not null && string.IsNullOrWhiteSpace(source))
+        {
+            throw new ArgumentException("The source of a diagnostic is a name or null, never empty.", nameof(source));
+        }
+
+        return source;
+    }
+
+    /// <summary>
+    ///     Checks that a line number, when there is one, is one-based.
+    /// </summary>
+    /// <param name="line">The line, or <see langword="null"/>.</param>
+    /// <returns>The line, unchanged.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when the line is less than 1.</exception>
+    private static int? ValidateLine(int? line)
+    {
+        if (line is < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(line), line, "A line number is one-based.");
+        }
+
+        return line;
+    }
+}

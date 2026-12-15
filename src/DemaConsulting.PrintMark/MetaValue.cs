@@ -263,7 +263,7 @@ public sealed class MetaMap : MetaValue
     public MetaMap(IEnumerable<KeyValuePair<string, MetaValue>> entries)
     {
         ArgumentNullException.ThrowIfNull(entries);
-        var copy = new Dictionary<string, MetaValue>(StringComparer.Ordinal);
+        var copy = new OrderedDictionary<string, MetaValue>(StringComparer.Ordinal);
         foreach (var (key, value) in entries)
         {
             if (key is null || value is null)
@@ -278,7 +278,8 @@ public sealed class MetaMap : MetaValue
     }
 
     /// <summary>
-    ///     Gets the entries in the order they were first added.
+    ///     Gets the entries in the order they were first added; the order is part of the contract (the storage keeps it by
+    ///     design, not by the way a hash table happens to enumerate), and a key that is added again keeps its place.
     /// </summary>
     public IReadOnlyDictionary<string, MetaValue> Entries { get; }
 
@@ -292,7 +293,7 @@ public sealed class MetaMap : MetaValue
     {
         ArgumentNullException.ThrowIfNull(over);
 
-        var result = new Dictionary<string, MetaValue>(Entries, StringComparer.Ordinal);
+        var result = new OrderedDictionary<string, MetaValue>(Entries, StringComparer.Ordinal);
         foreach (var (key, value) in over.Entries)
         {
             result[key] = value is MetaMap overMap && result.TryGetValue(key, out var existing) && existing is MetaMap existingMap
@@ -367,7 +368,7 @@ public sealed class MetaMap : MetaValue
             return new MetaList(items);
         }
 
-        var entries = node is MetaMap map ? new Dictionary<string, MetaValue>(map.Entries, StringComparer.Ordinal) : [];
+        var entries = node is MetaMap map ? new OrderedDictionary<string, MetaValue>(map.Entries, StringComparer.Ordinal) : new OrderedDictionary<string, MetaValue>(StringComparer.Ordinal);
         entries[segment] = SetAt(entries.GetValueOrDefault(segment), segments, index + 1, value);
         return new MetaMap(entries);
     }

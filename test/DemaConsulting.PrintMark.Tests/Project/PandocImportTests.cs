@@ -65,44 +65,127 @@ public class PandocImportTests
         // Assert: numbering, the toc part in front of the body, and the inputs relative to the working folder (the repository root)
         Assert.True(model.NumberHeadings);
         Assert.Equal([PartKind.Toc, PartKind.Content], model.Parts.Select(p => p.Kind));
-        var inputs = model.Parts[1].Sources;
-        Assert.Equal($"docs/{set}/title.txt", inputs[0]);
-        Assert.Equal($"docs/{set}/introduction.md", inputs[1]);
+
+        // Assert: every mapped path is imported, in the order written (read back from the definition itself)
+        Assert.Equal(Texts(root, "input-files"), model.Parts[1].Sources);
+        Assert.Equal(Texts(root, "resource-path"), model.ResourcePath);
+        Assert.Empty(model.MetadataFiles);
+        Assert.Equal($"docs/{set}/title.txt", model.Parts[1].Sources[0]);
+        Assert.Equal($"docs/{set}/introduction.md", model.Parts[1].Sources[1]);
         Assert.Contains($"docs/{set}", model.ResourcePath);
         Assert.Contains("docs/template", model.ResourcePath);
     }
 
     /// <summary>
-    ///     Golden test: the metadata of each title.txt reads through the metadata layer with the expected keys.
+    ///     Reads the texts of a list key of a defaults file, in order.
     /// </summary>
-    /// <param name="set">The name of the documentation set.</param>
-    /// <param name="infoCount">Unused; the data source is shared with the definition test.</param>
-    [Theory]
-    [MemberData(nameof(DocumentationSets))]
-    public void PandocImport_TitleText_DocumentationSet_ProvidesFrontMatterMetadata(string set, int infoCount)
+    /// <param name="root">The root map.</param>
+    /// <param name="key">The key of a list of text.</param>
+    /// <returns>The texts as written.</returns>
+    private static List<string> Texts(YamlMap root, string key) =>
+        [.. Assert.IsType<YamlSequence>(root.Find(key)!.Value).Items.Select(item => Assert.IsType<YamlScalar>(item).Value)];
+
+    /// <summary>
+    ///     Proves the complete mapping of a defaults file in one place: every input, metadata file, and resource path in
+    ///     order, the metadata (variables below metadata), heading numbers, and the table of contents with its depth.
+    /// </summary>
+    [Fact]
+    public void PandocImport_Parse_AllMappedKeys_ProduceTheCompleteModel()
     {
-        // Arrange: the title.txt of the set as an input file, as the definition lists it first
-        _ = infoCount;
-        using var scope = Scope.Trusted(FixtureRoot);
-        var source = MarkdownSource.FromFile(scope, $"docs/{set}/title.txt");
+        // Arrange: a defaults file that uses every mapped key, with more entries than any assertion could sample
+        const string Yaml = """
+            input-files: [a.md, b.md, "${.}/c.md", d.md]
+            metadata-files: [m1.yaml, m2.yaml, "${.}/m3.yaml"]
+            resource-path: [., res/one, res/two, "${.}/three"]
+            variables: {title: V, lang: de}
+            metadata: {title: M, author: Me}
+            table-of-contents: true
+            toc-depth: 3
+            number-sections: true
+            """;
 
-        // Act: parse it and read its front matter like the loader does
-        var parsed = MarkdownParser.Parse([source]);
-        var front = Assert.Single(parsed.FrontMatter);
-        var diagnostics = new List<Diagnostic>();
-        var meta = DocumentMetadata.FromRoot(
-            YamlReader.Read(front.Text, front.Source, diagnostics, front.LineOffset, DiagnosticSeverity.Warning),
-            diagnostics,
-            DiagnosticSeverity.Warning);
+        // Act
+        var (model, diagnostics) = Import(Yaml, "cfg/defaults.yaml");
 
-        // Assert: no problem; the standard keys are present, with the keyword list as a list
+        // Assert
+        Assert.NotNull(model);
         Assert.Empty(diagnostics);
-        Assert.Empty(parsed.Document.Blocks);
-        Assert.Equal("DEMA Consulting", meta.Flatten()["author"]);
-        Assert.Equal("en-US", meta.Flatten()["lang"]);
-        Assert.Contains(meta.Flatten().Keys, key => key.StartsWith("keywords.", StringComparison.Ordinal));
-        Assert.False(string.IsNullOrWhiteSpace(meta.Flatten()["title"]));
-        Assert.Equal("PrintMark", meta.Flatten()["keywords.0"]);
+        Assert.Equal([PartKind.Toc, PartKind.Content], model.Parts.Select(part => part.Kind));
+        Assert.Equal(3, model.Parts[0].Depth);
+        Assert.Equal(["a.md", "b.md", "cfg/c.md", "d.md"], model.Parts[1].Sources);
+        Assert.Equal(["m1.yaml", "m2.yaml", "cfg/m3.yaml"], model.MetadataFiles);
+        Assert.Equal([".", "res/one", "res/two", "cfg/three"], model.ResourcePath);
+        Assert.Equal(("M", "de", "Me"), (model.Metadata.Flatten()["title"], model.Metadata.Flatten()["lang"], model.Metadata.Flatten()["author"]));
+        Assert.True(model.NumberHeadings);
+        Assert.Equal(("cfg/defaults.yaml", "cfg"), (model.Path, model.Folder));
+    }
+
+    /// <summary>
+    ///     Proves that both spellings of the table of contents are validated whichever order they are written in and that
+    ///     one table of contents part results when either is true (finding PandocImport#3).
+    /// </summary>
+    [Theory]
+    [InlineData("table-of-contents: true\ntoc: maybe\n", 1, 2)]
+    [InlineData("toc: maybe\ntable-of-contents: true\n", 1, 1)]
+    [InlineData("toc: true\ntable-of-contents: false\n", 0, 2)]
+    [InlineData("toc: true\ntable-of-contents: true\n", 0, 2)]
+    [InlineData("toc: false\ntable-of-contents: false\n", 0, 1)]
+    public void PandocImport_Parse_TocAliases_AreEachValidatedAndOnePartResults(string keys, int errors, int partCount)
+    {
+        // Act
+        var (model, diagnostics) = Import("input-files: [a.md]\n" + keys);
+
+        // Assert: a malformed alias is an error on its own line, even when the other alias is true
+        Assert.Equal(errors, diagnostics.Count(d => d.Severity == DiagnosticSeverity.Error));
+        if (errors == 0)
+        {
+            Assert.NotNull(model);
+            Assert.Equal(partCount, model.Parts.Count);
+            Assert.Single(model.Parts, part => part.Kind == PartKind.Content);
+            Assert.True(model.Parts.Count(part => part.Kind == PartKind.Toc) <= 1);
+        }
+        else
+        {
+            Assert.Null(model);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that the Pandoc keys that only steer Pandoc (citations, includes, the PDF engine and its options) are
+    ///     reported as ignored keys (PM0014) and never as unknown keys (PM0013), and that a key that is neither mapped nor on
+    ///     the list is still an unknown key (finding PandocImport#4).
+    /// </summary>
+    [Fact]
+    public void PandocImport_Parse_PandocOnlyKeys_AreIgnoredNotUnknown()
+    {
+        // Act
+        var (model, diagnostics) = Import(
+            "input-files: [a.md]\nciteproc: true\nbibliography: refs.bib\ncsl: style.csl\ninclude-in-header: h.html\ninclude-before-body: b.html\ninclude-after-body: a.html\npdf-engine: xelatex\npdf-engine-opt: -x\nfrom: markdown\nmystery-key: 1\n");
+
+        // Assert: nine ignored keys give nine Info diagnostics and the one real unknown key gives one warning
+        Assert.NotNull(model);
+        Assert.Equal(9, diagnostics.Count(d => d is { Severity: DiagnosticSeverity.Info, Code: DiagnosticCodes.PandocKeyIgnored }));
+        var unknown = Assert.Single(diagnostics, d => d.Code == DiagnosticCodes.UnknownKey);
+        Assert.Contains("mystery-key", unknown.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that every diagnostic of an import names the source line of its key: the ignored and unknown keys, the
+    ///     template warning, and the missing input files (finding PandocImport#8).
+    /// </summary>
+    [Fact]
+    public void PandocImport_Parse_Diagnostics_NameTheLineOfTheirKey()
+    {
+        // Act
+        var (_, diagnostics) = Import("input-files: [a.md]\nfrom: markdown\n\ntemplate: t.html\nmystery: 1\n");
+        var (missing, missingDiagnostics) = Import("# comment\n\nfrom: markdown\n");
+
+        // Assert: from is on line 2, the template on line 4, the unknown key on line 5
+        Assert.Equal(2, Assert.Single(diagnostics, d => d.Code == DiagnosticCodes.PandocKeyIgnored && d.Severity == DiagnosticSeverity.Info).Line);
+        Assert.Equal(4, Assert.Single(diagnostics, d => d.Code == DiagnosticCodes.PandocKeyIgnored && d.Severity == DiagnosticSeverity.Warning).Line);
+        Assert.Equal(5, Assert.Single(diagnostics, d => d.Code == DiagnosticCodes.UnknownKey).Line);
+        Assert.Null(missing);
+        Assert.Equal(3, Assert.Single(missingDiagnostics, d => d.Severity == DiagnosticSeverity.Error).Line);
     }
 
     /// <summary>

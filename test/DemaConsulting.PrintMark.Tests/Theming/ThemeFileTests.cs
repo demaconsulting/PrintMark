@@ -10,6 +10,13 @@ namespace DemaConsulting.PrintMark.Tests.Theming;
 ///     theme in a layout, page templates (inheritance, slots, margins), and ignored and unknown keys. The unit-level
 ///     tests of the binder and of the layering are in <see cref="ThemeBinderTests"/> and <see cref="ThemeLayersTests"/>.
 /// </summary>
+/// <remarks>
+///     <b>Test scope.</b> These tests deliberately cross unit boundaries: besides <c>ThemeLayers</c> (reading and layering the
+///     text) they exercise <c>ThemeBinder</c> (typing the merged tree), <c>FontLibrary</c> and <c>Paginator</c> (the theme
+///     applied in a layout), and <c>FieldTemplate</c> (fields in templates). They are integration tests of the theme
+///     pipeline, not unit tests of <c>ThemeLayers</c>: the unit requirements of <c>ThemeLayers</c> cite only the
+///     <c>ThemeLayersTests</c> file, and this file is reviewed with the Theming subsystem.
+/// </remarks>
 public class ThemeFileTests
 {
     private static YamlMap Text(string yaml, List<Diagnostic>? diagnostics = null)
