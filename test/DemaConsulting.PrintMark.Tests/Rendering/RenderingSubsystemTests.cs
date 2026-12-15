@@ -77,6 +77,43 @@ public class RenderingSubsystemTests
     }
 
     /// <summary>
+    ///     Finds the zero-based pages on which layout placed lines of one kind of structure element.
+    /// </summary>
+    /// <param name="layout">The layout.</param>
+    /// <param name="kind">The kind of structure element.</param>
+    /// <returns>The zero-based page indexes, in page order.</returns>
+    private static List<int> PagesOf(PageLayout layout, StructureKind kind) => layout.Pages
+        .Where(page => page.Items.OfType<PlacedText>().Any(t => t.Node?.Kind == kind))
+        .Select(page => page.Number - 1)
+        .ToList();
+
+    /// <summary>
+    ///     Finds the linked text that describes a clickable area: the text of the runs of the line that the area follows.
+    /// </summary>
+    /// <param name="items">The items of the page, in drawing order.</param>
+    /// <param name="area">The clickable area of the layout.</param>
+    /// <returns>The trimmed text of the runs that belong to the link of the area.</returns>
+    private static string DescriptionOf(IReadOnlyList<PlacedItem> items, PlacedLink area)
+    {
+        var index = 0;
+        while (!ReferenceEquals(items[index], area))
+        {
+            index++;
+        }
+
+        var line = items.Take(index).OfType<PlacedText>().Last();
+        return string.Concat(line.Runs.Where(run => ReferenceEquals(run.Link, area.Node)).Select(run => run.Text)).Trim();
+    }
+
+    /// <summary>
+    ///     Joins the text of the artifact glyphs that have one subtype.
+    /// </summary>
+    /// <param name="artifacts">The artifact glyphs of a page.</param>
+    /// <param name="subtype">The artifact subtype, <c>Header</c> or <c>Footer</c>.</param>
+    /// <returns>The text of the glyphs with that subtype, in drawing order.</returns>
+    private static string TextOf(IEnumerable<PdfLetter> artifacts, string subtype) =>
+        string.Concat(artifacts.Where(l => RenderingReadback.ArtifactSubtype(l) == subtype).Select(l => l.Text));
+    /// <summary>
     ///     Builds a document that uses every kind of block and spans several pages.
     /// </summary>
     /// <returns>The document.</returns>
@@ -274,18 +311,8 @@ public class RenderingSubsystemTests
         Assert.Equal(string.Concat(codeLines), code.GetText().Trim());
 
         // Assert: each element has content on exactly the pages where layout placed lines of it
-
-        /// <summary>
-        ///     Finds the zero-based pages on which layout placed lines of one kind of structure element.
-        /// </summary>
-        /// <param name="kind">The kind of structure element.</param>
-        /// <returns>The zero-based page indexes, in page order.</returns>
-        List<int> PagesOf(StructureKind kind) => layout.Pages
-            .Where(page => page.Items.OfType<PlacedText>().Any(t => t.Node?.Kind == kind))
-            .Select(page => page.Number - 1)
-            .ToList();
-        var paragraphPages = PagesOf(StructureKind.Paragraph);
-        var codePages = PagesOf(StructureKind.CodeBlock);
+        var paragraphPages = PagesOf(layout, StructureKind.Paragraph);
+        var codePages = PagesOf(layout, StructureKind.CodeBlock);
         Assert.True(paragraphPages.Count >= 2);
         Assert.True(codePages.Count >= 2);
         Assert.Equal(paragraphPages, paragraph.PageIndexes.Distinct().Order().ToList());
@@ -354,24 +381,7 @@ public class RenderingSubsystemTests
         // Assert: each area is described by the linked text of its own line (the line that the area follows in the layout)
         var items = layout.Pages[0].Items;
 
-        /// <summary>
-        ///     Finds the linked text that describes a clickable area: the text of the runs of the line that the area follows.
-        /// </summary>
-        /// <param name="area">The clickable area of the layout.</param>
-        /// <returns>The trimmed text of the runs that belong to the link of the area.</returns>
-        string DescriptionOf(PlacedLink area)
-        {
-            var index = 0;
-            while (!ReferenceEquals(items[index], area))
-            {
-                index++;
-            }
-
-            var line = items.Take(index).OfType<PlacedText>().Last();
-            return string.Concat(line.Runs.Where(run => ReferenceEquals(run.Link, area.Node)).Select(run => run.Text)).Trim();
-        }
-
-        var descriptions = areas.Select(DescriptionOf).ToList();
+        var descriptions = areas.Select(area => DescriptionOf(items, area)).ToList();
         Assert.Equal(descriptions, links.Select(l => l.Contents));
         Assert.Equal(linkText, string.Join(' ', descriptions));
 
@@ -405,15 +415,8 @@ public class RenderingSubsystemTests
             {
                 Assert.Equal("Pagination", RenderingReadback.ArtifactType(l));
             });
-            /// <summary>
-            ///     Joins the text of the artifact glyphs that have one subtype.
-            /// </summary>
-            /// <param name="subtype">The artifact subtype, <c>Header</c> or <c>Footer</c>.</param>
-            /// <returns>The text of the glyphs with that subtype, in drawing order.</returns>
-            string TextOf(string subtype) =>
-                string.Concat(artifacts.Where(l => RenderingReadback.ArtifactSubtype(l) == subtype).Select(l => l.Text));
-            Assert.Equal("Test", TextOf("Header"));
-            Assert.Equal($"Page {page + 1} of {pdf.PageCount}", TextOf("Footer"));
+            Assert.Equal("Test", TextOf(artifacts, "Header"));
+            Assert.Equal($"Page {page + 1} of {pdf.PageCount}", TextOf(artifacts, "Footer"));
             Assert.Equal(artifacts.Count, artifacts.Count(l => RenderingReadback.ArtifactSubtype(l) is "Header" or "Footer"));
         }
 
@@ -943,6 +946,26 @@ public class RenderingSubsystemTests
     }
 
     /// <summary>
+    ///     Proves that asking for PDF/A together with empty signature fields is an error and that the file then makes no
+    ///     PDF/A claim, because an empty field has no appearance and the file could not conform.
+    /// </summary>
+    [Fact]
+    public void RenderingSubsystem_Render_PdfAWithSignatureFields_IsAnErrorWithoutPdfAClaim()
+    {
+        // Arrange
+        var cell = new StructureNode(StructureKind.TableCell, new StructureNode(StructureKind.TableRow, new StructureNode(StructureKind.Table, null)));
+        var layout = RenderingTestSupport.Layout([new PlacedSignatureField(new Area(100, 200, 150, 30), "Signer-1", cell)]);
+
+        // Act
+        using var pdf = RenderingTestSupport.Render(layout, out var rendered, RenderingTestSupport.Settings() with { PdfA = PdfAConformance.A3u });
+
+        // Assert
+        var error = Assert.Single(rendered.Diagnostics);
+        Assert.Equal((DiagnosticSeverity.Error, DiagnosticCodes.SignatoryProblem), (error.Severity, error.Code));
+        Assert.Null(pdf.Document.GetXmpInfo()?.PdfA);
+    }
+
+    /// <summary>
     ///     Proves that every attachment is embedded under its name with its media type, description, relationship, a
     ///     valid checksum, and the fixed date of the settings as creation and modification date.
     /// </summary>
@@ -971,39 +994,58 @@ public class RenderingSubsystemTests
     }
 
     /// <summary>
-    ///     Proves that a link to a heading becomes a clickable area that goes to the named destination of the heading on
-    ///     its later page, and that a link to a destination that the document does not have is reported and written
-    ///     as text without a link.
+    ///     Builds the layout of the link tests: a link to a heading on a later page, and a link to a destination that
+    ///     the document does not have.
     /// </summary>
-    [Fact]
-    public void RenderingSubsystem_Render_InternalLinks_GoToTheirPagesAndMissingTargetsAreReported()
+    /// <returns>The layout.</returns>
+    private static PageLayout LinkLayout()
     {
-        // Arrange: a link to the heading on a later page, and a link to nothing
         var good = new Link(string.Empty, [new TextRun("to Beta")]) { Destination = "s1#beta" };
         var bad = new Link(string.Empty, [new TextRun("to nothing")]) { Destination = "s1#missing" };
-        var layout = LayOut(Doc(
+        return LayOut(Doc(
             ParaOf(good, new TextRun(" and "), bad),
             Para(Words(900)),
             new Heading(1, [new TextRun("Beta")], "beta", Source, 1) { Anchor = "beta", Destination = "s1#beta" },
             Para("End.")));
+    }
 
-        // Act
-        var rendered = PdfRenderer.Render(layout, RenderingTestSupport.Settings());
-        using var pdf = PdfReadback.Open(rendered.Bytes);
+    /// <summary>
+    ///     Proves that a link to a heading becomes a clickable area that goes to the named destination of the heading on
+    ///     its later page.
+    /// </summary>
+    [Fact]
+    public void RenderingSubsystem_Render_InternalLinks_GoToDestinationsOnTheirPages()
+    {
+        // Arrange / Act
+        using var pdf = Open(LinkLayout());
 
-        // Assert: one working link, to the later page; the other is a warning and plain text
+        // Assert: one working link, to the resolved destination on a later page
         var link = Assert.Single(pdf.Links(0));
         var destination = Assert.IsType<PdfGoToAction>(link.Action).Destination;
         Assert.Equal("s1#beta", destination?.Name);
         Assert.True(destination?.IsResolved);
         Assert.True(destination?.PageIndex > 0);
         Assert.Contains("Beta", pdf.Text(destination.PageIndex.GetValueOrDefault()), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a link to a destination that the document does not have is reported as a warning and written as
+    ///     text without a link.
+    /// </summary>
+    [Fact]
+    public void RenderingSubsystem_Render_UnresolvedLinks_AreReportedAndWrittenAsText()
+    {
+        // Arrange / Act
+        var rendered = PdfRenderer.Render(LinkLayout(), RenderingTestSupport.Settings());
+        using var pdf = PdfReadback.Open(rendered.Bytes);
+
+        // Assert: one warning that names the destination, the text is kept, and only the working link exists
         var warning = Assert.Single(rendered.Diagnostics, d => d.Code == DiagnosticCodes.LinkNotWritten);
         Assert.Equal(DiagnosticSeverity.Warning, warning.Severity);
         Assert.Contains("s1#missing", warning.Message, StringComparison.Ordinal);
         Assert.Contains("to nothing", pdf.Text(0), StringComparison.Ordinal);
+        Assert.Single(pdf.Links(0));
     }
-
     /// <summary>
     ///     Proves that an empty signature field is added at every signature line that layout marks, and that each one is
     ///     reachable through the structure as a form element.

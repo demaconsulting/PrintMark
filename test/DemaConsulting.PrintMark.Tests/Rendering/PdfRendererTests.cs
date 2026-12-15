@@ -1026,26 +1026,33 @@ public class PdfRendererTests
     }
 
     /// <summary>
-    ///     Proves that every attachment is written with its name, media type, description, relationship, and checksum,
-    ///     that both dates are the fixed date of the settings, and that a missing description stays missing.
+    ///     Creates the settings and the layout of the attachment tests: two attachments, one with a description and
+    ///     one without, and a fixed attachment date.
+    /// </summary>
+    /// <param name="date">The fixed attachment date.</param>
+    /// <param name="first">The bytes of the first attachment.</param>
+    /// <param name="second">The bytes of the second attachment.</param>
+    /// <returns>The settings that identify the file as PDF/A-3u and attach both files.</returns>
+    private static RenderSettings AttachmentSettings(DateTimeOffset date, byte[] first, byte[] second) => Settings() with
+    {
+        PdfA = PdfAConformance.A3u,
+        AttachmentDate = date,
+        Attachments =
+        [
+            new AttachmentFile("docs/a.md", first, "text/markdown", "The source", PdfAssociatedFileRelationship.Source),
+            new AttachmentFile("data/b.yaml", second, "application/yaml", null, PdfAssociatedFileRelationship.Data)
+        ]
+    };
+
+    /// <summary>
+    ///     Proves that every attachment is written under its name with its media type, description, and relationship,
+    ///     and that a missing description stays missing.
     /// </summary>
     [Fact]
-    public void PdfRenderer_Render_Attachments_WriteEveryMetadataFieldWithTheFixedDate()
+    public void PdfRenderer_Render_Attachments_WriteNameMediaTypeDescriptionAndRelationship()
     {
         // Arrange
-        var date = new DateTimeOffset(2026, 11, 30, 12, 30, 15, TimeSpan.Zero);
-        var first = System.Text.Encoding.UTF8.GetBytes("# Source\n");
-        var second = System.Text.Encoding.UTF8.GetBytes("key: value\n");
-        var settings = Settings() with
-        {
-            PdfA = PdfAConformance.A3u,
-            AttachmentDate = date,
-            Attachments =
-            [
-                new AttachmentFile("docs/a.md", first, "text/markdown", "The source", PdfAssociatedFileRelationship.Source),
-                new AttachmentFile("data/b.yaml", second, "application/yaml", null, PdfAssociatedFileRelationship.Data)
-            ]
-        };
+        var settings = AttachmentSettings(new DateTimeOffset(2026, 11, 30, 12, 30, 15, TimeSpan.Zero), [1], [2]);
         var layout = Layout([Line(new StructureNode(StructureKind.Paragraph, null), 100, 0, Run("Text"))]);
 
         // Act
@@ -1058,54 +1065,122 @@ public class PdfRendererTests
         Assert.Equal(["Data", "Source"], files.Select(file => file.Relationship?.ToString()).ToArray());
         Assert.True(string.IsNullOrEmpty(files[0].Description));
         Assert.Equal("The source", files[1].Description);
-        Assert.All(files, file => Assert.Equal((date, date), (file.Created, file.Modified)));
-        Assert.All(files, file => Assert.True(file.VerifyCheckSum()));
-        Assert.Equal(first, files[1].GetBytes().ToArray());
-        Assert.Equal(second, files[0].GetBytes().ToArray());
     }
 
     /// <summary>
-    ///     Proves the variants of layer decoration: a picture and a text block are clipped to their box and drawn as
-    ///     artifacts; opacity below 1 sets a graphics state and rotation sets a rotation matrix; and a layer behind the
-    ///     content is drawn before the body text while a layer in front of it is drawn after.
+    ///     Proves that the creation date and the modification date of every attachment are the fixed date of the settings.
     /// </summary>
     [Fact]
-    public void PdfRenderer_Render_LayerDecorationVariants_AreClippedTransformedAndOrdered()
+    public void PdfRenderer_Render_Attachments_DatesAreTheFixedDateOfTheSettings()
     {
-        // Arrange: a rotated translucent picture behind the body, and a translucent text block in front of it
+        // Arrange
+        var date = new DateTimeOffset(2026, 11, 30, 12, 30, 15, TimeSpan.Zero);
+        var layout = Layout([Line(new StructureNode(StructureKind.Paragraph, null), 100, 0, Run("Text"))]);
+
+        // Act
+        using var pdf = Render(layout, out _, AttachmentSettings(date, [1], [2]));
+
+        // Assert
+        Assert.Equal(2, pdf.Document.EmbeddedFiles.Count);
+        Assert.All(pdf.Document.EmbeddedFiles, file => Assert.Equal((date, date), (file.Created, file.Modified)));
+    }
+
+    /// <summary>
+    ///     Proves that every attachment carries a valid checksum and holds exactly the bytes that were given.
+    /// </summary>
+    [Fact]
+    public void PdfRenderer_Render_Attachments_HaveValidChecksumAndTheGivenBytes()
+    {
+        // Arrange
+        var first = System.Text.Encoding.UTF8.GetBytes("# Source\n");
+        var second = System.Text.Encoding.UTF8.GetBytes("key: value\n");
+        var layout = Layout([Line(new StructureNode(StructureKind.Paragraph, null), 100, 0, Run("Text"))]);
+
+        // Act
+        using var pdf = Render(layout, out _, AttachmentSettings(new DateTimeOffset(2026, 11, 30, 0, 0, 0, TimeSpan.Zero), first, second));
+
+        // Assert
+        var files = pdf.Document.EmbeddedFiles.OrderBy(file => file.Name, StringComparer.Ordinal).ToList();
+        Assert.All(files, file => Assert.True(file.VerifyCheckSum()));
+        Assert.Equal(second, files[0].GetBytes().ToArray());
+        Assert.Equal(first, files[1].GetBytes().ToArray());
+    }
+
+    /// <summary>
+    ///     Creates a layout with a rotated, translucent picture behind the body text and a translucent text block in
+    ///     front of it, which the layer decoration tests read back.
+    /// </summary>
+    /// <returns>The layout.</returns>
+    private static PageLayout LayerLayout()
+    {
         var image = PdfImage.FromPng(TestImages.Png(40, 20));
         var picture = new PlacedPicture(new Area(100, 100, 200, 100), false, 0.5, 30, image, new Area(100, 100, 200, 100));
         var frontLine = new PlacedText(new Area(100, 300, 200, 20), 315, [Run("Front", 100)], 0, ItemRole.Decoration, null);
         var block = new PlacedTextBlock(new Area(100, 300, 200, 20), true, 0.3, 0, [frontLine], false);
         var body = Line(new StructureNode(StructureKind.Paragraph, null), 400, 0, Run("Body"));
-        var layout = Layout([body, picture, block]);
+        return Layout([body, picture, block]);
+    }
 
-        // Act
-        using var pdf = Render(layout, out _);
+    /// <summary>
+    ///     Proves that a picture and a text block of a layer are clipped to their box and drawn as artifacts, so that
+    ///     they are not part of the structure.
+    /// </summary>
+    [Fact]
+    public void PdfRenderer_Render_LayerPictureAndTextBlock_AreClippedArtifacts()
+    {
+        // Arrange / Act
+        using var pdf = Render(LayerLayout(), out _);
 
-        // Assert: the picture is an artifact (its image operator sits inside a marked-content sequence for artifacts)
+        // Assert: one clip for each, and the image operator sits inside a marked-content sequence for an artifact
         var operators = pdf.Operators(0);
-        var image0 = operators.ToList().IndexOf("Do");
-        Assert.True(image0 > 0);
-        var beforeImage = operators.Take(image0).ToList();
+        Assert.Equal(2, operators.Count(op => op == "W"));
+        var imageIndex = operators.ToList().IndexOf("Do");
+        Assert.True(imageIndex > 0);
+        var beforeImage = operators.Take(imageIndex).ToList();
         Assert.True(beforeImage.LastIndexOf("BDC") > beforeImage.LastIndexOf("EMC"));
 
-        // Assert: both decorations are clipped to their box, and opacity is set once for each of them
-        Assert.Equal(2, operators.Count(op => op == "W"));
-        Assert.Equal(2, operators.Count(op => op == "gs"));
-
-        // Assert: the rotation of 30 degrees is in the content, as a matrix with cosine and sine
-        var matrices = pdf.Document.Pages[0].GetContentOperations().Where(operation => operation.Operator == "cm")
-            .Select(operation => operation.Operands.Select(operand => ((DemaConsulting.PdfKit.Objects.PdfNumber)operand).ToDouble()).ToArray()).ToList();
-        Assert.Contains(matrices, m => Math.Abs(m[0] - Math.Cos(Math.PI / 6)) < 0.001 && Math.Abs(m[1] - Math.Sin(Math.PI / 6)) < 0.001);
-
-        // Assert: the text in front is an artifact of the layout type, and it comes after the body text
-        var letters = pdf.Letters(0);
-        var text = string.Concat(letters.Select(letter => letter.Text));
-        Assert.True(text.IndexOf("Body", StringComparison.Ordinal) < text.IndexOf("Front", StringComparison.Ordinal));
-        var front = letters.Where(letter => RenderingReadback.IsArtifact(letter)).ToList();
+        // Assert: the text of the block is an artifact of the layout type, and the file is accessible
+        var front = pdf.Letters(0).Where(RenderingReadback.IsArtifact).ToList();
         Assert.Equal("Front", string.Concat(front.Select(letter => letter.Text)));
         Assert.All(front, letter => Assert.Equal("Layout", RenderingReadback.ArtifactType(letter)));
         Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves that the opacity of a layer below 1 sets a graphics state for that layer alone, and that its rotation
+    ///     is written as a rotation matrix.
+    /// </summary>
+    [Fact]
+    public void PdfRenderer_Render_LayerOpacityAndRotation_AreAppliedToTheLayerAlone()
+    {
+        // Arrange / Act
+        using var pdf = Render(LayerLayout(), out _);
+
+        // Assert: one graphics state for each translucent layer, none for the body text
+        Assert.Equal(2, pdf.Operators(0).Count(op => op == "gs"));
+
+        // Assert: the rotation of 30 degrees is in the content, as a matrix with cosine and sine
+        var matrices = pdf.Document.Pages[0].GetContentOperations().Where(operation => operation.Operator == "cm")
+            .Select(operation => operation.Operands.Select(operand => ((DemaConsulting.PdfKit.Objects.PdfNumber)operand).ToDouble()).ToArray())
+            .ToList();
+        Assert.Contains(matrices, m => Math.Abs(m[0] - Math.Cos(Math.PI / 6)) < 0.001 && Math.Abs(m[1] - Math.Sin(Math.PI / 6)) < 0.001);
+    }
+
+    /// <summary>
+    ///     Proves that a layer behind the content is drawn before the body text and a layer in front of it after the
+    ///     body text.
+    /// </summary>
+    [Fact]
+    public void PdfRenderer_Render_LayerBehindAndInFront_AreDrawnBeforeAndAfterTheContent()
+    {
+        // Arrange / Act
+        using var pdf = Render(LayerLayout(), out _);
+
+        // Assert: the image of the layer behind comes before the first glyph of the body, the text in front after it
+        var operators = pdf.Operators(0).ToList();
+        var firstText = operators.FindIndex(op => op is "Tj" or "TJ");
+        Assert.True(operators.IndexOf("Do") < firstText);
+        var text = string.Concat(pdf.Letters(0).Select(letter => letter.Text));
+        Assert.True(text.IndexOf("Body", StringComparison.Ordinal) < text.IndexOf("Front", StringComparison.Ordinal));
     }
 }
