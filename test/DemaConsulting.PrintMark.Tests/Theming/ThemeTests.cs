@@ -349,6 +349,119 @@ public class ThemeTests
     }
 
     /// <summary>
+    ///     Proves that a missing text is not a length: it returns false and zero points instead of throwing.
+    /// </summary>
+    [Fact]
+    public void Theme_Length_TryParse_NullText_ReturnsFalseWithZero()
+    {
+        // Act
+        var parsed = Length.TryParse(null, out var length);
+
+        // Assert
+        Assert.False(parsed);
+        Assert.Equal(Length.Zero, length);
+    }
+
+    /// <summary>
+    ///     Proves that the dictionaries of a theme (fonts, styles, templates, and admonitions) are private read-only
+    ///     copies: changing the source dictionary after it was assigned does not change the theme, a variant does not
+    ///     share the copy, the exposed dictionary cannot be changed, and a missing dictionary is rejected.
+    /// </summary>
+    [Fact]
+    public void Theme_Dictionaries_SourceChangedAfterwards_ThemeIsUnchanged()
+    {
+        // Arrange
+        var theme = MakeTheme();
+        var body = theme.Body;
+        var styles = new Dictionary<string, BlockStyle> { ["note"] = body };
+        var fonts = new Dictionary<string, FontSpec> { ["Custom"] = new("Custom", "custom.ttf", null, null, null) };
+        var admonitions = new Dictionary<string, AdmonitionStyle> { ["note"] = AdmonitionStyle.Defaults["note"] };
+        var templates = new Dictionary<string, PageTemplate>();
+        var variant = theme with { Styles = styles, Fonts = fonts, Admonitions = admonitions, Templates = templates };
+
+        // Act
+        styles["extra"] = body;
+        fonts.Clear();
+        admonitions["tip"] = AdmonitionStyle.Defaults["tip"];
+        templates["late"] = new PageTemplate("late", new PageGeometry(1, 1), new Margins(Length.Zero, Length.Zero, Length.Zero, Length.Zero, Length.Zero, false), new ContentSpec(ContentValign.Top), null, null, "furn", 0, 0, []);
+
+        // Assert: the variant still has what was assigned
+        Assert.Equal(["note"], variant.Styles.Keys);
+        Assert.Equal(["Custom"], variant.Fonts.Keys);
+        Assert.Equal(["note"], variant.Admonitions.Keys);
+        Assert.Empty(variant.Templates);
+
+        // Assert: the exposed dictionaries cannot be changed through their dictionary interface
+        Assert.Throws<NotSupportedException>(() => ((IDictionary<string, BlockStyle>)variant.Styles)["x"] = body);
+        Assert.Throws<NotSupportedException>(() => ((IDictionary<string, FontSpec>)variant.Fonts).Clear());
+        Assert.Throws<NotSupportedException>(() => ((IDictionary<string, AdmonitionStyle>)variant.Admonitions).Remove("note"));
+        Assert.Throws<NotSupportedException>(() => ((IDictionary<string, PageTemplate>)variant.Templates).Add("y", templates["late"]));
+
+        // Assert: the original theme was not touched, and a missing dictionary is rejected
+        Assert.Empty(theme.Styles);
+        Assert.Empty(theme.Fonts);
+        Assert.Equal(AdmonitionStyle.Defaults.Keys.Order(), theme.Admonitions.Keys.Order());
+        Assert.Throws<ArgumentNullException>(() => theme with { Styles = null! });
+    }
+
+    /// <summary>
+    ///     Proves that the shared default admonition styles and aliases are immutable, so that no caller can change what
+    ///     every theme starts from, and that a dictionary supplied with its own key comparison keeps it.
+    /// </summary>
+    [Fact]
+    public void Theme_AdmonitionDefaults_Shared_CannotBeChanged()
+    {
+        // Arrange
+        var defaults = (IDictionary<string, AdmonitionStyle>)AdmonitionStyle.Defaults;
+        var aliases = (IDictionary<string, string>)AdmonitionStyle.Aliases;
+        var ignoreCase = new Dictionary<string, FontSpec>(StringComparer.OrdinalIgnoreCase) { ["Custom"] = new("Custom", "c.ttf", null, null, null) };
+
+        // Act
+        var theme = MakeTheme() with { Fonts = ignoreCase };
+
+        // Assert
+        Assert.Throws<NotSupportedException>(() => defaults.Remove("note"));
+        Assert.Throws<NotSupportedException>(() => aliases["info"] = "tip");
+        Assert.True(theme.Fonts.ContainsKey("CUSTOM"));
+    }
+
+    /// <summary>
+    ///     Proves that the revision and signatory styles, including the shared defaults, keep their own read-only
+    ///     copies of their lists: changing the source list afterwards or the exposed list does not reach the style,
+    ///     and a variant does not share the default list.
+    /// </summary>
+    [Fact]
+    public void Theme_SignatoryAndRevisionLists_SourceChangedAfterwards_StyleIsUnchanged()
+    {
+        // Arrange
+        var groups = new List<SignatoryGroup> { new("g", "m", "Group", "N/A", true) };
+        var columns = new List<SignatoryColumn> { new("name", "Name", 10) };
+        var revisions = new List<RevisionColumn> { new("version", "Version", 10) };
+        var signatories = SignatoryStyle.Default with { Groups = groups, Columns = columns };
+        var history = RevisionStyle.Default with { Columns = revisions };
+
+        // Act
+        groups.Add(new SignatoryGroup("h", "n", "Other", "N/A", false));
+        columns.Clear();
+        revisions.Add(new RevisionColumn("date", "Date", 10));
+
+        // Assert: the styles keep what was assigned
+        Assert.Single(signatories.Groups);
+        Assert.Single(signatories.Columns);
+        Assert.Single(history.Columns);
+
+        // Assert: the exposed lists, and the shared defaults, cannot be changed
+        Assert.Throws<NotSupportedException>(() => ((IList<SignatoryGroup>)signatories.Groups).Add(groups[1]));
+        Assert.Throws<NotSupportedException>(() => ((IList<SignatoryGroup>)SignatoryStyle.Default.Groups)[0] = groups[0]);
+        Assert.Throws<NotSupportedException>(() => ((IList<SignatoryColumn>)SignatoryStyle.Default.Columns).Clear());
+        Assert.Throws<NotSupportedException>(() => ((IList<RevisionColumn>)RevisionStyle.Default.Columns).Clear());
+        Assert.Equal(3, SignatoryStyle.Default.Groups.Count);
+        Assert.Equal(5, SignatoryStyle.Default.Columns.Count);
+        Assert.Equal(4, RevisionStyle.Default.Columns.Count);
+        Assert.Throws<ArgumentNullException>(() => SignatoryStyle.Default with { Groups = null! });
+    }
+
+    /// <summary>
     ///     Proves that text that is not a number with an optional known unit is not a length.
     /// </summary>
     /// <param name="text">Text that is not a length.</param>
@@ -755,15 +868,15 @@ public class ThemeTests
     [Fact]
     public void Theme_TokenColors_Default_IsReadableAndUsedWhenNoPaletteIsGiven()
     {
-        // Arrange: the light panel of the built-in theme and code that has no palette
-        var panel = new Rgb(0xF3, 0xF4, 0xF6);
+        // Arrange: the code background of the built-in theme, and code that has no palette
+        var panel = BuiltInTheme.Create(PageSize.Letter).Code.Background;
         var code = MakeTheme().Code;
 
         // Act / Assert: no palette means the default palette
         Assert.Null(code.Tokens);
         Assert.Equal(TokenColors.Default, code.EffectiveTokens);
 
-        // Assert: every colored kind of token has a contrast of at least 4.5 to 1 against the panel
+        // Assert: every colored kind of token has a contrast of at least 4.5 to 1 against the code background
         var colored = Enum.GetValues<TokenKind>().Select(kind => TokenColors.Default.Get(kind)).OfType<Rgb>().ToList();
         Assert.Equal(9, colored.Count);
         Assert.All(colored, color => Assert.True(Rgb.ContrastRatio(color, panel) >= 4.5));
@@ -772,6 +885,31 @@ public class ThemeTests
         Assert.Null(TokenColors.Default.Get(TokenKind.Plain));
         Assert.Null(TokenColors.Default.Get(TokenKind.Punctuation));
         Assert.Null(TokenColors.Default.Get((TokenKind)99));
+    }
+
+    /// <summary>
+    ///     Proves that the default token palette is readable against the background that a code style actually has, for
+    ///     the built-in panel and for another light background (white), read from the code style and not assumed.
+    /// </summary>
+    [Theory]
+    [InlineData("#F3F4F6")]
+    [InlineData("#FFFFFF")]
+    [InlineData("#FAFAFA")]
+    public void Theme_TokenColors_Default_IsReadableOnTheCodeStyleBackground(string background)
+    {
+        // Arrange
+        var code = MakeTheme().Code with { Background = Rgb.FromHex(background) };
+
+        // Act
+        var contrasts = Enum.GetValues<TokenKind>()
+            .Select(kind => code.EffectiveTokens.Get(kind))
+            .OfType<Rgb>()
+            .Select(color => Rgb.ContrastRatio(color, code.Background))
+            .ToList();
+
+        // Assert
+        Assert.Equal(9, contrasts.Count);
+        Assert.All(contrasts, ratio => Assert.True(ratio >= 4.5));
     }
 
     /// <summary>

@@ -321,6 +321,137 @@ public class PageTemplateTests
     }
 
     /// <summary>
+    ///     Proves the complete slot model of a header or footer: the footer has its own odd, even, and first rows, a
+    ///     single row can serve both sides, and a first row can be suppressed, each chosen by side and role.
+    /// </summary>
+    [Fact]
+    public void PageTemplate_Master_FooterSlotModel_ChoosesOddEvenFirstAndBothSides()
+    {
+        // Arrange: a footer with its own rows for every case, a header whose one row serves both sides and whose
+        // first page has no row
+        var footer = new SlotSet(null, null, Row("f-odd"), Row("f-even"), Row("f-first"), false);
+        var shared = Row("both");
+        var header = new SlotSet(null, null, shared, shared, null, true);
+
+        // Act
+        var template = new PageTemplate("body", Page, Points(72, 72, 72, 72), new ContentSpec(ContentValign.Top), header, footer, "furn", 30, 36, []);
+
+        // Assert: the footer rows by side and role
+        Assert.Equal(["f-odd"], template.Footer!.RowFor(PageSide.Recto, PageRole.Body)!.Left!.Lines);
+        Assert.Equal(["f-even"], template.Footer.RowFor(PageSide.Verso, PageRole.Body)!.Left!.Lines);
+        Assert.Equal(["f-first"], template.Footer.RowFor(PageSide.Recto, PageRole.First)!.Left!.Lines);
+        Assert.Equal(["f-first"], template.Footer.RowFor(PageSide.Verso, PageRole.First)!.Left!.Lines);
+
+        // Assert: a header whose row serves both sides gives the same row on both, and its first page has none
+        Assert.Same(shared, template.Header!.RowFor(PageSide.Recto, PageRole.Body));
+        Assert.Same(shared, template.Header.RowFor(PageSide.Verso, PageRole.Body));
+        Assert.Null(template.Header.RowFor(PageSide.Recto, PageRole.First));
+        Assert.Null(template.Header.RowFor(PageSide.Verso, PageRole.First));
+    }
+
+    /// <summary>
+    ///     Proves that a master keeps the line, row, and rule layers with their placement, side, condition, order, and
+    ///     whether they hang from the bottom edge.
+    /// </summary>
+    [Fact]
+    public void PageTemplate_Layers_LineRowAndRuleLayers_KeepPlacementAndOrder()
+    {
+        // Arrange
+        var top = new EdgeBox(BoxReference.Page, Length.Points(36), Length.Points(36), Length.Points(30), null, null, Length.Points(20));
+        var line = new LineLayer("divider", LayerZ.Under, PageSide.Verso, "draft", 0.5, top, new RuleSpec(RuleLineStyle.Single, new Rgb(1, 2, 3), 0.75, 0));
+        var row = new RowLayer("running-head", LayerZ.Under, null, null, 1, top, Row("x"), "furn", false);
+        var rule = new RuleLayer("running-foot", LayerZ.Under, PageSide.Recto, null, 1, top, new RuleSpec(RuleLineStyle.Double, new Rgb(4, 5, 6), 3, 1), true);
+
+        // Act
+        var template = new PageTemplate("body", Page, Points(72, 72, 72, 72), new ContentSpec(ContentValign.Top), null, null, "furn", 0, 0, [line, row, rule]);
+
+        // Assert: order
+        Assert.Equal(["divider", "running-head", "running-foot"], template.Layers.Select(layer => layer.Id!).ToArray());
+
+        // Assert: the line layer
+        var lineLayer = Assert.IsType<LineLayer>(template.Layers[0]);
+        Assert.Equal((PageSide.Verso, "draft", 0.5), (lineLayer.On, lineLayer.When, lineLayer.Opacity));
+        Assert.Equal(top, lineLayer.Box);
+        Assert.Equal((RuleLineStyle.Single, 0.75), (lineLayer.Rule.Style, lineLayer.Rule.Thickness));
+
+        // Assert: the row layer
+        var rowLayer = Assert.IsType<RowLayer>(template.Layers[1]);
+        Assert.Equal(["x"], rowLayer.Row.Left!.Lines);
+        Assert.Equal(("furn", false), (rowLayer.Style, rowLayer.IsFooter));
+
+        // Assert: the rule layer
+        var ruleLayer = Assert.IsType<RuleLayer>(template.Layers[2]);
+        Assert.Equal(PageSide.Recto, ruleLayer.On);
+        Assert.True(ruleLayer.IsFooter);
+        Assert.Equal((RuleLineStyle.Double, 3.0, 1.0), (ruleLayer.Rule.Style, ruleLayer.Rule.Thickness, ruleLayer.Rule.Gap));
+    }
+
+    /// <summary>
+    ///     Proves that a cell, a text layer, a signatories layer, and a master keep their own read-only copy of the
+    ///     collections they were given: changing the source list afterwards, or through the property, does not reach them.
+    /// </summary>
+    [Fact]
+    public void PageTemplate_Collections_SourceListsChangedAfterwards_DoNotReachTheValues()
+    {
+        // Arrange
+        var lines = new List<string> { "a" };
+        var entries = new List<TextEntry> { new(null, "t", null) };
+        var groups = new List<string> { "authors" };
+        var columns = new List<string> { "name" };
+        var box = new EdgeBox(BoxReference.Page, null, null, null, null, null, null);
+        var rect = new RectLayer("r", LayerZ.Under, null, null, 1, box, null, null, 0, 0);
+        var layers = new List<Layer> { rect };
+
+        // Act
+        var cell = new SlotCell(lines, null);
+        var text = new TextLayer("t", LayerZ.Under, null, null, 1, box, entries, TextAlignment.Left, ContentValign.Top, 0, null, new Insets(0, 0, 0, 0), 0, false, 0);
+        var signatories = new SignatoriesLayer("s", LayerZ.Under, null, null, 1, box, groups, columns, null, null, null, new Insets(0, 0, 0, 0), null, 0);
+        var template = new PageTemplate("body", Page, Points(72, 72, 72, 72), new ContentSpec(ContentValign.Top), null, null, "furn", 0, 0, layers);
+        lines.Add("b");
+        entries.Add(new TextEntry(null, "u", null));
+        groups.Add("reviewers");
+        columns.Add("date");
+        layers.Clear();
+
+        // Assert: the values still have what they were created with
+        Assert.Equal(["a"], cell.Lines);
+        Assert.Single(text.Entries);
+        Assert.Equal(["authors"], signatories.Groups!);
+        Assert.Equal(["name"], signatories.Columns!);
+        Assert.Same(rect, Assert.Single(template.Layers));
+
+        // Assert: the exposed collections cannot be changed through their list interface
+        Assert.Throws<NotSupportedException>(() => ((IList<string>)cell.Lines).Add("c"));
+        Assert.Throws<NotSupportedException>(() => ((IList<TextEntry>)text.Entries).Clear());
+        Assert.Throws<NotSupportedException>(() => ((IList<string>)signatories.Groups!)[0] = "x");
+        Assert.Throws<NotSupportedException>(() => ((IList<Layer>)template.Layers).Clear());
+    }
+
+    /// <summary>
+    ///     Proves that a collection given through a <c>with</c> expression is copied as well, that an absent group or
+    ///     column list stays absent, and that a missing collection is rejected.
+    /// </summary>
+    [Fact]
+    public void PageTemplate_Collections_WithExpressionAndNull_AreCopiedOrRejected()
+    {
+        // Arrange
+        var box = new EdgeBox(BoxReference.Page, null, null, null, null, null, null);
+        var signatories = new SignatoriesLayer("s", LayerZ.Under, null, null, 1, box, null, null, null, null, null, new Insets(0, 0, 0, 0), null, 0);
+        var source = new List<string> { "x" };
+
+        // Act
+        var changed = signatories with { Groups = source };
+        source.Add("y");
+
+        // Assert
+        Assert.Null(signatories.Groups);
+        Assert.Null(signatories.Columns);
+        Assert.Equal(["x"], changed.Groups);
+        Assert.Throws<ArgumentNullException>(() => new SlotCell(null!, null));
+        Assert.Throws<ArgumentNullException>(() => new PageTemplate("n", Page, Points(1, 1, 1, 1), new ContentSpec(ContentValign.Top), null, null, "furn", 0, 0, null!));
+    }
+
+    /// <summary>
     ///     Proves that heading numbers follow the format up to the depth of the heading and that deeper headings are not
     ///     numbered.
     /// </summary>

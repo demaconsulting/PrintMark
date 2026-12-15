@@ -19,35 +19,61 @@ public class CodeHighlighterTests
             .ToList();
 
     /// <summary>
-    ///     Proves that the aliases of each language map to its name, and that unknown or missing languages are plain.
+    ///     Proves that every documented alias of each language maps to its name, in any case and with a leading dot, and
+    ///     that unknown or missing languages are plain.
     /// </summary>
     [Theory]
     [InlineData("cs", "csharp")]
     [InlineData("C#", "csharp")]
     [InlineData("csharp", "csharp")]
+    [InlineData("powershell", "powershell")]
     [InlineData("ps1", "powershell")]
     [InlineData("pwsh", "powershell")]
-    [InlineData("yml", "yaml")]
-    [InlineData("JSON", "json")]
-    [InlineData("csproj", "xml")]
-    [InlineData("xml", "xml")]
-    [InlineData(".cs", "csharp")]
-    [InlineData("  YAML ", "yaml")]
-    [InlineData("svg", "xml")]
+    [InlineData("ps", "powershell")]
+    [InlineData("json", "json")]
     [InlineData("jsonc", "json")]
+    [InlineData("yaml", "yaml")]
+    [InlineData("yml", "yaml")]
+    [InlineData("xml", "xml")]
+    [InlineData("csproj", "xml")]
+    [InlineData("props", "xml")]
+    [InlineData("targets", "xml")]
+    [InlineData("xaml", "xml")]
+    [InlineData("html", "xml")]
+    [InlineData("xhtml", "xml")]
+    [InlineData("svg", "xml")]
+    [InlineData("slnx", "xml")]
+    [InlineData("JSON", "json")]
+    [InlineData("PowerShell", "powershell")]
+    [InlineData(".cs", "csharp")]
+    [InlineData(".YML", "yaml")]
+    [InlineData(".Csproj", "xml")]
+    [InlineData("  YAML ", "yaml")]
     [InlineData("text", null)]
     [InlineData("klingon", null)]
     [InlineData("", null)]
     [InlineData(null, null)]
-    public void CodeHighlighter_Canonical_MapsAliases(string? language, string? expected) =>
-        Assert.Equal(expected, CodeHighlighter.Canonical(language));
+    public void CodeHighlighter_Canonical_MapsAliases(string? language, string? expected)
+    {
+        // Act
+        var canonical = CodeHighlighter.Canonical(language);
+
+        // Assert
+        Assert.Equal(expected, canonical);
+    }
 
     /// <summary>
     ///     Proves that an unknown language yields no tokens, so the code stays plain.
     /// </summary>
     [Fact]
-    public void CodeHighlighter_Tokenize_UnknownLanguage_ReturnsNull() =>
-        Assert.Null(CodeHighlighter.Tokenize("text", "anything"));
+    public void CodeHighlighter_Tokenize_UnknownLanguage_ReturnsNull()
+    {
+        // Act
+        var lines = CodeHighlighter.Tokenize("text", "anything");
+
+        // Assert
+        Assert.Null(lines);
+    }
 
     /// <summary>
     ///     Proves that missing code is rejected and that an empty text is one empty line.
@@ -178,6 +204,94 @@ public class CodeHighlighterTests
         Assert.Contains(("&a", TokenKind.Preprocessor), kinds);
         Assert.Equal(TokenKind.String, lines[6][^1].Kind);
         Assert.Equal(TokenKind.Property, lines[7][0].Kind);
+    }
+
+    /// <summary>
+    ///     Proves that a YAML flow sequence and flow mapping are scanned element by element: constants, numbers,
+    ///     quoted strings, keys, and punctuation inside the brackets get their own kinds.
+    /// </summary>
+    [Fact]
+    public void CodeHighlighter_Tokenize_YamlFlowCollections_ClassifiesNestedValues()
+    {
+        // Arrange
+        const string code = "list: [true, 2, \"s\", plain]\nmap: {a: 1, b: null, \"c\": [no, 0x1F] }";
+
+        // Act
+        var kinds = Kinds("yaml", code);
+
+        // Assert
+        Assert.Contains(("true", TokenKind.Keyword), kinds);
+        Assert.Contains(("2", TokenKind.Number), kinds);
+        Assert.Contains(("\"s\"", TokenKind.String), kinds);
+        Assert.DoesNotContain(("plain", TokenKind.Keyword), kinds);
+        Assert.Contains(("a", TokenKind.Property), kinds);
+        Assert.Contains(("1", TokenKind.Number), kinds);
+        Assert.Contains(("b", TokenKind.Property), kinds);
+        Assert.Contains(("null", TokenKind.Keyword), kinds);
+        Assert.Contains(("\"c\"", TokenKind.Property), kinds);
+        Assert.Contains(("no", TokenKind.Keyword), kinds);
+        Assert.Contains(("0x1F", TokenKind.Number), kinds);
+        Assert.Contains(("[", TokenKind.Punctuation), kinds);
+        Assert.Contains(("{", TokenKind.Punctuation), kinds);
+        Assert.Contains(("]", TokenKind.Punctuation), kinds);
+        Assert.Contains(("}", TokenKind.Punctuation), kinds);
+    }
+
+    /// <summary>
+    ///     Proves that a YAML flow sequence that continues over several lines is scanned on every line and that the
+    ///     line after it is an ordinary line again.
+    /// </summary>
+    [Fact]
+    public void CodeHighlighter_Tokenize_YamlMultilineFlowSequence_ClassifiesEveryLine()
+    {
+        // Arrange
+        const string code = "items: [1,\n  true,\n  3]\nnext: false";
+
+        // Act
+        var lines = CodeHighlighter.Tokenize("yaml", code)!;
+
+        // Assert
+        Assert.Contains(lines[1], token => token.Kind == TokenKind.Keyword && token.Text == "true");
+        Assert.Contains(lines[2], token => token.Kind == TokenKind.Number && token.Text == "3");
+        Assert.Equal(TokenKind.Property, lines[3][0].Kind);
+        Assert.Contains(lines[3], token => token.Kind == TokenKind.Keyword && token.Text == "false");
+    }
+
+    /// <summary>
+    ///     Proves that a plain scalar that merely contains a bracket or a colon outside a flow collection is not split.
+    /// </summary>
+    [Fact]
+    public void CodeHighlighter_Tokenize_YamlPlainScalarWithBracket_IsNotSplit()
+    {
+        // Act
+        var kinds = Kinds("yaml", "url: http://example.com/a[1]\nn: 5");
+
+        // Assert
+        Assert.DoesNotContain(kinds, pair => pair.Kind == TokenKind.Punctuation && pair.Text is "[" or "]");
+        Assert.Contains(("5", TokenKind.Number), kinds);
+    }
+
+    /// <summary>
+    ///     Proves that the definitions of the languages are immutable: the word tables are frozen sets and the
+    ///     comment and string tables are immutable arrays that cannot be changed through the shared instance.
+    /// </summary>
+    [Fact]
+    public void CodeHighlighter_Languages_Definitions_AreImmutable()
+    {
+        // Arrange
+        var definitions = new[] { Languages.CSharp, Languages.PowerShell, Languages.Json };
+
+        // Act and assert
+        Assert.All(definitions, definition =>
+        {
+            Assert.IsAssignableFrom<System.Collections.Frozen.FrozenSet<string>>(definition.Keywords);
+            Assert.IsAssignableFrom<System.Collections.Frozen.FrozenSet<string>>(definition.Types);
+            Assert.False(definition.LineComments.IsDefault);
+            Assert.False(definition.BlockComments.IsDefault);
+            Assert.False(definition.Strings.IsDefault);
+        });
+        Assert.IsAssignableFrom<System.Collections.Frozen.FrozenSet<string>>(Languages.PowerShellOperators);
+        Assert.IsAssignableFrom<System.Collections.Frozen.FrozenSet<string>>(Languages.PowerShellVerbs);
     }
 
     /// <summary>

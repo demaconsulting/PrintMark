@@ -767,4 +767,140 @@ public class ThemeBinderTests
         Assert.Equal(72, theme.Page.Margins.Top, 6);
         Assert.True(theme.Templates.ContainsKey("a"));
     }
+
+    /// <summary>
+    ///     Proves that a negative margin, written in points, a unit, or percent, as the single margins value or for one
+    ///     side, is an error and is not used: the margin keeps its default, so the content frame cannot grow beyond the page.
+    /// </summary>
+    [Theory]
+    [InlineData("margins: -5")]
+    [InlineData("margins: -0.5in")]
+    [InlineData("margins: -10%")]
+    [InlineData("margins: {top: -5pt}")]
+    [InlineData("margins: {top: -2mm}")]
+    [InlineData("margins: {top: -10%}")]
+    public void ThemeBinder_Bind_NegativeMargin_IsErrorAndKeepsTheDefaultMargin(string margins)
+    {
+        // Arrange: a default template with a negative margin
+        var yaml = "page-templates:\n  default:\n    " + margins + "\n";
+
+        // Act
+        var diagnostics = new List<Diagnostic>();
+        var theme = Bind(yaml, diagnostics);
+
+        // Assert: one error that says the margin must not be negative, and every margin is still one inch
+        var error = Assert.Single(Errors(diagnostics));
+        Assert.Contains("must not be negative", error.Message, StringComparison.Ordinal);
+        Assert.Equal(72, theme.Page.Margins.Top, 6);
+        Assert.Equal(72, theme.Page.Margins.Right, 6);
+        Assert.Equal(72, theme.Page.Margins.Bottom, 6);
+        Assert.Equal(72, theme.Page.Margins.Left, 6);
+    }
+
+    /// <summary>
+    ///     Proves that a negative margin does not stop the other margins of the same template from being read.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_NegativeMarginAmongOthers_KeepsTheValidOnes()
+    {
+        // Arrange
+        const string yaml = """
+            page-templates:
+              default:
+                margins: {top: -1in, left: 36, gutter: -4}
+
+            """;
+
+        // Act
+        var diagnostics = new List<Diagnostic>();
+        var theme = Bind(yaml, diagnostics);
+
+        // Assert: two errors, the valid left margin applies, the negative ones keep their defaults
+        Assert.Equal(2, Errors(diagnostics).Count);
+        Assert.Equal(72, theme.Page.Margins.Top, 6);
+        Assert.Equal(36, theme.Page.Margins.Left, 6);
+        Assert.Equal(0, theme.Templates["default"].Margins.Gutter.ToPoints(612), 6);
+    }
+
+    /// <summary>
+    ///     Proves that an <c>inherits</c> value that is not text is reported and does not make the template lose the
+    ///     values of the default template: it keeps the baseline it has without <c>inherits</c>.
+    /// </summary>
+    [Theory]
+    [InlineData("inherits: [a, b]")]
+    [InlineData("inherits: {x: 1}")]
+    public void ThemeBinder_Bind_InheritsOfWrongShape_IsErrorAndKeepsTheDefaultBaseline(string inherits)
+    {
+        // Arrange: a template with a wrong-shaped inherits value and one own margin
+        var yaml = "page-templates:\n  narrow:\n    " + inherits + "\n    margins: {left: 36}\n";
+
+        // Act
+        var diagnostics = new List<Diagnostic>();
+        var theme = Bind(yaml, diagnostics);
+
+        // Assert: one error about inherits; the template has its own margin and the header, footer, and margins of the default
+        var error = Assert.Single(Errors(diagnostics));
+        Assert.Contains("'inherits' must be text", error.Message, StringComparison.Ordinal);
+        var narrow = theme.Templates["narrow"];
+        Assert.Equal(36, narrow.Margins.Left.ToPoints(612));
+        Assert.Equal(72, narrow.Margins.Right.ToPoints(612));
+        Assert.NotNull(narrow.Header);
+        Assert.NotNull(narrow.Footer);
+        Assert.Equal(theme.Templates["default"].Header!.Odd!.Left!.Lines, narrow.Header.Odd!.Left!.Lines);
+        Assert.Equal(theme.Templates["default"].Footer!.Odd!.Center!.Lines, narrow.Footer.Odd!.Center!.Lines);
+    }
+
+    /// <summary>
+    ///     Proves that <c>content: none</c> marks a template as one without flowing content (a cover-like page) and that
+    ///     a template that says nothing, or gives a vertical alignment, has flowing content.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_ContentNone_MarksTheTemplateAsWithoutFlowingContent()
+    {
+        // Arrange
+        const string yaml = """
+            page-templates:
+              plate:
+                content: none
+              middle:
+                content: {valign: middle}
+
+            """;
+
+        // Act
+        var diagnostics = new List<Diagnostic>();
+        var theme = Bind(yaml, diagnostics);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.True(theme.Templates["plate"].Content.None);
+        Assert.False(theme.Templates["middle"].Content.None);
+        Assert.Equal(ContentValign.Middle, theme.Templates["middle"].Content.Valign);
+        Assert.False(theme.Templates["default"].Content.None);
+        Assert.False(theme.Templates["body"].Content.None);
+    }
+
+    /// <summary>
+    ///     Proves that the theme does not change after it was bound: the dictionaries and lists it exposes are private
+    ///     copies, so the table of contents styles that the binder adds after it copied the styles are in the result.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_TocStylesAddedAfterCopy_AreInTheResult()
+    {
+        // Arrange
+        const string yaml = """
+            styles:
+              toc-1: {size: 15}
+
+            """;
+
+        // Act
+        var diagnostics = new List<Diagnostic>();
+        var theme = Bind(yaml, diagnostics);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.Equal(15, theme.GetTocEntryStyle(1).Text.Size);
+        Assert.True(theme.Styles.ContainsKey("toc-1"));
+    }
 }
