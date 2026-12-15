@@ -2,10 +2,11 @@
 # Software Unit Requirements for PdfRenderer
 #
 # These requirements describe what the PdfRenderer unit must do: draw the pages of a layout into a PDF file with the
-# embedded fonts, draw every kind of placed item (text, justified text, panels, rules, underlines), tag the content,
-# make links clickable, mark the running header and footer as decoration, write the metadata, and give reproducible
-# output. Each is a child of the Rendering subsystem requirement it helps satisfy, states one criterion that a unit
-# test can show, and links down to the PdfKit requirements it relies on.
+# embedded fonts, draw every kind of placed item (text, justified and kerned text, panels, rules, underlines, layer
+# decoration, figures), tag the content, make links clickable, write bookmarks, destinations, page labels, PDF/A
+# identification, attachments, and signature fields, mark the running header and footer as decoration, write the
+# metadata, and give reproducible output. Each is a child of the Rendering subsystem requirement it helps satisfy,
+# states one criterion that a unit test can show, and links down to the PdfKit requirements it relies on.
 
 sections:
   - title: PrintMarkLibrary Requirements
@@ -206,3 +207,125 @@ sections:
                 children:
                   - PrintMark-Shared-PdfKit-DeterministicOutput
                   - PrintMark-Shared-PdfKit-StreamCompression
+
+              - id: PrintMark-PdfRenderer-PageSizes
+                title: >-
+                  The PdfRenderer shall give a page that has a size of its own (a landscape page in a portrait document)
+                  that size in the file, and every other page the size of the layout.
+                justification: |
+                  Wide tables and diagrams are placed on landscape pages inside one document; the file must hold the
+                  page size that the layout computed for each page.
+                tests:
+                  - PdfRenderer_Render_PageGeometryAndLabels_AreWrittenFromTheLayout
+
+              - id: PrintMark-PdfRenderer-PageLabels
+                title: >-
+                  The PdfRenderer shall write the page labels of the layout as ranges with their numbering style,
+                  prefix, and first number, so that a PDF reader shows the same numbers as the pages print.
+                justification: |
+                  A reader that lists the pages as "i, ii, 1, 2" for a document with a preface lets the reader find the
+                  page that the table of contents names.
+                tests:
+                  - PdfRenderer_Render_PageGeometryAndLabels_AreWrittenFromTheLayout
+
+              - id: PrintMark-PdfRenderer-Bookmarks
+                title: >-
+                  The PdfRenderer shall write the outline entries of the layout as the bookmarks of the file, nested by
+                  their depth, each going to the named destination of its heading, shown open as the entry asks, and
+                  shall write no outline when the layout has none.
+                justification: |
+                  Bookmarks are how readers navigate a long document; each must land on the page and the height of the
+                  heading it names.
+                tests:
+                  - PdfRenderer_Render_Headings_WriteOutlineWithNumbersAndPages
+                  - PdfRenderer_Render_BookmarksDisabled_WritesNoOutline
+
+              - id: PrintMark-PdfRenderer-InternalLinks
+                title: >-
+                  The PdfRenderer shall write a link to a place inside the document as a clickable area that goes to the
+                  named destination on its page, also when the destination is on a later page, and shall report as a
+                  warning, and write the text without a link, a link whose destination the document does not define.
+                justification: |
+                  Cross-references and tables of contents are only useful when they jump to the right place; a dead link
+                  must be reported and must not stop the document.
+                tests:
+                  - PdfRenderer_Render_CrossFileLink_GoesToNamedDestinationOnTheRightPage
+                  - PdfRenderer_Render_UnknownDestination_ReportsAndWritesNoLink
+                  - PdfRenderer_Render_CustomIdentifier_NamesTheDestination
+
+              - id: PrintMark-PdfRenderer-PdfA
+                title: >-
+                  The PdfRenderer shall identify the file as PDF/A-3 at the conformance level that the settings name (a,
+                  b, or u) in addition to the PDF/UA identification, shall keep the file free of accessibility findings,
+                  and shall write no PDF/A identification when no level is named.
+                justification: |
+                  Archives and regulated workflows require PDF/A-3; the identification must be exact and must not cost the
+                  accessibility of the file.
+                tests:
+                  - PdfRenderer_Render_PdfALevelAndAttachments_IdentifyTheFileAndEmbedTheFiles
+
+              - id: PrintMark-PdfRenderer-Attachments
+                title: >-
+                  The PdfRenderer shall embed the files of the settings in the PDF file under their names with their
+                  media type, description, and relationship to the document, with the fixed date of the settings as
+                  their creation and modification date, and with a valid checksum.
+                justification: |
+                  Embedding the sources and data files with the document lets readers and auditors find what the
+                  document was made from; a fixed date keeps the output reproducible.
+                tests:
+                  - PdfRenderer_Render_PdfALevelAndAttachments_IdentifyTheFileAndEmbedTheFiles
+
+              - id: PrintMark-PdfRenderer-SignatureFields
+                title: >-
+                  The PdfRenderer shall add an empty signature field at the rectangle that layout gives, as a form
+                  element of the table cell of the signature line, and shall report as a warning, and leave out, a field
+                  whose name was already used.
+                justification: |
+                  Documents that are signed later need signature fields on the signature lines, reachable through the
+                  structure, and two fields of one name would make signing ambiguous.
+                tests:
+                  - PdfRenderer_Render_SignatureFields_AreFormElementsOfTheirCellAndDuplicatesAreReported
+
+              - id: PrintMark-PdfRenderer-LayerDecoration
+                title: >-
+                  The PdfRenderer shall draw the decoration that page layers add (shapes, pictures, and text blocks)
+                  behind or in front of the content with the opacity and rotation that layout gave, clipped to its box,
+                  as artifacts, and shall mark a watermark as a watermark.
+                justification: |
+                  Backgrounds, logos, and watermarks are decoration; assistive technology must skip them and a viewer must
+                  be able to recognize a watermark.
+                tests:
+                  - PdfRenderer_Render_LayerDecoration_IsDrawnAsArtifacts
+
+              - id: PrintMark-PdfRenderer-FigureImages
+                title: >-
+                  The PdfRenderer shall draw the picture of a figure inside its figure element with the alternative
+                  text, and a picture that has no element as an artifact.
+                justification: |
+                  A figure must be described for readers who cannot see it, and a purely decorative picture must not
+                  clutter the reading order.
+                tests:
+                  - PdfRenderer_Render_FigureImages_AreTaggedWithAlternativeTextOrDrawnAsArtifacts
+
+              - id: PrintMark-PdfRenderer-EmptyCells
+                title: >-
+                  The PdfRenderer shall keep an empty table cell in the structure so that every row of a table has all
+                  its cells.
+                justification: |
+                  A row with a missing cell is a malformed table to assistive technology.
+                tests:
+                  - PdfRenderer_Render_EmptyTableCell_IsPartOfTheStructure
+
+              - id: PrintMark-PdfRenderer-Kerning
+                title: >-
+                  The PdfRenderer shall draw text of a face that kerns with the pair adjustments that layout measured
+                  with, word by word and never across a space, so that the distance a drawn word advances equals the
+                  width that layout measured, also when justification widens the spaces and for fonts with CFF outlines.
+                justification: |
+                  Lines are broken by the measured width; a drawn width that differs from it would leave gaps at the right
+                  margin or run into it.
+                tests:
+                  - PdfRenderer_Render_KernedWord_DrawnAdvanceEqualsMeasuredWidth
+                  - PdfRenderer_Render_KernedText_NoKerningAcrossSpaces
+                  - PdfRenderer_Render_TextWithoutKerning_DrawnAdvanceEqualsPlainWidth
+                  - PdfRenderer_Render_CffFont_KernedAndSubsettable

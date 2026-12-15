@@ -13,12 +13,12 @@ namespace DemaConsulting.PrintMark.Layout;
 ///         and loaded from the bytes. Loading can fail in exactly three ways that are the font's fault, and each is
 ///         reported as <see cref="DiagnosticCodes.FontProblem"/> (Error) with the reason: the file is not a usable font
 ///         (<see cref="PdfFormatException"/>), it uses a feature that the PDF library does not support
-///         (<see cref="PdfUnsupportedFeatureException"/>), or its licence forbids embedding
+///         (<see cref="PdfUnsupportedFeatureException"/>), or its license forbids embedding
 ///         (<see cref="PdfFontLicenseException"/>). Anything else is a defect and propagates.
 ///     </para>
 ///     <para>
 ///         A face with CFF outlines (typically an OpenType file with the extension <c>.otf</c>) is accepted and subset by
-///         the PDF library like a TrueType face, so it adds only the glyphs the document shows. Only a face whose licence
+///         the PDF library like a TrueType face, so it adds only the glyphs the document shows. Only a face whose license
 ///         forbids subsetting (<c>fsType</c> bit 8) is embedded whole; that is reported as
 ///         <see cref="DiagnosticCodes.FontProblem"/> (Info) with the size.
 ///     </para>
@@ -147,10 +147,10 @@ internal sealed class CustomFonts
             var font = PdfEmbeddedFont.Load(bytes);
             if (!font.IsSubsettable)
             {
-                // Only a licence (fsType bit 8, no subsetting) makes a font whole-embedded now; TrueType and CFF outlines are subset
+                // Only a license (fsType bit 8, no subsetting) makes a font whole-embedded now; TrueType and CFF outlines are subset
                 diagnostics.Add(Problem(
                     DiagnosticSeverity.Info,
-                    $"The font file '{name}' ({bytes.Length / 1024} KB) has a licence that forbids subsetting and is embedded whole, which makes the PDF file larger.",
+                    $"The font file '{name}' ({bytes.Length / 1024} KB) has a license that forbids subsetting and is embedded whole, which makes the PDF file larger.",
                     name));
             }
 

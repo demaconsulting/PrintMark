@@ -9,7 +9,8 @@ types it consumes and produces.
 
 Every kind of text block (paragraphs, headings, list items) must wrap by the same rules, and the rules must be
 verifiable without any page or document around them. The unit is a pure function from styled text and a width to lines,
-plus a second function that wraps preformatted text for code.
+plus functions that measure the natural widths of text (for table columns) and wrap preformatted and highlighted text
+for code.
 
 #### Data Model
 
@@ -49,11 +50,30 @@ Preconditions: `items` is not null and all text is showable by its face (callers
 characters of the input appear in order, except that white space is folded and trimmed; every line is no wider than
 `width` (plus a tolerance of 0.001 points) unless a single character alone is wider.
 
+##### LineBreaker.NaturalWidths(items)
+
+Tokenizes the input like `Break` and measures two widths: the narrowest, the widest unbreakable chunk (the longest run
+of pieces between break opportunities, so the longest word or the longest chain of words joined by non-breaking spaces,
+with a zero-width space or a hyphen ending a chunk), and the widest, the width of the longest line that only the forced
+breaks end (a space counts only when a word follows on the line). Table layout uses the pair to size columns: below the
+narrowest width a word would have to be cut and above the widest width extra room is wasted. Input without text gives
+(0, 0). Preconditions: `items` is not null.
+
 ##### LineBreaker.WrapPreformatted(text, style, width)
 
 Wraps one line of code between text elements (grapheme clusters), filling each line up to the width (a line is cut only
 when the next element would exceed the width, and always takes at least one element), without trimming or folding
 anything. An empty text gives one empty line. Preconditions: `text` has no line feeds and is showable.
+
+##### LineBreaker.WrapStyled(pieces, width, wrap, continuationIndent)
+
+Wraps one line of code that is made of pieces in different styles (highlighted code), element by element, keeping every
+character and style. When `wrap` is true and the next element would exceed the available width (the width for the first
+line, the width less `continuationIndent` for the following lines, which the caller shows as a hanging indent) the line
+ends after its last space that follows some text, so words stay whole, or at its end when it has no such space, which
+cuts it between elements; the rest of the line goes on the next line. When `wrap` is false the line is returned whole.
+Neighboring elements of the same style are merged into one segment. Preconditions: `pieces` is not null and no piece
+has a line feed.
 
 #### Error Handling
 
@@ -68,4 +88,5 @@ than a character) gives a result.
 
 #### Callers
 
-`BlockLayouter` (all text blocks and code).
+`BlockLayouter` (all text blocks and code, highlighted code), `TableLayouter` (natural widths of cell text), and
+`PageLayerPainter` (text of layers).

@@ -85,7 +85,7 @@ public class PdfRendererKerningTests
     ///     Proves that without kerning the measured width is the plain width and equals what is drawn.
     /// </summary>
     [Fact]
-    public void PdfRenderer_Render_UnkernedText_DrawnAdvanceEqualsPlainWidth()
+    public void PdfRenderer_Render_TextWithoutKerning_DrawnAdvanceEqualsPlainWidth()
     {
         // Arrange
         var face = new FontLibrary(false).Resolve("Liberation Sans", false, false);

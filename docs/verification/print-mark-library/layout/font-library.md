@@ -6,18 +6,23 @@ This document describes the unit-level verification strategy for the `FontLibrar
 
 The unit is verified by unit tests in `Layout/FontLibraryTests.cs`. The bundled Liberation Fonts and PdfKit are
 documented dependencies and are used for real, because the behavior under test (which face, which width, which glyphs)
-is the behavior of the real fonts; each test creates its own `FontLibrary` so that no state is shared. Nothing is
-mocked.
+is the behavior of the real fonts; each test creates its own `FontLibrary` so that no state is shared. The custom font
+tests use a small CFF OpenType font fixture (`Fixtures/Fonts/PrintMarkTestCff-Regular.otf`, a derived work of a bundled
+font that is described in `Fixtures/Fonts/README.md`) and files made in a scratch folder, read through a trusted file
+scope that is a real dependency. Nothing is mocked.
 
 #### Test Environment
 
-No setup beyond the standard test runner; the fonts are embedded in the library assembly.
+No setup beyond the standard test runner; the bundled fonts are embedded in the library assembly, and the font fixture
+is copied to the output folder of the test project.
 
 #### Acceptance Criteria
 
 All scenarios below pass on every target framework. A wrong family or style, a width that is not proportional to the
 size or not additive, a covered character reported as missing or an uncovered one reported as covered, a character
-replaced that can be shown, or a character left in the text that cannot be shown is a failure.
+replaced that can be shown, a character left in the text that cannot be shown, a kerning adjustment across a space, a
+custom family that does not replace a bundled family of the same name, or a font problem that is not reported or that
+stops the other faces from loading is a failure.
 
 #### Test Scenarios
 
@@ -50,3 +55,14 @@ replaced that can be shown, or a character left in the text that cannot be shown
 - `FontLibrary_Substitute_NullArguments_ThrowArgumentNullException`: null face and null text are rejected.
 - `FontLibrary_IsBreakingWhitespace_Characters_ClassifiesBreakingAndNonBreaking`: spaces, tabs, and wide spaces are
   breaking white space; the non-breaking space and letters are not.
+- `FontLibrary_Measure_Kerning_AppliesPairsInsideWordsButNeverAcrossSpaces`: with kerning a word with real pairs is
+  narrower than without, a phrase measures as its words and spaces added, and a library without kerning gives the plain
+  widths.
+- `FontFace_Pieces_SplitsWordsAndSpaces` (in `Rendering/PdfRendererKerningTests.cs`): a text splits into its words and
+  its single spaces, with nothing lost.
+- `FontLibrary_Resolve_CustomFamily_WinsOverBundledAndFallsBackToNearestFace`: a custom family loaded from the CFF test
+  font replaces a bundled family of the same name (found ignoring case), a family with only a regular face gives it for
+  bold and italic requests (each wrapped as asked), and an unrelated bundled family is unaffected.
+- `FontLibrary_CustomFonts_Load_UnusableFiles_AreReportedAndTheRestLoads`: a file that is not a font, a file that does
+  not exist, and a family whose regular face is unusable are each an error that names the file, the family with a good
+  regular face keeps it and the families without one are not defined.

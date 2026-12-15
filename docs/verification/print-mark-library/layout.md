@@ -5,26 +5,36 @@ This document describes the subsystem-level verification strategy for the Layout
 ### Verification Approach
 
 The subsystem is verified by integration tests in `Layout/LayoutSubsystemTests.cs` that send documents, built directly
-from the document model, through `Paginator.Paginate` with the built-in theme and the bundled fonts, so that every unit
-of the subsystem (fonts, line breaking, block layout, pagination, and the layout types) works together the way the
-renderer consumes them. The tests assert on the boxes that come out: positions against the margins, text of lines,
-sizes, faces, structure elements, link rectangles, page counts, and diagnostics. Nothing is mocked; the subsystem has no
-dependencies beyond the document model, the theme, the bundled fonts, and PdfKit, all of which are used for real. The
-helpers in `Layout/LayoutTestSupport.cs` build documents and read layouts for the subsystem and the unit tests.
+from the document model, through `Paginator.Paginate` with the built-in theme (or a theme made from a small YAML text,
+for the tests of page templates), the bundled fonts, and where a test needs one a custom font, so that every unit of the
+subsystem (fonts, line breaking, block layout, pagination, page numbering, page layers, and the layout types) works
+together the way the renderer consumes them. The tests assert on the boxes that come out: positions against the margins
+and the page geometry, text of lines, sizes, faces, structure elements, link rectangles, page counts, page identities
+and labels, decoration, destinations, outline entries, and diagnostics. Nothing is mocked; the subsystem has no
+dependencies beyond the document model, the theme, the bundled fonts, the file scope for custom fonts and pictures, and
+PdfKit, all of which are used for real. The helpers in `Layout/LayoutTestSupport.cs` build documents and read layouts
+for the subsystem and the unit tests. The tests of themed projects in `Layout/ThemedProjectTests.cs` compile whole
+projects and read the finished PDF files back; they are system-level evidence for the features that the subsystem tests
+check on the layout.
 
 ### Test Environment
 
-No setup beyond the standard test runner. The tests need no files, network, or installed fonts: the fonts are embedded
-in the library assembly.
+No setup beyond the standard test runner. The tests need no network or installed fonts: the bundled fonts are embedded
+in the library assembly, and the one custom font used is a fixture file that is copied to the output folder of the test
+project.
 
 ### Acceptance Criteria
 
-All scenarios below pass on every target framework. Content outside the content area (other than a single row taller
-than the area), a lost or reordered line, a lost blank line or character of code, a code line that is clipped instead of
-wrapped, a panel or bar with a gap or one that does not continue on a following page, a heading at the end of a page, a
-paragraph split so that one line is left alone, a justified line that should not be stretched or one that is not, a
-missing link rectangle, a missing structure element, a character that is not replaced and reported, a layout that can be
-changed through its collections, or two different layouts for the same input is a failure.
+All scenarios below pass on every target framework. Content outside the content area of its own page (other than a
+single row taller than the area), a lost or reordered line, a lost blank line or character of code, a code line that is
+clipped instead of wrapped, a panel or bar with a gap or one that does not continue on a following page, a heading at
+the end of a page, a paragraph split so that one line is left alone, a justified line that should not be stretched or
+one that is not, a missing link rectangle, a missing structure element, a character that is not replaced and reported, a
+page of the wrong template or geometry, a missing or superfluous blank page, a wrong page label or running text,
+decoration that moves the content or is not behind or in front of it, a missing destination or bookmark, a table of
+contents that prints a page number that is not the real one, a kerned line that is not narrower or whose runs are not as
+wide as measured, a custom font that is not used, a layout that can be changed through its collections, or two different
+layouts for the same input is a failure.
 
 ### Test Scenarios
 
@@ -83,3 +93,16 @@ changed through its collections, or two different layouts for the same input is 
 - `LayoutSubsystem_Paginate_SameInputTwice_GivesSameLayout`: two layouts of one document describe the same boxes.
 - `LayoutSubsystem_Paginate_Layout_CannotBeChangedThroughItsCollections`: the pages, diagnostics, items, and runs of a
   layout are read-only.
+- `LayoutSubsystem_Paginate_PartsWithTemplates_GivePagesOfTheirTemplateInsideTheirMargins`: two parts with a portrait
+  and a landscape template and mirrored margins give a blank page before the landscape part that must start on a
+  right-hand page, pages of the right size, and content that lies inside the margins of each page.
+- `LayoutSubsystem_Paginate_PageRuns_NumberPagesAndFillTheRunningText`: a roman front run and an arabic body run print
+  "i of 1", "1 of N", and "N of N" in the footer and give two label ranges in roman and arabic style.
+- `LayoutSubsystem_Paginate_PageLayers_DecorateBehindAndInFrontOfTheContent`: a color band behind and a watermark in
+  front of the content of every page, with the same pages and the same lines as without the layers.
+- `LayoutSubsystem_Paginate_KerningAndCustomFonts_AreUsedForMeasuringAndDrawing`: kerned text is narrower than plain
+  text and each of its runs is as wide as its face measures it, and text in a theme that names a custom family is set in
+  that family.
+- `LayoutSubsystem_Paginate_HeadingsAndTableOfContents_GiveOutlineDestinationsAndSettledPageNumbers`: headings give
+  outline entries by depth, each with a destination, and a table of contents lists them with the labels of the pages
+  that they are really on, without a warning about unsettled numbers.

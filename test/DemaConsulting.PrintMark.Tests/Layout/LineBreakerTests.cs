@@ -471,4 +471,49 @@ public class LineBreakerTests
         Assert.Throws<ArgumentNullException>(() => LineBreaker.WrapPreformatted(null!, Style(), 100));
         Assert.Throws<ArgumentNullException>(() => LineBreaker.WrapPreformatted("x", null!, 100));
     }
+
+    /// <summary>
+    ///     Proves that the narrowest width of text is its widest unbreakable chunk (a zero-width space ends a chunk) and
+    ///     that the widest width is that of the longest line that only forced breaks end.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_NaturalWidths_ChunksAndForcedBreaks_GiveNarrowestAndWidest()
+    {
+        // Arrange
+        IInlineItem[] items = [Run("aa bbbbbb cc"), new ForcedBreak(), Run("dd ee ff gg hh"), new ForcedBreak(), Run("abc" + "\u200B" + "def")];
+
+        // Act
+        var (min, max) = LineBreaker.NaturalWidths(items);
+
+        // Assert
+        Assert.Equal(Width("bbbbbb"), min, 0.001);
+        Assert.Equal(Width("dd ee ff gg hh"), max, 0.001);
+        Assert.Equal((0.0, 0.0), LineBreaker.NaturalWidths([]));
+    }
+
+    /// <summary>
+    ///     Proves that styled preformatted text keeps every character and space, breaks after a space where the line has
+    ///     one, makes continuation lines narrower by the hanging indent, and is kept whole when wrapping is off.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_WrapStyled_LongLine_KeepsEveryCharacterAndBreaksAfterSpaces()
+    {
+        // Arrange
+        var text = "alpha beta gamma delta epsilon zeta eta theta";
+        var width = Width("alpha beta gamma ") + 1;
+
+        // Act
+        var wrapped = LineBreaker.WrapStyled([(text, Style())], width, wrap: true, continuationIndent: 20);
+        var whole = LineBreaker.WrapStyled([(text, Style())], width, wrap: false);
+        var cut = LineBreaker.WrapStyled([("abcdefghijklmnopqrstuvwxyz", Style())], Width("abcdefghij"), wrap: true);
+
+        // Assert
+        Assert.True(wrapped.Count > 1);
+        Assert.Equal(text, string.Concat(Texts(wrapped)));
+        Assert.All(wrapped.Take(wrapped.Count - 1), line => Assert.EndsWith(" ", line.Text, StringComparison.Ordinal));
+        Assert.All(wrapped.Skip(1), line => Assert.True(line.Width <= width - 20 + 0.001, line.Text));
+        Assert.Equal([text], Texts(whole));
+        Assert.True(cut.Count > 1, "a line without a space is cut between characters");
+        Assert.Equal("abcdefghijklmnopqrstuvwxyz", string.Concat(Texts(cut)));
+    }
 }

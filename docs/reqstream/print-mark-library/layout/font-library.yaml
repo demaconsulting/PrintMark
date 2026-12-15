@@ -1,8 +1,9 @@
 ---
 # Software Unit Requirements for FontLibrary
 #
-# These requirements describe what the FontLibrary unit must provide: the bundled font faces, measurement of text with
-# them, knowledge of which characters they can show, and substitution of the characters they cannot. Each is a child of
+# These requirements describe what the FontLibrary unit must provide: the bundled font faces and the custom faces of a
+# theme, measurement of text with them (with or without kerning), knowledge of which characters they can show, and
+# substitution of the characters they cannot. Each is a child of
 # the Layout subsystem requirement it helps satisfy. The unit consumes the Liberation Fonts (runtime OTS) through the
 # PdfKit Shared Package, so the requirements of both link below the requirement of the unit that uses them.
 
@@ -70,9 +71,9 @@ sections:
 
               - id: PrintMark-FontLibrary-Substitution
                 title: >-
-                  The FontLibrary shall replace every character that a face cannot show by a question mark, report each
-                  replaced character, leave text that the face can show unchanged, and leave white space that layout
-                  folds into spaces alone.
+                  The FontLibrary shall replace every character that a face cannot show and that has no look-alike by a
+                  question mark, report each replaced character, leave text that the face can show unchanged, and leave
+                  white space that layout folds into spaces alone.
                 justification: |
                   An unshowable character would be drawn as an empty box and make the document inaccessible; replacing
                   it and reporting what was replaced lets the caller warn the author. White space is never drawn, so
@@ -83,3 +84,57 @@ sections:
                   - FontLibrary_Substitute_BreakingWhitespaceAndNoCollection_LeavesWhitespaceAlone
                   - FontLibrary_Substitute_NullArguments_ThrowArgumentNullException
                   - FontLibrary_IsBreakingWhitespace_Characters_ClassifiesBreakingAndNonBreaking
+
+              - id: PrintMark-FontLibrary-SymbolSubstitution
+                title: >-
+                  The FontLibrary shall replace the status symbols that authors commonly write and that the bundled
+                  fonts lack (check marks, crosses, and warning and information signs) by a look-alike that the face can
+                  show, fall back to a question mark when the face lacks the look-alike, and drop the invisible
+                  characters that only select how a symbol is shown or join or break words.
+                justification: |
+                  Generated reports and release notes use check marks and crosses all the time; showing a recognizable
+                  look-alike keeps them meaningful, where a question mark would suggest an error. Invisible format
+                  characters would otherwise each become a question mark in the middle of a word.
+                tests:
+                  - FontLibrary_Substitute_StatusSymbols_AreReplacedByLookAlikes
+                  - FontLibrary_Substitute_LookAlikeMissingInFace_FallsBackToQuestionMark
+
+              - id: PrintMark-FontLibrary-Kerning
+                title: >-
+                  The FontLibrary shall, for a face that is asked to kern, measure each word with the pair adjustments
+                  of the font and each space on its own, so that no adjustment reaches across a space and the width of a
+                  text is the sum of the widths of its words and spaces, and shall not adjust any pair for a face that
+                  is not asked to kern.
+                justification: |
+                  Kerned text looks professionally set, and line breaking and justification rely on the width of a line
+                  being the sum of its words and spaces; an adjustment across a space would make a line wider on the
+                  page than it was measured.
+                tests:
+                  - FontLibrary_Measure_Kerning_AppliesPairsInsideWordsButNeverAcrossSpaces
+                  - FontFace_Pieces_SplitsWordsAndSpaces
+
+              - id: PrintMark-FontLibrary-CustomFonts
+                title: >-
+                  The FontLibrary shall provide the font families that a theme defines (TrueType or CFF outlines) by
+                  family, weight, and slant, let a defined family take the place of a bundled family of the same name,
+                  and give the nearest defined face (the other slant, then the regular weight) when a family lacks the
+                  face that was asked for.
+                justification: |
+                  Organizations set their documents in their own typefaces; a family that lacks a bold or italic face
+                  must still produce text rather than fail, and a theme must be able to replace a bundled family by name.
+                tests:
+                  - FontLibrary_Resolve_CustomFamily_WinsOverBundledAndFallsBackToNearestFace
+
+              - id: PrintMark-FontLibrary-FontProblems
+                title: >-
+                  The FontLibrary shall report as an error, with the file name and the reason, every theme font file
+                  that cannot be read, is a font collection, is not a usable font, uses a feature that the PDF library
+                  does not support, or forbids embedding, shall still load the other faces and families, shall not
+                  define a family that has no usable regular face, and shall report as information a font that must be
+                  embedded whole.
+                justification: |
+                  A font that fails to load must be named so that the author can fix it, and one bad file must not take
+                  the whole document down; a font that has to be embedded whole makes the PDF file much larger, which
+                  the author should know.
+                tests:
+                  - FontLibrary_CustomFonts_Load_UnusableFiles_AreReportedAndTheRestLoads

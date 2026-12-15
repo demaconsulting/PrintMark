@@ -2,10 +2,11 @@
 # Subsystem Requirements for Rendering
 #
 # These requirements describe what the Rendering subsystem must do to turn the pages of positioned content that layout
-# produced into a tagged PDF file: draw the pages and the text, tag the content with its structure, make links
-# clickable, mark page decoration as such, embed the fonts, record the metadata, and give reproducible output. Each is
-# a child of the system requirement it helps satisfy, states one criterion that a subsystem test can show, and links
-# down to the unit requirements of the PdfRenderer and StructureTagger units.
+# produced into a tagged PDF file: draw the pages and the text, tag the content (including tables, figures, and tables
+# of contents) with its structure, make links clickable, write bookmarks and page labels, mark page decoration as such,
+# embed the fonts, attachments, and signature fields, identify the file as PDF/A, record the metadata, and give
+# reproducible output. Each is a child of the system requirement it helps satisfy, states one criterion that a subsystem
+# test can show, and links down to the unit requirements of the PdfRenderer and StructureTagger units.
 
 sections:
   - title: PrintMarkLibrary Requirements
@@ -14,16 +15,18 @@ sections:
         requirements:
           - id: PrintMark-Rendering-Pages
             title: >-
-              The Rendering subsystem shall turn a page layout into a PDF file with one page of the size of the layout
-              for each laid-out page.
+              The Rendering subsystem shall turn a page layout into a PDF file with one page for each laid-out page, of
+              the size of the layout or, for a page that has a size of its own, of that size.
             justification: |
               Layout decided where everything goes; the rendered document must have the pages of that layout, on
               pages of the paper size that was asked for.
             tests:
               - RenderingSubsystem_Render_PageSizes_AreThoseOfTheLayout
+              - RenderingSubsystem_Render_PageRunsAndTemplates_WriteLabelsAndPageSizes
               - RenderingSubsystem_Render_MixedDocument_IsTaggedAndAccessibilityClean
             children:
               - PrintMark-PdfRenderer-Pages
+              - PrintMark-PdfRenderer-PageSizes
               - PrintMark-PdfRenderer-Arguments
 
           - id: PrintMark-Rendering-Text
@@ -205,3 +208,136 @@ sections:
               - RenderingSubsystem_Render_SameDocumentTwice_GivesIdenticalBytes
             children:
               - PrintMark-PdfRenderer-Deterministic
+
+          - id: PrintMark-Rendering-PageLabels
+            title: >-
+              The Rendering subsystem shall write the page labels that layout gives (a numbering style, a prefix, and a
+              first number for each run of pages) into the PDF file, so that a PDF reader shows the numbers that the
+              pages print.
+            justification: |
+              A reader that shows page 1 of the preface as "7" cannot be used to find the page that the table of contents
+              names; the labels must be those of the printed numbers.
+            tests:
+              - RenderingSubsystem_Render_PageRunsAndTemplates_WriteLabelsAndPageSizes
+            children:
+              - PrintMark-PdfRenderer-PageLabels
+
+          - id: PrintMark-Rendering-Navigation
+            title: >-
+              The Rendering subsystem shall write the headings of the document as the bookmarks of the PDF file, nested
+              by depth, and every link to a place inside the document as a clickable area that goes to the page and
+              height of that place, and shall report a link whose place the document does not have.
+            justification: |
+              Bookmarks and internal links are how readers move through a long document; a dead link must be reported
+              rather than silently written.
+            tests:
+              - RenderingSubsystem_Render_Headings_WriteNestedBookmarksToTheirPages
+            children:
+              - PrintMark-PdfRenderer-Bookmarks
+              - PrintMark-PdfRenderer-InternalLinks
+              - PrintMark-StructureTagger-DestinationAreas
+
+          - id: PrintMark-Rendering-PdfA
+            title: >-
+              The Rendering subsystem shall, when a PDF/A-3 conformance level is asked for, identify the PDF file as
+              PDF/A-3 at that level in addition to the PDF/UA identification, and the file shall pass the PDF/A and the
+              accessibility checks.
+            justification: |
+              Archives and regulated workflows require PDF/A-3, and accessibility is a promise of the library that PDF/A
+              must not break.
+            tests:
+              - RenderingSubsystem_Render_PdfAWithAttachments_PassesTheCheckers
+            children:
+              - PrintMark-PdfRenderer-PdfA
+
+          - id: PrintMark-Rendering-Attachments
+            title: >-
+              The Rendering subsystem shall embed the files that it is given in the PDF file under their names, with
+              their media type, description, and relationship to the document, and with a fixed date so that the output
+              stays reproducible.
+            justification: |
+              Embedding the Markdown sources and data files with the document lets readers and auditors find what it was
+              made from.
+            tests:
+              - RenderingSubsystem_Render_PdfAWithAttachments_PassesTheCheckers
+            children:
+              - PrintMark-PdfRenderer-Attachments
+
+          - id: PrintMark-Rendering-SignatureFields
+            title: >-
+              The Rendering subsystem shall add an empty signature field at every signature line that layout marks for
+              one, reachable through the structure of the table cell of the line.
+            justification: |
+              Documents that are signed after they are produced need signature fields where the signers sign, and
+              assistive technology must be able to reach them.
+            tests:
+              - SignatureFields_Enabled_AreOnTheSignatureLinesAndTagged
+            children:
+              - PrintMark-PdfRenderer-SignatureFields
+
+          - id: PrintMark-Rendering-PageLayers
+            title: >-
+              The Rendering subsystem shall draw the decoration of page layers (color bands, pictures, text, and
+              watermarks) behind or in front of the content, with their opacity and rotation, as artifacts that are not
+              part of the document structure, and shall mark a watermark as a watermark.
+            justification: |
+              Covers and letterheads are decorated pages; decoration must not be read as content, and a viewer should
+              recognize a watermark.
+            tests:
+              - RenderingSubsystem_Render_PageLayers_AreArtifactsOutsideTheStructure
+            children:
+              - PrintMark-PdfRenderer-LayerDecoration
+
+          - id: PrintMark-Rendering-Kerning
+            title: >-
+              The Rendering subsystem shall draw text that layout measured with kerning with the same pair adjustments,
+              so that a drawn word is as wide as it was measured.
+            justification: |
+              Lines are broken by the measured width, and a drawn width that differs from it would leave gaps at the
+              margin or run into it.
+            tests:
+              - RenderingSubsystem_Render_KernedLayout_DrawsTheMeasuredWidths
+            children:
+              - PrintMark-PdfRenderer-Kerning
+
+          - id: PrintMark-Rendering-Tables
+            title: >-
+              The Rendering subsystem shall tag a table as a table with head, body, rows, and cells (also empty ones),
+              mark the header cells as heads of their columns, record the columns that a cell spans, and draw the fills
+              and borders of the table as artifacts.
+            justification: |
+              A table can only be understood with a screen reader when its structure is in the file; its fills and
+              borders are decoration.
+            tests:
+              - TableRendering_Structure_TableCaptionHeadBodyRowsCells
+              - TableRendering_Structure_HeaderScopeColumnAndLinkInCell
+              - TableRendering_Structure_SpanningCellHasColSpan
+              - TableRendering_Painting_RectanglesAreArtifacts
+            children:
+              - PrintMark-StructureTagger-TableElements
+              - PrintMark-PdfRenderer-EmptyCells
+
+          - id: PrintMark-Rendering-Figures
+            title: >-
+              The Rendering subsystem shall draw the picture of a figure as a figure element with its alternative text
+              and its caption beside it, and a decorative picture as an artifact.
+            justification: |
+              A picture needs a description for readers who cannot see it, and a decoration must not clutter the reading
+              order.
+            tests:
+              - FigureRendering_Structure_FigureWithAltAndCaptionSibling
+              - FigureRendering_Structure_DecorativeImage_ArtifactNoFigure
+            children:
+              - PrintMark-StructureTagger-FigureAlternativeText
+              - PrintMark-PdfRenderer-FigureImages
+
+          - id: PrintMark-Rendering-TableOfContents
+            title: >-
+              The Rendering subsystem shall tag a table of contents or a list of figures or tables as a table of
+              contents whose entries are items with links to the places they name.
+            justification: |
+              Assistive technology offers to jump through a table of contents when it is tagged as one.
+            tests:
+              - TocRendering_Structure_IsTocTociLinkAndAccessible
+            children:
+              - PrintMark-StructureTagger-TableOfContentsElements

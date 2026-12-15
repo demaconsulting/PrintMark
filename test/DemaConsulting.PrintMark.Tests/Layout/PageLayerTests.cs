@@ -438,13 +438,13 @@ public class PageLayerTests
     /// </summary>
     [Theory]
     [InlineData("missing.png", "was not found")]
-    [InlineData("notimage.txt", "neither a PNG nor a JPEG")]
+    [InlineData("readme.txt", "neither a PNG nor a JPEG")]
     [InlineData("alpha.png", "cannot be used")]
     public void Render_BadImage_IsWarningAndLayerIsLeftOut(string src, string expected)
     {
         // Arrange
         using var scratch = ScratchDirectory.Create("printmark_test_");
-        Write(scratch, "notimage.txt", "hello");
+        Write(scratch, "readme.txt", "hello");
         WriteBytes(scratch, "alpha.png", TestImages.PngWithAlpha(4, 4));
         var theme = $"page-templates:\n  default:\n    layers:\n      - {{id: pic, kind: image, src: {src}, box: {{inset: 10}}}}\n      - {{id: bar, kind: rect, fill: \"#336699\", box: {{left: 0, right: 0, top: 0, height: 20}}}}\n";
 

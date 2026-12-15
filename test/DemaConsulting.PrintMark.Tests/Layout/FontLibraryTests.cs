@@ -1,4 +1,6 @@
+using DemaConsulting.FileScope;
 using DemaConsulting.PrintMark.Layout;
+using DemaConsulting.PrintMark.Theming;
 
 namespace DemaConsulting.PrintMark.Tests.Layout;
 
@@ -315,5 +317,96 @@ public class FontLibraryTests
         Assert.True(FontLibrary.IsBreakingWhitespace(new System.Text.Rune(0x2003)));
         Assert.False(FontLibrary.IsBreakingWhitespace(new System.Text.Rune(0xA0)));
         Assert.False(FontLibrary.IsBreakingWhitespace(new System.Text.Rune('a')));
+    }
+
+    /// <summary>
+    ///     Proves that a library with kerning measures a word with the pair adjustments of the font, never applies a
+    ///     pair across a space, and gives the same widths as a library without kerning when asked not to kern.
+    /// </summary>
+    [Fact]
+    public void FontLibrary_Measure_Kerning_AppliesPairsInsideWordsButNeverAcrossSpaces()
+    {
+        // Arrange
+        var plain = new FontLibrary().Resolve("Liberation Sans", false, false);
+        var kerned = new FontLibrary(kerning: true).Resolve("Liberation Sans", false, false);
+
+        // Act
+        var plainWord = plain.Measure("AVATAR", 12);
+        var kernedWord = kerned.Measure("AVATAR", 12);
+        var kernedPhrase = kerned.Measure("AVATAR AVATAR", 12);
+
+        // Assert: the word is narrower with its pairs, and the phrase is exactly two words and one space
+        Assert.True(kerned.Kerning);
+        Assert.False(plain.Kerning);
+        Assert.True(kernedWord < plainWord - 0.5, "the pairs of AVATAR narrow the word");
+        Assert.Equal((2 * kernedWord) + kerned.Measure(" ", 12), kernedPhrase, 0.0001);
+        Assert.Equal(plain.Measure("AVATAR AVATAR", 12), (2 * plainWord) + plain.Measure(" ", 12), 0.0001);
+    }
+
+    /// <summary>
+    ///     Proves that a custom family wins over a bundled family of the same name, that a face that the family lacks is
+    ///     replaced by the nearest face it has, and that the same font asked for two slants is wrapped for each.
+    /// </summary>
+    [Fact]
+    public void FontLibrary_Resolve_CustomFamily_WinsOverBundledAndFallsBackToNearestFace()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        File.Copy(Path.Join(AppContext.BaseDirectory, "Fixtures", "Fonts", "PrintMarkTestCff-Regular.otf"), Path.Join(scratch.Path, "custom.otf"));
+        using var scope = Scope.Trusted(scratch.Path);
+        var diagnostics = new List<Diagnostic>();
+        var custom = CustomFonts.Load([new FontSpec("Liberation Sans", "custom.otf", null, null, null), new FontSpec("Brand", "custom.otf", null, null, null)], scope, diagnostics);
+        var library = new FontLibrary(kerning: false, custom);
+
+        // Act
+        var replaced = library.Resolve("liberation sans", false, false);
+        var brandRegular = library.Resolve("Brand", false, false);
+        var brandBold = library.Resolve("Brand", true, false);
+        var brandItalic = library.Resolve("Brand", false, true);
+        var bundledMono = library.Resolve("Liberation Mono", false, false);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.NotSame(FontLibrary.Default.Resolve("Liberation Sans", false, false).Font, replaced.Font);
+        Assert.Same(brandRegular.Font, brandBold.Font);
+        Assert.True(brandBold.Bold);
+        Assert.True(brandItalic.Italic);
+        Assert.NotSame(brandBold, brandItalic);
+        Assert.Equal(FontLibrary.Default.Resolve("Liberation Mono", false, false).Measure("Wide", 12), bundledMono.Measure("Wide", 12), 0.0001);
+        Assert.Equal(2, custom.Count);
+    }
+
+    /// <summary>
+    ///     Proves that a face file that cannot be read, is not a font, or has a face missing is reported as an error with
+    ///     its name, that the usable faces of the other families still load, and that a family without a regular face
+    ///     is not defined.
+    /// </summary>
+    [Fact]
+    public void FontLibrary_CustomFonts_Load_UnusableFiles_AreReportedAndTheRestLoads()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        File.Copy(Path.Join(AppContext.BaseDirectory, "Fixtures", "Fonts", "PrintMarkTestCff-Regular.otf"), Path.Join(scratch.Path, "good.otf"));
+        File.WriteAllText(Path.Join(scratch.Path, "junk.ttf"), "this is not a font");
+        using var scope = Scope.Trusted(scratch.Path);
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var custom = CustomFonts.Load(
+            [
+                new FontSpec("Good", "good.otf", "junk.ttf", null, null),
+                new FontSpec("Broken", "junk.ttf", null, null, null),
+                new FontSpec("Absent", "absent.otf", null, null, null)
+            ],
+            scope,
+            diagnostics);
+
+        // Assert
+        Assert.True(custom.Contains("Good"));
+        Assert.False(custom.Contains("Broken"));
+        Assert.False(custom.Contains("Absent"));
+        Assert.Equal(3, diagnostics.Count(d => d.Code == DiagnosticCodes.FontProblem && d.Severity == DiagnosticSeverity.Error));
+        Assert.Contains(diagnostics, d => d.Message.Contains("junk.ttf", StringComparison.Ordinal));
+        Assert.Contains(diagnostics, d => d.Message.Contains("absent.otf", StringComparison.Ordinal));
     }
 }

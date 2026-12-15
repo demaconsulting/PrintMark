@@ -819,7 +819,7 @@ internal sealed class PdfRenderer
     }
 
     /// <summary>
-    ///     Splits an unkerned text into the strings and adjustments that draw it with justification.
+    ///     Splits a text that is drawn without kerning into the strings and adjustments that draw it with justification.
     /// </summary>
     /// <remarks>
     ///     Each space that widens is part of the text item, not replaced by the adjustment, so that readers that look at

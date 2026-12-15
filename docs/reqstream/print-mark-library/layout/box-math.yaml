@@ -1,0 +1,78 @@
+---
+# Software Unit Requirements for BoxMath
+#
+# These requirements describe what the BoxMath unit must do: work out where a box of a page layer lies on a page and how
+# a picture fills its box. Each is a child of the Layout subsystem requirement it helps satisfy.
+
+sections:
+  - title: PrintMarkLibrary Requirements
+    sections:
+      - title: Layout Requirements
+        sections:
+          - title: BoxMath Requirements
+            requirements:
+              - id: PrintMark-BoxMath-EdgeBoxes
+                title: >-
+                  BoxMath shall place a box that is given by distances from the edges and a size (any two of left,
+                  right, and width, and of top, bottom, and height) inside the page, with lengths in percent taken as a
+                  part of the width or height of the page.
+                justification: |
+                  Theme authors position backgrounds, logos, and text by distance from an edge or as a share of the page;
+                  the result must be the same rectangle on every page size that the template is used for.
+                tests:
+                  - BoxMath_Edges_ResolveAgainstThePage
+
+              - id: PrintMark-BoxMath-ContentReference
+                title: >-
+                  BoxMath shall place a box that refers to the content frame inside the frame of the page, so that it
+                  moves with the margins (including a mirrored gutter) instead of staying at fixed page coordinates.
+                justification: |
+                  Elements that belong to the text block, such as a rule or a caption box, must follow the text when
+                  inside and outside margins swap on left-hand pages.
+                tests:
+                  - BoxMath_ContentReference_UsesTheFrame
+
+              - id: PrintMark-BoxMath-MissingSize
+                title: >-
+                  BoxMath shall give a box that states no size the automatic size (for text, the height of the text)
+                  when there is one, and otherwise the room that is left in its reference.
+                justification: |
+                  A theme should not have to state every dimension: a box that says only where it starts fills the rest,
+                  and a text box grows with its text.
+                tests:
+                  - BoxMath_MissingSize_IsAutoOrWhatIsLeft
+
+              - id: PrintMark-BoxMath-AnchorBoxes
+                title: >-
+                  BoxMath shall place a box that is attached to a point of its reference (a corner, an edge middle, or
+                  the center) by moving it inward from that point by the offsets, and shall center a box that is
+                  attached to the center.
+                justification: |
+                  Badges and seals are placed relative to a corner or the middle of the page; offsets that always point
+                  inward keep the same description valid for every corner.
+                tests:
+                  - BoxMath_Anchor_PlacesTheBoxInwardFromThePoint
+                  - BoxMath_AnchorCenter_IsCentered
+
+              - id: PrintMark-BoxMath-NoNegativeSize
+                title: >-
+                  BoxMath shall never give a box a negative width or height, also when the distances from the edges
+                  leave no room.
+                justification: |
+                  A box that is larger than its page by the margins it asks for must collapse to nothing rather than be
+                  drawn with a negative size, which a PDF reader would draw upside down.
+                tests:
+                  - BoxMath_NegativeRemainder_ClampsToZero
+
+              - id: PrintMark-BoxMath-ImageFit
+                title: >-
+                  BoxMath shall place a picture in its box so that it covers the box (larger than the box, to be
+                  clipped), is contained in the box (all of it visible), or is stretched to the box, always keeping its
+                  proportions except when stretched, and shall share the free room by the horizontal and vertical focus
+                  of the picture (the middle by default).
+                justification: |
+                  Cover pages use photographs and logos of any proportion; the author chooses whether to crop, fit, or
+                  distort and which part of the picture must stay visible.
+                tests:
+                  - BoxMath_FitImage_CoverContainStretch
+                  - BoxMath_FitImage_CoverFocus

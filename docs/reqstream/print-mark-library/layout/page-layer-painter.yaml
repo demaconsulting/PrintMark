@@ -1,0 +1,122 @@
+---
+# Software Unit Requirements for PageLayerPainter
+#
+# These requirements describe what the PageLayerPainter unit must do: turn the layers and the header and footer slots of
+# a page template into decoration and running text for each page. Each is a child of the Layout subsystem requirement it
+# helps satisfy.
+
+sections:
+  - title: PrintMarkLibrary Requirements
+    sections:
+      - title: Layout Requirements
+        sections:
+          - title: PageLayerPainter Requirements
+            requirements:
+              - id: PrintMark-PageLayerPainter-Shapes
+                title: >-
+                  The PageLayerPainter shall draw a rectangle layer as a filled and outlined shape (with rounded corners
+                  and opacity as asked) in the box of the layer, and a rule layer as one thin line or as two lines (a
+                  double rule), horizontal or vertical, along its box.
+                justification: |
+                  Color bands, frames, and rules are the basic means of giving a cover or a page its look; the shape must
+                  lie exactly where the theme puts it.
+                tests:
+                  - PageLayerPainter_Paint_RectAndRuleLayers_PlaceShapes
+
+              - id: PrintMark-PageLayerPainter-Pictures
+                title: >-
+                  The PageLayerPainter shall draw an image layer as the picture clipped to the box of the layer, scaled
+                  to cover or to be contained in the box as the layer asks, with the picture placed by its focus.
+                justification: |
+                  Logos and cover photographs come in any proportion; the layer decides how much of the picture is shown
+                  and where.
+                tests:
+                  - PageLayerPainter_Paint_ImageLayer_FitsThePictureInItsBox
+
+              - id: PrintMark-PageLayerPainter-MissingPictures
+                title: >-
+                  The PageLayerPainter shall report an image layer whose picture cannot be found or used as a warning
+                  that names the layer and the template, leave that layer out, and still draw the page and its other
+                  layers.
+                justification: |
+                  A missing logo must not prevent a document from being produced, but the author must be told which
+                  layer lost its picture.
+                tests:
+                  - PageLayerPainter_Paint_MissingImage_IsWarningAndLayerIsLeftOut
+
+              - id: PrintMark-PageLayerPainter-Text
+                title: >-
+                  The PageLayerPainter shall draw a text layer as lines that are wrapped to the width of the layer box
+                  (less its padding), aligned as asked, placed in the box by its vertical alignment, with the fields of
+                  the page filled in, and shall give the lines of a text that belongs to the document a paragraph of its
+                  own in the structure.
+                justification: |
+                  Cover titles and notices are set in the same way as running text, with the metadata of the document,
+                  and a title on a cover is content that assistive technology must reach.
+                tests:
+                  - PageLayerPainter_Paint_TextLayer_WrapsAlignsAndFillsFields
+
+              - id: PrintMark-PageLayerPainter-TextOverflow
+                title: >-
+                  The PageLayerPainter shall cut the text of a layer to its box and report it as a warning when the text
+                  does not fit (lines that begin below the box are left out), and shall never shrink the text to make it
+                  fit.
+                justification: |
+                  Silently shrinking or overflowing text would change the look the author designed; a clear warning lets
+                  the author make the box larger or the text shorter.
+                tests:
+                  - PageLayerPainter_Paint_TextTooLongForItsBox_IsClippedAndReported
+
+              - id: PrintMark-PageLayerPainter-Watermarks
+                title: >-
+                  The PageLayerPainter shall draw a watermark layer as rotated, translucent text that is decoration of
+                  the page and not content of the document.
+                justification: |
+                  A watermark such as DRAFT must not be read out as part of the text by assistive technology or
+                  extracted as document text.
+                tests:
+                  - PageLayerPainter_Paint_WatermarkLayer_IsRotatedDecorationText
+
+              - id: PrintMark-PageLayerPainter-Selection
+                title: >-
+                  The PageLayerPainter shall draw a layer only on the pages of the side that the layer names (recto or
+                  verso) and only when the condition field of the layer has a value.
+                justification: |
+                  Left-hand and right-hand pages carry different decoration in a book, and some layers (a customer logo, a
+                  confidentiality notice) must appear only when the document has the matching metadata.
+                tests:
+                  - PageLayerPainter_Paint_OnAndWhen_SelectThePages
+
+              - id: PrintMark-PageLayerPainter-Order
+                title: >-
+                  The PageLayerPainter shall give the layers behind the content before the content of the page and the
+                  layers in front of it after the content, each group in the order of the layers.
+                justification: |
+                  A background must not hide the text and a stamp must not be hidden by it; the order of the layers in
+                  the theme is the order the author sees.
+                tests:
+                  - PageLayerPainter_Paint_UnderAndOver_GoBeforeAndAfterTheContent
+
+              - id: PrintMark-PageLayerPainter-Signatories
+                title: >-
+                  The PageLayerPainter shall draw the signatory blocks of the document in the box of a signatories layer
+                  as content of the document, with the groups, columns, anchors, and title that the layer selects and an
+                  optional border, and shall leave out and report the rows that do not fit a box that has a height.
+                justification: |
+                  A cover or approval page carries the signature lines in a designed place; a box that is too small must
+                  be reported instead of silently hiding signers.
+                tests:
+                  - SignatoriesLayer_Box_DrawsBlocksWithBorderAndTagsThem
+                  - SignatoriesLayer_BoxTooSmall_DropsRowsAndWarns
+
+              - id: PrintMark-PageLayerPainter-HeaderFooterRows
+                title: >-
+                  The PageLayerPainter shall draw the header and footer of a page template as a row of up to three cells
+                  (left, centered, right) of one or more lines inside the content width, hanging from the top edge or
+                  standing on the bottom edge at the distance the template gives, with a rule on the content side, with
+                  the text outside the structure of the document.
+                justification: |
+                  Running headers and footers carry the title and the page number of every page; they are decoration that
+                  assistive technology skips and must stay inside the margins, aligned with the text block.
+                tests:
+                  - PageLayerPainter_Paint_HeaderRow_PlacesCellsAndRule
