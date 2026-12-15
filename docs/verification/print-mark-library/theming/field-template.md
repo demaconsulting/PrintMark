@@ -43,8 +43,15 @@ literal brace that is lost, a filter that changes the literal text, or a null ar
   value.
 - `FieldTemplate_Expand_UnknownPartField_ReportsMissingField`: a part field that the part does not have is reported
   like a missing field.
-- `FieldTemplate_Expand_BadSyntax_IsPm0016`: an unclosed field, a stray closing brace, an empty name, and an empty path
-  segment are each reported as one error.
+- `FieldTemplate_Expand_BadSyntax_IsPm0016ErrorWithEmptyExpansion`: an unclosed field, a stray closing brace, an empty
+  name, and an empty path segment are each reported as one error with the bad-field code, and the text around them is
+  still expanded (the malformed part expands to nothing).
+- `FieldTemplate_Expand_WildcardOfOnlyEmptyValues_IsDeliberateAndSilent`: a wildcard path whose matched values are all
+  deliberately empty expands to nothing without a report, and a default applies to it.
+- `FieldTemplate_Expand_WildcardMatchingNothingOrMixed_ReportsOnlyTheMissing`: a wildcard that matches nothing is
+  reported as a missing field, and one that mixes empty and filled values joins the filled ones.
+- `FieldTemplate_Expand_BadListIndex_IsMissingFieldAndExpandsToNothing`: a negative, out-of-range, or non-numeric list
+  index does not throw: the field expands to nothing and is reported as missing.
 - `FieldTemplate_Expand_NullArguments_ThrowArgumentNullException`: a missing template, context, or list of diagnostics
   is rejected.
 
@@ -55,7 +62,8 @@ literal brace that is lost, a filter that changes the literal text, or a null ar
 - `FieldTemplate_Expand_EveryLateField_IsSuppliedByTheContext`: all eight late field names are answered by the context.
 - `FieldTemplate_Expand_LateFieldName_TakesPrecedenceOverMetadata`: a metadata key named like a page field does not
   replace it.
-- `FieldTemplate_Expand_LateFieldInStaticContext_IsPm0016`: the page, number of pages, section, physical page, and part
-  fields are errors where the pages are not known, and expand to nothing.
+- `FieldTemplate_Expand_LateFieldInStaticContext_IsPm0016`: each of the eight late fields (page, page number, pages,
+  total pages, section, section number, physical page, and part) is an error where the pages are not known, and expands
+  to nothing.
 - `FieldTemplate_Context_Defaults_HaveNoPartFieldsAndAreNotStrict`: a context made without part fields has none, is not
   strict, and knows no late field.

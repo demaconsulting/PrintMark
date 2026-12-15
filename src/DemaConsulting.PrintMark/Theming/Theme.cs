@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Globalization;
 
 namespace DemaConsulting.PrintMark.Theming;
@@ -287,7 +288,7 @@ internal sealed record AdmonitionStyle(Rgb Fill, Rgb Border, Rgb Bar, string Tit
         ["important"] = new(Rgb.FromHex("#F5F3FF"), Rgb.FromHex("#DDD6FE"), Rgb.FromHex("#7C3AED"), "Important", Rgb.FromHex("#5B21B6")),
         ["warning"] = new(Rgb.FromHex("#FFFBEB"), Rgb.FromHex("#FDE68A"), Rgb.FromHex("#D97706"), "Warning", Rgb.FromHex("#92400E")),
         ["caution"] = new(Rgb.FromHex("#FEF2F2"), Rgb.FromHex("#FECACA"), Rgb.FromHex("#DC2626"), "Caution", Rgb.FromHex("#991B1B"))
-    };
+    }.ToFrozenDictionary(StringComparer.Ordinal);
 
     /// <summary>
     ///     Gets the names that stand for another name (<c>info</c> for <c>note</c>).
@@ -299,7 +300,7 @@ internal sealed record AdmonitionStyle(Rgb Fill, Rgb Border, Rgb Bar, string Tit
         ["danger"] = "caution",
         ["error"] = "caution",
         ["attention"] = "important"
-    };
+    }.ToFrozenDictionary(StringComparer.Ordinal);
 }
 
 /// <summary>
@@ -448,6 +449,44 @@ internal static class ThemeCollections
 
         return Array.AsReadOnly(copy);
     }
+
+    /// <summary>
+    ///     Copies an optional collection into a read-only snapshot, or keeps the absence of a collection.
+    /// </summary>
+    /// <typeparam name="T">The element type.</typeparam>
+    /// <param name="source">The collection to copy, or <see langword="null"/>.</param>
+    /// <param name="name">The property name for exception messages.</param>
+    /// <returns>A read-only list with its own copy of the elements, or <see langword="null"/> when there is no collection.</returns>
+    /// <exception cref="ArgumentException">Thrown when an element is null.</exception>
+    public static IReadOnlyList<T>? SnapshotOrNull<T>(IReadOnlyList<T>? source, string name)
+        where T : class =>
+        source is null ? null : Snapshot(source, name, 0);
+
+    /// <summary>
+    ///     Copies a dictionary into an immutable snapshot that nothing outside the theme can change. The key comparison
+    ///     of a supplied <see cref="Dictionary{TKey, TValue}"/> or frozen dictionary is kept; any other source uses the
+    ///     ordinal comparison.
+    /// </summary>
+    /// <typeparam name="TValue">The value type.</typeparam>
+    /// <param name="source">The dictionary to copy.</param>
+    /// <param name="name">The property name for exception messages.</param>
+    /// <returns>An immutable dictionary with its own copy of the entries.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="source"/> is null.</exception>
+    public static IReadOnlyDictionary<string, TValue> SnapshotMap<TValue>(IReadOnlyDictionary<string, TValue>? source, string name)
+    {
+        if (source is null)
+        {
+            throw new ArgumentNullException(name);
+        }
+
+        IEqualityComparer<string> comparer = source switch
+        {
+            Dictionary<string, TValue> dictionary => dictionary.Comparer,
+            FrozenDictionary<string, TValue> frozen => frozen.Comparer,
+            _ => StringComparer.Ordinal
+        };
+        return source.ToFrozenDictionary(comparer);
+    }
 }
 
 /// <summary>
@@ -553,20 +592,37 @@ internal sealed record Theme(
     public HeadingNumbering HeadingNumbers { get; init; } = HeadingNumbering.Default;
 
     /// <summary>
-    ///     Gets the custom font families by name; empty when the theme uses the bundled fonts only.
+    ///     Gets the custom font families by name; empty when the theme uses the bundled fonts only. The theme keeps its
+    ///     own read-only copy of the dictionary that was supplied.
     /// </summary>
-    public IReadOnlyDictionary<string, FontSpec> Fonts { get; init; } = new Dictionary<string, FontSpec>();
+    /// <exception cref="ArgumentNullException">Thrown when the value that is set is null.</exception>
+    public IReadOnlyDictionary<string, FontSpec> Fonts
+    {
+        get;
+        init => field = ThemeCollections.SnapshotMap(value, nameof(Fonts));
+    } = FrozenDictionary<string, FontSpec>.Empty;
 
     /// <summary>
-    ///     Gets the named styles that are not one of the built-in kinds (<c>furn</c> and any custom name).
+    ///     Gets the named styles that are not one of the built-in kinds (<c>furn</c> and any custom name). The theme
+    ///     keeps its own read-only copy of the dictionary that was supplied.
     /// </summary>
-    public IReadOnlyDictionary<string, BlockStyle> Styles { get; init; } = new Dictionary<string, BlockStyle>();
+    /// <exception cref="ArgumentNullException">Thrown when the value that is set is null.</exception>
+    public IReadOnlyDictionary<string, BlockStyle> Styles
+    {
+        get;
+        init => field = ThemeCollections.SnapshotMap(value, nameof(Styles));
+    } = FrozenDictionary<string, BlockStyle>.Empty;
 
     /// <summary>
     ///     Gets the page templates by name; empty for a theme that is described by <see cref="Page"/> and
-    ///     <see cref="Furniture"/> alone.
+    ///     <see cref="Furniture"/> alone. The theme keeps its own read-only copy of the dictionary that was supplied.
     /// </summary>
-    public IReadOnlyDictionary<string, PageTemplate> Templates { get; init; } = new Dictionary<string, PageTemplate>();
+    /// <exception cref="ArgumentNullException">Thrown when the value that is set is null.</exception>
+    public IReadOnlyDictionary<string, PageTemplate> Templates
+    {
+        get;
+        init => field = ThemeCollections.SnapshotMap(value, nameof(Templates));
+    } = FrozenDictionary<string, PageTemplate>.Empty;
 
     /// <summary>
     ///     Gets the templates that parts use when they name none.
@@ -604,9 +660,15 @@ internal sealed record Theme(
     public RevisionStyle Revisions { get; init; } = RevisionStyle.Default;
 
     /// <summary>
-    ///     Gets the admonition styles by name (<c>note</c>, <c>warning</c>, and any the theme adds).
+    ///     Gets the admonition styles by name (<c>note</c>, <c>warning</c>, and any the theme adds). The theme keeps its
+    ///     own read-only copy of the dictionary that was supplied.
     /// </summary>
-    public IReadOnlyDictionary<string, AdmonitionStyle> Admonitions { get; init; } = AdmonitionStyle.Defaults;
+    /// <exception cref="ArgumentNullException">Thrown when the value that is set is null.</exception>
+    public IReadOnlyDictionary<string, AdmonitionStyle> Admonitions
+    {
+        get;
+        init => field = ThemeCollections.SnapshotMap(value, nameof(Admonitions));
+    } = AdmonitionStyle.Defaults;
 
     /// <summary>
     ///     Finds the style of an admonition and its title.
@@ -672,9 +734,20 @@ internal sealed record Theme(
         return DefaultTocEntry(level);
     }
 
+    /// <summary>
+    ///     Makes the default style of the title of a table of contents: the level-1 heading style without a page start,
+    ///     with room below, kept with the next block.
+    /// </summary>
+    /// <returns>The block style.</returns>
     private BlockStyle DefaultTocTitle() =>
         GetHeading(1) with { SpaceAfter = 12, StartsPage = false, StartSide = null, KeepWithNext = true };
 
+    /// <summary>
+    ///     Makes the default style of an entry of one level of a table of contents: the body text, bold with room above
+    ///     for level 1.
+    /// </summary>
+    /// <param name="level">The level of the heading, 1 through 6.</param>
+    /// <returns>The block style.</returns>
     private BlockStyle DefaultTocEntry(int level) =>
         new(Body.Text with { Bold = level == 1 || Body.Text.Bold }, level == 1 ? 6 : 0, 0, TextAlignment.Left);
 

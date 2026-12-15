@@ -94,6 +94,19 @@ public class TocSettlingTests
         Assert.Equal(DiagnosticSeverity.Warning, warning.Severity);
         Assert.Equal(normal.PageCount, unstable.PageCount);
         Assert.DoesNotContain(normal.Diagnostics, d => d.Code == DiagnosticCodes.TableOfContentsUnstable);
+
+        // Assert: the fallback layout is complete: every entry, every destination, and a printed label for each
+        var entries = TocTestSupport.TocLines(unstable).Skip(1).ToList();
+        Assert.Equal(60, entries.Count);
+        Assert.Equal(
+            Enumerable.Range(1, 60).Select(i => "Chapter " + i.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+            entries.Select(entry => TocTestSupport.First(entry.Line)));
+        Assert.All(entries, entry => Assert.False(string.IsNullOrWhiteSpace(TocTestSupport.Last(entry.Line))));
+        var destinations = TocTestSupport.LabelsOfDestinations(unstable);
+        Assert.True(destinations.Count >= 60);
+        Assert.Equal(
+            TocTestSupport.TocLines(normal).Select(entry => TocTestSupport.First(entry.Line)),
+            TocTestSupport.TocLines(unstable).Select(entry => TocTestSupport.First(entry.Line)));
     }
 
     /// <summary>

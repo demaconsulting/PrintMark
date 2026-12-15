@@ -104,6 +104,9 @@ internal static class FieldTemplate
     ///     A function applied to each field value (not to the literal text), such as a file name sanitizer; or null.
     /// </param>
     /// <returns>The expanded text.</returns>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="template"/>, <paramref name="context"/>, or <paramref name="diagnostics"/> is null.
+    /// </exception>
     public static string Expand(
         string template,
         FieldContext context,
@@ -240,8 +243,15 @@ internal static class FieldTemplate
         var segments = name.Split('.');
         if (segments.Contains("*"))
         {
-            var found = context.Metadata.Select(segments).Select(scalar => scalar.Text).Where(text => text.Length > 0).ToList();
-            return found.Count == 0 ? null : string.Join(", ", found);
+            // A wildcard that matched values (even only deliberately empty ones) is a value that exists; only a
+            // wildcard that matched nothing is missing
+            var matched = context.Metadata.Select(segments).Select(scalar => scalar.Text).ToList();
+            if (matched.Count == 0)
+            {
+                return null;
+            }
+
+            return string.Join(", ", matched.Where(text => text.Length > 0));
         }
 
         if (!context.Metadata.TryGet(name, out var value))

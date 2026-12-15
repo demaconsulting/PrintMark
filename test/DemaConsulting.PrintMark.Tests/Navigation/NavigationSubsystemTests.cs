@@ -15,11 +15,24 @@ public class NavigationSubsystemTests
     /// <summary>
     ///     Parses sources given as name and text pairs, with link targets made from their names.
     /// </summary>
-    private static ParseResult Parse(string? baseUrl, bool strict, params (string Name, string Text)[] files)
+    private static ParseResult Parse(string? baseUrl, bool strict, params (string Name, string Text)[] files) =>
+        ParseUnder(baseUrl, string.Empty, strict, files);
+
+    /// <summary>
+    ///     Parses sources given as name and text pairs, with link targets made from their names and a root folder that
+    ///     paths under a base address are relative to.
+    /// </summary>
+    private static ParseResult ParseUnder(string? baseUrl, string rootFolder, bool strict, params (string Name, string Text)[] files)
     {
         var sources = files.Select(file => new MarkdownSource(file.Name, file.Text)).ToList();
-        return MarkdownParser.Parse(sources, LinkTargets.ForNames(sources, baseUrl, string.Empty, strict));
+        return MarkdownParser.Parse(sources, LinkTargets.ForNames(sources, baseUrl, rootFolder, strict));
     }
+
+    /// <summary>
+    ///     Gets the plain text of every paragraph of a parse result, in order.
+    /// </summary>
+    private static List<string> ParagraphTexts(ParseResult result) =>
+        [.. result.Document.Blocks.OfType<Paragraph>().Select(paragraph => InlineText.ToPlainText(paragraph.Content))];
 
     /// <summary>
     ///     Finds the links of every paragraph of a parse result, in order.
@@ -122,6 +135,127 @@ public class NavigationSubsystemTests
             Assert.Equal(DiagnosticCodes.LinkTargetNotFound, d.Code);
             Assert.Equal(DiagnosticSeverity.Error, d.Severity);
         });
+    }
+
+    /// <summary>
+    ///     Proves that a link to an anchor of a file in another folder that is written with dot segments, from a file in
+    ///     a nested folder, goes to the heading of that file.
+    /// </summary>
+    [Fact]
+    public void NavigationSubsystem_Parse_RelativePathWithDotSegments_ResolvesAgainstTheLinkingFile()
+    {
+        // Act
+        var result = Parse(
+            null,
+            false,
+            ("docs/a/one.md", "# One\n\n[x](./sub/../../b/two.md#deep) and [y](../b/./two.md)\n"),
+            ("docs/b/two.md", "# Two\n\n## Deep\n"));
+
+        // Assert
+        Assert.Equal(["s2#deep", "s2#two"], LinksOf(result).Select(link => link.Destination));
+        Assert.Empty(result.Diagnostics);
+    }
+
+    /// <summary>
+    ///     Proves that a link to a file without an anchor goes to the first heading of that file, also when that
+    ///     file's first heading is not at the top, and that a file without headings gives a report.
+    /// </summary>
+    [Fact]
+    public void NavigationSubsystem_Parse_LinkToFileWithoutAnchor_GoesToTheFirstHeadingOfThatFile()
+    {
+        // Act
+        var result = Parse(
+            null,
+            false,
+            ("a.md", "# A\n\n[b](b.md) and [c](c.md)\n"),
+            ("b.md", "Intro text first.\n\n## Real start\n\n## Later\n"),
+            ("c.md", "No headings.\n"));
+
+        // Assert: the link to b goes to its first heading; the link to c has no target, is reported, and keeps its text
+        Assert.Equal(["s2#real-start"], LinksOf(result).Select(link => link.Destination));
+        var report = Assert.Single(result.Diagnostics);
+        Assert.Equal(DiagnosticCodes.LinkTargetNotFound, report.Code);
+        Assert.Contains("b and c", ParagraphTexts(result)[0], StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a link to a file that is not part of the document, when there is no base address, is reported and
+    ///     the text of the link is kept as plain text.
+    /// </summary>
+    [Fact]
+    public void NavigationSubsystem_Parse_FileOutsideDocumentWithoutBase_ReportsAndKeepsTheLinkText()
+    {
+        // Act
+        var result = Parse(null, false, ("docs/a.md", "# A\n\nSee [the code](../src/code.cs) now.\n"));
+
+        // Assert
+        Assert.Empty(LinksOf(result));
+        var report = Assert.Single(result.Diagnostics);
+        Assert.Equal(DiagnosticCodes.UnsupportedLinkTarget, report.Code);
+        Assert.Contains("See the code now.", ParagraphTexts(result)[0], StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a link to a file outside the root folder of the document is reported and the text of the link is
+    ///     kept, while a link to a file inside the root folder gets an address under the base address.
+    /// </summary>
+    [Fact]
+    public void NavigationSubsystem_Parse_FileOutsideRootFolder_ReportsAndKeepsTheLinkText()
+    {
+        // Arrange: the document lives in docs; src/inside.cs is under the root folder src, and ../other/x.cs is not
+        var text = "# A\n\n[in](../src/inside.cs) and [out](../other/x.cs)\n";
+
+        // Act
+        var result = ParseUnder("https://example.com/repo", "src", false, ("docs/a.md", text));
+
+        // Assert: the link outside the root folder is reported with its text kept; the other one has an address
+        Assert.Equal(["https://example.com/repo/inside.cs"], LinksOf(result).Select(link => link.Uri));
+        var report = Assert.Single(result.Diagnostics);
+        Assert.Equal(DiagnosticCodes.UnsupportedLinkTarget, report.Code);
+        Assert.Contains("in and out", ParagraphTexts(result)[0], StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a link whose anchor or file heading is missing keeps its original text, both in lenient and in
+    ///     strict mode, so that the sentence still reads.
+    /// </summary>
+    [Fact]
+    public void NavigationSubsystem_Parse_MissingTarget_KeepsTheOriginalLinkText()
+    {
+        // Arrange
+        var files = new[] { ("a.md", "# Intro\n\nGo to [the anchor](b.md#nope), [here](#nope), and [the file](c.md) now.\n"), ("b.md", "# B\n"), ("c.md", "Just text.\n") };
+
+        // Act
+        var lenient = Parse(null, false, files);
+        var strict = Parse(null, true, files);
+
+        // Assert
+        Assert.Equal("Go to the anchor, here, and the file now.", ParagraphTexts(lenient)[0]);
+        Assert.Equal("Go to the anchor, here, and the file now.", ParagraphTexts(strict)[0]);
+        Assert.Equal(3, lenient.Diagnostics.Count(d => d.Severity == DiagnosticSeverity.Warning));
+        Assert.Equal(3, strict.Diagnostics.Count(d => d.Severity == DiagnosticSeverity.Error));
+    }
+
+    /// <summary>
+    ///     Proves that the destination names of headings are unique in the document and do not depend on the names of
+    ///     the files: the same content under other file names gives the same destination names.
+    /// </summary>
+    [Fact]
+    public void NavigationSubsystem_Parse_DestinationNames_AreUniqueAndIndependentOfFileNames()
+    {
+        // Arrange: two files with the same headings, and the same content under other names
+        const string text = "# Intro\n\n## Intro\n\n# Intro\n";
+
+        // Act
+        var first = Parse(null, false, ("one.md", text), ("two.md", text));
+        var renamed = Parse(null, false, ("alpha/x.md", text), ("beta/y.md", text));
+        var names = first.Document.Blocks.OfType<Heading>().Select(heading => heading.Destination).ToList();
+
+        // Assert
+        Assert.Equal(6, names.Count);
+        Assert.Equal(names.Count, names.Distinct(StringComparer.Ordinal).Count());
+        Assert.Equal(names, renamed.Document.Blocks.OfType<Heading>().Select(heading => heading.Destination));
+        Assert.DoesNotContain(names, name => name!.Contains(".md", StringComparison.Ordinal));
     }
 
     /// <summary>

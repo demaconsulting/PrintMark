@@ -45,6 +45,15 @@ portrait, with one-inch margins and the running text style at 36 points from the
 of the header, and "Page N of M" centered in the footer; the `body` template is the same, and the `cover` and `toc`
 templates have neither header nor footer.
 
+The built-in theme file defines exactly these four masters, and the part kinds map onto them as follows. A part uses the
+`body` master (the `content` default) unless it is a cover, a back cover, or a table of contents or list: signatory
+parts, revision history parts, appendix parts, and every other content part have no master of their own and are laid out
+on `body`. A back cover has no master of its own either; it is laid out like the default master without header and
+footer, as a cover is. A landscape master and an appendix master with other margins are not part of the built-in file: a
+theme adds them as page templates (`orientation: landscape`, or `inherits: body` with its own margins) and they inherit
+the page, header, and footer of the master that they name or of `default`. The built-in file does not define them
+because a landscape page or an appendix look is a design choice, and the plain default document needs neither.
+
 #### Key Methods
 
 ##### BuiltInTheme.Create(pageSize)

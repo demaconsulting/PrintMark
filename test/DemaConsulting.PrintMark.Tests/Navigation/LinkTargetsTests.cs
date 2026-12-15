@@ -37,25 +37,47 @@ public class LinkTargetsTests
     }
 
     /// <summary>
-    ///     Proves that on Windows a link written in another case finds the input.
+    ///     Proves that a link written in another case finds the input exactly when the operating system compares paths
+    ///     ignoring case (Windows and macOS), and does not on a case-sensitive system.
     /// </summary>
     [Fact]
-    public void LinkTargets_TryFindSource_OtherCaseOnWindows_FindsInput()
+    public void LinkTargets_TryFindSource_OtherCase_FollowsPathIdentityRuleOfTheSystem()
     {
-        // Arrange: the comparison is case-insensitive on Windows only
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
+        // Arrange
         using var scratch = ScratchDirectory.Create("printmark_test_");
         Write(scratch, "Docs/Guide.md", "# Guide\n");
         using var scope = Scope.Trusted(scratch.Path);
         var targets = LinkTargets.ForScope([MarkdownSource.FromFile(scope, "Docs/Guide.md")], scope, null, string.Empty, false);
+        var ignoresCase = PathIdentity.Comparer.Equals("a", "A");
 
-        // Act and assert
-        Assert.True(targets.TryFindSource("docs/guide.md", out var name));
-        Assert.Equal("Docs/Guide.md", name);
+        // Act
+        var found = targets.TryFindSource("docs/guide.md", out var name);
+
+        // Assert
+        Assert.Equal(ignoresCase, found);
+        if (found)
+        {
+            Assert.Equal("Docs/Guide.md", name);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that without a file scope the inputs are compared by the identity rule of the system too: two names
+    ///     that differ only in case are one input where case is ignored, and two inputs where it is not.
+    /// </summary>
+    [Fact]
+    public void LinkTargets_ForNames_NamesDifferingInCase_FollowPathIdentityRuleOfTheSystem()
+    {
+        // Arrange
+        var ignoresCase = PathIdentity.Comparer.Equals("a", "A");
+        var targets = LinkTargets.ForNames([new MarkdownSource("A.md", "# A\n"), new MarkdownSource("a.md", "# a\n")], null, string.Empty, false);
+
+        // Act
+        var found = targets.TryFindSource("a.md", out var name);
+
+        // Assert
+        Assert.True(found);
+        Assert.Equal(ignoresCase ? "A.md" : "a.md", name);
     }
 
     /// <summary>
@@ -149,6 +171,82 @@ public class LinkTargetsTests
     }
 
     /// <summary>
+    ///     Proves that a root folder or a path written with dot segments (as a project file given as
+    ///     <c>./printmark.yaml</c> produces) is judged by where it points and not by its spelling.
+    /// </summary>
+    [Theory]
+    [InlineData("./", "src/x.cs")]
+    [InlineData(".", "./src/x.cs")]
+    [InlineData("proj/", "proj/./src/x.cs")]
+    [InlineData("./proj", "proj/sub/../src/x.cs")]
+    [InlineData("proj/sub/..", "proj/src/x.cs")]
+    public void LinkTargets_MakeUrl_DotSegmentsInRootOrPath_AreNormalized(string root, string path)
+    {
+        // Arrange
+        var targets = LinkTargets.ForNames([], "https://example.com/blob/main", root, false);
+
+        // Act
+        var url = targets.MakeUrl(path, string.Empty);
+
+        // Assert
+        Assert.Equal("https://example.com/blob/main/src/x.cs", url);
+    }
+
+    /// <summary>
+    ///     Proves that a path that leaves the root folder through dot segments is refused.
+    /// </summary>
+    [Fact]
+    public void LinkTargets_MakeUrl_DotSegmentsLeavingRoot_AreRefused()
+    {
+        // Arrange
+        var targets = LinkTargets.ForNames([], "https://example.com/blob/main", "./proj", false);
+
+        // Act
+        var outside = targets.MakeUrl("proj/../other/x.cs", string.Empty);
+
+        // Assert
+        Assert.Null(outside);
+    }
+
+    /// <summary>
+    ///     Proves that the fragment is encoded as a URI component: a space, a number sign, a non-ASCII letter, and
+    ///     reserved characters cannot change the meaning of the address.
+    /// </summary>
+    [Fact]
+    public void LinkTargets_MakeUrl_FragmentWithReservedCharacters_IsEncoded()
+    {
+        // Arrange
+        var targets = LinkTargets.ForNames([], "https://example.com/blob/main", string.Empty, false);
+
+        // Act
+        var url = targets.MakeUrl("src/x.cs", "a b#c?d&e/" + char.ConvertFromUtf32(0x00FC));
+
+        // Assert
+        Assert.Equal("https://example.com/blob/main/src/x.cs#a%20b%23c%3Fd%26e%2F%C3%BC", url);
+    }
+
+    /// <summary>
+    ///     Proves that a base address with a query or a fragment is not a usable base address, so that no address that
+    ///     appends a path after the query can be made.
+    /// </summary>
+    [Theory]
+    [InlineData("https://example.com/blob/main?ref=x")]
+    [InlineData("https://example.com/blob/main#top")]
+    [InlineData("https://example.com/blob/main/?")]
+    public void LinkTargets_MakeUrl_BaseUrlWithQueryOrFragment_GivesNoAddress(string baseUrl)
+    {
+        // Arrange
+        var targets = LinkTargets.ForNames([], baseUrl, string.Empty, false);
+
+        // Act
+        var url = targets.MakeUrl("src/x.cs", string.Empty);
+
+        // Assert
+        Assert.False(LinkTargets.IsValidBaseUrl(baseUrl));
+        Assert.Null(url);
+    }
+
+    /// <summary>
     ///     Proves that missing sources are rejected when the targets are made.
     /// </summary>
     [Fact]
@@ -166,6 +264,8 @@ public class LinkTargetsTests
     [InlineData("http://example.com", true)]
     [InlineData("ftp://example.com", false)]
     [InlineData("relative/path", false)]
+    [InlineData("https://example.com/x?y=1", false)]
+    [InlineData("https://example.com/x#frag", false)]
     [InlineData(null, false)]
     public void LinkTargets_IsValidBaseUrl_Text_AcceptsWebAddressesOnly(string? text, bool expected)
     {

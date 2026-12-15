@@ -148,6 +148,196 @@ public class AnchorSlugTests
     }
 
     /// <summary>
+    ///     Proves that letters, digits, and marks outside the Basic Multilingual Plane (surrogate pairs in UTF-16) are
+    ///     kept whole and not dropped, and that an enclosing mark is kept like the other marks.
+    /// </summary>
+    [Fact]
+    public void AnchorSlug_Slug_SupplementaryAndEnclosingCharacters_AreKept()
+    {
+        // Arrange: a mathematical bold capital A (letter), a mathematical bold digit zero (digit), a CJK extension B
+        // ideograph (letter), a musical combining mark (non-spacing mark), and a combining enclosing circle
+        var letter = char.ConvertFromUtf32(0x1D400);
+        var digit = char.ConvertFromUtf32(0x1D7CE);
+        var ideograph = char.ConvertFromUtf32(0x20000);
+        var mark = char.ConvertFromUtf32(0x1D167);
+        var enclosing = char.ConvertFromUtf32(0x20DD);
+        var text = "a " + letter + digit + ideograph + mark + "1" + enclosing;
+
+        // Act
+        var slug = AnchorSlug.Slug(text);
+
+        // Assert
+        Assert.Equal("a-" + letter + digit + ideograph + mark + "1" + enclosing, slug);
+    }
+
+    /// <summary>
+    ///     Proves that a supplementary character that a slug does not keep (an emoji) is dropped whole, without leaving
+    ///     half of a surrogate pair behind.
+    /// </summary>
+    [Fact]
+    public void AnchorSlug_Slug_SupplementarySymbol_IsDroppedWhole()
+    {
+        // Arrange: a grinning face emoji between two letters
+        var text = "a" + char.ConvertFromUtf32(0x1F600) + "b";
+
+        // Act
+        var slug = AnchorSlug.Slug(text);
+
+        // Assert
+        Assert.Equal("ab", slug);
+    }
+
+    /// <summary>
+    ///     Proves that a heading with a custom identifier reserves it against a later heading whose automatic anchor
+    ///     would be the same: the later heading is numbered and no two headings share an anchor or a destination.
+    /// </summary>
+    [Fact]
+    public void AnchorSlug_Add_CustomIdentifierBeforeSameAutomaticSlug_KeepsAnchorsUnique()
+    {
+        // Arrange
+        var table = new AnchorTable("a.md");
+
+        // Act
+        var custom = table.Add("Details {#foo}");
+        var automatic = table.Add("Foo");
+
+        // Assert
+        Assert.Equal("foo", custom.Anchor);
+        Assert.Equal("foo-1", automatic.Anchor);
+        Assert.NotEqual(custom.Destination, automatic.Destination);
+        Assert.True(table.TryFind("foo", out var byCustom));
+        Assert.Equal("a.md#foo", byCustom);
+        Assert.True(table.TryFind("foo-1", out var byAutomatic));
+        Assert.Equal("a.md#foo-1", byAutomatic);
+    }
+
+    /// <summary>
+    ///     Proves that a repeated custom identifier that also equals the automatic slug of its own heading falls back to
+    ///     a free, numbered anchor and that the destinations of a mixed document stay unique.
+    /// </summary>
+    [Fact]
+    public void AnchorSlug_Add_MixedCustomAndAutomaticHeadings_AllDestinationsAreUnique()
+    {
+        // Arrange
+        var table = new AnchorTable("a.md");
+
+        // Act
+        var destinations = new[] { "Foo {#foo-1}", "Foo", "Foo", "Bar {#foo}", "Foo {#foo}", "Foo" }
+            .Select(text => table.Add(text).Destination)
+            .ToList();
+
+        // Assert
+        Assert.Equal(destinations.Count, destinations.Distinct(StringComparer.Ordinal).Count());
+    }
+
+    /// <summary>
+    ///     Proves that a custom identifier that an earlier automatic anchor already owns falls back to an anchor that is
+    ///     not taken.
+    /// </summary>
+    [Fact]
+    public void AnchorSlug_Add_CustomIdentifierOfEarlierAutomaticAnchor_FallsBackToFreeAnchor()
+    {
+        // Arrange
+        var table = new AnchorTable("a.md");
+        var first = table.Add("Foo");
+
+        // Act
+        var second = table.Add("Foo {#foo}");
+
+        // Assert
+        Assert.Equal("foo", first.Anchor);
+        Assert.Equal("foo-1", second.Anchor);
+        Assert.NotEqual(first.Destination, second.Destination);
+    }
+
+    /// <summary>
+    ///     Proves that a null heading text is rejected by the anchor table.
+    /// </summary>
+    [Fact]
+    public void AnchorSlug_Add_NullText_ThrowsArgumentNullException()
+    {
+        // Arrange
+        var table = new AnchorTable("a.md");
+
+        // Act and assert
+        Assert.Throws<ArgumentNullException>(() => table.Add(null!));
+    }
+
+    /// <summary>
+    ///     Proves that braces that are not an identifier at the end of the heading (braces inside the text, an
+    ///     attribute without an identifier, and an unclosed brace) stay in the heading text and give no identifier.
+    /// </summary>
+    [Theory]
+    [InlineData("Use {braces} inside", "Use {braces} inside")]
+    [InlineData("Title {.class}", "Title {.class}")]
+    [InlineData("Title {#}", "Title {#}")]
+    [InlineData("Title {#open", "Title {#open")]
+    public void AnchorSlug_SplitCustomId_OtherBraces_AreHeadingText(string text, string expectedText)
+    {
+        // Act
+        var (rest, id) = AnchorSlug.SplitCustomId(text);
+
+        // Assert
+        Assert.Equal(expectedText, rest);
+        Assert.Null(id);
+    }
+
+    /// <summary>
+    ///     Proves that a heading with a custom identifier still counts in the numbering of the automatic anchors, so
+    ///     that who wrote an identifier does not change the numbers of the other headings.
+    /// </summary>
+    [Fact]
+    public void AnchorSlug_Add_HeadingWithCustomIdentifier_StillCountsInTheNumbering()
+    {
+        // Arrange
+        var table = new AnchorTable("a.md");
+
+        // Act
+        var anchors = new[] { "Intro", "Intro {#start}", "Intro" }.Select(text => table.Add(text).Anchor).ToList();
+
+        // Assert: the third heading is the third "Intro", whatever the second one is called
+        Assert.Equal(["intro", "start", "intro-2"], anchors);
+    }
+
+    /// <summary>
+    ///     Proves that an anchor that no heading has is not found, in the exact form, the automatic form, and ignoring case.
+    /// </summary>
+    [Fact]
+    public void AnchorSlug_TryFind_UnknownAnchor_IsNotFound()
+    {
+        // Arrange
+        var table = new AnchorTable("a.md");
+        table.Add("Intro");
+
+        // Act
+        var found = table.TryFind("outro", out var destination);
+
+        // Assert
+        Assert.False(found);
+        Assert.Equal(string.Empty, destination);
+    }
+
+    /// <summary>
+    ///     Proves that the destination of the first heading of the file is the one that was added first, whatever its
+    ///     anchor, and that a file without a heading has none.
+    /// </summary>
+    [Fact]
+    public void AnchorSlug_First_FirstHeadingOrNone()
+    {
+        // Arrange
+        var table = new AnchorTable("s1");
+
+        // Act
+        var before = table.First;
+        table.Add("Zebra {#z}");
+        table.Add("Apple");
+
+        // Assert
+        Assert.Null(before);
+        Assert.Equal("s1#z", table.First);
+    }
+
+    /// <summary>
     ///     Proves that the same title in two files gets no suffix in either, because the numbering is per file.
     /// </summary>
     [Fact]

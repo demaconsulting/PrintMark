@@ -51,16 +51,33 @@ depend on how the files are named. Destinations of captions are named by kind an
 The subsystem keeps the naming rules in two small pure units and leaves the placement to the stages that know geometry,
 so that no stage needs to know how another one names things.
 
-Anchors follow the GitHub rules so that a link that works in the repository viewer works in the PDF file. The automatic
-anchor of a heading is numbered for repeats within its file whether or not another heading has a custom identifier, so
-that adding an identifier somewhere does not renumber the other headings. A link may use the exact anchor, the automatic
-anchor of a heading that has a custom identifier, or the anchor in another case.
+Anchors follow the GitHub rules so that a link that works in the repository viewer works in the PDF file. The text of a
+heading is walked by Unicode scalar value, not by UTF-16 code unit, so a letter, digit, or mark outside the Basic
+Multilingual Plane (and an enclosing mark) is kept whole, and a character that is not kept is dropped whole. The
+automatic anchor of a heading is numbered for repeats within its file whether or not another heading has a custom
+identifier, so that adding an identifier somewhere does not renumber the other headings. A custom identifier is
+reserved in the file: an automatic anchor that would equal an identifier of the file, and an identifier that an earlier
+heading already owns, give a numbered anchor that no other heading has, so that no two headings share an anchor or a
+destination. A link may use the exact anchor, the automatic anchor of a heading that has a custom identifier, or the
+anchor in another case.
 
 Links are resolved against the input files, not against the file system. A file is an input when its real path (through
-the file scope) or, without a scope, its normalized name matches an input. A link to an input becomes a jump to a
-destination; a link to a file that is not an input becomes a web address under the base address when there is one and
-the file lies under the root folder, or is reported and written as text otherwise; a link whose anchor or file heading
-cannot be found is reported with the code PM0028 as a warning, or as an error in strict mode, and its text is kept.
+the file scope) or, without a scope, its normalized name matches an input; paths are compared by the path identity rule
+of the operating system (ignoring case on Windows and macOS, exactly on Linux), the same rule as the file scope. A link
+to an input becomes a jump to a destination; a link to a file that is not an input becomes a web address under the
+base address when there is one and the file lies under the root folder, or is reported and written as text otherwise.
+The path and the root folder are normalized before they are compared, so that a project file given as
+`./printmark.yaml` (a root folder with a dot segment) gives the same addresses as one given without it; the segments of
+the path and the fragment of the link are each encoded as URI components, so that a space, a number sign, or a
+non-ASCII letter cannot change the meaning of the address; and a base address with a query or a fragment is not a usable
+base address (a path appended after a query would be malformed), so it is refused when the project is read and gives no
+address when it is used.
+
+A link whose anchor or file heading cannot be found is reported with the code PM0028 as a warning, and its text is kept.
+Strict mode (`--strict`) makes the findings about unresolved links errors: PM0028 for an anchor or file heading that is
+not found, and PM0006 for a link to a file outside the document that cannot get an address, also in plain Markdown
+files compiled without a project. It does not change what the layout stage reports (for example PM0029, a table of
+contents that does not settle, stays a warning); the usage text of the tool says exactly this.
 
 The table of contents and the lists are generated parts: their entries are links to destinations, and their page
 labels come from a layout pass in which the generated pages are already counted. Because the table changes the pages of

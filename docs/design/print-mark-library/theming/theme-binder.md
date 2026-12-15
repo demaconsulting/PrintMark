@@ -71,10 +71,15 @@ of the running header and footer.
 Values are read with a few helpers that all behave the same way: a number must be in the range of its key, a length
 must parse and be in range, a color is `#RRGGBB` or the name of a palette color written `$name`, and a font family
 must be bundled (any case) or defined. A value that cannot be used is reported at its node (source and line) and the
-baseline value stays. Page template inheritance merges the tree of the parent with the tree of the template (using the
-merge of the layering unit), and a template without `inherits` inherits `default`. Because a template that inherits a
-template binds the problems of its parent again, `Bind` removes duplicate diagnostics that it added, keeping the first
-of each.
+baseline value stays. A margin is a length that must also not be negative (a negative margin would grow the content
+frame beyond the page edge): it is reported, and the margin keeps the value the template had. Page template inheritance
+merges the tree of the parent with the tree of the template (using the merge of the layering unit), and a template
+without `inherits` inherits `default`; an `inherits` value that is not text is reported and the template keeps that
+baseline (the `default` template) instead of losing every inherited value. `content: none` is bound as a template
+without flowing content. The `Theme` keeps its own read-only copies of the dictionaries and lists that it is given, so
+the binder adds the styles of the table of contents to its dictionary of styles before it hands that dictionary to the
+theme for the last time. Because a template that inherits a template binds the problems of its parent again, `Bind`
+removes duplicate diagnostics that it added, keeping the first of each.
 
 #### Error Handling
 

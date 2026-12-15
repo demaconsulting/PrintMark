@@ -61,3 +61,13 @@ that gives the cover or the table of contents a header or footer, or a body page
 - `BuiltInTheme_ThemeFile_PageTemplates_PutFurnitureOnBodyPagesOnly`: the default and body templates have the title as
   header and "Page N of M" as footer, the cover and table of contents have none, the part templates are body, cover, and
   toc, and the default template is Letter.
+- `BuiltInTheme_ExtendsDefault_ThemeText_InheritsEveryValueItDoesNotGive`: a theme text that declares `extends: default`
+  goes through the layering and binding, changes the body size and a heading color, and has the built-in value of every
+  other section and the four built-in page templates.
+- `BuiltInTheme_Create_TocStylesAndCodeTokens_ProvideReadableDefaults`: the table of contents title and entry styles
+  follow the heading and body styles, level 1 entries are bold, and the code text and every code token color reach 4.5
+  to 1 on the code background of the theme.
+- `BuiltInTheme_PageMasters_ContentLikePartsUseBodyAndLandscapeIsThemeDefined`: the built-in file defines only the
+  default, body, cover, and toc masters and names body for content parts; a theme adds a landscape master that swaps the
+  page size and keeps the header and footer of the default, and an appendix master that inherits body and changes one
+  margin.

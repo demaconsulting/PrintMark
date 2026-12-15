@@ -61,12 +61,16 @@ internal sealed class LinkTargets
     public bool Strict { get; }
 
     /// <summary>
-    ///     Tests whether an absolute <c>http</c> or <c>https</c> address is a usable base address.
+    ///     Tests whether a text is a usable base address: an absolute <c>http</c> or <c>https</c> address without a
+    ///     query or a fragment, because a path is appended to it.
     /// </summary>
     /// <param name="text">The text.</param>
-    /// <returns><see langword="true"/> when it is an absolute web address.</returns>
+    /// <returns><see langword="true"/> when it is an absolute web address that a path can be appended to.</returns>
     public static bool IsValidBaseUrl(string? text) =>
-        Uri.TryCreate(text, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
+        Uri.TryCreate(text, UriKind.Absolute, out var uri)
+        && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)
+        && !text.Contains('?', StringComparison.Ordinal)
+        && !text.Contains('#', StringComparison.Ordinal);
 
     /// <summary>
     ///     Makes the targets for sources that were read through a file scope.
@@ -134,40 +138,47 @@ internal sealed class LinkTargets
     /// </summary>
     /// <param name="path">The path, resolved against the folder of the linking file.</param>
     /// <param name="fragment">The fragment without the number sign, or empty.</param>
-    /// <returns>The address, or <see langword="null"/> when there is no base address or the file is outside the root folder.</returns>
+    /// <returns>The address, or <see langword="null"/> when there is no usable base address or the file is outside the root folder.</returns>
     public string? MakeUrl(string path, string fragment)
     {
-        if (BaseUrl is null)
+        if (BaseUrl is null || !IsValidBaseUrl(BaseUrl))
         {
             return null;
         }
 
-        var relative = path;
-        if (RootFolder.Length > 0)
+        // Both paths are normalized first, so that a project written as ./printmark.yaml (root folder ".") or a
+        // link with dot segments is judged by where it points, not by how it is spelled
+        var relative = NormalizedName(path) ?? path;
+        var root = NormalizedName(RootFolder) ?? RootFolder;
+        if (root.Length > 0 && root != ".")
         {
-            var prefix = RootFolder.TrimEnd('/') + "/";
-            if (!path.StartsWith(prefix, Comparison))
+            var prefix = root.TrimEnd('/') + "/";
+            if (!relative.StartsWith(prefix, Comparison))
             {
                 return null;
             }
 
-            relative = path[prefix.Length..];
+            relative = relative[prefix.Length..];
         }
 
-        if (relative.Length == 0 || relative == ".." || relative.StartsWith("../", StringComparison.Ordinal))
+        if (relative.Length == 0 || relative == "." || relative == ".." || relative.StartsWith("../", StringComparison.Ordinal))
         {
             return null;
         }
 
         var escaped = string.Join('/', relative.Split('/').Select(Uri.EscapeDataString));
         var url = $"{BaseUrl.TrimEnd('/')}/{escaped}";
-        return fragment.Length == 0 ? url : url + "#" + fragment;
+
+        // The fragment was decoded from the Markdown link; it is encoded again as one URI component, so that a
+        // space, a number sign, a non-ASCII letter, or a reserved character cannot change the meaning of the address
+        return fragment.Length == 0 ? url : url + "#" + Uri.EscapeDataString(fragment);
     }
 
     /// <summary>
-    ///     Gets the comparison of paths: a Windows file system ignores case.
+    ///     Gets the comparison of paths: the identity rule of the operating system, which ignores case on Windows and
+    ///     macOS and not on Linux (the same rule as the file scope).
     /// </summary>
-    private static StringComparison Comparison => OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+    private static StringComparison Comparison => PathIdentity.Comparison;
 
     /// <summary>
     ///     Normalizes a path to forward slashes with the dot segments removed.
@@ -191,8 +202,7 @@ internal sealed class LinkTargets
     /// </summary>
     private static LinkTargets Create(IReadOnlyList<MarkdownSource> sources, Func<string, string?> keyOf, string? baseUrl, string rootFolder, bool strict)
     {
-        var comparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
-        var byKey = new Dictionary<string, string>(comparer);
+        var byKey = new Dictionary<string, string>(PathIdentity.Comparer);
         foreach (var name in sources.Select(source => source.Name))
         {
             if (keyOf(name) is { } key)

@@ -73,12 +73,18 @@ Defaults. A theme that says nothing has the style that every theme starts from:
 
 The records are immutable, but a record that holds a collection would share it with its caller. `Theme.Headings` and
 `ListStyle.Bullets` therefore copy what they are given into a private read-only snapshot (a copy of the elements wrapped
-in a read-only list), both in the constructor and in the `init` accessor that a `with` expression uses. A caller that
+in a read-only list), both in the constructor and in the `init` accessor that a `with` expression uses. The dictionaries
+of a theme (`Fonts`, `Styles`, `Templates`, and `Admonitions`) are copied into frozen dictionaries the same way (keeping
+the key comparison of the dictionary that was supplied), the groups and columns of `SignatoryStyle` and the columns of
+`RevisionStyle` are copied into read-only lists, and the shared default tables (the default admonition styles and
+aliases, and the default groups and columns) are frozen or read-only from the start, so nothing that is read can change
+what every theme starts from. A caller that
 keeps and later changes the list it supplied cannot reach the theme, a consumer that casts the list it reads cannot
 change it (the modifying calls throw `NotSupportedException`), and a variant never shares a list with the theme it came
-from, so one theme can serve any number of compilations. A theme compares equal to another theme when every section is
-equal, with the lists and the named collections compared by content (the generated record equality would compare
-references); `SignatoryStyle` and `RevisionStyle` do the same for their columns and groups.
+from, so one theme can serve any number of compilations. A null collection is rejected with `ArgumentNullException`. A
+theme compares equal to another theme when every section is equal, with the lists and the named collections compared by
+content (the generated record equality would compare references); `SignatoryStyle` and `RevisionStyle` do the same for
+their columns and groups.
 
 #### Key Methods
 
@@ -121,7 +127,8 @@ luminance of the two colors; symmetric in its arguments.
 ##### Length.TryParse(text, length) and Length.ToPoints(reference, fontSize)
 
 `TryParse` reads a number with an optional unit suffix (`pt`, `mm`, `cm`, `in`, `em`, or `%`; a number alone is points)
-and returns false for anything else, including a value that is not finite. The length keeps its unit. `ToPoints`
+and returns false, with a length of zero points, for anything else, including a value that is not finite and a missing
+(null) text. The length keeps its unit. `ToPoints`
 converts to points: millimeters, centimeters, and inches by their factors, a percentage as a share of the reference that
 the caller gives, and an `em` as a multiple of the font size (11 points when none is given).
 

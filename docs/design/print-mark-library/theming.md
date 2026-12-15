@@ -27,11 +27,16 @@ The subsystem has six units:
   `{section}`, and any metadata key) in running text, page layers, and other template text.
 
 The subsystem is the single source of every presentation choice. Nothing in a theme depends on the document, so one
-theme serves any number of compilations; the values are deeply immutable, so that sharing is safe. A variant (for
+theme serves any number of compilations; the values are deeply immutable (every collection that a value is given, such
+as the lists of a cell, a layer, or a master and the dictionaries of fonts, styles, templates, and admonitions, is
+copied into a read-only snapshot, and the shared default tables are frozen), so that sharing is safe. A variant (for
 example justified body text or numbered headings) is derived with a `with` expression and leaves the default untouched.
 
-`PageSize` is a public enumeration of the Compiler unit (`Letter`, `A4`); a theme can also name other paper sizes, and
-the dimensions themselves are defined by the theme, not by the enumeration.
+The supported paper sizes of the subsystem are US Letter and ISO A4, the values of the public `PageSize` enumeration of
+the Compiler unit: the built-in themes and the command-line option offer exactly these two, and the subsystem gives the
+enumeration its meaning by providing the dimensions. A page template written in a theme file may in addition name A5, or
+give an explicit width and height (each between 20 and 5000 points); such a master is bound as written. There is no
+other paper-size name, and a page size that is not one of these is reported by the binder.
 
 ### Interfaces
 
@@ -54,7 +59,10 @@ size, justification, heading numbers), which count only when given. Layers merge
 names. Second `ThemeBinder.Bind` types the merged tree into a `Theme`: every key it does not find is taken from the
 built-in values, every key it does not know is reported (`PM0013`, a warning that names the closest known key) and
 ignored, a key that a later release will honor is reported and ignored (`PM0017`), and every wrong value is reported as
-an error that names the source and line and keeps the built-in value, so a usable theme always results.
+an error that names the source and line and keeps the built-in value, so a usable theme always results. A negative
+margin, an `inherits` value that is not text, and a page size that is not offered are such wrong values: the margin
+keeps its default, a template with a wrong `inherits` keeps the baseline it has without it (the default template), and
+`content: none` is bound as a page template without flowing content, which a cover made of layers uses.
 
 The page masters bound by the binder are `PageTemplate` values that layout reads by name; the header and footer rows of
 a master hold text with fields, which `FieldTemplate` expands where the text is used (by the page layer painter, the

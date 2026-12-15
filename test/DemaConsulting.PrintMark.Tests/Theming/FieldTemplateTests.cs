@@ -102,12 +102,15 @@ public class FieldTemplateTests
     }
 
     /// <summary>
-    ///     Proves that a late field in a static context is an error that expands to nothing.
+    ///     Proves that a late field in a static context is an error that expands to nothing, for every late field name.
     /// </summary>
     [Theory]
     [InlineData("{page}")]
+    [InlineData("{page.number}")]
     [InlineData("{pages}")]
+    [InlineData("{pages.total}")]
     [InlineData("{section}")]
+    [InlineData("{section-number}")]
     [InlineData("{physical-page}")]
     [InlineData("{part}")]
     public void FieldTemplate_Expand_LateFieldInStaticContext_IsPm0016(string template)
@@ -140,20 +143,87 @@ public class FieldTemplateTests
     }
 
     /// <summary>
-    ///     Proves that malformed syntax is reported as PM0016.
+    ///     Proves that malformed syntax is reported as an error with the bad-field code and that the text around the
+    ///     malformed part is still expanded.
     /// </summary>
     [Theory]
-    [InlineData("{title")]
-    [InlineData("title}")]
-    [InlineData("{}")]
-    [InlineData("{a..b}")]
-    public void FieldTemplate_Expand_BadSyntax_IsPm0016(string template)
+    [InlineData("{title", "")]
+    [InlineData("a{title", "a")]
+    [InlineData("title}", "title")]
+    [InlineData("{}", "")]
+    [InlineData("a{a..b}b", "ab")]
+    public void FieldTemplate_Expand_BadSyntax_IsPm0016ErrorWithEmptyExpansion(string template, string expected)
     {
         // Act
-        Expand(template, out var diagnostics);
+        var result = Expand(template, out var diagnostics);
 
         // Assert
-        Assert.Equal(DiagnosticCodes.BadField, Assert.Single(diagnostics).Code);
+        Assert.Equal(expected, result);
+        var error = Assert.Single(diagnostics);
+        Assert.Equal(DiagnosticCodes.BadField, error.Code);
+        Assert.Equal(DiagnosticSeverity.Error, error.Severity);
+    }
+
+    /// <summary>
+    ///     Proves that a wildcard whose matched values are all deliberately empty is a value that exists: it expands to
+    ///     nothing without a missing-field report, and a default applies to it like to any empty value.
+    /// </summary>
+    [Fact]
+    public void FieldTemplate_Expand_WildcardOfOnlyEmptyValues_IsDeliberateAndSilent()
+    {
+        // Arrange
+        var context = new FieldContext(Load("list:\n  - {v: none}\n  - {v: none}\n"));
+
+        // Act
+        var plain = Expand("[{list.*.v}]", out var plainDiagnostics, context);
+        var withDefault = Expand("[{list.*.v|D}]", out var defaultDiagnostics, context);
+
+        // Assert
+        Assert.Equal("[]", plain);
+        Assert.Empty(plainDiagnostics);
+        Assert.Equal("[D]", withDefault);
+        Assert.Empty(defaultDiagnostics);
+    }
+
+    /// <summary>
+    ///     Proves that a wildcard that matches nothing is a missing field, and that a wildcard that mixes empty and filled
+    ///     values joins only the filled ones.
+    /// </summary>
+    [Fact]
+    public void FieldTemplate_Expand_WildcardMatchingNothingOrMixed_ReportsOnlyTheMissing()
+    {
+        // Arrange
+        var context = new FieldContext(Load("list:\n  - {v: none}\n  - {v: x}\n"));
+
+        // Act
+        var mixed = Expand("{list.*.v}", out var mixedDiagnostics, context);
+        var nothing = Expand("{nothing.*.v}", out var nothingDiagnostics, context);
+
+        // Assert
+        Assert.Equal("x", mixed);
+        Assert.Empty(mixedDiagnostics);
+        Assert.Equal(string.Empty, nothing);
+        Assert.Equal(DiagnosticCodes.MissingField, Assert.Single(nothingDiagnostics).Code);
+    }
+
+    /// <summary>
+    ///     Proves that a path with a negative or non-numeric list index does not throw: it is a field that is not there,
+    ///     reported as missing, and expands to nothing.
+    /// </summary>
+    [Theory]
+    [InlineData("{author.-1.name}")]
+    [InlineData("{author.-0.name}")]
+    [InlineData("{author.9.name}")]
+    [InlineData("{author.x.name}")]
+    [InlineData("{author.*.-1}")]
+    public void FieldTemplate_Expand_BadListIndex_IsMissingFieldAndExpandsToNothing(string template)
+    {
+        // Act
+        var result = Expand("[" + template + "]", out var diagnostics);
+
+        // Assert
+        Assert.Equal("[]", result);
+        Assert.Equal(DiagnosticCodes.MissingField, Assert.Single(diagnostics).Code);
     }
 
     /// <summary>

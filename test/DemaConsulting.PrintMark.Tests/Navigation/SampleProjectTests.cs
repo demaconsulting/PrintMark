@@ -9,7 +9,15 @@ namespace DemaConsulting.PrintMark.Tests.Navigation;
 /// </summary>
 public class SampleProjectTests
 {
-    private static string? FindSamples()
+    /// <summary>
+    ///     Finds the samples folder of the repository by walking up from the test output folder.
+    /// </summary>
+    /// <returns>The path of the samples folder.</returns>
+    /// <exception cref="InvalidOperationException">
+    ///     Thrown when no samples folder is found: the sample projects are the declared acceptance evidence of these
+    ///     tests, so their absence is a setup error and must fail the test instead of passing it silently.
+    /// </exception>
+    private static string RequireSamples()
     {
         for (var folder = new DirectoryInfo(AppContext.BaseDirectory); folder is not null; folder = folder.Parent)
         {
@@ -20,7 +28,24 @@ public class SampleProjectTests
             }
         }
 
-        return null;
+        throw new InvalidOperationException(
+            $"The samples folder of the repository was not found above '{AppContext.BaseDirectory}'. "
+            + "The sample projects are the acceptance evidence of the navigation tests; run the tests from a checkout that contains the 'samples' folder.");
+    }
+
+    /// <summary>
+    ///     Proves that the samples folder of the repository is present: the sample projects are the acceptance evidence
+    ///     of these tests, so a missing folder fails the tests that need it with a message that says what is missing.
+    /// </summary>
+    [Fact]
+    public void NavigationSubsystem_SampleProject_Prerequisite_IsPresentInTheCheckout()
+    {
+        // Act
+        var samples = RequireSamples();
+
+        // Assert
+        Assert.True(File.Exists(Path.Join(samples, "README.md")));
+        Assert.True(File.Exists(Path.Join(samples, "technical-build-notes", "printmark.yaml")));
     }
 
     /// <summary>
@@ -36,12 +61,7 @@ public class SampleProjectTests
     public void NavigationSubsystem_SampleProject_Compile_IsCleanAndNavigable(string sample, bool hasContents)
     {
         // Arrange
-        var samples = FindSamples();
-        if (samples is null)
-        {
-            return;
-        }
-
+        var samples = RequireSamples();
         using var scope = Scope.Trusted();
         var project = PrintMarkProject.Load(scope, Path.Join(samples, sample, "printmark.yaml"));
 
@@ -70,12 +90,7 @@ public class SampleProjectTests
     public void SampleProject_TechnicalBuildNotes_IsPdfAWithAttachmentsAndSignatures()
     {
         // Arrange
-        var samples = FindSamples();
-        if (samples is null)
-        {
-            return;
-        }
-
+        var samples = RequireSamples();
         using var scope = Scope.Trusted();
         var project = PrintMarkProject.Load(scope, Path.Join(samples, "technical-build-notes", "printmark.yaml"));
 

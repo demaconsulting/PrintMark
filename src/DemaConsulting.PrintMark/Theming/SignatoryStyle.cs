@@ -95,14 +95,25 @@ internal sealed record SignatoryStyle
     public string Title { get; init; } = "Signatures";
 
     /// <summary>
-    ///     Gets the groups of signers in document order; the order is also the order of the signer numbers.
+    ///     Gets the groups of signers in document order; the order is also the order of the signer numbers. The style
+    ///     keeps its own read-only copy of the collection that was supplied.
     /// </summary>
-    public IReadOnlyList<SignatoryGroup> Groups { get; init; } = DefaultGroups;
+    /// <exception cref="ArgumentNullException">Thrown when the value that is set is null.</exception>
+    public IReadOnlyList<SignatoryGroup> Groups
+    {
+        get;
+        init => field = ThemeCollections.Snapshot(value, nameof(Groups), 0);
+    } = DefaultGroups;
 
     /// <summary>
-    ///     Gets the columns of the signer table.
+    ///     Gets the columns of the signer table. The style keeps its own read-only copy of the collection that was supplied.
     /// </summary>
-    public IReadOnlyList<SignatoryColumn> Columns { get; init; } = DefaultColumns;
+    /// <exception cref="ArgumentNullException">Thrown when the value that is set is null.</exception>
+    public IReadOnlyList<SignatoryColumn> Columns
+    {
+        get;
+        init => field = ThemeCollections.Snapshot(value, nameof(Columns), 0);
+    } = DefaultColumns;
 
     /// <summary>
     ///     Gets a value indicating whether the table has a header row with the column headers.
@@ -145,21 +156,31 @@ internal sealed record SignatoryStyle
     public SignatureFieldStyle Fields { get; init; } = SignatureFieldStyle.Default;
 
 
-    private static readonly SignatoryGroup[] DefaultGroups =
-    [
-        new("authors", "author", "Authors", "N/A", true),
-        new("reviewers", "reviewer", "Reviewers", "N/A", false),
-        new("approvers", "approver", "Approvers", "N/A", true)
-    ];
+    /// <summary>
+    ///     The groups of a theme that says nothing about them: an immutable list that every default style shares.
+    /// </summary>
+    private static readonly IReadOnlyList<SignatoryGroup> DefaultGroups = ThemeCollections.Snapshot<SignatoryGroup>(
+        [
+            new SignatoryGroup("authors", "author", "Authors", "N/A", true),
+            new SignatoryGroup("reviewers", "reviewer", "Reviewers", "N/A", false),
+            new SignatoryGroup("approvers", "approver", "Approvers", "N/A", true)
+        ],
+        nameof(DefaultGroups),
+        0);
 
-    private static readonly SignatoryColumn[] DefaultColumns =
-    [
-        new("name", "Name", 26),
-        new("role", "Role", 20),
-        new("company", "Company", 20),
-        new("signature", "Signature", 24),
-        new("date", "Date", 10)
-    ];
+    /// <summary>
+    ///     The columns of a theme that says nothing about them: an immutable list that every default style shares.
+    /// </summary>
+    private static readonly IReadOnlyList<SignatoryColumn> DefaultColumns = ThemeCollections.Snapshot<SignatoryColumn>(
+        [
+            new SignatoryColumn("name", "Name", 26),
+            new SignatoryColumn("role", "Role", 20),
+            new SignatoryColumn("company", "Company", 20),
+            new SignatoryColumn("signature", "Signature", 24),
+            new SignatoryColumn("date", "Date", 10)
+        ],
+        nameof(DefaultColumns),
+        0);
 
     /// <summary>
     ///     Gets the style that every theme starts from.
@@ -227,9 +248,14 @@ internal sealed record RevisionStyle
     public string Key { get; init; } = "revisions";
 
     /// <summary>
-    ///     Gets the columns of the table.
+    ///     Gets the columns of the table. The style keeps its own read-only copy of the collection that was supplied.
     /// </summary>
-    public IReadOnlyList<RevisionColumn> Columns { get; init; } = DefaultColumns;
+    /// <exception cref="ArgumentNullException">Thrown when the value that is set is null.</exception>
+    public IReadOnlyList<RevisionColumn> Columns
+    {
+        get;
+        init => field = ThemeCollections.Snapshot(value, nameof(Columns), 0);
+    } = DefaultColumns;
 
     /// <summary>
     ///     Gets the text printed when the document has no revision.
@@ -242,13 +268,18 @@ internal sealed record RevisionStyle
     public bool NewestFirst { get; init; }
 
 
-    private static readonly RevisionColumn[] DefaultColumns =
-    [
-        new("version", "Revision", 12),
-        new("date", "Date", 16),
-        new("description", "Description", 52),
-        new("author", "Author", 20)
-    ];
+    /// <summary>
+    ///     The columns of a theme that says nothing about them: an immutable list that every default style shares.
+    /// </summary>
+    private static readonly IReadOnlyList<RevisionColumn> DefaultColumns = ThemeCollections.Snapshot<RevisionColumn>(
+        [
+            new RevisionColumn("version", "Revision", 12),
+            new RevisionColumn("date", "Date", 16),
+            new RevisionColumn("description", "Description", 52),
+            new RevisionColumn("author", "Author", 20)
+        ],
+        nameof(DefaultColumns),
+        0);
 
     /// <summary>
     ///     Gets the style that every theme starts from.

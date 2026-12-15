@@ -25,8 +25,9 @@ unfinished input, or a missing text that is accepted is a failure.
 
 #### Languages
 
-- `CodeHighlighter_Canonical_MapsAliases`: the names and aliases of the five languages, in any case, with a leading dot
-  or white space around them, map to the language, and unknown, empty, and missing names map to none.
+- `CodeHighlighter_Canonical_MapsAliases`: every documented name and alias of the five languages (including `ps`,
+  `props`, `targets`, `xaml`, `html`, `xhtml`, `svg`, `slnx`, and `jsonc`), in any case, with a leading dot or white
+  space around them, maps to the language, and unknown, empty, and missing names map to none.
 - `CodeHighlighter_Tokenize_UnknownLanguage_ReturnsNull`: an unknown language gives no tokens, so the code stays plain.
 
 #### Kinds of text
@@ -39,8 +40,19 @@ unfinished input, or a missing text that is accepted is a failure.
   with an exponent and the constants `true` and `null` are found.
 - `CodeHighlighter_Tokenize_Yaml_FindsKeysValuesAndBlocks`: comments, keys, quoted strings, numbers, constants, anchors,
   and the lines of a block scalar, which end at the next key.
+- `CodeHighlighter_Tokenize_YamlFlowCollections_ClassifiesNestedValues`: in a flow sequence and a flow mapping the
+  constants, numbers, quoted strings, keys (also quoted ones), and the brackets, braces, and commas get their own kinds.
+- `CodeHighlighter_Tokenize_YamlMultilineFlowSequence_ClassifiesEveryLine`: a flow sequence over three lines is scanned
+  on each line, and the line after it is an ordinary key line.
+- `CodeHighlighter_Tokenize_YamlPlainScalarWithBracket_IsNotSplit`: a plain scalar with a bracket outside a flow
+  collection stays one value.
 - `CodeHighlighter_Tokenize_Xml_FindsMarkup`: a declaration, a comment, element and attribute names, an attribute
   value, and a CDATA section.
+
+#### Definitions
+
+- `CodeHighlighter_Languages_Definitions_AreImmutable`: the keyword and type tables and the PowerShell operator and verb
+  tables are frozen sets, and the comment and string tables are immutable arrays.
 
 #### Lines and text
 

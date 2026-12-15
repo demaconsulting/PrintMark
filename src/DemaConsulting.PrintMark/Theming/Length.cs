@@ -52,12 +52,17 @@ internal readonly record struct Length(double Value, LengthUnit Unit)
     /// <summary>
     ///     Parses a length such as <c>12</c>, <c>12pt</c>, <c>0.5in</c>, <c>10mm</c>, <c>2cm</c>, <c>45%</c>, or <c>1.5em</c>.
     /// </summary>
-    /// <param name="text">The text.</param>
-    /// <param name="length">Receives the length.</param>
+    /// <param name="text">The text; <see langword="null"/> is not a length.</param>
+    /// <param name="length">Receives the length; zero when the text is not a length.</param>
     /// <returns><see langword="true"/> when the text is a length.</returns>
-    public static bool TryParse(string text, out Length length)
+    public static bool TryParse(string? text, out Length length)
     {
         length = Zero;
+        if (text is null)
+        {
+            return false;
+        }
+
         var trimmed = text.Trim();
         var unit = LengthUnit.Point;
         string number = trimmed;
@@ -98,6 +103,9 @@ internal readonly record struct Length(double Value, LengthUnit Unit)
             _ => Value
         };
 
+    /// <summary>
+    ///     The unit suffixes that <see cref="TryParse"/> recognizes, in the order they are tried; a text without one is points.
+    /// </summary>
     private static readonly (string Suffix, LengthUnit Unit)[] Suffixes =
     [
         ("pt", LengthUnit.Point), ("mm", LengthUnit.Millimeter), ("cm", LengthUnit.Centimeter),

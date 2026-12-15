@@ -55,15 +55,35 @@ sections:
 
               - id: PrintMark-FieldTemplate-MissingFields
                 title: >-
-                  The FieldTemplate shall expand a field that has no value and no default to nothing, shall report it
-                  as information with its source and line, or as a warning when the context is strict, and shall not
-                  report a field that has a deliberately empty value.
+                  The FieldTemplate shall expand a field that has no value and no default to nothing and shall report
+                  it as information with its source and line, or as a warning when the context is strict.
                 justification: |
                   A misspelled key must not go unnoticed, yet it must not stop the document either; strict projects
-                  can turn it into a warning, and a key that was emptied on purpose is not a mistake.
+                  can turn it into a warning.
                 tests:
                   - FieldTemplate_Expand_MissingField_ReportsInfoOrWarningWhenStrict
                   - FieldTemplate_Expand_UnknownPartField_ReportsMissingField
+
+              - id: PrintMark-FieldTemplate-DeliberateEmpty
+                title: >-
+                  The FieldTemplate shall not report a field whose value exists and is deliberately empty, including a
+                  wildcard path whose matched values are all deliberately empty, and shall report a wildcard path that
+                  matches nothing as a missing field.
+                justification: |
+                  A key that was emptied on purpose is not a mistake, while a path that finds nothing is.
+                tests:
+                  - FieldTemplate_Expand_Default_AppliesWhenMissingOrEmpty
+                  - FieldTemplate_Expand_WildcardOfOnlyEmptyValues_IsDeliberateAndSilent
+                  - FieldTemplate_Expand_WildcardMatchingNothingOrMixed_ReportsOnlyTheMissing
+
+              - id: PrintMark-FieldTemplate-BadListIndex
+                title: >-
+                  The FieldTemplate shall treat a path with a negative, out-of-range, or non-numeric list index as a
+                  field that is not there: it expands to nothing and is reported as a missing field, without throwing.
+                justification: |
+                  A typing mistake in a path must give a report that names the field, not a failure inside layout.
+                tests:
+                  - FieldTemplate_Expand_BadListIndex_IsMissingFieldAndExpandsToNothing
 
               - id: PrintMark-FieldTemplate-PartFields
                 title: >-
@@ -108,7 +128,7 @@ sections:
                   A misplaced brace silently dropping or garbling text in every header of a document is hard to see;
                   reporting it where it is written lets the author fix it.
                 tests:
-                  - FieldTemplate_Expand_BadSyntax_IsPm0016
+                  - FieldTemplate_Expand_BadSyntax_IsPm0016ErrorWithEmptyExpansion
 
               - id: PrintMark-FieldTemplate-ValueFilter
                 title: >-
