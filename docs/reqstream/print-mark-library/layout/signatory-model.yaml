@@ -1,9 +1,9 @@
 ---
 # Software Unit Requirements for SignatoryModel
 #
-# These requirements describe what the SignatoryModel unit must do: read the people who sign a document from its metadata
-# into the groups of the theme, number them once for the whole document, select groups for a surface, and expand the
-# anchor and field name patterns. Each is a child of the Layout subsystem requirement it helps satisfy.
+# These requirements describe what the SignatoryModel unit must do: read the people who sign a document from its
+# metadata into the groups of the theme, number them once for the whole document, select groups for a surface, and
+# expand the anchor and field name patterns. Each is a child of the Layout subsystem requirement it helps satisfy.
 
 sections:
   - title: PrintMarkLibrary Requirements
@@ -14,10 +14,10 @@ sections:
             requirements:
               - id: PrintMark-SignatoryModel-Signers
                 title: >-
-                  The SignatoryModel shall read the signers of each group of the theme from the metadata of the document,
-                  as a list or as a single entry, each given as a name or as a map of values such as name, role, and
-                  company (several values of one key joined by commas), and shall give a group the metadata does not
-                  mention no signers.
+                  The SignatoryModel shall read the signers of each group of the theme from the metadata of the
+                  document, as a list or as a single entry, each given as a name or as a map of values such as name,
+                  role, and company (several values of one key joined by commas), and shall give a group the metadata
+                  does not mention no signers.
                 justification: |
                   Who signs a document is data the author keeps in the metadata, in the shape that suits the document,
                   not text typed into a template.
@@ -28,8 +28,8 @@ sections:
 
               - id: PrintMark-SignatoryModel-Numbering
                 title: >-
-                  The SignatoryModel shall number the signers once for the whole document, over all groups in the order of
-                  the groups of the theme, and shall keep each signer's number and place in the group when a surface
+                  The SignatoryModel shall number the signers once for the whole document, over all groups in the order
+                  of the groups of the theme, and shall keep each signer's number and place in the group when a surface
                   shows only some of the groups.
                 justification: |
                   One signer must have one stable number, and with it one stable e-signature anchor and field name,
@@ -50,8 +50,9 @@ sections:
 
               - id: PrintMark-SignatoryModel-Patterns
                 title: >-
-                  The SignatoryModel shall expand the placeholders for the number of the signer, the group, and the place
-                  in the group in an anchor or field name pattern and shall leave every other character as written.
+                  The SignatoryModel shall expand the placeholders for the number of the signer, the group, and the
+                  place in the group in an anchor or field name pattern and shall leave every other character as
+                  written.
                 justification: |
                   E-signature anchors contain backslashes and other characters that must reach the service exactly as
                   configured, with only the numbering filled in.

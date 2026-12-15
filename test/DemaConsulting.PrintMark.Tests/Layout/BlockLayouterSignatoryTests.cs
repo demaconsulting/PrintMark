@@ -180,7 +180,7 @@ public class BlockLayouterSignatoryTests
     {
         // Arrange
         var theme = DefaultTheme();
-        var broken = theme with { Signatories = theme.Signatories with { GroupHeadingStyle = "nosuchstyle" } };
+        var broken = theme with { Signatories = theme.Signatories with { GroupHeadingStyle = "undefined-style" } };
         var layouter = new BlockLayouter(broken, FontLibrary.Default);
 
         // Act
@@ -189,7 +189,7 @@ public class BlockLayouterSignatoryTests
         // Assert
         var warning = Assert.Single(layouter.Diagnostics);
         Assert.Equal(DiagnosticCodes.SignatoryProblem, warning.Code);
-        Assert.Contains("nosuchstyle", warning.Message, StringComparison.Ordinal);
+        Assert.Contains("undefined-style", warning.Message, StringComparison.Ordinal);
         var heading = rows.SelectMany(row => row.Items).OfType<RowText>().First(text => text.Line.Text == "Authors");
         Assert.Equal(broken.Body.Text.Size, heading.Line.Segments[0].Style.Size);
     }

@@ -298,9 +298,9 @@ sections:
 
               - id: PrintMark-BlockLayouter-TableCells
                 title: >-
-                  The BlockLayouter shall lay out the content of a table cell with the inline formatting and links of the
-                  Markdown, aligned in its column as the source says, inside the padding of the table style, with the
-                  text of header cells in the header style.
+                  The BlockLayouter shall lay out the content of a table cell with the inline formatting and links of
+                  the Markdown, aligned in its column as the source says, inside the padding of the table style, with
+                  the text of header cells in the header style.
                 justification: |
                   Cells hold the same text as paragraphs; their alignment tells numbers from words and the padding
                   keeps text off the lines.
@@ -337,8 +337,8 @@ sections:
 
               - id: PrintMark-BlockLayouter-TableCaptions
                 title: >-
-                  The BlockLayouter shall lay out the caption of a table above it or below it as the theme says, with the
-                  label and the number of the table, and shall give no number to a table without a caption.
+                  The BlockLayouter shall lay out the caption of a table above it or below it as the theme says, with
+                  the label and the number of the table, and shall give no number to a table without a caption.
                 justification: |
                   Numbered captions let the text refer to tables, and the lists of tables are built from them.
                 tests:
@@ -378,9 +378,9 @@ sections:
 
               - id: PrintMark-BlockLayouter-FigureFallback
                 title: >-
-                  The BlockLayouter shall, for a picture that cannot be used, report the problem with its source and line
-                  and put a line of text that names the image in its place (or, for a diagram, its source as code), so
-                  that the rest of the document is laid out and the figure takes no number.
+                  The BlockLayouter shall, for a picture that cannot be used, report the problem with its source and
+                  line and put a line of text that names the image in its place (or, for a diagram, its source as code),
+                  so that the rest of the document is laid out and the figure takes no number.
                 justification: |
                   A missing or damaged picture must not stop a document, and the author needs to see what is missing
                   and where.
@@ -395,8 +395,8 @@ sections:
                   per signer with a line to sign on and a line to date on, with an optional title above the groups, and
                   shall add the blocks of a part after the heading that was laid out before them.
                 justification: |
-                  Approval blocks are what signing a controlled document is done on; they must look like the other tables
-                  of the document and be readable by assistive technology.
+                  Approval blocks are what signing a controlled document is done on; they must look like the other
+                  tables of the document and be readable by assistive technology.
                 tests:
                   - BlockLayouter_BuildSignatoryRows_Group_HeadingHeaderAndOneRowPerSigner
                   - BlockLayouter_BuildSignatoryRows_Title_PrintedAboveTheGroups
@@ -436,9 +436,9 @@ sections:
 
               - id: PrintMark-BlockLayouter-SignatoryContinuation
                 title: >-
-                  The BlockLayouter shall let the rows of a group share one flow that carries copies of the group heading
-                  and the column header, outside the document structure, for a page that continues the group, unless
-                  the theme turns repeating off.
+                  The BlockLayouter shall let the rows of a group share one flow that carries copies of the group
+                  heading and the column header, outside the document structure, for a page that continues the group,
+                  unless the theme turns repeating off.
                 justification: |
                   A signer table that rolls over to another page must still say which group and which columns it
                   shows, without the structure listing the headings twice.

@@ -54,15 +54,15 @@ sections:
                   the table when they do not add up to it, and shall lift a column that would be narrower than its
                   longest word to that width by taking the room from the columns that have more than they need.
                 justification: |
-                  Authors who give column widths in the source expect them to be followed, but not at the price of broken
-                  words where other columns have room.
+                  Authors who give column widths in the source expect them to be followed, but not at the price of
+                  broken words where other columns have room.
                 tests:
                   - TableLayouter_AllocateWidths_RelativeWidths_HonoredRenormalizedAndLifted
 
               - id: PrintMark-TableLayouter-NarrowTables
                 title: >-
-                  The TableLayouter shall, when even the narrowest widths do not fit, scale the columns down to the width
-                  of the table and tell the caller that words have to be broken.
+                  The TableLayouter shall, when even the narrowest widths do not fit, scale the columns down to the
+                  width of the table and tell the caller that words have to be broken.
                 justification: |
                   A table must never run past the margin, and the author must be told when the only way to fit it is to
                   break words between characters.

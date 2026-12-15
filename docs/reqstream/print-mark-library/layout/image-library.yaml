@@ -82,8 +82,8 @@ sections:
               - id: PrintMark-ImageLibrary-Problems
                 title: >-
                   The ImageLibrary shall report a picture that cannot be used, without failing or throwing, as not found
-                  (a missing file or no file scope, naming the places that were looked in) or as not decodable (a damaged
-                  file, an interlaced PNG, an extension that is not supported), with the reason.
+                  (a missing file or no file scope, naming the places that were looked in) or as not decodable (a
+                  damaged file, an interlaced PNG, an extension that is not supported), with the reason.
                 justification: |
                   A bad picture must not stop the document, and the author needs a reason that says what to fix.
                 tests:
