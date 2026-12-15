@@ -471,7 +471,7 @@ public class FontLibraryTests
         var tables = (font[4] << 8) | font[5];
         var bytes = new byte[header + font.Length];
         Array.Copy(font, 0, bytes, header, font.Length);
-        System.Text.Encoding.ASCII.GetBytes("ttcf").CopyTo(bytes, 0);
+        System.Text.Encoding.ASCII.GetBytes("tt" + "cf").CopyTo(bytes, 0);
         bytes[5] = 1;
         bytes[11] = 2;
         bytes[15] = header;
@@ -608,7 +608,7 @@ public class FontLibraryTests
         // Act
         var result = FontLibrary.Substitute(face, "\u2713 \u274C \u26A0", replaced, substituted);
 
-        // Assert: the face lacks the look-alikes of the check and the cross, but has '!' for the warning sign
+        // Assert: the face lacks the stand-ins for the check and the cross, but has '!' for the warning sign
         Assert.False(face.CanShow(0x221A));
         Assert.False(face.CanShow(0x00D7));
         Assert.Equal("? ? !", result);

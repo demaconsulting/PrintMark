@@ -17,10 +17,10 @@ sections:
                 title: >-
                   The ImageLibrary shall provide the PNG and JPEG pictures that a PDF file can embed (including palette
                   and 16-bit PNG files) unchanged and with their size in pixels, and shall keep the transparency of a
-                  PNG that has an alpha channel.
+                  PNG that has an alpha channel, for the pictures of figures and for the images of layers alike.
                 justification: |
                   Pictures of the document must reach the PDF file exactly as the author made them, and transparency
-                  must stay transparent.
+                  must stay transparent, whether the picture is in the text or on a cover page.
                 children:
                   - PrintMark-Shared-PdfKit-PngImages
                   - PrintMark-Shared-CanvasNet-RasterPictures
@@ -30,11 +30,13 @@ sections:
                   - ImageLibrary_TryGetPicture_PalettePng_Usable
                   - ImageLibrary_TryGetPicture_PngSubset_PassesThroughWhatPdfKitTakesAndDecodesTheRest
                   - ImageLibrary_TryGetPicture_Jpeg_PassedThrough
+                  - ImageLibrary_TryGet_PngWithAlpha_IsDecodedAndKeepsAlpha
+                  - ImageLibrary_TryGet_PlainPngJpegAndInterlacedPng_PassThroughOrReportTheFigureProblem
 
               - id: PrintMark-ImageLibrary-OtherRasters
                 title: >-
-                  The ImageLibrary shall make the pictures of other raster formats, and of the PNG and JPEG files that a
-                  PDF file cannot embed as they are, usable by decoding their pixels.
+                  The ImageLibrary shall make the pictures of other raster formats (BMP, GIF, and TIFF), and of the PNG
+                  and JPEG files that a PDF file cannot embed as they are, usable by decoding their pixels.
                 justification: |
                   Authors use the formats their tools produce; a picture should not be refused because of its encoding
                   when it can be shown.
@@ -42,15 +44,17 @@ sections:
                   - PrintMark-Shared-CanvasNet-PixelLimit
                 tests:
                   - ImageLibrary_TryGetPicture_Bmp_DecodedToPixels
+                  - ImageLibrary_TryGetPicture_GifAndTiff_DecodedToPixels
                   - ImageLibrary_TryGetPicture_PngWithAlpha_KeepsAlpha
                   - ImageLibrary_TryGetPicture_PngSubset_PassesThroughWhatPdfKitTakesAndDecodesTheRest
 
               - id: PrintMark-ImageLibrary-VectorPictures
                 title: >-
                   The ImageLibrary shall draw a vector picture (SVG) at a resolution that fits the width it is placed at
-                  and the dots per inch of the figure style, limited to a maximum width in pixels and in total pixels,
-                  shall keep a drawing whose resolution is close to the wanted one, and shall never redraw a raster
-                  picture.
+                  and the dots per inch of the figure style, limited to a maximum width in pixels and in total pixels
+                  (a very tall or very wide picture is drawn narrower than the usual minimum rather than larger than the
+                  limit), shall keep a drawing whose resolution is close to the wanted one, and shall never redraw a
+                  raster picture.
                 justification: |
                   A vector picture must be sharp in print without drawing more pixels than a page can use, and drawing
                   it again for every use wastes time.
@@ -59,6 +63,7 @@ sections:
                 tests:
                   - ImageLibrary_TryGetPicture_Svg_DrawnAtResolutionOfPlacedWidth
                   - ImageLibrary_TryGetPicture_Svg_WidthIsCapped
+                  - ImageLibrary_TargetWidth_ExtremeProportions_KeepsTheAreaLimit
                   - ImageLibrary_TryGetPicture_Svg_CloseResolutionKept_DpiFromStyle
                   - ImageLibrary_TryGetPicture_Raster_NotRedrawn
 
@@ -89,12 +94,14 @@ sections:
                 tests:
                   - ImageLibrary_TryGetPicture_Lookup_MarkdownFolderThenResourcePathThenAsWritten
                   - ImageLibrary_TryGetPicture_OutsideRoot_Refused
+                  - ImageLibrary_TryGetPicture_UnreadableCandidate_FallsBackToTheNextPlace
 
               - id: PrintMark-ImageLibrary-Problems
                 title: >-
                   The ImageLibrary shall report a picture that cannot be used, without failing or throwing, as not found
-                  (a missing file or no file scope, naming the places that were looked in) or as not decodable (a
-                  damaged file, an interlaced PNG, an extension that is not supported), with the reason.
+                  (a missing file or no file scope, naming the places that were looked in, or a file that exists in no
+                  place where it can be read, with the reason) or as not decodable (a damaged file or JPEG, an
+                  interlaced PNG, an extension that is not supported), with the reason.
                 justification: |
                   A bad picture must not stop the document, and the author needs a reason that says what to fix.
                 children:
@@ -102,7 +109,9 @@ sections:
                 tests:
                   - ImageLibrary_TryGetPicture_MissingFile_ImageNotFound
                   - ImageLibrary_TryGetPicture_NoScope_ImageNotFound
+                  - ImageLibrary_TryGetPicture_OnlyUnreadableCandidate_ReportsCannotBeRead
                   - ImageLibrary_TryGetPicture_InterlacedPng_NotDecodable
+                  - ImageLibrary_TryGetPicture_MalformedJpeg_NotDecodable
                   - ImageLibrary_TryGetPicture_DamagedPng_ReportedAsDamaged
                   - ImageLibrary_TryGetPicture_CorruptFile_NoCrashAndProblem
                   - ImageLibrary_TryGetPicture_UnsupportedExtension_NotDecodable
@@ -117,3 +126,14 @@ sections:
                 tests:
                   - ImageLibrary_TryGetPicture_SameSourceTwice_Cached
                   - ImageLibrary_TryGetPicture_FileAddedLater_StillMissing
+
+              - id: PrintMark-ImageLibrary-Independence
+                title: >-
+                  The ImageLibrary shall give every request for the library without files a library of its own, so that
+                  the caches of one compilation are never shared with another that runs at the same time.
+                justification: |
+                  A library remembers every picture it draws and is not made for concurrent use; one shared instance
+                  would let compilations race on its caches and keep every diagram in memory for the life of the
+                  process.
+                tests:
+                  - ImageLibrary_None_EachCall_IsAnIndependentLibraryThatConcurrentCompilationsMayUse

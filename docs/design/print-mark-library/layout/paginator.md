@@ -27,14 +27,20 @@ The unit is a static class with no state. Its inputs are:
 - **`LayoutOptions`** (record): the numbering runs by name (style, start number, blank-page policy, and prefix), the
   side of the first physical page, whether page labels are written, the images that layers draw, and the number of
   passes after which the page numbers of a generated part are given up as unstable (5 by default).
-  `LayoutOptions.Default` is one arabic run `main` whose first page is a right-hand page, with no page labels.
+  `LayoutOptions.Default` is one arabic run `main` whose first page is a right-hand page, with no page labels. The
+  rule for page labels is one rule: every page is numbered in its run (a document without runs is one arabic run in
+  which a cover counts as page 1), and the ranges of PDF page labels are written from those runs exactly when the
+  options ask for labels (a project with page runs does); otherwise no labels are written and the viewer shows the
+  physical order.
 
 Internally an `Entry` is one row with its part, the template of the page it would start, whether it forces a break, and
 the side it must start on; a `PartPlan` is one part with the templates, content width, and rows that pass 1 decided; a
-`PageBuild` is one physical page while the layout is resolved. The widow and orphan limits come from the theme. The unit
-defines the tolerance for deciding that a row still fits (0.001 points) and the tolerance for comparing the content
-widths of two templates (0.01 points). Its result is the `PageLayout` of the *PageLayout Design*: pages of placed items
-with their identity and geometry, the label ranges, the outline, and the diagnostics.
+`PageBuild` is one physical page while the layout is resolved (its rows, template, part, role, run, whether it restarts
+the run or is blank, whether it takes a number, its number, and the stretch of the run since the last restart). The
+widow and orphan limits come from the theme. The unit defines the tolerance for deciding that a row still fits (0.001
+points) and the tolerance for comparing the content widths of two templates (0.01 points). Its result is the
+`PageLayout` of the *PageLayout Design*: pages of placed items with their identity and geometry, the label ranges, the
+outline, and the diagnostics.
 
 #### Key Methods
 
@@ -78,13 +84,16 @@ row are one rule, so a part and its first heading cause one break and at most on
 The rows are then split over pages. A page starts with its first row (always placed, even if it is taller than the
 content area, so that layout progresses) and takes the following rows while `used + gap + height` fits and no row forces
 a break. A page that continues a table starts with the repeated header rows of the table (decoration copies), which take
-their room first. If rows remain, the break is chosen as the latest position, not after the first row that does not fit,
+their room first; the row that continues the table then stands below them with its own space above (the space above
+the first row of a page is dropped only when no header is carried), and `used` counts that space. If rows remain, the
+break is chosen as the latest position, not after the first row that does not fit,
 at which a break is allowed: the row before the break must not ask to stay with the next row (headings do), and when the
 break lies inside a group of lines (a paragraph or a code block) at least as many lines as the orphan setting must stay
 above it and as many as the widow setting must move below it (two each by default). When no position is allowed the
 break is placed where the content stops fitting, so that layout always ends and no row is dropped. A row taller than the
 whole content area is placed alone at the top of a page and extends beyond the bottom of the content area; it is the
-only content that may leave the area. An empty document gets one empty page of the first template.
+only content that may leave the area. An empty document gets one empty page, which is the first page of its first part
+and so has the first-page template of that part when the part names one.
 
 The content area of a template lies between its margins; where its header or footer (with its rule) would reach into the
 margin area, the area is reduced at that edge so that content never overlaps it (`LayerPainters.ReservedHeight` gives
@@ -95,7 +104,9 @@ template of its part.
 
 A row that starts on a given side but would land on the other side of the book gets a blank page in front of it. The
 blank page uses the template that `defaults.blank-template` names (a template named `blank`, or else an empty copy of
-the template of the page before it, without header, footer, or layers); an undefined blank template is reported once as
+the template of the page before it, without header, footer, or layers), so a blank page carries exactly the header,
+footer, and layers that the blank template defines (a theme may mark its blank pages on purpose) and no content; an
+undefined blank template is reported once as
 `PM0023`. The side of a physical page follows from its index and the side of the first page. Pages are numbered by run:
 the first page of a run, and a page of a part that restarts the run, take the start number of the run; each further page
 takes the next number; a blank page takes no number when the blank policy of its run is to skip blanks. A run that the
@@ -139,8 +150,9 @@ repeated table header, which is decoration, gets none).
 
 The painter turns the header and footer of the template into rows of up to three cells with their rules (see
 *PageLayerPainter Design*). The fields are replaced, white space is folded into single spaces, the text is made showable
-(and reported through the layouter), and a text wider than its cell is shortened with an ellipsis. A line that is empty
-after this is omitted, and a template without header or footer produces none.
+(through `FurnitureContext.MakeShowable`, which forwards the reports of the layouter to the diagnostics of the page),
+and a text wider than its cell is shortened with an ellipsis. A line that is empty after this is omitted, and a template
+without header or footer produces none.
 
 #### Error Handling
 

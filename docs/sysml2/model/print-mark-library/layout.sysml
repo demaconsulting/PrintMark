@@ -18,6 +18,9 @@ package PrintMarkLibrary_LayoutSubsystem {
         metadata info : SoftwareInfo {
             testFiles = (
                 "test/DemaConsulting.PrintMark.Tests/Layout/LayoutSubsystemTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/LayoutSubsystemContentTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/FigureLayoutTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/TablePaginationTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/LayoutTestSupport.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/ThemedProjectTests.cs");
             designFiles = ("docs/design/print-mark-library/layout.md");

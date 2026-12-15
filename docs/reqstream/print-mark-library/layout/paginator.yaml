@@ -25,6 +25,7 @@ sections:
                 tests:
                   - Paginator_Paginate_PageSizes_UseThemeGeometryAndKeepContentInsideMargins
                   - Paginator_Paginate_RowsTallerThanPage_AreAllPlacedOnePerPage
+                  - Paginator_Paginate_ContinuedSignerRowAfterRepeatedHeading_FitsTheContentArea
 
               - id: PrintMark-Paginator-FurnitureClearance
                 title: >-
@@ -60,11 +61,13 @@ sections:
               - id: PrintMark-Paginator-EmptyDocument
                 title: >-
                   The Paginator shall give a document without content one page, which carries the running header and
-                  footer.
+                  footer, using the first-page template of the first part when that part names one.
                 justification: |
-                  An empty document still needs a page to be a valid document.
+                  An empty document still needs a page to be a valid document, and that page is the first page of its
+                  part like any other.
                 tests:
                   - Paginator_Paginate_EmptyDocument_HasOnePageWithOnlyHeaderAndFooter
+                  - Paginator_Paginate_EmptyPartWithFirstTemplate_PageUsesTheFirstPageTemplate
 
               - id: PrintMark-Paginator-KeepWithNext
                 title: >-
@@ -197,28 +200,70 @@ sections:
               - id: PrintMark-Paginator-PartStarts
                 title: >-
                   The Paginator shall start a part on a new page when the part asks for it (next page, right-hand page,
-                  or left-hand page), when it uses another page template than the part before it, when it is a cover,
-                  and when the style of its first heading asks for it, and shall insert a blank page in front of a
-                  part or heading that must begin on a right-hand or left-hand page that the flow would not reach, with
-                  at most one blank page for a part and its first heading together.
+                  or left-hand page), and shall let a part that asks for nothing continue on the page of the part before
+                  it.
                 justification: |
-                  Chapters of a printed book begin on right-hand pages, and covers and dividers stand alone; the
-                  author states this once and the flow must do it without leaving empty pages that were not needed.
+                  Chapters of a printed book begin on right-hand pages; the author states this once and the flow must do
+                  it without starting pages that were not asked for.
+                tests:
+                  - Paginator_Paginate_PartStartRules_NextAnyAndVerso
+                  - Paginator_Paginate_PartStartAndFirstPageSide_DecideBlankPages
+
+              - id: PrintMark-Paginator-PartStartTemplateChange
+                title: >-
+                  The Paginator shall start a part on a new page when it uses another page template than the part
+                  before it.
+                justification: |
+                  A page has one template, so a part with another page size or margins cannot share a page with the part
+                  before it.
+                tests:
+                  - Paginator_Paginate_PartWithOtherTemplate_StartsANewPage
+
+              - id: PrintMark-Paginator-PartStartCover
+                title: >-
+                  The Paginator shall start a cover on a page of its own and shall start the part after a cover on a new
+                  page.
+                justification: |
+                  A cover is a designed page that nothing else may share.
+                tests:
+                  - Paginator_Paginate_CoverPart_StandsAloneOnItsPage
+
+              - id: PrintMark-Paginator-PartStartHeading
+                title: >-
+                  The Paginator shall start a new page where the style of a heading asks for it (the next page, a
+                  right-hand page, or a left-hand page), also inside a part.
+                justification: |
+                  Chapters that begin on a new page are the style of the document, not of each part that holds them.
+                tests:
+                  - Paginator_Paginate_HeadingStyleStart_StartsPageAndSharesTheBlankPageWithThePartStart
+
+              - id: PrintMark-Paginator-PartStartBlankPage
+                title: >-
+                  The Paginator shall insert a blank page in front of a part or heading that must begin on a right-hand
+                  or left-hand page that the flow would not reach, and at most one blank page for a part and its first
+                  heading together.
+                justification: |
+                  The author states the side once and the flow must produce the blank pages that are needed, without
+                  leaving empty pages that were not.
                 tests:
                   - Paginator_Paginate_PartStartRecto_InsertsBlankPageWithoutFurniture
                   - Paginator_Paginate_PartStartAndFirstPageSide_DecideBlankPages
+                  - Paginator_Paginate_HeadingStyleStart_StartsPageAndSharesTheBlankPageWithThePartStart
 
               - id: PrintMark-Paginator-BlankPages
                 title: >-
-                  The Paginator shall give an inserted blank page the blank template of the theme (or an empty page of
-                  the size of the page before it), without header, footer, or content, and shall give it a number in its
-                  page run or not as the blank policy of the run says.
+                  The Paginator shall give an inserted blank page the blank template of the theme, with the header,
+                  footer, and layers that template itself defines (none when the theme names no blank template, in
+                  which case it is an empty page of the size of the page before it), and no content, and shall give it
+                  a number in its page run or not as the blank policy of the run says.
                 justification: |
-                  A blank page that carries a header looks like an error; whether it counts in the numbering depends on
-                  the
-                  publishing convention the author follows.
+                  A blank page that carries a header it did not ask for looks like an error, while a theme may mark its
+                  blank pages on purpose (for instance with the note that the page is blank); whether it counts in the
+                  numbering depends on the publishing convention the author follows.
                 tests:
                   - Paginator_Paginate_PartStartRecto_InsertsBlankPageWithoutFurniture
+                  - Paginator_Paginate_NoBlankTemplate_InsertedPageIsEmpty
+                  - Paginator_Paginate_ConfiguredBlankTemplate_CarriesItsOwnFooterOnly
                   - Paginator_Paginate_BlankPolicy_DecidesWhetherBlankPagesAreNumbered
 
               - id: PrintMark-Paginator-PageRuns
@@ -288,11 +333,11 @@ sections:
                   Bookmarks and links that jump inside a document are what make a long PDF file navigable; only the
                   layout knows on which page and at which height each heading is.
                 tests:
-                  - NavigationSubsystem_Layout_Headings_DefineOneDestinationEach
-                  - NavigationSubsystem_Layout_HeadingWithoutAnchor_GetsGeneratedDestination
-                  - NavigationSubsystem_Layout_NumberedHeadings_OutlineHasNumberAndText
-                  - NavigationSubsystem_Layout_UnnumberedHeadings_OutlineHasTextOnly
-                  - NavigationSubsystem_Layout_BookmarkDepthAndSwitch_LimitTheOutline
+                  - Paginator_Paginate_Headings_DefineOneDestinationEach
+                  - Paginator_Paginate_HeadingWithoutAnchor_GetsGeneratedDestination
+                  - Paginator_Paginate_NumberedHeadings_OutlineHasNumberAndText
+                  - Paginator_Paginate_UnnumberedHeadings_OutlineHasTextOnly
+                  - Paginator_Paginate_BookmarkDepthAndSwitch_LimitTheOutline
 
               - id: PrintMark-Paginator-LinkDestinations
                 title: >-
@@ -302,7 +347,7 @@ sections:
                   A link to another section or file of the document must jump to the page where the section is, not open
                   an address outside the file.
                 tests:
-                  - NavigationSubsystem_Layout_LinkToDestination_HasNodeWithDestination
+                  - Paginator_Paginate_LinkToDestination_HasNodeWithDestination
 
               - id: PrintMark-Paginator-TocSettling
                 title: >-
@@ -314,7 +359,7 @@ sections:
                   The table of contents shifts the content by its own pages, so its page numbers depend on its own
                   length; wrong page numbers in a table of contents are a defect readers notice at once.
                 tests:
-                  - NavigationSubsystem_TocSettling_MultiPageToc_PrintsRealLabels
-                  - NavigationSubsystem_TocSettling_RomanFrontRun_ShowsArabicLabelsOfContent
-                  - NavigationSubsystem_TocSettling_TooFewPasses_ReportsUnstableAndStillLaysOut
-                  - NavigationSubsystem_TocSettling_SameInput_SameLayout
+                  - Paginator_Paginate_MultiPageToc_PrintsRealLabels
+                  - Paginator_Paginate_RomanFrontRun_TocShowsArabicLabelsOfContent
+                  - Paginator_Paginate_TooFewTocPasses_ReportsUnstableAndStillLaysOut
+                  - Paginator_Paginate_GeneratedPartsOrNone_SameInputSameLayout

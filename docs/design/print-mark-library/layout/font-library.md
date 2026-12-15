@@ -29,10 +29,13 @@ process-wide instance without kerning. The font files are embedded resources nam
 with a kerning switch (the faces it hands out all kern or none does) and an optional `CustomFonts` set.
 
 `CustomFonts` is an immutable set of families by name (compared ignoring case), each with up to four faces (regular,
-bold, italic, bold italic) as loaded fonts. A family exists only when its regular face loaded. `CustomFonts.None` is the
+bold, italic, bold italic) as loaded fonts. A family exists only when its regular face loaded; a family that the theme
+defines but of which no regular face could be loaded is remembered as *unusable* (`IsUnusable`), so that the library
+can tell it from a name that nothing defines. `CustomFonts.None` is the
 empty set. A library keeps the faces it wrapped for a custom family in a concurrent dictionary keyed by the family as
 defined and the weight and slant that were asked for, so that one font file used for two requests is wrapped twice and
-each face reports the request it answers.
+each face reports the request it answers. `FontLibrary.BundledFamilies` is a read-only view of the three names (a
+`ReadOnlyCollection` over the shared array), so a caller cannot change the names that validate and resolve families.
 
 #### Key Methods
 
@@ -41,8 +44,11 @@ each face reports the request it answers.
 Returns the shared face. A custom family of the set wins over a bundled family of the same name; of a custom family the
 face that was asked for is returned, and a missing face falls back in a fixed order: the other slant of the same weight,
 the regular weight of the same slant, the regular face. Otherwise the family is matched ignoring case against the three
-bundled names. Preconditions: `family` is not null and names a custom or bundled family. Postcondition: repeated calls
-with equal arguments return the same instance.
+bundled names. A family that the theme defines but whose fonts could not be loaded (the problem was reported as `PM0018`
+when the fonts were loaded, and the diagnostic is kept) is drawn with the bundled sans-serif face of the weight and
+slant that were asked for, so that one unusable font file does not stop the document; the theme binder accepts the
+family because the theme defines it, so layout must be able to resolve it. Preconditions: `family` is not null and names
+a custom, bundled, or unusable family. Postcondition: repeated calls with equal arguments return the same instance.
 
 ##### FontFace.Pieces(text) and FontFace.Measure(text, size)
 
@@ -69,19 +75,26 @@ the arguments are not null.
 Walks the text by Unicode scalar value (a surrogate pair is one character). A character the face cannot show is looked
 up in a small table of substitutes for status symbols (the check marks U+2713, U+2714, U+2705, and U+2611 become the
 square root sign; the crosses U+2717, U+2718, U+274C, U+274E, and U+2612 become the multiplication sign; the warning
-sign and exclamation mark become `!`; invisible format characters such as the emoji selector U+FE0F and the zero-width
-joiner are dropped). When the table has an entry and the face can show the look-alike, the look-alike is written and the
-symbol is added to `substituted` (dropped characters are not reported); otherwise the character becomes `?` and its
-scalar value is added to `replaced`. White space that line breaking folds into spaces (`IsBreakingWhitespace`: any white
+sign and exclamation mark become `!`, and so on). When the table has an entry and the face can show the look-alike, the
+look-alike is written and the symbol is added to `substituted`; otherwise the character becomes `?` and its scalar
+value is added to `replaced`. Both are *reports*: a look-alike is a replacement too. Two groups of invisible characters
+are dropped without a report when the face has no glyph for them: the characters that only control breaking (the
+zero-width space U+200B, the word joiner U+2060, and the zero-width no-break space U+FEFF), which have nothing to show
+and are not unsupported characters; and the selectors and joiners (U+FE0E, U+FE0F, U+200C, U+200D) that directly follow
+a character that was itself replaced, which belong to that character. The same selector or joiner standing alone is an
+unsupported character like any other (a `?` and a report in `replaced`). White space that line breaking folds into
+spaces (`IsBreakingWhitespace`: any white
 space except the non-breaking spaces U+00A0, U+2007, and U+202F) is left alone because it is never drawn. A text without
 unshowable characters is returned as the same string instance. Preconditions: `face` and `text` are not null.
 `BlockLayouter.MakeShowable` reports `replaced` characters as `PM0008` (Warning) and `substituted` symbols as `PM0035`
-(Info), each once per distinct character.
+(Warning), each once per distinct character.
 
 #### Error Handling
 
 An unknown or null family is rejected with `ArgumentException` or `ArgumentNullException`: a theme that names a font
-that is not bundled or defined is an error that must surface, not be drawn with a guessed font. A font file missing from
+that is not bundled or defined is an error that must surface, not be drawn with a guessed font (the theme binder reports
+it before layout, so this is a defect guard). A family that the theme defines whose fonts failed to load is not unknown:
+it is drawn with the bundled sans-serif face, and the load problem stays reported. A font file missing from
 the assembly (a packaging defect) raises `InvalidOperationException` when the face is first requested. PdfKit validates
 the font when it is loaded; the bundled fonts are known to pass. A custom font that cannot be used is a problem of the
 theme and is handled locally: it is reported as `PM0018` and the other faces and families still load, so that one bad

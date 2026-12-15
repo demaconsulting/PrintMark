@@ -13,13 +13,16 @@ the same signers in a part and on a cover, and because the numbering lives here 
 
 - **`Signer`** (`Group`, `Number`, `Index`, `Fields`): one person who signs. `Group` is the identifier of the group,
   `Number` the one-based number over all groups of the document, `Index` the one-based place in the group, and `Fields`
-  the values by key (`name`, `role`, `company`, and any other key the author uses).
+  the values by key (`name`, `role`, `company`, and any other key the author uses), held as a read-only copy of the
+  dictionary it was made from.
 - **`SignerGroup`** (`Definition`, `Signers`): a group with its definition from the theme (`SignatoryGroup`) and its
-  signers, empty when the metadata lists none.
+  signers, empty when the metadata lists none, held as a read-only snapshot of the list it was made from.
 - The metadata entry of a group is a list or a single entry; an entry is a text (the name) or a map of values; a value
   that is a list or a map contributes its text leaves joined with commas.
 
-The class is static, has no state, and is thread safe.
+The class is static, has no state, and is thread safe. Signers and groups are immutable values: the dictionary and the
+list are copied when the value is made, so the signer that a part draws and the one that a cover layer draws cannot
+drift apart through a collection that someone still holds.
 
 #### Key Methods
 
@@ -35,6 +38,7 @@ warning (`PM0032`) that names the group. A group the metadata does not mention h
 
 Returns the groups whose identifiers are listed, in the original order and with their original numbers, or all groups
 for `null`. This is how a part or a cover layer shows some of the groups without renumbering the signers.
+Precondition: `groups` is not null.
 
 ##### SignatoryModel.Expand(pattern, signer)
 

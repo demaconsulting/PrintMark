@@ -694,14 +694,199 @@ public class LayoutSubsystemTests
     [Fact]
     public void LayoutSubsystem_Paginate_UnshowableCharacters_ReplacedAndReportedOnce()
     {
+        // Act: a character with no look-alike (twice), a status symbol, and a zero-width space that only controls breaking
+        var layout = Paginate(Doc(Para("check \u2603 and \u2603 \u2713"), Code("done \u2603"), Para("\U0001F600 break" + "\u200B" + "here")));
+
+        // Assert: replaced in place, each distinct character reported once as a warning, the break character (consumed by the line breaker) not reported
+        Assert.Equal(["check ? and ? \u221A", "done ?", "? break" + "here"], ContentLines(layout).ToArray());
+        Assert.Equal(3, layout.Diagnostics.Count);
+        Assert.All(layout.Diagnostics, diagnostic => Assert.Equal(DiagnosticSeverity.Warning, diagnostic.Severity));
+        Assert.Equal(["PM0035", "PM0008", "PM0008"], layout.Diagnostics.Select(diagnostic => diagnostic.Code).ToArray());
+        Assert.DoesNotContain(layout.Diagnostics, diagnostic => diagnostic.Message.Contains("U+200B", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Proves that characters that the fonts cannot show are reported in the running header and footer and in the text
+    ///     layers of the page templates, which are filled from fields, in the same way as in the text of the document.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_Paginate_UnshowableCharactersInFurniture_AreReported()
+    {
+        // Arrange
+        var theme = TemplateTheme("""
+            page-templates:
+              default:
+                size: letter
+                margins: {top: 72, bottom: 72, left: 72, right: 72}
+                header: {all: {center: "Snow \u2603"}}
+                footer: {all: {center: "Passed \u2713"}}
+                layers:
+                  - {id: note, kind: text, text: "Cloud \u2601", box: {left: 72, width: 200, top: 20, height: 20}}
+            """);
+
         // Act
-        var layout = Paginate(Doc(Para("check \u2603 and \u2603"), Code("done \u2603"), Para("\U0001F600")));
+        var layout = PaginateParts([new PartInput("a", 0, null, false, Doc(Para("Body.")))], theme);
 
         // Assert
-        Assert.Equal(["check ? and ?", "done ?", "?"], ContentLines(layout).ToArray());
-        Assert.Equal(2, layout.Diagnostics.Count);
-        Assert.All(layout.Diagnostics, diagnostic => Assert.Equal(DiagnosticSeverity.Warning, diagnostic.Severity));
-        Assert.Equal(["PM0008", "PM0008"], layout.Diagnostics.Select(diagnostic => diagnostic.Code).ToArray());
+        var codes = layout.Diagnostics.Select(diagnostic => (diagnostic.Code, diagnostic.Severity)).ToList();
+        Assert.Equal(2, codes.Count(code => code.Code == DiagnosticCodes.UnencodableCharacter && code.Severity == DiagnosticSeverity.Warning));
+        Assert.Single(layout.Diagnostics, diagnostic => diagnostic.Code == DiagnosticCodes.SymbolSubstituted && diagnostic.Severity == DiagnosticSeverity.Warning);
+        var texts = layout.Pages[0].Items.OfType<PlacedText>().Select(text => text.Text).ToList();
+        Assert.Contains("Snow ?", texts);
+        Assert.Contains("Passed \u221A", texts);
+        Assert.Contains("Cloud ?", layout.Pages[0].Items.OfType<PlacedTextBlock>().Select(block => block.Lines[0].Text));
+    }
+
+    /// <summary>
+    ///     Proves that mirrored margins with a gutter put the inside margin on the binding edge of both pages of an open
+    ///     book: on the left of a right-hand page and on the right of a left-hand page.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_Paginate_MirroredGutter_PutsTheInsideMarginOnTheBindingEdge()
+    {
+        // Arrange
+        var theme = TemplateTheme("""
+            page-templates:
+              default:
+                size: letter
+                margins: {top: 72, bottom: 72, left: 72, right: 72, gutter: 30, mirror: true}
+            """);
+
+        // Act: two pages, the first on the right-hand side of an open book
+        var layout = PaginateParts([new PartInput("a", 0, null, false, Doc(Para(Words(700))))], theme);
+
+        // Assert
+        Assert.True(layout.PageCount >= 2);
+        var recto = ContentOf(layout.Pages[0]);
+        var verso = ContentOf(layout.Pages[1]);
+        Assert.Equal(PageSide.Recto, layout.Pages[0].Identity!.Side);
+        Assert.Equal(72 + 30, recto.Min(text => text.Bounds.X), 0.01);
+        Assert.True(recto.Max(text => text.Bounds.Right) <= 612 - 72 + 0.01);
+        Assert.Equal(72, verso.Min(text => text.Bounds.X), 0.01);
+        Assert.True(verso.Max(text => text.Bounds.Right) <= 612 - 72 - 30 + 0.01);
+    }
+
+    /// <summary>
+    ///     Proves that a part that names a template the theme does not define, and a first-page template of another content
+    ///     width, are reported as errors and that the parts are still laid out.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_Paginate_TemplateProblems_AreReportedAndLayoutContinues()
+    {
+        // Arrange
+        var theme = TemplateTheme("""
+            page-templates:
+              default:
+                size: letter
+                margins: {top: 72, bottom: 72, left: 72, right: 72}
+              narrow:
+                inherits: default
+                margins: {left: 200}
+            """);
+        PartInput[] parts =
+        [
+            new("a", 0, "missing", false, Doc(Para("Unknown template."))),
+            new("b", 1, null, false, Doc(Para("Mismatched widths."))) { FirstTemplate = "narrow", Start = PartStart.Next }
+        ];
+
+        // Act
+        var layout = PaginateParts(parts, theme);
+
+        // Assert
+        Assert.Contains(layout.Diagnostics, d => d.Code == DiagnosticCodes.UnknownTemplate && d.Severity == DiagnosticSeverity.Error && d.Message.Contains("missing", StringComparison.Ordinal));
+        Assert.Contains(layout.Diagnostics, d => d.Code == DiagnosticCodes.GeometryMismatch && d.Severity == DiagnosticSeverity.Error);
+        Assert.Contains("Unknown template.", ContentLines(layout));
+        Assert.Contains("Mismatched widths.", ContentLines(layout));
+    }
+
+    /// <summary>
+    ///     Proves that text set in a family whose font files could not be used is still drawn, with the bundled sans-serif
+    ///     face, and that the reports of the failed load stay available.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_Paginate_FailedCustomFont_FallsBackToBundledFaceAndKeepsTheReport()
+    {
+        // Arrange: a theme font file that is not a font, and a body style set in that family
+        using var scratch = DemaConsulting.FileScope.ScratchDirectory.Create("printmark_test_");
+        File.WriteAllText(Path.Join(scratch.Path, "junk.ttf"), "this is not a font");
+        using var scope = DemaConsulting.FileScope.Scope.Trusted(scratch.Path);
+        var loadDiagnostics = new List<Diagnostic>();
+        var custom = CustomFonts.Load([new FontSpec("Brand", "junk.ttf", null, null, null)], scope, loadDiagnostics);
+        var theme = DefaultTheme();
+        var branded = theme with { Body = theme.Body with { Text = theme.Body.Text with { Family = "Brand" } } };
+
+        // Act
+        var layout = Paginator.Paginate(Doc(Para("Set in a family that failed to load.")), branded, new FontLibrary(false, custom), "T");
+
+        // Assert: the document is laid out in the bundled sans-serif face, and the failed load was reported
+        var line = ContentOf(layout.Pages[0]).Single();
+        Assert.Equal("Set in a family that failed to load.", line.Text);
+        Assert.All(line.Runs, run => Assert.Equal("Liberation Sans", run.Face.Family));
+        Assert.Contains(loadDiagnostics, d => d.Code == DiagnosticCodes.FontProblem && d.Severity == DiagnosticSeverity.Error && d.Message.Contains("junk.ttf", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Proves that a header and a footer whose first page is switched off (<c>first: none</c>) have neither their row
+    ///     nor their rule on the first page of the part, while the following pages keep both.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_Paginate_HeaderAndFooterFirstNone_FirstPageHasNoRowAndNoRule()
+    {
+        // Arrange
+        var theme = TemplateTheme("""
+            page-templates:
+              default:
+                size: letter
+                margins: {top: 72, bottom: 72, left: 72, right: 72}
+                header:
+                  rule: {style: single, color: "#444444", thickness: 1pt}
+                  all: {left: "Running head"}
+                  first: none
+                footer:
+                  rule: {style: single, color: "#444444", thickness: 1pt}
+                  all: {center: "Foot"}
+                  first: none
+            """);
+
+        // Act
+        var layout = PaginateParts([new PartInput("a", 0, null, false, Doc(Para(Words(1500))))], theme);
+
+        // Assert
+        Assert.True(layout.PageCount >= 2);
+        Assert.DoesNotContain(layout.Pages[0].Items, item => item is PlacedText { Role: ItemRole.Header or ItemRole.Footer });
+        Assert.Empty(layout.Pages[0].Items.OfType<PlacedRule>());
+        Assert.Equal(2, layout.Pages[1].Items.OfType<PlacedRule>().Count());
+        Assert.Contains(layout.Pages[1].Items, item => item is PlacedText { Role: ItemRole.Header });
+        Assert.Contains(layout.Pages[1].Items, item => item is PlacedText { Role: ItemRole.Footer });
+    }
+
+    /// <summary>
+    ///     Proves that when the cells of a header row are together wider than the content frame they stay inside the
+    ///     frame and do not run into each other.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_Paginate_OverfullHeaderRow_CellsStayInsideTheFrame()
+    {
+        // Arrange
+        var wide = new string('x', 80);
+        var theme = TemplateTheme($$$"""
+            page-templates:
+              default:
+                size: letter
+                margins: {top: 72, bottom: 72, left: 72, right: 72}
+                header: {all: {left: "{{{wide}}}", center: "Middle", right: "{{{wide}}}"}}
+            """);
+
+        // Act
+        var layout = PaginateParts([new PartInput("a", 0, null, false, Doc(Para("Body.")))], theme);
+
+        // Assert
+        var cells = layout.Pages[0].Items.OfType<PlacedText>().Where(text => text.Role == ItemRole.Header).OrderBy(text => text.Bounds.X).ToList();
+        Assert.Equal(3, cells.Count);
+        Assert.All(cells, cell => Assert.InRange(cell.Bounds.X, 72 - 0.01, 540 + 0.01));
+        Assert.All(cells, cell => Assert.InRange(cell.Bounds.Right, 72 - 0.01, 540 + 0.01));
+        Assert.True(cells[1].Bounds.X >= cells[0].Bounds.Right + 11.99);
+        Assert.True(cells[2].Bounds.X >= cells[1].Bounds.Right + 11.99);
     }
 
     /// <summary>

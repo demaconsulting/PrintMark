@@ -28,6 +28,10 @@ columns that already have room, or an exception for any of the inputs listed is 
 - `TableLayouter_MeasureColumns_SpanningCell_SpreadsExcessEvenly`: a spanning cell widens its columns evenly by what
   they lack.
 - `TableLayouter_MeasureColumns_SpanningCellThatFits_ChangesNothing`: a spanning cell that fits changes nothing.
+- `TableLayouter_MeasureColumns_SpanBeyondLastColumnOrCellOutsideTable_UsesExistingColumnsOnly`: a span that reaches
+  past the last column counts for the existing column only, and cells that start outside the table change nothing.
+- `TableLayouter_NullArguments_ThrowArgumentNullException`: missing cells and missing narrowest or widest widths are
+  rejected.
 - `TableLayouter_AllocateWidths_ContentFits_NaturalOrStretched`: columns get their widest width, or are stretched in
   proportion for a full-width table.
 - `TableLayouter_AllocateWidths_NoColumns_Empty`: a table without columns gets no widths.

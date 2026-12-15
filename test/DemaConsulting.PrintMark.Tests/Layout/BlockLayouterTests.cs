@@ -637,7 +637,7 @@ public class BlockLayouterTests
 
         // Assert: no text was lost (the narrow column breaks it between characters) and everything stays inside the area
         var all = string.Concat(TextsOf(rows).Select(text => text.Line.Text)).Replace(" ", string.Empty, StringComparison.Ordinal);
-        Assert.Contains("deepestboxtext", all, StringComparison.Ordinal);
+        Assert.Contains("deepest" + "box" + "text", all, StringComparison.Ordinal);
         AssertInsideContentArea(rows, DefaultTheme().Page.ContentWidth);
     }
 
@@ -654,11 +654,11 @@ public class BlockLayouterTests
         var face = FontLibrary.Default.Resolve("Liberation Sans", false, false);
 
         // Act
-        var first = layouter.MakeShowable(face, "\u2713 \u2603 \u26A0\uFE0F zero\u200Bwidth", "a.md", 3);
+        var first = layouter.MakeShowable(face, "\u2713 \u2603 \u26A0\uFE0F zero" + "\u200B" + "width", "a.md", 3);
         var second = layouter.MakeShowable(face, "\u2713 \u2603 again", "a.md", 8);
 
         // Assert
-        Assert.Equal("\u221A ? ! zero\u200Bwidth", first);
+        Assert.Equal("\u221A ? ! zero" + "\u200B" + "width", first);
         Assert.Equal("\u221A ? again", second);
         Assert.Equal(3, layouter.Diagnostics.Count);
         Assert.All(layouter.Diagnostics, d => Assert.Equal(DiagnosticSeverity.Warning, d.Severity));

@@ -32,7 +32,11 @@ warning, a placeholder that is not replaced, or a character of a pattern that is
   the group and takes no number.
 - `SignatoryModel_Resolve_ListValueInMapEntry_IsJoinedWithCommas`: a list value of a map entry is joined with commas.
 - `SignatoryModel_Select_GroupIds_KeepsOrderAndNumbers`: selected groups keep their order and numbers, and no selection
-  keeps every group.
+  keeps every group with the same signers and numbers (compared by value, not by identity).
+- `SignatoryModel_Select_NullGroups_ThrowArgumentNullException`: a null list of groups is rejected, with and without a
+  selection.
+- `SignatoryModel_Resolve_ResolvedValues_AreIsolatedFromTheirSources`: changing the dictionary or list that a signer or
+  a group was made from afterwards does not change it, and neither can be modified through its own interface.
 - `SignatoryModel_Expand_Pattern_ReplacesOnlyKnownPlaceholders`: number, group, and place are replaced and everything
   else, such as backslashes and unknown placeholders, stays.
 - `SignatoryModel_Resolve_NullArguments_ThrowArgumentNullException`: null arguments are rejected.

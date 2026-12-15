@@ -38,9 +38,11 @@ The subsystem has eleven units. In the order in which data flows through them:
 The central design choice is that layout produces a *complete description of the pages* (positions in points from the
 top-left corner, fonts, colors, structure, page numbers, labels, and bookmarks) and nothing else. The renderer needs no
 knowledge of Markdown, themes, or line breaking; layout needs no knowledge of PDF. Because `Paginator.Paginate` is a
-pure function of the parts, the theme, the fonts, the metadata, and the options, the pages of a document that has a
-table of contents can be laid out again with the page numbers of the previous pass until they settle, and new block
-kinds add row and item kinds without changing the renderer's view of a page.
+pure function of its arguments (the parts, the theme, the fonts, the metadata, the options, and the image library that
+the options carry, which reads the pictures of figures and layers through the file scope), the same inputs with the
+same files behind them always give the same pages. A document that has a table of contents can therefore be laid out
+again with the page numbers of the previous pass until they settle, and new block kinds add row and item kinds without
+changing the renderer's view of a page.
 
 ### Interfaces
 
@@ -77,21 +79,27 @@ split where the widow and orphan settings leave enough lines on each side). If n
 breaks where the content stops fitting, so that layout always ends and no row is dropped. A row that is taller than the
 whole content area is placed alone at the top of a page and extends beyond the bottom of the content area; it is the
 only content that may leave the area. A part that must start on a given side of an open book gets a blank page in front
-of it when the flow would not reach that side. In pass 2 it gives every page its identity and number, places the rows of
+of it when the flow would not reach that side; the blank page has the furniture that the blank template of the theme
+defines (none when the theme names no blank template) and no content. In pass 2 it gives every page its identity and
+number, places the rows of
 each page, adds the link rectangles and destinations, and has `PageLayerPainter` paint the layers, header, and footer
 with the fields of the page filled in. A document with a generated table of contents or list is laid out again with the
 page numbers that the last pass printed until they are the real ones.
 
-Nested content (lists and quotations) is moved in from the left by an indent that is reduced when the nesting has used
-up the width, so that content stays between the margins however deeply it is nested. Code blocks keep every character,
-space, and blank line as written (tabs are expanded to stops of four columns), and a line longer than the panel is
-wrapped at the content edge instead of being clipped; the panel stays continuous over the wrapped lines and over page
-breaks.
+Nested content (lists, quotations, and admonitions) is moved in from the left by an indent that is reduced when the
+nesting has used up the width, so that content stays between the margins however deeply it is nested and never extends
+past the right edge of the box it is in. Code blocks keep every character, space, and blank line as written (tabs are
+expanded to stops of four columns). One wrapping policy holds for code at every level: a line longer than the panel is
+wrapped at its spaces and continues under a hanging indent where it has spaces to break at, and is cut between
+characters only where a word does not fit; it is never clipped, and the panel stays continuous over the wrapped lines
+and over page breaks.
 
 `BlockLayouter` flattens inline content into text items (applying emphasis, strong, strikethrough, code, and link
 styles), asks `LineBreaker` for lines, and measures through `FontFace`. Characters that a face cannot show are replaced
-through `FontLibrary.Substitute` before measuring, and each distinct character is reported once, so that measured and
-drawn text agree and the PDF file never contains an empty glyph. With kerning on, `FontFace.Measure` measures words with
+through `FontLibrary.Substitute` before measuring (also in the running header and footer and the text of layers, whose
+reports `FurnitureContext.MakeShowable` forwards to the diagnostics of the page), and each distinct character is
+reported once as a warning, so that measured and drawn text agree and the PDF file never contains an empty glyph. With
+kerning on, `FontFace.Measure` measures words with
 the pairs of the font and never across a space, so that the width of a line is the sum of its words and spaces and the
 renderer can draw what was measured.
 
@@ -100,5 +108,13 @@ The units depend on each other in one direction only, except for one pair: `Pagi
 `FontLibrary`, `BlockLayouter`, and `PageLayout`, and the row placement of `Paginator` (a static function that places
 the signatory rows of a layer); `BlockLayouter` uses `LineBreaker`, `TableLayouter`, `ImageLibrary`, `SignatoryModel`,
 `FontLibrary`, and `PageLayout`; `LineBreaker` uses `FontLibrary` and `PageLayout`; `PageLayout` uses `FontLibrary`;
-`FontLibrary` uses nothing in the subsystem. The subsystem has no state beyond the loaded fonts, needs no
-initialization, and needs no disposal.
+`FontLibrary` uses nothing in the subsystem.
+
+The subsystem keeps state of three kinds only. The loaded fonts (`FontLibrary.Default` holds the bundled faces for the
+life of the process; fonts are immutable, so sharing them is safe, and a library made for a compilation adds the custom
+fonts of its theme, which were read through the file scope when the project was loaded). The `ImageLibrary` of one
+compilation, which keeps the file scope that pictures are read through and the pictures it decoded; it is not shared
+between compilations. And the state of one `BlockLayouter` run (numbers, reported characters and styles, the outline),
+which `Reset` clears completely. Because pictures are read through the file scope when the pages are laid out, a layout
+depends on the files that figures and layers name as well as on its arguments, and on nothing else. The subsystem needs
+no initialization and no disposal.

@@ -281,8 +281,28 @@ public class FigureLayoutTests
     }
 
     /// <summary>
-    ///     Proves that a caption below a picture that wraps over several lines stays together with the picture: every
-    ///     row but the last one of the caption keeps with the row after it, and a page break never splits the caption.
+    ///     Proves that a caption below a picture that wraps over several lines stays together with the picture at the level
+    ///     of the rows: the picture and every row but the last one of the caption keep with the row after them.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_FigureFlow_MultiLineCaptionBelow_KeepsAllLinesTogether()
+    {
+        // Arrange
+        using var workspace = new FigureWorkspace();
+        workspace.Write("pic.png", TestImages.Png(300, 400));
+
+        // Act
+        var rows = workspace.Rows($"![{LayoutTestSupport.Words(70)}](pic.png)\n");
+
+        // Assert
+        Assert.True(rows.Count > 2, "the caption wraps");
+        Assert.All(rows.Take(rows.Count - 1), row => Assert.True(row.KeepWithNext));
+        Assert.False(rows[^1].KeepWithNext);
+    }
+
+    /// <summary>
+    ///     Proves that a caption below a picture that wraps over several lines is never split from the picture by a page
+    ///     break, whatever comes before them.
     /// </summary>
     [Fact]
     public void LayoutSubsystem_FigureFlow_MultiLineCaptionBelow_NeverSplitFromPictureAcrossPages()
@@ -291,13 +311,7 @@ public class FigureLayoutTests
         using var workspace = new FigureWorkspace();
         workspace.Write("pic.png", TestImages.Png(300, 400));
         var caption = LayoutTestSupport.Words(70);
-        var rows = workspace.Rows($"![{caption}](pic.png)\n");
         var rolled = false;
-
-        // Assert (rows): the picture and every caption line but the last keep with the next row
-        Assert.True(rows.Count > 2, "the caption wraps");
-        Assert.All(rows.Take(rows.Count - 1), row => Assert.True(row.KeepWithNext));
-        Assert.False(rows[^1].KeepWithNext);
 
         for (var paragraphs = 1; paragraphs <= 30; paragraphs++)
         {

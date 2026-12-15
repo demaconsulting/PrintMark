@@ -21,20 +21,23 @@ contain, or stretch), and the `Area` of the page layout for rectangles.
 
 #### Key Methods
 
-##### BoxMath.Resolve(box, page, content, autoWidth, autoHeight)
+##### BoxMath.Resolve(box, page, content, autoWidth, autoHeight, fontSize)
 
 Resolves a box to a rectangle in points from the top-left corner of the page. The reference rectangle is the page or the
-content frame as the box says. For an edge box each axis is resolved on its own: a percentage is a part of the extent of
-the reference along that axis; when the start and the end distance are given, the size is what lies between them; when
-only one distance is given, the size is the given size, else the automatic size, else what is left of the reference from
-that distance; when no distance is given, the box starts at the beginning of the reference and has the given size, else
-the automatic size, else the whole extent. The automatic size is what the caller passes (the height of text, or the
-width of a rotated text), null for none. For an anchor box the size is the given size, else the automatic size, else the
-extent of the reference; the anchor names the horizontal and vertical side (left, center, or right and top, middle, or
-bottom), and the offsets always move inward: the box moves right and down from a left or top anchor, left and up from a
-right or bottom anchor, and from the center it is centered and shifted right and down by the offsets. A box that is not
-an edge or anchor box is the reference itself. Postcondition: no size is negative; a distance that leaves no room gives
-size 0.
+content frame as the box says. A length in `em` is a multiple of `fontSize`, which the caller gives (the painter passes
+the size of the body text of the theme in force; the default is 11 points, `DefaultFontSize`, for callers that give
+none). Offsets move inward from the edge or anchor they refer to, so a negative distance from an edge, or a negative
+offset from an anchor, counts as zero and the box never lies outside its reference. For an edge box each axis is
+resolved on its own: a percentage is a part of the extent of the reference along that axis; when the start and the end
+distance are given, the size is what lies between them; when only one distance is given, the size is the given size,
+else the automatic size, else what is left of the reference from that distance; when no distance is given, the box
+starts at the beginning of the reference and has the given size, else the automatic size, else the whole extent. The
+automatic size is what the caller passes (the height of text, or the width of a rotated text), null for none. For an
+anchor box the size is the given size, else the automatic size, else the extent of the reference; the anchor names the
+horizontal and vertical side (left, center, or right and top, middle, or bottom), and the offsets always move inward:
+the box moves right and down from a left or top anchor, left and up from a right or bottom anchor, and from the center
+it is centered and shifted right and down by the offsets. A box that is not an edge or anchor box is the reference
+itself. Postcondition: no size is negative; a distance that leaves no room gives size 0.
 
 ##### BoxMath.FitImage(box, imageWidth, imageHeight, fit, focusX, focusY)
 
@@ -47,8 +50,9 @@ caller clips a cover picture to the box. Preconditions: the image size is positi
 
 #### Error Handling
 
-N/A - the functions are total: any box and any sizes give a rectangle, a missing size has a rule, and a negative size is
-clamped to zero, so that a theme with an impossible box draws nothing at that place instead of failing.
+N/A - the functions are total: any box and any sizes give a rectangle, a missing size has a rule, and a negative size or
+a negative offset is clamped to zero, so that a theme with an impossible box draws nothing at that place (or stays on
+the page) instead of failing.
 
 #### Dependencies
 

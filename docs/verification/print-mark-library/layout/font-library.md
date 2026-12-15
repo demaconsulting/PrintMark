@@ -34,6 +34,8 @@ stops the other faces from loading is a failure.
   canonical face.
 - `FontLibrary_Resolve_UnknownOrNullFamily_ThrowsArgumentException`: an unknown family and a null family are rejected.
 - `FontLibrary_BundledFamilies_ListsTheThreeFamilies`: the three family names are listed.
+- `FontLibrary_BundledFamilies_CallerCannotChangeTheSharedList`: the list is a read-only view, not the backing array: an
+  attempt to assign an element fails and the names and the resolution of families are unchanged.
 - `FontLibrary_Measure_Text_ScalesWithSizeAndIsAdditiveAndRepeatable`: width doubles with the size, equals the sum of
   the widths of the parts, repeats, and is 0 for empty text.
 - `FontLibrary_Measure_BoldAndMono_DifferByStyleAndPitch`: bold text is wider and the fixed-pitch family gives equal
@@ -47,9 +49,17 @@ stops the other faces from loading is a failure.
 - `FontLibrary_Substitute_UnshowableCharacters_AreReplacedByQuestionMarkAndReported`: unshowable characters, including
   one outside the basic plane, become one question mark each and are reported in order.
 - `FontLibrary_Substitute_StatusSymbols_AreReplacedByLookAlikes`: check marks, crosses, and the warning sign become the
-  substitutes in every bundled family, are reported as substituted, and the emoji selector is dropped silently.
+  substitutes in every bundled family, are reported as substituted, and the emoji selector that follows a replaced
+  symbol is dropped without a report of its own.
 - `FontLibrary_Substitute_LookAlikeMissingInFace_FallsBackToQuestionMark`: a symbol without a table entry becomes a
   question mark while a neighboring symbol with an entry is substituted.
+- `FontLibrary_Substitute_StatusSymbolsWithoutLookAlikeInFace_BecomeQuestionMarksAndAreReported`: with a face that has
+  neither the square root sign nor the multiplication sign (the ASCII-only CFF test font) a check mark and a cross
+  become question marks and are reported as replaced with their own code points, none as substituted, while the warning
+  sign still becomes `!`.
+- `FontLibrary_Substitute_InvisibleFormatCharacters_AreDroppedOnlyWhenBreakOnlyOrPartOfASymbol`: the word joiner and
+  the zero-width no-break space vanish without a report, a selector after a replaced symbol goes with it, and the same
+  selector standing alone is replaced by a question mark and reported.
 - `FontLibrary_Substitute_BreakingWhitespaceAndNoCollection_LeavesWhitespaceAlone`: tabs, line feeds, and wide spaces
   survive and replacement works without a collection.
 - `FontLibrary_Substitute_NullArguments_ThrowArgumentNullException`: null face and null text are rejected.
@@ -66,3 +76,11 @@ stops the other faces from loading is a failure.
 - `FontLibrary_CustomFonts_Load_UnusableFiles_AreReportedAndTheRestLoads`: a file that is not a font, a file that does
   not exist, and a family whose regular face is unusable are each an error that names the file, the family with a good
   regular face keeps it and the families without one are not defined.
+- `FontLibrary_CustomFonts_Load_CollectionLicenseAndFormatProblems_AreReportedWithTheirSeverity`: a font collection
+  (a file made from the bundled font by wrapping it in a collection header with two faces), a font whose license
+  forbids embedding (the license bits of the bundled font set to restricted), and a web font (WOFF, which PdfKit does
+  not support) are each an error that names the file and the reason; a font whose license forbids subsetting is
+  defined and reported as information that it is embedded whole; the good CFF family still loads.
+- `FontLibrary_Resolve_FamilyWhoseFontsFailedToLoad_FallsBackToTheBundledSansFace`: a family of the theme whose only
+  font file is not a font is resolved (by any case) to the bundled sans-serif face of the requested weight and slant,
+  the diagnostic of the failed load is kept, and a family that nothing defines is still rejected.

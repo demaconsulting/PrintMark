@@ -198,11 +198,68 @@ public class BoxMathTests
     }
 
     /// <summary>
+    ///     Proves that a picture that covers its box fills the box in both directions with the proportions kept: a wide
+    ///     picture in a square box is as high as the box and wider than it, centered.
+    /// </summary>
+    [Fact]
+    public void BoxMath_FitImage_Cover_FillsTheBoxKeepingProportions()
+    {
+        // Arrange: a wide image 200 x 100 in a square box 100 x 100 at (10, 20), and a tall one 100 x 200
+        var box = new Area(10, 20, 100, 100);
+
+        // Act
+        var wide = BoxMath.FitImage(box, 200, 100, ImageFit.Cover, 0.5, 0.5);
+        var tall = BoxMath.FitImage(box, 100, 200, ImageFit.Cover, 0.5, 0.5);
+
+        // Assert
+        Assert.Equal(new Area(-40, 20, 200, 100), wide);
+        Assert.Equal(new Area(10, -30, 100, 200), tall);
+        Assert.Equal(2.0, wide.Width / wide.Height, 6);
+        Assert.Equal(0.5, tall.Width / tall.Height, 6);
+    }
+
+    /// <summary>
+    ///     Proves that a picture that is contained in its box is all inside the box with the proportions kept, at the
+    ///     largest size that fits.
+    /// </summary>
+    [Fact]
+    public void BoxMath_FitImage_Contain_ShowsAllOfThePictureKeepingProportions()
+    {
+        // Arrange
+        var box = new Area(10, 20, 100, 100);
+
+        // Act
+        var wide = BoxMath.FitImage(box, 200, 100, ImageFit.Contain, 0.5, 0.5);
+        var tall = BoxMath.FitImage(box, 100, 200, ImageFit.Contain, 0.5, 0.5);
+
+        // Assert
+        Assert.Equal(new Area(10, 45, 100, 50), wide);
+        Assert.Equal(new Area(35, 20, 50, 100), tall);
+    }
+
+    /// <summary>
+    ///     Proves that a stretched picture is exactly the box, whatever its proportions, and so is a picture of no size.
+    /// </summary>
+    [Fact]
+    public void BoxMath_FitImage_Stretch_IsTheBox()
+    {
+        // Arrange
+        var box = new Area(10, 20, 100, 60);
+
+        // Act / Assert
+        Assert.Equal(box, BoxMath.FitImage(box, 200, 100, ImageFit.Stretch, 0.5, 0.5));
+        Assert.Equal(box, BoxMath.FitImage(box, 30, 300, ImageFit.Stretch, 0, 1));
+        Assert.Equal(box, BoxMath.FitImage(box, 0, 0, ImageFit.Cover, 0.5, 0.5));
+    }
+
+    /// <summary>
     ///     Proves that the focus chooses which part of an overflowing image stays visible.
     /// </summary>
     [Theory]
     [InlineData(0.0, 10)]
     [InlineData(1.0, -90)]
+    [InlineData(-3.0, 10)]
+    [InlineData(5.0, -90)]
     public void BoxMath_FitImage_CoverFocus(double focus, double expectedLeft)
     {
         // Arrange

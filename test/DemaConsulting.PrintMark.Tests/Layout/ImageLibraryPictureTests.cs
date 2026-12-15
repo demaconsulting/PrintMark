@@ -509,7 +509,7 @@ public class ImageLibraryPictureTests
     {
         // Arrange: a 1 by 1 picture of each family
         using var scratch = ScratchDirectory.Create("printmark_test_");
-        scratch.Write(name, name.EndsWith(".gif", StringComparison.Ordinal) ? Convert.FromBase64String("R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==") : TinyTiff());
+        scratch.Write(name, name.EndsWith(".gif", StringComparison.Ordinal) ? TinyGif() : TinyTiff());
         var library = new ImageLibrary(scratch.Scope, []);
 
         // Act
@@ -520,6 +520,17 @@ public class ImageLibraryPictureTests
         Assert.Equal((1, 1), (picture.PixelWidth, picture.PixelHeight));
         Assert.False(picture.IsVector);
     }
+
+    /// <summary>
+    ///     Makes a GIF file of one white pixel (a 1x1 image with a two-entry color table).
+    /// </summary>
+    /// <returns>The bytes of the file.</returns>
+    private static byte[] TinyGif() =>
+    [
+        0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0x01, 0x00, 0x01, 0x00, 0x80, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0x00, 0x00, 0x00,
+        0x21, 0xF9, 0x04, 0x01, 0x00, 0x00, 0x00, 0x00, 0x2C, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0x02,
+        0x02, 0x44, 0x01, 0x00, 0x3B
+    ];
 
     /// <summary>
     ///     Makes a baseline TIFF file of one red pixel (uncompressed 8-bit RGB, little endian).

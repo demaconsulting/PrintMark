@@ -16,7 +16,9 @@ sections:
                 title: >-
                   The TableLayouter shall determine for every column the narrowest width (the longest unbreakable word
                   of its cells) and the widest width (the longest cell on one line) that its cells need, where a cell
-                  that spans several columns widens them evenly and only by what they lack.
+                  that spans several columns widens them evenly and only by what they lack (a span that reaches past the
+                  last column counts for the columns that exist, and a cell outside the table is ignored), and shall
+                  reject a missing list of cells or missing widths.
                 justification: |
                   Column widths must follow the content: a column too narrow for its longest word breaks words, and a
                   spanning cell must be able to show its text without distorting columns that already have room.
@@ -24,6 +26,8 @@ sections:
                   - TableLayouter_MeasureColumns_SingleCells_WidestCellDecides
                   - TableLayouter_MeasureColumns_SpanningCell_SpreadsExcessEvenly
                   - TableLayouter_MeasureColumns_SpanningCellThatFits_ChangesNothing
+                  - TableLayouter_MeasureColumns_SpanBeyondLastColumnOrCellOutsideTable_UsesExistingColumnsOnly
+                  - TableLayouter_NullArguments_ThrowArgumentNullException
 
               - id: PrintMark-TableLayouter-FittingTables
                 title: >-
