@@ -26,37 +26,63 @@ sections:
               - PrintMark-CompileCommand-WritesOutput
             tests:
               - CliSubsystem_CompileFlow_ContextAndCompileCommand_WritesPdf
+              - CliSubsystem_CompileFlow_TwoFilesAndNewOutputFolder_JoinsInOrderCreatesFolderAndReplacesOutput
 
           - id: PrintMark-Cli-OutputFile
             title: >-
-              The Cli subsystem shall write the PDF file to the output file named with `-o` or `--output`, create
-              its folder when it does not exist, and replace an existing file only when the compilation succeeds.
+              The Cli subsystem shall write the PDF file to the output file named with `-o` or `--output`, and create
+              its folder when it does not exist.
             justification: |
-              The user names the file to write. Replacing it only on success keeps the last good document when a
-              rebuild fails.
+              The user names the file to write, and creating the folder spares a separate step.
             children:
               - PrintMark-Context-Output
               - PrintMark-CompileCommand-OutputFolder
-              - PrintMark-CompileCommand-OutputCommit
             tests:
               - CliSubsystem_CompileFlow_ContextAndCompileCommand_WritesPdf
+              - CliSubsystem_CompileFlow_TwoFilesAndNewOutputFolder_JoinsInOrderCreatesFolderAndReplacesOutput
+
+          - id: PrintMark-Cli-OutputReplace
+            title: >-
+              The Cli subsystem shall replace an existing output file only when the compilation succeeds, and leave
+              the existing file unchanged when it fails.
+            justification: |
+              Replacing the file only on success keeps the last good document when a rebuild fails.
+            children:
+              - PrintMark-CompileCommand-OutputCommit
+            tests:
+              - CliSubsystem_CompileFlow_TwoFilesAndNewOutputFolder_JoinsInOrderCreatesFolderAndReplacesOutput
+              - CliSubsystem_CompileErrors_DuplicateInputAndBadOptionValues_ExitOneAndKeepOutput
 
           - id: PrintMark-Cli-CompileOptions
             title: >-
               The Cli subsystem shall apply the title, author, subject, keywords, and language of the command line
-              to the compilation, and the `--meta` values as metadata of the document.
+              to the compilation.
             justification: |
               The document metadata is the choice that an author makes for a document. It must reach the compiler
               exactly as given, with a clear error for a value that cannot be used.
             children:
               - PrintMark-Context-DocumentOptions
               - PrintMark-Context-Keywords
-              - PrintMark-Context-Meta
               - PrintMark-CompileCommand-Options
               - PrintMark-CompileCommand-OptionRejected
             tests:
               - CliSubsystem_CompileFlow_AllOptions_ReachPdf
               - CliSubsystem_ProjectFlow_ContextAndCompileCommand_CompilesProjectWithOverrides
+
+          - id: PrintMark-Cli-Meta
+            title: >-
+              The Cli subsystem shall apply the `--meta` values of the command line as metadata of the document, for
+              Markdown files and for a project, so that a `--meta` value reaches the PDF file and beats the front matter
+              of the files and the metadata of a project.
+            justification: |
+              A build script sets a value such as a version or a subject without editing a file, and the option must
+              not depend on how the document is named on the command line.
+            children:
+              - PrintMark-Context-Meta
+              - PrintMark-CompileCommand-StrictFiles
+            tests:
+              - CliSubsystem_MetaFlow_PlainFiles_ReachesPdfMetadataOnly
+              - CliSubsystem_MetaFlow_Project_OverriddenValueIsInPdf
 
           - id: PrintMark-Cli-PageSize
             title: >-
@@ -85,24 +111,51 @@ sections:
               - PrintMark-CompileCommand-LayoutOptions
             tests:
               - CliSubsystem_CompileFlow_AllOptions_ReachPdf
+              - CliSubsystem_JustifyFlow_OnlyLayoutChanges
 
           - id: PrintMark-Cli-Project
             title: >-
-              The Cli subsystem shall compile a project file named with `--project` or as a YAML file argument, with
-              the output, title, author, subject, keywords, language, and `--meta` values of the command line taking
-              precedence over the project, and shall refuse an ambiguous or incomplete project command line.
+              The Cli subsystem shall compile a project file named with `--project` or as a YAML file argument.
             justification: |
-              A project is a whole document in one argument, and a build script must be able to change a value of it
-              from the command line. The subsystem carries the project file from the arguments through the compilation,
-              with the command line as the highest level of the metadata.
+              A project is a whole document in one argument. The subsystem carries the project file from the arguments
+              through the compilation.
             children:
               - PrintMark-Context-Project
-              - PrintMark-Context-Meta
               - PrintMark-CompileCommand-Project
-              - PrintMark-CompileCommand-ProjectChecks
+            tests:
+              - CliSubsystem_ProjectFlow_ContextAndCompileCommand_CompilesProjectWithOverrides
+
+          - id: PrintMark-Cli-ProjectOverrides
+            title: >-
+              The Cli subsystem shall let the output, title, author, subject, keywords, language, and `--meta` values
+              of the command line take precedence over the values of a project.
+            justification: |
+              A build script must be able to change a value of a document from the command line, with the command line
+              as the highest level of the metadata.
+            children:
               - PrintMark-CompileCommand-ProjectOverrides
             tests:
               - CliSubsystem_ProjectFlow_ContextAndCompileCommand_CompilesProjectWithOverrides
+              - CliSubsystem_MetaFlow_Project_OverriddenValueIsInPdf
+
+          - id: PrintMark-Cli-ProjectRefusal
+            title: >-
+              The Cli subsystem shall refuse an ambiguous or incomplete project command line (two project files,
+              Markdown files next to a project, a project that does not exist, no output file, an output file that is a
+              file of the project) and a project that has an error diagnostic, with an error on the error channel,
+              exit code 1, and no file written.
+            justification: |
+              A project is the whole job, so a command that names two projects, or a project and files, is ambiguous and
+              is refused instead of guessed; an output that replaces a file of the project would destroy it.
+            children:
+              - PrintMark-CompileCommand-ProjectChecks
+              - PrintMark-CompileCommand-ProjectWithMarkdown
+              - PrintMark-CompileCommand-ProjectMissing
+              - PrintMark-CompileCommand-ProjectOutputRequired
+              - PrintMark-CompileCommand-ProjectOutputNotInput
+              - PrintMark-CompileCommand-ProjectErrors
+            tests:
+              - CliSubsystem_FileProtection_Main_LogIsProjectFileInputOrOutputOrOutputIsProjectFile_ReportsErrorAndKeepsFiles
 
           - id: PrintMark-Cli-Theme
             title: >-
@@ -116,19 +169,25 @@ sections:
               - PrintMark-CompileCommand-Theme
             tests:
               - CliSubsystem_ThemeFlow_ContextAndCompileCommand_AppliesThemeUnlessPageSizeGiven
+              - CliSubsystem_ThemeFlow_RepeatedThemes_LastWinsAndBeatsProjectTheme
 
           - id: PrintMark-Cli-Strict
             title: >-
-              The Cli subsystem shall make the warnings of a project errors when `--strict` is given: the error is
-              reported on the error channel with exit code 1 and no PDF file is written, while without the flag the
-              same warnings leave the exit code at 0.
+              The Cli subsystem shall make the findings that strict mode covers (a link or anchor that has no target,
+              the warnings about the project, metadata, and theme files, a missing template field, and a PDF/A finding)
+              errors when `--strict` is given, for a project and for Markdown files alike: the error is reported on the
+              error channel with exit code 1 and no PDF file is written, while without the flag the same findings leave
+              the exit code at 0; the warnings that arise while the pages are laid out stay warnings.
             justification: |
               A release build must fail for a broken link or an ignored key, and a draft build must keep succeeding.
+              The scope is stated exactly so that nobody expects the flag to catch what it does not.
             children:
               - PrintMark-Context-Strict
               - PrintMark-CompileCommand-Strict
+              - PrintMark-CompileCommand-StrictFiles
             tests:
               - CliSubsystem_StrictFlow_ContextAndCompileCommand_WarningBecomesError
+              - CliSubsystem_StrictFlow_PlainFiles_BrokenLinkBecomesError
 
           - id: PrintMark-Cli-PdfA
             title: >-
@@ -169,9 +228,8 @@ sections:
 
           - id: PrintMark-Cli-CompileErrors
             title: >-
-              The Cli subsystem shall report an error of a compilation (a missing, repeated, or overwritten input,
-              a bad option value or `SOURCE_DATE_EPOCH`, or an error diagnostic) on the error channel with exit
-              code 1, and shall write no file.
+              The Cli subsystem shall report a missing input or output, a missing, repeated, or overwritten input file
+              on the error channel with exit code 1, and shall write no file.
             justification: |
               A build must fail for an error, and a document with an error must not be mistaken for a good one.
             children:
@@ -180,12 +238,33 @@ sections:
               - PrintMark-CompileCommand-MissingInputs
               - PrintMark-CompileCommand-DuplicateInputs
               - PrintMark-CompileCommand-OutputNotInput
+            tests:
+              - CliSubsystem_CompileErrors_Main_ReportOnStderrExitOneAndWriteNoPdf
+              - CliSubsystem_CompileErrors_DuplicateInputAndBadOptionValues_ExitOneAndKeepOutput
+
+          - id: PrintMark-Cli-OptionErrors
+            title: >-
+              The Cli subsystem shall report a bad option value, and a bad `SOURCE_DATE_EPOCH`, on the error channel
+              with exit code 1, and shall write no file.
+            justification: |
+              A value that is silently ignored would give a document that differs from what the user asked for.
+            children:
               - PrintMark-CompileCommand-CreationDateInvalid
+              - PrintMark-CompileCommand-OptionRejected
+            tests:
+              - CliSubsystem_CompileErrors_Main_ReportOnStderrExitOneAndWriteNoPdf
+              - CliSubsystem_CompileErrors_DuplicateInputAndBadOptionValues_ExitOneAndKeepOutput
+
+          - id: PrintMark-Cli-ErrorDiagnostics
+            title: >-
+              The Cli subsystem shall report a compilation that has an error diagnostic on the error channel with exit
+              code 1, and shall write no file.
+            justification: |
+              A document with an error must not be mistaken for a good one.
+            children:
               - PrintMark-CompileCommand-Errors
-              - PrintMark-CompileCommand-ProjectChecks
             tests:
               - CliSubsystem_CompileDiagnostics_WarningsAndErrors_UseStderrAndExitCodes
-              - CliSubsystem_CompileErrors_Main_ReportOnStderrExitOneAndWriteNoPdf
 
           - id: PrintMark-Cli-InputProtected
             title: >-
@@ -206,18 +285,22 @@ sections:
 
           - id: PrintMark-Cli-LogProtected
             title: >-
-              The Cli subsystem shall refuse a log file that is the same file as an input file or as the output file,
-              with an error and exit code 1, before the log file is opened, and shall leave both files unchanged.
+              The Cli subsystem shall refuse a log file that is the same file as an input file, a project file, a theme
+              file, or the output file (also one that a project names), with an error and exit code 1, before the log
+              file is opened, and shall leave those files unchanged.
             justification: |
-              Opening the log file replaces whatever is at its path, and the log is opened while the command line is
-              parsed, before the inputs and the output are validated. Without the check, `--log input.md` erases the
-              source and `--log out.pdf` collides with the PDF file. The same file identity as for the output file is
-              used.
+              Opening the log file replaces whatever is at its path. Without the check, `--log input.md` erases the
+              source, `--log printmark.yaml` the project, and `--log out.pdf` collides with the PDF file. The files that
+              a project lists are known only after it is loaded, so the log of a run with a project is opened after the
+              comparison. The same file identity as for the output file is used.
             children:
               - PrintMark-Context-LogProtected
+              - PrintMark-Context-LogProtectedProject
+              - PrintMark-CompileCommand-LogNotProjectFile
               - PrintMark-Context-SameFile
             tests:
               - CliSubsystem_FileProtection_Main_OutputOrLogIsInput_ReportsErrorAndKeepsFiles
+              - CliSubsystem_FileProtection_Main_LogIsProjectFileInputOrOutputOrOutputIsProjectFile_ReportsErrorAndKeepsFiles
 
           - id: PrintMark-Cli-FileAccess
             title: >-
@@ -234,11 +317,16 @@ sections:
               - PrintMark-CompileCommand-FileAccess
             tests:
               - CliSubsystem_FileAccess_ContextAndCompileCommand_BlockRefusesLinkedInput
+              - CliSubsystem_FileAccess_AllowRoot_OutputAndLogMustBeInsideRoot
 
           - id: PrintMark-Cli-ArgumentParsing
             title: >-
-              The Cli subsystem shall recognize every documented option of the command line, take the next
-              argument as the value of an option that has one, and make the parsed values available to callers.
+              The Cli subsystem shall recognize the options `-v`/`--version`, `-?`/`-h`/`--help`, `--silent`,
+              `--validate`, `--results`/`--result`, `--log`, and the compile options named in the other requirements of
+              this subsystem, set the matching value for each (a flag when it is present, the next argument for an
+              option that has a value), keep the default when an option is absent, and make the parsed values available
+              to callers; an unknown option, or a value that an option cannot take, is an error (see the requirement
+              for invalid arguments).
             justification: |
               Provides a standardized approach to command-line argument parsing across all
               DEMA Consulting DotNet Tools. The Context class encapsulates all parsed flags
@@ -356,6 +444,7 @@ sections:
               - PrintMark-Context-InvalidArgs
             tests:
               - CliSubsystem_InvalidArgs_ContextAndProgram_RejectsUnknownArgumentsAndExitsNonZero
+              - CliSubsystem_CompileErrors_DuplicateInputAndBadOptionValues_ExitOneAndKeepOutput
 
           - id: PrintMark-Cli-ExitCode
             title: The Cli subsystem shall derive the exit code 0 when no error was reported and 1 when one was.
@@ -386,5 +475,6 @@ sections:
               - PrintMark-HelpCommand-Options
               - PrintMark-HelpCommand-Errors
               - PrintMark-HelpCommand-OtherArguments
+              - PrintMark-HelpCommand-CardAccuracy
             tests:
               - CliSubsystem_HelpCommand_TopicRequested_PrintsTopic

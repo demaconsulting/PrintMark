@@ -23,6 +23,18 @@ sections:
                   - Validation_FormatInformationTable_LongEntries_AllLinesHaveSameWidth
                   - Validation_Run_WithSilentContext_ExitCodeIsZero
 
+              - id: PrintMark-Validation-FailureReported
+                title: >-
+                  The Validation class shall report a self-test that fails by its name with the reason on the error
+                  channel, count it in the summary, record it as failed in the results file, set exit code 1, and still
+                  run the other self-tests.
+                justification: |
+                  A failure of the tool in its deployment environment is exactly what the qualification evidence
+                  exists to show: it must be visible to the person and to the results file, must change the exit code
+                  of the build, and must not hide the outcome of the tests that follow.
+                tests:
+                  - Validation_Run_SelfTestFails_ReportsFailureRecordsItAndExitsOne
+
               - id: PrintMark-Validation-CompileSample
                 title: >-
                   The Validation class shall run a self-validation test that compiles a built-in Markdown sample
@@ -104,6 +116,8 @@ sections:
                   letter case, so the self-validation asks it instead of comparing text.
                 tests:
                   - Validation_Run_ResultsFileIsInputFile_ReportsErrorAndKeepsInput
+                  - Validation_Run_ResultsFileIsOutputFile_ReportsErrorAndKeepsOutput
+                  - Validation_Run_ResultsFileIsLogFile_ReportsErrorAndKeepsLog
 
               - id: PrintMark-Validation-ScratchFolders
                 title: >-
@@ -119,3 +133,4 @@ sections:
                 tests:
                   - Validation_Run_CompileSampleTest_PassesAndIsReported
                   - Validation_Run_DeterministicOutputTest_PassesAndIsReported
+                  - Validation_Run_ScratchFolders_AreRemovedAndWorkingDirectoryIsUntouched

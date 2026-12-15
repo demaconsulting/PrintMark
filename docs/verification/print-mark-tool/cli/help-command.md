@@ -60,6 +60,20 @@ validated with warnings treated as errors; no defect is reported, which proves t
 `RootCardIds`, that every card carries one purpose tag, and that every command example parses as a command line of the
 tool. This scenario is tested by `HelpCommand_CreateOptions_ShippedCatalog_PassesValidation`.
 
+**HelpCommand_TryRun_GettingStartedTopic_UsesDotnetToolRunForLocalTools**: `TryRun` is called with
+`help getting-started`; the answer contains `dotnet tool run printmark` and does not contain `dotnet printmark`, which
+is not a valid way to run a local tool. This scenario is tested by
+`HelpCommand_TryRun_GettingStartedTopic_UsesDotnetToolRunForLocalTools`.
+
+**HelpCommand_TryRun_CommandLineTopic_StatesStrictScopeAndResultAlias**: `TryRun` is called with `help command-line` and
+with `help self-validation`; the answers state what `--strict` makes an error (unresolved links, PDF/A findings) and
+name the `--result` alias. This scenario is tested by
+`HelpCommand_TryRun_CommandLineTopic_StatesStrictScopeAndResultAlias`.
+
+**HelpCommand_Cards_SourceDescription_StatesQualifiedDeterminism**: The source card embedded in the tool assembly is
+read; it names `SOURCE_DATE_EPOCH` and the same input files, options, and .NET runtime, and no longer says "identical
+for identical input". This scenario is tested by `HelpCommand_Cards_SourceDescription_StatesQualifiedDeterminism`.
+
 **HelpCommand_CreateOptions_ShippedCatalog_HasExpectedTopicsAndPurposeTags**: The shipped catalog is built; its root
 topics are exactly `getting-started`, `command-line`, and `self-validation`, and every card has a tag and only the tags
 `tutorial`, `reference`, and `troubleshooting`. This scenario is tested by

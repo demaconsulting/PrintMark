@@ -929,7 +929,7 @@ public class CliSubsystemTests
             [input, "-o", output, "--page-size", "tabloid"],
             [input, "-o", output, "--pdfa", "a9z"],
             [input, "-o", output, "--depth", "9"],
-            [input, "-o", output, "--meta", "novalue"],
+            [input, "-o", output, "--meta", "plain"],
             [input, "-o", output, "--file-access", "sideways"],
             [input, "-o", output, "--keywords"]
         ];

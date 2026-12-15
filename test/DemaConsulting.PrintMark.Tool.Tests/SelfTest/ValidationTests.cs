@@ -419,8 +419,8 @@ public class ValidationTests
         }
 
         // Assert: no new entry in the working directory, no scratch folder left, and the two named files exist
-        Assert.Empty(Directory.GetFileSystemEntries(Directory.GetCurrentDirectory()).Where(entry => !workingEntries.Contains(entry)));
-        Assert.Empty(Directory.GetDirectories(Path.GetTempPath(), "printmark_validation_*").Where(entry => !scratchBefore.Contains(entry)));
+        Assert.All(Directory.GetFileSystemEntries(Directory.GetCurrentDirectory()), entry => Assert.Contains(entry, workingEntries));
+        Assert.All(Directory.GetDirectories(Path.GetTempPath(), "printmark_validation_*"), entry => Assert.Contains(entry, scratchBefore));
         Assert.True(File.Exists(trxFile));
         Assert.True(File.Exists(logFile));
     }

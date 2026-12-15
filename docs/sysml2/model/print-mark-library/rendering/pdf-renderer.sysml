@@ -12,7 +12,8 @@ package PrintMarkLibrary_PdfRenderer {
         // The creation date as an ISO 8601 date and time; absent so that the output does not depend on the clock
         attribute creationDate : String [0..1];
         attribute compressStreams : Boolean;
-        // The PDF/A-3 conformance level (a, b, or u); absent for no PDF/A identification
+        // The PDF/A-3 conformance level (a, b, or u); absent for no PDF/A identification. A level together with empty
+        // signature fields is an error diagnostic and gives a file without the identification
         attribute pdfALevel : String [0..1];
         // The files to embed, as names; the content is not modeled
         attribute attachments : String [0..*];
@@ -34,7 +35,10 @@ package PrintMarkLibrary_PdfRenderer {
             testFiles = (
                 "test/DemaConsulting.PrintMark.Tests/Rendering/PdfRendererTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Rendering/PdfRendererKerningTests.cs",
-                "test/DemaConsulting.PrintMark.Tests/Rendering/PdfAAttachmentTests.cs");
+                "test/DemaConsulting.PrintMark.Tests/Rendering/PdfAAttachmentTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/FigureRenderingTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/TableRenderingTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Navigation/NavigationRenderingTests.cs");
             designFiles = ("docs/design/print-mark-library/rendering/pdf-renderer.md");
             verificationFiles = ("docs/verification/print-mark-library/rendering/pdf-renderer.md");
             requirementFiles = ("docs/reqstream/print-mark-library/rendering/pdf-renderer.yaml");

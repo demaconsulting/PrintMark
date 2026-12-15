@@ -38,10 +38,14 @@ CI, where `FILESCOPE_REQUIRE_LINKS=1`; they need no network and no installed fon
 - A project file (native or Pandoc defaults) is compiled in place of Markdown files and writes the output named on the
   command line (literally) or else by the project; the title, author, subject, keywords, language, `--meta` values, and
   theme files of the command line win over the project; two project files, Markdown files next to a project, a missing
-  project, no output, an output that is an input of the project, and a project with an error diagnostic are errors with
-  exit code 1 and no file.
-- `--strict` turns the warnings of a project (an unknown key, a link without a target) into errors; without it the same
-  project succeeds with warnings.
+  project, no output, an output that is an input of the project or the project file itself, and a project with an error
+  diagnostic are errors with exit code 1 and no file. A log file that is the project file, an input that the project
+  lists, or the output file is refused before it is opened and nothing of it is replaced; the log of a run with a
+  project holds the entries from the start of the run.
+- `--strict` turns the findings that strict mode covers (an unknown key of a project, a link without a target) into
+  errors, for a project and for Markdown files without a project; without it the same input succeeds with warnings.
+  `--meta` reaches the metadata of Markdown files without a project. Where the direct option and `--meta` name one key,
+  the direct option wins, and the last of a repeated option or key wins.
 - The page size, the PDF/A level, and the attach-sources choice reach the file only when the user gave them: a `--theme`
   page size applies without `--page-size`, a project PDF/A level applies without `--pdfa`, `--pdfa none` switches it
   off, and `--attach-sources` embeds the Markdown sources.
@@ -261,12 +265,70 @@ file and a Markdown file, given as the only positional argument, is imported; th
 PrintMark cannot use are reported as `PM0014`, and the file carries the title and author of the title file. This
 scenario is tested by `CompileCommand_Run_PandocDefaultsAsPositional_CompilesAndReportsIgnoredKeys`.
 
-**CompileCommand_Run_BadProjectArguments_ReportEachErrorAndExitOne**: Two project files, a project file with a Markdown
-file, a project file that does not exist, a project without any output, and an output that is an input file of the
-project are each given; each run reports its own error (`Only one project file can be given`,
-`cannot be listed next to a project file`, `was not found`, `No output file`, and `is also an input file`) and exits
-with 1. This scenario is tested by `CompileCommand_Run_BadProjectArguments_ReportEachErrorAndExitOne`.
+**CompileCommand_Run_TwoProjectFiles_ReportsErrorAndWritesNothing**: Two project files are given; the run reports
+`Only one project file can be given`, exits with 1, and writes no file. This scenario is tested by
+`CompileCommand_Run_TwoProjectFiles_ReportsErrorAndWritesNothing`.
 
+**CompileCommand_Run_MarkdownFilesNextToProject_ReportsErrorAndWritesNothing**: A project file and a Markdown file are
+given; the run reports `cannot be listed next to a project file`, exits with 1, and writes no file. This scenario is
+tested by `CompileCommand_Run_MarkdownFilesNextToProject_ReportsErrorAndWritesNothing`.
+
+**CompileCommand_Run_MissingProjectFile_ReportsErrorAndWritesNothing**: A project file that does not exist is given; the
+run reports `was not found`, exits with 1, and writes no file. This scenario is tested by
+`CompileCommand_Run_MissingProjectFile_ReportsErrorAndWritesNothing`.
+
+**CompileCommand_Run_ProjectWithoutOutput_ReportsErrorAndWritesNothing**: A project that names no output is given
+without `--output`; the run reports `No output file`, exits with 1, and writes no PDF file. This scenario is tested by
+`CompileCommand_Run_ProjectWithoutOutput_ReportsErrorAndWritesNothing`.
+
+**CompileCommand_Run_ProjectOutputIsInputOfProject_ReportsErrorAndKeepsInput**: The output option names an input file of
+the project; the run reports `is also an input file`, exits with 1, and the input keeps its content. This scenario is
+tested by `CompileCommand_Run_ProjectOutputIsInputOfProject_ReportsErrorAndKeepsInput`.
+
+**CompileCommand_Run_OutputIsProjectFile_IsRefusedAndKeepsProject**: The output option names the project file; the run
+reports `is also the project file`, exits with 1, and the project file keeps its content. This scenario is tested by
+`CompileCommand_Run_OutputIsProjectFile_IsRefusedAndKeepsProject`.
+
+**CompileCommand_Run_LogIsProjectFile_IsRefusedAndKeepsProject**: The `--log` option names the project file; creating
+the context is refused with an `InvalidOperationException` that names the project file, and the project file keeps its
+content. This scenario is tested by `CompileCommand_Run_LogIsProjectFile_IsRefusedAndKeepsProject`.
+
+**CompileCommand_Run_LogIsInputOfProject_IsRefusedAndKeepsInput**: The `--log` option names an input file that the
+project lists; after the project is loaded the run reports that the log file cannot be used, exits with 1, writes no PDF
+file, and the input keeps its content, because the log was never opened. This scenario is tested by
+`CompileCommand_Run_LogIsInputOfProject_IsRefusedAndKeepsInput`.
+
+**CompileCommand_Run_LogIsOutputOfProject_IsRefusedAndKeepsOutput**: The `--log` option names the output file that the
+project names, which already exists; the run is refused with exit code 1 and the existing output keeps its content. This
+scenario is tested by `CompileCommand_Run_LogIsOutputOfProject_IsRefusedAndKeepsOutput`.
+
+**CompileCommand_Run_ProjectWithLog_LogHoldsEntriesFromTheStart**: A project is compiled through `Program.Execute` with
+a log file; the log holds the banner, which was written before the project was loaded, and then the `Wrote` line, in
+that order. This scenario is tested by `CompileCommand_Run_ProjectWithLog_LogHoldsEntriesFromTheStart`.
+
+**CompileCommand_Run_ProjectWithLog_MissingProjectFile_ErrorReachesLog**: A project file that does not exist is given
+with a log file; the run exits with 1, and the error `was not found` is in the log, because a pending log is opened when
+the run ends before the project was loaded. This scenario is tested by
+`CompileCommand_Run_ProjectWithLog_MissingProjectFile_ErrorReachesLog`.
+
+**CompileCommand_Run_PlainFilesWithStrict_BrokenLinkIsErrorAndNothingWritten**: A plain Markdown file (no project, no
+theme) with a link to an anchor that does not exist is compiled without and with `--strict`; the first run writes a
+`Warning:` with code `PM0028` and the file, the second reports an `Error:` with that code, exits with 1, and writes no
+file. This scenario is tested by `CompileCommand_Run_PlainFilesWithStrict_BrokenLinkIsErrorAndNothingWritten`.
+
+**CompileCommand_Run_PlainFilesWithMeta_ValueIsInPdfAndBeatsFrontMatter**: A plain Markdown file whose front matter sets
+a subject is compiled with `--meta subject=...`; the subject of the option is in the information dictionary of the file.
+This scenario is tested by `CompileCommand_Run_PlainFilesWithMeta_ValueIsInPdfAndBeatsFrontMatter`.
+
+**CompileCommand_Run_MetaCollidingWithDirectOptions_OptionsWinAndLastRepeatWins**: A project is compiled with `--meta`
+values for the subject, keywords, language, title, and author, and with the direct options for the same keys, some of
+them repeated; the file carries the value of the direct option for every key, the last of the repeated `--subject`, and
+the joined entries of the repeated `--keywords`. This scenario is tested by
+`CompileCommand_Run_MetaCollidingWithDirectOptions_OptionsWinAndLastRepeatWins`.
+
+**CompileCommand_Run_MetaWithoutDirectOption_BeatsProject**: A project is compiled with `--meta` values for the subject
+(repeated) and the language and no direct option; the last repeated `--meta` value and the language win over the
+project. This scenario is tested by `CompileCommand_Run_MetaWithoutDirectOption_BeatsProject`.
 **CompileCommand_Run_ProjectWithMissingInput_ReportsDiagnosticAndExitsOne**: A project names a Markdown file that does
 not exist; the diagnostic `PM0012` with the file name is reported, the exit code is 1, and no PDF file is written. This
 scenario is tested by `CompileCommand_Run_ProjectWithMissingInput_ReportsDiagnosticAndExitsOne`.

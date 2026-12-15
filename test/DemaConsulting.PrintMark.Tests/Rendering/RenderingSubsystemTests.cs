@@ -1081,17 +1081,24 @@ public class RenderingSubsystemTests
     {
         // Arrange
         var figure = new StructureNode(StructureKind.Figure, null, alt: "Build pipeline");
+        var caption = new StructureNode(StructureKind.Caption, null);
         var image = PdfImage.FromPng(TestImages.Png(40, 20));
         var layout = RenderingTestSupport.Layout([
             new PlacedImage(new Area(72, 100, 200, 100), image, figure),
+            RenderingTestSupport.Line(caption, 210, 0, RenderingTestSupport.Run("Figure 1: Build pipeline")),
             new PlacedImage(new Area(72, 300, 100, 50), image, null)]);
 
         // Act
         using var pdf = RenderingTestSupport.Render(layout, out _);
 
-        // Assert
-        var figures = RenderingReadback.Structure(pdf).Where(element => RenderingReadback.TypeOf(element) == "Figure").ToList();
+        // Assert: the figure has its description, the caption is an element beside it and after it, and one picture is an artifact
+        var elements = RenderingReadback.Structure(pdf);
+        var figures = elements.Where(element => RenderingReadback.TypeOf(element) == "Figure").ToList();
         Assert.Equal("Build pipeline", Assert.Single(figures).AlternateDescription);
+        var captionElement = Assert.Single(elements, element => RenderingReadback.TypeOf(element) == "Caption");
+        Assert.Equal("Figure 1: Build pipeline", RenderingReadback.FoldedText(captionElement));
+        Assert.Equal(figures[0].Depth, captionElement.Depth);
+        Assert.True(elements.ToList().IndexOf(figures[0]) < elements.ToList().IndexOf(captionElement));
         Assert.Equal(2, pdf.Operators(0).Count(op => op == "Do"));
         Assert.Empty(pdf.AccessibilityIssues);
     }

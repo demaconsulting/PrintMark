@@ -49,14 +49,18 @@ information dictionary gets the producer, the author, the subject, the keywords 
 when given, the creation and modification dates (both the same whole second, with the offset of the given date). No date
 is written otherwise, which is what keeps the output reproducible. When the settings name a PDF/A-3 level the document
 is identified as PDF/A at that level after the information dictionary and the XMP packet are complete, because PDF/A
-synchronizes the two; the PDF/UA identification stays.
+synchronizes the two; the PDF/UA identification stays. The identification is decided before the metadata is written,
+because it cannot be taken back: when the settings name a level and the layout has empty signature fields (see Signature
+fields), the renderer adds one error diagnostic, writes no PDF/A identification, and still draws the fields, so that the
+file makes no claim that it cannot keep, and the error stops the compiler from writing it.
 
 ##### Attachments
 
 Each attachment is embedded as an associated file under its name with its media type, description, and relationship to
 the document (source, data, supplement, and so on), with the settings' attachment date as its creation and modification
-date (none when the settings give none, so that the output does not depend on the clock). PdfKit writes the checksum.
-Attachments are embedded after the pages are drawn.
+date (none when the settings give none, so that the output does not depend on the clock, and never a value read from the
+clock). PdfKit writes the checksum of every file, and it verifies against the bytes that were given. Attachments are
+embedded after the pages are drawn.
 
 ##### Determinism
 
@@ -85,11 +89,13 @@ of its own geometry when it has one and the size of the layout otherwise.
   ends the text object. Then underline and strike-through lines of the runs, as artifacts.
 - **Header and footer lines** are drawn as pagination artifacts with the subtype header or footer, outside the
   structure.
-- **Decoration of layers** (`PlacedShape`, `PlacedPicture`, `PlacedTextBlock`) is drawn with its own graphics state:
-  opacity as the fill and stroke alpha, rotation about the center of its box, and a clip to its box for pictures and
-  text. A shape is a filled rounded rectangle and an outline that lies inside the box, so that a box of the size of the
-  page keeps its edge; a picture is drawn in its fit rectangle; text lines are drawn as artifacts (a watermark with the
-  pagination type and the watermark subtype), except lines that carry content, which are drawn like content lines.
+- **Decoration of layers** (`PlacedShape`, `PlacedPicture`, `PlacedTextBlock`) is drawn with its own graphics state,
+  saved before and restored after it, so that nothing else on the page is affected: opacity (only when below 1) as the
+  fill and stroke alpha, rotation about the center of its box, and a clip to its box for pictures and text. `DrawShape`
+  and `DrawDecorationText` draw a shape and one line of decoration text. A shape is a filled rounded rectangle and an
+  outline that lies inside the box, so that a box of the size of the page keeps its edge; a picture is drawn in its fit
+  rectangle; text lines are drawn as artifacts (a watermark with the pagination type and the watermark subtype), except
+  lines that carry content, which are drawn like content lines.
 - **Pictures of figures** (`PlacedImage`) are drawn inside the figure element they belong to, with the bounding box of
   the figure set, or as a layout artifact when they have no element (decoration). The alternative text is set by the
   tagger.
@@ -97,8 +103,10 @@ of its own geometry when it has one and the size of the layout otherwise.
   its cells.
 - **Signature fields** (`PlacedSignatureField`) are added to the page at their rectangle through PdfKit as empty
   signature fields; the widget annotation becomes a form element of the table cell of the signature line. A field that
-  PdfKit rejects (a name used twice) is reported as `PM0032` (Warning) and left out. In a PDF/A document the first field
-  adds one warning: an empty field has no appearance, which PDF/A requires of a visible field.
+  PdfKit rejects (a name used twice) is reported as `PM0032` (Warning) and left out. A PDF/A level together with empty
+  signature fields is reported once as `PM0032` (Error) before drawing starts: an empty field has no appearance, which
+  PDF/A (ISO 19005-3, 6.3.3) requires of a visible field, so the file could not conform (owner decision D3: an error and
+  no claim, instead of a warning and a claim that fails the validator).
 - **Link areas** (`PlacedLink`) are not drawn; they are used when the stretch of linked text is drawn (see below).
 
 ##### Kerning

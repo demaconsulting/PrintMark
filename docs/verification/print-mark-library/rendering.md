@@ -13,10 +13,10 @@ annotations, the rectangles of the page content with the marked content around t
 metadata, and the findings of the accessibility checker, and compares them with the layout that was rendered. The helper
 `PdfReadback.cs` does the reading for all tests of the library, and `RenderingTestSupport.cs` adds the readers that only
 the rendering tests need. The subsystem tests that use the page templates of a theme make the theme from a small YAML
-text. The structure of tables, figures, tables of contents, and signature fields is verified by the feature tests of
-those features, which render real layouts and read the finished files back in the same way; they are named in the
-scenarios. Nothing is mocked; the subsystem has no dependencies beyond the layout types, the theme, the project types,
-and PdfKit, all of which are used for real.
+text. Tables, figures, tables of contents, signature fields, links, PDF/A, and attachments have scenarios of their own
+that go through the subsystem (hand-built layouts for the placed items, the compiler for Markdown tables and for a
+project), and the feature tests of those features add further evidence. Nothing is mocked; the subsystem has no
+dependencies beyond the layout types, the theme, the project types, and PdfKit, all of which are used for real.
 
 ### Test Environment
 
@@ -30,9 +30,10 @@ at a page break, a heading tag that skips a level, a link without a clickable ar
 its lines, a decoration that is not an artifact, header or footer text in the structure, a font that is not embedded as
 a subset or an embedded font that no text uses, a metadata field that is missing, wrong, or invented, metadata that is
 not well-formed, two different files for one document on one runtime, a page without its own size or label, a bookmark
-or link that does not go to the page of its heading, a PDF/A claim that is missing or that fails the checker, an
-attachment that is missing or has a wrong checksum, decoration that is in the structure, a table, figure, or table of
-contents without its structure, or a kerned word that is drawn with another width than it was measured is a failure.
+or link that does not go to the page of its heading, a PDF/A claim that is missing, that fails the checker, or that is
+written next to empty signature fields, an attachment that is missing or has a wrong checksum, description, or date, an
+unresolved link that is not reported, decoration that is in the structure, a table, figure, or table of contents without
+its structure, or a kerned word that is drawn with another width than it was measured is a failure.
 
 ### Test Scenarios
 
@@ -77,23 +78,45 @@ contents without its structure, or a kerned word that is drawn with another widt
   page have their own sizes in the file, and the page labels read back are i and 1.
 - `RenderingSubsystem_Render_Headings_WriteNestedBookmarksToTheirPages`: the headings of a document are the bookmarks
   Alpha, Beta (one level deeper), and Gamma, each with a resolved destination, the last one on the page that has Gamma.
+- `RenderingSubsystem_Render_InternalLinks_GoToDestinationsOnTheirPages`: a link to a heading that is on a later page is
+  one clickable area with a resolved named destination of the heading on that page.
+- `RenderingSubsystem_Render_UnresolvedLinks_AreReportedAndWrittenAsText`: a link to a destination that the document
+  does not have gives one warning that names it, its text is kept, and only the working link has an area.
 - `RenderingSubsystem_Render_PdfAWithAttachments_PassesTheCheckers`: a file with PDF/A-3 level b and one attachment
   carries the PDF/A claim, passes the PDF/A and accessibility checks, and embeds the attachment under its name.
+- `RenderingSubsystem_Render_PdfALevels_AreIdentifiedWithPdfUa` (levels a, b, and u): each level is written as asked
+  next to the PDF/UA identification and the file passes the PDF/A and accessibility checks.
+- `RenderingSubsystem_Render_NoPdfALevel_IdentifiesPdfUaOnly`: without a level the file has no PDF/A claim and the
+  PDF/UA identification.
+- `RenderingSubsystem_Render_PdfAWithSignatureFields_IsAnErrorWithoutPdfAClaim`: a PDF/A level together with an empty
+  signature field gives one error and a file without a PDF/A claim.
+- `RenderingSubsystem_Render_Attachments_WriteMetadataChecksumAndFixedDate`: an attachment has its name, media type,
+  description, and relationship, a valid checksum, the bytes that were given, and the fixed date as creation and
+  modification date.
+- `RenderingSubsystem_Render_SignatureFields_AreWidgetsWithFormElements`: two empty signature fields are two widgets at
+  the rectangles of the layout, each a form element of its table cell, with no diagnostic.
 - `RenderingSubsystem_Render_PageLayers_AreArtifactsOutsideTheStructure`: the watermark glyphs are artifacts with the
   watermark subtype and are in no structure element, the color band is a layout artifact, and the checker finds nothing.
+- `RenderingSubsystem_Render_PageLayerVariants_AreArtifactsWithOpacityRotationAndOrder`: a picture and a text block are
+  clipped and drawn as artifacts, opacity sets a graphics state for each translucent layer, the rotation is in the
+  content, and the layer behind is drawn before the body and the layer in front after it.
 - `RenderingSubsystem_Render_KernedLayout_DrawsTheMeasuredWidths`: a kerned word occupies in the file the width that
   layout measured, which is less than the plain width of the word.
-- `TableRendering_Structure_TableCaptionHeadBodyRowsCells`, `TableRendering_Structure_HeaderScopeColumnAndLinkInCell`,
-  `TableRendering_Structure_SpanningCellHasColSpan`, and `TableRendering_Painting_RectanglesAreArtifacts` (in
-  `Layout/TableRenderingTests.cs`): the structure of a table (table, head, body, rows, cells, caption), the column scope
-  of its header cells, the column span of a merged cell, and the artifacts of its fills and borders.
-- `FigureRendering_Structure_FigureWithAltAndCaptionSibling` and
-  `FigureRendering_Structure_DecorativeImage_ArtifactNoFigure` (in `Layout/FigureRenderingTests.cs`): a figure element
-  with its alternative text and a caption beside it, and a decorative picture that is an artifact.
-- `NavigationSubsystem_TocRendering_Structure_IsTocItemLinkAndAccessible` (in `Navigation/TocRenderingTests.cs`): a
-  table of contents is a `TOC` whose entries are `TOCI` items with links, and the file has no accessibility finding.
-- `PrintMarkLibrary_SignatureFields_Enabled_AreOnTheSignatureLinesAndTagged` (in `Layout/SignatureFieldTests.cs`): one
-  empty signature field per signer on its signature line, tagged as a form element of its cell.
+- `RenderingSubsystem_Render_KernedLayout_PlacesEveryGlyphWhereLayoutMeasured`: every glyph of a kerned word starts
+  where the width of the text up to and including it, less its own advance, puts it.
+- `RenderingSubsystem_Render_Fonts_SubsetExcludesGlyphsThatNoTextUses`: the font program of a document of two letters is
+  smaller than the font program of a document that uses the whole alphabet in the same face.
+- `RenderingSubsystem_Render_Tables_AreTaggedWithHeadsSpansAndArtifactBorders`: a Markdown table and a grid table with a
+  merged cell give table, head, body, rows, and cells (also an empty one), the column scope of the header cells, the
+  column span, and layout artifacts for every fill and border, with no accessibility finding.
+- `RenderingSubsystem_Render_Figures_HaveAlternativeTextOrAreArtifacts`: a figure element has its alternative text, a
+  caption element follows it at the same depth, a picture without an element is drawn as an artifact, and the file has
+  no finding.
+- `RenderingSubsystem_Render_TableOfContents_IsTaggedWithItemsAndLinks`: a project with a table of contents and a list
+  of tables gives two `TOC` elements whose entries are `TOCI` items that each hold a link, and no finding.
 
+The feature tests that render real documents (`Layout/TableRenderingTests.cs`, `Layout/FigureRenderingTests.cs`,
+`Navigation/TocRenderingTests.cs`, and `Layout/SignatureFieldTests.cs`) remain as further evidence of the units and of
+the features; the requirements of this subsystem cite only the scenarios above, which run at the level of the subsystem.
 Equivalence of the files of two runtimes is not testable in one test run; it follows from the compressor being the only
 part of the file that the runtime decides.

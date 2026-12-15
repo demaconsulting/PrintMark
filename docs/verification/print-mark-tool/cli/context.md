@@ -21,7 +21,7 @@ N/A - standard test environment.
 
 - All unit tests pass with zero failures.
 - All flag properties are correctly set for each recognized argument.
-- Arguments that do not start with a dash are collected as input files, in command-line order.
+- Arguments that do not start with a dash and are not YAML files are collected as input files, in command-line order.
 - The compile options set the output file, the document metadata, the paper size, the layout switches, the project
   files, the `--meta` pairs, the strict flag, the theme files, the PDF/A level, and the attach-sources choice; the
   keywords are split at commas, trimmed, and collected over repeated options; an option that the user did not give is
@@ -33,8 +33,10 @@ N/A - standard test environment.
   its message has no parameter-name suffix; `ArgumentNullException` is thrown for a null argument array.
 - `ExitCode` is 1 after `WriteError` is called and 0 otherwise; `WriteWarning` never changes it.
 - Silent mode suppresses console output but does not affect the log file.
-- A log file that is the same file as an input file or as the output file (also through a link, a hard link, or when
-  neither exists yet) is refused with an `InvalidOperationException` before it is opened, so the file keeps its content;
+- A log file that is the same file as an input file, a project file, a theme file, or the output file (also through a
+  link, a hard link, or when neither exists yet) is refused with an `InvalidOperationException` before it is opened, so
+  the file keeps its content; for a run with a project file the log is opened after the project is loaded and compared
+  with the files that the project lists, and a pending log is opened by the disposal, so that no entry is lost;
   any other log file is opened as before. An existing log file is replaced when the new log is opened, and a hard link
   at the log path is replaced as a name, so the file it shared content with keeps its content.
 - Without file access options the scope is trusted (follow, no roots, the working directory as base); `--file-access`
@@ -44,7 +46,9 @@ N/A - standard test environment.
 - `IsSameFile` is true for a file named with dot segments, through a hard link, and through a link to its folder, and
   false for two files with the same content and for a file that does not exist; `FindCollision` names the role of the
   file that a report file would destroy.
-- `Dispose` never throws and may be repeated.
+- `Dispose` never throws, releases the file scope, and may be repeated.
+- A log file that cannot be opened (a folder, a folder that cannot be created, a malformed path) is reported as an
+  `InvalidOperationException` that keeps the cause as its inner exception.
 
 #### Test Scenarios
 
@@ -155,6 +159,15 @@ missing); an `ArgumentException` is thrown. This scenario is tested by
 are each disposed twice; nothing is thrown and the entry is in the log file. This scenario is tested by
 `Context_Dispose_CalledTwice_DoesNotThrow`.
 
+**Context_Dispose_ReleasesFileScope**: A context without options is disposed; the file scope then refuses every
+operation with an `ObjectDisposedException`, so the scope was released. This scenario is tested by
+`Context_Dispose_ReleasesFileScope`.
+
+**Context_Dispose_PendingLog_OpensLogWithEntries**: A context for a run with a project file and a `--log` option writes
+one entry and is disposed without the log ever having been opened; the disposal opens the log, and the entry is in it,
+so an early failure of such a run is not lost. This scenario is tested by
+`Context_Dispose_PendingLog_OpensLogWithEntries`.
+
 **Context_WriteLine_AfterDispose_DoesNotThrowAndKeepsNoLateEntry**: A silent context with a log file is disposed and
 then `WriteLine` is called; nothing is thrown and the closed log file holds no late entry. A failure to write a log
 entry or to close the file cannot be provoked portably, so those two behaviors of the design (`IOException` from the
@@ -223,9 +236,10 @@ the pairs in command-line order, with the key trimmed, the value after the first
 empty value kept. This scenario is tested by `Context_Create_MetaFlag_SplitsAtFirstEqualsAndKeepsOrder`.
 
 **Context_Create_MetaFlag_BadValue_ThrowsArgumentException**: `Context.Create` is called with a `--meta` value without
-an equals sign, with an empty key, and with an option of the tool in place of the value; an `ArgumentException` is
-thrown with the message `--meta requires key=value, not '{value}'` for the first two and the missing argument message
-for the third. This scenario is tested by `Context_Create_MetaFlag_BadValue_ThrowsArgumentException`.
+an equals sign, with an empty key, with a key of only white space, and with an option of the tool in place of the value;
+an `ArgumentException` is thrown with the message `--meta requires key=value, not '{value}'` for the first three and the
+missing argument message for the last. This scenario is tested by
+`Context_Create_MetaFlag_BadValue_ThrowsArgumentException`.
 
 **Context_Create_StrictFlag_SetsStrict**: `Context.Create` is called with `["--strict"]`; `Strict` is true. This
 scenario is tested by `Context_Create_StrictFlag_SetsStrict`.
@@ -283,9 +297,16 @@ warning does not fail the run. This scenario is tested by `Context_WriteWarning_
 `WriteWarning` with a test message; the message appears in the log file, confirming warnings are logged regardless of
 `--silent`. This scenario is tested by `Context_WriteWarning_WritesToLogFile`.
 
-**Context_Create_LogFlag_InvalidPath_ThrowsInvalidOperationException**: `Context.Create` is called with
-`["--log", "/invalid/\x00path.log"]`; an `InvalidOperationException` is thrown because the log file cannot be opened.
+**Context_Create_LogFlag_InvalidPath_ThrowsInvalidOperationException**: `Context.Create` is called with a `--log` path
+that names an existing folder; an `InvalidOperationException` is thrown because a folder cannot be opened as a file.
 This scenario is tested by `Context_Create_LogFlag_InvalidPath_ThrowsInvalidOperationException`.
+
+**Context_Create_LogFlag_PathWithNulCharacter_ThrowsInvalidOperationExceptionWrappingArgumentException**:
+`Context.Create` is called with a `--log` path that contains a NUL character; an `InvalidOperationException` whose
+message starts with `Failed to open log file` is thrown, and its inner exception is the argument exception
+(`PathException`) of the file scope, so a malformed path and a path that cannot be opened reach the caller as one exception type.
+This scenario is tested by
+`Context_Create_LogFlag_PathWithNulCharacter_ThrowsInvalidOperationExceptionWrappingArgumentException`.
 
 **Context_Create_LogFlag_MissingFolder_CreatesLogFile**: `Context.Create` is called with a `--log` path below a folder
 that does not exist, and `WriteLine` is called; the folder is created and the log file contains the message. This
@@ -349,6 +370,23 @@ error (`PathException`). This scenario is tested by `Context_IsSameFile_Malforme
 **Context_FindCollision_InputOutputLogAndOther_NamesTheCollision**: With an input, an output, and a log file, each of
 the three paths is reported with its role, and an unrelated path collides with nothing. This scenario is tested by
 `Context_FindCollision_InputOutputLogAndOther_NamesTheCollision`.
+
+**Context_FindCollision_ProjectFileAndThemeFile_NamesTheCollision**: With a project file and a theme file on the command
+line, each of the two paths is reported with its role. This scenario is tested by
+`Context_FindCollision_ProjectFileAndThemeFile_NamesTheCollision`.
+
+**Context_FindCollision_LogReplacedSymbolicLink_TargetIsNotTheLog**: The `--log` path is a symbolic link to another
+file; after the log replaced the link, the former target is not reported as the log, the log path still is, and the
+target keeps its content. Skipped, with the reason of FileScope, where the machine cannot create a symbolic link, and
+failed in CI, which requires it; it is supplementary evidence and no requirement links it. This scenario is tested by
+`Context_FindCollision_LogReplacedSymbolicLink_TargetIsNotTheLog`.
+
+**Context_OpenPendingLog_ProjectRun_ComparesThenOpensWithEarlierEntries**: For a run with a project file and a `--log`
+option the log is not created by `Context.Create`, and an entry written before the project is loaded is kept. The
+pending log of a second context whose log path is an input that the project lists is refused with the reason
+`the file is also a file of the project`, creates nothing, and the input keeps its content; the first context opens its
+log after the comparison and the file holds the early entry and then the late entry, in order. This scenario is tested
+by `Context_OpenPendingLog_ProjectRun_ComparesThenOpensWithEarlierEntries`.
 
 **Context_Create_NoFileAccessOptions_ScopeIsTrustedOverWorkingDirectory**: `Context.Create` is called without file
 access options; the scope follows links, has no roots, and has the working directory as its base. This scenario is
