@@ -166,7 +166,7 @@ public class CodeBlockTests
         var texts = TextsOf(rows);
         Assert.True(texts.Count > 1);
         Assert.All(texts.Take(texts.Count - 1), text => Assert.EndsWith(" ", text.Line.Text, StringComparison.Ordinal));
-        Assert.All(texts, text => Assert.DoesNotContain("alph ", text.Line.Text + " ", StringComparison.Ordinal));
+        Assert.All(texts, text => Assert.All(text.Line.Text.Split(' ', StringSplitOptions.RemoveEmptyEntries), word => Assert.Equal("alpha", word)));
         Assert.True(texts[1].X > texts[0].X);
     }
 

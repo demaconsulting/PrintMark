@@ -14,7 +14,7 @@ rarely has to turn back. The checklist below is the whole routine:
 
 ### Loading map sheets
 
-Sheets are loaded from the depot server. Each sheet covers one square kilometre, and a normal day needs between six
+Sheets are loaded from the depot server. Each sheet covers one square kilometer, and a normal day needs between six
 and ten of them. Loading AVATAR-sized survey areas, with their many overlapping layers, can take several minutes.
 
 ## In the field
@@ -34,7 +34,7 @@ matters a great deal to the person who has to read it later.
 Return to the depot, connect the tablet to the dock, and let the day's sheets upload. Check that the upload summary
 lists every sheet you opened. If a sheet is missing, reopen the tablet and look for the sheet in the recent list.
 
-```
+```text
 survey-upload --sheets today --verify
 ```
 

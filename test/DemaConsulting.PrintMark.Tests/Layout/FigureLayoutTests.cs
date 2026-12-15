@@ -24,7 +24,7 @@ public class FigureLayoutTests
     ///     Proves that a picture is placed at its natural size (a pixel is 0.75 points) when it fits.
     /// </summary>
     [Fact]
-    public void FigureLayout_Size_NaturalSize()
+    public void LayoutSubsystem_FigureSize_NaturalSize()
     {
         // Arrange
         using var workspace = new FigureWorkspace();
@@ -42,7 +42,7 @@ public class FigureLayoutTests
     ///     Proves that a picture wider than the content is scaled down to the width of the content with its proportions kept.
     /// </summary>
     [Fact]
-    public void FigureLayout_Size_WideImageCappedToContentWidth()
+    public void LayoutSubsystem_FigureSize_WideImageCappedToContentWidth()
     {
         // Arrange
         using var workspace = new FigureWorkspace();
@@ -66,7 +66,7 @@ public class FigureLayoutTests
     [InlineData("{width=300px}", 225, 112.5)]
     [InlineData("{height=1in}", 144, 72)]
     [InlineData("{width=3in height=1in}", 144, 72)]
-    public void FigureLayout_Size_RequestedSize(string attributes, double width, double height)
+    public void LayoutSubsystem_FigureSize_RequestedSize(string attributes, double width, double height)
     {
         // Arrange: a picture of 100 by 50 pixels (75 by 37.5 points)
         using var workspace = new FigureWorkspace();
@@ -87,7 +87,7 @@ public class FigureLayoutTests
     ///     default) and that the style can set a length.
     /// </summary>
     [Fact]
-    public void FigureLayout_Size_TallImageCappedToMaxHeight()
+    public void LayoutSubsystem_FigureSize_TallImageCappedToMaxHeight()
     {
         // Arrange
         using var workspace = new FigureWorkspace();
@@ -108,7 +108,7 @@ public class FigureLayoutTests
     ///     Proves that a picture is limited by the width of its frame when it is in a quotation.
     /// </summary>
     [Fact]
-    public void FigureLayout_Size_InQuoteLimitedToFrame()
+    public void LayoutSubsystem_FigureSize_InQuoteLimitedToFrame()
     {
         // Arrange
         using var workspace = new FigureWorkspace();
@@ -131,7 +131,7 @@ public class FigureLayoutTests
     [InlineData("", "center")]
     [InlineData("styles:\n  figure:\n    align: left\n", "left")]
     [InlineData("styles:\n  figure:\n    align: right\n", "right")]
-    public void FigureLayout_Align_PictureAndCaption(string yaml, string expected)
+    public void LayoutSubsystem_FigureAlign_PictureAndCaption(string yaml, string expected)
     {
         // Arrange
         using var workspace = new FigureWorkspace();
@@ -167,12 +167,12 @@ public class FigureLayoutTests
     // ----- captions and numbering -----
 
     /// <summary>
-    ///     Proves that the caption is below the picture by default, labelled and numbered, and above it when the style says so.
+    ///     Proves that the caption is below the picture by default, labeled and numbered, and above it when the style says so.
     /// </summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void FigureLayout_Caption_PositionAndLabel(bool above)
+    public void LayoutSubsystem_FigureCaption_PositionAndLabel(bool above)
     {
         // Arrange
         using var workspace = new FigureWorkspace();
@@ -201,7 +201,7 @@ public class FigureLayoutTests
     ///     the numbering continues across parts of the document.
     /// </summary>
     [Fact]
-    public void FigureLayout_Numbering_CountsCaptionedFiguresInOrder()
+    public void LayoutSubsystem_FigureNumbering_CountsCaptionedFiguresInOrder()
     {
         // Arrange
         using var workspace = new FigureWorkspace();
@@ -221,7 +221,7 @@ public class FigureLayoutTests
     [Theory]
     [InlineData("styles:\n  figure:\n    number: false\n", "Cap")]
     [InlineData("styles:\n  figure:\n    label: \"Fig. {n} - \"\n", "Fig. 1 - Cap")]
-    public void FigureLayout_Numbering_NumberOffAndLabel(string yaml, string expected)
+    public void LayoutSubsystem_FigureNumbering_NumberOffAndLabel(string yaml, string expected)
     {
         // Arrange
         using var workspace = new FigureWorkspace();
@@ -238,7 +238,7 @@ public class FigureLayoutTests
     ///     Proves that figure and table numbers count separately.
     /// </summary>
     [Fact]
-    public void FigureLayout_Numbering_SeparateFromTables()
+    public void LayoutSubsystem_FigureNumbering_SeparateFromTables()
     {
         // Arrange
         using var workspace = new FigureWorkspace();
@@ -262,7 +262,7 @@ public class FigureLayoutTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void FigureLayout_Flow_PictureKeptWithCaption(bool above)
+    public void BlockLayouter_Layout_FigureFlow_PictureKeptWithCaption(bool above)
     {
         // Arrange
         using var workspace = new FigureWorkspace();
@@ -286,7 +286,7 @@ public class FigureLayoutTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void FigureLayout_Flow_PictureAndCaptionOnSamePage(bool above)
+    public void LayoutSubsystem_FigureFlow_PictureAndCaptionOnSamePage(bool above)
     {
         // Arrange: a picture about half a page high after a growing amount of text
         using var workspace = new FigureWorkspace();
@@ -315,7 +315,7 @@ public class FigureLayoutTests
     ///     Proves that spacing around a figure follows the style, and that the same picture used twice is placed twice.
     /// </summary>
     [Fact]
-    public void FigureLayout_Flow_SameFileTwice_PlacedTwiceWithSameImage()
+    public void LayoutSubsystem_FigureFlow_SameFileTwice_PlacedTwiceWithSameImage()
     {
         // Arrange
         using var workspace = new FigureWorkspace();
@@ -337,7 +337,7 @@ public class FigureLayoutTests
     ///     maximum pixel width of the style apply.
     /// </summary>
     [Fact]
-    public void FigureLayout_Vector_DrawnAtResolutionOfPlacedWidth()
+    public void LayoutSubsystem_FigureVector_DrawnAtResolutionOfPlacedWidth()
     {
         // Arrange
         using var workspace = new FigureWorkspace();
@@ -359,7 +359,7 @@ public class FigureLayoutTests
     ///     Proves that a diagram code block is drawn as a figure with its caption from the attributes.
     /// </summary>
     [Fact]
-    public void FigureLayout_Diagram_MermaidDrawnWithCaption()
+    public void LayoutSubsystem_FigureDiagram_MermaidDrawnWithCaption()
     {
         // Arrange
         using var workspace = new FigureWorkspace();
@@ -380,7 +380,7 @@ public class FigureLayoutTests
     ///     Proves that a missing image is reported (PM0024 with the line) and replaced by a line of text naming it.
     /// </summary>
     [Fact]
-    public void FigureLayout_Fallback_MissingImage_TextAndDiagnostic()
+    public void LayoutSubsystem_FigureFallback_MissingImage_TextAndDiagnostic()
     {
         // Arrange
         using var workspace = new FigureWorkspace();
@@ -401,7 +401,7 @@ public class FigureLayoutTests
     ///     Proves that a corrupt image file is reported as not decodable and replaced by text, without an exception.
     /// </summary>
     [Fact]
-    public void FigureLayout_Fallback_CorruptImage_TextAndDiagnostic()
+    public void LayoutSubsystem_FigureFallback_CorruptImage_TextAndDiagnostic()
     {
         // Arrange
         using var workspace = new FigureWorkspace();
@@ -419,7 +419,7 @@ public class FigureLayoutTests
     ///     Proves that a Mermaid diagram with an error is reported (PM0026) and its source is shown as code instead.
     /// </summary>
     [Fact]
-    public void FigureLayout_Fallback_InvalidDiagram_SourceShownAsCode()
+    public void LayoutSubsystem_FigureFallback_InvalidDiagram_SourceShownAsCode()
     {
         // Act
         using var workspace = new FigureWorkspace();
@@ -437,7 +437,7 @@ public class FigureLayoutTests
     ///     Proves that a failed figure takes no number.
     /// </summary>
     [Fact]
-    public void FigureLayout_Fallback_FailedFigureTakesNoNumber()
+    public void LayoutSubsystem_FigureFallback_FailedFigureTakesNoNumber()
     {
         // Arrange
         using var workspace = new FigureWorkspace();
@@ -455,7 +455,7 @@ public class FigureLayoutTests
     ///     still draws diagrams.
     /// </summary>
     [Fact]
-    public void FigureLayout_Fallback_NoLibrary_FilesFallBackDiagramsWork()
+    public void LayoutSubsystem_FigureFallback_NoLibrary_FilesFallBackDiagramsWork()
     {
         // Arrange
         var parsed = MarkdownParser.Parse([new MarkdownSource("doc.md", "![A file](pic.png)\n\n```mermaid\ngraph LR\n  A --> B\n```\n")]);
@@ -475,7 +475,7 @@ public class FigureLayoutTests
     ///     alternative text nor caption is decoration without an element.
     /// </summary>
     [Fact]
-    public void FigureLayout_Structure_AltOnFigureNode_DecorativeHasNone()
+    public void LayoutSubsystem_FigureStructure_AltOnFigureNode_DecorativeHasNone()
     {
         // Arrange
         using var workspace = new FigureWorkspace();
