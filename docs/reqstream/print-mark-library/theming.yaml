@@ -279,13 +279,15 @@ sections:
           - id: PrintMark-Theming-ThemeDiagnostics
             title: >-
               The Theming subsystem shall report a key that a theme does not know, a key that a later release will
-              honor, and a value that is wrong, naming the source and the place, and shall report a problem in an
-              inherited template once.
+              honor, and a value that is wrong, naming the source and the place (the file that holds the key and its
+              line, also when several theme files are layered), and shall report a problem in an inherited template
+              once.
             justification: |
               A typing mistake in a theme must not pass unnoticed; naming the problem lets the author fix it, and a
               theme written for a later release still loads.
             tests:
               - ThemingSubsystem_Binder_Diagnostics_NameSourceLineHintSeverityAndCountOfEachProblem
+              - ThemingSubsystem_Binder_LayeredThemes_UnknownKeysNameTheFileThatHoldsTheKey
             children:
               - PrintMark-ThemeBinder-UnknownKeys
               - PrintMark-ThemeBinder-LaterFeatures

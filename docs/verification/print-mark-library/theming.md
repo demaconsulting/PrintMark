@@ -7,7 +7,11 @@ This document describes the subsystem-level verification strategy for the Themin
 The subsystem is verified by integration tests in `Theming/ThemingSubsystemTests.cs` that use the units of the subsystem
 together, the way the compiler, layout, and rendering consume them: they create the default theme for each paper size
 and assert on its completeness and consistency, layer a project theme and command-line options over the built-in theme
-and bind the result, bind themes with unknown keys and wrong values, and expand the fields of a bound page template. The
+and bind the result, bind themes with unknown keys and wrong values, and expand the fields of a bound page template.
+`Theming/ThemeFileTests.cs` is the second test file of the subsystem: it reads theme text through the layering and the
+binder together (the precedence of the layers, the built-in theme in a layout, page templates with inheritance, slots,
+and margins, and ignored and unknown keys) and also belongs to the review of the subsystem; the unit requirements of
+`ThemeLayers` do not cite it. The
 unit-level behavior of each unit is verified in the tests of that unit (see the verification documents of *Theme*,
 *BuiltInTheme*, *ThemeLayers*, *ThemeBinder*, *PageTemplate*, and *FieldTemplate*). No mocks are used. The subsystem
 tests use the YAML reader of the Project subsystem as a real collaborator and read theme text rather than files, so they
@@ -82,6 +86,10 @@ and severity) or that stops a usable theme from being produced, or a field that 
 - `ThemingSubsystem_Binder_Diagnostics_NameSourceLineHintSeverityAndCountOfEachProblem`: a misspelled section is a
   warning at its line with the closest key, a key of a later release is a warning of its own code, wrong values are
   errors with their lines, and a bad margin that two templates inherit is reported once.
+- `ThemingSubsystem_Binder_LayeredThemes_UnknownKeysNameTheFileThatHoldsTheKey`: two theme files are layered over the
+  built-in look, the first with an unknown section and an unknown key inside a style that the second changes too, the
+  second with an unknown key of its own; each warning names the file and the line of its key (not the last file), and
+  the valid value of the second file applies.
 
 #### Page Templates and Fields
 

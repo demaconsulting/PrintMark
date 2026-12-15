@@ -263,7 +263,10 @@ is `application/octet-stream`).
 The name of an embedded file is its path with forward slashes, relative to the folder of the project file when the file
 is inside it (for plain Markdown files given with `--attach-sources`, relative to the folder that holds all of them),
 and without `..` or a drive, unless you give a `name`. A file that is not inside that folder is named with just its file
-name. The name never depends on the folder in which you start the build. Two attachments may not have the same name:
+name. This holds also for a path that reaches the file through `..`: `../other/n.txt` from a project in `docs/` is named
+`n.txt`, and `../docs/sub/x.txt` is named `sub/x.txt` because it comes back into the project folder, whichever folder
+you start the build in. The name never depends on the folder in which you start the build. Two attachments may not have
+the same name (two files `n.txt` in different folders outside the project folder do, so give one of them a `name`):
 that is an error (`PM0012`), and so is a `name` that is empty, rooted, has an empty, `.`, or `..` part, or contains `:`
 or a control character. A file that cannot be read is an error. The Markdown sources are embedded as UTF-8 text with the
 description "Markdown source". `--attach-sources` on the command line embeds the sources for any project, and also for

@@ -95,12 +95,15 @@ sections:
                   The YamlReader shall give typed access to the tree (map, list, text, true or false, a whole number in
                   a range, and a list of text where one text counts as a list of one), accept a number only when it is
                   written plain (a quoted number is text and is refused), report a value of the wrong shape as an error
-                  at the place of the value that names the setting, and warn about each key that is not known with the
+                  at the place of the value that names the setting, and warn about each key that is not known, at the
+                  file and line of the key itself (also in a map that was merged from several files), with the
                   nearest known key as a suggestion, never reporting a key that starts with x- .
                 justification: |
                   The binders of the project file and of the Pandoc defaults need one consistent way to check values and
-                  keys, so that every message has the same form and a mistyped key is found with a hint.
+                  keys, so that every message has the same form and a mistyped key is found with a hint, in the file
+                  that holds it.
                 tests:
                   - YamlBinder_TypedAccess_WrongShapes_AreReportedAtThePlace
                   - YamlBinder_AsInt_QuotedNumber_IsRefusedAndPlainNumberAccepted
                   - YamlBinder_CheckKeys_UnknownKey_WarnsWithSuggestionAndSkipsFreeForm
+                  - YamlBinder_CheckKeys_MergedMapOfTwoFiles_NamesTheFileOfEachKey

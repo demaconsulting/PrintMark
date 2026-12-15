@@ -50,3 +50,6 @@ valid, a limit that is off by one, a line that is wrong, or an exception that le
   and a number in double or single quotes is refused with an error.
 - `YamlBinder_CheckKeys_UnknownKey_WarnsWithSuggestionAndSkipsFreeForm`: a typo gets a suggestion, a far-off key none,
   and an `x-` key no report.
+- `YamlBinder_CheckKeys_MergedMapOfTwoFiles_NamesTheFileOfEachKey`: in a map that carries the name of the second of two
+  files, a typo that was written in the first file is reported with the first file and its line, and one of the second
+  file with the second.

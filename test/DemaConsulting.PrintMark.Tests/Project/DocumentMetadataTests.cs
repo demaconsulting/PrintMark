@@ -129,6 +129,34 @@ public class DocumentMetadataTests
     }
 
     /// <summary>
+    ///     Proves that the front matter blocks of several files are read as the lowest level of the metadata, in order, a
+    ///     broken block being a warning at its line in its file, so that a project and plain files read them the same way.
+    /// </summary>
+    [Fact]
+    public void DocumentMetadata_FrontMatterLevels_Blocks_AreReadInOrderWithWarnings()
+    {
+        // Arrange: two good blocks that share a key, and a broken one (a list root)
+        FrontMatter[] blocks =
+        [
+            new("one.md", "title: One\nauthor: A\n", 1),
+            new("two.md", "title: Two\n", 1),
+            new("three.md", "- not a map\n", 1)
+        ];
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var levels = DocumentMetadata.FrontMatterLevels(blocks, diagnostics);
+        var layered = DocumentMetadata.Layer(levels);
+
+        // Assert: one level per block, the later block wins, and the broken block is one warning that names its file
+        Assert.Equal(3, levels.Count);
+        Assert.Equal("Two", DocumentMetadata.TextOf(layered, "title"));
+        Assert.Equal("A", DocumentMetadata.TextOf(layered, "author"));
+        var warning = Assert.Single(diagnostics);
+        Assert.Equal((DiagnosticSeverity.Warning, "three.md"), (warning.Severity, warning.Source));
+    }
+
+    /// <summary>
     ///     Proves the mapping of metadata to PDF information for lists, maps, and fallbacks.
     /// </summary>
     [Fact]

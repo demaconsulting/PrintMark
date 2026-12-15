@@ -64,11 +64,13 @@ before:
    an error; the path is joined to the folder of the project and may not be an input file (compared by `IdentityKey`,
    so a link or hard link to an input counts).
 7. `LoadAttachments`: the project file and applied theme files (when `project-files`), then the extra files. A name is
-   the name written (used as written, with forward slashes) or else made by `AttachmentFile.NameIn` from the folder of
-   the project file and the path: the path below the project folder with forward slashes, or only the file name for a
-   file outside it. A name therefore never depends on the working folder of the build, and the same project gives the
-   same names and the same PDF bytes from any folder. For a build without a project file, the embedded sources are named
-   relative to the common folder of the inputs (`AttachmentFile.CommonFolder`). A name used twice or a file that cannot
+   the name written (used as written, with forward slashes) or else made by `AttachmentFile.NameIn(scope, folder, path)`
+   from the folder of the project file and the path, both made full paths first: the path below the project folder with
+   forward slashes, or only the file name for a file outside it (a path that leaves the folder with `..` and comes back
+   is below it, so the answer is the same from every base folder). A name therefore never depends on the working folder
+   of the build, and the same project gives the same names and the same PDF bytes from any folder. For a build without
+   a project file, the embedded sources are named relative to the common folder of the inputs
+   (`AttachmentFile.CommonFolder`). A name used twice or a file that cannot
    be read is an error; an extra file without a relationship has `Supplement`.
 8. `ApplyStrict` turns every warning into an error when `strict`; the project is created.
 

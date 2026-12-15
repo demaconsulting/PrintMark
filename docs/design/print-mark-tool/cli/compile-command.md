@@ -48,7 +48,9 @@ Steps:
 3. When the context has theme files, is strict (`--strict`), or has `--meta` pairs, call `RunThemedFiles` (below) and
    end the run: the theme layering, the strict mode, and the metadata tree exist only in a project, so the files must be
    loaded as one for those options to take effect (without this step `--strict` and `--meta` were silently ignored for
-   Markdown files). Plain files without any of the three take the direct path below.
+   Markdown files). Plain files without any of the three take the direct path below, where the library reads the front
+   matter of the files as the metadata of the document (the same lowest level of metadata as in a project), so that the
+   options only add what the files cannot say.
 4. Read every input file, in command-line order, with `MarkdownSource.FromFile(context.Files, path)` (UTF-8, through
    the scope). The name of a source is the path as typed, so diagnostics name the file the way the user wrote it.
 5. Create a `PrintMarkCompiler` with the options from `CreateOptions` and compile the sources. The compile call goes

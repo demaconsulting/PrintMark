@@ -282,6 +282,11 @@ reads the PDF file back.
   that only the front matter gives is used, the document number that the front matter and the metadata file give is the
   one of the file, and the author that the metadata file and the project give is the one of the project, in the header
   and in the file properties.
+- `PrintMarkLibrary_MetadataLayers_PlainSourcesFrontMatter_IsTheLowestLevel` (`PrintMark-Lib-MetadataLayers`): Plain
+  sources (no project) whose front matter gives the title, the authors, the subject, the keywords, and the language are
+  compiled without options and with a title and an author option; the front matter fills the file properties (the title
+  of the later source wins), the options win where given and the rest still comes from the front matter, nothing of the
+  front matter is printed in the body, and a heading that differs from the title does not become the title.
 - `PrintMarkLibrary_PageCount_Result_IsTheNumberOfPagesOfTheFile` (`PrintMark-Lib-PageCount`): For a document of several
   pages, the page count of the result of the byte form and of the stream form is the number of pages that the file has.
 - `PrintMarkLibrary_Themes_BuiltInThemeFileAndOverrides_LayerInThatOrder` (`PrintMark-Lib-Themes`): The same document

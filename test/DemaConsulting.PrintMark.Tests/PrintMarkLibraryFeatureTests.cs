@@ -203,6 +203,40 @@ public class PrintMarkLibraryFeatureTests
     }
 
     /// <summary>
+    ///     Proves that plain Markdown sources read their front matter the way a project does: the front matter is the lowest
+    ///     level of the metadata, so it gives the title, authors, subject, keywords, and language of the file when the caller
+    ///     gives none, a later source wins over an earlier one, and a value of the caller wins over it.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_MetadataLayers_PlainSourcesFrontMatter_IsTheLowestLevel()
+    {
+        // Arrange: two sources whose front matter overlaps, and a heading that differs from the title
+        MarkdownSource[] sources =
+        [
+            new("one.md", "---\ntitle: First Title\nauthor: [{name: First Author}, Second Author]\nsubject: First Subject\nkeywords: [alpha, beta]\nlang: de-DE\n---\n# Heading One\n\nText.\n"),
+            new("two.md", "---\ntitle: Later Title\n---\n# Heading Two\n\nMore text.\n")
+        ];
+
+        // Act
+        using var plain = Compile(sources, new CompileOptions(), out var result);
+        using var withOptions = Compile(sources, new CompileOptions { Title = "From Options", Author = "Option Author" }, out _);
+
+        // Assert: the front matter fills the document information, the later source wins, and nothing of it is printed
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.Equal("Later Title", plain.Document.Info.Title);
+        Assert.Equal("First Author, Second Author", plain.Document.Info.Author);
+        Assert.Equal("First Subject", plain.Document.Info.Subject);
+        Assert.Equal("alpha, beta", plain.Document.Info.Keywords);
+        Assert.Equal("de-DE", plain.Document.Language);
+        Assert.DoesNotContain("First Title", plain.FoldedAllText, StringComparison.Ordinal);
+
+        // Assert: the values of the caller win, and what the caller leaves unset still comes from the front matter
+        Assert.Equal("From Options", withOptions.Document.Info.Title);
+        Assert.Equal("Option Author", withOptions.Document.Info.Author);
+        Assert.Equal("First Subject", withOptions.Document.Info.Subject);
+    }
+
+    /// <summary>
     ///     Proves that a pipe table is laid out with the cells of its header and body in the tagged structure, that a long
     ///     table continues over pages with its header repeated as page decoration, and that the file stays accessible.
     /// </summary>

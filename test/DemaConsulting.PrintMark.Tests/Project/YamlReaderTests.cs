@@ -391,6 +391,29 @@ public class YamlReaderTests
     }
 
     /// <summary>
+    ///     Proves that an unknown key is attributed to the file in which it was written, also when its map was merged from
+    ///     the maps of two files (as the layers of several theme files are): the merged map carries the name of the last
+    ///     file, the entries keep their own.
+    /// </summary>
+    [Fact]
+    public void YamlBinder_CheckKeys_MergedMapOfTwoFiles_NamesTheFileOfEachKey()
+    {
+        // Arrange: a typo in the first file (line 2) and one in the second (line 1), in a map that carries the second name
+        var diagnostics = new List<Diagnostic>();
+        var first = (YamlMap)YamlReader.Read("output: a\nbogus-one: b\n", "first.yaml", diagnostics)!;
+        var second = (YamlMap)YamlReader.Read("bogus-two: c\n", "second.yaml", diagnostics)!;
+        var merged = new YamlMap(second.Source, 1, 1, [.. first.Entries, .. second.Entries]);
+
+        // Act
+        new YamlBinder(diagnostics).CheckKeys(merged, ["output", "language"], "the theme");
+
+        // Assert: each warning has the file and the line of its key
+        Assert.Equal(
+            [("first.yaml", 2), ("second.yaml", 1)],
+            diagnostics.Select(d => (d.Source ?? string.Empty, d.Line ?? 0)));
+    }
+
+    /// <summary>
     ///     Proves that the typed access of the binder gives the value in the right shape, and reports a value of a wrong
     ///     shape as an error at the place of the value, with the name of the setting.
     /// </summary>

@@ -711,22 +711,26 @@ public class PrintMarkLibraryTests
     }
 
     /// <summary>
-    ///     Proves that a front matter block is consumed and not printed.
+    ///     Proves that a front matter block is consumed and not printed: its text is not in the body of the document (the
+    ///     title that it gives is the document title, so the running header may show it, but the block is never content).
     /// </summary>
     [Fact]
     public void PrintMarkLibrary_FrontMatter_Block_NotPrinted()
     {
-        // Arrange
-        const string markdown = "---\ntitle: Secret Metadata\nkeywords: hidden\n---\n\nVisible text.\n";
+        // Arrange: a block with the title, which becomes the title of the document, and a key that nothing prints
+        const string markdown = "---\ntitle: Secret Metadata\nkeywords: hidden\nnote: Not Shown\n---\n\nVisible text.\n";
 
         // Act
         using var pdf = Compile(markdown);
 
-        // Assert
+        // Assert: the body has only the visible text, and no key or value of the block is printed anywhere else
         var text = pdf.FoldedAllText;
         Assert.Contains("Visible text.", text, StringComparison.Ordinal);
-        Assert.DoesNotContain("Secret Metadata", text, StringComparison.Ordinal);
+        Assert.DoesNotContain(pdf.Elements, e => e.Text.Contains("Secret Metadata", StringComparison.Ordinal) || e.Text.Contains("hidden", StringComparison.Ordinal));
         Assert.DoesNotContain("hidden", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Not Shown", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("title:", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("---", text, StringComparison.Ordinal);
     }
 
     /// <summary>

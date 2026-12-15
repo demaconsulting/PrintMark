@@ -11,7 +11,9 @@ package PrintMarkLibrary_ThemingSubsystem {
         doc /* Describes how a document looks: page masters and the appearance of every kind of content as typed values, described by YAML themes that are layered over a complete built-in default for each supported paper size. */
 
         metadata info : SoftwareInfo {
-            testFiles = ("test/DemaConsulting.PrintMark.Tests/Theming/ThemingSubsystemTests.cs");
+            testFiles = (
+                "test/DemaConsulting.PrintMark.Tests/Theming/ThemingSubsystemTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Theming/ThemeFileTests.cs");
             designFiles = ("docs/design/print-mark-library/theming.md");
             verificationFiles = ("docs/verification/print-mark-library/theming.md");
             requirementFiles = ("docs/reqstream/print-mark-library/theming.yaml");

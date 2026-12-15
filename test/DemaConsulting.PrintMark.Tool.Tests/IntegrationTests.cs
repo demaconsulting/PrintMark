@@ -1323,6 +1323,38 @@ public class IntegrationTests
     }
 
     /// <summary>
+    ///     Test that plain Markdown files read their front matter as document metadata whether or not --meta, --theme, or
+    ///     --strict is given: the three builds give the same title, author, and subject, and the same bytes.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_PlainFiles_FrontMatter_IsReadWithAndWithoutProjectOptions()
+    {
+        // Arrange: a Markdown file whose front matter names the title, the author, and the subject, under a different heading
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", "---\ntitle: Front Title\nauthor: Front Author\nsubject: Front Subject\n---\n# The Heading\n\nText.\n");
+        var plain = folder.PathOf("plain.pdf");
+        var strict = folder.PathOf("strict.pdf");
+        var meta = folder.PathOf("meta.pdf");
+
+        // Act: no option, --strict, and a --meta that names another key
+        var plainExit = Runner.Run(out _, "dotnet", _dllPath, input, "-o", plain);
+        var strictExit = Runner.Run(out _, "dotnet", _dllPath, input, "-o", strict, "--strict");
+        var metaExit = Runner.Run(out _, "dotnet", _dllPath, input, "-o", meta, "--meta", "version=1");
+
+        // Assert: the front matter is in the file in all three builds, and the plain build equals the --strict build
+        Assert.Equal(0, plainExit);
+        Assert.Equal(0, strictExit);
+        Assert.Equal(0, metaExit);
+        foreach (var path in new[] { plain, strict, meta })
+        {
+            using var document = PdfFile.Open(path);
+            Assert.Equal(("Front Title", "Front Author", "Front Subject"), (document.Info.Title, document.Info.Author, document.Info.Subject));
+        }
+
+        Assert.Equal(File.ReadAllBytes(strict), File.ReadAllBytes(plain));
+    }
+
+    /// <summary>
     ///     Test that --meta reaches the PDF file when plain Markdown files are compiled, wins over the front matter of the
     ///     files for the keys that it names, and leaves the other keys of the front matter in place.
     /// </summary>

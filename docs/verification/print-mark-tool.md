@@ -344,6 +344,12 @@ author are compiled with `--meta author=...` and with `--meta subject=...`; the 
 carries the author of the command line, and the second carries the subject and keeps the author of the front matter.
 This scenario is tested by `PrintMarkTool_MetaOption_PlainFiles_ReachesPdfAndBeatsFrontMatter`.
 
+**PrintMarkTool_PlainFiles_FrontMatter_IsReadWithAndWithoutProjectOptions**: A Markdown file whose front matter names a
+title, an author, and a subject (and whose first heading is another text) is compiled with no option, with `--strict`,
+and with `--meta version=1`; each run exits with code 0 and each file carries the title, the author, and the subject of
+the front matter, and the file of the run without an option is byte-identical to the file of the `--strict` run. This
+scenario is tested by `PrintMarkTool_PlainFiles_FrontMatter_IsReadWithAndWithoutProjectOptions`.
+
 **PrintMarkTool_PdfALevel_Provided_IdentifiesTheLevel**: `--pdfa` is passed with `a3a`, `a3b`, `a3u`, `A3B`, and `none`;
 each run exits with code 0 without an error, and the file carries part 3 with the conformance letter A, B, U, B, and no
 identification for `none`. This scenario is tested by `PrintMarkTool_PdfALevel_Provided_IdentifiesTheLevel`.
@@ -443,6 +449,11 @@ file; a theme with an unknown key gives a `Warning:` with `PM0013`, the file nam
 file, and with `--strict` the same line is an `Error:`, the exit code is 1, and no file is written. This scenario is
 tested by `PrintMarkTool_ThemeOption_BadFiles_ReportErrorsAndStrictFailsOnUnknownKeys`.
 
+**PrintMarkTool_ThemeOption_Repeated_UnknownKeyNamesTheFileThatHoldsIt**: Two theme files are given with `--theme`, an
+unknown key only in the first (on line 3); the run exits with code 0 and writes exactly one `Warning:` with `PM0013`,
+and it names the first file and line 3, not the second file. This scenario is tested by
+`PrintMarkTool_ThemeOption_Repeated_UnknownKeyNamesTheFileThatHoldsIt`.
+
 **PrintMarkTool_ThemeOption_Repeated_LayersInOrderAndLastWins**: Three themes set a heading number format and, in the
 first, the A5 page size; the same document is compiled with the first and second theme in both orders, with a project
 whose own theme has a third format, and without the option. The theme given last decides the number format, the A5 size
@@ -467,6 +478,12 @@ the scratch folder and from the subfolder; the embedded names are the paths rela
 `printmark.yaml`, `sub/b.md`) or to the common folder of the files (`a.md`, `sub/b.md`), the same from both folders, and
 the two files of each pair are identical byte for byte. This scenario is tested by
 `PrintMarkTool_AttachSources_FromTwoWorkingFolders_NamesAreRelativeAndBytesIdentical`.
+
+**PrintMarkTool_AttachFiles_ReachedThroughParentFolder_NamesAndBytesIdentical**: A project in a subfolder attaches a
+file beside the subfolder (`../other/n.txt`) and a file that leaves the subfolder and comes back below it
+(`../docs/sub/back.txt`); it is compiled from the scratch folder and from the subfolder, where the first path starts
+with `..`. The embedded names are `n.txt` and `sub/back.txt` in both builds and the two files are identical byte for
+byte. This scenario is tested by `PrintMarkTool_AttachFiles_ReachedThroughParentFolder_NamesAndBytesIdentical`.
 
 **PrintMarkTool_ProjectFiles_LogOrOutputIsAFileOfTheProject_ReportsErrorAndKeepsFiles**: With a project, the `--log`
 path is the project file, an input of the project, and the output of the project, and the `-o` path is the project file;

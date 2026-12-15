@@ -512,6 +512,37 @@ public class ProjectLoaderTests
     }
 
     /// <summary>
+    ///     Proves the rest of bug B4: an extra file that is reached through <c>..</c> gets the same name whatever the base
+    ///     folder of the build is, also when the path leaves the project folder and comes back into it, and when the base
+    ///     folder is the project folder itself (where the path begins with <c>..</c>).
+    /// </summary>
+    [Fact]
+    public void ProjectLoader_Load_AttachmentReachedThroughParentFolder_NameDoesNotDependOnWorkingFolder()
+    {
+        // Arrange: a project in w/p that attaches a file beside it, and one that leaves the folder and comes back below it
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "w/p/printmark.yaml", "printmark: 1\nfiles: [a.md]\nattachments:\n  files: [../other/n.txt, ../p/sub/back.txt, sub/../deep.txt]\n");
+        Write(scratch, "w/p/a.md", "x\n");
+        Write(scratch, "w/other/n.txt", "n\n");
+        Write(scratch, "w/p/sub/back.txt", "b\n");
+        Write(scratch, "w/p/deep.txt", "d\n");
+
+        // Act: the same project from the scratch folder, from w, and from the project folder itself
+        using var wide = Scope.Trusted(scratch.Path);
+        using var middle = Scope.Trusted(Path.Join(scratch.Path, "w"));
+        using var inside = Scope.Trusted(Path.Join(scratch.Path, "w", "p"));
+        var fromWide = PrintMarkProject.Load(wide, "w/p/printmark.yaml");
+        var fromMiddle = PrintMarkProject.Load(middle, "p/printmark.yaml");
+        var fromInside = PrintMarkProject.Load(inside, "printmark.yaml");
+
+        // Assert: below the project folder by the path below it, anything else by its file name
+        var expected = new[] { "n.txt", "sub/back.txt", "deep.txt" };
+        Assert.Equal(expected, fromWide.Attachments.Select(file => file.Name));
+        Assert.Equal(expected, fromMiddle.Attachments.Select(file => file.Name));
+        Assert.Equal(expected, fromInside.Attachments.Select(file => file.Name));
+    }
+
+    /// <summary>
     ///     Proves that an attachment name written in the project is used as written, with forward slashes.
     /// </summary>
     [Fact]

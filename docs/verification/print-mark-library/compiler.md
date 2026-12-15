@@ -111,6 +111,13 @@ the order of the stages is a failure.
 - `PrintMarkCompiler_CompileProject_ExplicitDefaultLanguageAndEmptyKeywords_OverrideTheProject`: a language set to the
   default `en-US` and an empty keyword list, both set explicitly, take the place of the language and the keywords of the
   project, while options that are not set leave the values of the project alone.
+- `PrintMarkCompiler_Compile_PlainSourcesFrontMatter_FillsWhatTheOptionsLeaveUnset`: plain sources with overlapping
+  front matter give the title of the later source, the author, and the subject of the front matter; an author option
+  wins and the rest still comes from the front matter; the `date` of the front matter is the date that PDF/A needs, so
+  the note that no date was given is not reported.
+- `PrintMarkCompiler_Compile_PlainSourcesFrontMatter_ProblemsAreReportedLikeInAProject`: a front matter block whose root
+  is a list is a warning at its file and line and the heading is still the title; a language that is not a language tag
+  is an error and the result is not successful.
 - `PrintMarkProject_Load_InvalidArguments_ThrowArgumentExceptions`: a null scope, a null or white-space path, and a null
   or empty list of files are rejected; a missing project file is an error of the project, not an exception.
 - `PrintMarkProject_LoadFiles_MarkdownFilesOnly_AreOneDocumentWithTheOverrides`: a list of files compiles with the title
@@ -136,13 +143,16 @@ the order of the stages is a failure.
   a file without the identification gives findings with the PDF/A code, warnings or errors when strict.
 - `PrintMarkCompiler_CompileProject_PdfAWithSignatureFields_ReportsTheErrorWithoutCheckerFindings`: a PDF/A level
   together with empty signature fields gives the one `PM0032` error and no `PM0034` finding, because the file makes no
-  PDF/A claim and the checker findings would only repeat the refusal.-
-  `PrintMarkCompiler_Compile_AttachSources_EmbedsEachSourceOnce`: each source is embedded once with its name (relative
+  PDF/A claim and the checker findings would only repeat the refusal.
+- `PrintMarkCompiler_Compile_AttachSources_EmbedsEachSourceOnce`: each source is embedded once with its name (relative
   to the folder of the project, not to the working folder), the Markdown media type, and its exact UTF-8 text; without
   the option nothing is embedded. (That the names and the bytes do not depend on the working folder is also proved with
   two working folders by the ProjectLoader tests
   `ProjectLoader_CompilePlainFiles_AttachedSourceNames_DoNotDependOnWorkingFolder` and
   `ProjectLoader_CompileProject_AttachmentsAndSources_GiveIdenticalBytesFromTwoWorkingFolders`.)
+- `PrintMarkCompiler_Compile_AttachSourcesThroughParentFolders_NamesDoNotDependOnBaseFolder` (bug B4, the rest): sources
+  that are reached through `..` (one in a folder beside the working folder) are compared as full paths, named relative
+  to the common folder of their real folders, and give the same names and the same bytes from two base folders.
 - `PrintMarkCompiler_CompileProject_DuplicateAttachmentName_IsLeftOutWithWarning`: an extra file with the name of an
   attached source is left out with a warning and the other extra file is embedded.
 - `PrintMarkCompiler_CompileProject_RevisionsAndSignatoriesParts_PrintTheMetadata`: the revision table has the revisions

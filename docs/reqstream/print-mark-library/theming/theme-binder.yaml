@@ -212,13 +212,15 @@ sections:
               - id: PrintMark-ThemeBinder-UnknownKeys
                 title: >-
                   The ThemeBinder shall report a key that it does not know as a warning (PM0013) that names the key,
-                  its place, and the closest known key, shall not report a key that has the prefix x-, shall ignore
+                  its place (the file that holds the key and its line, also in a theme that is layered from several
+                  files), and the closest known key, shall not report a key that has the prefix x-, shall ignore
                   the key, and shall still apply the known keys of the theme.
                 justification: |
                   A misspelled key is the most common mistake in a theme file; silence would leave the author
                   wondering why nothing changed, and a refusal would lose the rest of the theme.
                 tests:
                   - ThemeBinder_Bind_UnknownKeys_AreWarningsWithSuggestionAndOthersApply
+                  - ThemeBinder_Bind_UnknownKeyOfAnEarlierLayer_NamesItsOwnFile
                   - ThemeBinder_Bind_BadSignatoryAndRevisionValues_AreReportedAndDefaultsKept
 
               - id: PrintMark-ThemeBinder-LaterFeatures

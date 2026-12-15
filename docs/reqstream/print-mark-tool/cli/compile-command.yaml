@@ -239,6 +239,17 @@ sections:
                   - CompileCommand_Run_PlainFilesWithStrict_BrokenLinkIsErrorAndNothingWritten
                   - CompileCommand_Run_PlainFilesWithMeta_ValueIsInPdfAndBeatsFrontMatter
 
+              - id: PrintMark-CompileCommand-FrontMatter
+                title: >-
+                  The CompileCommand class shall compile Markdown files that are named without a project file, a theme
+                  file, `--strict`, or `--meta` so that the front matter of the files is the metadata of the document,
+                  as it is when any of those options is given.
+                justification: |
+                  Adding an option must not change what a file says about itself; a title and an author in the front
+                  matter belong to the document in every build of it.
+                tests:
+                  - CompileCommand_Run_PlainFilesWithFrontMatter_MetadataIsInPdf
+
               - id: PrintMark-CompileCommand-Theme
                 title: >-
                   The CompileCommand class shall apply the theme files of the context to the compilation of a project or

@@ -809,6 +809,34 @@ public class CliSubsystemTests
     }
 
     /// <summary>
+    ///     Test that the front matter of plain Markdown files reaches the PDF metadata with no option, with --strict, and
+    ///     with --meta alike, so that the plain path and the project path read the document the same way.
+    /// </summary>
+    [Fact]
+    public void CliSubsystem_FrontMatterFlow_PlainFiles_ReachesPdfMetadataWithAndWithoutOptions()
+    {
+        // Arrange: a plain file whose front matter names the title and the author
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", "---\ntitle: Front Title\nauthor: Front Author\n---\n# Guide\n\nHello world.\n");
+        var plain = folder.PathOf("plain.pdf");
+        var strict = folder.PathOf("strict.pdf");
+        var meta = folder.PathOf("meta.pdf");
+
+        // Act
+        RunMainCapturingError(["--silent", input, "-o", plain], out var plainExit);
+        RunMainCapturingError(["--silent", input, "-o", strict, "--strict"], out var strictExit);
+        RunMainCapturingError(["--silent", input, "-o", meta, "--meta", "version=2"], out var metaExit);
+
+        // Assert
+        Assert.Equal([0, 0, 0], [plainExit, strictExit, metaExit]);
+        foreach (var path in new[] { plain, strict, meta })
+        {
+            using var document = PdfFile.Open(path);
+            Assert.Equal(("Front Title", "Front Author"), (document.Info.Title, document.Info.Author));
+        }
+    }
+
+    /// <summary>
     ///     Test that --meta reaches the metadata of the PDF file for plain Markdown files without a project, and that it
     ///     changes only the metadata that it names.
     /// </summary>

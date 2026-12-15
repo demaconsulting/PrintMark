@@ -33,8 +33,9 @@ with values and never with text.
   strictness that the pipeline works from.
 - **`AttachmentSpec`**, **`AttachmentEntry`**, **`AttachmentFile`**: the `attachments` key, one extra file of it, and a
   file that is read (name, bytes, media type, description, relationship); `AttachmentFile.NameOf`, `NameIn`,
-  `CommonFolder`, `IsValidName`, `MediaTypeOf`, and `TryParseRelationship` are its helpers (`NameIn` and `CommonFolder`
-  make names relative to a folder, and are used by the loader; `IsValidName` is used by the parser).
+  `CommonFolder`, `FullPath`, `IsValidName`, `MediaTypeOf`, and `TryParseRelationship` are its helpers (`NameIn`,
+  `FullPath`, and `CommonFolder` make names relative to a folder, and are used by the loader and the compiler;
+  `IsValidName` is used by the parser).
 
 Invariants: every path of a `ProjectFile` is resolved; a model exists only when the file had no error; a model has at
 least one content part with files; the part ids are non-empty and unique; every part joins a run that exists (the

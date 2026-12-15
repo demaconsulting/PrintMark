@@ -221,7 +221,7 @@ internal static class ProjectLoader
                 return;
             }
 
-            var attachmentName = name is null ? AttachmentName(model.Folder, path) : AttachmentFile.NameOf(name);
+            var attachmentName = name is null ? AttachmentName(scope, model.Folder, path) : AttachmentFile.NameOf(name);
             if (!names.Add(attachmentName))
             {
                 diagnostics.Add(Problem($"The attachment name '{attachmentName}' is used more than once.", model.Path));
@@ -280,12 +280,15 @@ internal static class ProjectLoader
 
     /// <summary>
     ///     Makes the name of an attachment from a path: relative to the folder of the project file with forward slashes, or
-    ///     just the file name for a path outside that folder, so that the name never depends on the working folder.
+    ///     just the file name for a path outside that folder, so that the name never depends on the working folder. The
+    ///     comparison uses the full paths, so a path that leaves the folder with <c>..</c> and comes back into it is below
+    ///     the folder from every working folder.
     /// </summary>
+    /// <param name="scope">The file scope that the paths are relative to.</param>
     /// <param name="folder">The folder of the project file, as a path of the scope (empty for the base folder).</param>
     /// <param name="path">The path of the file, as a path of the scope.</param>
     /// <returns>The name.</returns>
-    private static string AttachmentName(string folder, string path) => AttachmentFile.NameIn(folder, path);
+    private static string AttachmentName(Scope scope, string folder, string path) => AttachmentFile.NameIn(scope, folder, path);
 
     /// <summary>
     ///     Reads a binary file through the scope, reporting a file that cannot be read.
@@ -553,15 +556,9 @@ internal static class ProjectLoader
         List<Diagnostic> diagnostics,
         out string fallbackTitle)
     {
-        var levels = new List<MetaMap>();
-
         // Level 1: the front matter of the input files, in order; a broken block is a warning, the file still prints
         var parsed = MarkdownParser.Parse(sources);
-        foreach (var front in parsed.FrontMatter)
-        {
-            var root = YamlReader.Read(front.Text, front.Source, diagnostics, front.LineOffset, DiagnosticSeverity.Warning);
-            levels.Add(DocumentMetadata.FromRoot(root, diagnostics, DiagnosticSeverity.Warning));
-        }
+        var levels = DocumentMetadata.FrontMatterLevels(parsed.FrontMatter, diagnostics);
 
         // Level 2: the metadata files, in order
         foreach (var file in model.MetadataFiles)

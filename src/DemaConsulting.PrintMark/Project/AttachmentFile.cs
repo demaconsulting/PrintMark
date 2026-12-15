@@ -1,3 +1,4 @@
+using DemaConsulting.FileScope;
 using DemaConsulting.PdfKit;
 
 namespace DemaConsulting.PrintMark.Project;
@@ -54,11 +55,19 @@ internal sealed record AttachmentFile(
     ///     Makes an attachment name from a path of a file relative to a folder, so that the name depends on where the file
     ///     is inside the project and never on the working folder of the build.
     /// </summary>
+    /// <remarks>
+    ///     The paths are first made lexical-clean (<c>.</c> parts dropped, <c>a/..</c> collapsed). A file is below the
+    ///     folder only when the folder is a leading part of the path and nothing but names follows it; a path that still
+    ///     has a <c>..</c> after the folder (it leaves the folder), or that starts somewhere else, is outside, and an
+    ///     outside file is named by its file name alone. Callers that can reach the file system pass full paths (see
+    ///     <see cref="NameIn(Scope?, string, string)"/>), because only full paths tell whether a path that leaves the
+    ///     folder with <c>..</c> comes back into it.
+    /// </remarks>
     /// <param name="folder">
-    ///     The folder that names are relative to (the folder of the project file, or the common folder of the inputs), as a
-    ///     path of the scope; empty for the base folder of the scope.
+    ///     The folder that names are relative to (the folder of the project file, or the common folder of the inputs), in
+    ///     the same coordinates as <paramref name="path"/>; empty for the base folder of the scope.
     /// </param>
-    /// <param name="path">The path of the file, as a path of the scope.</param>
+    /// <param name="path">The path of the file, in the same coordinates as <paramref name="folder"/>.</param>
     /// <returns>
     ///     The path below <paramref name="folder"/> with forward slashes, or just the file name when the file is not below
     ///     the folder (or is at a root of the file system while the folder is empty); see <see cref="NameOf(string)"/>.
@@ -75,7 +84,8 @@ internal sealed record AttachmentFile(
         var rooted = normalized.StartsWith('/') || (normalized.Length >= 2 && char.IsAsciiLetter(normalized[0]) && normalized[1] == ':');
         var inside = pathParts.Count > folderParts.Count
             && !(rooted && folderParts.Count == 0)
-            && folderParts.Zip(pathParts).All(pair => string.Equals(pair.First, pair.Second, StringComparison.Ordinal));
+            && folderParts.Zip(pathParts).All(pair => string.Equals(pair.First, pair.Second, StringComparison.Ordinal))
+            && !pathParts.Skip(folderParts.Count).Contains("..");
         string name;
         if (inside)
         {
@@ -83,17 +93,59 @@ internal sealed record AttachmentFile(
         }
         else
         {
-            name = pathParts.Count > 0 ? pathParts[^1] : path;
+            name = pathParts.Count > 0 && pathParts[^1] != ".." ? pathParts[^1] : path;
         }
 
         return NameOf(name);
     }
 
     /// <summary>
+    ///     Makes an attachment name like <see cref="NameIn(string, string)"/>, but from the full paths of the folder and
+    ///     the file when a scope is given, so that the answer is the same wherever the build runs: a path that leaves the
+    ///     folder with <c>..</c> and comes back is below it however many <c>..</c> the base folder of the build needs.
+    /// </summary>
+    /// <param name="scope">The file scope whose base folder the paths are relative to, or <see langword="null"/> to use the paths as they are.</param>
+    /// <param name="folder">The folder that names are relative to; empty for the base folder of the scope.</param>
+    /// <param name="path">The path of the file.</param>
+    /// <returns>The name; see <see cref="NameIn(string, string)"/>.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="folder"/> or <paramref name="path"/> is null.</exception>
+    public static string NameIn(Scope? scope, string folder, string path) =>
+        NameIn(FullPath(scope, folder), FullPath(scope, path));
+
+    /// <summary>
+    ///     Makes the full path of a path of a scope, without touching the file system, so that two builds from different
+    ///     base folders see the same path for the same file.
+    /// </summary>
+    /// <param name="scope">The file scope, or <see langword="null"/> when no file system is known.</param>
+    /// <param name="path">The path as a path of the scope; empty for the base folder.</param>
+    /// <returns>
+    ///     The full path; the path itself when there is no scope or the scope cannot make sense of the path (which is
+    ///     reported where the file is read).
+    /// </returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="path"/> is null.</exception>
+    public static string FullPath(Scope? scope, string path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        if (scope is null)
+        {
+            return path;
+        }
+
+        try
+        {
+            return path.Length == 0 ? scope.BaseDirectory : scope.Resolve(path);
+        }
+        catch (Exception ex) when (ex is PathException or ObjectDisposedException)
+        {
+            return path;
+        }
+    }
+
+    /// <summary>
     ///     Finds the deepest folder that holds all the given files, so that names made relative to it are the same wherever
     ///     the files are built from.
     /// </summary>
-    /// <param name="paths">The paths of the files, as paths of the scope. Must not be null.</param>
+    /// <param name="paths">The paths of the files, as full paths when the file system is known. Must not be null.</param>
     /// <returns>The common folder with forward slashes; empty when the files share no folder.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="paths"/> is null.</exception>
     public static string CommonFolder(IEnumerable<string> paths)
@@ -155,12 +207,29 @@ internal sealed record AttachmentFile(
     }
 
     /// <summary>
-    ///     Splits a path into its non-empty parts, treating both kinds of slash as separators.
+    ///     Splits a path into its non-empty parts, treating both kinds of slash as separators, and cleans it lexically:
+    ///     <c>.</c> parts are dropped and a <c>..</c> removes the part before it. A <c>..</c> with nothing to remove stays,
+    ///     because it leaves the folder that the path starts in.
     /// </summary>
     /// <param name="path">The path.</param>
     /// <returns>The parts, without empty and <c>.</c> parts.</returns>
-    private static List<string> Segments(string path) =>
-        [.. path.Replace('\\', '/').Split('/').Where(part => part.Length > 0 && part != ".")];
+    private static List<string> Segments(string path)
+    {
+        var parts = new List<string>();
+        foreach (var part in path.Replace('\\', '/').Split('/').Where(part => part.Length > 0 && part != "."))
+        {
+            if (part == ".." && parts.Count > 0 && parts[^1] != ".." && !parts[^1].EndsWith(':'))
+            {
+                parts.RemoveAt(parts.Count - 1);
+            }
+            else
+            {
+                parts.Add(part);
+            }
+        }
+
+        return parts;
+    }
 
     /// <summary>
     ///     Reads a relationship name.

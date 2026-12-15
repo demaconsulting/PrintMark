@@ -420,6 +420,89 @@ public class PrintMarkCompilerProjectTests
     }
 
     /// <summary>
+    ///     Proves the rest of bug B4 for plain sources: sources that are reached through <c>..</c> are named relative to
+    ///     the common folder of the real folders of the inputs, so that two base folders give the same names and bytes.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_Compile_AttachSourcesThroughParentFolders_NamesDoNotDependOnBaseFolder()
+    {
+        // Arrange: sources in w/doc and in a folder beside w, named from two base folders
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        using var outer = Scope.Trusted(scratch.Path);
+        using var inner = Scope.Trusted(Path.Join(scratch.Path, "w", "doc"));
+        MarkdownSource[] fromOuter = [new("w/doc/a.md", "# A\n"), new("shared/b.md", "# B\n")];
+        MarkdownSource[] fromInner = [new("a.md", "# A\n"), new("../../shared/b.md", "# B\n")];
+
+        // Act
+        var first = new PrintMarkCompiler(new CompileOptions { AttachSources = true, CreationDate = Date, ImageScope = outer }).Compile(fromOuter, out _);
+        var second = new PrintMarkCompiler(new CompileOptions { AttachSources = true, CreationDate = Date, ImageScope = inner }).Compile(fromInner, out _);
+
+        // Assert
+        using var firstPdf = PdfReadback.Open(first);
+        using var secondPdf = PdfReadback.Open(second);
+        Assert.Equal(["shared/b.md", "w/doc/a.md"], firstPdf.Document.EmbeddedFiles.Select(f => f.Name).Order(StringComparer.Ordinal));
+        Assert.Equal(["shared/b.md", "w/doc/a.md"], secondPdf.Document.EmbeddedFiles.Select(f => f.Name).Order(StringComparer.Ordinal));
+        Assert.Equal(first, second);
+    }
+
+    /// <summary>
+    ///     Proves that the front matter of plain sources fills the document information and the date, the options win over
+    ///     it, and a later source wins over an earlier one for the same key.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_Compile_PlainSourcesFrontMatter_FillsWhatTheOptionsLeaveUnset()
+    {
+        // Arrange: two sources with overlapping front matter, one with a date that PDF/A needs
+        MarkdownSource[] sources =
+        [
+            new("a.md", "---\ntitle: First\nauthor: Front Author\nsubject: Front Subject\ndate: 2026-05-06\n---\n# A\n"),
+            new("b.md", "---\ntitle: Second\n---\n# B\n")
+        ];
+
+        // Act: no options except PDF/A, and an author option
+        var plain = new PrintMarkCompiler(new CompileOptions { PdfA = PdfALevel.A3b }).Compile(sources, out var plainResult);
+        var optioned = new PrintMarkCompiler(new CompileOptions { Author = "Option Author" }).Compile(sources, out _);
+
+        // Assert: the later title wins, the other values come from the front matter, and the date is the one of the front
+        // matter (no note that a date is missing)
+        using var plainPdf = PdfReadback.Open(plain);
+        Assert.Equal(("Second", "Front Author", "Front Subject"), (plainPdf.Document.Info.Title, plainPdf.Document.Info.Author, plainPdf.Document.Info.Subject));
+        Assert.DoesNotContain(plainResult.Diagnostics, d => d.Code == DiagnosticCodes.NoDocumentDate);
+        using var optionedPdf = PdfReadback.Open(optioned);
+        Assert.Equal(("Second", "Option Author", "Front Subject"), (optionedPdf.Document.Info.Title, optionedPdf.Document.Info.Author, optionedPdf.Document.Info.Subject));
+    }
+
+    /// <summary>
+    ///     Proves that the front matter of plain sources is checked the way the one of a project is: a block that is broken
+    ///     is a warning at its line in its file and the source still prints, and a language that is not a language tag is
+    ///     an error that makes the result unsuccessful.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_Compile_PlainSourcesFrontMatter_ProblemsAreReportedLikeInAProject()
+    {
+        // Arrange: a block with a list as its root (line 2), and a block with a language that is not a tag
+        MarkdownSource[] broken = [new("broken.md", "---\n- not\n- a map\n---\n# Heading\n\nText.\n")];
+        MarkdownSource[] language = [new("language.md", "---\nlanguage: english\n---\n# Heading\n\nText.\n")];
+        var compiler = new PrintMarkCompiler(new CompileOptions { CompressStreams = false });
+
+        // Act
+        var brokenBytes = compiler.Compile(broken, out var brokenResult);
+        compiler.Compile(language, out var languageResult);
+
+        // Assert: a warning at the file and line, and the heading is still the title
+        var warning = Assert.Single(brokenResult.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.Equal((DiagnosticSeverity.Warning, "broken.md", 2), (warning.Severity, warning.Source, warning.Line ?? 0));
+        Assert.True(brokenResult.Success);
+        using var pdf = PdfReadback.Open(brokenBytes);
+        Assert.Equal("Heading", pdf.Document.Info.Title);
+
+        // Assert: the language is an error
+        var error = Assert.Single(languageResult.Diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.Contains("'english'", error.Message, StringComparison.Ordinal);
+        Assert.False(languageResult.Success);
+    }
+
+    /// <summary>
     ///     Proves that an extra file of a project whose name is already used by an attached source is left out with a
     ///     warning, and that the other extra files are embedded.
     /// </summary>

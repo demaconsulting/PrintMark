@@ -606,6 +606,27 @@ public class ProjectCommandTests
     }
 
     /// <summary>
+    ///     Test that plain Markdown files without any project option read their front matter as the metadata of the
+    ///     document, the way a project does.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_PlainFilesWithFrontMatter_MetadataIsInPdf()
+    {
+        // Arrange: a plain file whose front matter sets the title, the author, and the subject, and no option
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var markdown = folder.WriteText("a.md", "---\ntitle: Front Title\nauthor: Front Author\nsubject: Front Subject\n---\n\n# Heading\n\nText.\n");
+        var output = folder.PathOf("out.pdf");
+
+        // Act
+        var result = Run(markdown, "-o", output);
+
+        // Assert: the front matter is in the PDF information dictionary
+        Assert.Equal(0, result.ExitCode);
+        using var document = PdfDocument.Open(File.ReadAllBytes(output));
+        Assert.Equal(("Front Title", "Front Author", "Front Subject"), (document.Info.Title, document.Info.Author, document.Info.Subject));
+    }
+
+    /// <summary>
     ///     Test that a log file that is the project file is refused when the context is created, and the project file is unchanged.
     /// </summary>
     [Fact]

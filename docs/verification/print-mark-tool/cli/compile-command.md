@@ -320,6 +320,11 @@ file. This scenario is tested by `CompileCommand_Run_PlainFilesWithStrict_Broken
 a subject is compiled with `--meta subject=...`; the subject of the option is in the information dictionary of the file.
 This scenario is tested by `CompileCommand_Run_PlainFilesWithMeta_ValueIsInPdfAndBeatsFrontMatter`.
 
+**CompileCommand_Run_PlainFilesWithFrontMatter_MetadataIsInPdf**: A plain Markdown file whose front matter sets a title,
+an author, and a subject is compiled with no option; the title, the author, and the subject of the front matter are in
+the information dictionary of the file. This scenario is tested by
+`CompileCommand_Run_PlainFilesWithFrontMatter_MetadataIsInPdf`.
+
 **CompileCommand_Run_MetaCollidingWithDirectOptions_OptionsWinAndLastRepeatWins**: A project is compiled with `--meta`
 values for the subject, keywords, language, title, and author, and with the direct options for the same keys, some of
 them repeated; the file carries the value of the direct option for every key, the last of the repeated `--subject`, and

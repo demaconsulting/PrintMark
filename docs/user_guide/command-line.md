@@ -73,7 +73,7 @@ These options set the document properties that a PDF reader shows, and they are 
 
 | Option | Meaning |
 | ---------------------------- | ----------------------------------------------------------------------------- |
-| `--title <text>` | Document title; default: the first level-1 heading, else the first file name |
+| `--title <text>` | Document title; default: the front matter title, else the first heading, else the file name |
 | `--author <text>` | Document author |
 | `--subject <text>` | Document subject |
 | `--keywords <list>` | Comma-separated keywords; repeating the option adds more |
@@ -90,7 +90,8 @@ print as fields. See *Metadata and Fields* for the order in which the levels of 
 printmark printmark.yaml --meta version=2.1 --meta status=Released --author "Pat Writer"
 ```
 
-Without a title, the tool uses the text of the first level-1 heading, then the name of the first input file without its
+Without a title, the tool uses the `title` of the front matter of the files, then the text of the first level-1 heading,
+then the name of the first input file without its
 folder and extension (`docs/guide.md` gives `guide`), then `Untitled`.
 
 ## Options That Change the Look

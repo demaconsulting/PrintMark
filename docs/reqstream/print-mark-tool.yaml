@@ -204,6 +204,21 @@ sections:
           - PrintMarkTool_NativeProject_GlobAndMeta_CompilesInOrderReproducibly
           - PrintMarkTool_MetaOption_PlainFiles_ReachesPdfAndBeatsFrontMatter
 
+      - id: PrintMark-Tool-FrontMatter
+        title: >-
+          The tool shall read the YAML front matter of the Markdown files as the metadata of the document (the lowest
+          level) whether or not `--meta`, `--theme`, `--strict`, or a project is given, so that the title, author, and
+          subject of a file reach the PDF file in every build.
+        tags: [system]
+        justification: |
+          A file that says its title and author in its front matter would otherwise print a different document when an
+          option is added to the command line. The same file must give the same properties in a plain build and in a
+          project.
+        children:
+          - PrintMark-Cli-FrontMatter
+        tests:
+          - PrintMarkTool_PlainFiles_FrontMatter_IsReadWithAndWithoutProjectOptions
+
       - id: PrintMark-Tool-Project
         title: >-
           The tool shall compile a document from a native project file or a Pandoc defaults file given with `--project`
@@ -242,8 +257,8 @@ sections:
       - id: PrintMark-Tool-ThemeProblems
         title: >-
           The tool shall report a theme file that cannot be read or is not valid as an error, with exit code 1 and no
-          PDF file, and an unknown key in a theme as a warning that names the theme file and the line, which `--strict`
-          makes an error.
+          PDF file, and an unknown key in a theme as a warning that names the theme file that holds the key and its
+          line, which `--strict` makes an error.
         tags: [system]
         justification: |
           A theme that cannot be used would give a document that does not look as intended, so it stops the build. An
@@ -254,6 +269,7 @@ sections:
         tests:
           - PrintMarkTool_ThemeOption_Provided_StylesTheDocumentAndReportsBadThemes
           - PrintMarkTool_ThemeOption_BadFiles_ReportErrorsAndStrictFailsOnUnknownKeys
+          - PrintMarkTool_ThemeOption_Repeated_UnknownKeyNamesTheFileThatHoldsIt
 
       - id: PrintMark-Tool-PdfA
         title: >-
@@ -299,7 +315,8 @@ sections:
 
       - id: PrintMark-Tool-AttachmentNames
         title: >-
-          The tool shall name an embedded file by its path relative to the folder of the project file, or, for Markdown
+          The tool shall name an embedded file by its path relative to the folder of the project file (an extra file
+          outside that folder, also one that is reached through `..`, by its file name only), or, for Markdown
           files without a project, relative to the folder that holds all of them, so that the PDF file does not depend
           on the folder in which the tool is started.
         tags: [system]
@@ -311,6 +328,7 @@ sections:
           - PrintMark-Cli-AttachSources
         tests:
           - PrintMarkTool_AttachSources_FromTwoWorkingFolders_NamesAreRelativeAndBytesIdentical
+          - PrintMarkTool_AttachFiles_ReachedThroughParentFolder_NamesAndBytesIdentical
 
       - id: PrintMark-Tool-Strict
         title: >-

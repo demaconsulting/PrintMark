@@ -53,7 +53,9 @@ accepts only a plain (unquoted) scalar of digits within the range, because a quo
 meaning; `AsTextList` accepts one text as a list of one. `CheckKeys(map, known, place)` warns
 (`PM0013`) about each key that is not in `known` and does not start with `x-`, naming the place and, through `Suggest`,
 the known key with the smallest edit distance when that distance is at most one third of the length of the key (at least
-two).
+two). The warning has the line of the key and the file of the **value of the key**, not the file of the map: a theme
+that is layered from several files is one merged map that carries the name of the last file, while each entry and its
+value keep the file where they were written, so a key is reported in its own file.
 
 #### Error Handling
 

@@ -270,6 +270,28 @@ public class ProjectIntegrationTests
     }
 
     /// <summary>
+    ///     Test that with several --theme options an unknown key is reported with the file that holds it and its line, not
+    ///     with the last theme file.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_ThemeOption_Repeated_UnknownKeyNamesTheFileThatHoldsIt()
+    {
+        // Arrange: an unknown key in the first theme only (line 3), and a second theme without problems
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(folder, "a.md", "# One\n\ntext\n");
+        Write(folder, "u1.theme.yaml", "printmark-theme: 1\nheading-numbers: {depth: 2}\nbogus-key: 1\n");
+        Write(folder, "u2.theme.yaml", "printmark-theme: 1\nheading-numbers: {format: \"{1}/{2}\"}\n");
+
+        // Act
+        var exit = Runner.RunSeparately(out _, out var error, folder.Path, "dotnet", _dllPath, "a.md", "-o", "o.pdf", "--theme", "u1.theme.yaml", "--theme", "u2.theme.yaml");
+
+        // Assert: one warning, at the file and line of the key
+        Assert.Equal(0, exit);
+        Assert.Single(Regex.Matches(error, @"(?m)^Warning: .*PM0013: "));
+        Assert.Contains("Warning: u1.theme.yaml:3: PM0013", error, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Test that repeated --theme options layer in the order given, key by key (the last value wins and the other keys
     ///     of the earlier theme stay), and that they win over the theme of a project.
     /// </summary>
@@ -351,6 +373,33 @@ public class ProjectIntegrationTests
         Assert.Equal(["a.md", "sub/b.md"], EmbeddedNames(Path.Join(folder.Path, "plain2.pdf")));
         Assert.Equal(File.ReadAllBytes(Path.Join(folder.Path, "project1.pdf")), File.ReadAllBytes(Path.Join(folder.Path, "project2.pdf")));
         Assert.Equal(File.ReadAllBytes(Path.Join(folder.Path, "plain1.pdf")), File.ReadAllBytes(Path.Join(folder.Path, "plain2.pdf")));
+    }
+
+    /// <summary>
+    ///     Test that an extra attachment that is reached through <c>..</c> from a project in the working folder (or in a
+    ///     folder below it) is named the same, and gives the same bytes, from two working folders.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_AttachFiles_ReachedThroughParentFolder_NamesAndBytesIdentical()
+    {
+        // Arrange: a project in docs/ that attaches a file beside docs/ and one that comes back into docs/
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(folder, "docs/printmark.yaml", "printmark: 1\nfiles: [a.md]\nattachments:\n  files: [../other/n.txt, ../docs/sub/back.txt]\n");
+        Write(folder, "docs/a.md", "# A\n\nText.\n");
+        Write(folder, "docs/sub/back.txt", "b\n");
+        Write(folder, "other/n.txt", "n\n");
+        var docs = Path.Join(folder.Path, "docs");
+
+        // Act: build from the scratch folder and from docs/ (where the file beside it is reached by a path that starts with ..)
+        var fromRoot = Runner.RunInDirectory(out _, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "-o", "one.pdf");
+        var fromDocs = Runner.RunInDirectory(out _, docs, "dotnet", _dllPath, "printmark.yaml", "-o", "../two.pdf");
+
+        // Assert: the same names and the same bytes
+        Assert.Equal(0, fromRoot);
+        Assert.Equal(0, fromDocs);
+        Assert.Equal(["n.txt", "sub/back.txt"], EmbeddedNames(Path.Join(folder.Path, "one.pdf")));
+        Assert.Equal(["n.txt", "sub/back.txt"], EmbeddedNames(Path.Join(folder.Path, "two.pdf")));
+        Assert.Equal(File.ReadAllBytes(Path.Join(folder.Path, "one.pdf")), File.ReadAllBytes(Path.Join(folder.Path, "two.pdf")));
     }
 
     /// <summary>

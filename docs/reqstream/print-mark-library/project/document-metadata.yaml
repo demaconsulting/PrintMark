@@ -79,6 +79,17 @@ sections:
                 tests:
                   - DocumentMetadata_FromRoot_ListRoot_ReportsProblem
 
+              - id: PrintMark-DocumentMetadata-FrontMatter
+                title: >-
+                  The DocumentMetadata shall read the front matter blocks of Markdown files, in order, as the lowest
+                  level of the metadata, one map for each block, reporting a block that is broken as a warning that
+                  names its file, so that a project and a list of plain files read the front matter in the same way.
+                justification: |
+                  The front matter travels with the Markdown file, and its values must reach the document whether the
+                  file is built alone or as part of a project; one reading for both makes the result the same.
+                tests:
+                  - DocumentMetadata_FrontMatterLevels_Blocks_AreReadInOrderWithWarnings
+
               - id: PrintMark-DocumentMetadata-Layering
                 title: >-
                   The DocumentMetadata shall layer metadata trees from the lowest to the highest level, merging maps key

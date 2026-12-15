@@ -139,6 +139,7 @@ sections:
             children:
               - PrintMark-DocumentMetadata-Tree
               - PrintMark-DocumentMetadata-Layering
+              - PrintMark-DocumentMetadata-FrontMatter
               - PrintMark-DocumentMetadata-Lookup
               - PrintMark-DocumentMetadata-Flatten
               - PrintMark-DocumentMetadata-ImmutableSet

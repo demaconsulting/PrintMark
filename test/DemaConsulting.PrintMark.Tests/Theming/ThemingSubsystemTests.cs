@@ -554,6 +554,35 @@ public class ThemingSubsystemTests
     }
 
     /// <summary>
+    ///     Proves that with several layered themes each problem names the file that holds it and the line in that file: an
+    ///     unknown key of the first theme, also inside a section that the second theme changes too, is not attributed to the
+    ///     last theme.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_Binder_LayeredThemes_UnknownKeysNameTheFileThatHoldsTheKey()
+    {
+        // Arrange: the first theme has an unknown top-level key (line 2) and one inside 'styles.body' (line 5); the second changes
+        // the same section and has an unknown key of its own (line 4)
+        var diagnostics = new List<Diagnostic>();
+        var first = ThemeLayers.FromText("printmark-theme: 1\ntypographic: {kerning: false}\nstyles:\n  body:\n    bogus-size: 12\n", "u1.theme.yaml", diagnostics)!;
+        var second = ThemeLayers.FromText("printmark-theme: 1\nstyles:\n  body:\n    bogus-color: \"#112233\"\n    size: 13\n", "u2.theme.yaml", diagnostics)!;
+
+        // Act
+        var theme = ThemeBinder.Bind(ThemeLayers.Layer([ThemeLayers.BuiltIn(), first, second]), diagnostics);
+
+        // Assert: every warning is at the line of its key in the file of its key, and the valid value of the second theme applies
+        var places = diagnostics
+            .Where(d => d.Code == DiagnosticCodes.UnknownKey)
+            .Select(d => (d.Source, d.Line, Key: d.Message.Split('\'')[1]))
+            .Order()
+            .ToList();
+        Assert.Equal(
+            [("u1.theme.yaml", 2, "typographic"), ("u1.theme.yaml", 5, "bogus-size"), ("u2.theme.yaml", 4, "bogus-color")],
+            places.Select(place => (place.Source, place.Line ?? 0, place.Key)));
+        Assert.Equal(13, theme.Body.Text.Size);
+    }
+
+    /// <summary>
     ///     Proves that the tables and captions have a default style and that a theme restyles every part of it.
     /// </summary>
     [Fact]

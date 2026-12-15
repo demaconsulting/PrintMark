@@ -166,6 +166,11 @@ internal sealed class YamlBinder(List<Diagnostic> diagnostics)
     /// <summary>
     ///     Warns about every key of a map that is not in the list of known keys, with the closest known key as a hint.
     /// </summary>
+    /// <remarks>
+    ///     The warning names the file of the value of the key, not the file of the map: a map that was merged from the
+    ///     layers of several theme files carries the name of the last file, while every entry (and its value) keeps the file
+    ///     and line where it was written.
+    /// </remarks>
     /// <param name="map">The map to check.</param>
     /// <param name="known">The keys that are valid here.</param>
     /// <param name="place">Names the place in the message, such as <c>the project file</c>.</param>
@@ -182,7 +187,7 @@ internal sealed class YamlBinder(List<Diagnostic> diagnostics)
             var text = hint is null
                 ? $"Unknown key '{entry.Key}' in {place}; it is ignored."
                 : $"Unknown key '{entry.Key}' in {place}; it is ignored. Did you mean '{hint}'?";
-            diagnostics.Add(new Diagnostic(DiagnosticSeverity.Warning, DiagnosticCodes.UnknownKey, text, map.Source, entry.Line));
+            diagnostics.Add(new Diagnostic(DiagnosticSeverity.Warning, DiagnosticCodes.UnknownKey, text, entry.Value.Source, entry.Line));
         }
     }
 

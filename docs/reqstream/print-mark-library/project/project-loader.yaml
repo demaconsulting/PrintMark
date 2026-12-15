@@ -265,14 +265,17 @@ sections:
               - id: PrintMark-ProjectLoader-AttachmentNames
                 title: >-
                   The ProjectLoader shall name each embedded file by its path relative to the folder of the project
-                  file, or by the name given as it is written, name a file outside that folder by its file name only,
-                  and name the embedded sources of a build without a project file relative to the common folder of the
-                  inputs, so that no name depends on the working folder of the build.
+                  file, or by the name given as it is written, name a file outside that folder by its file name only
+                  (a path is compared as a full path, so one that goes up with `..` and comes back into the folder is
+                  below it, and one that stays above it is outside it), and name the embedded sources of a build without
+                  a project file relative to the common folder of the inputs, so that no name depends on the working
+                  folder of the build.
                 justification: |
                   The same project must give the same names, and so the same PDF file, wherever and from whichever
                   folder it is built; a name that leaked the working folder would differ between machines.
                 tests:
                   - ProjectLoader_Load_AttachmentNames_DoNotDependOnWorkingFolder
+                  - ProjectLoader_Load_AttachmentReachedThroughParentFolder_NameDoesNotDependOnWorkingFolder
                   - ProjectLoader_Load_ExplicitAttachmentName_IsUsedAsWritten
                   - ProjectLoader_CompilePlainFiles_AttachedSourceNames_DoNotDependOnWorkingFolder
                   - ProjectLoader_CompileProject_AttachmentsAndSources_GiveIdenticalBytesFromTwoWorkingFolders

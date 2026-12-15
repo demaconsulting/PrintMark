@@ -49,7 +49,7 @@ The diagnostics that the unit reports:
 | Code | Severity | When |
 | --- | --- | --- |
 | `PM0012` (`ProjectFileProblem`) | Error | A value that is wrong: out of range, not the offered choice, wrong shape |
-| `PM0013` (`UnknownKey`) | Warning | A key that is not known, with the place and the closest known key |
+| `PM0013` (`UnknownKey`) | Warning | A key that is not known, in the file that holds it, with its line and a hint |
 | `PM0017` (`LaterFeature`) | Warning | A key that a later release honors (such as `letter-spacing`, `text-transform`) |
 | `PM0018` (`FontProblem`) | Error | A font family that is neither bundled nor defined under `fonts` |
 | `PM0020` (`ThemeCycle`) | Error | Page templates that inherit each other |

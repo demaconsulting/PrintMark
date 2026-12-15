@@ -147,9 +147,9 @@ readable document:
 
 | Property | Default | Meaning |
 | ----------------- | ------------------------------------- | ----------------------------------------------------- |
-| `Title` | first heading, else first source name | Title for the metadata and the running header |
-| `Author` | none | Author for the metadata |
-| `Subject` | none | Subject for the metadata |
+| `Title` | front matter, else first heading, else first source name | Title for the metadata and the running header |
+| `Author` | the front matter or the project, else none | Author for the metadata |
+| `Subject` | the front matter or the project, else none | Subject for the metadata |
 | `Keywords` | empty | Keywords for the metadata |
 | `Language` | `en-US` | Language tag of the text, for screen readers |
 | `PageSize` | the theme (US Letter) | `PageSize.Letter` or `PageSize.A4`; replaces the size of every theme |
@@ -162,9 +162,13 @@ readable document:
 | `PdfA` | the project (none) | `PdfALevel.A3a`, `A3b`, `A3u`, or `None`; overrides the project |
 | `AttachSources` | the project (off) | `true` embeds the Markdown sources; overrides the project |
 
-Without a title, the compiler uses the text of the first level-1 heading, then the name of the first source without its
-folder and extension (`docs/guide.md` gives `guide`), then `Untitled`. When a project is compiled, the metadata of the
-project fills the title, author, subject, keywords, and language that the options leave unset. The options are set when
+Without a title, the compiler uses the `title` of the front matter of the sources, then the text of the first level-1
+heading, then the name of the first source without its
+folder and extension (`docs/guide.md` gives `guide`), then `Untitled`. The options win over the metadata. The
+metadata fills the title, author, subject, keywords, and language that the options leave unset: when a project is
+compiled it is the metadata of the project (which includes the front matter), and when plain sources are compiled it is
+their YAML front matter, read the same way (a broken block is a warning, and a language that is not a language tag is an
+error). The options are set when
 the object is created, and the keyword list is copied at that moment, so one instance can be shared and a list that you
 change later has no effect.
 

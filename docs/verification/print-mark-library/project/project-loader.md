@@ -82,6 +82,11 @@ diagnostic is a failure.
   `ProjectLoader_Load_ExplicitAttachmentName_IsUsedAsWritten` (bug B4): the same project loaded through scopes with two
   different base folders gives the same names (relative to the project folder, only the file name for a file outside
   it), and a name written in the project is used as written with forward slashes.
+- `ProjectLoader_Load_AttachmentReachedThroughParentFolder_NameDoesNotDependOnWorkingFolder` (bug B4, the rest): a
+  project that attaches a file beside its folder (`../other/n.txt`), a file that leaves the folder and comes back below
+  it (`../p/sub/back.txt`), and a file below it, loaded through scopes whose base folder is above the project, the
+  parent of the project, and the project folder itself, gives the same names (`n.txt`, `sub/back.txt`, `deep.txt`) every
+  time.
 - `ProjectLoader_CompilePlainFiles_AttachedSourceNames_DoNotDependOnWorkingFolder` and
   `ProjectLoader_CompileProject_AttachmentsAndSources_GiveIdenticalBytesFromTwoWorkingFolders` (bug B4): the embedded
   sources of a build without a project are named relative to the common folder of the inputs, and a project compiled

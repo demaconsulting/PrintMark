@@ -182,6 +182,11 @@ second. This scenario is tested by
 without and with `--meta subject=...`; the subject is in the information dictionary of the second file only, and the
 title of both files is the same. This scenario is tested by `CliSubsystem_MetaFlow_PlainFiles_ReachesPdfMetadataOnly`.
 
+**CliSubsystem_FrontMatterFlow_PlainFiles_ReachesPdfMetadataWithAndWithoutOptions**: A plain Markdown file whose front
+matter names a title and an author is compiled with no option, with `--strict`, and with `--meta`; every file carries
+the title and the author of the front matter. This scenario is tested by
+`CliSubsystem_FrontMatterFlow_PlainFiles_ReachesPdfMetadataWithAndWithoutOptions`.
+
 **CliSubsystem_MetaFlow_Project_OverriddenValueIsInPdf**: A project with a subject is compiled without and with
 `--meta subject=...`; the first file has the subject of the project and the second the subject of the option. This
 scenario is tested by `CliSubsystem_MetaFlow_Project_OverriddenValueIsInPdf`.

@@ -658,12 +658,14 @@ sections:
           - PrintMark-Project-MetadataPdfInformation
           - PrintMark-Compiler-ProjectMetadata
           - PrintMark-Compiler-ProjectMetadataPrecedence
+          - PrintMark-Compiler-PlainSourceMetadata
           - PrintMark-Theming-HeaderFooterFields
           - PrintMark-Theming-PageFields
           - PrintMark-Theming-MissingFields
           - PrintMark-Theming-FieldSyntax
         tests:
           - PrintMarkLibrary_MetadataLayers_FrontMatterProjectAndOptions_WinInThatOrder
+          - PrintMarkLibrary_MetadataLayers_PlainSourcesFrontMatter_IsTheLowestLevel
           - PrintMarkLibrary_MetadataLayers_MetadataFile_WinsOverFrontMatterAndLosesToTheProject
 
       - id: PrintMark-Lib-Themes

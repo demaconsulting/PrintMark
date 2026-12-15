@@ -68,6 +68,26 @@ internal static class DocumentMetadata
     }
 
     /// <summary>
+    ///     Reads the front matter blocks of the input files, in order, as the lowest level of the metadata, so that a
+    ///     project and a plain list of files read the front matter the same way. A broken block is a warning at its line in
+    ///     its file, and the file still prints.
+    /// </summary>
+    /// <param name="blocks">The front matter blocks in document order, as the parser found them.</param>
+    /// <param name="diagnostics">Receives the problems of the blocks.</param>
+    /// <returns>One map for each block, lowest priority first (a later block wins when the maps are layered).</returns>
+    public static List<MetaMap> FrontMatterLevels(IEnumerable<FrontMatter> blocks, List<Diagnostic> diagnostics)
+    {
+        var levels = new List<MetaMap>();
+        foreach (var front in blocks)
+        {
+            var root = YamlReader.Read(front.Text, front.Source, diagnostics, front.LineOffset, DiagnosticSeverity.Warning);
+            levels.Add(FromRoot(root, diagnostics, DiagnosticSeverity.Warning));
+        }
+
+        return levels;
+    }
+
+    /// <summary>
     ///     Layers metadata maps: later maps win over earlier ones.
     /// </summary>
     /// <param name="levels">The maps from lowest to highest priority.</param>

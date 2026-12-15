@@ -79,18 +79,21 @@ attachments, a note), and `PM0034` (finding of the PDF/A check). Codes are never
 The private core that every `Compile` overload calls, for sources with or without a project. Steps:
 
 1. Validate the sources (see *Source validation*).
-2. Combine the options with the project: with a project, `MergeProject` gives the options whose unset title, author,
+2. Combine the options with the metadata: with a project, `MergeProject` gives the options whose unset title, author,
    subject, keywords, and language come from the metadata of the project (a value in the options wins; a language or a
    keyword list that was set, also `en-US` or an empty list, counts as given, see `LanguageSet` and `KeywordsSet`); page
    size, justification, and heading numbers stay as given because they are the highest level of the theme precedence.
+   Without a project the same merge (`MergeInfo`) is done after the parse (step 3) with the metadata of the front matter
+   of the sources (see *Plain sources and front matter*).
 3. Build the link targets (`LinkTargets`) from the names of the sources, or from the file scope when there is one (the
    scope of the project, the scope of the call, or `ImageScope`), with the base address (options before project) and the
    strict flag of the project; parse with `MarkdownParser.Parse(sources, links)`; start the diagnostics with those of
-   the parser; when the document has no blocks add the note `PM0009`.
+   the parser; without a project read the front matter (step 2); when the document has no blocks add the note `PM0009`.
 4. Choose the title (see *Title*), then the theme: the layers of the project (or the built-in theme) and the
    command-line scalar options are merged by `ThemeLayers.Layer`, and `ThemeBinder.Bind` types the result; the problems
    of a theme that belongs to a project were reported when the project loaded, so they are added only without a project.
-5. Create the fonts (`FontLibrary`, with the custom fonts of the project), the metadata (the project metadata with the
+5. Create the fonts (`FontLibrary`, with the custom fonts of the project), the metadata (the project metadata, or
+   without a project the metadata of the front matter, with the
    title added), and the images (`ImageLibrary` of the scope, or none); split the document into the parts the paginator
    lays out (`CreateParts`: one part without a project, else one per part of the project with the blocks of its sources,
    the fields of its front matter, and the generated documents); lay out with `Paginator.Paginate`; add the layout
@@ -164,9 +167,22 @@ names the options parameter.
 
 #### Title
 
-The title option (trimmed); otherwise the plain text of the first top-level level-1 heading with white space folded;
-otherwise the name of the first source without folder and extension; otherwise `Untitled`. With a project the title of
-its metadata is the option when the compiler's own options give none.
+The title option (trimmed); otherwise the `title` of the metadata (of the project, or the front matter of plain
+sources); otherwise the plain text of the first top-level level-1 heading with white space folded;
+otherwise the name of the first source without folder and extension; otherwise `Untitled`.
+
+#### Plain sources and front matter
+
+Without a project the compiler reads the front matter of the sources itself, so that a Markdown file gives the same
+document properties alone as in a project and whatever options the caller adds: after the parse it reads the blocks
+that the parser surfaced with `DocumentMetadata.FrontMatterLevels` (the same reading that `ProjectLoader.LayerMetadata`
+uses for its lowest level; a broken block is a warning at its line in its file, and the later source wins), layers them
+with `DocumentMetadata.Layer`, maps the result with `DocumentMetadata.ToPdfInfo`, and merges the information into the
+options with `MergeInfo` (the options win). A language that is not a language tag is the error `PM0012`, as in a
+project, and is not used. The layered metadata is also the metadata that the header and footer fields and the date of
+PDF/A and attachments read, so `{author}` and `date` of the front matter work without a project. The compiler is the
+place for this, rather than the command-line tool, because the library entry `Compile(sources, ...)` must behave the
+same for every caller and the tool's `CompileFunction` seam then needs no change.
 
 #### Source validation
 
@@ -184,8 +200,14 @@ caller supplies one": PDF/A and embedded files cannot do without a date, so a co
 date, and it is reported, but the clock is never read, so the output stays reproducible. Attachments are the Markdown
 sources (when `AttachSources ?? project attachments.sources`), named relative to the folder of the project file or,
 without a project file, relative to the common parent folder of the inputs (`AttachmentFile.NameIn` with
-`AttachmentFile.CommonFolder`; a file outside that folder keeps only its file name; the working folder is never used,
-so the bytes of the PDF file do not depend on where the build runs), and embedded once per
+`AttachmentFile.CommonFolder`). The naming rule is the same everywhere: the folder and the file are compared as **full
+paths** (`AttachmentFile.FullPath`, which resolves a path against the base folder of the scope lexically, so no file
+system is read and the full path never reaches the PDF file); a file below the folder gets its path below the folder
+with forward slashes, and any other file (above the folder, beside it, or on another drive) gets only its file name. A
+path that goes up with `..` and comes back into the folder is therefore below it from every working folder, and the
+working folder itself is never used, so the bytes of the PDF file do not depend on where the build runs. Without a scope
+(sources compiled from memory) the paths are used as written, cleaned lexically (`.` dropped, `a/..` collapsed), and a
+path that still has a `..` after the folder is outside it. Sources are embedded once per
 name as UTF-8 text without a byte order mark with the relationship of the project (default `Source`), then the files
 that the project loaded; a name that is already used is left out with the warning `PM0032`. `CheckPdfA` opens the
 finished file with PdfKit, runs the PDF/A checker, and returns one diagnostic `PM0034` per finding (a warning, an error

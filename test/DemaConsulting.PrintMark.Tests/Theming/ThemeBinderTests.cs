@@ -560,6 +560,27 @@ public class ThemeBinderTests
     }
 
     /// <summary>
+    ///     Proves that an unknown key is reported with the file that holds it when the tree that is bound was layered from
+    ///     two files: the key of the first file is not reported as a key of the second.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_UnknownKeyOfAnEarlierLayer_NamesItsOwnFile()
+    {
+        // Arrange: an unknown section in the first file (line 2), and a valid change of the second
+        var diagnostics = new List<Diagnostic>();
+        var first = ThemeLayers.FromText("printmark-theme: 1\ntypographic: {kerning: false}\n", "first.theme.yaml", diagnostics)!;
+        var second = ThemeLayers.FromText("printmark-theme: 1\ntypography: {widows: 3}\n", "second.theme.yaml", diagnostics)!;
+
+        // Act
+        var theme = ThemeBinder.Bind(ThemeLayers.Layer([ThemeLayers.BuiltIn(), first, second]), diagnostics);
+
+        // Assert
+        var warning = Assert.Single(diagnostics);
+        Assert.Equal((DiagnosticCodes.UnknownKey, "first.theme.yaml", 2), (warning.Code, warning.Source, warning.Line ?? 0));
+        Assert.Equal(3, theme.Typography.Widows);
+    }
+
+    /// <summary>
     ///     Proves that an unknown key is a warning with the place and the closest known key, that a key that starts with
     ///     <c>x-</c> is not reported, and that the known keys of the same theme are still applied.
     /// </summary>

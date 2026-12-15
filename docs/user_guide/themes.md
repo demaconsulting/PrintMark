@@ -86,7 +86,8 @@ A wrong value is an error (`PM0012`) with the file and line, and a project with 
 file that cannot be read or is not valid YAML. A negative margin is a wrong value too, and so is an `inherits` that is
 not a single template name: the error names the key. A key that PrintMark does not know is a warning (`PM0013`) that
 names the closest known key, for example "Unknown key 'colors' in the style 'body'; it is ignored. Did you mean
-'color'?", and the document is still written; with `--strict` the warning is an error. Keys that start with `x-` are
+'color'?", and the document is still written; with `--strict` the warning is an error. The message names the theme file
+that holds the key and its line, also when several theme files are layered. Keys that start with `x-` are
 never reported. A key that a later release will honor is a warning (`PM0017`) and its value is ignored: `letter-spacing`
 and `text-transform` of a style, and `content.columns` of a page template. PrintMark has no multi-column flow.
 

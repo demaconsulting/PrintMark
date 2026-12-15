@@ -34,6 +34,9 @@ that changes when a copy is made, or a wrong mapping to the PDF information is a
 - `DocumentMetadata_FromYaml_NoneKeyword_BecomesEmptyText`: the plain word `none` is empty text and an empty file is an
   empty map.
 - `DocumentMetadata_FromRoot_ListRoot_ReportsProblem`: a root that is not a map is reported with the given severity.
+- `DocumentMetadata_FrontMatterLevels_Blocks_AreReadInOrderWithWarnings`: three front matter blocks (two good ones that
+  share a key, one with a list root) give three levels in order, the later block wins when they are layered, and the
+  broken block is one warning that names its file.
 - `DocumentMetadata_Layer_Levels_MergeMapsAndReplaceScalarsAndLists`: maps merge by key, scalars and lists replace, and
   the later level wins.
 - `DocumentMetadata_ToPdfInfo_StructuredMetadata_MapsToInfo`: authors as a list of maps, subject from the description,

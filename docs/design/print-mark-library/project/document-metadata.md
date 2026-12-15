@@ -25,7 +25,8 @@ consistent.
   again keeps its first place and takes the last value; `Merge` keeps the keys of the lower map first and appends new
   keys of the upper map in their order; `With` keeps the place of an existing key and appends a new one.
 - **`PdfInfo`** (record, internal): `Title`, `Author`, `Subject`, `Keywords`, `Language`.
-- **`DocumentMetadata`** (static, internal): `FromYaml`, `FromRoot`, `Layer`, `ToPdfInfo`, and `TextOf`.
+- **`DocumentMetadata`** (static, internal): `FromYaml`, `FromRoot`, `FrontMatterLevels`, `Layer`, `ToPdfInfo`, and
+  `TextOf`.
 
 Invariants: the root of metadata is a map; values are never changed, only copied with a change; a repeated key in a map
 keeps the last value.
@@ -43,6 +44,14 @@ not a number, a key that is not in the map, and a segment below a text all make 
 `FromYaml` converts scalars to `MetaScalar` (the plain word `none` becomes empty text, the file is the origin),
 sequences to `MetaList`, and maps to `MetaMap`. `FromRoot` accepts a map or no node (an empty file, giving an empty map)
 and reports any other root as `PM0012` with the given severity, giving an empty map.
+
+##### DocumentMetadata.FrontMatterLevels(blocks, diagnostics)
+
+Reads each front matter block that the parser surfaced (`FrontMatter`: the file, the text, and the line offset) with
+`YamlReader.Read` at warning severity, so that a broken block is a warning at its line in its file, and converts the
+root with `FromRoot` at warning severity. It gives one map for each block, in order, the lowest level of the metadata.
+`ProjectLoader.LayerMetadata` uses it for level 1, and `PrintMarkCompiler` uses it for plain sources, so that the two
+paths read front matter in one way.
 
 ##### DocumentMetadata.Layer(levels)
 

@@ -70,6 +70,8 @@ reported, or a problem of an inherited template that is reported once for each t
 - `ThemeBinder_Bind_BadSignatoryAndRevisionValues_AreReportedAndDefaultsKept`: values that are not numbers or colors, a
   group id used twice or missing, a column without a field, and a switch that is not true or false are reported, an
   unknown key is a warning, and the defaults stay.
+- `ThemeBinder_Bind_UnknownKeyOfAnEarlierLayer_NamesItsOwnFile`: an unknown section of the first of two layered theme
+  files is one warning with the name of the first file and its line, and the valid key of the second file applies.
 - `ThemeBinder_Bind_Defaults_NameTheTemplatesOfParts`: the templates of the content, cover, table of contents, back
   cover, and blank pages are bound, and a theme that names none has the built-in ones.
 - `ThemeBinder_Bind_DefaultTemplate_SetsThePageAndFurnitureDistances`: the page size and margins of the default template

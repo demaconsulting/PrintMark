@@ -40,9 +40,12 @@ is not printed. The block must be a map of keys. A problem in a front matter blo
 file still prints. A metadata file and a project follow the stricter rules of *The YAML That PrintMark Reads* in the
 *Project Files* chapter, and a problem there is an error.
 
-One limit applies to the `printmark` tool in this release: when it compiles plain Markdown files and none of `--meta`,
-`--theme`, and `--strict` is given, it does not read the front matter as document metadata, so the title of the PDF file
-is the first heading. Add one of those options, or compile a project, to have the front matter read.
+The front matter is read the same way in every build: for a project, for plain Markdown files, and for the library call
+that compiles Markdown sources. Plain files need no `--meta`, `--theme`, or `--strict` for it. The `title`, `author`,
+`subject`, `keywords`, and `language` (or `lang`) of the front matter fill the properties of the PDF file wherever
+`--title`, `--author`, `--subject`, `--keywords`, `--language`, and `--meta` (or the options of the library) give no
+value, and the other keys are available as fields in headers and footers. A language that is not a language tag, such
+as `english`, is an error in the front matter as it is in a project.
 
 ```markdown
 ---

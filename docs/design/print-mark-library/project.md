@@ -74,9 +74,12 @@ Reading the files is done with these rules:
   follows the case rules of the platform. The output file is compared with the inputs in the same way, so an output that
   is an input under another spelling is refused.
 - The names of the attachments are relative to the folder of the project file, with forward slashes; a file outside the
-  folder keeps only its file name, and an explicit `name` is used as written. A name never depends on the working
-  folder, so the same project gives identical bytes from any working folder. When the compiler embeds the sources of
-  plain files, with no project, the names are relative to the common parent folder of the inputs.
+  folder keeps only its file name, and an explicit `name` is used as written. The folder and the file are compared as
+  full paths, so a path that goes up with `..` and comes back into the folder is below it, and a name never depends on
+  the working folder: the same project gives identical bytes from any working folder. Two extra files that have the same
+  name (for example `n.txt` in two folders outside the project folder) are the error for a name used twice; give one of
+  them a `name`. When the compiler embeds the sources of plain files, with no project, the names are relative to the
+  common parent folder of the inputs (compared as full paths too).
 - The `overrides` of a project name fonts and images relative to the project folder; they are resolved with
   `ThemeLayers.ResolveResources` against the folder of the project file and then the resource path, which is the rule
   that a theme file gets against its own folder, so a font or image of the overrides is found where the project file

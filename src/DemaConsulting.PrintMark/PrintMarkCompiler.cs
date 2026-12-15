@@ -237,6 +237,16 @@ public sealed class PrintMarkCompiler
             : LinkTargets.ForScope(sources, linkScope, baseUrl, rootFolder, strictLinks);
         var parsed = MarkdownParser.Parse(sources, links);
         var diagnostics = new List<Diagnostic>(parsed.Diagnostics);
+
+        // Plain sources have no project to layer the metadata, so the front matter of the sources is the whole metadata (the
+        // lowest level of a project, read the same way); the options still win over it, as they win over a project
+        var plainMetadata = MetaMap.Empty;
+        if (project is null)
+        {
+            plainMetadata = DocumentMetadata.Layer(DocumentMetadata.FrontMatterLevels(parsed.FrontMatter, diagnostics));
+            options = MergeMetadata(DocumentMetadata.ToPdfInfo(plainMetadata), diagnostics);
+        }
+
         if (parsed.Document.Blocks.Count == 0)
         {
             diagnostics.Add(new Diagnostic(
@@ -259,7 +269,7 @@ public sealed class PrintMarkCompiler
         }
 
         var fonts = new FontLibrary(theme.Typography.Kerning, project?.CustomFonts);
-        var metadata = (project?.Metadata ?? MetaMap.Empty).With("title", new MetaScalar(title));
+        var metadata = (project?.Metadata ?? plainMetadata).With("title", new MetaScalar(title));
         var imageScope = scope ?? _options.ImageScope;
         var images = imageScope is null ? ImageLibrary.None : new ImageLibrary(imageScope, []);
         var layoutOptions = project is null
@@ -270,7 +280,7 @@ public sealed class PrintMarkCompiler
 
         // Stage 3: pages to the PDF file
         var pdfa = options.PdfA ?? project?.Model?.PdfA ?? PdfALevel.None;
-        var attachments = CollectAttachments(sources, project, options, diagnostics);
+        var attachments = CollectAttachments(sources, project, options, linkScope, diagnostics);
         var documentDate = options.CreationDate;
         if (documentDate is null && (pdfa != PdfALevel.None || attachments.Count > 0))
         {
@@ -484,10 +494,16 @@ public sealed class PrintMarkCompiler
     /// </summary>
     /// <param name="project">The project.</param>
     /// <returns>The options.</returns>
-    private CompileOptions MergeProject(PrintMarkProject project)
-    {
-        var info = project.Info;
-        return new CompileOptions
+    private CompileOptions MergeProject(PrintMarkProject project) => MergeInfo(project.Info);
+
+    /// <summary>
+    ///     Derives the options of a compilation from the document information of the metadata: the options of this
+    ///     compiler, with the information filling what the options leave unset.
+    /// </summary>
+    /// <param name="info">The document information of the metadata (of a project, or of the front matter of plain sources).</param>
+    /// <returns>The options.</returns>
+    private CompileOptions MergeInfo(PdfInfo info) =>
+        new()
         {
             Title = _options.Title ?? info.Title,
             Author = _options.Author ?? info.Author,
@@ -506,6 +522,29 @@ public sealed class PrintMarkCompiler
             ImageScope = _options.ImageScope,
             LinkBaseUrl = _options.LinkBaseUrl
         };
+
+    /// <summary>
+    ///     Derives the options of a compilation of plain sources from the metadata of their front matter, and reports a
+    ///     language that is not a language tag the way a project does (the language of the options was checked when the
+    ///     compiler was created).
+    /// </summary>
+    /// <param name="info">The document information of the front matter.</param>
+    /// <param name="diagnostics">Receives the problem with the language, when there is one.</param>
+    /// <returns>The options.</returns>
+    private CompileOptions MergeMetadata(PdfInfo info, List<Diagnostic> diagnostics)
+    {
+        if (info.Language is not null && !IsLanguageTag(info.Language))
+        {
+            diagnostics.Add(new Diagnostic(
+                DiagnosticSeverity.Error,
+                DiagnosticCodes.ProjectFileProblem,
+                $"'{info.Language}' is not a language tag such as 'en-US'.",
+                null,
+                null));
+            info = info with { Language = null };
+        }
+
+        return MergeInfo(info);
     }
 
     /// <summary>
@@ -604,10 +643,19 @@ public sealed class PrintMarkCompiler
     /// <summary>
     ///     Collects the files to embed: the Markdown sources when asked for, then the files of the project.
     /// </summary>
+    /// <param name="sources">The sources.</param>
+    /// <param name="project">The project, or <see langword="null"/> for plain sources.</param>
+    /// <param name="options">The options that apply.</param>
+    /// <param name="scope">
+    ///     The scope that the names of the sources are paths of, or <see langword="null"/> when the sources are in memory.
+    ///     With a scope the names are made from full paths, so they do not depend on the base folder of the scope.
+    /// </param>
+    /// <param name="diagnostics">Receives problems.</param>
     private static List<AttachmentFile> CollectAttachments(
         IReadOnlyList<MarkdownSource> sources,
         PrintMarkProject? project,
         CompileOptions options,
+        Scope? scope,
         List<Diagnostic> diagnostics)
     {
         var attachments = new List<AttachmentFile>();
@@ -616,11 +664,13 @@ public sealed class PrintMarkCompiler
         {
             // Names are relative to the folder of the project file, or to the common folder of the inputs when there is no
             // project file, so that the bytes of the PDF file never depend on the folder the build runs in
-            var folder = project?.Model is { Path.Length: > 0 } model ? model.Folder : AttachmentFile.CommonFolder(sources.Select(source => source.Name));
+            var folder = project?.Model is { Path.Length: > 0 } model
+                ? AttachmentFile.FullPath(scope, model.Folder)
+                : AttachmentFile.CommonFolder(sources.Select(source => AttachmentFile.FullPath(scope, source.Name)));
             var relationship = project?.Model?.Attachments?.Relationship ?? PdfAssociatedFileRelationship.Source;
             foreach (var source in sources)
             {
-                var name = AttachmentFile.NameIn(folder, source.Name);
+                var name = AttachmentFile.NameIn(folder, AttachmentFile.FullPath(scope, source.Name));
                 if (names.Add(name))
                 {
                     attachments.Add(new AttachmentFile(name, new System.Text.UTF8Encoding(false).GetBytes(source.Text), AttachmentFile.MediaTypeOf(name), "Markdown source", relationship));
