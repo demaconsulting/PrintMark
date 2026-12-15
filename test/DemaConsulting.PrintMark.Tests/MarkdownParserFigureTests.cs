@@ -198,7 +198,7 @@ public class MarkdownParserFigureTests
     [InlineData("a.PNG", ".png")]
     [InlineData("dir/chart.VL.json", ".vl.json")]
     [InlineData("flow.mmd", ".mmd")]
-    [InlineData("noext", "")]
+    [InlineData("plain", "")]
     public void MarkdownParser_Figure_Extension_LowerCase(string path, string extension)
     {
         // Act
@@ -275,7 +275,7 @@ public class MarkdownParserFigureTests
     /// </summary>
     [Theory]
     [InlineData("```csharp\nvar x = 1;\n```\n")]
-    [InlineData("```mermaidx\ngraph TD\n```\n")]
+    [InlineData("```mermaids\ngraph TD\n```\n")]
     [InlineData("```\nplain\n```\n")]
     [InlineData("    indented code\n")]
     public void MarkdownParser_Figure_OtherCode_Unchanged(string markdown)

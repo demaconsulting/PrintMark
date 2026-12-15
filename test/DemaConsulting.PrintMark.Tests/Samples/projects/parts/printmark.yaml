@@ -7,10 +7,10 @@ metadata:
   docnumber: HMW-FT-0007
   version: "2.1"
   docrev: C
-  company: Halcyon Mapworks Ltd
-  company-address: [Halcyon Mapworks Ltd, 14 Quay Lane, Bristol]
+  company: Halcyon Maps Ltd
+  company-address: [Halcyon Maps Ltd, 14 Quay Lane, Bristol]
   customer: Northern District Surveys
-  author: Halcyon Mapworks Documentation Team
+  author: Halcyon Maps Documentation Team
 theme: [../../themes/build-notes.theme.yaml]
 heading-numbers: {enabled: true, depth: 3}
 parts:

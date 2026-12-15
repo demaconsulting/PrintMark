@@ -184,7 +184,7 @@ public class MarkdownParserTableTests
     ///     Proves that a caption belongs to the nearest table: a caption below the first table is not taken by the second.
     /// </summary>
     [Fact]
-    public void MarkdownParser_Table_CaptionBetweenTables_BelongsToPrecedingUncaptionedTable()
+    public void MarkdownParser_Table_CaptionBetweenTables_BelongsToPrecedingTableWithoutCaption()
     {
         // Act
         var result = TableTestSupport.Parse("| a |\n|---|\n| 1 |\n\nTable: First\n\n| b |\n|---|\n| 2 |\n");
