@@ -214,4 +214,31 @@ public class MarkdownParserTableTests
         Assert.Contains("beta", text, StringComparison.Ordinal);
         Assert.All(result.Diagnostics, d => Assert.Equal(DiagnosticSeverity.Info, d.Severity));
     }
+
+    /// <summary>
+    ///     Proves decision D6: a row span of a grid table is not supported, so the cell is written in its own row and the
+    ///     fallback is reported once as an information diagnostic (PM0001) with the source and line, while the column span
+    ///     of another table is kept without a diagnostic.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Table_RowSpan_FallsBackToOneRowAndReportsInfo()
+    {
+        // Arrange: a grid table whose first cell covers two rows
+        const string rowSpan = "+-------+-------+\n| one   | 1     |\n+       +-------+\n|       | 2     |\n+-------+-------+\n";
+        const string columnSpan = "+-------+-------+\n| Name  | Value |\n+=======+=======+\n| both columns  |\n+-------+-------+\n";
+
+        // Act
+        var spanned = TableTestSupport.Parse(rowSpan);
+        var columns = TableTestSupport.Parse(columnSpan);
+
+        // Assert: one table, the content survives, and exactly one PM0001 Info names the source and the line
+        var table = spanned.Document.Blocks.OfType<TableBlock>().Single();
+        Assert.Contains("one", string.Join(' ', table.Body.SelectMany(row => row.Cells).Select(cell => InlineText.ToPlainText(cell.Content))), StringComparison.Ordinal);
+        Assert.Contains("2", string.Join(' ', table.Body.SelectMany(row => row.Cells).Select(cell => InlineText.ToPlainText(cell.Content))), StringComparison.Ordinal);
+        var info = Assert.Single(spanned.Diagnostics, d => d.Code == DiagnosticCodes.UnsupportedTable);
+        Assert.Equal(DiagnosticSeverity.Info, info.Severity);
+        Assert.Equal("t.md", info.Source);
+        Assert.True(info.Line > 0);
+        Assert.DoesNotContain(columns.Diagnostics, d => d.Code == DiagnosticCodes.UnsupportedTable);
+    }
 }
