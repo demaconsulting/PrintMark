@@ -422,6 +422,27 @@ public class TableLayoutTests
     }
 
     /// <summary>
+    ///     Proves that a caption below a table that wraps over several lines is kept together: the last row of the table
+    ///     and every caption line except the final one stay with the row after them.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_TableCaptionBelow_MultiLineCaption_KeepsAllLinesTogether()
+    {
+        // Arrange: a caption of about forty words, which wraps over several lines
+        var markdown = "| b |\n|---|\n| 2 |\n\nTable: " + LayoutTestSupport.Words(40) + "\n";
+
+        // Act
+        var rows = LayOut(markdown, "styles: {table: {caption: below}}");
+
+        // Assert: the table row, then the caption lines; all but the final caption line keep with the next row
+        var captionRows = rows.Where(row => Texts([row]).Any(text => text.Node.Kind == StructureKind.Caption)).ToList();
+        Assert.True(captionRows.Count > 1, "the caption wraps");
+        Assert.True(rows[rows.IndexOf(captionRows[0]) - 1].KeepWithNext);
+        Assert.All(captionRows.Take(captionRows.Count - 1), row => Assert.True(row.KeepWithNext));
+        Assert.False(captionRows[^1].KeepWithNext);
+    }
+
+    /// <summary>
     ///     Proves that inline formatting and links in a cell are laid out with their styles and link elements.
     /// </summary>
     [Fact]

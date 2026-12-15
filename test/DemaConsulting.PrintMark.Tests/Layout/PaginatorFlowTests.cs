@@ -312,4 +312,109 @@ public class PaginatorFlowTests
         // Assert
         Assert.True(centered > fromTop + 200, "the line lies in the middle of the page instead of at the top");
     }
+
+    /// <summary>
+    ///     Proves that an empty document whose part names a first-page template gets the one page it needs with that
+    ///     template (here with a header of its own), not with the template of the rest of the part.
+    /// </summary>
+    [Fact]
+    public void Paginator_Paginate_EmptyPartWithFirstTemplate_PageUsesTheFirstPageTemplate()
+    {
+        // Arrange
+        var theme = ThemeOf(BaseTemplate + "\n" + """
+              opener:
+                inherits: default
+                header: {all: {center: "Opener"}}
+            """);
+        PartInput[] parts = [new PartInput("a", 0, null, false, Doc()) { FirstTemplate = "opener" }];
+
+        // Act
+        var layout = Lay(parts, theme);
+
+        // Assert
+        Assert.Equal(1, layout.PageCount);
+        Assert.Equal("Opener", Header(layout.Pages[0]));
+        Assert.Equal(PageRole.First, layout.Pages[0].Identity!.Role);
+    }
+
+    /// <summary>
+    ///     Proves that a page that continues a table of signers (the repeated heading first, then the row with its own
+    ///     space above) never places a line below the content area, for every page height in a range that makes the
+    ///     heading and the first row fall on different pages.
+    /// </summary>
+    [Fact]
+    public void Paginator_Paginate_ContinuedSignerRowAfterRepeatedHeading_FitsTheContentArea()
+    {
+        // Arrange: signers without a column header, so that the first signer row has space above it
+        var theme = DefaultTheme();
+        theme = theme with { Signatories = theme.Signatories with { ColumnHeaders = false } };
+        var names = new MetaList(Enumerable.Range(1, 12).Select(i => (MetaValue)new MetaScalar($"Signer {i}")));
+        var metadata = MetaMap.Empty.With("title", new MetaScalar("Flow")).With("approver", names);
+        var part = new PartInput("sig", 0, null, false, Doc()) { Kind = PartKind.Signatories };
+
+        for (var height = 200; height <= 330; height += 3)
+        {
+            var paged = theme with { Page = new PageSetup(612, height, new Insets(50, 72, 50, 72)) };
+
+            // Act
+            var layout = Paginator.Paginate([part], paged, FontLibrary.Default, metadata);
+
+            // Assert: no content line ends below the bottom margin
+            var bottom = height - 50;
+            foreach (var page in layout.Pages)
+            {
+                var lines = ContentOf(page);
+                Assert.True(lines.Count == 0 || lines.Max(line => line.Bounds.Bottom) <= bottom + 0.5, $"content below the bottom margin on a page of height {height}");
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Proves that an inserted blank page uses the blank template that the theme configures, together with whatever
+    ///     header, footer, and layers that template defines itself (here a footer), and that the blank page has no
+    ///     content of the document.
+    /// </summary>
+    [Fact]
+    public void Paginator_Paginate_ConfiguredBlankTemplate_CarriesItsOwnFooterOnly()
+    {
+        // Arrange
+        var theme = ThemeOf(BaseTemplate + "\n" + """
+              note:
+                inherits: default
+                header: none
+                footer: {all: {center: "Intentionally blank"}}
+            defaults: {blank-template: note}
+            """);
+        PartInput[] parts = [Part("one", 0, "First part."), Part("two", 1, "Second part.", b => b.Start = PartStart.Recto)];
+
+        // Act
+        var layout = Lay(parts, theme);
+
+        // Assert
+        Assert.Equal(3, layout.PageCount);
+        var blank = layout.Pages[1];
+        Assert.Equal(PageRole.Blank, blank.Identity!.Role);
+        Assert.Empty(ContentOf(blank));
+        Assert.Equal(string.Empty, Header(blank));
+        Assert.Equal("Intentionally blank", string.Concat(blank.Items.OfType<PlacedText>().Where(text => text.Role == ItemRole.Footer).Select(text => text.Text)));
+    }
+
+    /// <summary>
+    ///     Proves that without a blank template the inserted page has no header, footer, or content.
+    /// </summary>
+    [Fact]
+    public void Paginator_Paginate_NoBlankTemplate_InsertedPageIsEmpty()
+    {
+        // Arrange
+        var theme = ThemeOf(BaseTemplate);
+        PartInput[] parts = [Part("one", 0, "First part."), Part("two", 1, "Second part.", b => b.Start = PartStart.Recto)];
+
+        // Act
+        var layout = Lay(parts, theme);
+
+        // Assert
+        var blank = layout.Pages[1];
+        Assert.Equal(PageRole.Blank, blank.Identity!.Role);
+        Assert.Empty(blank.Items.OfType<PlacedText>());
+    }
 }

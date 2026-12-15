@@ -15,6 +15,9 @@ internal static class PageNumbering
     /// </summary>
     private const int MaximumRoman = 3999;
 
+    /// <summary>
+    ///     The Roman digits from the largest to the smallest, including the subtractive forms (900 is <c>cm</c>).
+    /// </summary>
     private static readonly (int Value, string Text)[] RomanDigits =
     [
         (1000, "m"), (900, "cm"), (500, "d"), (400, "cd"), (100, "c"), (90, "xc"),
@@ -24,8 +27,12 @@ internal static class PageNumbering
     /// <summary>
     ///     Writes a number in a style.
     /// </summary>
+    /// <remarks>
+    ///     A number below one, and a number above 3999 in a Roman style (which has no form for it), is written in
+    ///     decimal digits instead of failing, so that a long run never makes the layout fail.
+    /// </remarks>
     /// <param name="style">The style.</param>
-    /// <param name="number">The number, at least 1.</param>
+    /// <param name="number">The number, at least 1; a smaller number is written in decimal digits.</param>
     /// <returns>The number as text, without a prefix.</returns>
     public static string Format(PageNumberStyle style, int number)
     {
@@ -49,6 +56,11 @@ internal static class PageNumbering
         }
     }
 
+    /// <summary>
+    ///     Writes a number as a lower-case Roman numeral.
+    /// </summary>
+    /// <param name="number">The number, at least 1.</param>
+    /// <returns>The numeral, or the decimal digits when the number is above 3999.</returns>
     private static string Roman(int number)
     {
         if (number > MaximumRoman)
@@ -69,6 +81,12 @@ internal static class PageNumbering
         return builder.ToString();
     }
 
+    /// <summary>
+    ///     Writes a number in the lower-case alpha style of the PDF page labels: a to z, then aa to zz, then aaa to zzz
+    ///     (the letter repeats; it does not count in base 26).
+    /// </summary>
+    /// <param name="number">The number, at least 1.</param>
+    /// <returns>The letters.</returns>
     private static string Letters(int number)
     {
         // a to z, then aa to zz, then aaa: the letter repeats, it does not count in base 26

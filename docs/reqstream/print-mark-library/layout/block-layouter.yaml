@@ -195,7 +195,7 @@ sections:
                   the text readable, so it needs a note and no warning.
                 tests:
                   - BlockLayouter_Layout_UnshowableCharacters_AreReplacedAndReportedOncePerCharacter
-                  - BlockLayouter_Layout_SubstitutedSymbols_AreReportedAsInfoOncePerSymbol
+                  - BlockLayouter_Layout_SubstitutedSymbols_AreReportedAsWarningOncePerSymbol
                   - BlockLayouter_Layout_UnshowableCharactersInCodeAndBullets_AreReplaced
 
               - id: PrintMark-BlockLayouter-UnknownBlocks

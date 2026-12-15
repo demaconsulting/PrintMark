@@ -161,7 +161,8 @@ internal sealed partial class BlockLayouter
     }
 
     /// <summary>
-    ///     Forgets everything that was laid out: the rows, diagnostics, section numbers, and outline.
+    ///     Forgets everything that was laid out: the rows, diagnostics, section, table, figure, and listing numbers, the
+    ///     destination counters, the reported unknown styles, and the outline.
     /// </summary>
     public void Reset()
     {
@@ -173,6 +174,8 @@ internal sealed partial class BlockLayouter
         _figureNumber = 0;
         _tableDestinations = 0;
         _figureDestinations = 0;
+        _listingNumber = 0;
+        _reportedStyles.Clear();
         _pending = 0;
         _outline.Clear();
         _anonymousHeadings = 0;
@@ -229,12 +232,13 @@ internal sealed partial class BlockLayouter
         var substituted = new List<(int CodePoint, string Replacement)>();
         var result = FontLibrary.Substitute(face, text, replaced, substituted);
 
-        // Report each distinct symbol replaced by a look-alike once, at the first place it was found (Info)
+        // Report each distinct symbol replaced by a look-alike once, at the first place it was found (Warning, like a
+        // question mark: the author asked for a different character)
         foreach (var (codePoint, replacement) in substituted.DistinctBy(entry => entry.CodePoint).Where(entry => !_reported.Contains(entry.CodePoint)).ToList())
         {
             _reported.Add(codePoint);
             _diagnostics.Add(new Diagnostic(
-                DiagnosticSeverity.Info,
+                DiagnosticSeverity.Warning,
                 DiagnosticCodes.SymbolSubstituted,
                 $"The character U+{codePoint.ToString("X4", CultureInfo.InvariantCulture)} is not in the bundled fonts and was replaced by '{replacement}'.",
                 source,

@@ -17,6 +17,9 @@ namespace DemaConsulting.PrintMark.Layout;
 /// </remarks>
 internal sealed class PageFieldContext : FieldContext
 {
+    /// <summary>
+    ///     The late fields by name; the values are fixed when the page is known.
+    /// </summary>
     private readonly Dictionary<string, string> _late;
 
     /// <summary>
@@ -67,7 +70,24 @@ internal sealed class PageFieldContext : FieldContext
 /// <param name="Layouter">The layouter that makes text showable and reports characters that cannot be shown.</param>
 /// <param name="Diagnostics">Receives the problems found; the caller removes duplicates.</param>
 /// <param name="Images">The images that layers draw, or <see langword="null"/> for none.</param>
-internal sealed record FurnitureContext(Theme Theme, FontLibrary Fonts, BlockLayouter Layouter, List<Diagnostic> Diagnostics, ImageLibrary? Images = null);
+internal sealed record FurnitureContext(Theme Theme, FontLibrary Fonts, BlockLayouter Layouter, List<Diagnostic> Diagnostics, ImageLibrary? Images = null)
+{
+    /// <summary>
+    ///     Makes the text of the page furniture or a layer showable with a face and forwards what the layouter reports
+    ///     about it (a character replaced by a look-alike or a question mark) to the diagnostics of the page, so that
+    ///     no character is replaced without the warning that the requirement asks for.
+    /// </summary>
+    /// <param name="face">The face the text is drawn with. Must not be null.</param>
+    /// <param name="text">The text. Must not be null.</param>
+    /// <returns>The text with unshowable characters replaced.</returns>
+    public string MakeShowable(FontFace face, string text)
+    {
+        var known = Layouter.Diagnostics.Count;
+        var result = Layouter.MakeShowable(face, text, null, null);
+        Diagnostics.AddRange(Layouter.Diagnostics.Skip(known));
+        return result;
+    }
+}
 
 /// <summary>
 ///     Turns the header and footer of a page template into placed items: the one place that knows how a slot row and a
@@ -95,10 +115,19 @@ internal static class LayerPainters
     /// </summary>
     public const double RulePadding = 3;
 
+    /// <summary>
+    ///     The slack in points when a width is compared with the room that is available.
+    /// </summary>
     private const double Tolerance = 0.001;
 
+    /// <summary>
+    ///     The least space in points between two cells of a row.
+    /// </summary>
     private const double CellGap = 12;
 
+    /// <summary>
+    ///     The text that marks a cut-off cell text.
+    /// </summary>
     private const string Ellipsis = "\u2026";
 
     /// <summary>
@@ -254,6 +283,21 @@ internal static class LayerPainters
         return string.Empty;
     }
 
+    /// <summary>
+    ///     Lowers the header or the footer of a template to the layers of one page: its row (when the page has one) and its rule.
+    /// </summary>
+    /// <remarks>
+    ///     A first page of a part whose slot is suppressed (<c>first: none</c>) has neither text nor rule: the rule belongs
+    ///     to the row, so a page without the row does not draw it. The space that the slot reserves stays, so that the
+    ///     content of the first page starts where it does on every other page of the template.
+    /// </remarks>
+    /// <param name="slots">The header or footer, or <see langword="null"/> for none.</param>
+    /// <param name="footer">Whether this is the footer.</param>
+    /// <param name="distance">The distance of the row from the edge of the page in points.</param>
+    /// <param name="template">The template of the page.</param>
+    /// <param name="side">The side of the page.</param>
+    /// <param name="role">The role of the page.</param>
+    /// <param name="layers">Receives the layers.</param>
     private static void Lower(SlotSet? slots, bool footer, double distance, PageTemplate template, PageSide side, PageRole role, List<Layer> layers)
     {
         if (slots is null)
@@ -267,15 +311,53 @@ internal static class LayerPainters
             layers.Add(new RowLayer(null, LayerZ.Under, null, null, 1, box, row, slots.Style ?? template.Style, footer));
         }
 
-        if (slots.Rule is { } rule)
+        // The rule goes with the row: a first page that has no header or footer (first: none) has no rule either
+        if (slots.Rule is { } rule && !(role == PageRole.First && slots.SuppressFirst))
         {
             layers.Add(new RuleLayer(null, LayerZ.Under, null, null, 1, box, rule, footer));
         }
     }
 
+    /// <summary>
+    ///     Finds the text style of a name, or the furniture style when the theme has no style of that name.
+    /// </summary>
+    /// <param name="name">The style name.</param>
+    /// <param name="context">The shared context.</param>
+    /// <returns>The text style.</returns>
     private static TextStyle StyleText(string name, FurnitureContext context) =>
         context.Theme.FindText(name) ?? context.Theme.Furniture.Text;
 
+    /// <summary>
+    ///     Places the center cell of a row: centered in the frame, moved right or left only as far as needed to keep a gap
+    ///     to the left and right cells.
+    /// </summary>
+    /// <param name="frame">The content frame.</param>
+    /// <param name="width">The width of the center cell.</param>
+    /// <param name="leftEnd">The right edge of the left cell, or <see langword="null"/> when the row has none.</param>
+    /// <param name="rightStart">The left edge of the right cell, or <see langword="null"/> when the row has none.</param>
+    /// <returns>The left edge of the center cell.</returns>
+    private static double CenterClear(PageFrame frame, double width, double? leftEnd, double? rightStart)
+    {
+        var x = frame.X + ((frame.Width - width) / 2);
+        if (rightStart is { } start)
+        {
+            x = Math.Min(x, start - CellGap - width);
+        }
+
+        // The left neighbor wins when both cannot be kept (only when the row is overfull beyond the budget)
+        return leftEnd is { } end ? Math.Max(x, end + CellGap) : x;
+    }
+
+    /// <summary>
+    ///     Paints the row of a header or footer: the cells with their boxes and cell rules.
+    /// </summary>
+    /// <param name="layer">The row layer.</param>
+    /// <param name="template">The template of the page.</param>
+    /// <param name="frame">The content frame of the page.</param>
+    /// <param name="fields">The field values of the page.</param>
+    /// <param name="context">The shared context.</param>
+    /// <param name="items">Receives the placed items.</param>
+    /// <returns>The top and bottom of the row, or <see langword="null"/> when every cell is empty.</returns>
     private static (double Top, double Bottom)? PaintRow(
         RowLayer layer,
         PageTemplate template,
@@ -298,7 +380,7 @@ internal static class LayerPainters
                 {
                     // The fields come from the author, so the result is made showable and kept on one line
                     var expanded = FieldTemplate.Expand(line, fields, context.Diagnostics, "page furniture");
-                    var text = context.Layouter.MakeShowable(face, CollapseWhitespace(expanded), null, null);
+                    var text = context.MakeShowable(face, CollapseWhitespace(expanded));
                     if (text.Length > 0)
                     {
                         lines.Add(text);
@@ -323,21 +405,20 @@ internal static class LayerPainters
         var top = layer.IsFooter ? template.Geometry.Height - template.FooterDistance - rowHeight : template.HeaderDistance;
 
         // A cell takes the room its text needs (and its box the padding around it); when the row is too full the widest
-        // cell gives way first
+        // cells give way first, within one budget: the content width less the gaps between the cells
         var extra = cells.Select(c => c.Cell.Box is { } box ? box.Padding.Left + box.Padding.Right : 0).ToArray();
         var natural = cells
             .Select((c, i) => c.Cell.Box is { } box
                 ? box.Width ?? Math.Max(box.MinWidth, c.Lines.Max(line => c.Face.Measure(line, c.Style.Size)) + extra[i])
                 : c.Lines.Max(line => c.Face.Measure(line, c.Style.Size)))
             .ToArray();
-        var limits = natural.ToArray();
-        foreach (var index in Enumerable.Range(0, cells.Count).OrderByDescending(i => natural[i]))
-        {
-            var others = limits.Where((_, i) => i != index).Sum();
-            var allowed = frame.Width - others - (CellGap * (cells.Count - 1));
-            limits[index] = Math.Min(natural[index], Math.Max(allowed, frame.Width / cells.Count));
-        }
+        var minimum = cells.Select((c, i) => c.Cell.Box is { } box ? Math.Min(box.MinWidth, natural[i]) : 0).ToArray();
+        var limits = AllocateWidths(natural, minimum, frame.Width - (CellGap * (cells.Count - 1)));
 
+        // The left and right cells stand at the edges; the center cell is centered unless that would run into a
+        // neighbor, in which case it moves just clear of it (the budget above leaves room for that)
+        var leftEnd = cells.Select((c, i) => (c.Position, End: frame.X + limits[i])).Where(c => c.Position == 0).Select(c => (double?)c.End).FirstOrDefault();
+        var rightStart = cells.Select((c, i) => (c.Position, Start: frame.X + frame.Width - limits[i])).Where(c => c.Position == 2).Select(c => (double?)c.Start).FirstOrDefault();
         for (var i = 0; i < cells.Count; i++)
         {
             var (cell, cellPosition, style, face, lines) = cells[i];
@@ -346,7 +427,7 @@ internal static class LayerPainters
             var outer = limits[i];
             var outerX = cellPosition switch
             {
-                1 => frame.X + ((frame.Width - outer) / 2),
+                1 => CenterClear(frame, outer, leftEnd, rightStart),
                 2 => frame.X + frame.Width - outer,
                 _ => frame.X
             };
@@ -396,11 +477,63 @@ internal static class LayerPainters
         return (top, top + rowHeight);
     }
 
+    /// <summary>
+    ///     The distance in points between the rule of a cell and its box.
+    /// </summary>
     private const double CellRuleGap = 2;
+
+    /// <summary>
+    ///     Shares a width budget between the cells of a row: every cell keeps its natural width when all fit, otherwise
+    ///     the widest cells give way first until the widths together fit the budget, and no cell goes below its minimum
+    ///     width unless even the minimums do not fit.
+    /// </summary>
+    /// <param name="natural">The width each cell would like.</param>
+    /// <param name="minimum">The least width each cell keeps while the budget allows; never above its natural width.</param>
+    /// <param name="budget">The width available to all cells together (after the gaps).</param>
+    /// <returns>The width of each cell; together never more than the budget (0 for each when the budget is not positive).</returns>
+    internal static double[] AllocateWidths(double[] natural, double[] minimum, double budget)
+    {
+        budget = Math.Max(budget, 0);
+        if (natural.Sum() <= budget + Tolerance)
+        {
+            return natural.ToArray();
+        }
+
+        // Even the minimums do not fit: they share the budget in proportion
+        var floors = minimum.Sum();
+        if (floors >= budget)
+        {
+            var scale = floors > 0 ? budget / floors : 0;
+            return minimum.Select(width => width * scale).ToArray();
+        }
+
+        // Find the common cap L at which the capped widths (never below the minimum) together fill the budget
+        double low = 0;
+        double high = natural.Max();
+        for (var step = 0; step < 60; step++)
+        {
+            var cap = (low + high) / 2;
+            var total = natural.Select((width, i) => Math.Max(Math.Min(width, cap), minimum[i])).Sum();
+            if (total > budget)
+            {
+                high = cap;
+            }
+            else
+            {
+                low = cap;
+            }
+        }
+
+        return natural.Select((width, i) => Math.Max(Math.Min(width, low), minimum[i])).ToArray();
+    }
 
     /// <summary>
     ///     Computes the height of a cell: its lines, the padding of its box, a fixed box height, and its rule.
     /// </summary>
+    /// <param name="cell">The cell.</param>
+    /// <param name="style">The text style of the cell.</param>
+    /// <param name="lineCount">The number of lines of the cell.</param>
+    /// <returns>The height in points.</returns>
     private static double BlockHeight(SlotCell cell, TextStyle style, int lineCount)
     {
         var height = lineCount * style.LineHeight * style.Size;
@@ -412,6 +545,14 @@ internal static class LayerPainters
         return cell.Rule is { } rule ? height + CellRuleGap + rule.Thickness : height;
     }
 
+    /// <summary>
+    ///     Paints the rule of a header or footer on the content side of its row.
+    /// </summary>
+    /// <param name="layer">The rule layer.</param>
+    /// <param name="template">The template of the page.</param>
+    /// <param name="frame">The content frame of the page.</param>
+    /// <param name="extent">The top and bottom of the row, or <see langword="null"/> when the page has no row.</param>
+    /// <param name="items">Receives the rule.</param>
     private static void PaintRule(RuleLayer layer, PageTemplate template, PageFrame frame, (double Top, double Bottom)? extent, List<PlacedItem> items)
     {
         var rule = layer.Rule;

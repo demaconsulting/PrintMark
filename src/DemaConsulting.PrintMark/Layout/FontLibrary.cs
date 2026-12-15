@@ -242,7 +242,7 @@ internal sealed class FontLibrary
 
     /// <summary>
     ///     The substitutes for common symbols that the bundled fonts do not have, such as the check and cross marks that
-    ///     tools write in status reports; an empty text drops an invisible format character.
+    ///     tools write in status reports.
     /// </summary>
     /// <remarks>
     ///     A symbol is only replaced by a look-alike when the face in use can show the look-alike; otherwise it becomes a
@@ -268,17 +268,27 @@ internal sealed class FontLibrary
         [0x2757] = "!",
         [0x2139] = "i",
         [0x2753] = "?",
-        [0x2754] = "?",
-
-        // Invisible format characters that only select an emoji or text presentation, or join and zero-width break
-        [0xFE0E] = string.Empty,
-        [0xFE0F] = string.Empty,
-        [0x200B] = string.Empty,
-        [0x200C] = string.Empty,
-        [0x200D] = string.Empty,
-        [0x2060] = string.Empty,
-        [0xFEFF] = string.Empty
+        [0x2754] = "?"
     };
+
+    /// <summary>
+    ///     The zero-width characters that only control where a line may break: the zero-width space, the word joiner, and
+    ///     the zero-width no-break space. Without a glyph in the face they are dropped without a report, because they
+    ///     have nothing to show and are not unsupported characters.
+    /// </summary>
+    private static readonly HashSet<int> BreakOnlyCharacters = [0x200B, 0x2060, 0xFEFF];
+
+    /// <summary>
+    ///     The invisible characters that belong to the character before them: the emoji and text presentation selectors
+    ///     and the zero-width joiners. Without a glyph in the face they are dropped without a report when the character
+    ///     before them was itself replaced (and reported), and are unsupported characters like any other otherwise.
+    /// </summary>
+    private static readonly HashSet<int> SequenceCharacters = [0xFE0E, 0xFE0F, 0x200C, 0x200D];
+
+    /// <summary>
+    ///     The bundled family names as a read-only view, so that no caller can change the shared array.
+    /// </summary>
+    private static readonly IReadOnlyList<string> BundledFamilyView = Array.AsReadOnly(Families);
 
     /// <summary>
     ///     Gets the process-wide library, which keeps the loaded faces for the life of the process.
@@ -288,7 +298,7 @@ internal sealed class FontLibrary
     /// <summary>
     ///     Gets the names of the bundled families.
     /// </summary>
-    public static IReadOnlyList<string> BundledFamilies => Families;
+    public static IReadOnlyList<string> BundledFamilies => BundledFamilyView;
 
     /// <summary>
     ///     Determines whether a character is white space that layout turns into an ordinary space, so that it needs no
@@ -311,9 +321,9 @@ internal sealed class FontLibrary
     /// </param>
     /// <param name="bold"><see langword="true"/> for the bold face.</param>
     /// <param name="italic"><see langword="true"/> for the italic face.</param>
-    /// <returns>The shared face; the same instance for the same arguments.</returns>
+    /// <returns>The shared face; the same instance for the same arguments. A family of the theme that could not be loaded gives the bundled sans-serif face of the same weight and slant.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="family"/> is null.</exception>
-    /// <exception cref="ArgumentException">Thrown when <paramref name="family"/> is not a bundled family.</exception>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="family"/> is neither a bundled family, a custom family, nor a family whose fonts failed to load.</exception>
     /// <exception cref="InvalidOperationException">Thrown when a font file is missing from the assembly (a packaging defect).</exception>
     public FontFace Resolve(string family, bool bold, bool italic)
     {
@@ -326,9 +336,21 @@ internal sealed class FontLibrary
             return _custom.GetOrAdd((customName, bold, italic), key => new FontFace(key.Family, key.Bold, key.Italic, customFont, _kerning));
         }
 
+
         // Match the family ignoring case so a theme author's capitalization cannot cause a failure
-        var canonical = Array.Find(Families, name => string.Equals(name, family, StringComparison.OrdinalIgnoreCase))
-            ?? throw new ArgumentException($"'{family}' is not a bundled font family.", nameof(family));
+        var canonical = Array.Find(Families, name => string.Equals(name, family, StringComparison.OrdinalIgnoreCase));
+
+        // A family of the theme whose fonts could not be used (already reported when they were loaded) is drawn with
+        // the bundled sans-serif face, so that one bad font file does not stop the document
+        if (canonical is null && _customFonts.IsUnusable(family))
+        {
+            canonical = BuiltInTheme.SansFamily;
+        }
+
+        if (canonical is null)
+        {
+            throw new ArgumentException($"'{family}' is not a bundled font family.", nameof(family));
+        }
 
         return _faces[(canonical, bold, italic)].Value;
     }
@@ -349,8 +371,8 @@ internal sealed class FontLibrary
     /// <param name="substituted">
     ///     Optional collection that receives every symbol that was replaced by a look-alike from the substitution table
     ///     (see <see cref="SymbolSubstitutions"/>), once per occurrence, with the text that replaced it; pass
-    ///     <see langword="null"/> when the caller does not need them. Invisible format characters that are dropped are
-    ///     not reported.
+    ///     <see langword="null"/> when the caller does not need them. Characters that only control breaking, and the
+    ///     selectors and joiners of a symbol that was replaced, are dropped and not reported.
     /// </param>
     /// <returns>
     ///     The text with every character that the face cannot show replaced by its look-alike from the table when the
@@ -369,29 +391,40 @@ internal sealed class FontLibrary
         // Copy-on-write: build a new string only when the first unshowable character is found
         StringBuilder? result = null;
         var index = 0;
+        var afterReplaced = false;
         foreach (var rune in text.EnumerateRunes())
         {
             if (IsBreakingWhitespace(rune) || face.CanShow(rune.Value))
             {
                 result?.Append(rune);
+                afterReplaced = false;
+            }
+            else if (BreakOnlyCharacters.Contains(rune.Value))
+            {
+                // A character that only controls breaking has nothing to show and is not an unsupported character
+                result ??= new StringBuilder(text, 0, index, text.Length);
+            }
+            else if (SequenceCharacters.Contains(rune.Value) && afterReplaced)
+            {
+                // A selector or joiner of a symbol that was replaced (and reported) goes with that symbol
+                result ??= new StringBuilder(text, 0, index, text.Length);
             }
             else
             {
                 result ??= new StringBuilder(text, 0, index, text.Length);
-                if (SymbolSubstitutions.TryGetValue(rune.Value, out var alternative) && CanShowAll(face, alternative))
+                if (SymbolSubstitutions.TryGetValue(rune.Value, out var alternative) && alternative.Length > 0 && CanShowAll(face, alternative))
                 {
-                    // A known symbol with a look-alike the face has: use it; an empty alternative drops the character
+                    // A known symbol with a look-alike the face has: use it and report it
                     result.Append(alternative);
-                    if (alternative.Length > 0)
-                    {
-                        substituted?.Add((rune.Value, alternative));
-                    }
+                    substituted?.Add((rune.Value, alternative));
                 }
                 else
                 {
                     result.Append('?');
                     replaced?.Add(rune.Value);
                 }
+
+                afterReplaced = true;
             }
 
             index += rune.Utf16SequenceLength;

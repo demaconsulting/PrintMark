@@ -281,6 +281,46 @@ public class FigureLayoutTests
     }
 
     /// <summary>
+    ///     Proves that a caption below a picture that wraps over several lines stays together with the picture: every
+    ///     row but the last one of the caption keeps with the row after it, and a page break never splits the caption.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_FigureFlow_MultiLineCaptionBelow_NeverSplitFromPictureAcrossPages()
+    {
+        // Arrange: a picture about half a page high, followed by a caption of several lines, after a growing amount of text
+        using var workspace = new FigureWorkspace();
+        workspace.Write("pic.png", TestImages.Png(300, 400));
+        var caption = LayoutTestSupport.Words(70);
+        var rows = workspace.Rows($"![{caption}](pic.png)\n");
+        var rolled = false;
+
+        // Assert (rows): the picture and every caption line but the last keep with the next row
+        Assert.True(rows.Count > 2, "the caption wraps");
+        Assert.All(rows.Take(rows.Count - 1), row => Assert.True(row.KeepWithNext));
+        Assert.False(rows[^1].KeepWithNext);
+
+        for (var paragraphs = 1; paragraphs <= 30; paragraphs++)
+        {
+            var markdown = string.Concat(Enumerable.Repeat(LayoutTestSupport.Words(60) + "\n\n", paragraphs)) + $"![{caption}](pic.png)\n";
+
+            // Act
+            var layout = workspace.Layout(markdown);
+            var (page, _) = Assert.Single(FigureWorkspace.Images(layout));
+            var captionPages = FigureWorkspace.Lines(layout)
+                .Where(entry => entry.Line.Node?.Kind == StructureKind.Caption)
+                .Select(entry => entry.Page)
+                .Distinct()
+                .ToList();
+
+            // Assert (pages): the picture and all caption lines are on one page
+            Assert.Equal([page], captionPages);
+            rolled |= page > 0;
+        }
+
+        Assert.True(rolled, "the series must include a figure that moved to the next page");
+    }
+
+    /// <summary>
     ///     Proves that a picture and its caption are never separated by a page break, whatever comes before them.
     /// </summary>
     [Theory]

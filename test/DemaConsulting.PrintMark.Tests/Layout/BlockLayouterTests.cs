@@ -563,11 +563,12 @@ public class BlockLayouterTests
     }
 
     /// <summary>
-    ///     Proves that a symbol replaced by a look-alike is reported as an Info diagnostic (PM0035) once per distinct
-    ///     symbol, with the source and line of the first place, and that the text shows the look-alike.
+    ///     Proves that a symbol replaced by a look-alike is reported as a warning (PM0035) once per distinct symbol, like a
+    ///     character replaced by a question mark, with the source and line of the first place, and that the text shows
+    ///     the look-alike and the selector of the symbol is dropped without a report of its own.
     /// </summary>
     [Fact]
-    public void BlockLayouter_Layout_SubstitutedSymbols_AreReportedAsInfoOncePerSymbol()
+    public void BlockLayouter_Layout_SubstitutedSymbols_AreReportedAsWarningOncePerSymbol()
     {
         // Arrange
         var layouter = new BlockLayouter(DefaultTheme(), FontLibrary.Default);
@@ -579,12 +580,89 @@ public class BlockLayouterTests
         // Assert: substitutes are drawn, the selector is dropped, and each distinct symbol is reported once at its first place
         Assert.Equal(["ok \u221A and \u221A and \u00D7", "again \u221A !"], texts.Select(text => text.Line.Text).ToArray());
         Assert.Equal(3, layouter.Diagnostics.Count);
-        Assert.All(layouter.Diagnostics, d => Assert.Equal(DiagnosticSeverity.Info, d.Severity));
+        Assert.All(layouter.Diagnostics, d => Assert.Equal(DiagnosticSeverity.Warning, d.Severity));
         Assert.All(layouter.Diagnostics, d => Assert.Equal(DiagnosticCodes.SymbolSubstituted, d.Code));
         Assert.Equal([4, 4, 9], layouter.Diagnostics.Select(d => d.Line));
         Assert.Contains("U+2713", layouter.Diagnostics[0].Message, StringComparison.Ordinal);
         Assert.Contains("U+274C", layouter.Diagnostics[1].Message, StringComparison.Ordinal);
         Assert.Contains("U+26A0", layouter.Diagnostics[2].Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that Reset forgets the state of the run that is not rows or diagnostics: the numbers of captioned
+    ///     listings and the styles already reported as unknown, so that a reused layouter numbers and reports as a new one.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Reset_AfterRun_ClearsListingNumbersAndReportedStyles()
+    {
+        // Arrange: a captioned listing, and a signatory heading style that the theme does not define
+        var theme = DefaultTheme();
+        theme = theme with { Signatories = theme.Signatories with { GroupHeadingStyle = "nowhere" } };
+        var layouter = new BlockLayouter(theme, FontLibrary.Default);
+        var listing = new CodeBlock("a", null, Source, 1, new CodeOptions(null, false, 1, [], null, "Demo"));
+        var request = new SignatoryRequest(SignatoryModel.Resolve(theme.Signatories, MetaMap.Empty, []), theme.Signatories.Columns, 468, true, true, new FieldContext(MetaMap.Empty));
+        layouter.Layout(Doc(listing));
+        layouter.BuildSignatoryRows(request, 0);
+        var firstStyleReports = layouter.Diagnostics.Count(d => d.Message.Contains("'nowhere'", StringComparison.Ordinal));
+
+        // Act: the same work again after a reset
+        layouter.Reset();
+        var rows = layouter.Layout(Doc(listing));
+        layouter.Reset();
+        layouter.BuildSignatoryRows(request, 0);
+        var secondStyleReports = layouter.Diagnostics.Count(d => d.Message.Contains("'nowhere'", StringComparison.Ordinal));
+
+        // Assert: the listing is number 1 again and the unknown style is reported again
+        Assert.Equal("Listing 1: Demo", TextsOf(rows)[0].Line.Text);
+        Assert.Equal(1, firstStyleReports);
+        Assert.Equal(1, secondStyleReports);
+    }
+
+    /// <summary>
+    ///     Proves that admonitions nested far deeper than the page is wide stay inside their enclosing box and the
+    ///     content area: the minimum width of nested content never pushes it past the right edge of the box it is in.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_VeryDeepNestedAdmonitions_StayInsideContentArea()
+    {
+        // Arrange: forty boxes, each inside the one before
+        Block block = Para("deepest box text");
+        for (var i = 0; i < 40; i++)
+        {
+            block = new Admonition("note", null, [block], Source, 1);
+        }
+
+        // Act
+        var rows = Rows(Doc(block));
+
+        // Assert: no text was lost (the narrow column breaks it between characters) and everything stays inside the area
+        var all = string.Concat(TextsOf(rows).Select(text => text.Line.Text)).Replace(" ", string.Empty, StringComparison.Ordinal);
+        Assert.Contains("deepestboxtext", all, StringComparison.Ordinal);
+        AssertInsideContentArea(rows, DefaultTheme().Page.ContentWidth);
+    }
+
+    /// <summary>
+    ///     Proves that the characters that a face cannot show are replaced and reported once per distinct character
+    ///     counted over the unshowable and the substituted ones together: a question mark and a look-alike each produce
+    ///     one warning, the invisible selector of a replaced symbol none.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_MakeShowable_MixedUnsupportedCharacters_WarnsOncePerDistinctCharacter()
+    {
+        // Arrange
+        var layouter = new BlockLayouter(DefaultTheme(), FontLibrary.Default);
+        var face = FontLibrary.Default.Resolve("Liberation Sans", false, false);
+
+        // Act
+        var first = layouter.MakeShowable(face, "\u2713 \u2603 \u26A0\uFE0F zero\u200Bwidth", "a.md", 3);
+        var second = layouter.MakeShowable(face, "\u2713 \u2603 again", "a.md", 8);
+
+        // Assert
+        Assert.Equal("\u221A ? ! zero\u200Bwidth", first);
+        Assert.Equal("\u221A ? again", second);
+        Assert.Equal(3, layouter.Diagnostics.Count);
+        Assert.All(layouter.Diagnostics, d => Assert.Equal(DiagnosticSeverity.Warning, d.Severity));
+        Assert.All(layouter.Diagnostics, d => Assert.Equal(3, d.Line));
     }
 
     /// <summary>

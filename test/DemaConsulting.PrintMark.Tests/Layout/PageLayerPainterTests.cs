@@ -15,6 +15,12 @@ public class PageLayerPainterTests
 {
     private const string Margins = "margins: {top: 72, bottom: 72, left: 72, right: 72}";
 
+    /// <summary>
+    ///     Binds a theme with one page template that has the given layers and extra keys.
+    /// </summary>
+    /// <param name="layers">The layers, written as YAML list items under <c>layers:</c>; empty for none.</param>
+    /// <param name="extra">Further keys of the template, written with four spaces of indentation.</param>
+    /// <returns>The bound theme.</returns>
     private static Theme ThemeWithLayers(string layers, string extra = "")
     {
         var diagnostics = new List<Diagnostic>();
@@ -27,6 +33,13 @@ public class PageLayerPainterTests
         return theme;
     }
 
+    /// <summary>
+    ///     Lays out one short part, followed by further short parts that each start a new page.
+    /// </summary>
+    /// <param name="theme">The theme.</param>
+    /// <param name="pages">The number of parts, which is the number of pages.</param>
+    /// <param name="metadata">Metadata keys with their values.</param>
+    /// <returns>The layout.</returns>
     private static PageLayout Lay(Theme theme, int pages = 1, params (string Key, string Value)[] metadata)
     {
         var map = MetaMap.Empty.With("title", new MetaScalar("Layers"));
@@ -44,7 +57,39 @@ public class PageLayerPainterTests
         return Paginator.Paginate(parts, theme, FontLibrary.Default, map);
     }
 
+    /// <summary>
+    ///     Lists the shapes of a page.
+    /// </summary>
+    /// <param name="page">The page.</param>
+    /// <returns>The shapes in drawing order.</returns>
     private static IReadOnlyList<PlacedShape> Shapes(Page page) => page.Items.OfType<PlacedShape>().ToList();
+
+    /// <summary>
+    ///     Lays out one part with a long paragraph, so that it takes several pages.
+    /// </summary>
+    /// <param name="theme">The theme.</param>
+    /// <param name="words">The number of words of the paragraph.</param>
+    /// <returns>The layout.</returns>
+    private static PageLayout LayLong(Theme theme, int words)
+    {
+        var map = MetaMap.Empty.With("title", new MetaScalar("Layers"));
+        return Paginator.Paginate([new PartInput("a", 0, null, false, Doc(Para(Words(words))))], theme, FontLibrary.Default, map);
+    }
+
+    /// <summary>
+    ///     Lays out one short part with image layers that read their pictures through a scratch folder.
+    /// </summary>
+    /// <param name="theme">The theme.</param>
+    /// <param name="scope">The file scope of the scratch folder.</param>
+    /// <returns>The layout.</returns>
+    private static PageLayout LayWithImages(Theme theme, DemaConsulting.FileScope.Scope scope) =>
+        Paginator.Paginate(
+            [new PartInput("a", 0, null, false, Doc(Para("Body.")))],
+            theme,
+            FontLibrary.Default,
+            MetaMap.Empty.With("title", new MetaScalar("Layers")),
+            false,
+            LayoutOptions.Default with { Images = new ImageLibrary(scope, ["."]) });
 
     /// <summary>
     ///     Proves that a rectangle layer becomes a filled shape with its box, color, and opacity, and that a double rule
@@ -280,5 +325,233 @@ public class PageLayerPainterTests
         Assert.Equal(468, rule.Bounds.Width, 0.01);
         Assert.Equal(new Rgb(0x44, 0x44, 0x44), rule.Color);
         Assert.True(rule.Bounds.Y >= cells[0].Bounds.Bottom, "the rule lies below the header text, on the content side");
+    }
+
+    /// <summary>
+    ///     Proves that an image layer with a PNG that has an alpha channel (which the PDF library cannot embed as it is) is
+    ///     drawn, with its transparency, like the picture of a figure, instead of being left out with PM0019.
+    /// </summary>
+    [Fact]
+    public void PageLayerPainter_Paint_ImageLayerWithAlphaPng_IsDrawnWithItsTransparency()
+    {
+        // Arrange
+        using var scratch = DemaConsulting.FileScope.ScratchDirectory.Create("printmark_test_");
+        File.WriteAllBytes(Path.Join(scratch.Path, "alpha.png"), TestImages.PngTranslucent(16, 8));
+        using var scope = DemaConsulting.FileScope.Scope.Trusted(scratch.Path);
+        var theme = ThemeWithLayers("      - {id: logo, kind: image, src: alpha.png, box: {left: 50, top: 100, width: 200, height: 100}}\n");
+
+        // Act
+        var layout = LayWithImages(theme, scope);
+
+        // Assert
+        Assert.DoesNotContain(layout.Diagnostics, d => d.Code == DiagnosticCodes.ImageProblem);
+        var picture = Assert.Single(layout.Pages[0].Items.OfType<PlacedPicture>());
+        Assert.True(picture.Image.HasAlpha);
+        Assert.Equal(new Area(50, 100, 200, 100), picture.Bounds);
+    }
+
+    /// <summary>
+    ///     Proves that an image layer with a PNG that cannot be decoded at all (an interlaced one, a known gap of the
+    ///     decoder) is reported as a warning with the same reason as for a figure, and the layer is left out.
+    /// </summary>
+    [Fact]
+    public void PageLayerPainter_Paint_ImageLayerWithInterlacedPng_ReportsTheReasonOfTheFigurePath()
+    {
+        // Arrange
+        using var scratch = DemaConsulting.FileScope.ScratchDirectory.Create("printmark_test_");
+        File.WriteAllBytes(Path.Join(scratch.Path, "lace.png"), TestImages.PngInterlaced(37, 21));
+        using var scope = DemaConsulting.FileScope.Scope.Trusted(scratch.Path);
+        var theme = ThemeWithLayers("      - {id: logo, kind: image, src: lace.png, box: {left: 50, top: 100, width: 200, height: 100}}\n");
+
+        // Act
+        var layout = LayWithImages(theme, scope);
+
+        // Assert
+        var warning = Assert.Single(layout.Diagnostics, d => d.Code == DiagnosticCodes.ImageProblem);
+        Assert.Equal(DiagnosticSeverity.Warning, warning.Severity);
+        Assert.Matches("(?i)interlace", warning.Message);
+        Assert.Empty(layout.Pages[0].Items.OfType<PlacedPicture>());
+    }
+
+    /// <summary>
+    ///     Proves that text in a layer whose box has no width or no height is not dropped silently: the overflow is
+    ///     reported (PM0022) and nothing is drawn.
+    /// </summary>
+    [Theory]
+    [InlineData("{left: 72, width: 0, top: 72, height: 50}")]
+    [InlineData("{left: 72, width: 100, top: 72, height: 0}")]
+    public void PageLayerPainter_Paint_TextInZeroAreaBox_IsReportedAsOverflow(string box)
+    {
+        // Arrange
+        var theme = ThemeWithLayers($"      - {{id: empty-box, kind: text, text: \"Some text\", box: {box}}}\n");
+
+        // Act
+        var layout = Lay(theme);
+
+        // Assert
+        var warning = Assert.Single(layout.Diagnostics, d => d.Code == DiagnosticCodes.TextOverflow);
+        Assert.Equal(DiagnosticSeverity.Warning, warning.Severity);
+        Assert.Contains("empty-box", warning.Message, StringComparison.Ordinal);
+        Assert.Empty(layout.Pages[0].Items.OfType<PlacedTextBlock>());
+    }
+
+    /// <summary>
+    ///     Proves that characters that the fonts cannot show in the text of a layer are reported (and replaced): a
+    ///     question mark for a character without look-alike and a warning for the look-alike of a status symbol.
+    /// </summary>
+    [Fact]
+    public void PageLayerPainter_Paint_UnshowableCharactersInTextLayer_AreReported()
+    {
+        // Arrange
+        var theme = ThemeWithLayers("      - {id: note, kind: text, text: \"Snow \u2603 done \u2713\", box: {left: 72, width: 300, top: 72, height: 50}}\n");
+
+        // Act
+        var layout = Lay(theme);
+
+        // Assert
+        var block = layout.Pages[0].Items.OfType<PlacedTextBlock>().Single();
+        Assert.Equal("Snow ? done \u221A", block.Lines[0].Text);
+        Assert.Contains(layout.Diagnostics, d => d.Code == DiagnosticCodes.UnencodableCharacter && d.Severity == DiagnosticSeverity.Warning && d.Message.Contains("U+2603", StringComparison.Ordinal));
+        Assert.Contains(layout.Diagnostics, d => d.Code == DiagnosticCodes.SymbolSubstituted && d.Severity == DiagnosticSeverity.Warning && d.Message.Contains("U+2713", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Proves that the same reports are made for characters that the fonts cannot show in the header and footer of a
+    ///     page, which come from fields and can hold any character.
+    /// </summary>
+    [Fact]
+    public void PageLayerPainter_Paint_UnshowableCharactersInHeaderAndFooter_AreReported()
+    {
+        // Arrange
+        var theme = ThemeWithLayers(
+            string.Empty,
+            "    header:\n      all: {left: \"Snow \u2603\"}\n    footer:\n      all: {right: \"Passed \u274C\"}\n");
+
+        // Act
+        var layout = Lay(theme);
+
+        // Assert
+        var texts = layout.Pages[0].Items.OfType<PlacedText>().Where(text => text.Role is ItemRole.Header or ItemRole.Footer).Select(text => text.Text).ToList();
+        Assert.Contains("Snow ?", texts);
+        Assert.Contains("Passed \u00D7", texts);
+        Assert.Contains(layout.Diagnostics, d => d.Code == DiagnosticCodes.UnencodableCharacter && d.Message.Contains("U+2603", StringComparison.Ordinal));
+        Assert.Contains(layout.Diagnostics, d => d.Code == DiagnosticCodes.SymbolSubstituted && d.Message.Contains("U+274C", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Proves that a header whose first page is suppressed (<c>first: none</c>) has neither text nor rule on the first
+    ///     page of the part, that the other pages keep both, and that the content starts at the same place on all of them.
+    /// </summary>
+    [Fact]
+    public void PageLayerPainter_Paint_HeaderFirstNone_FirstPageHasNoTextAndNoRule()
+    {
+        // Arrange
+        var theme = ThemeWithLayers(
+            string.Empty,
+            "    header:\n      rule: {style: single, color: \"#444444\", thickness: 1pt}\n      all: {left: \"Running head\"}\n      first: none\n");
+
+        // Act
+        var layout = LayLong(theme, 1500);
+
+        // Assert: page 1 is plain, page 2 has the header text and the rule
+        Assert.True(layout.PageCount >= 2, "the part takes several pages");
+        var first = layout.Pages[0];
+        var second = layout.Pages[1];
+        Assert.DoesNotContain(first.Items, item => item is PlacedText { Role: ItemRole.Header });
+        Assert.Empty(first.Items.OfType<PlacedRule>());
+        Assert.Contains(second.Items, item => item is PlacedText { Role: ItemRole.Header });
+        Assert.Single(second.Items.OfType<PlacedRule>());
+        Assert.Equal(first.Items.OfType<PlacedText>().First(text => text.Role == ItemRole.Content).Bounds.Y, second.Items.OfType<PlacedText>().First(text => text.Role == ItemRole.Content).Bounds.Y, 0.001);
+    }
+
+    /// <summary>
+    ///     Proves that the footer works the same way: a footer with <c>first: none</c> draws no rule on the first page of
+    ///     the part.
+    /// </summary>
+    [Fact]
+    public void PageLayerPainter_Paint_FooterFirstNone_FirstPageHasNoRule()
+    {
+        // Arrange
+        var theme = ThemeWithLayers(
+            string.Empty,
+            "    footer:\n      rule: {style: single, color: \"#444444\", thickness: 1pt}\n      all: {center: \"Page {page}\"}\n      first: none\n");
+
+        // Act
+        var layout = LayLong(theme, 1500);
+
+        // Assert
+        Assert.Empty(layout.Pages[0].Items.OfType<PlacedRule>());
+        Assert.DoesNotContain(layout.Pages[0].Items, item => item is PlacedText { Role: ItemRole.Footer });
+        Assert.Single(layout.Pages[1].Items.OfType<PlacedRule>());
+    }
+
+    /// <summary>
+    ///     Proves that when the cells of a header row are together wider than the content frame, they share one width
+    ///     budget: every cell stays inside the frame, the cells keep a gap between them, and the center cell does not run
+    ///     into a neighbor.
+    /// </summary>
+    [Fact]
+    public void PageLayerPainter_Paint_OverfullHeaderRow_CellsStayInsideFrameWithGaps()
+    {
+        // Arrange: two long cells around a short one, together far wider than the 468-point frame
+        var wide = new string('x', 80);
+        var theme = ThemeWithLayers(string.Empty, $"    header:\n      all: {{left: \"{wide}\", center: \"Middle\", right: \"{wide}\"}}\n");
+
+        // Act
+        var cells = Lay(theme).Pages[0].Items.OfType<PlacedText>().Where(text => text.Role == ItemRole.Header).OrderBy(text => text.Bounds.X).ToList();
+
+        // Assert
+        Assert.Equal(3, cells.Count);
+        Assert.All(cells, cell => Assert.InRange(cell.Bounds.X, 72 - 0.01, 540 + 0.01));
+        Assert.All(cells, cell => Assert.InRange(cell.Bounds.Right, 72 - 0.01, 540 + 0.01));
+        Assert.True(cells[1].Bounds.X - cells[0].Bounds.Right >= 11.99, "a gap separates the left and the center cell");
+        Assert.True(cells[2].Bounds.X - cells[1].Bounds.Right >= 11.99, "a gap separates the center and the right cell");
+        Assert.EndsWith("\u2026", cells[0].Text, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves how the width of a row is shared: cells that fit keep their widths, otherwise the widest cells give way
+    ///     first and the widths together are the budget, a minimum width is kept while the budget allows, and when even
+    ///     the minimums do not fit they share the budget in proportion.
+    /// </summary>
+    [Fact]
+    public void LayerPainters_AllocateWidths_FitsShrinksWidestFirstAndHonorsMinimums()
+    {
+        // Act
+        var fits = LayerPainters.AllocateWidths([100, 50, 100], [0, 0, 0], 300);
+        var shrunk = LayerPainters.AllocateWidths([400, 100, 400], [0, 0, 0], 444);
+        var withMinimum = LayerPainters.AllocateWidths([400, 100, 400], [0, 0, 300], 600);
+        var minimumsDoNotFit = LayerPainters.AllocateWidths([400, 400], [200, 200], 100);
+        var noBudget = LayerPainters.AllocateWidths([10, 10], [0, 0], -5);
+
+        // Assert
+        Assert.Equal([100.0, 50.0, 100.0], fits);
+        Assert.Equal(444, shrunk.Sum(), 0.001);
+        Assert.Equal(100, shrunk[1], 0.001);
+        Assert.Equal(shrunk[0], shrunk[2], 0.001);
+        Assert.Equal(600, withMinimum.Sum(), 0.001);
+        Assert.True(withMinimum[2] >= 300);
+        Assert.Equal([50.0, 50.0], minimumsDoNotFit.Select(width => Math.Round(width, 6)));
+        Assert.Equal([0.0, 0.0], noBudget);
+    }
+
+    /// <summary>
+    ///     Proves that a length in em in the box of a layer is of the size of the body text of the theme, so the same
+    ///     layer scales with the text size.
+    /// </summary>
+    [Fact]
+    public void PageLayerPainter_Paint_EmLengthInBox_IsOfTheBodyTextSize()
+    {
+        // Arrange
+        var theme = ThemeWithLayers("      - {id: bar, kind: rect, fill: \"#102030\", box: {left: 2em, width: 3em, top: 0, height: 10}}\n");
+        var large = theme with { Body = theme.Body with { Text = theme.Body.Text with { Size = 20 } } };
+
+        // Act
+        var normal = Shapes(Lay(theme).Pages[0]).Single();
+        var scaled = Shapes(Lay(large).Pages[0]).Single();
+
+        // Assert
+        Assert.Equal((2 * theme.Body.Text.Size, 3 * theme.Body.Text.Size), (normal.Bounds.X, normal.Bounds.Width));
+        Assert.Equal((40.0, 60.0), (scaled.Bounds.X, scaled.Bounds.Width));
     }
 }

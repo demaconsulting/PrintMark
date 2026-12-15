@@ -217,9 +217,11 @@ internal sealed partial class BlockLayouter
         }
 
         var node = new StructureNode(StructureKind.Division, parent);
-        var innerX = frame.X + AdmonitionBar + AdmonitionPadding;
-        var innerWidth = Math.Max(frame.Width - AdmonitionBar - (2 * AdmonitionPadding), MinimumWidth);
-        var inner = frame with { X = innerX, Width = innerWidth, Tight = false };
+
+        // The content is indented by the bar and the padding, and keeps the padding on its right too, but never at the
+        // price of the minimum width and never past the edges of the enclosing frame, however deep boxes are nested
+        var inner = Indent(frame, AdmonitionBar + AdmonitionPadding, false, frame.TextColor, frame.ListDepth, out _);
+        inner = inner with { Width = inner.Width - Math.Min(AdmonitionPadding, Math.Max(inner.Width - MinimumWidth, 0)) };
 
         // The first row is the padding above the content; it stays with the title so that a box never starts alone
         var start = _rows.Count;

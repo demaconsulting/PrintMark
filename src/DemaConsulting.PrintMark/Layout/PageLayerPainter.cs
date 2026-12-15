@@ -25,6 +25,9 @@ namespace DemaConsulting.PrintMark.Layout;
 /// </remarks>
 internal static class PageLayerPainter
 {
+    /// <summary>
+    ///     The slack in points when a height or width is compared with the room of a box.
+    /// </summary>
     private const double Tolerance = 0.01;
 
     /// <summary>
@@ -50,6 +53,9 @@ internal static class PageLayerPainter
     {
         var page = new Area(0, 0, geometry.Width, geometry.Height);
         var content = new Area(frame.X, frame.Y, frame.Width, frame.Height);
+
+        // A length in em in the box of a layer is of the size of the body text of the theme in use
+        var em = (template.ScopedTheme ?? context.Theme).Body.Text.Size;
         foreach (var layer in template.Layers)
         {
             if (layer.On is { } on && on != side)
@@ -68,32 +74,41 @@ internal static class PageLayerPainter
             switch (layer)
             {
                 case RectLayer rect:
-                    PaintRect(rect, page, content, isOver, items);
+                    PaintRect(rect, page, content, em, isOver, items);
                     break;
                 case LineLayer line:
-                    PaintLine(line, page, content, isOver, items);
+                    PaintLine(line, page, content, em, isOver, items);
                     break;
                 case ImageLayer image:
-                    PaintImage(image, template, page, content, fields, context, isOver, items);
+                    PaintImage(image, template, page, content, em, fields, context, isOver, items);
                     break;
                 case TextLayer text:
-                    PaintText(text, template, page, content, fields, context, isOver, items);
+                    PaintText(text, template, page, content, em, fields, context, isOver, items);
                     break;
                 case SignatoriesLayer signatories:
-                    PaintSignatories(signatories, template, page, content, fields, context, isOver, items);
+                    PaintSignatories(signatories, template, page, content, em, fields, context, isOver, items);
                     break;
             }
         }
     }
 
-    private static void PaintRect(RectLayer layer, Area page, Area content, bool over, List<PlacedItem> items)
+    /// <summary>
+    ///     Paints a rectangle layer as one shape; a layer without fill and stroke, or with no area, adds nothing.
+    /// </summary>
+    /// <param name="layer">The layer.</param>
+    /// <param name="page">The page rectangle.</param>
+    /// <param name="content">The content frame.</param>
+    /// <param name="em">The font size in points that a length in <c>em</c> is of.</param>
+    /// <param name="over">Whether the layer is drawn over the content.</param>
+    /// <param name="items">Receives the shape.</param>
+    private static void PaintRect(RectLayer layer, Area page, Area content, double em, bool over, List<PlacedItem> items)
     {
         if (layer.Fill is null && layer.Stroke is null)
         {
             return;
         }
 
-        var area = BoxMath.Resolve(layer.Box, page, content);
+        var area = BoxMath.Resolve(layer.Box, page, content, fontSize: em);
         if (area.Width <= 0 || area.Height <= 0)
         {
             return;
@@ -102,10 +117,19 @@ internal static class PageLayerPainter
         items.Add(new PlacedShape(area, over, layer.Opacity, 0, layer.Fill, layer.Stroke, layer.StrokeWidth, layer.Radius));
     }
 
-    private static void PaintLine(LineLayer layer, Area page, Area content, bool over, List<PlacedItem> items)
+    /// <summary>
+    ///     Paints a line layer as one thin shape, or two for a double rule; the longer side of the box is the length of the line.
+    /// </summary>
+    /// <param name="layer">The layer.</param>
+    /// <param name="page">The page rectangle.</param>
+    /// <param name="content">The content frame.</param>
+    /// <param name="em">The font size in points that a length in <c>em</c> is of.</param>
+    /// <param name="over">Whether the layer is drawn over the content.</param>
+    /// <param name="items">Receives the shapes.</param>
+    private static void PaintLine(LineLayer layer, Area page, Area content, double em, bool over, List<PlacedItem> items)
     {
         // A line has no thickness of its own in the box: the missing size of the thin axis is zero
-        var area = BoxMath.Resolve(layer.Box, page, content, 0, 0);
+        var area = BoxMath.Resolve(layer.Box, page, content, 0, 0, em);
         var rule = layer.Rule;
         var horizontal = area.Height <= area.Width;
         var extent = horizontal ? area.Width : area.Height;
@@ -128,11 +152,24 @@ internal static class PageLayerPainter
         }
     }
 
+    /// <summary>
+    ///     Paints an image layer: the picture fitted to its box. A picture that cannot be used is reported and the layer is left out.
+    /// </summary>
+    /// <param name="layer">The layer.</param>
+    /// <param name="template">The template, for the message.</param>
+    /// <param name="page">The page rectangle.</param>
+    /// <param name="content">The content frame.</param>
+    /// <param name="em">The font size in points that a length in <c>em</c> is of.</param>
+    /// <param name="fields">The field values that fill the path of the image.</param>
+    /// <param name="context">The shared context.</param>
+    /// <param name="over">Whether the layer is drawn over the content.</param>
+    /// <param name="items">Receives the picture.</param>
     private static void PaintImage(
         ImageLayer layer,
         PageTemplate template,
         Area page,
         Area content,
+        double em,
         PageFieldContext fields,
         FurnitureContext context,
         bool over,
@@ -151,7 +188,7 @@ internal static class PageLayerPainter
             return;
         }
 
-        var area = BoxMath.Resolve(layer.Box, page, content);
+        var area = BoxMath.Resolve(layer.Box, page, content, fontSize: em);
         if (area.Width <= 0 || area.Height <= 0)
         {
             return;
@@ -161,11 +198,25 @@ internal static class PageLayerPainter
         items.Add(new PlacedPicture(area, over, layer.Opacity, layer.Rotate, image, draw));
     }
 
+    /// <summary>
+    ///     Paints a text layer: the text wrapped to its box, aligned, and cut to the box. Text that does not fit, or that has no
+    ///     box to be drawn in, is reported as <see cref="DiagnosticCodes.TextOverflow"/>.
+    /// </summary>
+    /// <param name="layer">The layer.</param>
+    /// <param name="template">The template.</param>
+    /// <param name="page">The page rectangle.</param>
+    /// <param name="content">The content frame.</param>
+    /// <param name="em">The font size in points that a length in <c>em</c> is of.</param>
+    /// <param name="fields">The field values that fill the text.</param>
+    /// <param name="context">The shared context.</param>
+    /// <param name="over">Whether the layer is drawn over the content.</param>
+    /// <param name="items">Receives the placed text and its background.</param>
     private static void PaintText(
         TextLayer layer,
         PageTemplate template,
         Area page,
         Area content,
+        double em,
         PageFieldContext fields,
         FurnitureContext context,
         bool over,
@@ -175,7 +226,7 @@ internal static class PageLayerPainter
         var reference = layer.Box.Of == BoxReference.Content ? content : page;
         double? autoWidth = layer.Rotate == 0 ? null : Math.Sqrt((reference.Width * reference.Width) + (reference.Height * reference.Height));
 
-        var area = BoxMath.Resolve(layer.Box, page, content, autoWidth, 0);
+        var area = BoxMath.Resolve(layer.Box, page, content, autoWidth, 0, em);
         var padding = layer.Padding;
         var innerWidth = Math.Max(0, area.Width - padding.Left - padding.Right);
         var blocks = Layout(layer, template, theme, fields, context, innerWidth);
@@ -187,11 +238,13 @@ internal static class PageLayerPainter
         var textHeight = blocks.Sum(block => block.Lines.Count * block.LineHeight) + (layer.Gap * (blocks.Count - 1));
         if (!HasHeight(layer.Box))
         {
-            area = BoxMath.Resolve(layer.Box, page, content, autoWidth, textHeight + padding.Top + padding.Bottom);
+            area = BoxMath.Resolve(layer.Box, page, content, autoWidth, textHeight + padding.Top + padding.Bottom, em);
         }
 
         if (area.Width <= 0 || area.Height <= 0)
         {
+            // The text has no room at all and would be dropped silently: say so, like any other text that does not fit
+            ReportOverflow(layer, template, area, context);
             return;
         }
 
@@ -252,12 +305,7 @@ internal static class PageLayerPainter
 
         if (overflow)
         {
-            context.Diagnostics.Add(new Diagnostic(
-                DiagnosticSeverity.Warning,
-                DiagnosticCodes.TextOverflow,
-                $"The text of the layer '{layer.Id ?? "(unnamed)"}' of the page template '{template.Name}' does not fit its box ({area.Width.ToString("0.#", CultureInfo.InvariantCulture)} x {area.Height.ToString("0.#", CultureInfo.InvariantCulture)} pt) and is clipped; make the box larger or the text shorter.",
-                null,
-                null));
+            ReportOverflow(layer, template, area, context);
         }
 
         if (layer.Background is { } background)
@@ -272,14 +320,39 @@ internal static class PageLayerPainter
     }
 
     /// <summary>
+    ///     Reports that the text of a layer does not fit its box (or that the box has no area at all) as a warning.
+    /// </summary>
+    /// <param name="layer">The text layer.</param>
+    /// <param name="template">The template of the page.</param>
+    /// <param name="area">The box of the layer.</param>
+    /// <param name="context">The shared context that receives the diagnostic.</param>
+    private static void ReportOverflow(TextLayer layer, PageTemplate template, Area area, FurnitureContext context) =>
+        context.Diagnostics.Add(new Diagnostic(
+            DiagnosticSeverity.Warning,
+            DiagnosticCodes.TextOverflow,
+            $"The text of the layer '{layer.Id ?? "(unnamed)"}' of the page template '{template.Name}' does not fit its box ({area.Width.ToString("0.#", CultureInfo.InvariantCulture)} x {area.Height.ToString("0.#", CultureInfo.InvariantCulture)} pt) and is clipped; make the box larger or the text shorter.",
+            null,
+            null));
+
+    /// <summary>
     ///     Paints the signatory blocks of a layer: the rows of the block layouter placed in the box, as content of the
     ///     document (tagged), with the signature lines and the anchors. Rows that do not fit a box with a height are left out.
     /// </summary>
+    /// <param name="layer">The layer.</param>
+    /// <param name="template">The template.</param>
+    /// <param name="page">The page rectangle.</param>
+    /// <param name="content">The content frame.</param>
+    /// <param name="em">The font size in points that a length in <c>em</c> is of.</param>
+    /// <param name="fields">The field values of the page.</param>
+    /// <param name="context">The shared context.</param>
+    /// <param name="over">Whether the layer is drawn over the content.</param>
+    /// <param name="items">Receives the placed rows and the border.</param>
     private static void PaintSignatories(
         SignatoriesLayer layer,
         PageTemplate template,
         Area page,
         Area content,
+        double em,
         PageFieldContext fields,
         FurnitureContext context,
         bool over,
@@ -288,7 +361,7 @@ internal static class PageLayerPainter
         var theme = template.ScopedTheme ?? context.Theme;
         var style = theme.Signatories;
         var padding = layer.Padding;
-        var first = BoxMath.Resolve(layer.Box, page, content, null, 0);
+        var first = BoxMath.Resolve(layer.Box, page, content, null, 0, em);
         var innerWidth = Math.Max(0, first.Width - padding.Left - padding.Right);
         if (innerWidth <= 0)
         {
@@ -313,7 +386,7 @@ internal static class PageLayerPainter
         }
 
         var used = rows.Select((row, i) => row.Height + (i == 0 ? 0 : row.GapBefore)).Sum();
-        var area = HasHeight(layer.Box) ? first : BoxMath.Resolve(layer.Box, page, content, null, used + padding.Top + padding.Bottom);
+        var area = HasHeight(layer.Box) ? first : BoxMath.Resolve(layer.Box, page, content, null, used + padding.Top + padding.Bottom, em);
         var innerHeight = Math.Max(0, area.Height - padding.Top - padding.Bottom);
         if (HasHeight(layer.Box) && used > innerHeight + Tolerance)
         {
@@ -350,8 +423,26 @@ internal static class PageLayerPainter
         items.AddRange(Paginator.PlaceRows(rows, area.X + padding.Left, area.Y + padding.Top));
     }
 
+    /// <summary>
+    ///     One entry of a text layer after wrapping: its lines with the face and style they were measured with.
+    /// </summary>
+    /// <param name="Lines">The wrapped lines.</param>
+    /// <param name="Face">The face of the text.</param>
+    /// <param name="Size">The font size in points.</param>
+    /// <param name="LineHeight">The line height in points.</param>
+    /// <param name="Align">The horizontal alignment of the lines.</param>
     private sealed record Block(IReadOnlyList<TextLine> Lines, FontFace Face, double Size, double LineHeight, TextAlignment Align);
 
+    /// <summary>
+    ///     Expands, makes showable, and wraps the entries of a text layer to a width.
+    /// </summary>
+    /// <param name="layer">The layer.</param>
+    /// <param name="template">The template, whose style is the default of the entries.</param>
+    /// <param name="theme">The theme that provides the styles.</param>
+    /// <param name="fields">The field values.</param>
+    /// <param name="context">The shared context.</param>
+    /// <param name="width">The width of the text area in points.</param>
+    /// <returns>The blocks of the entries that have text.</returns>
     private static List<Block> Layout(
         TextLayer layer,
         PageTemplate template,
@@ -367,7 +458,7 @@ internal static class PageLayerPainter
             var style = theme.FindText(styleName) ?? theme.Furniture.Text;
             var face = context.Fonts.Resolve(style.Family, style.Bold, style.Italic);
             var expanded = FieldTemplate.Expand(entry.Text, fields, context.Diagnostics, "page layer");
-            var text = context.Layouter.MakeShowable(face, expanded.Replace("\r\n", "\n", StringComparison.Ordinal), null, null);
+            var text = context.MakeShowable(face, expanded.Replace("\r\n", "\n", StringComparison.Ordinal));
             if (text.Trim().Length == 0)
             {
                 continue;
@@ -396,6 +487,11 @@ internal static class PageLayerPainter
         return blocks;
     }
 
+    /// <summary>
+    ///     Determines whether a box has a height of its own (given or from top and bottom) rather than taking the height of its content.
+    /// </summary>
+    /// <param name="box">The box.</param>
+    /// <returns><see langword="true"/> when the height is given.</returns>
     private static bool HasHeight(Box box) =>
         box switch
         {

@@ -409,4 +409,237 @@ public class FontLibraryTests
         Assert.Contains(diagnostics, d => d.Message.Contains("junk.ttf", StringComparison.Ordinal));
         Assert.Contains(diagnostics, d => d.Message.Contains("absent.otf", StringComparison.Ordinal));
     }
+
+    /// <summary>
+    ///     Reads the bytes of the bundled sans-serif regular font, the source of the modified font files of the tests.
+    /// </summary>
+    /// <returns>The bytes of a valid TrueType font.</returns>
+    private static byte[] LiberationSansBytes()
+    {
+        using var stream = typeof(FontLibrary).Assembly.GetManifestResourceStream("DemaConsulting.PrintMark.Fonts.LiberationSans-Regular.ttf")
+            ?? throw new InvalidOperationException("The bundled font is missing.");
+        using var buffer = new MemoryStream();
+        stream.CopyTo(buffer);
+        return buffer.ToArray();
+    }
+
+    /// <summary>
+    ///     Finds the offset of a table of a font file.
+    /// </summary>
+    /// <param name="font">The bytes of the font.</param>
+    /// <param name="tag">The four-letter name of the table.</param>
+    /// <returns>The offset of the table from the start of the file.</returns>
+    private static int TableOffset(byte[] font, string tag)
+    {
+        var tables = (font[4] << 8) | font[5];
+        for (var i = 0; i < tables; i++)
+        {
+            var record = 12 + (16 * i);
+            if (System.Text.Encoding.ASCII.GetString(font, record, 4) == tag)
+            {
+                return (font[record + 8] << 24) | (font[record + 9] << 16) | (font[record + 10] << 8) | font[record + 11];
+            }
+        }
+
+        throw new InvalidOperationException($"The font has no '{tag}' table.");
+    }
+
+    /// <summary>
+    ///     Makes a copy of the font with another embedding license (the <c>fsType</c> field of the <c>OS/2</c> table).
+    /// </summary>
+    /// <param name="font">The bytes of the font.</param>
+    /// <param name="fsType">The license bits.</param>
+    /// <returns>The modified copy.</returns>
+    private static byte[] WithEmbeddingLicense(byte[] font, int fsType)
+    {
+        var copy = (byte[])font.Clone();
+        var offset = TableOffset(copy, "OS/2") + 8;
+        copy[offset] = (byte)(fsType >> 8);
+        copy[offset + 1] = (byte)fsType;
+        return copy;
+    }
+
+    /// <summary>
+    ///     Wraps a font in a font collection with two faces that are both that font.
+    /// </summary>
+    /// <param name="font">The bytes of a single font.</param>
+    /// <returns>The bytes of a TrueType collection.</returns>
+    private static byte[] AsCollection(byte[] font)
+    {
+        // The header takes 20 bytes, so every table offset of the font moves up by that much
+        const int header = 20;
+        var tables = (font[4] << 8) | font[5];
+        var bytes = new byte[header + font.Length];
+        Array.Copy(font, 0, bytes, header, font.Length);
+        System.Text.Encoding.ASCII.GetBytes("ttcf").CopyTo(bytes, 0);
+        bytes[5] = 1;
+        bytes[11] = 2;
+        bytes[15] = header;
+        bytes[19] = header;
+        for (var i = 0; i < tables; i++)
+        {
+            var offset = header + 12 + (16 * i) + 8;
+            var moved = ((bytes[offset] << 24) | (bytes[offset + 1] << 16) | (bytes[offset + 2] << 8) | bytes[offset + 3]) + header;
+            bytes[offset] = (byte)(moved >> 24);
+            bytes[offset + 1] = (byte)(moved >> 16);
+            bytes[offset + 2] = (byte)(moved >> 8);
+            bytes[offset + 3] = (byte)moved;
+        }
+
+        return bytes;
+    }
+
+    /// <summary>
+    ///     Proves that each kind of font file that cannot be used (a font collection, a license that forbids embedding, a
+    ///     format that the PDF library does not support) is reported as an error with the file name and the reason, that a
+    ///     font that must be embedded whole is reported as information and is still defined, and that usable families
+    ///     still load next to the failed ones.
+    /// </summary>
+    [Fact]
+    public void FontLibrary_CustomFonts_Load_CollectionLicenseAndFormatProblems_AreReportedWithTheirSeverity()
+    {
+        // Arrange
+        var sans = LiberationSansBytes();
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        File.Copy(Path.Join(AppContext.BaseDirectory, "Fixtures", "Fonts", "PrintMarkTestCff-Regular.otf"), Path.Join(scratch.Path, "good.otf"));
+        File.WriteAllBytes(Path.Join(scratch.Path, "pair.ttc"), AsCollection(sans));
+        File.WriteAllBytes(Path.Join(scratch.Path, "restricted.ttf"), WithEmbeddingLicense(sans, 0x0002));
+        File.WriteAllBytes(Path.Join(scratch.Path, "whole.ttf"), WithEmbeddingLicense(sans, 0x0100));
+        File.WriteAllBytes(Path.Join(scratch.Path, "web.woff"), [0x77, 0x4F, 0x46, 0x46, 0, 1, 0, 0, 0, 0, 0, 0]);
+        using var scope = Scope.Trusted(scratch.Path);
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var custom = CustomFonts.Load(
+            [
+                new FontSpec("Good", "good.otf", null, null, null),
+                new FontSpec("Pair", "pair.ttc", null, null, null),
+                new FontSpec("Restricted", "restricted.ttf", null, null, null),
+                new FontSpec("Web", "web.woff", null, null, null),
+                new FontSpec("Whole", "whole.ttf", null, null, null)
+            ],
+            scope,
+            diagnostics);
+
+        // Assert: the usable families are defined, the failed ones are not and each failure names its file and reason
+        Assert.True(custom.Contains("Good"));
+        Assert.True(custom.Contains("Whole"));
+        Assert.False(custom.Contains("Pair"));
+        Assert.False(custom.Contains("Restricted"));
+        Assert.False(custom.Contains("Web"));
+        Assert.All(diagnostics, d => Assert.Equal(DiagnosticCodes.FontProblem, d.Code));
+        var errors = diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).ToList();
+        Assert.Equal(3, errors.Count);
+        Assert.Contains(errors, d => d.Message.Contains("pair.ttc", StringComparison.Ordinal) && d.Message.Contains("collection", StringComparison.Ordinal));
+        Assert.Contains(errors, d => d.Message.Contains("restricted.ttf", StringComparison.Ordinal) && d.Message.Contains("license", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(errors, d => d.Message.Contains("web.woff", StringComparison.Ordinal) && d.Message.Contains("WOFF", StringComparison.Ordinal));
+        var info = Assert.Single(diagnostics, d => d.Severity == DiagnosticSeverity.Info);
+        Assert.Contains("whole.ttf", info.Message, StringComparison.Ordinal);
+        Assert.Contains("embedded whole", info.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that text in a family whose font files could not be used is still drawn, with the bundled sans-serif
+    ///     face of the same weight and slant, that the problem stays reported by the load, and that a family that nothing
+    ///     defines is still rejected.
+    /// </summary>
+    [Fact]
+    public void FontLibrary_Resolve_FamilyWhoseFontsFailedToLoad_FallsBackToTheBundledSansFace()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        File.WriteAllText(Path.Join(scratch.Path, "junk.ttf"), "this is not a font");
+        using var scope = Scope.Trusted(scratch.Path);
+        var diagnostics = new List<Diagnostic>();
+        var custom = CustomFonts.Load([new FontSpec("Broken", "junk.ttf", null, null, null)], scope, diagnostics);
+        var library = new FontLibrary(kerning: false, custom);
+
+        // Act
+        var regular = library.Resolve("broken", false, false);
+        var boldItalic = library.Resolve("Broken", true, true);
+
+        // Assert: the bundled face answers, the diagnostic of the failed load is kept, other unknown families are still rejected
+        Assert.True(custom.IsUnusable("Broken"));
+        Assert.Equal("Liberation Sans", regular.Family);
+        Assert.Same(library.Resolve("Liberation Sans", false, false), regular);
+        Assert.Equal(("Liberation Sans", true, true), (boldItalic.Family, boldItalic.Bold, boldItalic.Italic));
+        Assert.Single(diagnostics, d => d.Severity == DiagnosticSeverity.Error && d.Message.Contains("junk.ttf", StringComparison.Ordinal));
+        Assert.Throws<ArgumentException>(() => library.Resolve("Never Defined", false, false));
+    }
+
+    /// <summary>
+    ///     Proves that the list of bundled families cannot be changed by a caller: it is a read-only view, so the shared
+    ///     names that validate and resolve families stay as they are.
+    /// </summary>
+    [Fact]
+    public void FontLibrary_BundledFamilies_CallerCannotChangeTheSharedList()
+    {
+        // Arrange
+        var families = FontLibrary.BundledFamilies;
+
+        // Act
+        var asList = (IList<string>)families;
+
+        // Assert
+        Assert.False(families is string[], "the backing array must not be exposed");
+        Assert.True(asList.IsReadOnly);
+        Assert.Throws<NotSupportedException>(() => asList[0] = "Comic Sans");
+        Assert.Equal(Families, FontLibrary.BundledFamilies);
+        Assert.Equal("Liberation Sans", FontLibrary.Default.Resolve("Liberation Sans", false, false).Family);
+    }
+
+    /// <summary>
+    ///     Proves that a look-alike that the face lacks is not used: with a face that has neither the square root sign
+    ///     nor the multiplication sign, a check mark and a cross each become a question mark and are reported as replaced
+    ///     with their own code point, and none is reported as substituted.
+    /// </summary>
+    [Fact]
+    public void FontLibrary_Substitute_StatusSymbolsWithoutLookAlikeInFace_BecomeQuestionMarksAndAreReported()
+    {
+        // Arrange: the test font has only printable ASCII, so it lacks U+221A and U+00D7
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        File.Copy(Path.Join(AppContext.BaseDirectory, "Fixtures", "Fonts", "PrintMarkTestCff-Regular.otf"), Path.Join(scratch.Path, "ascii.otf"));
+        using var scope = Scope.Trusted(scratch.Path);
+        var custom = CustomFonts.Load([new FontSpec("Ascii", "ascii.otf", null, null, null)], scope, []);
+        var face = new FontLibrary(kerning: false, custom).Resolve("Ascii", false, false);
+        var replaced = new List<int>();
+        var substituted = new List<(int CodePoint, string Replacement)>();
+
+        // Act
+        var result = FontLibrary.Substitute(face, "\u2713 \u274C \u26A0", replaced, substituted);
+
+        // Assert: the face lacks the look-alikes of the check and the cross, but has '!' for the warning sign
+        Assert.False(face.CanShow(0x221A));
+        Assert.False(face.CanShow(0x00D7));
+        Assert.Equal("? ? !", result);
+        Assert.Equal([0x2713, 0x274C], replaced);
+        Assert.Equal([0x26A0], substituted.Select(entry => entry.CodePoint));
+    }
+
+    /// <summary>
+    ///     Proves the rule for invisible format characters: characters that only control breaking (zero-width space, word
+    ///     joiner, zero-width no-break space) are dropped without a report when the face lacks them, the selector or joiner
+    ///     of a replaced symbol goes with that symbol without a report of its own, and the same character standing alone
+    ///     is an unsupported character that is replaced and reported.
+    /// </summary>
+    [Fact]
+    public void FontLibrary_Substitute_InvisibleFormatCharacters_AreDroppedOnlyWhenBreakOnlyOrPartOfASymbol()
+    {
+        // Arrange: the bundled sans face has no glyph for U+2060, U+FEFF, U+FE0E, and U+FE0F
+        var face = new FontLibrary().Resolve("Liberation Sans", false, false);
+        var replaced = new List<int>();
+        var substituted = new List<(int CodePoint, string Replacement)>();
+
+        // Act
+        var breakOnly = FontLibrary.Substitute(face, "a\u2060b\uFEFFc", replaced, substituted);
+        var withSymbol = FontLibrary.Substitute(face, "\u2603\uFE0F \u2713\uFE0F", replaced, substituted);
+        var standalone = FontLibrary.Substitute(face, "x\uFE0Fy", replaced, substituted);
+
+        // Assert
+        Assert.Equal("abc", breakOnly);
+        Assert.Equal("? \u221A", withSymbol);
+        Assert.Equal("x?y", standalone);
+        Assert.Equal([0x2603, 0xFE0F], replaced);
+        Assert.Equal([0x2713], substituted.Select(entry => entry.CodePoint));
+    }
 }
