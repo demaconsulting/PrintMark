@@ -543,11 +543,12 @@ internal static class Validation
             context.Files.WriteAllText(context.ResultsFile, content);
             context.WriteLine($"Results written to {context.ResultsFile}");
         }
-        // Generic catch is justified here as a top-level handler that reports any failure to write the
-        // results file as an 'Error:' line with exit code 1. Expected exceptions from the scope and the write are
+        // Only the exceptions that the scope and the write document are reported as an 'Error:' line with exit code 1:
         // IOException, UnauthorizedAccessException (including a path that the scope refuses), NotSupportedException,
-        // and ArgumentException (a malformed path, such as one with a NUL character).
-        catch (Exception ex)
+        // and ArgumentException (a malformed path, such as one with a NUL character). Anything else is a defect of the
+        // tool and must reach Program.Main, which reports it as an unexpected error and re-throws it.
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException
+                                       or ArgumentException)
         {
             context.WriteError($"Error: Failed to write results file: {ex.Message}");
         }

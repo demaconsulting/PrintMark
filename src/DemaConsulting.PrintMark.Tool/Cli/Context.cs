@@ -244,18 +244,21 @@ internal sealed class Context : IDisposable
             AttachSources = parser.AttachSources
         };
 
-        // Open log file if specified
+        // Open log file if specified; a context that is never returned must not leak its scope
         if (parser.LogFile != null)
         {
+            var opened = false;
             try
             {
                 result.OpenLogFile(parser.LogFile);
+                opened = true;
             }
-            catch
+            finally
             {
-                // Do not leak the scope of a context that is never returned
-                result.Dispose();
-                throw;
+                if (!opened)
+                {
+                    result.Dispose();
+                }
             }
         }
 

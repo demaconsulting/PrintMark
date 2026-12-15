@@ -533,6 +533,130 @@ public class CliSubsystemTests
     }
 
     /// <summary>
+    ///     Test that Context and CompileCommand compile a project file, and that the project options of the command line
+    ///     (output, title, author, subject, keywords, language, and --meta) reach the PDF file and win over the project.
+    /// </summary>
+    [Fact]
+    public void CliSubsystem_ProjectFlow_ContextAndCompileCommand_CompilesProjectWithOverrides()
+    {
+        // Arrange: a project in a subfolder with its own metadata and output, and a second run with overrides
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.WriteText("book/intro.md", "# Intro\n\nHello world.\n");
+        var project = folder.WriteText(
+            "book/printmark.yaml",
+            "printmark: 1\nfiles: [intro.md]\noutput: \"{title}.pdf\"\nmetadata: {title: Inline, author: Inline Author, version: \"1\"}\n");
+        var overridden = folder.PathOf("overridden.pdf");
+
+        // Act: compile the project as it is, and then with overrides, through context creation and the compile command
+        using var plainContext = Context.Create(["--silent", project]);
+        CompileCommand.Run(plainContext);
+        using var context = Context.Create(
+        [
+            "--silent", "--project", project, "-o", overridden,
+            "--title", "Manual", "--author", "Jane Doe", "--subject", "A subject", "--keywords", "one, two",
+            "--language", "fr-FR", "--meta", "version=2"
+        ]);
+        CompileCommand.Run(context);
+
+        // Assert: the project names its own output; the command line wins in the other file
+        Assert.Equal(0, plainContext.ExitCode);
+        Assert.Equal(0, context.ExitCode);
+        using var plain = PdfFile.Open(folder.PathOf("book/Inline.pdf"));
+        Assert.Equal("Inline Author", plain.Info.Author);
+        using var document = PdfFile.Open(overridden);
+        Assert.Equal("Manual", document.Info.Title);
+        Assert.Equal("Jane Doe", document.Info.Author);
+        Assert.Equal("A subject", document.Info.Subject);
+        Assert.Equal("one, two", document.Info.Keywords);
+        Assert.Equal("fr-FR", document.Language);
+        Assert.Contains("Hello world.", PdfFile.AllText(document));
+    }
+
+    /// <summary>
+    ///     Test that a theme file of the command line is applied to the compilation, and that the page size of the command
+    ///     line beats it only when it is given.
+    /// </summary>
+    [Fact]
+    public void CliSubsystem_ThemeFlow_ContextAndCompileCommand_AppliesThemeUnlessPageSizeGiven()
+    {
+        // Arrange: a Markdown file and a theme that sets A5 pages
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("a.md", "Text.\n");
+        var theme = folder.WriteText("t.yaml", "printmark-theme: 1\npage-templates:\n  default:\n    size: a5\n");
+        var themed = folder.PathOf("themed.pdf");
+        var sized = folder.PathOf("sized.pdf");
+
+        // Act
+        using var themedContext = Context.Create(["--silent", input, "-o", themed, "--theme", theme]);
+        CompileCommand.Run(themedContext);
+        using var sizedContext = Context.Create(["--silent", input, "-o", sized, "--theme", theme, "--page-size", "letter"]);
+        CompileCommand.Run(sizedContext);
+
+        // Assert: A5 is 419.53 points wide; the page size option beats the theme
+        Assert.Equal(0, themedContext.ExitCode);
+        Assert.Equal(0, sizedContext.ExitCode);
+        using var themedDocument = PdfFile.Open(themed);
+        using var sizedDocument = PdfFile.Open(sized);
+        Assert.Equal(419.53, themedDocument.Pages[0].MediaBox.Width, 0.01);
+        Assert.Equal(612, sizedDocument.Pages[0].MediaBox.Width, 0.01);
+    }
+
+    /// <summary>
+    ///     Test that --strict makes a warning of a project an error through Program.Main, and that the PDF file is not written.
+    /// </summary>
+    [Fact]
+    public void CliSubsystem_StrictFlow_ContextAndCompileCommand_WarningBecomesError()
+    {
+        // Arrange: a project with an unknown key, which is a warning
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.WriteText("a.md", "Text.\n");
+        var project = folder.WriteText("printmark.yaml", "printmark: 1\nfiles: [a.md]\nbogus: x\n");
+        var lax = folder.PathOf("lax.pdf");
+        var strict = folder.PathOf("strict.pdf");
+
+        // Act
+        var laxError = RunMainCapturingError([project, "-o", lax], out var laxExit);
+        var strictError = RunMainCapturingError([project, "-o", strict, "--strict"], out var strictExit);
+
+        // Assert: a warning with exit code 0 without the flag; an error with exit code 1 and no file with it
+        Assert.Equal(0, laxExit);
+        Assert.Contains("Warning: ", laxError);
+        Assert.True(File.Exists(lax));
+        Assert.Equal(1, strictExit);
+        Assert.Contains("Error: ", strictError);
+        Assert.False(File.Exists(strict));
+    }
+
+    /// <summary>
+    ///     Test that --pdfa and --attach-sources reach the PDF file: its level is identified and the sources are embedded.
+    /// </summary>
+    [Fact]
+    public void CliSubsystem_PdfAFlow_ContextAndCompileCommand_IdentifiesFileAndEmbedsSources()
+    {
+        // Arrange: one Markdown file
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", "# Intro\n\nText.\n");
+        var plain = folder.PathOf("plain.pdf");
+        var archived = folder.PathOf("archived.pdf");
+
+        // Act: compile it plainly and with the two options
+        using var plainContext = Context.Create(["--silent", input, "-o", plain]);
+        CompileCommand.Run(plainContext);
+        using var context = Context.Create(["--silent", input, "-o", archived, "--pdfa", "a3u", "--attach-sources"]);
+        CompileCommand.Run(context);
+
+        // Assert: only the second file is PDF/A-3u and carries the source
+        Assert.Equal(0, plainContext.ExitCode);
+        Assert.Equal(0, context.ExitCode);
+        using var plainDocument = PdfFile.Open(plain);
+        using var archivedDocument = PdfFile.Open(archived);
+        Assert.Null(plainDocument.GetXmpInfo()?.PdfA);
+        Assert.Empty(plainDocument.EmbeddedFiles);
+        Assert.Equal((3, "U"), (archivedDocument.GetXmpInfo()?.PdfA?.Part ?? 0, archivedDocument.GetXmpInfo()?.PdfA?.Conformance));
+        Assert.EndsWith("guide.md", Assert.Single(archivedDocument.EmbeddedFiles).Name, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Runs the entry point with arguments and captures what it writes to standard error.
     /// </summary>
     /// <param name="args">The command-line arguments.</param>

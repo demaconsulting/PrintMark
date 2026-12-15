@@ -559,5 +559,76 @@ public class ProgramTests
             Console.SetOut(originalOut);
         }
     }
+
+    /// <summary>
+    ///     Test that the usage lists every option of the tool, including the project, theme, PDF/A, and file access options.
+    /// </summary>
+    [Fact]
+    public void Program_Run_WithHelpFlag_ListsEveryCompileOption()
+    {
+        // Arrange: capture console output
+        var originalOut = Console.Out;
+        try
+        {
+            using var outWriter = new StringWriter();
+            Console.SetOut(outWriter);
+            using var context = Context.Create(["--help"]);
+
+            // Act: print the usage
+            Program.Run(context);
+
+            // Assert: the project file forms and every option that the command line accepts are documented
+            var output = outWriter.ToString();
+            Assert.Contains("<project.yaml>", output);
+            foreach (var option in new[]
+                     {
+                         "--project", "--output", "--title", "--author", "--subject", "--keywords", "--language", "--meta",
+                         "--strict", "--theme", "--page-size", "--justify", "--number-headings", "--pdfa", "--attach-sources",
+                         "--file-access", "--allow-root"
+                     })
+            {
+                Assert.Contains(option, output);
+            }
+        }
+        finally
+        {
+            Console.SetOut(originalOut);
+        }
+    }
+
+    /// <summary>
+    ///     Test that Run hands a project file to the compile command, which writes the PDF file that the project names.
+    /// </summary>
+    [Fact]
+    public void Program_Run_ProjectFile_CompilesProject()
+    {
+        // Arrange: a project with one Markdown file, and an output path given on the command line
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.WriteText("a.md", "# Intro\n\nHello world.\n");
+        var project = folder.WriteText("printmark.yaml", "printmark: 1\nfiles: [a.md]\nmetadata: {title: Routed}\n");
+        var output = folder.PathOf("routed.pdf");
+        var originalOut = Console.Out;
+        try
+        {
+            using var outWriter = new StringWriter();
+            Console.SetOut(outWriter);
+            using var context = Context.Create(["--project", project, "-o", output]);
+
+            // Act: run the program logic
+            Program.Run(context);
+
+            // Assert: the banner and the compile report are written, and the project compiled
+            var text = outWriter.ToString();
+            Assert.Contains("PrintMark version", text);
+            Assert.Contains($"Wrote {output} (1 page)", text);
+            Assert.Equal(0, context.ExitCode);
+            using var document = PdfFile.Open(output);
+            Assert.Equal("Routed", document.Info.Title);
+        }
+        finally
+        {
+            Console.SetOut(originalOut);
+        }
+    }
 }
 

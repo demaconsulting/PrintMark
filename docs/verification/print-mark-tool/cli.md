@@ -7,7 +7,9 @@ This document describes the subsystem-level verification strategy for the Cli su
 The `Cli` subsystem is verified by integration tests defined in `CliSubsystemTests.cs`. Each test exercises
 `Context.Create`, `Program.Run`, and (for compilations) `CompileCommand.Run` together, treating them as the observable
 subsystem interface. Tests pass controlled argument arrays and assert on captured console output, file-system
-side-effects, and exit codes. `Validation` (part of the `SelfTest` subsystem) and the PrintMark library execute their
+side-effects, and exit codes; the PDF files that the compilation scenarios write are read back with PdfKit (metadata,
+page size, PDF/A identification, and embedded files). `Validation` (part of the `SelfTest` subsystem) and the PrintMark
+library execute their
 real logic in the scenarios that exercise the `--validate` and compilation paths; no mocking is applied at any level.
 
 The help command is verified through `HelpCommand.Create`, which writes to in-memory writers.
@@ -30,6 +32,12 @@ fails it when `FILESCOPE_REQUIRE_LINKS=1` (CI).
   and layout option of the command line applied; warnings go to standard error without changing the exit code of 0,
   and errors (a missing input, a rejected option value, a bad `SOURCE_DATE_EPOCH`) go to standard error with exit code
   1 and no PDF file.
+- A project file given with `--project` or as a YAML argument is compiled, and the output, title, author, subject,
+  keywords, language, and `--meta` values of the command line win over the project.
+- A `--theme` file is applied, and a page size given with `--page-size` beats the theme only when it is given.
+- `--strict` turns the warnings of a project into errors (exit code 1, no PDF file), and the same project without the
+  flag succeeds with a warning.
+- `--pdfa` makes the file identify itself with the level, and `--attach-sources` embeds the Markdown sources.
 - Failures of the `help` command are covered by the `HelpCommand` unit tests and by the system tests, which run the
   tool as a process.
 - A log file that is an input file or the output file, and an output file that is an input file, are refused with an
@@ -129,7 +137,35 @@ that the compile command reads. This scenario is tested by
 `CliSubsystem_FileAccess_ContextAndCompileCommand_BlockRefusesLinkedInput`.
 
 **CliSubsystem_CompileDiagnostics_WarningsAndErrors_UseStderrAndExitCodes**: A Markdown file with a construct that the
-library cannot render is compiled, and then a missing input file is named; the warning is written to standard error
-with exit code 0 and the PDF file is written, while the missing file is written to standard error as an error with exit
-code 1, confirming the split between warnings and errors across `Context` and `CompileCommand`. This scenario is tested
-by `CliSubsystem_CompileDiagnostics_WarningsAndErrors_UseStderrAndExitCodes`.
+library cannot render (a block of raw HTML, which gives the warning `PM0003`) is compiled, and then a missing input file
+is named; the warning is written to standard error with exit code 0 and the PDF file is written, while the missing file
+is written to standard error as an error with exit code 1, confirming the split between warnings and errors across
+`Context` and `CompileCommand`. This scenario is tested by
+`CliSubsystem_CompileDiagnostics_WarningsAndErrors_UseStderrAndExitCodes`.
+
+**CliSubsystem_ProjectFlow_ContextAndCompileCommand_CompilesProjectWithOverrides**: A project file in a subfolder, which
+lists one Markdown file, names its own output with a field, and sets a title, an author, and a version, is compiled
+through `Context.Create` and `CompileCommand.Run` as given, and then with `--project`, `-o`, `--title`, `--author`,
+`--subject`, `--keywords`, `--language`, and `--meta version=2`; the first run writes the file that the project names
+and carries the author of the project, and the second writes the file named on the command line, which carries the
+title, author, subject, keywords, and language of the command line and the text of the Markdown file, confirming that
+the project options parsed by `Context` reach the compilation and win over the project. This scenario is tested by
+`CliSubsystem_ProjectFlow_ContextAndCompileCommand_CompilesProjectWithOverrides`.
+
+**CliSubsystem_ThemeFlow_ContextAndCompileCommand_AppliesThemeUnlessPageSizeGiven**: A Markdown file is compiled with a
+`--theme` file that sets A5 pages, and again with `--page-size letter`; the first file has A5 pages (419.53 points
+wide) and the second has US Letter pages (612 points wide), confirming that the theme file reaches the compilation and
+that a page size that was given beats it. This scenario is tested by
+`CliSubsystem_ThemeFlow_ContextAndCompileCommand_AppliesThemeUnlessPageSizeGiven`.
+
+**CliSubsystem_StrictFlow_ContextAndCompileCommand_WarningBecomesError**: `Program.Main` is run for a project with an
+unknown key (a warning), without and with `--strict`; the first run writes a `Warning:` on standard error, exits with 0,
+and writes the PDF file, and the second writes an `Error:`, exits with 1, and writes no file, confirming strict mode
+across `Context`, `CompileCommand`, and `Program`. This scenario is tested by
+`CliSubsystem_StrictFlow_ContextAndCompileCommand_WarningBecomesError`.
+
+**CliSubsystem_PdfAFlow_ContextAndCompileCommand_IdentifiesFileAndEmbedsSources**: A Markdown file is compiled plainly
+and with `--pdfa a3u --attach-sources`; the plain file has no PDF/A identification and no embedded file, and the second
+file identifies itself as PDF/A-3 with conformance `U` and embeds the Markdown source, confirming that both options
+reach the compilation. This scenario is tested by
+`CliSubsystem_PdfAFlow_ContextAndCompileCommand_IdentifiesFileAndEmbedsSources`.

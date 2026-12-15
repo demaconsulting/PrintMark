@@ -4,17 +4,19 @@ This document describes the unit-level verification strategy for the `CompileCom
 
 #### Verification Approach
 
-`CompileCommand` is verified with unit tests defined in `CompileCommandTests.cs`. Each test creates a real `Context`
-from a controlled argument array and calls `CompileCommand.Run` in-process, with standard output and standard error
-captured in memory. The PrintMark library (`PrintMarkCompiler`, `CompileOptions`, `MarkdownSource`) and the Shared
+`CompileCommand` is verified with unit tests defined in `CompileCommandTests.cs` (Markdown files) and
+`ProjectCommandTests.cs` (project files, theme files, strict mode, PDF/A, and attachments). Each test creates a real
+`Context` from a controlled argument array and calls `CompileCommand.Run` in-process, with standard output and standard
+error captured in memory. The PrintMark library (`PrintMarkCompiler`, `CompileOptions`, `MarkdownSource`) and the Shared
 Package FileScope (through the file scope of the `Context`) are documented dependencies and are used for real; the one
 exception is the pair of error-diagnostic scenarios, which replace the compile function of the unit through its
 `CompileFunction` seam, because the library reports no error diagnostic for any Markdown today. Each test writes
 Markdown input files into a scratch folder and checks the result in four ways: the exit code of the context, the
 captured output of both streams, which files exist afterwards, and the written PDF file, which is read back with PdfKit
-(page count, media box, metadata, creation date, and the order of the text). Determinism is verified by two runs on one
-runtime whose files are compared byte for byte; no claim is made across runtimes. The tests that depend on
-`SOURCE_DATE_EPOCH` set the environment variable for the duration of the test and restore its previous value afterwards.
+(page count, media box, metadata, creation date, the order of the text, the PDF/A identification, and the embedded
+files). Determinism is verified by two runs on one runtime whose files are compared byte for byte; no claim is made
+across runtimes. The tests that depend on `SOURCE_DATE_EPOCH` set the environment variable for the duration of the test
+and restore its previous value afterwards.
 
 #### Test Environment
 
@@ -33,6 +35,16 @@ CI, where `FILESCOPE_REQUIRE_LINKS=1`; they need no network and no installed fon
 - A missing, repeated, or output-equal input file, a missing output file, no input file, an option value that the
   library rejects, and a bad `SOURCE_DATE_EPOCH` are reported as `Error:` lines on the context, so the exit code is 1,
   and no PDF file is written; the error for a rejected option value has no parameter-name suffix.
+- A project file (native or Pandoc defaults) is compiled in place of Markdown files and writes the output named on the
+  command line (literally) or else by the project; the title, author, subject, keywords, language, `--meta` values, and
+  theme files of the command line win over the project; two project files, Markdown files next to a project, a missing
+  project, no output, an output that is an input of the project, and a project with an error diagnostic are errors with
+  exit code 1 and no file.
+- `--strict` turns the warnings of a project (an unknown key, a link without a target) into errors; without it the same
+  project succeeds with warnings.
+- The page size, the PDF/A level, and the attach-sources choice reach the file only when the user gave them: a `--theme`
+  page size applies without `--page-size`, a project PDF/A level applies without `--pdfa`, `--pdfa none` switches it
+  off, and `--attach-sources` embeds the Markdown sources.
 - Two names are the same file when their real paths are equal (every link, in the file name and in every folder of the
   path, is resolved by the scope through `Context.IsSameFile`), when both are hard links of one file, and when they
   differ only in letter case on a volume that ignores case; the output is never written over an input, whatever name it
@@ -169,9 +181,10 @@ that the file is listed more than once; otherwise a second file with that name i
 are compiled. This scenario is tested by `CompileCommand_Run_InputsDifferInCase_RepeatedOnlyOnCaseInsensitiveVolume`.
 
 **CompileCommand_Run_Warnings_WrittenToStderrAndExitCodeIsZero**: A Markdown file with a construct that the library
-cannot render is compiled; standard error has a `Warning:` line with the file name, the line number, and the code of
-the diagnostic, standard output has no such line, the exit code is 0, and the PDF file is written. This scenario is
-tested by `CompileCommand_Run_Warnings_WrittenToStderrAndExitCodeIsZero`.
+cannot render (a block of raw HTML, which gives the warning `PM0003`) is compiled; standard error has a `Warning:` line
+with the file name, the line number, and the code of the diagnostic, standard output has no such line, the exit code is
+0, and the PDF file is written. This scenario is tested by
+`CompileCommand_Run_Warnings_WrittenToStderrAndExitCodeIsZero`.
 
 **CompileCommand_Run_WarningsWhenSilent_NotPrintedButLogged**: The same compilation is run with `--silent` and a log
 file; nothing is printed, the log file holds the `Warning:` line, and the exit code is 0. This scenario is tested by
@@ -231,3 +244,77 @@ the exit code is 1, and no PDF file is written. This scenario is tested by
 **CompileCommand_Run_RepeatedRuns_ProduceIdenticalBytes**: The same inputs, options, and `SOURCE_DATE_EPOCH` are
 compiled twice in one process, on one runtime, into two output files; the two files are identical byte for byte. The
 test makes no claim across runtimes. This scenario is tested by `CompileCommand_Run_RepeatedRuns_ProduceIdenticalBytes`.
+
+**CompileCommand_Run_PageSizeOption_BeatsTheThemeOnlyWhenGiven**: Plain Markdown files are compiled with a `--theme`
+file that sets A5 pages, with and without `--page-size letter`; with the option the pages are US Letter and without it
+they are A5, confirming that the page size counts only when it was given. This scenario is tested by
+`CompileCommand_Run_PageSizeOption_BeatsTheThemeOnlyWhenGiven`.
+
+**CompileCommand_Run_NativeProject_WritesPdfAtProjectOutputWithMetadata**: A native project in a subfolder lists one
+Markdown file, an output name that uses the title field, and a title and an author, and is the only argument; the file
+that the project names is written next to the project, the output line names it with one page, and the file carries the
+title and author of the project. This scenario is tested by
+`CompileCommand_Run_NativeProject_WritesPdfAtProjectOutputWithMetadata`.
+
+**CompileCommand_Run_PandocDefaultsAsPositional_CompilesAndReportsIgnoredKeys**: A Pandoc defaults file with a title
+file and a Markdown file, given as the only positional argument, is imported; the compilation succeeds, the keys that
+PrintMark cannot use are reported as `PM0014`, and the file carries the title and author of the title file. This
+scenario is tested by `CompileCommand_Run_PandocDefaultsAsPositional_CompilesAndReportsIgnoredKeys`.
+
+**CompileCommand_Run_BadProjectArguments_ReportEachErrorAndExitOne**: Two project files, a project file with a Markdown
+file, a project file that does not exist, a project without any output, and an output that is an input file of the
+project are each given; each run reports its own error (`Only one project file can be given`,
+`cannot be listed next to a project file`, `was not found`, `No output file`, and `is also an input file`) and exits
+with 1. This scenario is tested by `CompileCommand_Run_BadProjectArguments_ReportEachErrorAndExitOne`.
+
+**CompileCommand_Run_ProjectWithMissingInput_ReportsDiagnosticAndExitsOne**: A project names a Markdown file that does
+not exist; the diagnostic `PM0012` with the file name is reported, the exit code is 1, and no PDF file is written. This
+scenario is tested by `CompileCommand_Run_ProjectWithMissingInput_ReportsDiagnosticAndExitsOne`.
+
+**CompileCommand_Run_ProjectWithOverrides_CommandLineWins**: A project with its own title, author, and version is
+compiled with `-o` for a name that holds a field in braces, and with `--meta title=Meta`, `--title`, `--meta version=2`,
+and `--author`; the file has exactly the literal output name, the title of `--title` (which beats `--meta title`), and
+the author of `--author`. This scenario is tested by `CompileCommand_Run_ProjectWithOverrides_CommandLineWins`.
+
+**CompileCommand_Run_ProjectWithDocumentOptions_AppliedToPdf**: A project with a subject and a language is compiled with
+`--subject`, `--keywords`, and `--language`; the file keeps the title of the project and carries the subject, the
+keywords, and the language of the command line. This scenario is tested by
+`CompileCommand_Run_ProjectWithDocumentOptions_AppliedToPdf`.
+
+**CompileCommand_Run_ProjectWithMetaOption_OverridesMetadataAndOutputName**: A project whose output name uses the
+version field is compiled with `--meta version=2` and `--meta subject=...`; the file with version 2 in its name is
+written, the one with the version of the project is not, and the file carries the subject of the option. This scenario
+is tested by `CompileCommand_Run_ProjectWithMetaOption_OverridesMetadataAndOutputName`.
+
+**CompileCommand_Run_StrictProjectWithWarning_ExitsOneAndWritesNothing**: A project with an unknown key is compiled
+without and with `--strict`; the first run writes a `Warning:` with code `PM0013` and exit code 0, and the second
+reports an `Error:` with the same code, exits with 1, and writes no file. This scenario is tested by
+`CompileCommand_Run_StrictProjectWithWarning_ExitsOneAndWritesNothing`.
+
+**CompileCommand_Run_StrictProjectWithBrokenLink_ExitsOneAndWritesNothing**: A project whose Markdown links to an anchor
+that does not exist is compiled without and with `--strict`; the first run writes a `Warning:` with code `PM0028`, exits
+with 0, and writes the file, and the second reports an `Error:` with that code, exits with 1, and writes no file. This
+scenario is tested by `CompileCommand_Run_StrictProjectWithBrokenLink_ExitsOneAndWritesNothing`.
+
+**CompileCommand_Run_ThemeOption_AppliesTheTheme**: A project is compiled with a `--theme` file that sets A4 pages; the
+exit code is 0, no warning says that themes are not applied, and the pages have the A4 media box. This scenario is
+tested by `CompileCommand_Run_ThemeOption_AppliesTheTheme`.
+
+**CompileCommand_Run_ThemeOption_MissingFile_IsAnError**: A project is compiled with a `--theme` file that does not
+exist; the exit code is not 0 and the diagnostic `PM0012` is reported. This scenario is tested by
+`CompileCommand_Run_ThemeOption_MissingFile_IsAnError`.
+
+**CompileCommand_Run_PdfAOption_SetsLevelAndOverridesProject**: A project that asks for PDF/A-3b is compiled without the
+option, with `--pdfa none`, and as plain Markdown with `--pdfa a3u`; the first file identifies itself as PDF/A-3 `B`,
+the second has no PDF/A identification, and the third identifies itself as PDF/A-3 `U`. This scenario is tested by
+`CompileCommand_Run_PdfAOption_SetsLevelAndOverridesProject`.
+
+**CompileCommand_Run_AttachSourcesOption_EmbedsMarkdownSources**: A project and a plain Markdown file are compiled with
+`--pdfa a3u --attach-sources`, and the project also without them; the files from the options embed the Markdown source
+and the file without the option embeds nothing. This scenario is tested by
+`CompileCommand_Run_AttachSourcesOption_EmbedsMarkdownSources`.
+
+**CompileCommand_Run_ProjectFileAccessWithin_InputOutsideRoot_IsRefused**: A project inside the root names an input file
+outside the root, and the run has `--allow-root` for the folder of the project; the input is reported, the exit code is
+1, and no PDF file is written. This scenario is tested by
+`CompileCommand_Run_ProjectFileAccessWithin_InputOutsideRoot_IsRefused`.

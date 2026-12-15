@@ -119,8 +119,10 @@ without writing. Then it asks `context.FindCollision` whether the results file i
 output file, or the log file of the run, and reports `Failed to write results file: {reason}` without writing when it
 is (a results file replaces whatever is at its path). Otherwise it writes the file with `context.Files.WriteAllText`,
 which creates the folder of the results file when it does not exist and writes the file atomically, replacing a link or
-hard link at the path instead of writing through it. Folder-creation and file-write exceptions are caught by a broad
-`catch (Exception)` and reported via `context.WriteError`.
+hard link at the path instead of writing through it. Folder-creation and file-write exceptions that the scope and the
+write document (`IOException`, `UnauthorizedAccessException`, `NotSupportedException`, and `ArgumentException`) are
+caught by an exception filter and reported via `context.WriteError`; any other exception is a defect of the tool and
+propagates to `Program.Main`.
 
 **CreateTestResult**: Creates a `TestResult` pre-populated with class and code-base metadata.
 
@@ -147,8 +149,9 @@ failure message.
 
 `Run` throws `ArgumentNullException` if `context` is null. Each test runner wraps its body in a broad
 `catch (Exception)` to ensure test-suite robustness: any unexpected exception is recorded as a test failure via
-`HandleTestException` and execution continues with the next test. `WriteResultsFile` catches file-write exceptions and
-reports them via `context.WriteError`; a failure to create a scratch folder is an exception of the test that needs it
+`HandleTestException` and execution continues with the next test. `WriteResultsFile` catches the file-system, path, and
+path-format exceptions of the scope and the write (an exception filter, not a broad catch) and reports them via
+`context.WriteError`; a failure to create a scratch folder is an exception of the test that needs it
 and is recorded as that test's failure.
 
 An unsupported `context.ResultsFile` extension is treated as a user error: `WriteError` is called with a descriptive

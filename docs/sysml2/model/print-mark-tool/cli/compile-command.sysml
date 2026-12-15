@@ -2,19 +2,21 @@ package PrintMarkTool_CompileCommand {
     private import SoftwareItemMetadata::*;
 
     part def CompileCommand {
-        doc /* Compile command: checks the input and output files, builds the compile options from the context, runs the PrintMark library, reports its diagnostics, and writes the PDF file. */
+        doc /* Compile command: checks the input files or the project file and the output file, builds the compile options and the project overrides from the context, runs the PrintMark library (also for themes, strict mode, PDF/A, and attachments), reports its diagnostics, and writes the PDF file. */
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.PrintMark.Tool/Cli/CompileCommand.cs");
-            testFiles = ("test/DemaConsulting.PrintMark.Tool.Tests/Cli/CompileCommandTests.cs");
+            testFiles = (
+                "test/DemaConsulting.PrintMark.Tool.Tests/Cli/CompileCommandTests.cs",
+                "test/DemaConsulting.PrintMark.Tool.Tests/Cli/ProjectCommandTests.cs");
             designFiles = ("docs/design/print-mark-tool/cli/compile-command.md");
             verificationFiles = ("docs/verification/print-mark-tool/cli/compile-command.md");
             requirementFiles = ("docs/reqstream/print-mark-tool/cli/compile-command.yaml");
         }
 
-        // The compilation runs in the library, the options, the output channels, the file scope, and the decision
-        // whether two names reach the same file come from the context, every file is read and written through the
-        // file scope, and the usage message names the tool
+        // The compilation and the loading of a project run in the library, the options, the output channels, the file
+        // scope, and the decision whether two names reach the same file come from the context, every file is read and
+        // written through the file scope, and the usage message names the tool
         dependency CompileCommand to PrintMarkLibrary_Compiler::Compiler;
         dependency CompileCommand to PrintMarkTool_Context::Context;
         dependency CompileCommand to SharedPackages::FileScope;

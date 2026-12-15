@@ -4,8 +4,8 @@
 # PURPOSE:
 # - Define requirements for the PrintMarkTool Cli subsystem
 # - The Cli subsystem spans Context.cs (command-line argument parsing and I/O), HelpCommand.cs (the built-in
-#   help command), and CompileCommand.cs (the compilation of the Markdown files); the file scope of the run, and
-#   with it the decision whether two file names reach the same file, belong to Context.cs
+#   help command), and CompileCommand.cs (the compilation of the Markdown files or of a project file); the file
+#   scope of the run, and with it the decision whether two file names reach the same file, belong to Context.cs
 # - Subsystem requirements describe the externally visible command-line interface behavior
 
 sections:
@@ -44,30 +44,35 @@ sections:
           - id: PrintMark-Cli-CompileOptions
             title: >-
               The Cli subsystem shall apply the title, author, subject, keywords, and language of the command line
-              to the compilation.
+              to the compilation, and the `--meta` values as metadata of the document.
             justification: |
               The document metadata is the choice that an author makes for a document. It must reach the compiler
               exactly as given, with a clear error for a value that cannot be used.
             children:
               - PrintMark-Context-DocumentOptions
               - PrintMark-Context-Keywords
+              - PrintMark-Context-Meta
               - PrintMark-CompileCommand-Options
               - PrintMark-CompileCommand-OptionRejected
             tests:
               - CliSubsystem_CompileFlow_AllOptions_ReachPdf
+              - CliSubsystem_ProjectFlow_ContextAndCompileCommand_CompilesProjectWithOverrides
 
           - id: PrintMark-Cli-PageSize
             title: >-
-              The Cli subsystem shall apply the page size of the command line to the compilation, US Letter by
-              default and A4 for `--page-size a4`.
+              The Cli subsystem shall apply the page size of the command line to the compilation, A4 for
+              `--page-size a4` and US Letter for `--page-size letter`, and shall leave the page size to the theme (US
+              Letter for the default theme) when the option is absent.
             justification: |
-              Paper size is the choice of the region of the reader, and must reach the compiler as given.
+              Paper size is the choice of the region of the reader, and must reach the compiler as given. A size that
+              the user did not give must not override the page size of a theme.
             children:
               - PrintMark-Context-PageSize
               - PrintMark-CompileCommand-PageSize
             tests:
               - CliSubsystem_CompileFlow_ContextAndCompileCommand_WritesPdf
               - CliSubsystem_CompileFlow_AllOptions_ReachPdf
+              - CliSubsystem_ThemeFlow_ContextAndCompileCommand_AppliesThemeUnlessPageSizeGiven
 
           - id: PrintMark-Cli-LayoutOptions
             title: >-
@@ -80,6 +85,73 @@ sections:
               - PrintMark-CompileCommand-LayoutOptions
             tests:
               - CliSubsystem_CompileFlow_AllOptions_ReachPdf
+
+          - id: PrintMark-Cli-Project
+            title: >-
+              The Cli subsystem shall compile a project file named with `--project` or as a YAML file argument, with
+              the output, title, author, subject, keywords, language, and `--meta` values of the command line taking
+              precedence over the project, and shall refuse an ambiguous or incomplete project command line.
+            justification: |
+              A project is a whole document in one argument, and a build script must be able to change a value of it
+              from the command line. The subsystem carries the project file from the arguments through the compilation,
+              with the command line as the highest level of the metadata.
+            children:
+              - PrintMark-Context-Project
+              - PrintMark-Context-Meta
+              - PrintMark-CompileCommand-Project
+              - PrintMark-CompileCommand-ProjectChecks
+              - PrintMark-CompileCommand-ProjectOverrides
+            tests:
+              - CliSubsystem_ProjectFlow_ContextAndCompileCommand_CompilesProjectWithOverrides
+
+          - id: PrintMark-Cli-Theme
+            title: >-
+              The Cli subsystem shall apply the theme files of the command line (`--theme`, repeatable) to the
+              compilation, after the themes of a project and below the page size option.
+            justification: |
+              The same Markdown must be printable with another theme without editing a project, and an option that the
+              user typed must beat a theme.
+            children:
+              - PrintMark-Context-Theme
+              - PrintMark-CompileCommand-Theme
+            tests:
+              - CliSubsystem_ThemeFlow_ContextAndCompileCommand_AppliesThemeUnlessPageSizeGiven
+
+          - id: PrintMark-Cli-Strict
+            title: >-
+              The Cli subsystem shall make the warnings of a project errors when `--strict` is given: the error is
+              reported on the error channel with exit code 1 and no PDF file is written, while without the flag the
+              same warnings leave the exit code at 0.
+            justification: |
+              A release build must fail for a broken link or an ignored key, and a draft build must keep succeeding.
+            children:
+              - PrintMark-Context-Strict
+              - PrintMark-CompileCommand-Strict
+            tests:
+              - CliSubsystem_StrictFlow_ContextAndCompileCommand_WarningBecomesError
+
+          - id: PrintMark-Cli-PdfA
+            title: >-
+              The Cli subsystem shall apply the PDF/A level of the command line (`--pdfa none|a3a|a3b|a3u`) to the
+              compilation, so that the file identifies itself with that level, and shall reject any other level.
+            justification: |
+              Archives require files that identify their PDF/A conformance, and the user chooses the level.
+            children:
+              - PrintMark-Context-PdfA
+              - PrintMark-CompileCommand-PdfA
+            tests:
+              - CliSubsystem_PdfAFlow_ContextAndCompileCommand_IdentifiesFileAndEmbedsSources
+
+          - id: PrintMark-Cli-AttachSources
+            title: >-
+              The Cli subsystem shall embed the Markdown sources in the PDF file when `--attach-sources` is given.
+            justification: |
+              An archived document is more useful when its sources travel with it.
+            children:
+              - PrintMark-Context-AttachSources
+              - PrintMark-CompileCommand-AttachSources
+            tests:
+              - CliSubsystem_PdfAFlow_ContextAndCompileCommand_IdentifiesFileAndEmbedsSources
 
           - id: PrintMark-Cli-Diagnostics
             title: >-
@@ -110,6 +182,7 @@ sections:
               - PrintMark-CompileCommand-OutputNotInput
               - PrintMark-CompileCommand-CreationDateInvalid
               - PrintMark-CompileCommand-Errors
+              - PrintMark-CompileCommand-ProjectChecks
             tests:
               - CliSubsystem_CompileDiagnostics_WarningsAndErrors_UseStderrAndExitCodes
               - CliSubsystem_CompileErrors_Main_ReportOnStderrExitOneAndWriteNoPdf
@@ -153,8 +226,9 @@ sections:
               file through the one file scope that they describe.
             justification: |
               The user decides whether a link may be followed, and the decision must govern every file that the tool
-              touches: the Markdown inputs, the PDF file, the log file, and the results file. One scope, created once
-              from the options, makes that true without any file access of the tool that bypasses it.
+              touches: the Markdown inputs, the project files, the PDF file, the log file, and the results file. One
+              scope, created once from the options, makes that true without any file access of the tool that
+              bypasses it.
             children:
               - PrintMark-Context-FileAccess
               - PrintMark-CompileCommand-FileAccess

@@ -22,10 +22,14 @@ N/A - standard test environment.
 - All unit tests pass with zero failures.
 - All flag properties are correctly set for each recognized argument.
 - Arguments that do not start with a dash are collected as input files, in command-line order.
-- The compile options set the output file, the document metadata, the paper size, and the layout switches, and the
-  keywords are split at commas, trimmed, and collected over repeated options.
+- The compile options set the output file, the document metadata, the paper size, the layout switches, the project
+  files, the `--meta` pairs, the strict flag, the theme files, the PDF/A level, and the attach-sources choice; the
+  keywords are split at commas, trimmed, and collected over repeated options; an option that the user did not give is
+  unset (null), never a default; a YAML argument is a project file in any letter case and a `--theme` value never is;
+  a `--meta` value is split at the first equals sign.
 - `ArgumentException` is thrown for all unknown or malformed arguments, including an option of the tool given in place
-  of a required value, a `--depth` outside 1 to 6 (both ends of the range are accepted), and an unknown page size, and
+  of a required value, a `--depth` outside 1 to 6 (both ends of the range are accepted), an unknown page size or PDF/A
+  level, and a `--meta` value without `key=value`, and
   its message has no parameter-name suffix; `ArgumentNullException` is thrown for a null argument array.
 - `ExitCode` is 1 after `WriteError` is called and 0 otherwise; `WriteWarning` never changes it.
 - Silent mode suppresses console output but does not affect the log file.
@@ -46,7 +50,8 @@ N/A - standard test environment.
 
 **Context_Create_NoArguments_ReturnsDefaultContext**: `Context.Create` is called with an empty argument array; all
 boolean flags are false, `ResultsFile` is null, `HeadingDepth` is 1, there are no input files and no keywords, the
-output file, title, author, subject, and language are null, the page size is Letter, and exit code is 0. This scenario
+output file, title, author, subject, and language are null, the page size, justification, and heading numbering are
+null (unset, so that a project or a theme decides), and exit code is 0. This scenario
 is tested by `Context_Create_NoArguments_ReturnsDefaultContext`.
 
 **Context_Create_VersionFlag_SetsVersionTrue**: `Context.Create` is called with `["--version"]`; the `Version` property
@@ -183,19 +188,65 @@ is tested by `Context_Create_KeywordsFlag_SplitsAndTrimsEntries`.
 holds the entries of both options, in order. This scenario is tested by
 `Context_Create_KeywordsFlag_Repeated_AddsEntries`.
 
-**Context_Create_PageSizeFlag_Letter_SetsLetter**: `Context.Create` is called with `["--page-size", "letter"]`;
-`PageSize` is Letter. This scenario is tested by `Context_Create_PageSizeFlag_Letter_SetsLetter`.
+**Context_Create_PageSizeFlag_Letter_SetsLetter**: `Context.Create` is called with `["--page-size", "LETTER"]`;
+`PageSize` is Letter, in any letter case. This scenario is tested by `Context_Create_PageSizeFlag_Letter_SetsLetter`.
 
-**Context_Create_PageSizeFlag_A4_SetsA4**: `Context.Create` is called with `["--page-size", "a4"]`; `PageSize` is A4.
-This scenario is tested by `Context_Create_PageSizeFlag_A4_SetsA4`.
+**Context_Create_PageSizeFlag_A4_SetsA4**: `Context.Create` is called with `["--page-size", "a4"]` and with `A4`;
+`PageSize` is A4 for both. This scenario is tested by `Context_Create_PageSizeFlag_A4_SetsA4`.
 
 **Context_Create_PageSizeFlag_UnknownValue_ThrowsArgumentException**: `Context.Create` is called with a page size that
-the tool does not know; an `ArgumentException` is thrown. This scenario is tested by
+the tool does not know, and with the option at the end; an `ArgumentException` is thrown with the message that names the
+choices, and a missing value is reported as a missing page size argument. This scenario is tested by
 `Context_Create_PageSizeFlag_UnknownValue_ThrowsArgumentException`.
 
 **Context_Create_JustifyAndNumberHeadingsFlags_SetTrue**: `Context.Create` is called with `--justify` and
 `--number-headings`; `Justify` and `NumberHeadings` are true. This scenario is tested by
 `Context_Create_JustifyAndNumberHeadingsFlags_SetTrue`.
+
+**Context_Create_NoArguments_ProjectOptionsAreUnset**: `Context.Create` is called with an empty argument array; there
+are no project files, no `--meta` pairs, and no theme files, the strict flag is false, and the PDF/A level and the
+attach-sources choice are null. This scenario is tested by `Context_Create_NoArguments_ProjectOptionsAreUnset`.
+
+**Context_Create_ProjectFlagAndYamlArguments_AreProjectFilesInOrder**: `Context.Create` is called with `--project
+a.yaml`, then `b.YML`, `c.md`, and `d.yml`; the project files are `a.yaml`, `b.YML`, and `d.yml` in that order (the
+extension counts in any letter case), and `c.md` is the one input file. This scenario is tested by
+`Context_Create_ProjectFlagAndYamlArguments_AreProjectFilesInOrder`.
+
+**Context_Create_ProjectOrThemeFlag_WithoutValue_ThrowsArgumentException**: `Context.Create` is called with `--project`
+and with `--theme` at the end of the arguments, and followed by an option of the tool; an `ArgumentException` is thrown
+whose message names the option and the missing project file or theme file argument, so the option does not swallow the
+next option. This scenario is tested by `Context_Create_ProjectOrThemeFlag_WithoutValue_ThrowsArgumentException`.
+
+**Context_Create_MetaFlag_SplitsAtFirstEqualsAndKeepsOrder**: `Context.Create` is called with three `--meta` options,
+one whose value holds a second equals sign, one with spaces around the key, and one with an empty value; `Meta` holds
+the pairs in command-line order, with the key trimmed, the value after the first equals sign kept as written, and the
+empty value kept. This scenario is tested by `Context_Create_MetaFlag_SplitsAtFirstEqualsAndKeepsOrder`.
+
+**Context_Create_MetaFlag_BadValue_ThrowsArgumentException**: `Context.Create` is called with a `--meta` value without
+an equals sign, with an empty key, and with an option of the tool in place of the value; an `ArgumentException` is
+thrown with the message `--meta requires key=value, not '{value}'` for the first two and the missing argument message
+for the third. This scenario is tested by `Context_Create_MetaFlag_BadValue_ThrowsArgumentException`.
+
+**Context_Create_StrictFlag_SetsStrict**: `Context.Create` is called with `["--strict"]`; `Strict` is true. This
+scenario is tested by `Context_Create_StrictFlag_SetsStrict`.
+
+**Context_Create_ThemeFlag_Repeated_KeepsThemeFilesInOrder**: `Context.Create` is called with two `--theme` options
+around a Markdown file; the theme files are in command-line order, the Markdown file is the one input file, and no
+project file exists, so a YAML theme file is never taken for a project. This scenario is tested by
+`Context_Create_ThemeFlag_Repeated_KeepsThemeFilesInOrder`.
+
+**Context_Create_PdfAFlag_KnownLevel_SetsLevel**: `Context.Create` is called with `--pdfa` and each of `none`, `a3a`,
+`A3B`, and `a3U`; `PdfA` is the matching level, in any letter case. This scenario is tested by
+`Context_Create_PdfAFlag_KnownLevel_SetsLevel`.
+
+**Context_Create_PdfAFlag_UnknownOrMissingValue_ThrowsArgumentException**: `Context.Create` is called with an unknown
+level and with the option at the end; an `ArgumentException` is thrown with the message that names the choices, and a
+missing value is reported as a missing level argument. This scenario is tested by
+`Context_Create_PdfAFlag_UnknownOrMissingValue_ThrowsArgumentException`.
+
+**Context_Create_AttachSourcesFlag_SetsTrue**: `Context.Create` is called with `--attach-sources` and with no
+arguments; `AttachSources` is true for the first and null for the second. This scenario is tested by
+`Context_Create_AttachSourcesFlag_SetsTrue`.
 
 **Context_WriteLine_NotSilent_WritesToConsole**: A non-silent `Context` calls `WriteLine` with a test message; the
 message appears on standard output. This scenario is tested by `Context_WriteLine_NotSilent_WritesToConsole`.

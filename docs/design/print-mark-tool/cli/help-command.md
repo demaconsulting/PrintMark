@@ -30,7 +30,12 @@ state between calls.
 
 **Help cards**: the Markdown files under `src/DemaConsulting.PrintMark.Tool/Help/` (`_source.md`,
 `getting-started.md`, `command-line.md`, and `self-validation.md`), embedded by the HelpCards build targets. The rules
-for writing them are in the *Help Cards* section of `CONTRIBUTING.md`.
+for writing them are in the *Help Cards* section of `CONTRIBUTING.md`. The `command-line` card is the reference for the
+options of the tool: the Markdown and project file arguments, `--project`, `--output`, the document options (`--title`,
+`--author`, `--subject`, `--keywords`, `--language`, `--meta`), `--strict`, `--theme`, `--page-size`, `--justify`,
+`--number-headings`, `--pdfa`, `--attach-sources`, the general options, and the file access options (`--file-access` and
+`--allow-root`), so it must change whenever an option of `Context` is added or changed; the short usage text of
+`Program.PrintHelp` lists the same options.
 
 #### Key Methods
 
