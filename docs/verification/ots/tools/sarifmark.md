@@ -18,11 +18,12 @@ SarifMark's built-in self-validation suite against mock SARIF data and records r
 ReqStream.
 
 Second, the pipeline invokes SarifMark with the CodeQL SARIF output to generate
-`docs/code_quality/generated/codeql-quality.md`. PrintMark compiles this file (along with the
-SonarMark output) to PDF; if the file were absent or malformed, the compilation would fail or the
-document would be incomplete. FileAssert asserts that the PDF contains expected content
-(`PrintMark_CodeQualityPdf`). A CI build failure at any step is evidence that SarifMark did
-not produce the required output.
+`docs/code_quality/generated/codeql-quality.md`. The CI step succeeds only when SarifMark exits 0, and that
+exit and the report file are the integration evidence for SarifMark. PrintMark compiles this file (along with the
+SonarMark output) to PDF, and FileAssert asserts that the PDF contains expected content
+(`PrintMark_CodeQualityPdf`); that is downstream integration evidence only, because PrintMark, SonarMark, or
+FileAssert can fail independently of SarifMark. The CI invocation does not pass `--enforce`, so enforcement
+(non-zero exit when issues are found) is verified by the `SarifMark_Enforcement` self-validation scenario only.
 
 ### Test Scenarios
 
@@ -45,8 +46,7 @@ artifacts.
 
 #### SarifMark_Enforcement
 
-**Scenario**: SarifMark self-validation processes a SARIF file containing known issues in
-enforcement mode.
+**Scenario**: SarifMark self-validation processes a SARIF file containing known issues with `--enforce`.
 
 **Expected**: Returns a non-zero exit code when issues are found.
 

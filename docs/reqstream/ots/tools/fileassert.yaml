@@ -9,13 +9,17 @@ sections:
       - title: FileAssert Requirements
         requirements:
           - id: PrintMark-OTS-FileAssert
-            title: FileAssert shall validate generated documents against acceptance criteria.
+            title: >-
+              FileAssert shall assert, from a configuration file, that the files matching each glob pattern exist in the
+              expected number and that their text and PDF (metadata, page count, and page text) content contains the
+              expected values, shall exit with code 1 when an assertion fails, and shall write the test outcomes as a
+              results file.
             justification: |
-              DemaConsulting.FileAssert validates the PDF documents produced during the
-              build, asserting that each document exists and contains expected content. It
-              provides evidence that PrintMark produced the documents and independently confirms file
-              assertion is functioning. Self-validation proves the tool itself is operational
-              before ReqStream consumes the results.
+              DemaConsulting.FileAssert validates the PDF documents produced during the build, asserting that each
+              document exists once, carries the expected metadata, has pages, and contains expected text. The observable
+              outcomes are the pass or fail exit code and the results file that ReqStream consumes. It provides evidence
+              that PrintMark produced the documents and independently confirms file assertion is functioning.
+              Self-validation proves the tool itself is operational before ReqStream consumes the results.
             tags: [ots]
             tests:
               - FileAssert_Results
@@ -23,3 +27,26 @@ sections:
               - FileAssert_Text
               - FileAssert_Html
               - FileAssert_Pdf
+
+          - id: PrintMark-OTS-FileAssert-Xml
+            title: >-
+              FileAssert shall count the elements of an XML document (such as an SVG file) that match an XPath query and
+              shall fail the assertion when the count is not the expected one.
+            justification: |
+              The generated SVG diagrams of the software structure are asserted to be well-formed SVG documents with an
+              XPath query on the svg element. A diagram that was not written, or that is not XML, must fail the build
+              before it is published.
+            tags: [ots]
+            tests:
+              - FileAssert_Xml
+
+          - id: PrintMark-OTS-FileAssert-Zip
+            title: >-
+              FileAssert shall check the entries of a zip archive (such as a NuGet package) with the same assertions as
+              files.
+            justification: |
+              The NuGet packages are asserted to contain the assemblies, the README, and the font licenses that they
+              must ship. A package that lacks one of them must fail the build before it is published.
+            tags: [ots]
+            tests:
+              - FileAssert_Zip

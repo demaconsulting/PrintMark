@@ -9,15 +9,30 @@ sections:
       - title: ReviewMark Requirements
         requirements:
           - id: PrintMark-OTS-ReviewMark
-            title: ReviewMark shall produce review documentation from the review configuration.
+            title: >-
+              ReviewMark shall write a Markdown review plan with a Review Coverage table of the review sets and the
+              files that are covered by no review set, from the review configuration.
             justification: |
-              DemaConsulting.ReviewMark reads the .reviewmark.yaml configuration and the review
-              evidence store to produce a review plan and review report documenting file review
-              coverage and currency. It runs in the same CI pipeline that produces the TRX test
-              results, so a successful pipeline run is evidence that ReviewMark executed without error.
+              DemaConsulting.ReviewMark reads the .reviewmark.yaml configuration and writes the review plan that
+              documents which files need review and how they are grouped into review sets, including the files that
+              are in no review set. The plan is compiled into the Code Review Plan document. It runs in the same CI
+              pipeline that produces the TRX test results, and its self-validation is the evidence for the
+              requirement.
             tags: [ots]
             tests:
               - ReviewMark_ReviewPlanGeneration
+
+          - id: PrintMark-OTS-ReviewMark-Report
+            title: >-
+              ReviewMark shall write a Markdown review report with a Review Status table that states the status
+              (Current, Stale, Missing, or Failed) of each review set against the review evidence index, and the
+              evidence documents that it references.
+            justification: |
+              DemaConsulting.ReviewMark reads the review evidence store and writes the review report that documents the
+              currency of each review. The report is compiled into the Code Review Report document, so the status of
+              each review set is the observable result that the repository relies on.
+            tags: [ots]
+            tests:
               - ReviewMark_ReviewReportGeneration
           - id: PrintMark-OTS-ReviewMark-IndexScan
             title: ReviewMark shall scan PDF evidence files into an index catalog.

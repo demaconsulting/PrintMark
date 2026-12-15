@@ -5,30 +5,31 @@ for this OTS item are defined in the SonarMark OTS Software Requirements documen
 
 ### Required Functionality
 
-DemaConsulting.SonarMark retrieves quality-gate and metrics data from SonarCloud and renders it as
-a markdown document included in the release artifacts. It runs in the same CI pipeline that produces
-the TRX test results, so a successful pipeline run is evidence that SonarMark executed without
-error.
+DemaConsulting.SonarMark reads the quality-gate status, the issues, and the security hot-spots of a
+project from SonarCloud and writes them as a Markdown quality report that is compiled into the Code
+Quality document of the release artifacts. It runs in the same CI pipeline that produces the TRX
+test results.
 
 ### Verification Approach
 
 SonarMark is verified by two complementary layers of evidence. First, the CI pipeline runs
 `sonarmark --validate --results artifacts/sonarmark-self-validation.trx`, which exercises
-SonarMark's built-in self-validation suite against mock SonarCloud data and records results
-for ReqStream.
+SonarMark's built-in self-validation suite against mock SonarCloud data (no server contact) and
+records results for ReqStream. The self-validation scenarios below are the requirement evidence.
 
 Second, the pipeline invokes SonarMark against the live SonarCloud API to generate
-`docs/code_quality/generated/sonar-quality.md`. PrintMark compiles this file (along with the
-SarifMark output) to PDF; if the file were absent or malformed, the compilation would fail or the
-document would be incomplete. FileAssert asserts that the PDF contains expected content
-(`PrintMark_CodeQualityPdf`). A CI build failure at any step is evidence that SonarMark did
-not retrieve and render quality data correctly.
+`docs/code_quality/generated/sonar-quality.md`. FileAssert asserts directly on that Markdown file
+(`SonarMark_QualityReport`): it exists, is not empty, and contains the `Sonar Analysis` heading and
+the `Quality Gate Status:` line, so the Sonar-specific content is proven independently of the CodeQL
+report. PrintMark then compiles this file (along with the SarifMark output) to PDF, and FileAssert
+asserts that the PDF contains expected content (`PrintMark_CodeQualityPdf`). That PDF assertion
+checks the CodeQL text only and is downstream integration evidence, not evidence for SonarMark.
 
 ### Test Scenarios
 
 #### SonarMark_QualityGateRetrieval
 
-**Scenario**: SonarMark queries the SonarCloud API for quality-gate status.
+**Scenario**: SonarMark self-validation reads the quality-gate status from mock SonarCloud data.
 
 **Expected**: Exits 0 and retrieves quality-gate data.
 
@@ -36,7 +37,7 @@ not retrieve and render quality data correctly.
 
 #### SonarMark_IssuesRetrieval
 
-**Scenario**: SonarMark queries the SonarCloud API for issues.
+**Scenario**: SonarMark self-validation reads the issues from mock SonarCloud data.
 
 **Expected**: Exits 0 and retrieves issues data.
 
@@ -44,7 +45,7 @@ not retrieve and render quality data correctly.
 
 #### SonarMark_HotSpotsRetrieval
 
-**Scenario**: SonarMark queries the SonarCloud API for hot spots.
+**Scenario**: SonarMark self-validation reads the security hot-spots from mock SonarCloud data.
 
 **Expected**: Exits 0 and retrieves hot-spots data.
 
@@ -52,13 +53,24 @@ not retrieve and render quality data correctly.
 
 #### SonarMark_MarkdownReportGeneration
 
-**Scenario**: SonarMark renders quality-gate, issues, and hot-spots data as a markdown report.
+**Scenario**: SonarMark self-validation renders mock quality-gate, issues, and hot-spots data as a Markdown
+report.
 
-**Expected**: Exits 0 and produces a non-empty markdown quality report.
+**Expected**: Exits 0 and produces a non-empty Markdown quality report.
+
+**Requirement coverage**: `PrintMark-OTS-SonarMark`.
+
+#### SonarMark_QualityReport
+
+**Scenario**: After the CI step that runs SonarMark against SonarCloud, FileAssert checks the generated
+`docs/code_quality/generated/sonar-quality.md`.
+
+**Expected**: The file exists once, is not empty, and contains the `Sonar Analysis` heading and the
+`Quality Gate Status:` line.
 
 **Requirement coverage**: `PrintMark-OTS-SonarMark`.
 
 ### Requirements Coverage
 
 - **`PrintMark-OTS-SonarMark`**: SonarMark_QualityGateRetrieval, SonarMark_IssuesRetrieval,
-  SonarMark_HotSpotsRetrieval, SonarMark_MarkdownReportGeneration
+  SonarMark_HotSpotsRetrieval, SonarMark_MarkdownReportGeneration, SonarMark_QualityReport

@@ -21,11 +21,14 @@ than relying on manual sign-off.
 
 ### Integration Pattern
 
-ReviewMark is invoked as a `dotnet tool` from three places: `lint.ps1` runs
+ReviewMark is invoked as a `dotnet tool` from two places: `lint.ps1` runs
 `dotnet reviewmark --lint` as an early-detection configuration check, and
-`.github/workflows/build.yaml` runs ReviewMark to generate
-`docs/code_review_plan/generated/plan.md` and `docs/code_review_report/generated/report.md`, and
-to enforce review currency against the evidence store published on the repository's `reviews`
-branch. It is a stateless CLI invocation — each run reads `.reviewmark.yaml` and the evidence
+`.github/workflows/build.yaml` runs ReviewMark in the build-docs job to generate
+`docs/code_review_plan/generated/plan.md` and `docs/code_review_report/generated/report.md` from the evidence
+store published on the repository's `reviews` branch. Review-currency enforcement (`--enforce`) is a capability
+of the tool (see Features Used) that the CI invocation does not use yet: the workflow step omits `--enforce`
+until the `reviews` branch holds the review evidence PDFs and `index.json` (the evidence source in
+`.reviewmark.yaml`), so for now the generated report only records the review status and issues are printed as
+warnings. It is a stateless CLI invocation — each run reads `.reviewmark.yaml` and the evidence
 source, produces its output or exit code, and exits; there is no initialization, configuration
 object, or disposal step.
