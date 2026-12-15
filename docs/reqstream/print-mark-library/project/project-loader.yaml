@@ -35,6 +35,8 @@ sections:
                 justification: |
                   Chapter order is the author's decision, not the file system's; a missing chapter must never be dropped
                   silently, but an empty pattern (an appendix folder that is not there yet) is not a mistake.
+                children:
+                  - PrintMark-Shared-FileScope-Glob
                 tests:
                   - ProjectLoader_Load_NativeProject_ExpandsEachEntryInPlaceKeepingOrder
                   - ProjectLoader_Load_MissingFiles_ReportsWarningForPatternAndErrorForLiteral
@@ -91,6 +93,8 @@ sections:
                 justification: |
                   The caller decides what a project may read; a refusal is the expected answer to an untrusted project
                   and must be reported, not crash the build.
+                children:
+                  - PrintMark-Shared-FileScope-TryRead
                 tests:
                   - ProjectLoader_Load_WithinScope_RefusesFilesOutsideRoots
 

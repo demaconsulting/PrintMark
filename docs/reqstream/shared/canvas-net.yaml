@@ -25,7 +25,7 @@ sections:
             tests:
               - CanvasNet_Render_Svg_DrawsPixelsAtRequestedWidthKeepingProportions
               - ImageLibrary_TryGetPicture_Svg_DrawnAtResolutionOfPlacedWidth
-              - FigureLayout_Vector_DrawnAtResolutionOfPlacedWidth
+              - LayoutSubsystem_FigureVector_DrawnAtResolutionOfPlacedWidth
 
           - id: PrintMark-Shared-CanvasNet-Diagrams
             title: >-
@@ -37,7 +37,7 @@ sections:
             tests:
               - CanvasNet_Render_DiagramSources_DrawMermaidPlantUmlAndVegaLite
               - ImageLibrary_TryGetPicture_Diagram_DrawnWithoutScope
-              - FigureLayout_Diagram_MermaidDrawnWithCaption
+              - LayoutSubsystem_FigureDiagram_MermaidDrawnWithCaption
 
           - id: PrintMark-Shared-CanvasNet-RasterPictures
             title: >-
@@ -75,4 +75,4 @@ sections:
             tests:
               - CanvasNet_Render_InvalidSources_AreReportedAsViewerExceptionWithCode
               - ImageLibrary_TryGetPicture_InvalidMermaid_DiagramRenderFailed
-              - FigureLayout_Fallback_InvalidDiagram_SourceShownAsCode
+              - LayoutSubsystem_FigureFallback_InvalidDiagram_SourceShownAsCode

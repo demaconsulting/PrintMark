@@ -239,9 +239,9 @@ public class ProjectFileTests
     public void ProjectFile_Parse_PdfALevel_ReadsLevelsAndRejectsOthers()
     {
         // Act
-        var levels = new[] { "none", "a3a", "a3b", "a3u" }.Select(level => Parse($"printmark: 1\nfiles: [a.md]\npdfa: {level}\n").Model!.PdfA).ToList();
+        var levels = new[] { "none", "a3a", "a3b", "a3u" }.Select(level => Parse($"printmark: 1\nfiles: [a.md]\n" + $"pdfa: {level}\n").Model!.PdfA).ToList();
         var (absent, _) = Parse("printmark: 1\nfiles: [a.md]\n");
-        var (bad, badDiagnostics) = Parse("printmark: 1\nfiles: [a.md]\npdfa: a4\n");
+        var (bad, badDiagnostics) = Parse("printmark: 1\nfiles: [a.md]\n" + "pdfa: a4\n");
 
         // Assert
         Assert.Equal([PdfALevel.None, PdfALevel.A3a, PdfALevel.A3b, PdfALevel.A3u], levels);

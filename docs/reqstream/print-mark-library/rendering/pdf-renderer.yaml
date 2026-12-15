@@ -225,6 +225,8 @@ sections:
                 justification: |
                   A reader that lists the pages as "i, ii, 1, 2" for a document with a preface lets the reader find the
                   page that the table of contents names.
+                children:
+                  - PrintMark-Shared-PdfKit-PageLabels
                 tests:
                   - PdfRenderer_Render_PageGeometryAndLabels_AreWrittenFromTheLayout
 
@@ -236,9 +238,12 @@ sections:
                 justification: |
                   Bookmarks are how readers navigate a long document; each must land on the page and the height of the
                   heading it names.
+                children:
+                  - PrintMark-Shared-PdfKit-Outlines
+                  - PrintMark-Shared-PdfKit-NamedDestinations
                 tests:
-                  - PdfRenderer_Render_Headings_WriteOutlineWithNumbersAndPages
-                  - PdfRenderer_Render_BookmarksDisabled_WritesNoOutline
+                  - NavigationSubsystem_Compile_Headings_WriteOutlineWithNumbersAndPages
+                  - NavigationSubsystem_Render_BookmarksDisabled_WritesNoOutline
 
               - id: PrintMark-PdfRenderer-InternalLinks
                 title: >-
@@ -248,10 +253,12 @@ sections:
                 justification: |
                   Cross-references and tables of contents are only useful when they jump to the right place; a dead link
                   must be reported and must not stop the document.
+                children:
+                  - PrintMark-Shared-PdfKit-NamedDestinations
                 tests:
-                  - PdfRenderer_Render_CrossFileLink_GoesToNamedDestinationOnTheRightPage
+                  - NavigationSubsystem_Compile_CrossFileLink_GoesToNamedDestinationOnTheRightPage
                   - PdfRenderer_Render_UnknownDestination_ReportsAndWritesNoLink
-                  - PdfRenderer_Render_CustomIdentifier_NamesTheDestination
+                  - NavigationSubsystem_Compile_CustomIdentifier_NamesTheDestination
 
               - id: PrintMark-PdfRenderer-PdfA
                 title: >-
@@ -259,8 +266,11 @@ sections:
                   b, or u) in addition to the PDF/UA identification, shall keep the file free of accessibility findings,
                   and shall write no PDF/A identification when no level is named.
                 justification: |
-                  Archives and regulated workflows require PDF/A-3; the identification must be exact and must not cost the
+                  Archives and regulated workflows require PDF/A-3; the identification must be exact and must not cost
+                  the
                   accessibility of the file.
+                children:
+                  - PrintMark-Shared-PdfKit-PdfA3
                 tests:
                   - PdfRenderer_Render_PdfALevelAndAttachments_IdentifyTheFileAndEmbedTheFiles
 
@@ -272,6 +282,8 @@ sections:
                 justification: |
                   Embedding the sources and data files with the document lets readers and auditors find what the
                   document was made from; a fixed date keeps the output reproducible.
+                children:
+                  - PrintMark-Shared-PdfKit-EmbeddedFiles
                 tests:
                   - PdfRenderer_Render_PdfALevelAndAttachments_IdentifyTheFileAndEmbedTheFiles
 
@@ -283,6 +295,8 @@ sections:
                 justification: |
                   Documents that are signed later need signature fields on the signature lines, reachable through the
                   structure, and two fields of one name would make signing ambiguous.
+                children:
+                  - PrintMark-Shared-PdfKit-SignatureFields
                 tests:
                   - PdfRenderer_Render_SignatureFields_AreFormElementsOfTheirCellAndDuplicatesAreReported
 
@@ -292,7 +306,8 @@ sections:
                   behind or in front of the content with the opacity and rotation that layout gave, clipped to its box,
                   as artifacts, and shall mark a watermark as a watermark.
                 justification: |
-                  Backgrounds, logos, and watermarks are decoration; assistive technology must skip them and a viewer must
+                  Backgrounds, logos, and watermarks are decoration; assistive technology must skip them and a viewer
+                  must
                   be able to recognize a watermark.
                 tests:
                   - PdfRenderer_Render_LayerDecoration_IsDrawnAsArtifacts
@@ -304,6 +319,8 @@ sections:
                 justification: |
                   A figure must be described for readers who cannot see it, and a purely decorative picture must not
                   clutter the reading order.
+                children:
+                  - PrintMark-Shared-PdfKit-PngImages
                 tests:
                   - PdfRenderer_Render_FigureImages_AreTaggedWithAlternativeTextOrDrawnAsArtifacts
 
@@ -322,8 +339,11 @@ sections:
                   with, word by word and never across a space, so that the distance a drawn word advances equals the
                   width that layout measured, also when justification widens the spaces and for fonts with CFF outlines.
                 justification: |
-                  Lines are broken by the measured width; a drawn width that differs from it would leave gaps at the right
+                  Lines are broken by the measured width; a drawn width that differs from it would leave gaps at the
+                  right
                   margin or run into it.
+                children:
+                  - PrintMark-Shared-PdfKit-Kerning
                 tests:
                   - PdfRenderer_Render_KernedWord_DrawnAdvanceEqualsMeasuredWidth
                   - PdfRenderer_Render_KernedText_NoKerningAcrossSpaces

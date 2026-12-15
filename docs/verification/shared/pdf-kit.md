@@ -151,8 +151,8 @@ refused as malformed, and decoded pixels make an image. The PNG files are built 
 child) are saved and read back; the items keep their titles, nesting, and open state, and each leads to the right page,
 the named ones through their names. Tested by
 `PdfKit_Navigation_OutlineAndNamedDestinations_AreWrittenAndResolvedOnReadBack`,
-`PdfRenderer_Render_Headings_WriteOutlineWithNumbersAndPages`, and
-`PdfRenderer_Render_CrossFileLink_GoesToNamedDestinationOnTheRightPage`.
+`NavigationSubsystem_Compile_Headings_WriteOutlineWithNumbersAndPages`, and
+`NavigationSubsystem_Compile_CrossFileLink_GoesToNamedDestinationOnTheRightPage`.
 
 **Page Labels** (`PrintMark-Shared-PdfKit-PageLabels`): a roman range, an arabic range that restarts at one, and a range
 with a prefix give each of seven pages the expected label. Tested by
@@ -169,4 +169,4 @@ identification, and passes the PDF/A checker. Tested by
 **Signature Fields** (`PrintMark-Shared-PdfKit-SignatureFields`): an empty signature field is a widget on the page that
 it was added to, at its rectangle, is a signature field with its name, and a second field of the same name is refused.
 Tested by `PdfKit_Signing_EmptySignatureField_IsAWidgetOnThePageAndNamesAreUnique` and
-`SignatureFields_Enabled_AreOnTheSignatureLinesAndTagged`.
+`PrintMarkLibrary_SignatureFields_Enabled_AreOnTheSignatureLinesAndTagged`.

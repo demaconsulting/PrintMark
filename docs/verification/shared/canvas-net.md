@@ -36,11 +36,11 @@ is not a `ViewerException` is a failure.
 100 pixels, and at 800 by 400 pixels when 800 is asked for, and the top left pixel is the fill color of the picture.
 Tested by `CanvasNet_Render_Svg_DrawsPixelsAtRequestedWidthKeepingProportions`,
 `ImageLibrary_TryGetPicture_Svg_DrawnAtResolutionOfPlacedWidth`, and
-`FigureLayout_Vector_DrawnAtResolutionOfPlacedWidth`.
+`LayoutSubsystem_FigureVector_DrawnAtResolutionOfPlacedWidth`.
 
 **Diagrams** (`PrintMark-Shared-CanvasNet-Diagrams`): a Mermaid flow, a PlantUML sequence, and a Vega-Lite chart are
 each drawn into pixels of a useful size. Tested by `CanvasNet_Render_DiagramSources_DrawMermaidPlantUmlAndVegaLite`,
-`ImageLibrary_TryGetPicture_Diagram_DrawnWithoutScope`, and `FigureLayout_Diagram_MermaidDrawnWithCaption`.
+`ImageLibrary_TryGetPicture_Diagram_DrawnWithoutScope`, and `LayoutSubsystem_FigureDiagram_MermaidDrawnWithCaption`.
 
 **Raster Pictures** (`PrintMark-Shared-CanvasNet-RasterPictures`): a PNG file with half transparent pixels keeps its
 size, color, and alpha; an opaque PNG file and a BMP file are decoded with their size and color. Tested by
@@ -55,4 +55,4 @@ diagram, and bytes that are not a PNG file each raise a `ViewerException` with a
 an error is reported by the `ImageLibrary` unit and shown as its text. Tested by
 `CanvasNet_Render_InvalidSources_AreReportedAsViewerExceptionWithCode`,
 `ImageLibrary_TryGetPicture_InvalidMermaid_DiagramRenderFailed`, and
-`FigureLayout_Fallback_InvalidDiagram_SourceShownAsCode`.
+`LayoutSubsystem_FigureFallback_InvalidDiagram_SourceShownAsCode`.

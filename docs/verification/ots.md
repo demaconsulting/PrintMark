@@ -24,6 +24,7 @@ which use the real packages through the tool, in-process and through the built t
 | OTS Item | Verification Approach |
 | --- | --- |
 | Markdig | Integration tests that parse Markdown with Markdig directly (`MarkdigTests.cs`) |
+| YamlDotNet | Integration tests that parse YAML with YamlDotNet directly (`YamlDotNetTests.cs`) |
 | Liberation Fonts | Integration tests that load, measure, and embed the shipped fonts (`LiberationFontsTests.cs`) |
 | HelpCards | Tool tests that answer the help command from the embedded cards and run every help example |
 | TestResults | Tool tests that run the self-validation and check the TRX and JUnit files it writes |
@@ -34,10 +35,9 @@ which use the real packages through the tool, in-process and through the built t
 | --- | --- |
 | ApiMark | FileAssert assertion on the API reference packed into the NuGet package |
 | BuildMark | Self-validation CLI suite plus pipeline evidence via build-notes document |
-| CanvasNet | Self-validation CLI suite plus pipeline evidence via the Pandoc filter in every document |
-| FileAssert | Self-validation CLI suite plus transitive evidence from document assertions |
+| CanvasNet | Self-validation CLI suite (render, compare) run in the document build |
+| FileAssert | Self-validation CLI suite plus evidence from the assertions on the PDF documents |
 | LintMark | Self-validation CLI suite plus pipeline evidence via `lint.ps1 -All` |
-| Pandoc | Pipeline evidence: FileAssert assertions on each generated HTML document |
 | ReqStream | Self-validation CLI suite plus pipeline evidence via --enforce traceability |
 | ReviewMark | Self-validation CLI suite plus pipeline evidence via review plan/report |
 | SarifMark | Self-validation CLI suite plus pipeline evidence via SARIF markdown report |
@@ -46,6 +46,5 @@ which use the real packages through the tool, in-process and through the built t
 | SysML2Tools | Self-validation CLI suite plus pipeline evidence via lint and rendered SVGs |
 | TextLint | Self-validation CLI suite plus pipeline evidence via `lint.ps1 -All` |
 | VersionMark | Self-validation CLI suite plus pipeline evidence via version data |
-| WeasyPrint | Pipeline evidence: FileAssert assertions on each generated PDF document |
 | xUnit | Self-validation via discovery, execution, and TRX reporting of tests |
 | YamlLint | Self-validation CLI suite plus pipeline evidence via `lint.ps1 -All` |

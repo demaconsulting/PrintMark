@@ -69,7 +69,11 @@ reviews:
       - "docs/verification/introduction.md"                                     # verification introduction
       - "docs/verification/print-mark-library.md"                               # system verification
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryTests.cs"          # integration tests
+      - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryFeatureTests.cs"   # integration tests (projects)
       - "test/DemaConsulting.PrintMark.Tests/PdfReadback.cs"                    # test helper: reads PDF files back
+      - "test/DemaConsulting.PrintMark.Tests/Layout/SignatoryTests.cs"          # integration tests (signing)
+      - "test/DemaConsulting.PrintMark.Tests/Layout/SignatoriesLayerTests.cs"   # integration tests (signatory layer)
+      - "test/DemaConsulting.PrintMark.Tests/Layout/SignatureFieldTests.cs"     # integration tests (signature fields)
       - "src/DemaConsulting.PrintMark/NamespaceDoc.cs"                          # namespace documentation (ApiMark)
 
   # PrintMarkLibrary-Design Review (one per system)
@@ -113,18 +117,23 @@ reviews:
       - "docs/design/print-mark-library.md"
       - "docs/reqstream/print-mark-library.yaml"
     paths:
-      - "docs/reqstream/print-mark-library/compiler.yaml"                   # unit requirements
-      - "docs/design/print-mark-library/compiler.md"                        # unit design
-      - "docs/verification/print-mark-library/compiler.md"                  # unit verification
-      - "src/DemaConsulting.PrintMark/PrintMarkCompiler.cs"                 # unit source (public entry point)
-      - "src/DemaConsulting.PrintMark/CompileOptions.cs"                    # unit source (public options)
-      - "src/DemaConsulting.PrintMark/CompileResult.cs"                     # unit source (public result)
-      - "src/DemaConsulting.PrintMark/MarkdownSource.cs"                    # unit source (public input type)
-      - "src/DemaConsulting.PrintMark/PageSize.cs"                          # unit source (public paper sizes)
-      - "src/DemaConsulting.PrintMark/Diagnostic.cs"                        # unit source (public report type)
-      - "src/DemaConsulting.PrintMark/DiagnosticSeverity.cs"                # unit source (public report type)
-      - "src/DemaConsulting.PrintMark/DiagnosticCodes.cs"                   # unit source (stable codes)
-      - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerTests.cs"     # unit tests
+      - "docs/reqstream/print-mark-library/compiler.yaml"                             # unit requirements
+      - "docs/design/print-mark-library/compiler.md"                                  # unit design
+      - "docs/verification/print-mark-library/compiler.md"                            # unit verification
+      - "src/DemaConsulting.PrintMark/PrintMarkCompiler.cs"                           # unit source
+      - "src/DemaConsulting.PrintMark/CompileOptions.cs"                              # unit source
+      - "src/DemaConsulting.PrintMark/CompileResult.cs"                               # unit source
+      - "src/DemaConsulting.PrintMark/MarkdownSource.cs"                              # unit source
+      - "src/DemaConsulting.PrintMark/PageSize.cs"                                    # unit source
+      - "src/DemaConsulting.PrintMark/Diagnostic.cs"                                  # unit source
+      - "src/DemaConsulting.PrintMark/DiagnosticSeverity.cs"                          # unit source
+      - "src/DemaConsulting.PrintMark/DiagnosticCodes.cs"                             # unit source
+      - "src/DemaConsulting.PrintMark/PdfALevel.cs"                                   # unit source
+      - "src/DemaConsulting.PrintMark/PrintMarkProject.cs"                            # unit source
+      - "src/DemaConsulting.PrintMark/ProjectOverrides.cs"                            # unit source
+      - "src/DemaConsulting.PrintMark/GeneratedParts.cs"                              # unit source
+      - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerTests.cs"               # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerProjectTests.cs"        # unit tests
 
   # PrintMarkLibrary-MarkdownParser Review (one per unit)
   - id: PrintMarkLibrary-MarkdownParser
@@ -133,11 +142,14 @@ reviews:
       - "docs/design/print-mark-library.md"
       - "docs/reqstream/print-mark-library.yaml"
     paths:
-      - "docs/reqstream/print-mark-library/markdown-parser.yaml"            # unit requirements
-      - "docs/design/print-mark-library/markdown-parser.md"                 # unit design
-      - "docs/verification/print-mark-library/markdown-parser.md"           # unit verification
-      - "src/DemaConsulting.PrintMark/MarkdownParser.cs"                    # unit source
-      - "test/DemaConsulting.PrintMark.Tests/MarkdownParserTests.cs"        # unit tests
+      - "docs/reqstream/print-mark-library/markdown-parser.yaml"                      # unit requirements
+      - "docs/design/print-mark-library/markdown-parser.md"                           # unit design
+      - "docs/verification/print-mark-library/markdown-parser.md"                     # unit verification
+      - "src/DemaConsulting.PrintMark/MarkdownParser.cs"                              # unit source
+      - "test/DemaConsulting.PrintMark.Tests/MarkdownParserTests.cs"                  # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/MarkdownParserTableTests.cs"             # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/MarkdownParserFigureTests.cs"            # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Navigation/MarkdownParserLinkTests.cs"   # unit tests
 
   # PrintMarkLibrary-DocumentModel Review (one per unit)
   - id: PrintMarkLibrary-DocumentModel
@@ -146,11 +158,171 @@ reviews:
       - "docs/design/print-mark-library.md"
       - "docs/reqstream/print-mark-library.yaml"
     paths:
-      - "docs/reqstream/print-mark-library/document-model.yaml"             # unit requirements
-      - "docs/design/print-mark-library/document-model.md"                  # unit design
-      - "docs/verification/print-mark-library/document-model.md"            # unit verification
-      - "src/DemaConsulting.PrintMark/DocumentModel.cs"                     # unit source
-      - "test/DemaConsulting.PrintMark.Tests/DocumentModelTests.cs"         # unit tests
+      - "docs/reqstream/print-mark-library/document-model.yaml"                       # unit requirements
+      - "docs/design/print-mark-library/document-model.md"                            # unit design
+      - "docs/verification/print-mark-library/document-model.md"                      # unit verification
+      - "src/DemaConsulting.PrintMark/DocumentModel.cs"                               # unit source
+      - "test/DemaConsulting.PrintMark.Tests/DocumentModelTests.cs"                   # unit tests
+
+  # PrintMarkLibrary-CodeHighlighter Review (one per unit)
+  - id: PrintMarkLibrary-CodeHighlighter
+    title: Review that PrintMarkLibrary CodeHighlighter Implementation is Correct
+    context:
+      - "docs/design/print-mark-library.md"
+      - "docs/reqstream/print-mark-library.yaml"
+    paths:
+      - "docs/reqstream/print-mark-library/code-highlighter.yaml"                     # unit requirements
+      - "docs/design/print-mark-library/code-highlighter.md"                          # unit design
+      - "docs/verification/print-mark-library/code-highlighter.md"                    # unit verification
+      - "src/DemaConsulting.PrintMark/Highlighting/CodeHighlighter.cs"                # unit source
+      - "src/DemaConsulting.PrintMark/Highlighting/CodeToken.cs"                      # unit source
+      - "src/DemaConsulting.PrintMark/Highlighting/GenericScanner.cs"                 # unit source
+      - "src/DemaConsulting.PrintMark/Highlighting/Languages.cs"                      # unit source
+      - "src/DemaConsulting.PrintMark/Highlighting/XmlScanner.cs"                     # unit source
+      - "src/DemaConsulting.PrintMark/Highlighting/YamlScanner.cs"                    # unit source
+      - "test/DemaConsulting.PrintMark.Tests/Highlighting/CodeHighlighterTests.cs"    # unit tests
+
+  # PrintMarkLibrary-Project Review (one per subsystem)
+  - id: PrintMarkLibrary-Project
+    title: Review that PrintMarkLibrary Project Satisfies Subsystem Requirements
+    context:
+      - "docs/design/print-mark-library.md"
+      - "docs/reqstream/print-mark-library.yaml"
+    paths:
+      - "docs/reqstream/print-mark-library/project.yaml"                              # subsystem requirements
+      - "docs/design/print-mark-library/project.md"                                   # subsystem design
+      - "docs/verification/print-mark-library/project.md"                             # subsystem verification
+      - "test/DemaConsulting.PrintMark.Tests/Project/ProjectSubsystemTests.cs"        # subsystem tests
+
+  # PrintMarkLibrary-Project-YamlReader Review (one per unit)
+  - id: PrintMarkLibrary-Project-YamlReader
+    title: Review that PrintMarkLibrary Project YamlReader Implementation is Correct
+    context:
+      - "docs/design/print-mark-library.md"
+      - "docs/reqstream/print-mark-library.yaml"
+      - "docs/design/print-mark-library/project.md"
+      - "docs/reqstream/print-mark-library/project.yaml"
+    paths:
+      - "docs/reqstream/print-mark-library/project/yaml-reader.yaml"                  # unit requirements
+      - "docs/design/print-mark-library/project/yaml-reader.md"                       # unit design
+      - "docs/verification/print-mark-library/project/yaml-reader.md"                 # unit verification
+      - "src/DemaConsulting.PrintMark/Project/YamlReader.cs"                          # unit source
+      - "src/DemaConsulting.PrintMark/Project/YamlNode.cs"                            # unit source
+      - "src/DemaConsulting.PrintMark/Project/YamlBinder.cs"                          # unit source
+      - "test/DemaConsulting.PrintMark.Tests/Project/YamlReaderTests.cs"              # unit tests
+
+  # PrintMarkLibrary-Project-ProjectFile Review (one per unit)
+  - id: PrintMarkLibrary-Project-ProjectFile
+    title: Review that PrintMarkLibrary Project ProjectFile Implementation is Correct
+    context:
+      - "docs/design/print-mark-library.md"
+      - "docs/reqstream/print-mark-library.yaml"
+      - "docs/design/print-mark-library/project.md"
+      - "docs/reqstream/print-mark-library/project.yaml"
+    paths:
+      - "docs/reqstream/print-mark-library/project/project-file.yaml"                 # unit requirements
+      - "docs/design/print-mark-library/project/project-file.md"                      # unit design
+      - "docs/verification/print-mark-library/project/project-file.md"                # unit verification
+      - "src/DemaConsulting.PrintMark/Project/ProjectFile.cs"                         # unit source
+      - "src/DemaConsulting.PrintMark/Project/DocumentSpec.cs"                        # unit source
+      - "src/DemaConsulting.PrintMark/Project/AttachmentFile.cs"                      # unit source
+      - "test/DemaConsulting.PrintMark.Tests/Project/ProjectFileTests.cs"             # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Project/TocPartTests.cs"                 # unit tests
+
+  # PrintMarkLibrary-Project-ProjectLoader Review (one per unit)
+  - id: PrintMarkLibrary-Project-ProjectLoader
+    title: Review that PrintMarkLibrary Project ProjectLoader Implementation is Correct
+    context:
+      - "docs/design/print-mark-library.md"
+      - "docs/reqstream/print-mark-library.yaml"
+      - "docs/design/print-mark-library/project.md"
+      - "docs/reqstream/print-mark-library/project.yaml"
+    paths:
+      - "docs/reqstream/print-mark-library/project/project-loader.yaml"               # unit requirements
+      - "docs/design/print-mark-library/project/project-loader.md"                    # unit design
+      - "docs/verification/print-mark-library/project/project-loader.md"              # unit verification
+      - "src/DemaConsulting.PrintMark/Project/ProjectLoader.cs"                       # unit source
+      - "test/DemaConsulting.PrintMark.Tests/Project/ProjectLoaderTests.cs"           # unit tests
+
+  # PrintMarkLibrary-Project-PandocImport Review (one per unit)
+  - id: PrintMarkLibrary-Project-PandocImport
+    title: Review that PrintMarkLibrary Project PandocImport Implementation is Correct
+    context:
+      - "docs/design/print-mark-library.md"
+      - "docs/reqstream/print-mark-library.yaml"
+      - "docs/design/print-mark-library/project.md"
+      - "docs/reqstream/print-mark-library/project.yaml"
+    paths:
+      - "docs/reqstream/print-mark-library/project/pandoc-import.yaml"                # unit requirements
+      - "docs/design/print-mark-library/project/pandoc-import.md"                     # unit design
+      - "docs/verification/print-mark-library/project/pandoc-import.md"               # unit verification
+      - "src/DemaConsulting.PrintMark/Project/PandocImport.cs"                        # unit source
+      - "test/DemaConsulting.PrintMark.Tests/Project/PandocImportTests.cs"            # unit tests
+
+  # PrintMarkLibrary-Project-DocumentMetadata Review (one per unit)
+  - id: PrintMarkLibrary-Project-DocumentMetadata
+    title: Review that PrintMarkLibrary Project DocumentMetadata Implementation is Correct
+    context:
+      - "docs/design/print-mark-library.md"
+      - "docs/reqstream/print-mark-library.yaml"
+      - "docs/design/print-mark-library/project.md"
+      - "docs/reqstream/print-mark-library/project.yaml"
+    paths:
+      - "docs/reqstream/print-mark-library/project/document-metadata.yaml"            # unit requirements
+      - "docs/design/print-mark-library/project/document-metadata.md"                 # unit design
+      - "docs/verification/print-mark-library/project/document-metadata.md"           # unit verification
+      - "src/DemaConsulting.PrintMark/Project/DocumentMetadata.cs"                    # unit source
+      - "src/DemaConsulting.PrintMark/MetaValue.cs"                                   # unit source
+      - "test/DemaConsulting.PrintMark.Tests/Project/DocumentMetadataTests.cs"        # unit tests
+
+  # PrintMarkLibrary-Navigation Review (one per subsystem)
+  - id: PrintMarkLibrary-Navigation
+    title: Review that PrintMarkLibrary Navigation Satisfies Subsystem Requirements
+    context:
+      - "docs/design/print-mark-library.md"
+      - "docs/reqstream/print-mark-library.yaml"
+    paths:
+      - "docs/reqstream/print-mark-library/navigation.yaml"                           # subsystem requirements
+      - "docs/design/print-mark-library/navigation.md"                                # subsystem design
+      - "docs/verification/print-mark-library/navigation.md"                          # subsystem verification
+      - "test/DemaConsulting.PrintMark.Tests/Navigation/NavigationSubsystemTests.cs"  # subsystem tests
+      - "test/DemaConsulting.PrintMark.Tests/Navigation/NavigationLayoutTests.cs"     # subsystem tests
+      - "test/DemaConsulting.PrintMark.Tests/Navigation/NavigationRenderingTests.cs"  # subsystem tests
+      - "test/DemaConsulting.PrintMark.Tests/Navigation/CaptionDestinationTests.cs"   # subsystem tests
+      - "test/DemaConsulting.PrintMark.Tests/Navigation/TocLayoutTests.cs"            # subsystem tests
+      - "test/DemaConsulting.PrintMark.Tests/Navigation/TocSettlingTests.cs"          # subsystem tests
+      - "test/DemaConsulting.PrintMark.Tests/Navigation/TocRenderingTests.cs"         # subsystem tests
+      - "test/DemaConsulting.PrintMark.Tests/Navigation/SampleProjectTests.cs"        # subsystem tests
+
+  # PrintMarkLibrary-Navigation-AnchorSlug Review (one per unit)
+  - id: PrintMarkLibrary-Navigation-AnchorSlug
+    title: Review that PrintMarkLibrary Navigation AnchorSlug Implementation is Correct
+    context:
+      - "docs/design/print-mark-library.md"
+      - "docs/reqstream/print-mark-library.yaml"
+      - "docs/design/print-mark-library/navigation.md"
+      - "docs/reqstream/print-mark-library/navigation.yaml"
+    paths:
+      - "docs/reqstream/print-mark-library/navigation/anchor-slug.yaml"               # unit requirements
+      - "docs/design/print-mark-library/navigation/anchor-slug.md"                    # unit design
+      - "docs/verification/print-mark-library/navigation/anchor-slug.md"              # unit verification
+      - "src/DemaConsulting.PrintMark/Navigation/AnchorSlug.cs"                       # unit source
+      - "test/DemaConsulting.PrintMark.Tests/Navigation/AnchorSlugTests.cs"           # unit tests
+
+  # PrintMarkLibrary-Navigation-LinkTargets Review (one per unit)
+  - id: PrintMarkLibrary-Navigation-LinkTargets
+    title: Review that PrintMarkLibrary Navigation LinkTargets Implementation is Correct
+    context:
+      - "docs/design/print-mark-library.md"
+      - "docs/reqstream/print-mark-library.yaml"
+      - "docs/design/print-mark-library/navigation.md"
+      - "docs/reqstream/print-mark-library/navigation.yaml"
+    paths:
+      - "docs/reqstream/print-mark-library/navigation/link-targets.yaml"              # unit requirements
+      - "docs/design/print-mark-library/navigation/link-targets.md"                   # unit design
+      - "docs/verification/print-mark-library/navigation/link-targets.md"             # unit verification
+      - "src/DemaConsulting.PrintMark/Navigation/LinkTargets.cs"                      # unit source
+      - "test/DemaConsulting.PrintMark.Tests/Navigation/LinkTargetsTests.cs"          # unit tests
 
   # PrintMarkLibrary-Theming Review (one per subsystem)
   - id: PrintMarkLibrary-Theming
@@ -159,10 +331,10 @@ reviews:
       - "docs/design/print-mark-library.md"
       - "docs/reqstream/print-mark-library.yaml"
     paths:
-      - "docs/reqstream/print-mark-library/theming.yaml"                    # subsystem requirements
-      - "docs/design/print-mark-library/theming.md"                         # subsystem design
-      - "docs/verification/print-mark-library/theming.md"                   # subsystem verification
-      - "test/DemaConsulting.PrintMark.Tests/Theming/ThemingSubsystemTests.cs"  # subsystem tests
+      - "docs/reqstream/print-mark-library/theming.yaml"                              # subsystem requirements
+      - "docs/design/print-mark-library/theming.md"                                   # subsystem design
+      - "docs/verification/print-mark-library/theming.md"                             # subsystem verification
+      - "test/DemaConsulting.PrintMark.Tests/Theming/ThemingSubsystemTests.cs"        # subsystem tests
 
   # PrintMarkLibrary-Theming-Theme Review (one per unit)
   - id: PrintMarkLibrary-Theming-Theme
@@ -173,11 +345,16 @@ reviews:
       - "docs/design/print-mark-library/theming.md"
       - "docs/reqstream/print-mark-library/theming.yaml"
     paths:
-      - "docs/reqstream/print-mark-library/theming/theme.yaml"              # unit requirements
-      - "docs/design/print-mark-library/theming/theme.md"                   # unit design
-      - "docs/verification/print-mark-library/theming/theme.md"             # unit verification
-      - "src/DemaConsulting.PrintMark/Theming/Theme.cs"                     # unit source
-      - "test/DemaConsulting.PrintMark.Tests/Theming/ThemeTests.cs"         # unit tests
+      - "docs/reqstream/print-mark-library/theming/theme.yaml"                        # unit requirements
+      - "docs/design/print-mark-library/theming/theme.md"                             # unit design
+      - "docs/verification/print-mark-library/theming/theme.md"                       # unit verification
+      - "src/DemaConsulting.PrintMark/Theming/Theme.cs"                               # unit source
+      - "src/DemaConsulting.PrintMark/Theming/Length.cs"                              # unit source
+      - "src/DemaConsulting.PrintMark/Theming/TableStyle.cs"                          # unit source
+      - "src/DemaConsulting.PrintMark/Theming/FigureStyle.cs"                         # unit source
+      - "src/DemaConsulting.PrintMark/Theming/NavigationStyle.cs"                     # unit source
+      - "src/DemaConsulting.PrintMark/Theming/SignatoryStyle.cs"                      # unit source
+      - "test/DemaConsulting.PrintMark.Tests/Theming/ThemeTests.cs"                   # unit tests
 
   # PrintMarkLibrary-Theming-BuiltInTheme Review (one per unit)
   - id: PrintMarkLibrary-Theming-BuiltInTheme
@@ -188,11 +365,75 @@ reviews:
       - "docs/design/print-mark-library/theming.md"
       - "docs/reqstream/print-mark-library/theming.yaml"
     paths:
-      - "docs/reqstream/print-mark-library/theming/built-in-theme.yaml"     # unit requirements
-      - "docs/design/print-mark-library/theming/built-in-theme.md"          # unit design
-      - "docs/verification/print-mark-library/theming/built-in-theme.md"    # unit verification
-      - "src/DemaConsulting.PrintMark/Theming/BuiltInTheme.cs"              # unit source
-      - "test/DemaConsulting.PrintMark.Tests/Theming/BuiltInThemeTests.cs"  # unit tests
+      - "docs/reqstream/print-mark-library/theming/built-in-theme.yaml"               # unit requirements
+      - "docs/design/print-mark-library/theming/built-in-theme.md"                    # unit design
+      - "docs/verification/print-mark-library/theming/built-in-theme.md"              # unit verification
+      - "src/DemaConsulting.PrintMark/Theming/BuiltInTheme.cs"                        # unit source
+      - "src/DemaConsulting.PrintMark/Theming/BuiltInThemeYaml.cs"                    # unit source
+      - "test/DemaConsulting.PrintMark.Tests/Theming/BuiltInThemeTests.cs"            # unit tests
+
+  # PrintMarkLibrary-Theming-ThemeLayers Review (one per unit)
+  - id: PrintMarkLibrary-Theming-ThemeLayers
+    title: Review that PrintMarkLibrary Theming ThemeLayers Implementation is Correct
+    context:
+      - "docs/design/print-mark-library.md"
+      - "docs/reqstream/print-mark-library.yaml"
+      - "docs/design/print-mark-library/theming.md"
+      - "docs/reqstream/print-mark-library/theming.yaml"
+    paths:
+      - "docs/reqstream/print-mark-library/theming/theme-layers.yaml"                 # unit requirements
+      - "docs/design/print-mark-library/theming/theme-layers.md"                      # unit design
+      - "docs/verification/print-mark-library/theming/theme-layers.md"                # unit verification
+      - "src/DemaConsulting.PrintMark/Theming/ThemeLayers.cs"                         # unit source
+      - "test/DemaConsulting.PrintMark.Tests/Theming/ThemeLayersTests.cs"             # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Theming/ThemeFileTests.cs"               # unit tests
+
+  # PrintMarkLibrary-Theming-ThemeBinder Review (one per unit)
+  - id: PrintMarkLibrary-Theming-ThemeBinder
+    title: Review that PrintMarkLibrary Theming ThemeBinder Implementation is Correct
+    context:
+      - "docs/design/print-mark-library.md"
+      - "docs/reqstream/print-mark-library.yaml"
+      - "docs/design/print-mark-library/theming.md"
+      - "docs/reqstream/print-mark-library/theming.yaml"
+    paths:
+      - "docs/reqstream/print-mark-library/theming/theme-binder.yaml"                 # unit requirements
+      - "docs/design/print-mark-library/theming/theme-binder.md"                      # unit design
+      - "docs/verification/print-mark-library/theming/theme-binder.md"                # unit verification
+      - "src/DemaConsulting.PrintMark/Theming/ThemeBinder.cs"                         # unit source
+      - "test/DemaConsulting.PrintMark.Tests/Theming/ThemeBinderTests.cs"             # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Theming/SignatoryThemeTests.cs"          # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Navigation/ThemeNavigationTests.cs"      # unit tests
+
+  # PrintMarkLibrary-Theming-PageTemplate Review (one per unit)
+  - id: PrintMarkLibrary-Theming-PageTemplate
+    title: Review that PrintMarkLibrary Theming PageTemplate Implementation is Correct
+    context:
+      - "docs/design/print-mark-library.md"
+      - "docs/reqstream/print-mark-library.yaml"
+      - "docs/design/print-mark-library/theming.md"
+      - "docs/reqstream/print-mark-library/theming.yaml"
+    paths:
+      - "docs/reqstream/print-mark-library/theming/page-template.yaml"                # unit requirements
+      - "docs/design/print-mark-library/theming/page-template.md"                     # unit design
+      - "docs/verification/print-mark-library/theming/page-template.md"               # unit verification
+      - "src/DemaConsulting.PrintMark/Theming/PageTemplate.cs"                        # unit source
+      - "test/DemaConsulting.PrintMark.Tests/Theming/PageTemplateTests.cs"            # unit tests
+
+  # PrintMarkLibrary-Theming-FieldTemplate Review (one per unit)
+  - id: PrintMarkLibrary-Theming-FieldTemplate
+    title: Review that PrintMarkLibrary Theming FieldTemplate Implementation is Correct
+    context:
+      - "docs/design/print-mark-library.md"
+      - "docs/reqstream/print-mark-library.yaml"
+      - "docs/design/print-mark-library/theming.md"
+      - "docs/reqstream/print-mark-library/theming.yaml"
+    paths:
+      - "docs/reqstream/print-mark-library/theming/field-template.yaml"               # unit requirements
+      - "docs/design/print-mark-library/theming/field-template.md"                    # unit design
+      - "docs/verification/print-mark-library/theming/field-template.md"              # unit verification
+      - "src/DemaConsulting.PrintMark/Theming/FieldTemplate.cs"                       # unit source
+      - "test/DemaConsulting.PrintMark.Tests/Theming/FieldTemplateTests.cs"           # unit tests
 
   # PrintMarkLibrary-Layout Review (one per subsystem)
   - id: PrintMarkLibrary-Layout
@@ -201,11 +442,15 @@ reviews:
       - "docs/design/print-mark-library.md"
       - "docs/reqstream/print-mark-library.yaml"
     paths:
-      - "docs/reqstream/print-mark-library/layout.yaml"                     # subsystem requirements
-      - "docs/design/print-mark-library/layout.md"                          # subsystem design
-      - "docs/verification/print-mark-library/layout.md"                    # subsystem verification
-      - "test/DemaConsulting.PrintMark.Tests/Layout/LayoutSubsystemTests.cs"  # subsystem tests
-      - "test/DemaConsulting.PrintMark.Tests/Layout/LayoutTestSupport.cs"  # test helpers
+      - "docs/reqstream/print-mark-library/layout.yaml"                               # subsystem requirements
+      - "docs/design/print-mark-library/layout.md"                                    # subsystem design
+      - "docs/verification/print-mark-library/layout.md"                              # subsystem verification
+      - "test/DemaConsulting.PrintMark.Tests/Layout/LayoutSubsystemTests.cs"          # subsystem tests
+      - "test/DemaConsulting.PrintMark.Tests/Layout/LayoutSubsystemContentTests.cs"   # subsystem tests
+      - "test/DemaConsulting.PrintMark.Tests/Layout/LayoutTestSupport.cs"             # test support
+      - "test/DemaConsulting.PrintMark.Tests/Layout/TablePaginationTests.cs"          # subsystem tests
+      - "test/DemaConsulting.PrintMark.Tests/Layout/FigureLayoutTests.cs"             # subsystem tests
+      - "test/DemaConsulting.PrintMark.Tests/Layout/ThemedProjectTests.cs"            # subsystem tests
 
   # PrintMarkLibrary-Layout-FontLibrary Review (one per unit)
   - id: PrintMarkLibrary-Layout-FontLibrary
@@ -216,11 +461,13 @@ reviews:
       - "docs/design/print-mark-library/layout.md"
       - "docs/reqstream/print-mark-library/layout.yaml"
     paths:
-      - "docs/reqstream/print-mark-library/layout/font-library.yaml"        # unit requirements
-      - "docs/design/print-mark-library/layout/font-library.md"             # unit design
-      - "docs/verification/print-mark-library/layout/font-library.md"       # unit verification
-      - "src/DemaConsulting.PrintMark/Layout/FontLibrary.cs"                # unit source
-      - "test/DemaConsulting.PrintMark.Tests/Layout/FontLibraryTests.cs"    # unit tests
+      - "docs/reqstream/print-mark-library/layout/font-library.yaml"                  # unit requirements
+      - "docs/design/print-mark-library/layout/font-library.md"                       # unit design
+      - "docs/verification/print-mark-library/layout/font-library.md"                 # unit verification
+      - "src/DemaConsulting.PrintMark/Layout/FontLibrary.cs"                          # unit source
+      - "src/DemaConsulting.PrintMark/Layout/CustomFonts.cs"                          # unit source
+      - "test/DemaConsulting.PrintMark.Tests/Layout/FontLibraryTests.cs"              # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Fixtures/Fonts/**"                       # test fixtures
 
   # PrintMarkLibrary-Layout-LineBreaker Review (one per unit)
   - id: PrintMarkLibrary-Layout-LineBreaker
@@ -231,11 +478,11 @@ reviews:
       - "docs/design/print-mark-library/layout.md"
       - "docs/reqstream/print-mark-library/layout.yaml"
     paths:
-      - "docs/reqstream/print-mark-library/layout/line-breaker.yaml"        # unit requirements
-      - "docs/design/print-mark-library/layout/line-breaker.md"             # unit design
-      - "docs/verification/print-mark-library/layout/line-breaker.md"       # unit verification
-      - "src/DemaConsulting.PrintMark/Layout/LineBreaker.cs"                # unit source
-      - "test/DemaConsulting.PrintMark.Tests/Layout/LineBreakerTests.cs"    # unit tests
+      - "docs/reqstream/print-mark-library/layout/line-breaker.yaml"                  # unit requirements
+      - "docs/design/print-mark-library/layout/line-breaker.md"                       # unit design
+      - "docs/verification/print-mark-library/layout/line-breaker.md"                 # unit verification
+      - "src/DemaConsulting.PrintMark/Layout/LineBreaker.cs"                          # unit source
+      - "test/DemaConsulting.PrintMark.Tests/Layout/LineBreakerTests.cs"              # unit tests
 
   # PrintMarkLibrary-Layout-BlockLayouter Review (one per unit)
   - id: PrintMarkLibrary-Layout-BlockLayouter
@@ -246,12 +493,70 @@ reviews:
       - "docs/design/print-mark-library/layout.md"
       - "docs/reqstream/print-mark-library/layout.yaml"
     paths:
-      - "docs/reqstream/print-mark-library/layout/block-layouter.yaml"      # unit requirements
-      - "docs/design/print-mark-library/layout/block-layouter.md"           # unit design
-      - "docs/verification/print-mark-library/layout/block-layouter.md"     # unit verification
-      - "src/DemaConsulting.PrintMark/Layout/BlockLayouter.cs"              # unit source
-      - "src/DemaConsulting.PrintMark/Layout/FlowRow.cs"                    # unit source (row types)
-      - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterTests.cs"  # unit tests
+      - "docs/reqstream/print-mark-library/layout/block-layouter.yaml"                # unit requirements
+      - "docs/design/print-mark-library/layout/block-layouter.md"                     # unit design
+      - "docs/verification/print-mark-library/layout/block-layouter.md"               # unit verification
+      - "src/DemaConsulting.PrintMark/Layout/BlockLayouter.cs"                        # unit source
+      - "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Code.cs"                   # unit source
+      - "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Figures.cs"                # unit source
+      - "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Signatories.cs"            # unit source
+      - "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Tables.cs"                 # unit source
+      - "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Toc.cs"                    # unit source
+      - "src/DemaConsulting.PrintMark/Layout/FlowRow.cs"                              # unit source
+      - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterTests.cs"            # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterFigureTests.cs"      # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterSignatoryTests.cs"   # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Layout/TableLayoutTests.cs"              # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Layout/FigureTestSupport.cs"             # test support
+      - "test/DemaConsulting.PrintMark.Tests/Layout/TableTestSupport.cs"              # test support
+      - "test/DemaConsulting.PrintMark.Tests/CodeBlockTests.cs"                       # unit tests
+
+  # PrintMarkLibrary-Layout-TableLayouter Review (one per unit)
+  - id: PrintMarkLibrary-Layout-TableLayouter
+    title: Review that PrintMarkLibrary Layout TableLayouter Implementation is Correct
+    context:
+      - "docs/design/print-mark-library.md"
+      - "docs/reqstream/print-mark-library.yaml"
+      - "docs/design/print-mark-library/layout.md"
+      - "docs/reqstream/print-mark-library/layout.yaml"
+    paths:
+      - "docs/reqstream/print-mark-library/layout/table-layouter.yaml"                # unit requirements
+      - "docs/design/print-mark-library/layout/table-layouter.md"                     # unit design
+      - "docs/verification/print-mark-library/layout/table-layouter.md"               # unit verification
+      - "src/DemaConsulting.PrintMark/Layout/TableLayouter.cs"                        # unit source
+      - "test/DemaConsulting.PrintMark.Tests/Layout/TableLayouterTests.cs"            # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Layout/ThemeTableStyleTests.cs"          # unit tests
+
+  # PrintMarkLibrary-Layout-ImageLibrary Review (one per unit)
+  - id: PrintMarkLibrary-Layout-ImageLibrary
+    title: Review that PrintMarkLibrary Layout ImageLibrary Implementation is Correct
+    context:
+      - "docs/design/print-mark-library.md"
+      - "docs/reqstream/print-mark-library.yaml"
+      - "docs/design/print-mark-library/layout.md"
+      - "docs/reqstream/print-mark-library/layout.yaml"
+    paths:
+      - "docs/reqstream/print-mark-library/layout/image-library.yaml"                 # unit requirements
+      - "docs/design/print-mark-library/layout/image-library.md"                      # unit design
+      - "docs/verification/print-mark-library/layout/image-library.md"                # unit verification
+      - "src/DemaConsulting.PrintMark/Layout/ImageLibrary.cs"                         # unit source
+      - "test/DemaConsulting.PrintMark.Tests/Layout/ImageLibraryPictureTests.cs"      # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/TestImages.cs"                           # unit tests
+
+  # PrintMarkLibrary-Layout-SignatoryModel Review (one per unit)
+  - id: PrintMarkLibrary-Layout-SignatoryModel
+    title: Review that PrintMarkLibrary Layout SignatoryModel Implementation is Correct
+    context:
+      - "docs/design/print-mark-library.md"
+      - "docs/reqstream/print-mark-library.yaml"
+      - "docs/design/print-mark-library/layout.md"
+      - "docs/reqstream/print-mark-library/layout.yaml"
+    paths:
+      - "docs/reqstream/print-mark-library/layout/signatory-model.yaml"               # unit requirements
+      - "docs/design/print-mark-library/layout/signatory-model.md"                    # unit design
+      - "docs/verification/print-mark-library/layout/signatory-model.md"              # unit verification
+      - "src/DemaConsulting.PrintMark/Layout/SignatoryModel.cs"                       # unit source
+      - "test/DemaConsulting.PrintMark.Tests/Layout/SignatoryModelTests.cs"           # unit tests
 
   # PrintMarkLibrary-Layout-Paginator Review (one per unit)
   - id: PrintMarkLibrary-Layout-Paginator
@@ -262,11 +567,60 @@ reviews:
       - "docs/design/print-mark-library/layout.md"
       - "docs/reqstream/print-mark-library/layout.yaml"
     paths:
-      - "docs/reqstream/print-mark-library/layout/paginator.yaml"           # unit requirements
-      - "docs/design/print-mark-library/layout/paginator.md"                # unit design
-      - "docs/verification/print-mark-library/layout/paginator.md"          # unit verification
-      - "src/DemaConsulting.PrintMark/Layout/Paginator.cs"                  # unit source
-      - "test/DemaConsulting.PrintMark.Tests/Layout/PaginatorTests.cs"      # unit tests
+      - "docs/reqstream/print-mark-library/layout/paginator.yaml"                     # unit requirements
+      - "docs/design/print-mark-library/layout/paginator.md"                          # unit design
+      - "docs/verification/print-mark-library/layout/paginator.md"                    # unit verification
+      - "src/DemaConsulting.PrintMark/Layout/Paginator.cs"                            # unit source
+      - "test/DemaConsulting.PrintMark.Tests/Layout/PaginatorTests.cs"                # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Layout/PaginatorFlowTests.cs"            # unit tests
+
+  # PrintMarkLibrary-Layout-PageNumbering Review (one per unit)
+  - id: PrintMarkLibrary-Layout-PageNumbering
+    title: Review that PrintMarkLibrary Layout PageNumbering Implementation is Correct
+    context:
+      - "docs/design/print-mark-library.md"
+      - "docs/reqstream/print-mark-library.yaml"
+      - "docs/design/print-mark-library/layout.md"
+      - "docs/reqstream/print-mark-library/layout.yaml"
+    paths:
+      - "docs/reqstream/print-mark-library/layout/page-numbering.yaml"                # unit requirements
+      - "docs/design/print-mark-library/layout/page-numbering.md"                     # unit design
+      - "docs/verification/print-mark-library/layout/page-numbering.md"               # unit verification
+      - "src/DemaConsulting.PrintMark/Layout/PageNumbering.cs"                        # unit source
+      - "test/DemaConsulting.PrintMark.Tests/Layout/PageNumberingTests.cs"            # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Layout/PageFlowTests.cs"                 # unit tests
+
+  # PrintMarkLibrary-Layout-PageLayerPainter Review (one per unit)
+  - id: PrintMarkLibrary-Layout-PageLayerPainter
+    title: Review that PrintMarkLibrary Layout PageLayerPainter Implementation is Correct
+    context:
+      - "docs/design/print-mark-library.md"
+      - "docs/reqstream/print-mark-library.yaml"
+      - "docs/design/print-mark-library/layout.md"
+      - "docs/reqstream/print-mark-library/layout.yaml"
+    paths:
+      - "docs/reqstream/print-mark-library/layout/page-layer-painter.yaml"            # unit requirements
+      - "docs/design/print-mark-library/layout/page-layer-painter.md"                 # unit design
+      - "docs/verification/print-mark-library/layout/page-layer-painter.md"           # unit verification
+      - "src/DemaConsulting.PrintMark/Layout/PageLayerPainter.cs"                     # unit source
+      - "src/DemaConsulting.PrintMark/Layout/LayerPainters.cs"                        # unit source
+      - "test/DemaConsulting.PrintMark.Tests/Layout/PageLayerPainterTests.cs"         # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Layout/PageLayerTests.cs"                # unit tests
+
+  # PrintMarkLibrary-Layout-BoxMath Review (one per unit)
+  - id: PrintMarkLibrary-Layout-BoxMath
+    title: Review that PrintMarkLibrary Layout BoxMath Implementation is Correct
+    context:
+      - "docs/design/print-mark-library.md"
+      - "docs/reqstream/print-mark-library.yaml"
+      - "docs/design/print-mark-library/layout.md"
+      - "docs/reqstream/print-mark-library/layout.yaml"
+    paths:
+      - "docs/reqstream/print-mark-library/layout/box-math.yaml"                      # unit requirements
+      - "docs/design/print-mark-library/layout/box-math.md"                           # unit design
+      - "docs/verification/print-mark-library/layout/box-math.md"                     # unit verification
+      - "src/DemaConsulting.PrintMark/Layout/BoxMath.cs"                              # unit source
+      - "test/DemaConsulting.PrintMark.Tests/Layout/BoxMathTests.cs"                  # unit tests
 
   # PrintMarkLibrary-Layout-PageLayout Review (one per unit)
   - id: PrintMarkLibrary-Layout-PageLayout
@@ -277,11 +631,11 @@ reviews:
       - "docs/design/print-mark-library/layout.md"
       - "docs/reqstream/print-mark-library/layout.yaml"
     paths:
-      - "docs/reqstream/print-mark-library/layout/page-layout.yaml"         # unit requirements
-      - "docs/design/print-mark-library/layout/page-layout.md"              # unit design
-      - "docs/verification/print-mark-library/layout/page-layout.md"        # unit verification
-      - "src/DemaConsulting.PrintMark/Layout/PageLayout.cs"                 # unit source
-      - "test/DemaConsulting.PrintMark.Tests/Layout/PageLayoutTests.cs"     # unit tests
+      - "docs/reqstream/print-mark-library/layout/page-layout.yaml"                   # unit requirements
+      - "docs/design/print-mark-library/layout/page-layout.md"                        # unit design
+      - "docs/verification/print-mark-library/layout/page-layout.md"                  # unit verification
+      - "src/DemaConsulting.PrintMark/Layout/PageLayout.cs"                           # unit source
+      - "test/DemaConsulting.PrintMark.Tests/Layout/PageLayoutTests.cs"               # unit tests
 
   # PrintMarkLibrary-Rendering Review (one per subsystem)
   - id: PrintMarkLibrary-Rendering
@@ -290,11 +644,11 @@ reviews:
       - "docs/design/print-mark-library.md"
       - "docs/reqstream/print-mark-library.yaml"
     paths:
-      - "docs/reqstream/print-mark-library/rendering.yaml"                  # subsystem requirements
-      - "docs/design/print-mark-library/rendering.md"                       # subsystem design
-      - "docs/verification/print-mark-library/rendering.md"                 # subsystem verification
-      - "test/DemaConsulting.PrintMark.Tests/Rendering/RenderingSubsystemTests.cs"  # subsystem tests
-      - "test/DemaConsulting.PrintMark.Tests/Rendering/RenderingTestSupport.cs"  # test helpers
+      - "docs/reqstream/print-mark-library/rendering.yaml"                            # subsystem requirements
+      - "docs/design/print-mark-library/rendering.md"                                 # subsystem design
+      - "docs/verification/print-mark-library/rendering.md"                           # subsystem verification
+      - "test/DemaConsulting.PrintMark.Tests/Rendering/RenderingSubsystemTests.cs"    # subsystem tests
+      - "test/DemaConsulting.PrintMark.Tests/Rendering/RenderingTestSupport.cs"       # test support
 
   # PrintMarkLibrary-Rendering-PdfRenderer Review (one per unit)
   - id: PrintMarkLibrary-Rendering-PdfRenderer
@@ -305,11 +659,15 @@ reviews:
       - "docs/design/print-mark-library/rendering.md"
       - "docs/reqstream/print-mark-library/rendering.yaml"
     paths:
-      - "docs/reqstream/print-mark-library/rendering/pdf-renderer.yaml"     # unit requirements
-      - "docs/design/print-mark-library/rendering/pdf-renderer.md"          # unit design
-      - "docs/verification/print-mark-library/rendering/pdf-renderer.md"    # unit verification
-      - "src/DemaConsulting.PrintMark/Rendering/PdfRenderer.cs"             # unit source
-      - "test/DemaConsulting.PrintMark.Tests/Rendering/PdfRendererTests.cs"  # unit tests
+      - "docs/reqstream/print-mark-library/rendering/pdf-renderer.yaml"               # unit requirements
+      - "docs/design/print-mark-library/rendering/pdf-renderer.md"                    # unit design
+      - "docs/verification/print-mark-library/rendering/pdf-renderer.md"              # unit verification
+      - "src/DemaConsulting.PrintMark/Rendering/PdfRenderer.cs"                       # unit source
+      - "test/DemaConsulting.PrintMark.Tests/Rendering/PdfRendererTests.cs"           # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Rendering/PdfRendererKerningTests.cs"    # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Rendering/PdfAAttachmentTests.cs"        # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Layout/FigureRenderingTests.cs"          # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Layout/TableRenderingTests.cs"           # unit tests
 
   # PrintMarkLibrary-Rendering-StructureTagger Review (one per unit)
   - id: PrintMarkLibrary-Rendering-StructureTagger
@@ -320,11 +678,11 @@ reviews:
       - "docs/design/print-mark-library/rendering.md"
       - "docs/reqstream/print-mark-library/rendering.yaml"
     paths:
-      - "docs/reqstream/print-mark-library/rendering/structure-tagger.yaml"  # unit requirements
-      - "docs/design/print-mark-library/rendering/structure-tagger.md"      # unit design
-      - "docs/verification/print-mark-library/rendering/structure-tagger.md"  # unit verification
-      - "src/DemaConsulting.PrintMark/Rendering/StructureTagger.cs"         # unit source
-      - "test/DemaConsulting.PrintMark.Tests/Rendering/StructureTaggerTests.cs"  # unit tests
+      - "docs/reqstream/print-mark-library/rendering/structure-tagger.yaml"           # unit requirements
+      - "docs/design/print-mark-library/rendering/structure-tagger.md"                # unit design
+      - "docs/verification/print-mark-library/rendering/structure-tagger.md"          # unit verification
+      - "src/DemaConsulting.PrintMark/Rendering/StructureTagger.cs"                   # unit source
+      - "test/DemaConsulting.PrintMark.Tests/Rendering/StructureTaggerTests.cs"       # unit tests
 
   # PrintMarkTool-Architecture Review (one per system)
   - id: PrintMarkTool-Architecture
@@ -339,6 +697,7 @@ reviews:
       - "docs/verification/introduction.md"                                     # verification introduction
       - "docs/verification/print-mark-tool.md"                                  # system verification
       - "test/DemaConsulting.PrintMark.Tool.Tests/IntegrationTests.cs"          # integration tests
+      - "test/DemaConsulting.PrintMark.Tool.Tests/ProjectIntegrationTests.cs"   # integration tests (project mode)
       - "test/DemaConsulting.PrintMark.Tool.Tests/Runner.cs"                    # test helper: runs the tool process
       - "test/DemaConsulting.PrintMark.Tool.Tests/LinkGate.cs"                  # test helper: link fixtures
       - "test/DemaConsulting.PrintMark.Tool.Tests/PdfFile.cs"                   # test helper: reads PDF files back
@@ -446,6 +805,7 @@ reviews:
       - "docs/verification/print-mark-tool/cli/compile-command.md"          # unit verification
       - "src/DemaConsulting.PrintMark.Tool/Cli/CompileCommand.cs"           # unit source
       - "test/DemaConsulting.PrintMark.Tool.Tests/Cli/CompileCommandTests.cs"  # unit tests
+      - "test/DemaConsulting.PrintMark.Tool.Tests/Cli/ProjectCommandTests.cs"  # unit tests (project mode)
 
   # PrintMarkTool-SelfTest Review (one per subsystem)
   - id: PrintMarkTool-SelfTest
@@ -483,6 +843,15 @@ reviews:
       - "docs/verification/ots/markdig.md"                          # OTS verification
       - "test/OtsSoftwareTests/MarkdigTests.cs"                     # OTS integration tests
 
+  # OTS-YamlDotNet Review (one per OTS item)
+  - id: OTS-YamlDotNet
+    title: Review that YamlDotNet Provides Required Functionality
+    paths:
+      - "docs/reqstream/ots/yaml-dot-net.yaml"                      # OTS requirements
+      - "docs/design/ots/yaml-dot-net.md"                           # OTS integration design
+      - "docs/verification/ots/yaml-dot-net.md"                     # OTS verification
+      - "test/OtsSoftwareTests/YamlDotNetTests.cs"                  # OTS integration tests
+
   # OTS-LiberationFonts Review (one per OTS item)
   - id: OTS-LiberationFonts
     title: Review that LiberationFonts Provides Required Functionality
@@ -517,6 +886,17 @@ reviews:
       - "docs/design/shared/pdf-kit.md"                             # Shared Package integration design
       - "docs/verification/shared/pdf-kit.md"                       # Shared Package verification
       - "test/OtsSoftwareTests/PdfKitTests.cs"                      # Shared Package integration tests
+      - "test/OtsSoftwareTests/TestPictures.cs"                     # test picture builders
+
+  # Shared-CanvasNet Review (one per Shared Package)
+  - id: Shared-CanvasNet
+    title: Review that CanvasNet Provides Required Features
+    paths:
+      - "docs/reqstream/shared/canvas-net.yaml"                     # Shared Package requirements
+      - "docs/design/shared/canvas-net.md"                          # Shared Package integration design
+      - "docs/verification/shared/canvas-net.md"                    # Shared Package verification
+      - "test/OtsSoftwareTests/CanvasNetTests.cs"                   # Shared Package integration tests
+      - "test/OtsSoftwareTests/TestPictures.cs"                     # test picture builders
 
   # Shared-FileScope Review (one per Shared Package)
   - id: Shared-FileScope
@@ -565,13 +945,6 @@ reviews:
       - "docs/reqstream/ots/tools/lintmark.yaml"                    # OTS requirements
       - "docs/design/ots/tools/lintmark.md"                         # OTS integration design
       - "docs/verification/ots/tools/lintmark.md"                   # OTS verification
-
-  # OTS-Pandoc Review (one per OTS item)
-  - id: OTS-Pandoc
-    title: Review that Pandoc Provides Required Functionality
-    paths:
-      - "docs/design/ots/tools/pandoc.md"                           # OTS integration design
-      - "docs/verification/ots/tools/pandoc.md"                     # OTS verification
 
   # OTS-ReqStream Review (one per OTS item)
   - id: OTS-ReqStream
@@ -636,13 +1009,6 @@ reviews:
       - "docs/reqstream/ots/tools/versionmark.yaml"                 # OTS requirements
       - "docs/design/ots/tools/versionmark.md"                      # OTS integration design
       - "docs/verification/ots/tools/versionmark.md"                # OTS verification
-
-  # OTS-WeasyPrint Review (one per OTS item)
-  - id: OTS-WeasyPrint
-    title: Review that WeasyPrint Provides Required Functionality
-    paths:
-      - "docs/design/ots/tools/weasyprint.md"                       # OTS integration design
-      - "docs/verification/ots/tools/weasyprint.md"                 # OTS verification
 
   # OTS-xUnit Review (one per OTS item)
   - id: OTS-xUnit

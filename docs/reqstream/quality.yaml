@@ -72,19 +72,34 @@ sections:
 
       - id: Quality-DocumentationGeneration
         title: >-
-          The repository shall rely on CanvasNet to draw documentation diagrams, and on ApiMark to generate
-          the API reference shipped in its package.
+          The repository shall rely on CanvasNet to draw documentation diagrams and pictures, and on ApiMark to
+          generate the API reference shipped in its package.
         tags: [quality]
         justification: |
           Documentation diagrams depend on CanvasNet's rendering, and the
           packaged API reference depends on ApiMark's Markdown generation. The documents themselves
-          are built by PrintMark.
+          are built by PrintMark (see the self-hosted documentation requirement).
           This grouping requirement links those OTS requirements to the quality root
           so they participate in orphan detection without being falsely reported as
           disconnected from library functionality.
         children:
-          - PrintMark-OTS-CanvasNet-PandocFilter
+          - PrintMark-OTS-CanvasNet-Render
           - PrintMark-OTS-ApiMark
+
+      - id: Quality-SelfHostedDocs
+        title: >-
+          The repository shall build every controlled document (user guide, requirements, design, verification,
+          review plan and report, code quality report, and build notes) from its sources with its own PrintMark tool
+          in the build pipeline, and shall assert that each generated PDF file exists and contains the expected
+          content.
+        tags: [quality]
+        justification: |
+          A documentation tool that is not used on its own documents has not been shown to work on real ones. Building
+          every document with the tool that the repository ships proves the tool on a growing body of controlled
+          documents at each build, and asserting on the generated files keeps a broken document from being published.
+          This grouping requirement links the OTS evidence of the document assertions to the quality root.
+        children:
+          - PrintMark-OTS-FileAssert
 
       - id: Quality-RequirementsTraceability
         title: >-

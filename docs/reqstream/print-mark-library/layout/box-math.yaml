@@ -17,7 +17,8 @@ sections:
                   right, and width, and of top, bottom, and height) inside the page, with lengths in percent taken as a
                   part of the width or height of the page.
                 justification: |
-                  Theme authors position backgrounds, logos, and text by distance from an edge or as a share of the page;
+                  Theme authors position backgrounds, logos, and text by distance from an edge or as a share of the
+                  page;
                   the result must be the same rectangle on every page size that the template is used for.
                 tests:
                   - BoxMath_Edges_ResolveAgainstThePage

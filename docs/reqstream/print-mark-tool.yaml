@@ -13,7 +13,7 @@ sections:
       - id: PrintMark-Tool-CompileFiles
         title: >-
           The tool shall compile the Markdown files named on the command line, in the order given, into one PDF
-          file.
+          file, with no project file needed.
         tags: [system]
         justification: |
           This is the purpose of the tool: a user lists the chapters of a document and gets one print-ready PDF
@@ -111,8 +111,9 @@ sections:
         title: >-
           The tool shall let the user choose how symbolic links and junctions are treated with `--file-access`
           (`follow`, the default, `within`, or `block`) and the folders that files may be in with `--allow-root`, shall
-          apply the choice to every file that it reads or writes, and shall report a mistake in the options before it
-          reads any input.
+          apply the choice to every file that it reads or writes (the Markdown files, the files of a project, the PDF
+          file, the log file, and the results file), and shall report a mistake in the options before it reads any
+          input.
         tags: [system]
         justification: |
           The person who runs the tool, not its author, decides whether a link may be followed. By default the tool acts
@@ -139,11 +140,13 @@ sections:
           - PrintMarkTool_TitleOption_Provided_SetsPdfTitle
 
       - id: PrintMark-Tool-PageSize
-        title: The tool shall lay the document out on US Letter pages by default and on A4 pages with `--page-size a4`.
+        title: >-
+          The tool shall lay the document out on the paper size of the theme (US Letter by default) and on A4 pages with
+          `--page-size a4` or on US Letter pages with `--page-size letter`.
         tags: [system]
         justification: |
           Documents are printed on the paper of the reader's region. Letter and A4 cover the regions that the
-          tool serves.
+          tool serves, and an explicit option of the user wins over the theme.
         children:
           - PrintMark-Cli-PageSize
         tests:
@@ -162,6 +165,90 @@ sections:
           - PrintMark-Cli-CompileOptions
         tests:
           - PrintMarkTool_MetadataOptions_Provided_WrittenToPdf
+
+      - id: PrintMark-Tool-DocumentProperties
+        title: >-
+          The tool shall set any metadata key of the document with `--meta key=value`, and let the values of `--title`,
+          `--author`, `--subject`, `--keywords`, and `--language` and of `--meta` win over the metadata of the project
+          and of the Markdown files.
+        tags: [system]
+        justification: |
+          A build knows what the files cannot: the version, the date, and the number of the build. Command-line values
+          that win over the project let the same project produce each release without editing a file.
+        children:
+          - PrintMark-Cli-CompileOptions
+        tests:
+          - PrintMarkTool_NativeProject_GlobAndMeta_CompilesInOrderReproducibly
+
+      - id: PrintMark-Tool-Project
+        title: >-
+          The tool shall compile a document from a native project file or a Pandoc defaults file given with `--project`
+          or as the only input, in the order and with the parts, metadata, themes, and output name that it states, with
+          the options of the command line applied over it.
+        tags: [system]
+        justification: |
+          Controlled documents consist of many files and many settings that belong together. Compiling from the project
+          file makes the command short, the build repeatable, and the same project usable by the library and the tool.
+        children:
+          - PrintMark-Program-Project
+          - PrintMark-Cli-Project
+        tests:
+          - PrintMarkTool_NativeProject_GlobAndMeta_CompilesInOrderReproducibly
+          - PrintMarkTool_PandocDefaults_WorkingFolderPathsAndStrict_WarnsOrFails
+
+      - id: PrintMark-Tool-Theme
+        title: >-
+          The tool shall style the document with the theme files given with `--theme` (more than once to layer them),
+          over the built-in theme and the themes of the project, and shall report an error of a theme file.
+        tags: [system]
+        justification: |
+          An organization keeps its look in a theme file. Choosing the theme from the command line lets one project be
+          built in several looks (for example a draft and a release) and lets plain Markdown files use a theme without a
+          project file.
+        children:
+          - PrintMark-Cli-Theme
+        tests:
+          - PrintMarkTool_ThemeOption_Provided_StylesTheDocumentAndReportsBadThemes
+
+      - id: PrintMark-Tool-PdfA
+        title: >-
+          The tool shall write a PDF/A-3 file when `--pdfa` names a conformance level, and shall report a value that is
+          not a level.
+        tags: [system]
+        justification: |
+          Archives and regulators accept long-term documents in PDF/A, so the choice must be available to a build
+          without editing the project.
+        children:
+          - PrintMark-Cli-PdfA
+        tests:
+          - PrintMarkTool_PdfAAndAttachSourcesOptions_Provided_IdentifyFileAndEmbedSources
+
+      - id: PrintMark-Tool-AttachSources
+        title: >-
+          The tool shall embed the Markdown source files in the PDF file when `--attach-sources` is given.
+        tags: [system]
+        justification: |
+          A record that carries its own source can be rebuilt and audited without a search for the files; the choice
+          must
+          be available to a build without editing the project.
+        children:
+          - PrintMark-Cli-AttachSources
+        tests:
+          - PrintMarkTool_PdfAAndAttachSourcesOptions_Provided_IdentifyFileAndEmbedSources
+
+      - id: PrintMark-Tool-Strict
+        title: >-
+          The tool shall, with `--strict`, treat the warnings of a project (such as an unresolved link or anchor or an
+          ignored key) as errors, exit with code 1, and write no PDF file, and shall keep exit code 0 for the same
+          warnings without the flag.
+        tags: [system]
+        justification: |
+          A build that must be clean must be able to fail on a link that points nowhere, which would otherwise be
+          printed as plain text and found by a reader.
+        children:
+          - PrintMark-Cli-Strict
+        tests:
+          - PrintMarkTool_PandocDefaults_WorkingFolderPathsAndStrict_WarnsOrFails
 
       - id: PrintMark-Tool-Layout
         title: The tool shall justify the body text when `--justify` is given.
@@ -315,6 +402,7 @@ sections:
           - PrintMark-Cli-Help
         tests:
           - PrintMarkTool_HelpFlag_Provided_OutputsUsageInformation
+          - PrintMarkTool_Help_ListsProjectOptions
 
       - id: PrintMark-Tool-HelpTopics
         title: The tool shall list its help topics when run with the `help` command.

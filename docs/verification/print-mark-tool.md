@@ -6,7 +6,8 @@ that compiles Markdown files into a PDF file with the PrintMark library.
 ## Verification Approach
 
 System-level verification uses end-to-end integration tests that invoke the tool as a real process via the `Runner.Run`
-helper in `IntegrationTests.cs`, in the project `DemaConsulting.PrintMark.Tool.Tests`. Each test exercises the full
+helper in `IntegrationTests.cs` and `ProjectIntegrationTests.cs`, in the project `DemaConsulting.PrintMark.Tool.Tests`.
+Each test exercises the full
 stack (argument parsing, dispatch, compilation, and output) and validates both the exit code and the console output. The
 tests treat the tool as a black box and assert only on observable results; no internal implementation details are
 assumed. The tests of the subsystems and units sit beside them in the same project.
@@ -305,3 +306,40 @@ and the output is one JSON document that names the tool and lists exactly the ro
 command example of every card is run against the built tool in a scratch folder; each run gives the exit code and output
 fragment that its card states, and at least one command example exists. This scenario is tested by
 `PrintMarkTool_HelpExamples_AllCommandExamples_GiveStatedResults`.
+
+### Project Mode And The Document Options
+
+The scenarios of `ProjectIntegrationTests.cs` and the option scenario of `IntegrationTests.cs` verify `--project`,
+`--meta`, `--theme`, `--pdfa`, `--attach-sources`, and `--strict`. Each runs the tool as a process in a scratch folder,
+so the path rules that depend on the working folder are the real ones.
+
+**PrintMarkTool_NativeProject_GlobAndMeta_CompilesInOrderReproducibly**: A native project in a subfolder lists a file
+and a pattern, names its output from the metadata, and is compiled twice with `--meta version=1.2.3`; both runs exit
+with code 0, the output is named from the metadata with the version of the command line, the chapters follow the file in
+sorted order, and the two files are identical byte for byte. This scenario is tested by
+`PrintMarkTool_NativeProject_GlobAndMeta_CompilesInOrderReproducibly`.
+
+**PrintMarkTool_PandocDefaults_WorkingFolderPathsAndStrict_WarnsOrFails**: A Pandoc defaults file whose paths are
+relative to the working folder is compiled; the tool exits with code 0, names the ignored keys as a warning and a note,
+and writes a PDF file with the title and numbered sections. With `--strict` the same input exits with code 1, names the
+project in the error, and writes no file. This scenario is tested by
+`PrintMarkTool_PandocDefaults_WorkingFolderPathsAndStrict_WarnsOrFails`.
+
+**PrintMarkTool_ThemeOption_Provided_StylesTheDocumentAndReportsBadThemes**: Plain Markdown is compiled with
+`--number-headings`, once with a theme file that sets the heading number format and once without; only the first file
+prints the numbers in the theme format. A theme with an unknown key is named in the report and the document is still
+written, with exit code 0. This scenario is tested by
+`PrintMarkTool_ThemeOption_Provided_StylesTheDocumentAndReportsBadThemes`.
+
+**PrintMarkTool_PdfAAndAttachSourcesOptions_Provided_IdentifyFileAndEmbedSources**: `--pdfa a3u --attach-sources` is
+passed; the file identifies itself as PDF/A-3u and embeds the Markdown source as an attachment, a run without the
+options does neither, and a level that does not exist exits with code 1. This scenario is tested by
+`PrintMarkTool_PdfAAndAttachSourcesOptions_Provided_IdentifyFileAndEmbedSources`.
+
+**PrintMarkTool_FileAccessWithin_InputOutsideRoot_IsRefused**: A project in the working folder lists a file outside it
+and `--file-access within` is passed; the tool exits with code 1, names the file, and writes no output. This scenario is
+tested by `PrintMarkTool_FileAccessWithin_InputOutsideRoot_IsRefused`.
+
+**PrintMarkTool_Help_ListsProjectOptions**: `--help` is passed; the usage text names `--project`, `--meta`, `--strict`,
+`--theme`, and the project argument, with exit code 0. This scenario is tested by
+`PrintMarkTool_Help_ListsProjectOptions`.

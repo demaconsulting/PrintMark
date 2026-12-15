@@ -10,12 +10,13 @@ source; traceability to program-level requirements runs through the top-level pr
 PrintMarkTool systems), not directly between repositories. A Shared Package is part of the system that uses it in the
 SysML2 model (`docs/sysml2/model/shared.sysml`).
 
-PrintMark has two Shared Packages so far:
+PrintMark has three Shared Packages so far:
 
 | Shared Package | Used By | Purpose |
 | --- | --- | --- |
-| PdfKit | PrintMarkLibrary | Writes the tagged PDF output and loads and embeds fonts (see *pdf-kit.md*) |
+| PdfKit | PrintMarkLibrary | Writes the tagged PDF output, fonts, navigation, PDF/A-3, and signatures (*pdf-kit.md*) |
 | FileScope | PrintMarkLibrary, PrintMarkTool | Safe file access with a caller-chosen link policy (*file-scope.md*) |
+| CanvasNet | PrintMarkLibrary | Draws SVG pictures and diagrams, decodes rasters (*canvas-net.md*) |
 
 ## Consumption Strategy
 
@@ -27,9 +28,9 @@ PrintMark has two Shared Packages so far:
   this repository that exercise the features end to end (see *Shared Package Verification Evidence*); the direct tests
   of a package are in `test/OtsSoftwareTests`.
 - **Prerelease dependencies.** A package that is a prerelease makes the dependent package a prerelease: a stable
-  `DemaConsulting.PrintMark` cannot be packed while PdfKit or FileScope is a prerelease (the pack step fails with
-  warning NU5104). Releases of PrintMark are prerelease versions until both are released as stable; see the release
-  process in `CONTRIBUTING.md`.
+  `DemaConsulting.PrintMark` cannot be packed while PdfKit, FileScope, or CanvasNet is a prerelease (the pack step fails
+  with warning NU5104). Releases of PrintMark are prerelease versions until all of them are released as stable; see the
+  release process in `CONTRIBUTING.md`.
 - **Upgrades.** The package version is pinned in the project files of the library, the tool, and the test projects (the
   versions of one package must match). Upgrading it requires updating both, re-running the tests, and a review of the
   integration design of the package.

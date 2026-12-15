@@ -18,7 +18,8 @@ sections:
                   and opacity as asked) in the box of the layer, and a rule layer as one thin line or as two lines (a
                   double rule), horizontal or vertical, along its box.
                 justification: |
-                  Color bands, frames, and rules are the basic means of giving a cover or a page its look; the shape must
+                  Color bands, frames, and rules are the basic means of giving a cover or a page its look; the shape
+                  must
                   lie exactly where the theme puts it.
                 tests:
                   - PageLayerPainter_Paint_RectAndRuleLayers_PlaceShapes
@@ -82,7 +83,8 @@ sections:
                   The PageLayerPainter shall draw a layer only on the pages of the side that the layer names (recto or
                   verso) and only when the condition field of the layer has a value.
                 justification: |
-                  Left-hand and right-hand pages carry different decoration in a book, and some layers (a customer logo, a
+                  Left-hand and right-hand pages carry different decoration in a book, and some layers (a customer
+                  logo, a
                   confidentiality notice) must appear only when the document has the matching metadata.
                 tests:
                   - PageLayerPainter_Paint_OnAndWhen_SelectThePages
@@ -106,8 +108,8 @@ sections:
                   A cover or approval page carries the signature lines in a designed place; a box that is too small must
                   be reported instead of silently hiding signers.
                 tests:
-                  - SignatoriesLayer_Box_DrawsBlocksWithBorderAndTagsThem
-                  - SignatoriesLayer_BoxTooSmall_DropsRowsAndWarns
+                  - PrintMarkLibrary_SignatoriesLayer_Box_DrawsBlocksWithBorderAndTagsThem
+                  - PrintMarkLibrary_SignatoriesLayer_BoxTooSmall_DropsRowsAndWarns
 
               - id: PrintMark-PageLayerPainter-HeaderFooterRows
                 title: >-
@@ -116,7 +118,8 @@ sections:
                   standing on the bottom edge at the distance the template gives, with a rule on the content side, with
                   the text outside the structure of the document.
                 justification: |
-                  Running headers and footers carry the title and the page number of every page; they are decoration that
+                  Running headers and footers carry the title and the page number of every page; they are decoration
+                  that
                   assistive technology skips and must stay inside the margins, aligned with the text block.
                 tests:
                   - PageLayerPainter_Paint_HeaderRow_PlacesCellsAndRule

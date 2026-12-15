@@ -47,6 +47,7 @@ header cells that are not left, centered, and right inside the content width, or
 - `PageLayerPainter_Paint_HeaderRow_PlacesCellsAndRule`: the left cell starts at the left margin, the center cell is
   centered, the right cell ends at the right margin, all as header text without a structure element, and the single rule
   has the content width and lies below the text.
-- `SignatoriesLayer_Box_DrawsBlocksWithBorderAndTagsThem` and `SignatoriesLayer_BoxTooSmall_DropsRowsAndWarns` (in
-  `Layout/SignatoriesLayerTests.cs`): the signatory blocks of a layer are drawn in the box with the border and tagged as
-  content, and a box that is too small drops the rows that do not fit and warns.
+- `PrintMarkLibrary_SignatoriesLayer_Box_DrawsBlocksWithBorderAndTagsThem` and
+  `PrintMarkLibrary_SignatoriesLayer_BoxTooSmall_DropsRowsAndWarns` (in `Layout/SignatoriesLayerTests.cs`): the
+  signatory blocks of a layer are drawn in the box with the border and tagged as content, and a box that is too small
+  drops the rows that do not fit and warns.

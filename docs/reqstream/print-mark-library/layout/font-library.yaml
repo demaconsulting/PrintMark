@@ -109,6 +109,8 @@ sections:
                   Kerned text looks professionally set, and line breaking and justification rely on the width of a line
                   being the sum of its words and spaces; an adjustment across a space would make a line wider on the
                   page than it was measured.
+                children:
+                  - PrintMark-Shared-PdfKit-Kerning
                 tests:
                   - FontLibrary_Measure_Kerning_AppliesPairsInsideWordsButNeverAcrossSpaces
                   - FontFace_Pieces_SplitsWordsAndSpaces
@@ -121,7 +123,11 @@ sections:
                   face that was asked for.
                 justification: |
                   Organizations set their documents in their own typefaces; a family that lacks a bold or italic face
-                  must still produce text rather than fail, and a theme must be able to replace a bundled family by name.
+                  must still produce text rather than fail, and a theme must be able to replace a bundled family by
+                  name.
+                children:
+                  - PrintMark-Shared-PdfKit-CffFontSubsets
+                  - PrintMark-Shared-FileScope-TryRead
                 tests:
                   - FontLibrary_Resolve_CustomFamily_WinsOverBundledAndFallsBackToNearestFace
 

@@ -24,6 +24,10 @@ sections:
                   Authors write project and metadata files by hand. A small, predictable language whose values are text
                   that the caller interprets avoids the surprises of implicit typing (a version written as 1.10 must
                   stay 1.10), and positions let every later message point at the text.
+                children:
+                  - PrintMark-OTS-YamlDotNet-EventParser
+                  - PrintMark-OTS-YamlDotNet-ScalarStyles
+                  - PrintMark-OTS-YamlDotNet-Decorations
                 tests:
                   - YamlReader_Read_SimpleMap_GivesScalarsWithPositions
                   - YamlReader_Read_NoneKeyword_PreservedOnlyWhenPlain
@@ -40,6 +44,8 @@ sections:
                   These constructs make a value depend on text elsewhere in the file, or give a key two meanings.
                   Rejecting them keeps a reviewed file equal to what is built and closes the way for alias expansion
                   attacks.
+                children:
+                  - PrintMark-OTS-YamlDotNet-Documents
                 tests:
                   - YamlReader_Read_NullValue_IsRejectedWithAdvice
                   - YamlReader_Read_ForbiddenConstruct_IsRejected
@@ -69,6 +75,9 @@ sections:
                 justification: |
                   A mistake in a file is data, not a programming error: the author needs the file and line, and a
                   failure to read one optional block must not stop the build.
+                children:
+                  - PrintMark-OTS-YamlDotNet-SourceMarks
+                  - PrintMark-OTS-YamlDotNet-SyntaxErrors
                 tests:
                   - YamlReader_Read_MalformedFlowCollection_IsReportedNotThrown
                   - YamlReader_Read_WithOffsetAndWarningSeverity_ShiftsLinesAndSeverity

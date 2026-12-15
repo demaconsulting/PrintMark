@@ -49,14 +49,27 @@ words:
   - DEMA
   - demaconsulting
   - distinguishability
+  - docnumber
+  - docrev
+  - enduml
   - FILESCOPE
+  - GPOS
+  - IDAT
+  - IEND
+  - IHDR
   - inlines
+  - LASTEXITCODE
   - layouter
   - lintmark
   - Markdig
   - ncipollo
   - nestings
   - netstandard
+  - numberlines
+  - pdfa
+  - pdfaid
+  - pdfuaid
+  - PLTE
   - printmark
   - readback
   - SARIF
@@ -64,13 +77,18 @@ words:
   - Setext
   - shopt
   - showable
+  - slnx
   - snupkg
   - sonarscanner
+  - startfrom
+  - startuml
   - subsettable
   - subsetting
   - subtag
   - Syside
   - thirdparty
+  - titlepage
+  - TOCI
   - unencodable
   - unidirectionality
   - unshowable
@@ -98,3 +116,34 @@ ignorePaths:
 # Text that is not words: the XMP packet header must carry the fixed packet identifier of the XMP specification
 ignoreRegExpList:
   - /W5M0MpCehiHzreSzNTczkc9d/
+
+overrides:
+  # The sample projects and the test fixtures are fictional documents: they use invented people, organizations, and
+  # products (the signers of the sample documents, for example). Their names are added only for these files, so the
+  # spelling of everything else is checked as before.
+  - filename: "{samples/**,test/**/Samples/**,test/**/Fixtures/**,.textlint.yaml}"
+    words:
+      - Achterberg
+      - Castellanos
+      - Falk
+      - Ferreira
+      - Haldorsen
+      - Larkfield
+      - Lindgren
+      - Lindqvist
+      - Mapworks
+      - Nakamura
+      - Northlight
+      - Okonkwo
+      - Ostrowski
+      - Oyelaran
+      - Papadakis
+      - Varga
+  # The keyword tables of the highlighter list the names of PowerShell commands and types as written by Microsoft
+  - filename: "{src/DemaConsulting.PrintMark/Highlighting/Languages.cs,.textlint.yaml}"
+    words:
+      - convertfrom
+      - convertto
+      - csplit
+      - pscustomobject
+      - securestring

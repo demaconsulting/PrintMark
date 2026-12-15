@@ -87,6 +87,8 @@ sections:
                 justification: |
                   Theme files are written by people; every way in which one can be unusable must be named rather than
                   leaving a half-read theme, and the version header lets the format change later.
+                children:
+                  - PrintMark-Shared-FileScope-TryRead
                 tests:
                   - ThemeLayers_FromText_HeaderAndShape_AreChecked
                   - ThemeLayers_LoadFile_GoodAndBadFiles_GiveTreeOrProblem

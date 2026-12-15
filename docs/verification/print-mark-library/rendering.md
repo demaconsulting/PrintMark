@@ -90,10 +90,10 @@ contents without its structure, or a kerned word that is drawn with another widt
 - `FigureRendering_Structure_FigureWithAltAndCaptionSibling` and
   `FigureRendering_Structure_DecorativeImage_ArtifactNoFigure` (in `Layout/FigureRenderingTests.cs`): a figure element
   with its alternative text and a caption beside it, and a decorative picture that is an artifact.
-- `TocRendering_Structure_IsTocTociLinkAndAccessible` (in `Navigation/TocRenderingTests.cs`): a table of contents is a
-  `TOC` whose entries are `TOCI` items with links, and the file has no accessibility finding.
-- `SignatureFields_Enabled_AreOnTheSignatureLinesAndTagged` (in `Layout/SignatureFieldTests.cs`): one empty signature
-  field per signer on its signature line, tagged as a form element of its cell.
+- `NavigationSubsystem_TocRendering_Structure_IsTocItemLinkAndAccessible` (in `Navigation/TocRenderingTests.cs`): a
+  table of contents is a `TOC` whose entries are `TOCI` items with links, and the file has no accessibility finding.
+- `PrintMarkLibrary_SignatureFields_Enabled_AreOnTheSignatureLinesAndTagged` (in `Layout/SignatureFieldTests.cs`): one
+  empty signature field per signer on its signature line, tagged as a form element of its cell.
 
 Equivalence of the files of two runtimes is not testable in one test run; it follows from the compressor being the only
 part of the file that the runtime decides.

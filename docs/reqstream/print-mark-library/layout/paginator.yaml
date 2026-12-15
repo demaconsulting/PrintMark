@@ -214,7 +214,8 @@ sections:
                   the size of the page before it), without header, footer, or content, and shall give it a number in its
                   page run or not as the blank policy of the run says.
                 justification: |
-                  A blank page that carries a header looks like an error; whether it counts in the numbering depends on the
+                  A blank page that carries a header looks like an error; whether it counts in the numbering depends on
+                  the
                   publishing convention the author follows.
                 tests:
                   - Paginator_Paginate_PartStartRecto_InsertsBlankPageWithoutFurniture
@@ -287,11 +288,11 @@ sections:
                   Bookmarks and links that jump inside a document are what make a long PDF file navigable; only the
                   layout knows on which page and at which height each heading is.
                 tests:
-                  - Paginator_Paginate_Headings_DefineOneDestinationEach
-                  - Paginator_Paginate_HeadingWithoutAnchor_GetsGeneratedDestination
-                  - Paginator_Paginate_NumberedHeadings_OutlineHasNumberAndText
-                  - Paginator_Paginate_UnnumberedHeadings_OutlineHasTextOnly
-                  - Paginator_Paginate_BookmarkDepthAndSwitch_LimitTheOutline
+                  - NavigationSubsystem_Layout_Headings_DefineOneDestinationEach
+                  - NavigationSubsystem_Layout_HeadingWithoutAnchor_GetsGeneratedDestination
+                  - NavigationSubsystem_Layout_NumberedHeadings_OutlineHasNumberAndText
+                  - NavigationSubsystem_Layout_UnnumberedHeadings_OutlineHasTextOnly
+                  - NavigationSubsystem_Layout_BookmarkDepthAndSwitch_LimitTheOutline
 
               - id: PrintMark-Paginator-LinkDestinations
                 title: >-
@@ -301,7 +302,7 @@ sections:
                   A link to another section or file of the document must jump to the page where the section is, not open
                   an address outside the file.
                 tests:
-                  - Paginator_Paginate_LinkToDestination_HasNodeWithDestination
+                  - NavigationSubsystem_Layout_LinkToDestination_HasNodeWithDestination
 
               - id: PrintMark-Paginator-TocSettling
                 title: >-
@@ -313,7 +314,7 @@ sections:
                   The table of contents shifts the content by its own pages, so its page numbers depend on its own
                   length; wrong page numbers in a table of contents are a defect readers notice at once.
                 tests:
-                  - TocSettling_MultiPageToc_PrintsRealLabels
-                  - TocSettling_RomanFrontRun_ShowsArabicLabelsOfContent
-                  - TocSettling_TooFewPasses_ReportsUnstableAndStillLaysOut
-                  - TocSettling_SameInput_SameLayout
+                  - NavigationSubsystem_TocSettling_MultiPageToc_PrintsRealLabels
+                  - NavigationSubsystem_TocSettling_RomanFrontRun_ShowsArabicLabelsOfContent
+                  - NavigationSubsystem_TocSettling_TooFewPasses_ReportsUnstableAndStillLaysOut
+                  - NavigationSubsystem_TocSettling_SameInput_SameLayout

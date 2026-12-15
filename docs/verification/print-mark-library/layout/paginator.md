@@ -92,15 +92,16 @@ page with the geometry or margins of the wrong template, a wrong label, or an un
   they belong with the part, the title, the section, and the page and page count filled in.
 - `Paginator_Paginate_ContentValign_MovesContentToTheMiddle`: a template with centered content places a single line far
   below the top.
-- `Paginator_Paginate_Headings_DefineOneDestinationEach`,
-  `Paginator_Paginate_HeadingWithoutAnchor_GetsGeneratedDestination`,
-  `Paginator_Paginate_NumberedHeadings_OutlineHasNumberAndText`,
-  `Paginator_Paginate_UnnumberedHeadings_OutlineHasTextOnly`,
-  `Paginator_Paginate_BookmarkDepthAndSwitch_LimitTheOutline`, and
-  `Paginator_Paginate_LinkToDestination_HasNodeWithDestination` (in `Navigation/NavigationLayoutTests.cs`):
+- `NavigationSubsystem_Layout_Headings_DefineOneDestinationEach`,
+  `NavigationSubsystem_Layout_HeadingWithoutAnchor_GetsGeneratedDestination`,
+  `NavigationSubsystem_Layout_NumberedHeadings_OutlineHasNumberAndText`,
+  `NavigationSubsystem_Layout_UnnumberedHeadings_OutlineHasTextOnly`,
+  `NavigationSubsystem_Layout_BookmarkDepthAndSwitch_LimitTheOutline`, and
+  `NavigationSubsystem_Layout_LinkToDestination_HasNodeWithDestination` (in `Navigation/NavigationLayoutTests.cs`):
   destinations, outline entries, bookmark depth, and links to destinations.
-- `TocSettling_MultiPageToc_PrintsRealLabels`, `TocSettling_RomanFrontRun_ShowsArabicLabelsOfContent`,
-  `TocSettling_TooFewPasses_ReportsUnstableAndStillLaysOut`, and `TocSettling_SameInput_SameLayout` (in
-  `Navigation/TocSettlingTests.cs`, which call the paginator directly): the labels that a table of contents prints are
-  the real labels of the pages, also in a roman front run, an unsettled table is a warning that still gives a complete
-  layout, and the layout is repeatable.
+- `NavigationSubsystem_TocSettling_MultiPageToc_PrintsRealLabels`,
+  `NavigationSubsystem_TocSettling_RomanFrontRun_ShowsArabicLabelsOfContent`,
+  `NavigationSubsystem_TocSettling_TooFewPasses_ReportsUnstableAndStillLaysOut`, and
+  `NavigationSubsystem_TocSettling_SameInput_SameLayout` (in `Navigation/TocSettlingTests.cs`, which call the paginator
+  directly): the labels that a table of contents prints are the real labels of the pages, also in a roman front run, an
+  unsettled table is a warning that still gives a complete layout, and the layout is repeatable.

@@ -105,6 +105,43 @@ public class ProjectIntegrationTests
     }
 
     /// <summary>
+    ///     Test that a theme file given with --theme styles a plain Markdown compilation over the built-in theme, and that
+    ///     an unknown key in the theme is reported with the file of the theme without stopping the document.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_ThemeOption_Provided_StylesTheDocumentAndReportsBadThemes()
+    {
+        // Arrange: a theme that numbers headings as 1-1 and a theme with an unknown key
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(folder, "a.md", "# One\n\n## Two\n\ntext\n");
+        Write(folder, "good.theme.yaml", "printmark-theme: 1\nextends: default\nheading-numbers: {format: \"{1}-{2}\", depth: 2}\n");
+        Write(folder, "bad.theme.yaml", "printmark-theme: 1\nextends: default\nbogus-key: 1\n");
+
+        // Act
+        var styled = Runner.RunInDirectory(out _, folder.Path, "dotnet", _dllPath, "a.md", "-o", "styled.pdf", "--theme", "good.theme.yaml", "--number-headings");
+        var plain = Runner.RunInDirectory(out _, folder.Path, "dotnet", _dllPath, "a.md", "-o", "plain.pdf", "--number-headings");
+        var bad = Runner.RunInDirectory(out var badOutput, folder.Path, "dotnet", _dllPath, "a.md", "-o", "bad.pdf", "--theme", "bad.theme.yaml");
+
+        // Assert: the theme changes the numbers, and the bad theme is named in the report next to a finished document
+        Assert.Equal(0, styled);
+        Assert.Equal(0, plain);
+        using (var document = PdfDocument.Open(File.ReadAllBytes(Path.Join(folder.Path, "styled.pdf"))))
+        {
+            Assert.Contains("1-1 Two", PdfFile.AllText(document), StringComparison.Ordinal);
+        }
+
+        using (var document = PdfDocument.Open(File.ReadAllBytes(Path.Join(folder.Path, "plain.pdf"))))
+        {
+            Assert.DoesNotContain("1-1 Two", PdfFile.AllText(document), StringComparison.Ordinal);
+            Assert.Contains("1.1 Two", PdfFile.AllText(document), StringComparison.Ordinal);
+        }
+
+        Assert.Equal(0, bad);
+        Assert.Contains("bad.theme.yaml", badOutput, StringComparison.Ordinal);
+        Assert.True(File.Exists(Path.Join(folder.Path, "bad.pdf")));
+    }
+
+    /// <summary>
     ///     Test that the help text lists the project options.
     /// </summary>
     [Fact]

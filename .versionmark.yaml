@@ -59,6 +59,12 @@ tools:
     command: dotnet tool list
     regex: '(?i)demaconsulting\.fileassert\s+(?<version>\d+\.\d+\.\d+(?:-[a-zA-Z0-9.]+)?)'
 
+  # PrintMark (DemaConsulting.PrintMark.Tool installed as a global tool from the package of the build; it prints its own
+  # version)
+  printmark:
+    command: printmark --version
+    regex: '(?<version>\d+\.\d+\.\d+(?:-[a-zA-Z0-9.]+)?)'
+
   # CanvasNet (DemaConsulting.CanvasNet.Tool from dotnet tool list)
   canvasnet:
     command: dotnet tool list

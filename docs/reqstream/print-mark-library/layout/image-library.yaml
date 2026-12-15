@@ -21,6 +21,9 @@ sections:
                 justification: |
                   Pictures of the document must reach the PDF file exactly as the author made them, and transparency
                   must stay transparent.
+                children:
+                  - PrintMark-Shared-PdfKit-PngImages
+                  - PrintMark-Shared-CanvasNet-RasterPictures
                 tests:
                   - ImageLibrary_TryGetPicture_PlainPng_PassedThrough
                   - ImageLibrary_TryGetPicture_PngWithAlpha_KeepsAlpha
@@ -35,6 +38,8 @@ sections:
                 justification: |
                   Authors use the formats their tools produce; a picture should not be refused because of its encoding
                   when it can be shown.
+                children:
+                  - PrintMark-Shared-CanvasNet-PixelLimit
                 tests:
                   - ImageLibrary_TryGetPicture_Bmp_DecodedToPixels
                   - ImageLibrary_TryGetPicture_PngWithAlpha_KeepsAlpha
@@ -49,6 +54,8 @@ sections:
                 justification: |
                   A vector picture must be sharp in print without drawing more pixels than a page can use, and drawing
                   it again for every use wastes time.
+                children:
+                  - PrintMark-Shared-CanvasNet-VectorPictures
                 tests:
                   - ImageLibrary_TryGetPicture_Svg_DrawnAtResolutionOfPlacedWidth
                   - ImageLibrary_TryGetPicture_Svg_WidthIsCapped
@@ -63,6 +70,8 @@ sections:
                 justification: |
                   Diagrams kept as text next to the prose are easier to maintain and review than exported pictures, and
                   a mistake in one must be reported where the author can find it.
+                children:
+                  - PrintMark-Shared-CanvasNet-Diagrams
                 tests:
                   - ImageLibrary_TryGetPicture_Diagram_DrawnWithoutScope
                   - ImageLibrary_TryGetPicture_InvalidMermaid_DiagramRenderFailed
@@ -75,6 +84,8 @@ sections:
                 justification: |
                   Authors write image paths relative to their Markdown file, projects keep shared artwork in resource
                   folders, and the caller decides which files a document may read.
+                children:
+                  - PrintMark-Shared-FileScope-TryRead
                 tests:
                   - ImageLibrary_TryGetPicture_Lookup_MarkdownFolderThenResourcePathThenAsWritten
                   - ImageLibrary_TryGetPicture_OutsideRoot_Refused
@@ -86,6 +97,8 @@ sections:
                   damaged file, an interlaced PNG, an extension that is not supported), with the reason.
                 justification: |
                   A bad picture must not stop the document, and the author needs a reason that says what to fix.
+                children:
+                  - PrintMark-Shared-CanvasNet-ErrorReporting
                 tests:
                   - ImageLibrary_TryGetPicture_MissingFile_ImageNotFound
                   - ImageLibrary_TryGetPicture_NoScope_ImageNotFound

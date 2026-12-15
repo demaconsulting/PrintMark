@@ -38,6 +38,6 @@ package PrintMarkLibrary_ImageLibrary {
         // SVG, and diagrams are decoded and drawn by CanvasNet
         dependency ImageLibrary to SharedPackages::FileScope;
         dependency ImageLibrary to SharedPackages::PdfKit;
-        dependency ImageLibrary to SharedPackages::CanvasNet;
+        dependency ImageLibrary to SharedPackages::CanvasNetPackage;
     }
 }

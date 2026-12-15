@@ -215,7 +215,8 @@ sections:
               first number for each run of pages) into the PDF file, so that a PDF reader shows the numbers that the
               pages print.
             justification: |
-              A reader that shows page 1 of the preface as "7" cannot be used to find the page that the table of contents
+              A reader that shows page 1 of the preface as "7" cannot be used to find the page that the table of
+              contents
               names; the labels must be those of the printed numbers.
             tests:
               - RenderingSubsystem_Render_PageRunsAndTemplates_WriteLabelsAndPageSizes
@@ -271,7 +272,7 @@ sections:
               Documents that are signed after they are produced need signature fields where the signers sign, and
               assistive technology must be able to reach them.
             tests:
-              - SignatureFields_Enabled_AreOnTheSignatureLinesAndTagged
+              - PrintMarkLibrary_SignatureFields_Enabled_AreOnTheSignatureLinesAndTagged
             children:
               - PrintMark-PdfRenderer-SignatureFields
 
@@ -338,6 +339,6 @@ sections:
             justification: |
               Assistive technology offers to jump through a table of contents when it is tagged as one.
             tests:
-              - TocRendering_Structure_IsTocTociLinkAndAccessible
+              - NavigationSubsystem_TocRendering_Structure_IsTocItemLinkAndAccessible
             children:
               - PrintMark-StructureTagger-TableOfContentsElements

@@ -220,7 +220,7 @@ sections:
             tags: [shared]
             tests:
               - PdfKit_Navigation_OutlineAndNamedDestinations_AreWrittenAndResolvedOnReadBack
-              - PdfRenderer_Render_CrossFileLink_GoesToNamedDestinationOnTheRightPage
+              - NavigationSubsystem_Compile_CrossFileLink_GoesToNamedDestinationOnTheRightPage
 
           - id: PrintMark-Shared-PdfKit-Outlines
             title: >-
@@ -232,7 +232,7 @@ sections:
             tags: [shared]
             tests:
               - PdfKit_Navigation_OutlineAndNamedDestinations_AreWrittenAndResolvedOnReadBack
-              - PdfRenderer_Render_Headings_WriteOutlineWithNumbersAndPages
+              - NavigationSubsystem_Compile_Headings_WriteOutlineWithNumbersAndPages
 
           - id: PrintMark-Shared-PdfKit-PageLabels
             title: >-
@@ -285,4 +285,4 @@ sections:
             tags: [shared]
             tests:
               - PdfKit_Signing_EmptySignatureField_IsAWidgetOnThePageAndNamesAreUnique
-              - SignatureFields_Enabled_AreOnTheSignatureLinesAndTagged
+              - PrintMarkLibrary_SignatureFields_Enabled_AreOnTheSignatureLinesAndTagged

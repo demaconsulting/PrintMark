@@ -355,7 +355,7 @@ public class PrintMarkCompilerProjectTests
     public void PrintMarkCompiler_CompileProject_PdfA_FollowsProjectAndOptionsWin()
     {
         // Arrange
-        const string Yaml = "printmark: 1\nfiles: [a.md]\npdfa: a3a\nmetadata: {title: P, date: 2026-11-30}\n";
+        const string Yaml = "printmark: 1\nfiles: [a.md]\n" + "pdfa: a3a\nmetadata: {title: P, date: 2026-11-30}\n";
 
         // Act
         using var fromProject = Build(Yaml, "# A\n\ntext\n", out var projectResult);

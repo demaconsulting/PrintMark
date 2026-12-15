@@ -20,6 +20,17 @@ of the glyphs, the rectangles of the page content, the metadata, and the finding
 platform requirements are proven by the compile scenario that writes a file, on each operating system and target
 framework.
 
+The system requirements that concern projects, themes, navigation, and the larger content constructs (the project
+file, the Pandoc import, the metadata layers, themes, page templates, header fields, page numbering, part starts,
+tables, images, diagrams, numbering, code highlighting, admonitions, the table of contents, bookmarks, cross-file
+links, signatories, the revision history, attachments, PDF/A, and custom fonts) are verified the same way, by scenarios
+that compile a project that is written to a scratch folder (or Markdown text) and read the PDF file back. The new
+scenarios are in `PrintMarkLibraryFeatureTests.cs`, and several are the system-level classes of the Layout and
+Rendering areas that compile whole projects: `PageFlowTests.cs`, `ThemedProjectTests.cs`, `SignatoryTests.cs`,
+`SignatoriesLayerTests.cs`, `SignatureFieldTests.cs`, `PageLayerTests.cs`, and `PdfAAttachmentTests.cs`. A test of a
+subsystem or a unit is never cited from here; the tests of those levels are named in the verification documents of the
+subsystem and the unit.
+
 ## Test Environment
 
 - **Framework**: xUnit v3 running under the .NET SDK on the Microsoft Testing Platform
@@ -207,3 +218,63 @@ with an independent reader.
   (`PrintMark-Lib-InvalidArguments`): No sources, a null source, repeated names, a missing output (a null stream, a
   stream that cannot be written, and a null or empty path), and invalid options are rejected with argument exceptions
   and nothing is written.
+
+### Project, Theme, Navigation, and Content Scenarios
+
+The following scenarios, in `PrintMarkLibraryFeatureTests.cs`, verify the system requirements that arrived with
+projects, themes, and navigation. Each writes a project or Markdown text, compiles it through the public API, and
+reads the PDF file back.
+
+- `PrintMarkLibrary_ProjectFile_PartsMetadataAndOutput_CompileInOrder` (`PrintMark-Lib-ProjectFile`): A project with a
+  contents part, a body of a file and a pattern, and a revision history compiles to the file that the output template
+  names; the parts follow each other in the listed order and the title is in the file. A project with an unknown key
+  gives a diagnostic with the file and the line of the key.
+- `PrintMarkLibrary_PandocImport_DefinitionAndTitle_CompileWithMetadata` (`PrintMark-Lib-PandocImport`): A Pandoc
+  defaults file and its title file compile with the title, author, and language of the title file and numbered
+  sections, and the key that has no meaning (`template`) is reported.
+- `PrintMarkLibrary_MetadataLayers_FrontMatterProjectAndOptions_WinInThatOrder` (`PrintMark-Lib-MetadataLayers`): The
+  same title and author in the front matter, the project, and the options resolve to the value of the highest level,
+  the resolved title is in the header and in the file properties, and the front matter is not printed.
+- `PrintMarkLibrary_Tables_PipeTable_IsTaggedWithHeaderAndDataCells` (`PrintMark-Lib-Tables`): A pipe table of 150 rows
+  continues over pages; the structure has one table with two header cells and every data cell once, the header is
+  repeated on the next page as decoration, and the accessibility checker reports nothing.
+- `PrintMarkLibrary_Images_PngFigure_IsTaggedWithAlternativeTextAndCaption` (`PrintMark-Lib-Images`): A picture next to
+  the Markdown file is a numbered figure with its caption; a picture that is missing is reported with its file and line
+  and replaced by text.
+- `PrintMarkLibrary_Diagrams_MermaidFence_IsDrawnAsFigureWithCaption` (`PrintMark-Lib-Diagrams`): A Mermaid fence is a
+  figure with its caption and its source is not printed.
+- `PrintMarkLibrary_FigureTableNumbering_Captions_AreNumberedAndListed` (`PrintMark-Lib-FigureTableNumbering`): Two
+  diagrams and a table are numbered per kind in order and appear in the list of figures and the list of tables.
+- `PrintMarkLibrary_CodeHighlighting_FenceOptions_ReachThePdfWithoutChangingTheCode` (`PrintMark-Lib-CodeHighlighting`):
+  A C# fence with line numbers, a first line, and a caption prints the caption, the numbers from the first line, the
+  unchanged code, and at least four different colors.
+- `PrintMarkLibrary_Admonitions_NoteAndWarning_AreBoxedWithTitles` (`PrintMark-Lib-Admonitions`): A note and a warning
+  show their titles and texts on filled boxes, and the file stays accessible.
+- `PrintMarkLibrary_TableOfContents_TocPart_ListsHeadingsWithPageNumbersAsLinks` (`PrintMark-Lib-TableOfContents`): A
+  contents part lists three headings with a link each, and the number printed for the last one is the page of its
+  heading.
+- `PrintMarkLibrary_Bookmarks_Headings_AreOutlineWithNamedDestinations` (`PrintMark-Lib-Bookmarks`): The outline lists
+  both headings at their levels and pages, and a link of the document goes to the destination of the second heading.
+- `PrintMarkLibrary_CrossFileLinks_FileAnchor_IsInternalLinkAndStrictModeReportsMissingTargets`
+  (`PrintMark-Lib-CrossFileLinks`): A link to a heading of another file is an internal link, a link to a file outside
+  the document is an external link on the base address, and a link to a missing heading is a warning that strict mode
+  makes an error.
+
+The remaining system requirements of this group cite scenarios of the existing system-level classes that compile whole
+projects, which are named in the requirements:
+
+- `ThemedProject_SampleTheme_DrawsFurnitureRulesAndMirroredFrame` and
+  `ThemedProject_BadTemplates_ReportPm0023AndWidthMismatch` (`PrintMark-Lib-Themes`),
+  `ThemedProject_Parts_UseTheirTemplatesAndCountTogether` and `PageFlow_LandscapePart_HasItsOwnMediaBox`
+  (`PrintMark-Lib-PageTemplates`), and `ThemedProject_SectionField_FollowsLevelOneHeadings`
+  (`PrintMark-Lib-HeaderFields`).
+- `PageFlow_PageRuns_WriteLabelsAndCountPerRun` and `PageFlow_NoPageRuns_NoLabels_CoverCountsAsPageOne`
+  (`PrintMark-Lib-PageNumbering`), and `PageFlow_StartRecto_InsertsCountedBlankVerso` and
+  `PageFlow_EachFile_MakesOnePartPerFileWithBlankVersos` (`PrintMark-Lib-PartTemplates`).
+- `PrintMarkLibrary_Signatories_*` and `PrintMarkLibrary_SignatureFields_Enabled_AreOnTheSignatureLinesAndTagged`
+  (`PrintMark-Lib-Signatories`), and `PrintMarkLibrary_Revisions_*` (`PrintMark-Lib-RevisionHistory`).
+- `Attachments_Sources_AreEmbeddedAsAssociatedFiles` and `Attachments_Project_EmbedsSourcesProjectFilesAndExtraFiles`
+  (`PrintMark-Lib-Attachments`), and `PdfA_Level_IdentifiesTheFileAndPassesTheCheckers` and
+  `PdfA_Default_LeavesTheOutputAsItWas` (`PrintMark-Lib-PdfA`).
+- `ThemedProject_CustomFont_IsLoadedAndUsed_AndBadFontIsPm0018` and
+  `ThemedProject_CustomCffFont_IsSubsetWithoutDiagnostic` (`PrintMark-Lib-CustomFonts`).

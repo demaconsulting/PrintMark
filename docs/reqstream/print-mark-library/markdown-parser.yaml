@@ -247,6 +247,7 @@ sections:
               - MarkdownParser_Parse_Table_BecomesTableBlockWithoutDiagnostics
             children:
               - PrintMark-OTS-Markdig-PipeTables
+              - PrintMark-OTS-Markdig-GridTables
 
           - id: PrintMark-MarkdownParser-TableCaptions
             title: >-
@@ -320,6 +321,8 @@ sections:
             justification: |
               Notes and warnings are how technical documents set apart what the reader must not miss; the syntax is the
               fenced div that Pandoc users already write.
+            children:
+              - PrintMark-OTS-Markdig-CustomContainers
             tests:
               - MarkdownParser_Parse_FencedDiv_BecomesAdmonition
 

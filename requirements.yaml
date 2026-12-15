@@ -13,15 +13,35 @@ includes:
   - docs/reqstream/print-mark-library/markdown-parser.yaml
   - docs/reqstream/print-mark-library/document-model.yaml
   - docs/reqstream/print-mark-library/compiler.yaml
+  - docs/reqstream/print-mark-library/project.yaml
+  - docs/reqstream/print-mark-library/project/yaml-reader.yaml
+  - docs/reqstream/print-mark-library/project/project-file.yaml
+  - docs/reqstream/print-mark-library/project/project-loader.yaml
+  - docs/reqstream/print-mark-library/project/pandoc-import.yaml
+  - docs/reqstream/print-mark-library/project/document-metadata.yaml
+  - docs/reqstream/print-mark-library/navigation.yaml
+  - docs/reqstream/print-mark-library/navigation/anchor-slug.yaml
+  - docs/reqstream/print-mark-library/navigation/link-targets.yaml
+  - docs/reqstream/print-mark-library/code-highlighter.yaml
   - docs/reqstream/print-mark-library/theming.yaml
   - docs/reqstream/print-mark-library/theming/theme.yaml
   - docs/reqstream/print-mark-library/theming/built-in-theme.yaml
+  - docs/reqstream/print-mark-library/theming/theme-binder.yaml
+  - docs/reqstream/print-mark-library/theming/theme-layers.yaml
+  - docs/reqstream/print-mark-library/theming/page-template.yaml
+  - docs/reqstream/print-mark-library/theming/field-template.yaml
   - docs/reqstream/print-mark-library/layout.yaml
   - docs/reqstream/print-mark-library/layout/font-library.yaml
   - docs/reqstream/print-mark-library/layout/line-breaker.yaml
   - docs/reqstream/print-mark-library/layout/block-layouter.yaml
   - docs/reqstream/print-mark-library/layout/paginator.yaml
   - docs/reqstream/print-mark-library/layout/page-layout.yaml
+  - docs/reqstream/print-mark-library/layout/table-layouter.yaml
+  - docs/reqstream/print-mark-library/layout/image-library.yaml
+  - docs/reqstream/print-mark-library/layout/signatory-model.yaml
+  - docs/reqstream/print-mark-library/layout/page-numbering.yaml
+  - docs/reqstream/print-mark-library/layout/page-layer-painter.yaml
+  - docs/reqstream/print-mark-library/layout/box-math.yaml
   - docs/reqstream/print-mark-library/rendering.yaml
   - docs/reqstream/print-mark-library/rendering/pdf-renderer.yaml
   - docs/reqstream/print-mark-library/rendering/structure-tagger.yaml
@@ -35,11 +55,13 @@ includes:
   - docs/reqstream/print-mark-tool/self-test.yaml
   - docs/reqstream/print-mark-tool/self-test/validation.yaml
   - docs/reqstream/ots/markdig.yaml
+  - docs/reqstream/ots/yaml-dot-net.yaml
   - docs/reqstream/ots/liberation-fonts.yaml
   - docs/reqstream/ots/help-cards.yaml
   - docs/reqstream/ots/test-results.yaml
   - docs/reqstream/shared/pdf-kit.yaml
   - docs/reqstream/shared/file-scope.yaml
+  - docs/reqstream/shared/canvas-net.yaml
   - docs/reqstream/ots/tools/xunit.yaml
   - docs/reqstream/ots/tools/reqstream.yaml
   - docs/reqstream/ots/tools/apimark.yaml
