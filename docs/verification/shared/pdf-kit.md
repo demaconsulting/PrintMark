@@ -11,10 +11,12 @@ of this repository that use the real package, never a mock or test double. The t
 - **Direct tests of the package** in `test/OtsSoftwareTests/`: `LiberationFontsTests.cs` loads the bundled fonts, checks
   their coverage, measures text, and saves a PDF document and reads it back with the text extractor of PdfKit;
   `PdfKitTests.cs` builds small documents with PdfKit directly, introduces one defect at a time, and reads the saved
-  files back with PdfKit's own readers (the accessibility checker, the logical structure, the text extractor, and the
-  document information).
-- **Tests of the features through PrintMark**: the features used for drawing, links, metadata, and reproducibility are
-  proven by the tests of the Rendering units (`PdfRendererTests`, `StructureTaggerTests`), of the Compiler unit, and of
+  files back with PdfKit's own readers (the accessibility checker, the logical structure, the text extractor, the
+  outline, the page labels, the embedded files, the PDF/A checker, the annotations, and the document information). It
+  also covers kerning, CFF subsets, PNG files, and the signature fields of the signing package.
+- **Tests of the features through PrintMark**: the features used for drawing, links, metadata, navigation, attachments,
+  PDF/A, signature fields, and reproducibility are proven by the tests of the Rendering units (`PdfRendererTests`,
+  `StructureTaggerTests`), of the Compiler unit, and of
   the system (`PrintMarkLibraryTests`), which render documents and read the files back with the same readers.
 
 The tests prove that PrintMark gets what it needs from the package; they do not re-verify the internals of the package.
@@ -122,3 +124,49 @@ content (the stream-compression scenario above). Tested by `PdfKit_Save_SameDocu
 `PdfKit_Save_IndependentBuildsOfSameContent_GiveIdenticalBytes`, `PdfKit_Save_DatesOnlyWhenSet_AndStillReproducible`,
 `PdfRenderer_Render_SameLayout_GivesIdenticalBytes`, and
 `PrintMarkLibrary_Deterministic_SameInputTwice_GivesIdenticalBytes`.
+
+**Kerning** (`PrintMark-Shared-PdfKit-Kerning`): a word with kerning pairs (`AVATAR`) is measured narrower with
+kerning than without, a word without pairs is measured the same, and the distance that the drawn word advances (read
+back from the glyph positions of the saved file) equals the width measured with the same setting; kerning never reaches
+across a space in the way PrintMark draws text. Tested by
+`PdfKit_Kerning_MeasuredAndDrawnText_PairsNarrowWordsAndDrawingMatchesMeasure`,
+`PdfRenderer_Render_KernedWord_DrawnAdvanceEqualsMeasuredWidth`, and
+`PdfRenderer_Render_KernedText_NoKerningAcrossSpaces`.
+
+**CFF Font Subsets** (`PrintMark-Shared-PdfKit-CffFontSubsets`): an OpenType font with CFF outlines is loaded, reports
+the CFF outline format and that it can be subset, kerns (`GPOS` pairs), and is saved as a `CIDFontType0C` subset, so
+that the whole file is far smaller than the font. Tested by
+`PdfKit_FontSubsets_OpenTypeFontWithCffOutlines_IsKernedAndEmbeddedAsSubset`,
+`PdfRenderer_Render_CffFont_KernedAndSubsettable`, and `ThemedProject_CustomCffFont_IsSubsetWithoutDiagnostic`.
+
+**PNG Images** (`PrintMark-Shared-PdfKit-PngImages`): a plain PNG file is accepted with its size, a file with an alpha
+channel and an interlaced file are refused with the error code of their reason, a file with a damaged checksum is
+refused as malformed, and decoded pixels make an image. The PNG files are built by the test from scratch. Tested by
+`PdfKit_Image_PngFiles_AcceptsPlainPngAndRefusesTheRestWithErrorCodes`,
+`ImageLibrary_TryGetPicture_PngSubset_PassesThroughWhatPdfKitTakesAndDecodesTheRest`, and
+`ImageLibrary_TryGetPicture_DamagedPng_ReportedAsDamaged`.
+
+**Named Destinations** (`PrintMark-Shared-PdfKit-NamedDestinations`) and **Outlines**
+(`PrintMark-Shared-PdfKit-Outlines`): three pages with two named destinations and three outline items (one with a
+child) are saved and read back; the items keep their titles, nesting, and open state, and each leads to the right page,
+the named ones through their names. Tested by
+`PdfKit_Navigation_OutlineAndNamedDestinations_AreWrittenAndResolvedOnReadBack`,
+`PdfRenderer_Render_Headings_WriteOutlineWithNumbersAndPages`, and
+`PdfRenderer_Render_CrossFileLink_GoesToNamedDestinationOnTheRightPage`.
+
+**Page Labels** (`PrintMark-Shared-PdfKit-PageLabels`): a roman range, an arabic range that restarts at one, and a range
+with a prefix give each of seven pages the expected label. Tested by
+`PdfKit_PageLabels_RangesWithStylesPrefixAndStart_GiveEachPageItsLabel` and
+`PageFlow_PageRuns_WriteLabelsAndCountPerRun`.
+
+**Embedded Files** (`PrintMark-Shared-PdfKit-EmbeddedFiles`) and **PDF/A-3** (`PrintMark-Shared-PdfKit-PdfA3`): a file
+is embedded with its name, media type, description, relationship, and fixed dates; read back it has the same bytes and a
+valid checksum; the document that carries it is identified as PDF/A-3 with the level asked for, keeps its PDF/UA
+identification, and passes the PDF/A checker. Tested by
+`PdfKit_Attachments_EmbeddedFileAndPdfA3_AreReadBackAndPassTheChecker`,
+`Attachments_Sources_AreEmbeddedAsAssociatedFiles`, and `PdfA_Level_IdentifiesTheFileAndPassesTheCheckers`.
+
+**Signature Fields** (`PrintMark-Shared-PdfKit-SignatureFields`): an empty signature field is a widget on the page that
+it was added to, at its rectangle, is a signature field with its name, and a second field of the same name is refused.
+Tested by `PdfKit_Signing_EmptySignatureField_IsAWidgetOnThePageAndNamesAreUnique` and
+`SignatureFields_Enabled_AreOnTheSignatureLinesAndTagged`.

@@ -49,11 +49,11 @@ Every tool is pinned to an exact version. The list below is the complete set; a 
 
 Table: Pinned third-party components and their versions
 
-| Component | Version | Purpose | Licence |
+| Component | Version | Purpose | License |
 | :-------------------- | :------- | :----------------------------- | :-------- |
 | Real-time kernel | 10.5.1 | Task scheduling and timers | MIT |
 | Network stack | 2.8.0 | Ethernet and IPv4 services | BSD-3 |
-| Filesystem driver | 1.4.2 | Wear-levelled flash storage | MIT |
+| Filesystem driver | 1.4.2 | Wear-leveled flash storage | MIT |
 | Crypto library | 3.9.1 | Image verification | Apache-2.0 |
 | Command shell | 0.9.7 | Serial service console | MIT |
 | JSON parser | 4.2.0 | Configuration import | MIT |
@@ -67,7 +67,7 @@ Table: Pinned third-party components and their versions
 | Memory allocator | 2.6.2 | Fixed-block pools | MIT |
 | Watchdog service | 1.5.0 | Supervised restart | Proprietary |
 | Diagnostics module | 4.4.1 | Self-test and fault codes | Proprietary |
-| Network time client | 1.7.3 | Clock synchronisation | BSD-2 |
+| Network time client | 1.7.3 | Clock synchronization | BSD-2 |
 | Web interface | 6.1.0 | Status pages | Proprietary |
 | Certificate store | 2.0.2 | Trusted certificates | Proprietary |
 | Update agent | 3.3.0 | Field update installer | Proprietary |
@@ -77,7 +77,7 @@ Table: Pinned third-party components and their versions
 The release is built from a tagged commit. The tag name has the form `ocu-3.4.0`, and the commit it names must be on
 the main line and must have passed the full test suite.
 
-```
+```text
 git checkout ocu-3.4.0
 git describe --tags --exact-match
 ```
@@ -110,7 +110,7 @@ version report script. The report is attached to the build record.
 Run the build script once for each board. The script writes the images to the output folder and prints a checksum for
 each of them.
 
-```
+```text
 ./build.sh --board standard --release
 ./build.sh --board extended --release
 ```

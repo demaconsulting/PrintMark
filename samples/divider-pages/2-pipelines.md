@@ -1,7 +1,7 @@
 ## Stages and their promises
 
 Each stage takes an input, produces an output, and promises something about it. The compile stage promises that the
-code builds; the test stage promises that the behaviour is unchanged; the package stage promises that the artifact can
+code builds; the test stage promises that the behavior is unchanged; the package stage promises that the artifact can
 be installed on a clean machine.
 
 When a stage cannot keep its promise it fails loudly and names the reason. A pipeline that fails quietly is worse than
@@ -30,7 +30,7 @@ and always key the cache on the content of the inputs, never on the date.
 - Cache compiled output only within one run.
 - Never cache test results.
 
-```
+```text
 cache-key = hash(lock-file) + tool-version
 ```
 

@@ -13,12 +13,15 @@
      This file is distributed in packages and relative links will not resolve. -->
 
 PrintMark compiles Markdown files into print-ready, tagged PDF documents in pure C#, without Pandoc, a headless
-browser, or WeasyPrint. It is a .NET library (`DemaConsulting.PrintMark`) and a command-line tool (`printmark`) built
-on [DemaConsulting.PdfKit][link-pdfkit] and [Markdig][link-markdig], for automated documentation builds and regulated
-compliance workflows.
+browser, or WeasyPrint. A project file joins the Markdown files into one document with a cover, a table of contents,
+revision history, and signature blocks, and a YAML theme sets the page templates, headers, footers, and styles. It is a
+.NET library (`DemaConsulting.PrintMark`) and a command-line tool (`printmark`), for automated documentation builds and
+regulated compliance workflows. It is built on [DemaConsulting.PdfKit][link-pdfkit] (PDF writing),
+[Markdig][link-markdig] (Markdown parsing), [YamlDotNet][link-yamldotnet] (project and theme files),
+[DemaConsulting.FileScope][link-filescope] (safe file access), and [CanvasNet][link-canvasnet] (diagrams).
 
-The diagram below shows how the tool or your application calls the library, which turns Markdown files and options into
-a tagged PDF file and diagnostics.
+The diagram below shows how the tool or your application calls the library, which turns Markdown files, a project, and
+options into a tagged PDF file and diagnostics.
 
 ![Architecture of PrintMark: the printmark tool or an application calls the Compiler of the library, which runs the
 Markdown parser, the layout engine, and the PDF renderer, and returns a tagged PDF file, the page count, and
@@ -28,22 +31,24 @@ diagnostics][architecture]
 
 PrintMark provides:
 
-- 📄 **Markdown to PDF**: Turns Markdown into paginated PDF files on US Letter or A4 pages
-- 📚 **Several Files, One Document**: Joins Markdown files in the order you give them
-- ✍️ **Rich Text**: Headings, emphasis, strikethrough, code, lists, quotations, code blocks, and horizontal rules
-- 🔗 **Clickable Links**: Writes `http`, `https`, and `mailto` links as links in the PDF file
-- 🏷️ **Tagged PDF**: Records headings, paragraphs, lists, quotations, code, and links as PDF structure that the
-  PdfKit PDF/UA checker accepts
-- 🔤 **Embedded Fonts**: Bundles and embeds Liberation fonts, so the output does not depend on installed fonts
-- 🧾 **Header, Footer, and Metadata**: Prints the title and "Page N of M" and records title, author, subject, keywords,
-  and language
-- 🔢 **Numbered Headings and Justified Text**: Optional, with one option each
-- ♻️ **Reproducible Output**: The same input and options give the same bytes on the same .NET runtime
-- ⚠️ **Diagnostics, Not Failures**: Tables, images, HTML, and footnotes fall back to readable text and are reported with
-  stable `PM` codes
-- 🖥️ **Command-Line Tool**: `printmark book.md -o book.pdf`, with built-in help cards for people and AI agents
-- ✅ **Self-Validation**: `printmark --validate` compiles a sample document and saves TRX or JUnit results for CI
-- 💬 **IntelliSense and API Reference**: XML documentation and a Markdown API reference ship in the library package
+- 📄 **Markdown to PDF**: Turns Markdown into paginated, print-ready PDF files on US Letter or A4 pages
+- 📚 **Projects**: A `printmark.yaml` joins files into one document with a cover, contents, lists of tables and
+  figures, a revision history, and signatories
+- 🎨 **YAML Themes**: Page templates with headers, footers, fields, covers, background layers, margins, and styles
+- 📊 **Tables, Figures, and Diagrams**: Pipe and grid tables, captioned PNG and JPEG figures, and Mermaid, PlantUML,
+  Vega-Lite, and SVG diagrams
+- 💻 **Code Highlighting**: C#, PowerShell, JSON, YAML, and XML, with line numbers, highlighted lines, and captions
+- 🔗 **Links and Bookmarks**: Links between files and headings, clickable contents, and a PDF outline
+- 🏷️ **Tagged and Accessible**: PDF/UA structure and embedded Liberation fonts, so the output does not depend on
+  installed fonts
+- 🗄️ **PDF/A-3**: `--pdfa a3u` with the Markdown sources and project files embedded as attachments
+- ✍️ **Signatures**: Signature blocks and signature fields, with invisible anchors for e-signature services such as
+  DocuSign
+- 📥 **Pandoc Import**: Reads a Pandoc `definition.yaml` defaults file and reports the keys it cannot use
+- ♻️ **Reproducible and Verifiable**: The same input gives the same bytes, and `printmark --validate` saves TRX or
+  JUnit results for CI
+- ⚠️ **Diagnostics, Not Failures**: Stable `PM` codes for every problem; HTML and footnotes fall back to readable text
+- 🖥️ **Tool and Library**: `printmark book.md -o book.pdf`, help cards for people and AI agents, and a documented API
 - 🔄 **Modern .NET**: Works with .NET 10 and .NET 11 on Windows, Linux, and macOS
 - 🛡️ **Continuous Compliance**: CI generates evidence using [Continuous Compliance][link-continuous-compliance]
 
@@ -72,11 +77,49 @@ printmark guide.md --output guide.pdf
 # Several files, in this order, on A4 pages with a title and numbered headings
 printmark intro.md usage.md -o manual.pdf --title "User Manual" --page-size a4 --number-headings
 
+# Document properties, a fixed language, and justified text
+printmark guide.md -o guide.pdf --author "A. Writer" --keywords "manual,build" --language de-DE --justify
+
 # Check that the tool works on this machine
 printmark --validate
 ```
 
-The tool prints diagnostics for Markdown it cannot render, such as tables and images, and exits `0` unless there is
+For a document with a cover, a contents page, and its own look, write a project file, and optionally a theme file. A
+project lists the parts of the document; a theme defines the page templates, headers, footers, and styles (name it in
+the project with `theme: [guide.theme.yaml]`, or on the command line with `--theme`). The folder
+[samples][link-samples] has five complete projects with their themes, each with the command that builds it:
+
+```yaml
+# printmark.yaml
+printmark: 1
+output: guide.pdf
+metadata:
+  title: Gateway Guide
+  author: A. Writer
+  company: Example Corp
+parts:
+  - {id: cover, kind: cover}
+  - {id: contents, kind: toc, title: Contents, depth: 2, start: next}
+  - {id: guide, files: [intro.md, usage.md], start: next}
+```
+
+```bash
+# Build a project (paths in it are relative to the project folder)
+printmark --project printmark.yaml
+
+# Add a theme file after the project's themes, embed the sources, and write PDF/A-3u; warnings become errors
+printmark printmark.yaml --theme brand.theme.yaml --pdfa a3u --attach-sources --strict -o build/guide.pdf
+
+# Set metadata values from the command line
+printmark printmark.yaml --meta docnumber=GW-0042 --meta status=Released
+```
+
+The PDF file gets a creation date only from the `SOURCE_DATE_EPOCH` environment variable or a `date` in the metadata
+(PDF/A and attachments record 1970-01-01 without one), so the same input always gives the same file. A Pandoc
+`definition.yaml` defaults file can be given in place of a `printmark.yaml`; keys that PrintMark cannot use are
+reported.
+
+The tool prints diagnostics for Markdown it cannot render, such as HTML and footnotes, and exits `0` unless there is
 an error such as a missing input file, which exits `1`.
 
 Choose how the tool treats symbolic links and junctions with `--file-access` (`follow`, the default, `within`, or
@@ -106,6 +149,23 @@ Console.WriteLine($"{result.PageCount} pages");
 foreach (Diagnostic diagnostic in result.Diagnostics)
 {
     Console.WriteLine($"{diagnostic.Severity} {diagnostic.Code}: {diagnostic.Message}");
+}
+```
+
+To compile a project (the library takes the files, the metadata, and the themes from the project file), load it first
+and check it for errors:
+
+```csharp
+using DemaConsulting.FileScope;
+using DemaConsulting.PrintMark;
+
+using var scope = Scope.Trusted();
+PrintMarkProject project = PrintMarkProject.Load(scope, "printmark.yaml");
+if (!project.HasErrors)
+{
+    // The output path comes from the 'output' key of the project; pass a path to override it
+    CompileResult result = new PrintMarkCompiler().Compile(project, scope);
+    Console.WriteLine($"{result.PageCount} pages");
 }
 ```
 
@@ -172,6 +232,9 @@ Version 1.1. The license text ships in both NuGet packages, and the PDF files em
 
 <!-- Link References -->
 [link-filescope]: https://github.com/demaconsulting/FileScope
+[link-canvasnet]: https://github.com/demaconsulting/CanvasNet
+[link-yamldotnet]: https://github.com/aaubry/YamlDotNet
+[link-samples]: https://github.com/demaconsulting/PrintMark/tree/main/samples
 [link-forks]: https://github.com/demaconsulting/PrintMark/network/members
 [link-stars]: https://github.com/demaconsulting/PrintMark/stargazers
 [link-contributors]: https://github.com/demaconsulting/PrintMark/graphs/contributors
@@ -187,9 +250,9 @@ Version 1.1. The license text ships in both NuGet packages, and the PDF files em
 [link-liberation]: https://github.com/liberationfonts/liberation-fonts
 [link-contributing]: https://github.com/demaconsulting/PrintMark/blob/main/CONTRIBUTING.md
 [link-guide]: https://github.com/demaconsulting/PrintMark/blob/main/docs/user_guide/introduction.md
-[link-guide-cli]: https://github.com/demaconsulting/PrintMark/blob/main/docs/user_guide/introduction.md#command-line-usage
-[link-guide-library]: https://github.com/demaconsulting/PrintMark/blob/main/docs/user_guide/introduction.md#library-usage
-[link-guide-markdown]: https://github.com/demaconsulting/PrintMark/blob/main/docs/user_guide/introduction.md#supported-markdown
-[link-guide-diagnostics]: https://github.com/demaconsulting/PrintMark/blob/main/docs/user_guide/introduction.md#diagnostics
-[link-guide-accessibility]: https://github.com/demaconsulting/PrintMark/blob/main/docs/user_guide/introduction.md#accessibility
-[link-guide-reproducible]: https://github.com/demaconsulting/PrintMark/blob/main/docs/user_guide/introduction.md#reproducible-output
+[link-guide-cli]: https://github.com/demaconsulting/PrintMark/blob/main/docs/user_guide/command-line.md
+[link-guide-library]: https://github.com/demaconsulting/PrintMark/blob/main/docs/user_guide/library.md
+[link-guide-markdown]: https://github.com/demaconsulting/PrintMark/blob/main/docs/user_guide/markdown.md
+[link-guide-diagnostics]: https://github.com/demaconsulting/PrintMark/blob/main/docs/user_guide/diagnostics.md
+[link-guide-accessibility]: https://github.com/demaconsulting/PrintMark/blob/main/docs/user_guide/pdf-output.md#accessibility
+[link-guide-reproducible]: https://github.com/demaconsulting/PrintMark/blob/main/docs/user_guide/pdf-output.md#reproducible-output

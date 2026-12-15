@@ -1,4 +1,5 @@
 using Markdig;
+using Markdig.Extensions.CustomContainers;
 using Markdig.Extensions.EmphasisExtras;
 using Markdig.Extensions.Footnotes;
 using Markdig.Extensions.Tables;
@@ -15,14 +16,16 @@ namespace OtsSoftwareTests;
 public class MarkdigTests
 {
     /// <summary>
-    ///     The Markdig configuration PrintMark uses: CommonMark plus strikethrough, bare-URL links, pipe tables,
-    ///     footnotes, and YAML front matter.
+    ///     The Markdig configuration PrintMark uses: CommonMark plus strikethrough, bare-URL links, pipe tables (with the
+    ///     column widths inferred from the separator), grid tables, footnotes, custom containers, and YAML front matter.
     /// </summary>
     private static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder()
         .UseEmphasisExtras(EmphasisExtraOptions.Strikethrough)
         .UseAutoLinks()
-        .UsePipeTables()
+        .UsePipeTables(new PipeTableOptions { InferColumnWidthsFromSeparator = true })
+        .UseGridTables()
         .UseFootnotes()
+        .UseCustomContainers()
         .UseYamlFrontMatter()
         .Build();
 
@@ -215,6 +218,61 @@ public class MarkdigTests
         Assert.True(rows[0].IsHeader);
         Assert.False(rows[1].IsHeader);
         Assert.All(rows, row => Assert.Equal(2, row.OfType<TableCell>().Count()));
+    }
+
+    /// <summary>
+    ///     Proves that the pipe-table extension reports the alignment that the separator row gives each column and a
+    ///     relative width for each column that follows from the length of its separator.
+    /// </summary>
+    [Fact]
+    public void Markdig_Parse_PipeTableSeparator_GivesAlignmentAndRelativeWidths()
+    {
+        // Act: a left, a centered, and a right aligned column, the last with a much longer separator
+        var document = Markdown.Parse("| a | b | c |\n|:--|:-:|-------------:|\n| 1 | 2 | 3 |\n", Pipeline);
+
+        // Assert
+        var table = Assert.IsType<Table>(Assert.Single(document));
+        Assert.Equal(
+            [TableColumnAlign.Left, TableColumnAlign.Center, TableColumnAlign.Right],
+            table.ColumnDefinitions.Select(column => column.Alignment));
+        Assert.True(table.ColumnDefinitions[2].Width > table.ColumnDefinitions[0].Width);
+        Assert.True(table.ColumnDefinitions[0].Width > 0);
+    }
+
+    /// <summary>
+    ///     Proves that the grid-table extension produces a table of rows and cells with a header row that the double line
+    ///     marks.
+    /// </summary>
+    [Fact]
+    public void Markdig_Parse_GridTables_ProducesRowsAndCells()
+    {
+        // Act: a grid table with a header row and one body row
+        var document = Markdown.Parse("+---+---+\n| a | b |\n+===+===+\n| 1 | 2 |\n+---+---+\n", Pipeline);
+
+        // Assert: one table, the row above the double line is the header, and every row has two cells
+        var table = Assert.IsType<Table>(Assert.Single(document));
+        var rows = table.OfType<TableRow>().ToList();
+        Assert.Equal(2, rows.Count);
+        Assert.True(rows[0].IsHeader);
+        Assert.False(rows[1].IsHeader);
+        Assert.All(rows, row => Assert.Equal(2, row.OfType<TableCell>().Count()));
+    }
+
+    /// <summary>
+    ///     Proves that the custom-container extension produces a container block with the text after the opening fence as
+    ///     its info and the blocks between the fences as its children.
+    /// </summary>
+    [Fact]
+    public void Markdig_Parse_CustomContainers_ProducesContainerWithInfoAndChildren()
+    {
+        // Act
+        var document = Markdown.Parse("::: warning\nTake care.\n:::\n", Pipeline);
+
+        // Assert
+        var container = Assert.IsType<CustomContainer>(Assert.Single(document));
+        Assert.Equal("warning", container.Info);
+        var paragraph = Assert.IsType<ParagraphBlock>(Assert.Single(container));
+        Assert.Contains("Take care.", paragraph.Inline?.FirstChild?.ToString() ?? string.Empty, StringComparison.Ordinal);
     }
 
     /// <summary>

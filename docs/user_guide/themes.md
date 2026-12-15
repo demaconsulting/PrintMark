@@ -1,0 +1,363 @@
+# Themes
+
+A theme decides how a document looks: the colors, the fonts, the style of every kind of block, and the pages with their
+headers, footers, and covers. A theme is a YAML file, and PrintMark layers several of them, so a theme for a whole
+organization can be refined by a theme for one document. This chapter describes the theme keys that style the content.
+*Page Templates and Numbering* describes the pages.
+
+## A Theme File
+
+A theme file starts with the version line, then any of these keys:
+
+```yaml
+---
+printmark-theme: 1
+name: Orchid
+extends: default
+palette: {ink: "#1A1A1A", accent: "#1D3557"}
+typography: {kerning: true, justify: false, widows: 2, orphans: 2}
+heading-numbers: {format: "{1}.{2}.{3}", depth: 3}
+styles:
+  body: {size: 10.5, color: $ink}
+  h1: {size: 18, color: $accent}
+page-templates:
+  default:
+    margins: {top: 1in, bottom: 1in, left: 1in, right: 1in}
+```
+
+| Key | Meaning |
+| ------------------- | --------------------------------------------------------------------------------- |
+| `printmark-theme` | Required; this release reads `1` |
+| `name` | A name for people; it is not used for anything else |
+| `extends` | `default` for the built-in theme, or the path of another theme file |
+| `palette` | Named colors |
+| `fonts` | Custom font families |
+| `typography` | Kerning, justification, widow lines, and orphan lines |
+| `heading-numbers` | The format and depth of section numbers |
+| `navigation` | The bookmarks of the PDF file and the table of contents, see *Links, Contents, and Bookmarks* |
+| `signatories` | The signature blocks, see *Signatories, Revisions, and Attachments* |
+| `revisions` | The revision history, see *Signatories, Revisions, and Attachments* |
+| `styles` | The style of every kind of block |
+| `defaults` | The page templates that parts use when they name none |
+| `page-templates` | The pages, see *Page Templates and Numbering* |
+
+Every theme file extends something: a theme with no `extends` still builds on the built-in theme, because the built-in
+theme is the lowest layer of every document. Write `extends: default` to say so, or `extends: base.theme.yaml` to build
+on another file, whose path is relative to the theme file. A chain of themes may be at most eight deep, and a theme that
+extends itself, directly or through the others, is an error (`PM0020`).
+
+## Layering
+
+PrintMark builds the theme of a document by merging layers, from the lowest to the highest:
+
+1. The built-in `default` theme.
+2. The theme files of the project, in the order of its `theme` list, each preceded by the chain that it extends.
+3. The theme files of the command line, in the order of the `--theme` options.
+4. The `heading-numbers` of the project, when it enables them.
+5. The `overrides` of the project.
+6. The command-line options `--page-size`, `--justify`, and `--number-headings`.
+
+Layers are merged before anything is checked, so a layer can change one value deep in a tree without repeating the rest:
+maps merge by key, a scalar or a list replaces the value below it, and the word `none` removes whatever the lower layers
+have. A list of `layers` in a page template is merged by `id` instead of replaced: a layer with the `id` of a lower
+layer is merged over it, so `{id: banner, enabled: false}` switches a layer off, and every other layer is appended.
+
+```yaml
+# base.theme.yaml
+styles:
+  h1: {size: 20, color: "#1D3557"}
+  h2: {size: 15}
+```
+
+```yaml
+# report.theme.yaml
+extends: base.theme.yaml
+styles:
+  h1: {size: 24}        # the color of the base theme stays
+  h2: none              # back to the built-in h2
+```
+
+A wrong value is an error (`PM0012`) with the file and line, and a project with an error is not compiled. A key that
+PrintMark does not know is a warning (`PM0013`) that names the closest known key, for example "Unknown key 'colors' in
+the style 'body'; it is ignored. Did you mean 'color'?". Keys that start with `x-` are never reported. A key that a
+later release will honor is a warning (`PM0017`) and its value is ignored: `letter-spacing` and `text-transform` of a
+style, and `content.columns` of a page template. PrintMark has no multi-column flow.
+
+## Colors and Lengths
+
+A color is `#RRGGBB`, six hexadecimal digits, or `$name` for a color of the palette. The palette is read from the merged
+layers, so a theme can use a name that a lower theme defines:
+
+```yaml
+palette: {ink: "#1F2933", accent: "#1B4F72"}
+styles:
+  h1: {color: $accent}
+```
+
+Quote a color in YAML, because `#` starts a comment. A length is a number with a unit: `12` or `12pt` for points,
+`0.5in`, `10mm`, `2cm`, or `45%` of a reference length, such as the width of the page or of the content. The `em` unit,
+a multiple of the font size, is valid for spacing only. Sizes and spacing in `styles` are plain numbers in points.
+
+## Fonts
+
+PrintMark bundles three families, `Liberation Sans`, `Liberation Serif`, and `Liberation Mono`, each in regular, bold,
+italic, and bold italic. A style chooses a family with `font`. The `fonts` key adds families of your own:
+
+```yaml
+fonts:
+  Inter:
+    regular: fonts/Inter-Regular.otf
+    bold: fonts/Inter-Bold.otf
+    italic: fonts/Inter-Italic.otf
+    bold-italic: fonts/Inter-BoldItalic.otf
+styles:
+  body: {font: Inter}
+  h1: {font: Inter}
+```
+
+The name under `fonts` is the family name for `font`, and it is not case-sensitive. A family needs a `regular` face; the
+other faces are optional. When a style asks for a face that the family lacks, PrintMark uses, in order, the other slant
+of the same weight, the regular weight, and the regular face. A custom family replaces a bundled family with the same
+name. A font name that is neither bundled nor defined is an error (`PM0018`).
+
+Face files are TrueType (`.ttf`) or CFF OpenType (`.otf`) files. Their paths are relative to the theme file and are then
+looked up in the `resource-path` of the project, and they are read through the file scope, so the file access policy
+applies. Both kinds are subset, so the PDF file embeds only the glyphs that the document shows. A few cases are reported
+as `PM0018`:
+
+- A file that cannot be read, is not a font, or uses a feature that the PDF library does not support is an error. A font
+  collection (`.ttc`) is not supported: use a single font file.
+- A font whose license forbids embedding is an error, because a PDF file that embeds fonts needs the right to do so.
+- A font whose license forbids subsetting is embedded whole, and a note gives its size, because it makes the file
+  larger.
+
+Put the `fonts` of a theme in the theme file, not in `overrides`, so that the paths are made relative to a known folder.
+
+## Typography
+
+| Key | Meaning |
+| ------------ | ----------------------------------------------------------------------------------------- |
+| `kerning` | `true` (the default) applies the kerning pairs of the font when measuring and drawing |
+| `justify` | `true` stretches the lines of the body text to the full width; default `false`; also `--justify` |
+| `widows` | The fewest lines of a paragraph that may stand alone at the top of a page, 1 to 10; default 2 |
+| `orphans` | The fewest lines of a paragraph that may stand alone at the bottom of a page, 1 to 10; default 2 |
+
+## Heading Numbers
+
+```yaml
+heading-numbers: {enabled: true, format: "{1}.{2}.{3}", depth: 3}
+```
+
+`enabled` turns the numbers on, which the `heading-numbers` key of a project and `--number-headings` do as well.
+`format` is the pattern of the number of the deepest level, where `{1}` to `{6}` are the counters of the levels. The
+number of a heading of level `n` is the pattern up to `{n}`, so a level-2 heading in `{1}.{2}.{3}` is `2.1`. The default
+pattern is `{1}.{2}.{3}.{4}.{5}.{6}`. Pattern text between the counters, such as the dots, is yours to change: `{1}-{2}`
+gives `2-1`. `depth` is the deepest level that is numbered, 1 to 6; deeper headings have no number. The headings of a
+part with `numbered: false` have no numbers.
+
+## Styles
+
+The `styles` key holds one entry for every kind of block, and as many named styles of your own as you want. A style that
+a document does not use costs nothing.
+
+### Text Styles
+
+Every style that sets text accepts these keys:
+
+| Key | Meaning |
+| --------------- | -------------------------------------------------------------------------------------- |
+| `font` | A bundled family or a family of `fonts` |
+| `size` | The size in points, 1 to 400 |
+| `color` | `#RRGGBB` or `$name` |
+| `line-height` | The distance between baselines as a multiple of the size, 0.5 to 5 |
+| `bold`, `italic` | `true` or `false` |
+
+A style for a block of text, which is the body, the headings `h1` to `h6`, the table of contents styles, and any named
+style, adds:
+
+| Key | Meaning |
+| ----------------- | ---------------------------------------------------------------------------------------- |
+| `space-before` | The space above the block in points, 0 to 1000; it collapses with the space below the block before |
+| `space-after` | The space below the block in points |
+| `align` | `left`, `center`, `right`, or `justify` |
+| `keep-with-next` | `true` keeps the block on the page of the block after it; headings do by default |
+| `start` | For a heading style: `any`, `next` (a new page), `recto`, or `verso` (a new right-hand or left-hand page) |
+
+A heading style with `start: next` makes every heading of that level start a page, which is how a book gets a page per
+chapter. `start: recto` starts it on a right-hand page, and PrintMark inserts a blank page when needed.
+
+### The Built-in Styles
+
+| Style | Applies to | Built-in values |
+| ------------------- | ------------------------------------- | ------------------------------------------------ |
+| `body` | Paragraphs, and the text of lists and quotes | Liberation Sans 11 pt, line height 1.45, 8 pt after |
+| `h1` to `h6` | Headings | Bold, 26, 21, 17, 14, 12, and 11 pt |
+| `code` | Code blocks, and the font of code spans | Liberation Mono 10 pt, panel `#F3F4F6`, padding 6 |
+| `quote` | Block quotations | Bar 3 pt, indent 18 pt, text color `#3F4752` |
+| `list` | Bulleted and numbered lists | Indent 20 pt, bullets for three levels |
+| `rule` | Horizontal rules | 0.75 pt, color `#C9CED6` |
+| `link` | Links | Color `#0B57D0`, underlined |
+| `table` | Tables | See below |
+| `caption` | Captions of tables, figures, and listings | 9.5 pt, color `#3F4752` |
+| `figure` | Figures | Centered, caption below, at most 80% of the content height |
+| `admonitions` | Boxes made with `:::` | `note`, `tip`, `important`, `warning`, `caution` |
+| `furn` | The text of headers and footers | Liberation Sans 9 pt, color `#4B5563` |
+| `toc-title`, `toc-1` to `toc-6` | The table of contents | See *Links, Contents, and Bookmarks* |
+
+The built-in palette is `ink` `#1F2328`, `muted` `#3F4752`, `running` `#4B5563`, `link` `#0B57D0`, `panel` `#F3F4F6`,
+`hairline` `#C9CED6`, and `bar` `#9CA3AF`. All text colors keep a contrast of at least 4.5 to 1 against white paper.
+
+### Code, Quotes, Lists, Rules, and Links
+
+```yaml
+styles:
+  code:
+    font: Liberation Mono
+    size: 9
+    background: "#F3F4F6"
+    padding: 6
+    highlight: "#FFF3B8"
+    line-number-color: "#5F6672"
+    number: true
+    label: "Listing {n}: "
+    tokens: {keyword: "#B3262E", type: "#6639BA", string: "#0A3069", comment: "#57606A"}
+  quote: {color: "#3F4752", bar-color: "#9CA3AF", bar-width: 3, indent: 18}
+  list: {indent: 20, bullets: ["\u2022", "\u25E6", "\u25AA"], item-spacing: 2, loose-item-spacing: 8}
+  rule: {color: "#C9CED6", thickness: 0.75, space-before: 10, space-after: 14}
+  link: {color: "#0B57D0", underline: true}
+```
+
+| Style | Keys beyond the text keys |
+| ----------- | ---------------------------------------------------------------------------------------------- |
+| `code` | `background`, `padding`, spacing, `tokens`, `highlight`, `line-number-color`, `number`, `label` |
+| `quote` | `color`, `bar-color`, `bar-width`, `indent`, `space-before`, `space-after` |
+| `list` | `indent`, `bullets`, `item-spacing`, `loose-item-spacing`, `space-before`, `space-after` |
+| `rule` | `color`, `thickness`, `space-before`, `space-after` |
+| `link` | `color`, `underline` |
+
+The `tokens` of `code` give the colors of the kinds of token that the highlighter finds: `keyword`, `type`, `string`,
+`comment`, `number`, `preprocessor`, `property`, `tag`, `variable`, and `punctuation`. A kind with no color uses the
+color of the code text. The defaults are chosen to be readable on the light panel. `highlight` is the background of
+lines that a fence highlights, `line-number-color` is the color of line numbers, and `number` and `label` control the
+numbered captions of listings; `{n}` is the number. The `bullets` list gives the marker of each nesting level, and a
+deeper level starts the list again.
+
+### Tables
+
+```yaml
+styles:
+  table:
+    size: 9
+    line-height: 1.25
+    header-fill: $accent
+    header-color: "#FFFFFF"
+    header-bold: true
+    stripe-fill: "#EAF0F7"
+    borders: horizontal
+    border-color: "#B8C4D4"
+    header-rule-width: 0
+    padding: [3.5, 5]
+    caption: above
+    space-before: 4
+    space-after: 12
+```
+
+| Key | Meaning | Built-in value |
+| ------------------------- | --------------------------------------------------------------- | ------------------ |
+| text keys | The text of the cells | 9.5 pt, line height 1.3 |
+| `header-fill` | The fill of the header cells; `none` for no fill | `#E8ECF1` |
+| `header-color` | The color of the header text | The text color |
+| `header-bold` | Whether the header text is bold | `true` |
+| `header-size` | The size of the header text | The cell size |
+| `stripe-fill` | The fill of every second body row; `none` for none | `#F6F7F9` |
+| `borders` | `horizontal`, `grid`, `box`, or `none` | `horizontal` |
+| `border-color` | The color of the lines between cells | `#C9CED6` |
+| `border-width` | The width of those lines in points | 0.5 |
+| `outer-border-width` | The width of the outer lines of the table | 0.75 |
+| `header-rule-width` | The width of the line under the header; 0 for none | 1.0 |
+| `header-rule-color` | The color of that line | `#1F2328` |
+| `padding` | One number, or two (vertical and horizontal), in points | 3 and 5 |
+| `width` | `full` fills the width, `auto` is as wide as the content needs | `full` |
+| `space-before`, `space-after` | The space around the table | 8 and 12 |
+| `repeat-header` | Repeats the header on every page that continues the table | `true` |
+| `caption` | `above` or `below` | `above` |
+| `number` | Whether table captions are numbered | `true` |
+| `label` | The label before the number; `{n}` is the number | `Table {n}: ` |
+
+`horizontal` draws the outer top and bottom lines, a line between rows, and the header rule, and no vertical lines.
+`grid` boxes every cell, `box` draws a frame around the whole table, and `none` draws no lines.
+
+### Captions and Figures
+
+```yaml
+styles:
+  caption: {size: 9, color: "#52606D", space-before: 6, space-after: 4, label-bold: true}
+  figure: {align: center, caption: below, max-height: 70%, space-before: 6, space-after: 10, dpi: 300}
+```
+
+The `caption` style takes the text keys, `space-before`, `space-after`, `align`, and `label-bold`, which makes the label
+and number ("Table 1: ") bold. Unless the style gives `align`, a figure caption follows the alignment of the figure and
+a table caption is left aligned. The `figure` style takes:
+
+| Key | Meaning | Built-in value |
+| ------------------- | -------------------------------------------------------------------- | ------------ |
+| `align` | `left`, `center`, or `right` for a picture narrower than the content | `center` |
+| `max-height` | The tallest a picture may be: a length above zero, or at most 100% of the content height | `80%` |
+| `caption` | `above` or `below` | `below` |
+| `number` | Whether figure captions are numbered | `true` |
+| `label` | The label before the number | `Figure {n}: ` |
+| `space-before`, `space-after` | The space around the figure | 8 and 12 |
+| `dpi` | The resolution of a diagram or SVG that is drawn into pixels, 36 to 1200 | 300 |
+| `max-pixel-width` | The most pixels across for such a picture, 64 to 8192 | 3600 |
+
+### Admonitions
+
+```yaml
+styles:
+  admonitions:
+    note: {bar: $accent, title-color: $accent}
+    risk: {fill: "#FEF2F2", border: "#FECACA", bar: "#DC2626", title: Risk, title-color: "#991B1B"}
+```
+
+An entry is named for the kind that a document writes after `:::`, and has `fill`, `border`, `bar`, `title`, and
+`title-color`. An entry for a built-in kind changes only the keys that it gives. An entry for a new kind adds the kind;
+`::: risk` then prints a box with the title "Risk". A new kind that gives no `title` has no title line, unless the
+document writes one with a `title` attribute. The built-in kinds are `note`, `tip`, `important`, `warning`, and
+`caution`, with these bar colors: blue, green, purple, amber, and red.
+
+### Custom Styles
+
+Any other name under `styles` is a custom style with the text keys and the block keys. It is used by name: a header or
+footer cell, a text layer, and the group headings of signature blocks use `style: name`. A style that a page template
+names must exist, or the template is an error.
+
+```yaml
+styles:
+  cover-title: {font: Liberation Sans, size: 34, bold: true, color: $accent, line-height: 1.1, space-after: 10}
+```
+
+## Default Templates
+
+The `defaults` key says which page template a part uses when it names none:
+
+```yaml
+defaults:
+  parts: {content: body, cover: cover, back-cover: back-cover, toc: toc}
+  blank-template: blank
+```
+
+The built-in values are `body`, `cover`, `back-cover`, and `toc` (the last is used by the lists as well).
+`blank-template` names the template of the blank pages that PrintMark inserts to make a part start on a given side. A
+part that names a template which the theme does not define is an error (`PM0023`), and so is a `blank-template` that is
+not defined, as soon as a blank page is needed.
+
+## Using a Theme from the Command Line
+
+A theme can be tried without a project:
+
+```bash
+printmark guide.md -o guide.pdf --theme themes/report.theme.yaml --page-size a4
+```
+
+The `--theme` option is repeatable, and the files apply in the order given, after the themes of a project and below its
+`overrides`.

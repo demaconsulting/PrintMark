@@ -1,0 +1,95 @@
+# PDF Output
+
+This chapter describes what the PDF file that PrintMark writes contains beyond the pages: the accessibility structure,
+the PDF/A identification, the embedded fonts, the document properties, and the promise that the same input gives the
+same file.
+
+## Accessibility
+
+Every PDF file that PrintMark writes is tagged. The file records the structure of the document: headings, paragraphs,
+lists with their markers, block quotations, code blocks, links with their link annotations, tables with their header
+cells, figures with their alternative text, captions, table of contents entries, and signature fields. Page decoration,
+such as the header, the footer, rules, quote bars, code backgrounds, and layers that are marked as artifacts, is
+recorded as decoration that assistive technology skips. The file also records the title and the language, and shows the
+title in the title bar of a PDF reader.
+
+Heading levels in the tags never skip a level and always start at level 1, whatever the Markdown does: a document that
+starts with `##`, or goes from `#` to `###`, still gets a valid heading structure, while the visual size of each
+heading follows the level written in the source. A picture that has alternative text or a caption is a figure with that
+text; a picture that has neither is decoration. The text colors of the built-in theme keep a contrast of at least 4.5 to
+1 against the white paper, and a theme of your own should do the same.
+
+After writing a file, the compiler runs the PDF/UA checker of DemaConsulting.PdfKit over it and reports each finding as
+a warning with the code `PM0011`. The checker is not a full PDF/UA validator, so a clean result means that the checks it
+makes pass, and not that the file is certified as conforming to PDF/UA. The language that screen readers use is the
+`language` of the metadata, `en-US` by default.
+
+## PDF/A-3
+
+PDF/A is a standard for archiving documents. Choose a conformance level with the `pdfa` key of the project, or with
+`--pdfa` on the command line, which wins:
+
+```yaml
+pdfa: a3u
+```
+
+| Level | Meaning |
+| ------ | --------------------------------------------------------------------------------------------- |
+| `none` | No PDF/A identification; the default |
+| `a3b` | PDF/A-3b: the visual appearance can be reproduced |
+| `a3u` | PDF/A-3u: level B, plus a Unicode mapping of all text |
+| `a3a` | PDF/A-3a: level B, plus a tagged structure and Unicode text |
+
+PrintMark writes the identification and the document-level entries that PDF/A requires, embeds every font, tags the
+structure, and records the creation and modification date. Part 3 of the standard allows the associated files that
+`attachments` embeds, so a PDF/A-3 file can carry its Markdown sources. After writing the file, the compiler asks the
+PDF/A checker of DemaConsulting.PdfKit about it and reports each finding as a warning (`PM0034`), or as an error in a
+strict project, in which case no file is written. The checker finds common problems but is not a full validator.
+
+PDF/A needs a date that is part of the file. PrintMark takes it from the `SOURCE_DATE_EPOCH` environment variable of the
+tool, or from the `date` metadata, for example `date: 2026-11-30`. When neither is given, 1970-01-01 is recorded so that
+the output stays reproducible, and a note says so (`PM0033`). Set a date for a document that people will keep.
+
+A document that combines `pdfa` with empty signature fields is reported (`PM0032`): the fields have no appearance, which
+PDF/A requires of a visible field.
+
+## Document Properties
+
+The title, author, subject, keywords, and language come from the metadata, see *Metadata and Fields*, and are written to
+the document information of the file. The creation date is written only when it is known:
+from `SOURCE_DATE_EPOCH`, from the library option `CreationDate`, or, with PDF/A or attachments, from the `date`
+metadata.
+
+## Fonts
+
+PrintMark bundles the Liberation Fonts (Sans, Serif, and Mono, each in regular, bold, italic, and bold italic) and
+embeds the characters it uses as subsets in every PDF file, so the output does not depend on the fonts that are
+installed on the machine that compiles it. Fonts of your own, TrueType or CFF, are subset in the same way, see *Themes*.
+The fonts cover Latin, Greek, and Cyrillic text, the common punctuation, and many symbols. The status symbols that tools
+write in reports are replaced by similar characters (`PM0035`), and any other character that no font has becomes a
+question mark (`PM0008`), see *Writing Markdown*.
+
+The Liberation Fonts are licensed under the SIL Open Font License, Version 1.1. Their license text, the author list, and
+a note on their provenance are in the `licenses/thirdparty` folder of both NuGet packages. PrintMark itself is licensed
+under the MIT License.
+
+## Reproducible Output
+
+PrintMark never reads the clock, the machine name, the user name, or a random value, so the same sources and options
+give the same bytes on the same .NET runtime. The PDF file records a creation date only when you set one. The tool sets
+it from the `SOURCE_DATE_EPOCH` environment variable, which is the number of whole seconds since 1970-01-01 UTC, so that
+a rebuild of a documentation set gives the same files:
+
+```bash
+SOURCE_DATE_EPOCH=1700000000 printmark guide.md --output guide.pdf
+```
+
+The names of the destinations in the file come from the position of a Markdown file in the document, not from its path,
+so the same content gives the same file wherever the project is stored. The names of attachments are paths relative to
+the folder in which the build runs, and every attachment carries the fixed date of the file, so run a build that embeds
+files from the same folder when you need identical bytes. Two .NET runtimes can compress the streams of a file
+differently, so the output of .NET 10
+and .NET 11 is equivalent (the same text, structure, and pages once decoded) but not necessarily byte-identical. On one
+runtime, the same input and options always give the same bytes. The self-validation test `PrintMark_DeterministicOutput`
+checks this on the machine where it runs. In the library, `CompileOptions.CompressStreams = false` gives a larger file
+that is identical on every runtime.

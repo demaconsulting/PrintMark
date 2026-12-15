@@ -32,7 +32,7 @@ The notebook began as a list of tasks and became a record of changes. After a fe
 had missed: the first frost came later each year, the beans did best in the bed nearest the wall, and the pale squash
 sulked whenever it was crowded.
 
-```
+```text
 12 May  Beans up at the wall end.
 19 May  Squash moved. Roots small.
 ```

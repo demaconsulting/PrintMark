@@ -1,12 +1,14 @@
 ---
 # PdfKit Shared Package Requirements
 #
-# Requirements for the DemaConsulting.PdfKit.Core package, which PrintMark uses to write PDF documents. PdfKit is
-# produced by another repository of the same program, so these requirements name only the advertised features that
+# Requirements for the DemaConsulting.PdfKit.Core and DemaConsulting.PdfKit.Signing packages, which PrintMark uses to
+# write PDF documents. PdfKit is produced by another repository of the same program, so these requirements name only
+# the advertised features that
 # PrintMark relies on, never the internal design of the package. Each one is a child of the PrintMarkLibrary requirement
-# that uses the feature, and is verified by tests of this repository that exercise the feature end to end (the font
-# features, the accessibility checker, and the structure, compression, and reproducibility features by the tests in
-# test/OtsSoftwareTests, the others by the tests of the Rendering units and of the system).
+# that uses the feature, and is verified by tests of this repository that exercise the feature end to end: directly by
+# the tests in test/OtsSoftwareTests (the font features, the accessibility checker, the structure, compression, and
+# reproducibility features, kerning, CFF subsets, PNG files, navigation, page labels, embedded files, PDF/A-3, and
+# signature fields), and additionally by the tests of the Rendering units and of the system.
 
 sections:
   - title: Shared Package Requirements
@@ -163,3 +165,124 @@ sections:
               - PdfKit_Save_DatesOnlyWhenSet_AndStillReproducible
               - PdfRenderer_Render_SameLayout_GivesIdenticalBytes
               - PrintMarkLibrary_Deterministic_SameInputTwice_GivesIdenticalBytes
+
+          - id: PrintMark-Shared-PdfKit-Kerning
+            title: >-
+              PdfKit shall measure the width of text with or without the pair kerning of a font, and shall draw text
+              with the same kerning, so that the distance that drawn text advances equals the width measured with the
+              same setting.
+            justification: |
+              Line breaking and justification depend on measured widths, and the text must then be drawn at exactly
+              these widths; if measuring and drawing took their kerning pairs from different places, lines would be
+              too long or too short. PrintMark does not keep kerning pairs of its own.
+            tags: [shared]
+            tests:
+              - PdfKit_Kerning_MeasuredAndDrawnText_PairsNarrowWordsAndDrawingMatchesMeasure
+              - PdfRenderer_Render_KernedWord_DrawnAdvanceEqualsMeasuredWidth
+              - PdfRenderer_Render_KernedText_NoKerningAcrossSpaces
+
+          - id: PrintMark-Shared-PdfKit-CffFontSubsets
+            title: >-
+              PdfKit shall load an OpenType font with CFF outlines, shall report that it can be subset and what its
+              pair kerning is, and shall embed the glyphs that a document uses as a subset of its CFF program.
+            justification: |
+              Themes may name OpenType files with CFF outlines, which are common for commercial and display fonts. A
+              font that could only be embedded whole would make the files large and would be refused by licenses that
+              allow subsetting only.
+            tags: [shared]
+            tests:
+              - PdfKit_FontSubsets_OpenTypeFontWithCffOutlines_IsKernedAndEmbeddedAsSubset
+              - PdfRenderer_Render_CffFont_KernedAndSubsettable
+              - ThemedProject_CustomCffFont_IsSubsetWithoutDiagnostic
+
+          - id: PrintMark-Shared-PdfKit-PngImages
+            title: >-
+              PdfKit shall embed a PNG file of its documented subset as it is, shall refuse a PNG file that it does not
+              embed as it is (with an alpha channel, interlaced, or with palette transparency) with an error code of the
+              reason, shall refuse a damaged PNG file as malformed, and shall make an image from decoded RGBA pixels.
+            justification: |
+              Passing a plain PNG file through keeps pictures exact and small. PrintMark sends the other files to the
+              renderer of CanvasNet and decides by the error code, never by guessing, so the codes of the reasons and
+              the distinction between a damaged file and an unsupported one are part of what it relies on.
+            tags: [shared]
+            tests:
+              - PdfKit_Image_PngFiles_AcceptsPlainPngAndRefusesTheRestWithErrorCodes
+              - ImageLibrary_TryGetPicture_PngSubset_PassesThroughWhatPdfKitTakesAndDecodesTheRest
+              - ImageLibrary_TryGetPicture_DamagedPng_ReportedAsDamaged
+
+          - id: PrintMark-Shared-PdfKit-NamedDestinations
+            title: >-
+              PdfKit shall register named destinations that lead to a position on a page, and shall resolve a name to
+              its page when the file is read, so that links and outline items can lead to a name.
+            justification: |
+              Links between the files of a document and the bookmarks lead to headings by name. Named destinations keep
+              the names stable when the pages move and are written by PdfKit, not by PrintMark.
+            tags: [shared]
+            tests:
+              - PdfKit_Navigation_OutlineAndNamedDestinations_AreWrittenAndResolvedOnReadBack
+              - PdfRenderer_Render_CrossFileLink_GoesToNamedDestinationOnTheRightPage
+
+          - id: PrintMark-Shared-PdfKit-Outlines
+            title: >-
+              PdfKit shall write an outline (bookmarks) of nested items with a title and a destination each, with an
+              item shown open or closed, and shall read the outline back with its nesting.
+            justification: |
+              The bookmarks that a reader shows for the headings of a document are an outline; PrintMark decides which
+              headings and which nesting, and PdfKit writes the structure that readers expect.
+            tags: [shared]
+            tests:
+              - PdfKit_Navigation_OutlineAndNamedDestinations_AreWrittenAndResolvedOnReadBack
+              - PdfRenderer_Render_Headings_WriteOutlineWithNumbersAndPages
+
+          - id: PrintMark-Shared-PdfKit-PageLabels
+            title: >-
+              PdfKit shall write page label ranges with a numbering style (decimal, lower and upper Roman, lower and
+              upper letters), a prefix, and a first number, and shall report the label of each page when the file is
+              read.
+            justification: |
+              Roman numerals for the front matter and arabic numbers for the body are shown by a reader in its page
+              box only when the file carries page labels; PrintMark decides the ranges and PdfKit writes them.
+            tags: [shared]
+            tests:
+              - PdfKit_PageLabels_RangesWithStylesPrefixAndStart_GiveEachPageItsLabel
+              - PageFlow_PageRuns_WriteLabelsAndCountPerRun
+
+          - id: PrintMark-Shared-PdfKit-EmbeddedFiles
+            title: >-
+              PdfKit shall embed files in a document as associated files with a name, a media type, a description, a
+              relationship, and dates that the caller gives, shall write a checksum for each, and shall return the
+              bytes that were embedded when the file is read.
+            justification: |
+              Documents may carry their Markdown sources and the files of the project as attachments. The dates are
+              given by the caller, so that the output stays reproducible, and the checksum lets a reader verify the
+              files.
+            tags: [shared]
+            tests:
+              - PdfKit_Attachments_EmbeddedFileAndPdfA3_AreReadBackAndPassTheChecker
+              - Attachments_Sources_AreEmbeddedAsAssociatedFiles
+
+          - id: PrintMark-Shared-PdfKit-PdfA3
+            title: >-
+              PdfKit shall identify a document as PDF/A-3 at the conformance level a, b, or u, by synchronizing its
+              XMP metadata with its information dictionary and adding the output intent, and shall check a document
+              against the requirements of PDF/A-3 and report each problem, without removing the PDF/UA identification.
+            justification: |
+              Archiving rules ask for PDF/A, and regulated documents are often both archived and accessible. PrintMark
+              asks for the level and treats a problem that the checker reports as a diagnostic.
+            tags: [shared]
+            tests:
+              - PdfKit_Attachments_EmbeddedFileAndPdfA3_AreReadBackAndPassTheChecker
+              - PdfA_Level_IdentifiesTheFileAndPassesTheCheckers
+
+          - id: PrintMark-Shared-PdfKit-SignatureFields
+            title: >-
+              PdfKit (the signing package) shall add an empty signature field with a name to a page at a given
+              rectangle, as a widget annotation of a signature field that a later signer can sign, and shall refuse a
+              second field of the same name.
+            justification: |
+              Documents that are signed after they are produced need the fields to sign in the file, in the place that
+              the layout reserved for the signature. The signing itself is done by the signer, never by PrintMark.
+            tags: [shared]
+            tests:
+              - PdfKit_Signing_EmptySignatureField_IsAWidgetOnThePageAndNamesAreUnique
+              - SignatureFields_Enabled_AreOnTheSignatureLinesAndTagged

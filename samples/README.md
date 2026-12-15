@@ -1,8 +1,11 @@
 # PrintMark samples
 
 Five small, original documents that each show one page look PrintMark can produce. Everything in them (names,
-numbers, text, pictures) is invented for the samples. The pictures are abstract gradients, charts and illustrations
-drawn by `tools/make-images.py` (it needs Python with Pillow and is only needed to regenerate them).
+numbers, text, pictures) is invented for the samples. Each folder is a complete project: a `printmark.yaml` project
+file that lists the parts of the document and its metadata, one or more theme files (`*.theme.yaml`) that define the
+page templates, headers, footers, layers and styles, the Markdown content, and the pictures. The pictures are abstract
+gradients, charts and illustrations drawn by `tools/make-images.py` (it needs Python with Pillow and is only needed to
+regenerate them).
 
 ## Building a sample
 
@@ -13,15 +16,25 @@ dotnet run --project src/DemaConsulting.PrintMark.Tool -f net10.0 -- --project s
 ```
 
 `--project` can be left out (the project file is then the first argument), and `--output` can be left out because
-each project names its own output file. With the installed tool the command is
-`printmark samples/<look>/printmark.yaml --output <look>.pdf`. Add `--strict` to turn warnings into errors.
+each project names its own output file (`output:` in the project, written next to the project file). With the
+installed tool the command is `printmark samples/<look>/printmark.yaml --output <look>.pdf`. Add `--strict` to turn
+warnings into errors; all five samples build without warnings. To build all five with the installed tool:
+
+```powershell
+foreach ($look in 'splash-cover', 'divider-pages', 'technical-build-notes', 'manual-badge', 'book-chapters') {
+    printmark --project "samples/$look/printmark.yaml" --output "$look.pdf" --strict
+}
+```
+
+The paths inside a project (Markdown files, theme files, pictures) are relative to the project folder, so the command
+works from any working folder. The tool prints one line, `Wrote <file> (<n> pages)`, for each sample.
 
 ## The looks
 
 | Folder | Look |
 | --- | --- |
 | `splash-cover` | Full-page picture cover with a darkening scrim and the title over it |
-| `divider-pages` | Solid-colour, full-bleed section divider pages between content pages |
+| `divider-pages` | Solid-color, full-bleed section divider pages between content pages |
 | `technical-build-notes` | A regulated, build-notes style document with a double-ruled header |
 | `manual-badge` | A manual with a page-number badge in the header and a black cover band |
 | `book-chapters` | An A5 book with recto-only chapters, blank versos and Roman front matter |
@@ -37,7 +50,7 @@ use an ordinary template with a running title and a footer rule. Features: `kind
 ### divider-pages
 
 Each section opens with a divider part: a one-page file in its own part that uses a template with a solid
-`background` colour, `content: {valign: middle}`, and template-scoped `styles` that turn the heading and text white.
+`background` color, `content: {valign: middle}`, and template-scoped `styles` that turn the heading and text white.
 A text layer prints the part label from the file's front matter (`{part.label}`). The cover uses a stripe of three
 `rect` layers. The running header shows the current section (`{section}`). Features: `background`, `content.valign`,
 scoped `styles`, template `inherits`, part fields, `start: next` (change it to `recto` to place dividers on right-hand
@@ -53,7 +66,10 @@ Features: header and footer rows with `odd`/`even` sets, `rule: {style: double}`
 `{page}`/`{pages}`, `heading-numbers`, text and `rect` layers in the content box (`of: content`), `justify`,
 `styles.table` (blue header with white text, striped rows, horizontal rules), `styles.caption` and `styles.figure`,
 numbered `Table:` captions, a 26-row table that continues on the next page with its header repeated, a PNG chart at
-`{width=60%}` with an alt-text caption, and a fenced `mermaid` diagram.
+`{width=60%}` with an alt-text caption, and a fenced `mermaid` diagram. The "Release automation" chapter shows code
+blocks with syntax highlighting and fence attributes (`{.csharp line-numbers highlight=14-17 caption="..."}`,
+`wrap=false`, `font-size`) in C#, PowerShell, YAML, JSON and XML, `::: note` and `::: warning` admonition boxes, and the
+theme keys `styles.code` (`tokens`) and `styles.admonitions`.
 
 The metadata lists the authors, reviewers and approvers as lists of `{name, role, company}` and has a `revisions` list.
 A `kind: revisions` part prints the revision history as a table, and a `kind: signatories` part prints one table per

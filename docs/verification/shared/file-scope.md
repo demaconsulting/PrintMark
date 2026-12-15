@@ -10,9 +10,9 @@ tests of this repository that use the real package, never a mock or test double.
 
 - **Direct tests of the package** in `test/OtsSoftwareTests/FileScopeTests.cs`: each test works in a scratch folder
   and uses FileScope directly (not through the PrintMark library or tool) to show one feature: how a relative path is
-  resolved, how a file is read, how an output and a log are replaced, how identity and real paths see through links, how
-  the link modes decide, how the existence check answers, how the exceptions derive from the base types, and how a
-  scratch folder is cleaned up.
+  resolved, how a file is read (with and without exceptions), how an output and a log are replaced, how identity and
+  real paths see through links, how the link modes decide, how a glob pattern lists files, how the existence check
+  answers, how the exceptions derive from the base types, and how a scratch folder is cleaned up.
 - **Tests of the features through PrintMark**: the library tests (`PrintMarkLibraryTests`, `PrintMarkCompilerTests`) and
   the tool tests (`ContextTests`, `CompileCommandTests`, `ValidationTests`, `CliSubsystemTests`, `ProgramTests`, and the
   system tests of `IntegrationTests`) prove the features as PrintMark uses them: the scope of the caller governing the
@@ -127,6 +127,19 @@ path, and answers a refused path with the decision (a fault and a message) inste
 `FileScope_TryFileExists_FileFolderMissingAndRefused_AnswersWithoutThrowing`,
 `CompileCommand_Run_MissingInputFile_ReportsErrorAndWritesNothing`, and
 `CompileCommand_Run_FileAccessBlock_InputThroughLinkedFolder_IsRefused`.
+
+**Reads Without Exceptions** (`PrintMark-Shared-FileScope-TryRead`): the content of a file below the root is returned
+as bytes and as text (a byte order mark honored), and a path outside the root and a missing file are each answered with
+`false` and a decision that carries the fault and a message. Tested by
+`FileScope_TryReadAllBytesAndText_FileMissingAndRefused_ReturnContentOrDecision`,
+`ProjectLoader_Load_WithinScope_RefusesFilesOutsideRoots`, `ThemedProject_CustomFont_OutsideScope_IsRefused`, and
+`ImageLibrary_TryGetPicture_OutsideRoot_Refused`.
+
+**Glob Matching** (`PrintMark-Shared-FileScope-Glob`): files that are created out of order are listed in a fixed order,
+a double star reaches nested folders, a pattern that matches nothing gives an empty list, and a folder link that leaves
+the roots of a contained scope is not entered, so the file behind it is not listed. Tested by
+`FileScope_Glob_PatternsBelowTheBase_ListMatchesInAFixedOrderAndDoNotEnterEscapingLinks` and
+`ProjectLoader_Load_MissingFiles_ReportsWarningForPatternAndErrorForLiteral`.
 
 **Scratch Workspace** (`PrintMark-Shared-FileScope-ScratchWorkspace`): a scratch folder is unique, resolves names below
 it, refuses a name or a link target that leaves it, and is deleted with everything in it, links included, without

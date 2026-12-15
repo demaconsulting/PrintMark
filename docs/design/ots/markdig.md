@@ -13,7 +13,9 @@ hand-written parser, would have to reproduce the CommonMark rules, which are lon
   indented code, thematic breaks, HTML blocks) and inlines (emphasis, code spans, links, images, line breaks, entities,
   inline HTML), including whether a list is loose and the start number of a numbered list, soft and hard line breaks,
   and the character an entity stands for.
-- **Emphasis extras** for strikethrough, **auto links** for bare web addresses, **pipe tables**, **footnotes**, and
+- **Emphasis extras** for strikethrough, **auto links** for bare web addresses, **pipe tables** (with the column widths
+  inferred from the separator row) and **grid tables**, **custom containers** for admonitions and styled blocks,
+  **footnotes**, and
   **YAML front matter**, each enabled on the shared pipeline so that the construct is recognized (and, where PrintMark
   does not render it, reported) instead of being misread as text.
 - **Source positions**: the zero-based line of each block.

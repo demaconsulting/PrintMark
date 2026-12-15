@@ -1,0 +1,128 @@
+# Importing Pandoc Defaults Files
+
+A repository that builds documents with Pandoc already has a defaults file, usually named `definition.yaml`, that lists
+the input files, and a `title.txt` with a YAML metadata block. PrintMark reads such a file directly, so you can build
+the same sources with `printmark` while you decide whether to move to a native project. This chapter lists what is
+imported, what is ignored, and how the order of the metadata differs from Pandoc.
+
+## Using a Defaults File
+
+Name the defaults file as you would name a project file. A YAML file that has no top-level `printmark` key is read as
+Pandoc defaults. Because Pandoc paths are relative to the working folder, run the tool from the folder that the defaults
+file expects, which is the repository root for the files of this repository:
+
+```bash
+printmark docs/user_guide/definition.yaml --output guide.pdf --theme docs/theme/printmark-docs.theme.yaml
+```
+
+A defaults file has no `output`, no `theme`, and no `pdfa`, so give the output with `--output`, and the look with
+`--theme` (PrintMark uses its built-in theme otherwise). The other options of the tool, such as `--meta`, `--strict`,
+and `--pdfa`, apply as they do for a native project.
+
+## Example
+
+```yaml
+resource-path:
+  - docs/user_guide
+  - docs/images
+input-files:
+  - docs/user_guide/title.txt
+  - docs/user_guide/introduction.md
+template: template.html
+table-of-contents: true
+toc-depth: 2
+number-sections: true
+embed-resources: true
+filters:
+  - docs/filters/canvasnet.lua
+metadata:
+  version: "1.2"
+```
+
+The run reports what it does not use, and still writes the PDF file:
+
+```text
+Info: docs/user_guide/definition.yaml:12: PM0014: The Pandoc key 'embed-resources' has no effect in PrintMark and is
+ignored.
+Info: docs/user_guide/definition.yaml:14: PM0014: The Pandoc key 'filters' has no effect in PrintMark and is ignored.
+Warning: docs/user_guide/definition.yaml:8: PM0014: The Pandoc 'template' is ignored: PrintMark lays pages out with its
+theme.
+Wrote out/guide.pdf (2 pages)
+```
+
+## What Maps to What
+
+| Pandoc key | PrintMark |
+| ---------------------- | ----------------------------------------------------------------------------- |
+| `input-files` | One content part with the id `body`, with the files in the order given |
+| `metadata-files` | The metadata files of the project |
+| `metadata` | The inline metadata of the project |
+| `variables` | Metadata, at a lower level than `metadata` |
+| `resource-path` | The resource path of the project |
+| `number-sections` | `heading-numbers: {enabled: true}` |
+| `table-of-contents`, `toc` | A `toc` part with the id `toc` before the body |
+| `toc-depth` | The `depth` of that contents part, 1 to 6 |
+
+A file that you name in `input-files` is an ordinary Markdown source. The `title.txt` of a Pandoc build is a Markdown
+file whose only content is a YAML block, so it adds its values to the metadata and adds no text to the document.
+Because the path of every entry is relative to the working folder, write `${.}` where you want a path that starts at the
+folder of the defaults file instead.
+
+The metadata that PrintMark writes into the PDF file comes from the keys of the combined metadata, see *Metadata and
+Fields*: `title`, `author`, `subject` (else `description`), `keywords`, and `language` (else `lang`). Every other key is
+available as a field.
+
+## What Is Ignored
+
+The Pandoc keys that only steer Pandoc itself have no effect and are reported as a note (`PM0014`, severity Info):
+`filters`, `lua-filter`, `embed-resources`, `self-contained`, `standalone`, `pdf-engine`, `pdf-engine-opt`, `from`,
+`to`, `reader`, `writer`, `css`, `output-file`, `verbosity`, `data-dir`, `defaults`, `shift-heading-level-by`,
+`highlight-style`, `top-level-division`, `columns`, `dpi`, `eol`, `wrap`, `tab-stop`, `preserve-tabs`, and
+`strip-comments`. The `template` key is reported as a warning (`PM0014`), because a Pandoc template decides the look of
+a Pandoc document and PrintMark decides it with a theme. Any other key is an unknown key (`PM0013`), a warning, with a
+suggestion when a known key is close. A defaults file with no `input-files` is an error (`PM0012`).
+
+Diagrams that a Pandoc filter draws, such as a `canvasnet.lua` filter, are drawn by PrintMark itself from the fenced
+blocks of the Markdown, see *Writing Markdown*, so the filter is not needed.
+
+## Metadata Precedence Differs from Pandoc
+
+The levels of metadata are the same ideas as in Pandoc, but they are stacked in a different order, on purpose. From the
+lowest to the highest level, a value that is written in more than one place is taken from:
+
+1. The YAML front matter of the Markdown input files, in the order of the files; a later file replaces an earlier one.
+2. The `metadata-files`, in order.
+3. The `variables` of a defaults file, and the `language` of a native project; each is below the next level.
+4. The `metadata` of the defaults file, or the `metadata` of the native project.
+5. The command line: `--meta`, then `--subject`, `--language`, `--keywords`, and last `--title` and `--author`.
+
+In Pandoc, the metadata block that is written inside a document beats a `--metadata-file`. In PrintMark, the front
+matter of the input files is the lowest level, and the metadata files and the project override it. The reason is that a
+project is the place where a document is configured, while the front matter that travels with a Markdown file is a
+default that the file brings with it: a project can then fix the document number, the version, or the title of a
+document without editing the files that other documents share. Maps merge by key at every level, and a scalar or a
+list replaces the value below it. When you move a Pandoc build to PrintMark and a value in a front matter block is
+also set in a metadata file, expect the metadata file to win, and remove the duplicate if you want the value of the
+front matter.
+
+## Moving to a Native Project
+
+A defaults file does not have parts, page runs, a theme, a cover, signatures, or attachments. To use them, write a
+native project that lists the same files, and add the keys that you need. The conversion is mechanical:
+
+```yaml
+---
+printmark: 1
+output: guide.pdf
+theme: [../theme/printmark-docs.theme.yaml]
+resource-path: [../images]
+heading-numbers: {enabled: true, depth: 3}
+parts:
+  - {id: contents, kind: toc, title: Contents, depth: 2}
+  - id: guide
+    start: next
+    files: [title.txt, introduction.md]
+```
+
+The paths of a native project are relative to the project file, and the project has its own `output`, so a native
+project builds with `printmark printmark.yaml` from any folder.

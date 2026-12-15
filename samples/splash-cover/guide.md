@@ -5,7 +5,7 @@ title: Northlight Gateway Operations Guide
 # Overview
 
 The Northlight gateway collects readings from field sensors and forwards them to a central archive. It is a small,
-fanless computer that sits in a weatherproof cabinet, and it is designed to run for months without anyone touching it.
+silent computer that sits in a weatherproof cabinet, and it is designed to run for months without anyone touching it.
 This guide describes how to install it, how to check that it is healthy, and what to do when it is not.
 
 The gateway is fictitious, and so is every number in this document. The text exists only to give the sample cover and
@@ -49,7 +49,7 @@ Connect the laptop to the service port and open the address printed on the label
 shows the unit serial number, the radio channel, and the state of the uplink. When all three are green, the gateway is
 ready for service.
 
-```
+```text
 ssh service@192.168.7.1
 nl-status --short
 ```
@@ -71,7 +71,7 @@ the uplink is down. A fast red flash means the unit has stopped accepting messag
 At each visit, look for water inside the cabinet, check that the antenna connector is tight, and compare the queue depth
 with the value in the last report. A queue that is much deeper than before points to an uplink problem.
 
-```
+```text
 nl-queue --depth
 nl-queue --oldest
 ```

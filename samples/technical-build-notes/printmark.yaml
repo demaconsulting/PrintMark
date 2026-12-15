@@ -27,16 +27,20 @@ metadata:
     - {name: H. Castellanos, role: Customer quality, company: Tamarack Process Systems}
     - {name: N. Papadakis, role: Customer integration, company: Tamarack Process Systems}
   revisions:
-    - {version: "3.0.0", date: 2026-06-12, description: First production release of the Orchid Control Unit firmware., author: R. Delacroix}
-    - {version: "3.1.0", date: 2026-08-04, description: Adds the sensor calibration page and the persistent event log., author: J. Ferreira}
+    - {version: "3.0.0", date: 2026-06-12,
+       description: First production release of the Orchid Control Unit firmware., author: R. Delacroix}
+    - {version: "3.1.0", date: 2026-08-04,
+       description: Adds the sensor calibration page and the persistent event log., author: J. Ferreira}
     - version: "3.2.0"
       date: 2026-09-21
       description: |
         Changes the boot sequence so that the watchdog starts first.
         Fixes the intermittent loss of the serial link after a brown-out.
       author: T. Nakamura
-    - {version: "3.3.0", date: 2026-10-27, description: Moves the build to the pinned toolchain and signs the release artifacts., author: T. Nakamura}
-    - {version: "3.4.0", date: 2026-11-30, description: Release candidate accepted by the change control board., author: R. Delacroix}
+    - {version: "3.3.0", date: 2026-10-27,
+       description: Moves the build to the pinned toolchain and signs the release artifacts., author: T. Nakamura}
+    - {version: "3.4.0", date: 2026-11-30,
+       description: Release candidate accepted by the change control board., author: R. Delacroix}
   date: 2026-11-30
   status: Released for production
   justification: Approved by the change control board, record CCB-2291.
