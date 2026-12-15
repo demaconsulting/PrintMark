@@ -107,6 +107,32 @@ public class TocLayoutTests
     }
 
     /// <summary>
+    ///     Proves that the depth that the theme sets limits the entries when the part names none, and that the depth of
+    ///     the part wins over the theme.
+    /// </summary>
+    [Theory]
+    [InlineData(null, 1, 1)]
+    [InlineData(null, 2, 2)]
+    [InlineData(4, 1, 4)]
+    [InlineData(1, 4, 1)]
+    public void NavigationSubsystem_TocLayout_Entries_ThemeDepthLimitsEntriesAndPartDepthWins(int? partDepth, int themeDepth, int listedLevels)
+    {
+        // Arrange: one heading of each of four levels, and a theme with its own table of contents depth
+        var body = TocTestSupport.Body("# One\n\n## Two\n\n### Three\n\n#### Four\n\ntext\n");
+        var theme = LayoutTestSupport.DefaultTheme() with
+        {
+            Navigation = NavigationStyle.Default with { Toc = TocStyle.Default with { Depth = themeDepth } }
+        };
+
+        // Act
+        var layout = TocTestSupport.Lay([TocTestSupport.Generated(depth: partDepth), body], theme);
+
+        // Assert: the title and one line per listed level
+        var lines = TocTestSupport.TocLines(layout);
+        Assert.Equal(["Contents", .. new[] { "One", "Two", "Three", "Four" }.Take(listedLevels)], lines.Select(entry => TocTestSupport.First(entry.Line)));
+    }
+
+    /// <summary>
     ///     Proves that generated parts that follow each other share a page unless one asks for a new page, and that the content starts on a page of its own.
     /// </summary>
     [Fact]
