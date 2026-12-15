@@ -79,6 +79,7 @@ sections:
               writes the PDF content, including the adjustments with which justified text is spaced.
             tags: [shared]
             tests:
+              - PdfKit_PageContent_PagesTextAdjustmentsAndRectangles_AreWrittenAsDrawn
               - PdfRenderer_Render_TextLine_DrawsTextAtLayoutPosition
               - PdfRenderer_Render_JustifiedLine_WidensEachSpaceByExtraSpace
               - PdfRenderer_Render_FillAndRule_AreDrawnAsArtifactRectangles
@@ -133,6 +134,7 @@ sections:
               uses both features and does not write annotation dictionaries itself.
             tags: [shared]
             tests:
+              - PdfKit_LinkAnnotations_UriLinkInsideLinkElement_IsReadBackWithAddressDescriptionAndRectangle
               - PdfRenderer_Render_Link_HasAnnotationInsideLinkElement
               - PdfRenderer_Render_WrappedLink_IsOneElementWithAnAreaPerLine
               - PrintMarkLibrary_Hyperlinks_AbsoluteLink_ProducesLinkAnnotation
@@ -147,6 +149,7 @@ sections:
               supplies the values and PdfKit writes them in the formats the standards require.
             tags: [shared]
             tests:
+              - PdfKit_DocumentMetadata_InformationLanguageAndXmp_AreReadBackAsGiven
               - PdfRenderer_Render_Metadata_IsWrittenToInfoAndXmp
               - PdfRenderer_Render_NoOptionalMetadata_WritesNoDatesAndNoOptionalFields
               - PrintMarkLibrary_Metadata_Options_AreWrittenToInfoAndXmp

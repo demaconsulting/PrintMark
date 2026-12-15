@@ -56,7 +56,11 @@ extracted again from the saved document. Tested by `LiberationFonts_Embed_AllFac
 
 **Page Content** (`PrintMark-Shared-PdfKit-PageContent`): pages have the requested media box, text appears at the
 positions drawn (the letters read back have the expected positions), position adjustments move the following words by
-the adjustment, and filled rectangles appear where they were drawn. Tested by
+the adjustment, and filled rectangles appear where they were drawn. A4 and Letter pages have media boxes of 595.28 by
+841.89 and 612 by 792 points; text drawn at (72, 700) reads back starting at the left position given; an adjustment of one
+em (1000 thousandths) after a word moves the next word by 12 points at the size of 12; and a red rectangle at
+(100, 100, 50, 20) is written with that position, size, and fill color. Tested by
+`PdfKit_PageContent_PagesTextAdjustmentsAndRectangles_AreWrittenAsDrawn`,
 `PdfRenderer_Render_TextLine_DrawsTextAtLayoutPosition`, `PdfRenderer_Render_JustifiedLine_WidensEachSpaceByExtraSpace`,
 `PdfRenderer_Render_FillAndRule_AreDrawnAsArtifactRectangles`, and
 `PrintMarkLibrary_PageSize_A4AndLetter_ProduceMatchingMediaBoxes`.
@@ -83,12 +87,14 @@ element fails, and saving succeeds once every element is ended. Tested by
 
 **Link Annotations** (`PrintMark-Shared-PdfKit-LinkAnnotations`): the annotation opens the address, carries its
 description, lies where it was placed, and is part of the link element. Tested by
+`PdfKit_LinkAnnotations_UriLinkInsideLinkElement_IsReadBackWithAddressDescriptionAndRectangle`,
 `PdfRenderer_Render_Link_HasAnnotationInsideLinkElement`,
 `PdfRenderer_Render_WrappedLink_IsOneElementWithAnAreaPerLine`, and
 `PrintMarkLibrary_Hyperlinks_AbsoluteLink_ProducesLinkAnnotation`.
 
 **Document Metadata** (`PrintMark-Shared-PdfKit-DocumentMetadata`): the information dictionary, the XMP metadata (kept
-and extended by the PDF/UA identification, with the title added), and the language read back as written. Tested by
+and extended by the PDF/UA identification, with the title added), and the language read back as written, and the preference to show the title is set. Tested by
+`PdfKit_DocumentMetadata_InformationLanguageAndXmp_AreReadBackAsGiven`,
 `PdfRenderer_Render_Metadata_IsWrittenToInfoAndXmp`,
 `PdfRenderer_Render_NoOptionalMetadata_WritesNoDatesAndNoOptionalFields`, and
 `PrintMarkLibrary_Metadata_Options_AreWrittenToInfoAndXmp`.

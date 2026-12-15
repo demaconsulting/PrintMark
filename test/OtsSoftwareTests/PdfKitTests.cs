@@ -472,6 +472,126 @@ public class PdfKitTests
     }
 
     /// <summary>
+    ///     Proves the page content features: pages have the media box of the size that was asked for, text is drawn at the
+    ///     position given, an explicit position adjustment between two parts of a text moves the following letters by the
+    ///     adjustment, and a filled rectangle is written with its color at the given position.
+    /// </summary>
+    [Fact]
+    public void PdfKit_PageContent_PagesTextAdjustmentsAndRectangles_AreWrittenAsDrawn()
+    {
+        // Arrange: an A4 page and a Letter page; on the Letter page one line without and one line with an adjustment of
+        // one em (1000 thousandths of the font size) after the first word, and a red rectangle
+        using var document = PdfDocument.Create();
+        document.AddPage(PdfPageSize.A4);
+        var letter = document.AddPage(PdfPageSize.Letter);
+        var content = letter.BeginContent();
+        content.BeginText().SetFont(Sans, 12).MoveText(72, 700).ShowText("one two").EndText();
+        content.BeginText().SetFont(Sans, 12).MoveText(72, 650)
+            .ShowText(PdfTextItem.FromString("one "), PdfTextItem.FromDouble(-1000), PdfTextItem.FromString("two")).EndText();
+        content.SetFillColor(PdfColor.FromRgb(1, 0, 0)).Rectangle(100, 100, 50, 20).Fill();
+        content.Finish();
+
+        // Act
+        using var reopened = PdfDocument.Open(document.ToArray(new PdfSaveOptions { CompressStreams = false }));
+        var letters = PdfTextExtractor.Extract(reopened.Pages[1], null, TestContext.Current.CancellationToken).Letters;
+        var operations = reopened.Pages[1].GetContentOperations().ToList();
+
+        // Assert: the sizes of the pages in points
+        Assert.Equal((595.28, 841.89), (Math.Round(reopened.Pages[0].MediaBox.Width, 2), Math.Round(reopened.Pages[0].MediaBox.Height, 2)));
+        Assert.Equal((612.0, 792.0), (reopened.Pages[1].MediaBox.Width, reopened.Pages[1].MediaBox.Height));
+
+        // Assert: the first letter of each line starts at the left position given, and the lines are 50 points apart
+        var plain = letters.Where(letter => Math.Abs(letter.Bounds.Bottom - 700) < 5).ToList();
+        var adjusted = letters.Where(letter => Math.Abs(letter.Bounds.Bottom - 650) < 5).ToList();
+        Assert.Equal("one two", string.Concat(plain.Select(letter => letter.Text)));
+        Assert.Equal("one two", string.Concat(adjusted.Select(letter => letter.Text)));
+        Assert.InRange(plain[0].Bounds.Left, 71, 74);
+        Assert.InRange(adjusted[0].Bounds.Left, 71, 74);
+
+        // Assert: the adjustment moves the second word to the right by exactly one em (12 points)
+        var shift = adjusted[^1].Bounds.Left - plain[^1].Bounds.Left;
+        Assert.Equal(12.0, shift, 0.1);
+
+        // Assert: the filled rectangle is written with its position, its size, and its fill color
+        var rectangle = Assert.Single(operations, operation => operation.Operator == "re");
+        Assert.Contains("100 100 50 20", rectangle.ToString(), StringComparison.Ordinal);
+        Assert.Contains(operations, operation => operation.Operator == "rg" && operation.ToString().StartsWith("1 0 0", StringComparison.Ordinal));
+        Assert.Contains(operations, operation => operation.Operator == "f");
+    }
+
+    /// <summary>
+    ///     Proves that a link annotation opens its address, carries its description, lies at the rectangle that it was
+    ///     given, and is part of the link element of the logical structure, so that the checker has nothing to report.
+    /// </summary>
+    [Fact]
+    public void PdfKit_LinkAnnotations_UriLinkInsideLinkElement_IsReadBackWithAddressDescriptionAndRectangle()
+    {
+        // Arrange: a document with a link element that holds one annotation
+        var bytes = Build(new Spec());
+
+        // Act
+        using var reopened = PdfDocument.Open(bytes);
+        var link = Assert.Single(reopened.Pages[0].GetAnnotations().OfType<PdfLinkAnnotation>());
+        var element = Assert.Single(
+            PdfLogicalStructure.Read(reopened, null, TestContext.Current.CancellationToken).EnumerateElements(),
+            candidate => candidate.StandardType?.Value == "Link");
+
+        // Assert: the address, the description, and the rectangle
+        Assert.Equal("https://example.com/", Assert.IsType<PdfUriAction>(link.Action).Uri);
+        Assert.Equal("the site", link.Contents);
+        Assert.Equal((72, 655, 300, 672), (link.Rectangle.Left, link.Rectangle.Bottom, link.Rectangle.Right, link.Rectangle.Top));
+
+        // Assert: the annotation is part of the link element, which holds the text of the link, so nothing is reported
+        Assert.Contains(Sample, element.GetText(), StringComparison.Ordinal);
+        Assert.DoesNotContain(PdfUaIssueKind.UnreferencedAnnotation, CheckKinds(bytes));
+    }
+
+    /// <summary>
+    ///     Proves that the document information (title, author, subject, keywords, producer, and both dates), the language,
+    ///     and the XMP metadata with the PDF/UA identification and the title are written and read back as given, and that
+    ///     the preference to show the title is set.
+    /// </summary>
+    [Fact]
+    public void PdfKit_DocumentMetadata_InformationLanguageAndXmp_AreReadBackAsGiven()
+    {
+        // Arrange: a document with every field of the information dictionary, a language, and PDF/UA
+        var date = new DateTimeOffset(2026, 11, 30, 12, 0, 0, TimeSpan.Zero);
+        using var document = PdfDocument.Create();
+        document.Info.Title = "The title";
+        document.Info.Author = "The author";
+        document.Info.Subject = "The subject";
+        document.Info.Keywords = "alpha, beta";
+        document.Info.Producer = "PrintMark OTS tests";
+        document.Info.CreationDate = date;
+        document.Info.ModificationDate = date;
+        document.StructureBuilder.Language = "en-US";
+        document.StructureBuilder.EnablePdfUa("The title");
+        document.StructureBuilder.BeginElement(PdfStandardStructureType.Document).End();
+        document.AddPage(PdfPageSize.Letter);
+
+        // Act
+        var bytes = document.ToArray();
+        using var reopened = PdfDocument.Open(bytes);
+        var xmp = reopened.GetXmpInfo();
+
+        // Assert: the information dictionary and the language
+        Assert.Equal(
+            ["The title", "The author", "The subject", "alpha, beta", "PrintMark OTS tests"],
+            [reopened.Info.Title, reopened.Info.Author, reopened.Info.Subject, reopened.Info.Keywords, reopened.Info.Producer]);
+        Assert.Equal((date, date), (reopened.Info.CreationDate, reopened.Info.ModificationDate));
+        Assert.Equal("en-US", reopened.Language);
+
+        // Assert: the XMP metadata carries the title and the PDF/UA identification
+        Assert.NotNull(xmp);
+        Assert.Equal("The title", xmp.Title);
+        Assert.Equal(1, xmp.PdfUaPart);
+
+        // Assert: the preference to show the title is set, so the checker does not report it
+        Assert.DoesNotContain(PdfUaIssueKind.DisplayTitleNotSet, CheckKinds(bytes));
+        Assert.DoesNotContain(PdfUaIssueKind.MissingTitle, CheckKinds(bytes));
+    }
+
+    /// <summary>
     ///     Reads one embedded font file of the test assembly.
     /// </summary>
     /// <param name="fileName">The file name with its extension.</param>
