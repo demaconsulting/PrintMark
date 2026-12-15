@@ -4,10 +4,13 @@ This document describes the unit-level verification strategy for the `Compiler` 
 
 ### Verification Approach
 
-The unit is verified by unit tests in `PrintMarkCompilerTests.cs` that use the public API (`PrintMarkCompiler`,
-`CompileOptions`, `CompileResult`, `MarkdownSource`, `Diagnostic`) and the internal accessibility check, and read the
-compiled PDF files back with PdfKit (page count, title, language, dates, media box, text). The stages behind the
+The unit is verified by unit tests in `PrintMarkCompilerTests.cs` and `PrintMarkCompilerProjectTests.cs` that use the
+public API (`PrintMarkCompiler`, `CompileOptions`, `CompileResult`, `MarkdownSource`, `Diagnostic`,
+`PrintMarkProject`, `ProjectOverrides`) and the internal accessibility and PDF/A checks, and read the compiled PDF
+files back with PdfKit (page count, title, language, dates, media box, text, structure, links, the PDF/A identification,
+and the embedded files). The stages behind the
 compiler (parser, theme, layout, renderer) are documented dependencies and are used for real; nothing is mocked. Tests
+that need a project write its files to a scratch folder and load it through a real trusted scope. Tests
 that touch the file system work in a scratch folder of the Shared Package FileScope (`ScratchDirectory`), whose scope is
 the one that the tests hand to the library, and delete what they create. Failures of the destination are provoked with
 real conditions, not mocks: a destination that is an existing folder, and a stream whose write throws.
@@ -20,8 +23,9 @@ No setup beyond the standard test runner. The tests need no network and no insta
 
 All scenarios below pass on every target framework. Misuse that is not rejected with the documented exception, output
 that differs between two runs on the same runtime, a date in the file that nobody asked for, a file that is replaced or
-damaged after a failed compilation or write, a temporary file left behind, a closed stream, or a diagnostic out of the
-order of the stages is a failure.
+damaged after a failed compilation or write, a temporary file left behind, a closed stream, a project with errors that
+compiles, an option that does not win over the project, a link problem that is not an error in a strict project, a PDF/A
+claim or an attachment that is missing or wrong, or a diagnostic out of the order of the stages is a failure.
 
 ### Test Scenarios
 
@@ -57,7 +61,8 @@ order of the stages is a failure.
   are rejected.
 - `PrintMarkCompiler_Compile_MissingOutput_ThrowsArgumentExceptionsAndWritesNothing`: a null stream, a null scope, a
   null, empty, or white-space path, and a read-only stream are rejected with exceptions that name the argument.
-- `PrintMarkCompiler_CompileOptions_Defaults_AreDocumented`: every default.
+- `PrintMarkCompiler_CompileOptions_Defaults_AreDocumented`: every default (the options that follow the theme or the
+  project are null).
 - `PrintMarkCompiler_Constructor_InvalidOptions_ThrowsArgumentException`: empty title, bad language tags, a null
   keyword, and an undefined paper size are rejected, naming the options parameter.
 - `PrintMarkCompiler_Constructor_ValidOptions_AreAccepted`: no options, and a range of language tags, including one with
@@ -68,6 +73,45 @@ order of the stages is a failure.
 - `PrintMarkCompiler_Compile_CompressStreamsOff_GivesLargerFileWithSameContent`: a larger file with the same text.
 - `PrintMarkCompiler_Compile_Title_IsChosenInDocumentedOrder`: option, first level-1 heading (white space folded,
   formatting dropped), name of the first source without folder and extension, then `Untitled`.
+
+#### Projects and options
+
+- `PrintMarkCompiler_CompileProject_UsesMetadataAndIsReproducible`: a project with metadata gives a file whose title,
+  author, subject, keywords, and language come from the metadata, whose heading is numbered, and that is identical on a
+  second compilation.
+- `PrintMarkCompiler_CompileProject_ProjectWithErrorsOrWarnings_ThrowsOrCarriesDiagnostics`: a project with an error
+  throws `InvalidOperationException`; the warnings of loading are in the result of compiling; a null project is
+  rejected.
+- `PrintMarkCompiler_CompileProject_ToScopeAndStream_WritesTheFile`: the scope overload writes the resolved output path,
+  the stream overload writes the same bytes and leaves the stream open, and a read-only stream, a project without an
+  output path, and a null scope are rejected.
+- `PrintMarkCompiler_CompileProject_PandocDefinition_BuildsPdfWithMetadata`: the frozen Pandoc definition of the user
+  guide loads and compiles to a file with its title, author, subject, language, and keywords.
+- `PrintMarkCompiler_CompileProject_Options_WinOverProjectMetadata`: the same project compiled with and without options;
+  the metadata fills what the options leave unset and the options win where given.
+- `PrintMarkProject_Load_InvalidArguments_ThrowArgumentExceptions`: a null scope, a null or white-space path, and a null
+  or empty list of files are rejected; a missing project file is an error of the project, not an exception.
+- `PrintMarkProject_LoadFiles_MarkdownFilesOnly_AreOneDocumentWithTheOverrides`: a list of files compiles with the title
+  and a metadata value of the overrides, and changing the dictionary afterwards does not change the overrides.
+- `PrintMarkCompiler_CompileProject_Strict_UnresolvedLinkIsAnErrorOtherwiseAWarning`: the same broken link is an error
+  with its source and line (and a result that is not successful) in a strict project and a warning otherwise, with the
+  text kept.
+- `PrintMarkCompiler_Compile_LinkBaseUrl_MakesLinksToOtherFilesAbsolute`: a link to a file outside the document is
+  reported and written as text without the option, and is a link annotation to the base address plus the path with it.
+- `PrintMarkCompiler_Compile_ImageScope_ReadsPicturesRelativeToTheMarkdownFile`: a picture next to the Markdown file is
+  drawn with the scope and reported as not found without one.
+- `PrintMarkCompiler_Compile_PdfALevel_IdentifiesTheFileAndRecordsADate`: level B with a date, level U without one (the
+  fixed date and the note `PM0033`), and no level give the expected identification, dates, and checker results.
+- `PrintMarkCompiler_CompileProject_PdfA_FollowsProjectAndOptionsWin`: `pdfa` and `date` of a project give the
+  identification and the date, and an option of none wins.
+- `PrintMarkCompiler_CheckPdfA_Findings_AreWarningsOrErrorsWhenStrict`: (in `PdfAAttachmentTests.cs`, cited from there)
+  a file without the identification gives findings with the PDF/A code, warnings or errors when strict.
+- `PrintMarkCompiler_Compile_AttachSources_EmbedsEachSourceOnce`: each source is embedded once with its name, the
+  Markdown media type, and its exact UTF-8 text; without the option nothing is embedded.
+- `PrintMarkCompiler_CompileProject_DuplicateAttachmentName_IsLeftOutWithWarning`: an extra file with the name of an
+  attached source is left out with a warning and the other extra file is embedded.
+- `PrintMarkCompiler_CompileProject_RevisionsAndSignatoriesParts_PrintTheMetadata`: the revision table has the revisions
+  in the order written, the signatories part lists the signers, both with structure and no accessibility finding.
 
 #### Diagnostics and accessibility
 
