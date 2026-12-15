@@ -213,3 +213,4 @@ sections:
                   to redefine it, and the metadata of a document must have no way into the theme.
                 tests:
                   - ThemeLayers_Layer_ConstantsAcrossFileOverridesAndExtends_HigherLayerWins
+                  - ThemeLayers_Layer_ConstantNamedLayers_IsReplacedByTheHigherList

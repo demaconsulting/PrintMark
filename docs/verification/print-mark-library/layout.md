@@ -148,6 +148,21 @@ layouts for the same input is a failure.
   lines, the second showing a theme constant, and whose right cell is `Page {page} of {pages}` aligned at the bottom,
   puts the page number on the same line as the second line of the left cell, on the bottom line of the footer, on an
   odd and on an even page (where the cells swap sides), with no diagnostic above information.
+- `LayoutSubsystem_Paginate_FooterValign_TopMiddleBottomAndNone_PlaceTheCellInTheRow`: a footer whose left cell has
+  three lines and whose right cell is the page number puts the page number on the first line with top and with no
+  alignment (identical boxes), centered on the height of the left cell with middle, and on its last line with bottom,
+  while the boxes of the lines of the three-line cell do not move.
+- `LayoutSubsystem_Paginate_FooterValign_KeepsRolesRuleAndTheContentInPlace`: for a document of several pages, the
+  footer with bottom alignment has the same items as the one without alignment (the same roles and texts, the same
+  rule, the same number of items), the lines of the content have the same boxes, and a row with top alignment has the
+  same boxes as one with none.
+- `LayoutSubsystem_Paginate_ThemeConstants_ReachFurnitureTextLayersWatermarkAndEmptySignatories`: a theme with constants
+  shows `{theme.name}` in a header cell, a footer cell, a text layer, a watermark, and the empty-group text of a
+  signatories part, with no diagnostic above information.
+- `LayoutSubsystem_Paginate_ThemeConstants_SelectImageSourceAndLayerCondition`: a theme whose image layer reads its
+  source as `{theme.logo}.png` draws the picture that the constant names (a tall one, drawn 50 by 100 points in a square
+  box), a layer with the condition `{theme.show}` is drawn, and one with the condition `{theme.off|}` is not, with no
+  diagnostic above information.
 
 The evidence for the figure, table, code, and signatory requirements of the subsystem is held in
 `Layout/LayoutSubsystemContentTests.cs`, `Layout/FigureLayoutTests.cs`, and `Layout/TablePaginationTests.cs`, which are

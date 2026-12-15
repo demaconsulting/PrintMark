@@ -79,6 +79,18 @@ constants of the theme on. The document metadata only builds the metadata map, s
 define a constant; `{theme.name}` never reads the metadata, and a metadata value at the same path is ignored with a
 warning (`PM0016`). The value of a constant is literal text and is not expanded again.
 
+The `constants` section is a map. A scalar is the text of a constant (the plain word `none` is a deliberately empty
+constant); a nested map or list is flattened to dotted names (`org: {unit: {code: X}}` is `org.unit.code`, and the items
+of a list are named by their index, `0`, `1`, and so on), the way the metadata paths of a document are written. Every
+name, and every segment of a flattened name, must start with an ASCII letter or digit and consist of ASCII letters,
+digits, `-`, and `_`. A section that is not a map (and is not `none`, which means no constants) is reported with the
+file and line of the section as a `PM0012` error and gives no constants; a name that is not valid is reported with the
+file and line of its value as a `PM0012` error and its entry (with everything below it) is left out, while the other
+constants are kept, so a usable theme always results. `{theme.name}` follows the rules of every field: a default
+(`{theme.name|default}`) replaces a constant that is not defined, `{{` and `}}` write literal braces, a value filter
+of the place where the field is used (the file name sanitizer of the output name) is applied to the value, and a
+constant that is not defined and has no default expands to nothing and is reported as a missing field (`PM0015`).
+
 The cells of a header or footer row can be aligned vertically. The row is as high as its tallest cell; each cell is a
 block (box, text lines, and cell rule) that the page layer painter places at the top, in the middle, or at the bottom of
 that height, as the `valign` of the cell, else of its row (`first`, `odd`, or `even` over `all`), else of `all`, else of

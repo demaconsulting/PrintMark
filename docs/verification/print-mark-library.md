@@ -318,14 +318,30 @@ reads the PDF file back.
   change one of them and the footer shows the new value; metadata (front matter and the metadata of the project) that
   holds the same names changes nothing and the footer still shows the constants, with a warning for the hidden key, and
   the accessibility checker reports nothing.
-- `PrintMarkLibrary_ThemeConstants_FooterShowsTemplateIdentityBesideDocumentIdentity` (`PrintMark-Lib-ThemeConstants`):
-  A footer cell of two lines with the document number and revision of the metadata on the first line and the template
-  number and revision of the theme constants on the second line shows both identities on the page, the second on the
-  line below the first, with no diagnostic above information, and the accessibility checker reports nothing.
+- `PrintMarkLibrary_ThemeConstants_FooterShowsTemplateIdentityBesideDocumentIdentity`
+  (`PrintMark-Lib-ThemeConstantFields`): A footer cell of two lines with the document number and revision of the
+  metadata on the first line and the template number and revision of the theme constants on the second line shows both
+  identities on the page, the second on the line below the first, with no diagnostic above information, and the
+  accessibility checker reports nothing.
+- `PrintMarkLibrary_ThemeConstants_ReachFurnitureLayersWatermarkImagesAndConditions`
+  (`PrintMark-Lib-ThemeConstantFields`): A theme with constants shows `{theme.name}` in a header cell, a footer cell, a
+  text layer, and a watermark of the page, draws the picture that a constant names in the source of an image layer (a
+  tall picture, 50 by 100 points in a square box), draws a layer whose condition reads a constant that is set and leaves
+  out one whose condition reads a constant that is not defined (with an empty default), with no diagnostic above
+  information and nothing from the accessibility checker.
+- `PrintMarkLibrary_ThemeConstants_OutputName_ReadsConstantsAndNotMetadata` (`PrintMark-Lib-ThemeConstantOutputName`):
+  The output name `{title}-{theme.site}-{theme.rev}.pdf` of a project with a theme file resolves to the constants of the
+  file (`Doc-Plant-A-B.pdf`), to the constant that the overrides of the project change (`Doc-Plant-A-C.pdf`), and not to
+  the values of the same names in the metadata of the project or the front matter.
 - `PrintMarkLibrary_HeaderFooter_CellValign_BottomAlignsThePageNumber` (`PrintMark-Lib-CellAlignment`): A footer with a
   two-line left cell and a page number in the right cell aligned at the bottom shows the page number on the second
-  line of the left cell on every page, a footer without the alignment keeps the number on the first line, and the
-  accessibility checker reports nothing.
+  line of the left cell, a footer without the alignment keeps the number on the first line, and the accessibility
+  checker reports nothing.
+- `PrintMarkLibrary_HeaderFooter_CellValign_TopMiddleBottomAndNone_PlaceTheCellOnEveryPage`
+  (`PrintMark-Lib-CellAlignment`): For each of no alignment, top, middle, and bottom, a header and a footer with a
+  two-line left cell and a one-line right cell on every page of a document of three pages put the one-line cell on the
+  first line (no alignment and top give the same place), halfway between the two lines (middle), or on the second line
+  (bottom), and the accessibility checker reports nothing.
 - `PrintMarkLibrary_PageNumbering_PageRuns_WriteLabelsAndCountPerRun` (`PrintMark-Lib-PageNumbering`): A cover and a
   preface in lower Roman numerals and a body in Arabic numerals give the labels `i,ii,1,2` in the file and "Page X of Y"
   counted per run.

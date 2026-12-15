@@ -24,7 +24,8 @@ No setup beyond the standard test runner; the picture test writes a small PNG in
 
 All scenarios below pass on every target framework. A shape in the wrong place, with the wrong color or opacity, a layer
 on a page of the wrong side or without its condition, decoration in the wrong order around the content, text that is not
-wrapped, aligned, or filled with its fields, text that overflows its box without a warning, a picture that is not
+wrapped, aligned, or filled with its fields (the constants of the theme included, also in the source and condition of a
+layer), text that overflows its box without a warning, a picture that is not
 clipped or fitted as asked, a missing picture that stops the page or is not reported, a watermark that is content,
 header cells that are not left, centered, and right inside the content width, a missing rule, a cell block that is not
 placed at the top, in the middle, or at the bottom of its row as its alignment says, that falls apart (box, text, and
@@ -86,6 +87,11 @@ that is not identical to a row aligned at the top is a failure.
   the alignment, a short cell moves to the last line, and the cell of a header row is placed in the middle.
 - `PageLayerPainter_Paint_NoValign_IsIdenticalToTopAlignment`: a row without any alignment and the same row with top on
   every cell give identical items (positions included), the output that the layout had before the feature.
+- `PageLayerPainter_Paint_ThemeConstants_ExpandInImageSourceConditionAndText`: a theme with constants lays out a page
+  whose image layer reads its source as `{theme.logo}.png` (the constant names the tall picture, which is drawn 50 by
+  100 points contained in a square box), whose layer with the condition `{theme.show}` is drawn, whose layer with the
+  condition `{theme.absent|}` (a constant that is not defined, with an empty default) is not, and whose text
+  `{theme.label} on` is filled with the constant, with no diagnostic above information.
 - `PageLayerPainter_SignatoriesLayer_Box_DrawsBlocksWithBorderAndTagsThem`,
   `PageLayerPainter_SignatoriesLayer_BoxTooSmall_DropsRowsAndWarns`, and the other tests of
   `Layout/SignatoriesLayerTests.cs` (renamed from `PrintMarkLibrary_SignatoriesLayer_*` because they verify this unit;

@@ -116,12 +116,20 @@ hint, and severity) or that stops a usable theme from being produced, or a field
   layered and bound (the overrides win by name and the others are kept), `{theme.name}` expands from them in a field
   text, and metadata that carries values under the same names (as a key, and as a map named `theme`) does not change
   any constant; the hidden metadata key is reported as a warning.
+- `ThemingSubsystem_Constants_NestedNamesInvalidInputAndFieldRules_FollowTheRules`: a `constants` section with nested
+  maps and a list is flattened to dotted names (`org.unit.code`, `tags.1`), `none` is an empty constant, a name that is
+  not valid and a section that is not a map are `PM0012` errors with the file and the line (the valid constants are
+  kept), and a field reads a constant with a default, with literal braces, through the value filter of its place, and
+  reports one that is not defined as a missing field (`PM0015`).
 - `ThemingSubsystem_Fields_ThemeNamespace_WinsOverMetadataKeyTheme`: a metadata map named `theme` does not reach
   `{theme.name}`, which gives the constant and a bad-field warning, while the bare `{theme}` still reads the metadata.
 - `ThemingSubsystem_PageTemplate_CellValign_BindsFromFooterRowAndCell`: a footer whose odd row sets `valign: bottom`
   with a two-line left cell and a right cell that sets `top` binds the alignment on the row and on the cell, and the
-  left cell carries none. The precedence of an alignment written on a cell, a row, `all`, and the footer itself, and
-  the report of a bad value, are verified by the unit tests of the *ThemeBinder*.
+  left cell carries none.
+- `ThemingSubsystem_PageTemplate_CellValign_PrecedenceMiddleDefaultAndInvalid`: the alignment of a cell wins over the
+  one of its row, the row (`odd` or `even`) over `all`, and `all` over the footer itself; `middle` is bound; a template
+  that writes none binds none (the layout reads that as top); and a value that is not `top`, `middle`, or `bottom` is a
+  `PM0012` error with the file and the line, at the cell and at the row, while the cell is still bound.
 
 #### Heading Numbers
 

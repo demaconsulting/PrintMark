@@ -1603,6 +1603,136 @@ public class PrintMarkLibraryFeatureTests
     }
 
     /// <summary>
+    ///     Proves that a header and a footer row with a two-line cell and a one-line cell put the one-line cell at the top,
+    ///     in the middle, or at the bottom of the row, as the theme says, on every page of a document of three pages, and
+    ///     that a theme without alignment puts it at the top, as with top.
+    /// </summary>
+    /// <param name="valign">The alignment written in the theme, or <c>none</c> for no alignment.</param>
+    [Theory]
+    [InlineData("none")]
+    [InlineData("top")]
+    [InlineData("middle")]
+    [InlineData("bottom")]
+    public void PrintMarkLibrary_HeaderFooter_CellValign_TopMiddleBottomAndNone_PlaceTheCellOnEveryPage(string valign)
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        foreach (var name in new[] { "a", "b", "c" })
+        {
+            Write(scratch, name + ".md", $"Body {name}.\n");
+        }
+
+        var line = valign == "none" ? string.Empty : $"        valign: {valign}\n";
+        Write(
+            scratch,
+            "t.yaml",
+            "printmark-theme: 1\npage-templates:\n  default:\n"
+            + $"    header:\n      all:\n{line}        left: [HeadOne, HeadTwo]\n        right: HeadNum\n"
+            + $"    footer:\n      all:\n{line}        left: [FootOne, FootTwo]\n        right: FootNum\n");
+
+        // Act
+        using var pdf = Build(
+            scratch,
+            "printmark: 1\ntheme: [t.yaml]\nmetadata: {title: Guide}\nparts:\n  - {id: a, files: [a.md]}\n  - {id: b, files: [b.md], start: next}\n  - {id: c, files: [c.md], start: next}\n",
+            out var result);
+
+        // Assert
+        Assert.Equal(3, pdf.PageCount);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        for (var page = 0; page < pdf.PageCount; page++)
+        {
+            double Top(string text) => pdf.Lines(page).Single(l => l.Text.Contains(text, StringComparison.Ordinal)).Top;
+            foreach (var (first, second, number) in new[] { ("HeadOne", "HeadTwo", "HeadNum"), ("FootOne", "FootTwo", "FootNum") })
+            {
+                var expected = valign switch
+                {
+                    "middle" => (Top(first) + Top(second)) / 2,
+                    "bottom" => Top(second),
+                    _ => Top(first)
+                };
+                Assert.True(Top(second) > Top(first) + 4, "the second line is below the first");
+                Assert.Equal(expected, Top(number), 0.6);
+            }
+        }
+
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves that the constants of a theme reach every field of the page: the cells of a header and a footer, a text
+    ///     layer, a watermark, the source of an image layer, and the condition of a layer (a layer whose condition reads a
+    ///     constant that is set is drawn; one whose condition reads a constant that is not defined, with an empty default,
+    ///     is not).
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_ThemeConstants_ReachFurnitureLayersWatermarkImagesAndConditions()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "Body text.\n");
+        File.WriteAllBytes(Path.Join(scratch.Path, "wide.png"), TestImages.Png(40, 20));
+        File.WriteAllBytes(Path.Join(scratch.Path, "tall.png"), TestImages.Png(20, 40));
+        Write(
+            scratch,
+            "t.yaml",
+            "printmark-theme: 1\nconstants: {pn: OI-7, mark: WATERMARK-X, logo: tall, show: yes}\npage-templates:\n  default:\n"
+            + "    header: {all: {left: \"Head {theme.pn}\"}}\n    footer: {all: {right: \"Foot {theme.pn}\"}}\n    layers:\n"
+            + "      - {id: logo, kind: image, src: \"{theme.logo}.png\", fit: contain, box: {left: 72, top: 100, width: 100, height: 100}}\n"
+            + "      - {id: mark, kind: watermark, text: \"{theme.mark}\"}\n"
+            + "      - {id: on, kind: text, when: \"{theme.show}\", text: \"Layer {theme.pn} on\", box: {left: 72, top: 300, width: 300, height: 40}}\n"
+            + "      - {id: off, kind: text, when: \"{theme.absent|}\", text: \"Layer {theme.pn} off\", box: {left: 72, top: 400, width: 300, height: 40}}\n");
+
+        // Act
+        using var pdf = Build(scratch, "printmark: 1\nfiles: [a.md]\ntheme: [t.yaml]\nmetadata: {title: Guide}\n", out var result);
+
+        // Assert
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        var text = pdf.FoldedText(0);
+        Assert.Contains("Head OI-7", text, StringComparison.Ordinal);
+        Assert.Contains("Foot OI-7", text, StringComparison.Ordinal);
+        Assert.Contains("WATERMARK-X", text, StringComparison.Ordinal);
+        Assert.Contains("Layer OI-7 on", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Layer OI-7 off", text, StringComparison.Ordinal);
+
+        // Assert: the picture that the constant names (20 x 40, contained in a square box of 100 points) is drawn
+        var operations = pdf.Document.Pages[0].GetContentOperations().ToList();
+        var drawn = operations.FindIndex(o => o.Operator == "Do");
+        Assert.True(drawn > 0, "the page draws the image");
+        var numbers = Regex.Matches(operations.Take(drawn).Last(o => o.Operator == "cm").ToString(), @"-?\d+(\.\d+)?", RegexOptions.None, TimeSpan.FromSeconds(5))
+            .Select(m => double.Parse(m.Value, CultureInfo.InvariantCulture))
+            .ToArray();
+        Assert.Equal((50.0, 100.0), (Math.Round(numbers[0], 1), Math.Round(numbers[3], 1)));
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves that the output name of a project reads the constants of the theme: those of the theme file, those
+    ///     that the overrides of the project change, and not the metadata of the document, which holds the same names.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_ThemeConstants_OutputName_ReadsConstantsAndNotMetadata()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "---\ntheme: {site: FRONT-MATTER}\n---\nBody text.\n");
+        Write(scratch, "t.yaml", "printmark-theme: 1\nconstants: {site: Plant-A, rev: B}\n");
+        const string common = "printmark: 1\nfiles: [a.md]\ntheme: [t.yaml]\noutput: \"{title}-{theme.site}-{theme.rev}.pdf\"\n";
+        const string metadata = "metadata: {title: Doc, theme: {site: FROM-PROJECT}, site: FROM-PROJECT}\n";
+        Write(scratch, "plain.yaml", common + metadata);
+        Write(scratch, "changed.yaml", common + "overrides: {constants: {rev: C}}\n" + metadata);
+        using var scope = Scope.Trusted(scratch.Path);
+
+        // Act
+        var plain = PrintMarkProject.Load(scope, "plain.yaml");
+        var changed = PrintMarkProject.Load(scope, "changed.yaml");
+
+        // Assert
+        Assert.False(plain.HasErrors);
+        Assert.Equal("Doc-Plant-A-B.pdf", plain.ResolvedOutputPath);
+        Assert.Equal("Doc-Plant-A-C.pdf", changed.ResolvedOutputPath);
+    }
+
+    /// <summary>
     ///     Proves that a cover page and a body page of a project differ in their furniture: the page template of the cover
     ///     defines none and the body pages carry the running header and the footer, with the cover counted as page 1.
     /// </summary>

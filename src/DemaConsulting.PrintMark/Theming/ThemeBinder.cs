@@ -1444,7 +1444,7 @@ internal sealed class ThemeBinder
         }
 
         var parentTree = Effective(parent, trees, [.. chain, name]);
-        return parentTree is null ? null : (YamlMap)ThemeLayers.Merge(parentTree, own);
+        return parentTree is null ? null : (YamlMap)ThemeLayers.MergeTemplate(parentTree, own);
     }
 
     /// <summary>

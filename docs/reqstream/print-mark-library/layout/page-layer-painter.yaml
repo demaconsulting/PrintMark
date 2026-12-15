@@ -210,3 +210,14 @@ sections:
                   the document or change the space that the furniture reserves.
                 tests:
                   - PageLayerPainter_Paint_CellValign_KeepsHeaderFooterRoleAndRowExtent
+
+              - id: PrintMark-PageLayerPainter-ThemeConstantLayerSources
+                title: >-
+                  The PageLayerPainter shall expand {theme.name} in the source of an image layer, in the condition of a
+                  layer, and in the text of a layer, with the constants of the theme, so that a constant chooses the
+                  picture, switches the layer, and fills its text.
+                justification: |
+                  The painter expands every field that a layer reads with the field context of the page; the constants
+                  must be readable in the three places where a layer reads fields, not only in its text.
+                tests:
+                  - PageLayerPainter_Paint_ThemeConstants_ExpandInImageSourceConditionAndText

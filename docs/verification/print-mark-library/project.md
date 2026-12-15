@@ -82,5 +82,7 @@ of `YamlReader`, `ProjectFile`, and `ProjectLoader`, which are listed in their o
   explicit name of an attachment are carried, the defaults differ between the project files and the extra files, the
   names are relative to the project folder, and two attachments with one name are an error.
 - `ProjectSubsystem_Load_OutputTemplate_ExpandsThemeConstants`: an output name with `{theme.name}` is expanded with the
-  constant of a theme file of the project, a constant of the overrides of the project wins over the file, and an
-  undefined constant with a default takes the default without a diagnostic.
+  constant of a theme file of the project, a constant of the overrides of the project wins over the file, the
+  characters of a constant that a file name cannot hold (a slash, a colon, and a double dot) are replaced so that the
+  resolved path is `Doc-a-b-c-d.pdf` for the value `a/b:c..d`, and an undefined constant with a default takes the
+  default without a diagnostic.

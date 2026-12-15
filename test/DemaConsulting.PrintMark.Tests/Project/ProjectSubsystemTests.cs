@@ -205,25 +205,30 @@ public class ProjectSubsystemTests
 
     /// <summary>
     ///     Proves that the output template of a project reads the constants of the theme, layered from the theme file and
-    ///     the overrides of the project, and that a missing constant is a note, not an error.
+    ///     the overrides of the project, that characters which a file name cannot hold are replaced in the value of a
+    ///     constant, and that a missing constant is a note, not an error.
     /// </summary>
     [Fact]
     public void ProjectSubsystem_Load_OutputTemplate_ExpandsThemeConstants()
     {
         // Arrange
         using var scratch = ScratchDirectory.Create("printmark_test_");
-        Write(scratch, "p/t.yaml", "printmark-theme: 1\nconstants: {site: Plant-A, rev: B}\n");
+        Write(scratch, "p/t.yaml", "printmark-theme: 1\nconstants: {site: Plant-A, rev: B, unsafe: \"a/b:c..d\"}\n");
         Write(scratch, "p/ok.yaml", "printmark: 1\noutput: \"{title}-{theme.site}-{theme.rev}.pdf\"\nfiles: [a.md]\ntheme: [t.yaml]\noverrides: {constants: {rev: C}}\nmetadata: {title: Doc}\n");
+        Write(scratch, "p/unsafe.yaml", "printmark: 1\noutput: \"{title}-{theme.unsafe}.pdf\"\nfiles: [a.md]\ntheme: [t.yaml]\nmetadata: {title: Doc}\n");
         Write(scratch, "p/missing.yaml", "printmark: 1\noutput: \"{title}{theme.nothing|-x}.pdf\"\nfiles: [a.md]\nmetadata: {title: Doc}\n");
         Write(scratch, "p/a.md", "x\n");
 
         // Act
         var ok = Load(scratch, "p/ok.yaml");
+        var unsafeName = Load(scratch, "p/unsafe.yaml");
         var missing = Load(scratch, "p/missing.yaml");
 
         // Assert
         Assert.Empty(ok.Diagnostics);
         Assert.Equal("p/Doc-Plant-A-C.pdf", ok.ResolvedOutputPath);
+        Assert.Empty(unsafeName.Diagnostics);
+        Assert.Equal("p/Doc-a-b-c-d.pdf", unsafeName.ResolvedOutputPath);
         Assert.Empty(missing.Diagnostics);
         Assert.Equal("p/Doc-x.pdf", missing.ResolvedOutputPath);
     }

@@ -646,4 +646,28 @@ public class ThemeLayersTests
         Assert.Equal("overrides", Scalar(merged, "constants", "d"));
         Assert.Null(Node(ThemeLayers.BuiltIn(), "constants"));
     }
+
+    /// <summary>
+    ///     Proves that a list that a constant holds under the name <c>layers</c> (at any depth of the constants) is
+    ///     replaced by the higher list like every other list, and that only the <c>layers</c> of a page template merge
+    ///     by id.
+    /// </summary>
+    [Fact]
+    public void ThemeLayers_Layer_ConstantNamedLayers_IsReplacedByTheHigherList()
+    {
+        // Arrange
+        var lower = Text("constants: {layers: [base, more], group: {layers: [x, y]}}\npage-templates:\n  default:\n    layers: [{id: a, text: lower}]\n");
+        var higher = Text("constants: {layers: [top], group: {layers: [z]}}\npage-templates:\n  default:\n    layers: [{id: a, enabled: false}, {id: b}]\n");
+
+        // Act
+        var merged = ThemeLayers.Layer([lower, higher]);
+
+        // Assert: the lists of constants are replaced, the layers of the page template are merged by id
+        Assert.Equal(["top"], ((YamlSequence)Node(merged, "constants", "layers")!).Items.Cast<YamlScalar>().Select(item => item.Value));
+        Assert.Equal(["z"], ((YamlSequence)Node(merged, "constants", "group", "layers")!).Items.Cast<YamlScalar>().Select(item => item.Value));
+        var layers = ((YamlSequence)Node(merged, "page-templates", "default", "layers")!).Items;
+        Assert.Equal(2, layers.Count);
+        Assert.Equal("lower", Scalar(layers[0], "text"));
+        Assert.Equal("false", Scalar(layers[0], "enabled"));
+    }
 }

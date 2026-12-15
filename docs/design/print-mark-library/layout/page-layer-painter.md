@@ -28,7 +28,10 @@ The unit is two static classes without state, `PageLayerPainter` and `LayerPaint
   a question mark) to the diagnostics of the page, so that no character is replaced without a warning.
 
 `PageFieldContext` also takes the constants of the theme (an optional last constructor argument) and hands them to the
-field context that it extends, so `{theme.name}` works in every text that is expanded with it.
+field context that it extends, so `{theme.name}` works in every text that is expanded with it: the cells of the header
+and footer, the text of a text layer and of a watermark, the source of an image layer, and the condition of a layer
+(which is expanded with the same context, so a constant that is set shows the layer and a constant that is not defined
+with an empty default hides it).
 
 The layers are the types of the page template: a layer has an identifier, whether it is behind or in front of the
 content, the side it is on, a condition field, an opacity, and a box; rectangle, line, image, text, and signatories

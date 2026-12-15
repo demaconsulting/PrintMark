@@ -84,8 +84,8 @@ public class SampleProjectTests
 
     /// <summary>
     ///     Proves that the footer of the build notes sample shows the identity of the template from the constants of the
-    ///     theme on the second line of its left cell, and that "Page N of M" stands on that line (aligned to the bottom of
-    ///     the footer), on body pages.
+    ///     theme on the second line of its confidentiality cell, with "Page N of M" in the other cell on that line (aligned
+    ///     to the bottom of the footer), on every page that has the footer.
     /// </summary>
     [Fact]
     public void NavigationSubsystem_SampleProject_TechnicalBuildNotes_FooterShowsTemplateIdentity()
@@ -102,11 +102,47 @@ public class SampleProjectTests
         Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
         using var pdf = PdfReadback.Open(bytes);
         Assert.Contains("Template: OI-TPL-2207 Rev D", pdf.AllText, StringComparison.Ordinal);
-        var page = pdf.PageCount - 1;
-        var lines = pdf.Lines(page);
-        var template = lines.Last(line => line.Text.Contains("Template: OI-TPL-2207 Rev D", StringComparison.Ordinal));
-        var number = lines.Last(line => line.Text.Contains(" of ", StringComparison.Ordinal) && line.Text.Contains("Page", StringComparison.Ordinal));
-        Assert.Equal(template.Top, number.Top, 0.5);
+
+        // Assert: on every page that has the footer (the confidentiality line), the template line is the line below it, in
+        // the same cell, and "Page N of M" in the other cell stands on the line of the template (the bottom of the row)
+        var withFooter = Enumerable.Range(0, pdf.PageCount)
+            .Where(page => pdf.Lines(page).Any(line => line.Text.Contains("Proprietary", StringComparison.Ordinal)))
+            .ToList();
+        Assert.Contains(pdf.PageCount - 1, withFooter);
+        Assert.True(withFooter.Count >= pdf.PageCount - 2, "the footer is on the body pages of the sample");
+        foreach (var page in withFooter)
+        {
+            var letters = pdf.Letters(page);
+            var confidential = Span(letters, "Proprietary, Confidential");
+            var template = Span(letters, "Template: OI-TPL-2207 Rev D");
+            var number = Span(letters, $"Page {page + 1} of {pdf.PageCount}");
+            Assert.True(template.Bottom < confidential.Bottom - 4, $"page {page + 1}: the template line is below the confidentiality line");
+            Assert.Equal(template.Bottom, number.Bottom, 0.5);
+            Assert.True(number.Right <= template.Left || number.Left >= template.Right, $"page {page + 1}: the page number is in the other cell");
+            Assert.Equal(page % 2 == 0, template.Left < number.Left);
+        }
+    }
+
+    /// <summary>
+    ///     Finds a text among the glyphs of a page and gives the box of the glyphs that make it.
+    /// </summary>
+    /// <param name="letters">The glyphs of the page, in drawing order.</param>
+    /// <param name="needle">The text to find.</param>
+    /// <returns>The left and right edges and the bottom (a height above the bottom of the page) of the text.</returns>
+    private static (double Left, double Right, double Bottom) Span(IReadOnlyList<DemaConsulting.PdfKit.PdfLetter> letters, string needle)
+    {
+        var starts = new List<int>();
+        var text = new System.Text.StringBuilder();
+        foreach (var letter in letters)
+        {
+            starts.Add(text.Length);
+            text.Append(letter.Text ?? string.Empty);
+        }
+
+        var at = text.ToString().IndexOf(needle, StringComparison.Ordinal);
+        Assert.True(at >= 0, $"the page shows '{needle}'");
+        var found = letters.Where((_, index) => starts[index] >= at && starts[index] < at + needle.Length && !string.IsNullOrWhiteSpace(letters[index].Text)).ToList();
+        return (found.Min(l => l.Bounds.Left), found.Max(l => l.Bounds.Right), found.Max(l => l.Bounds.Bottom));
     }
 
     /// <summary>

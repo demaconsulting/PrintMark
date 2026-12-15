@@ -122,7 +122,26 @@ internal static class ThemeLayers
     /// <param name="lower">The lower layer.</param>
     /// <param name="higher">The higher layer.</param>
     /// <returns>Maps merge by key; any other higher node (a scalar, a list, or <c>none</c>) replaces the lower one.</returns>
-    public static YamlNode Merge(YamlNode lower, YamlNode higher)
+    public static YamlNode Merge(YamlNode lower, YamlNode higher) => Merge(lower, higher, []);
+
+    /// <summary>
+    ///     Deep-merges two page templates (the maps below <c>page-templates</c>), for example a template over the template
+    ///     that it inherits from, so that their <c>layers</c> lists merge by id as they do in the layers of a theme.
+    /// </summary>
+    /// <param name="lower">The lower template.</param>
+    /// <param name="higher">The higher template.</param>
+    /// <returns>The merged template.</returns>
+    public static YamlNode MergeTemplate(YamlNode lower, YamlNode higher) => Merge(lower, higher, ["page-templates", string.Empty]);
+
+    /// <summary>
+    ///     Deep-merges two nodes, knowing where in the tree they are, so that only the <c>layers</c> list of a page
+    ///     template merges by id and a list with that name anywhere else (for example a constant) is replaced.
+    /// </summary>
+    /// <param name="lower">The lower layer.</param>
+    /// <param name="higher">The higher layer.</param>
+    /// <param name="path">The keys from the root of the tree to the nodes.</param>
+    /// <returns>The merged node.</returns>
+    private static YamlNode Merge(YamlNode lower, YamlNode higher, IReadOnlyList<string> path)
     {
         if (lower is not YamlMap low || higher is not YamlMap high)
         {
@@ -139,9 +158,10 @@ internal static class ThemeLayers
             }
             else
             {
-                var value = entry.Key == "layers" && entries[index].Value is YamlSequence lowerLayers && entry.Value is YamlSequence higherLayers
+                var isTemplateLayers = entry.Key == "layers" && path is ["page-templates", _];
+                var value = isTemplateLayers && entries[index].Value is YamlSequence lowerLayers && entry.Value is YamlSequence higherLayers
                     ? MergeLayers(lowerLayers, higherLayers)
-                    : Merge(entries[index].Value, entry.Value);
+                    : Merge(entries[index].Value, entry.Value, [.. path, entry.Key]);
                 entries[index] = entry with { Value = value };
             }
         }

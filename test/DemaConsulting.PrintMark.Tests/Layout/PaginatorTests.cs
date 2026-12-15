@@ -700,6 +700,50 @@ public class PaginatorTests
     }
 
     /// <summary>
+    ///     Proves that the paginator gives the constants of the theme to the field context of the source of an image layer
+    ///     and of the condition of a layer: the constant names the picture, and a layer whose condition reads a constant
+    ///     that is set is drawn while one whose condition reads a constant that is not defined (with an empty default)
+    ///     is not.
+    /// </summary>
+    [Fact]
+    public void Paginator_Paginate_ThemeConstants_ReachImageSourceAndLayerCondition()
+    {
+        // Arrange
+        using var scratch = DemaConsulting.FileScope.ScratchDirectory.Create("printmark_test_");
+        File.WriteAllBytes(Path.Join(scratch.Path, "wide.png"), TestImages.Png(40, 20));
+        File.WriteAllBytes(Path.Join(scratch.Path, "tall.png"), TestImages.Png(20, 40));
+        using var scope = DemaConsulting.FileScope.Scope.Trusted(scratch.Path);
+        const string yaml = """
+            printmark-theme: 1
+            constants: {logo: wide, show: yes}
+            page-templates:
+              default:
+                size: letter
+                margins: {top: 72, bottom: 72, left: 72, right: 72}
+                layers:
+                  - {id: logo, kind: image, src: "{theme.logo}.png", fit: contain, box: {left: 72, top: 100, width: 100, height: 100}}
+                  - {id: shown, kind: text, when: "{theme.show}", box: {left: 72, width: 300, top: 300, height: 40}, text: SHOWN}
+                  - {id: hidden, kind: text, when: "{theme.off|}", box: {left: 72, width: 300, top: 400, height: 40}, text: HIDDEN}
+
+            """;
+        var diagnostics = new List<Diagnostic>();
+        var theme = ThemeBinder.Bind(ThemeLayers.Layer([ThemeLayers.BuiltIn(), ThemeLayers.FromText(yaml, "t.yaml", diagnostics)!]), diagnostics);
+        var options = LayoutOptions.Default with { Images = new ImageLibrary(scope, ["."]) };
+
+        // Act
+        var layout = Paginator.Paginate([new PartInput("a", 0, null, false, Doc(Para("Body.")))], theme, FontLibrary.Default, MetaMap.Empty, false, options);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.DoesNotContain(layout.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        var picture = Assert.Single(layout.Pages[0].Items.OfType<PlacedPicture>());
+        Assert.Equal((100.0, 50.0), (picture.Draw.Width, picture.Draw.Height));
+        var lines = layout.Pages[0].Items.OfType<PlacedTextBlock>().SelectMany(block => block.Lines).Select(line => line.Text).ToList();
+        Assert.Contains("SHOWN", lines);
+        Assert.DoesNotContain("HIDDEN", lines);
+    }
+
+    /// <summary>
     ///     Proves that null arguments are rejected.
     /// </summary>
     [Fact]

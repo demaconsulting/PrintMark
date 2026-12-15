@@ -277,6 +277,46 @@ public class PageLayerPainterTests
     }
 
     /// <summary>
+    ///     Proves that the painter expands {theme.name} in the three places where a layer reads fields besides the text:
+    ///     the source of an image layer, the condition of a layer, and the text of a layer, with the constants of the
+    ///     theme, so that a constant chooses the picture, switches a layer, and fills its text.
+    /// </summary>
+    [Fact]
+    public void PageLayerPainter_Paint_ThemeConstants_ExpandInImageSourceConditionAndText()
+    {
+        // Arrange: a constant names the tall picture, another is set (the layer is drawn) and a third is not defined
+        using var scratch = DemaConsulting.FileScope.ScratchDirectory.Create("printmark_test_");
+        File.WriteAllBytes(Path.Join(scratch.Path, "wide.png"), TestImages.Png(40, 20));
+        File.WriteAllBytes(Path.Join(scratch.Path, "tall.png"), TestImages.Png(20, 40));
+        using var scope = DemaConsulting.FileScope.Scope.Trusted(scratch.Path);
+        var options = LayoutOptions.Default with { Images = new ImageLibrary(scope, ["."]) };
+        var diagnostics = new List<Diagnostic>();
+        var yaml = $"printmark-theme: 1\nconstants: {{logo: tall, show: yes, label: FROM-THEME}}\npage-templates:\n  default:\n    size: letter\n    {Margins}\n    layers:\n"
+            + "      - {id: logo, kind: image, src: \"{theme.logo}.png\", fit: contain, box: {left: 50, top: 100, width: 100, height: 100}}\n"
+            + "      - {id: on, kind: text, when: \"{theme.show}\", text: \"{theme.label} on\", box: {left: 50, top: 300, width: 300, height: 40}}\n"
+            + "      - {id: off, kind: text, when: \"{theme.absent|}\", text: \"{theme.label} off\", box: {left: 50, top: 400, width: 300, height: 40}}\n";
+        var tree = ThemeLayers.FromText(yaml, "test.yaml", diagnostics)!;
+        var theme = ThemeBinder.Bind(ThemeLayers.Layer([ThemeLayers.BuiltIn(), tree]), diagnostics);
+
+        // Act
+        var layout = Paginator.Paginate(
+            [new("a", 0, null, false, Doc(Para("Body.")))],
+            theme,
+            FontLibrary.Default,
+            MetaMap.Empty.With("title", new MetaScalar("Layers")),
+            false,
+            options);
+
+        // Assert
+        Assert.DoesNotContain(diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.DoesNotContain(layout.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        var picture = Assert.Single(layout.Pages[0].Items.OfType<PlacedPicture>());
+        Assert.Equal((50.0, 100.0), (picture.Draw.Width, picture.Draw.Height));
+        var lines = layout.Pages[0].Items.OfType<PlacedTextBlock>().SelectMany(block => block.Lines).Select(line => line.Text).ToList();
+        Assert.Equal(["FROM-THEME on"], lines);
+    }
+
+    /// <summary>
     ///     Proves that a watermark layer is rotated, translucent decoration that is not content of the document.
     /// </summary>
     [Fact]

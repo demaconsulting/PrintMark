@@ -131,3 +131,7 @@ constant that does not reach the text of the furniture, a layer, a watermark, or
 - `Paginator_Paginate_ThemeConstants_ReachFurnitureLayersWatermarkAndSignatoryEmpty` (in `Layout/PaginatorTests.cs`): a
   theme with constants shows `{theme.name}` in a header cell, a footer cell, a text layer, a watermark, and the
   empty-group text of a signatories part, with no diagnostic above information.
+- `Paginator_Paginate_ThemeConstants_ReachImageSourceAndLayerCondition` (in `Layout/PaginatorTests.cs`): a theme whose
+  image layer reads its source as `{theme.logo}.png` draws the picture that the constant names (read from a scratch
+  folder), a layer with the condition `{theme.show}` is drawn, and a layer with the condition `{theme.off|}` (a constant
+  that is not defined, with an empty default) is not, with no diagnostic above information.

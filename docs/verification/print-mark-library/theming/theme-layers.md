@@ -88,3 +88,7 @@ layer loses although no higher layer names it, is a failure.
 - `ThemeLayers_Layer_ConstantsAcrossFileOverridesAndExtends_HigherLayerWins`: constants of a parent theme, of the theme
   file that extends it, and of the overrides are layered in that order: the higher layer wins by name, a name that only
   a lower layer has is kept, and the built-in theme has no constants.
+- `ThemeLayers_Layer_ConstantNamedLayers_IsReplacedByTheHigherList`: a list that a constant holds under the name
+  `layers` (at the top of the constants and nested) is replaced by the higher list, while the `layers` of a page
+  template are still merged by `id` (the higher entry with the id of a lower one is merged over it and a new one is
+  appended).

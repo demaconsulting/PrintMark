@@ -743,8 +743,8 @@ sections:
       - id: PrintMark-Lib-ThemeConstants
         title: >-
           The library shall let a theme define constants (fixed texts such as a template number or an organization name)
-          that every field text reads as {theme.name}, that are layered like the rest of the theme so that the
-          overrides of a project may change them, and that the metadata of a document can neither define nor change.
+          that are layered like the rest of the theme, so that the theme files and the overrides of a project may
+          change them, and that the metadata of a document can neither define nor change.
         tags: [system]
         justification: |
           A controlled document carries two identities: its own (number, version, date) from the metadata, and that of
@@ -753,20 +753,46 @@ sections:
           build.
         children:
           - PrintMark-Theming-ThemeConstants
-          - PrintMark-Theming-ThemeConstantFields
           - PrintMark-Theming-ThemeConstantProtection
-          - PrintMark-Layout-ThemeConstantFields
-          - PrintMark-Project-OutputNameThemeConstants
         tests:
           - PrintMarkLibrary_ThemeConstants_OverridesMayChangeAndMetadataCannot
+
+      - id: PrintMark-Lib-ThemeConstantFields
+        title: >-
+          The library shall let the text of the header and footer cells, of the text layers, of the watermark, the
+          source of an image layer, and the condition of a layer read the constants of a theme as {theme.name}, so that
+          the identity of the template can stand beside the identity of the document on every page.
+        tags: [system]
+        justification: |
+          A template identity shown on every page, or choosing a picture or a layer, must come from the theme wherever
+          the library makes page text; it is read the same way as every other field, beside the metadata of the
+          document.
+        children:
+          - PrintMark-Theming-ThemeConstantFields
+          - PrintMark-Layout-ThemeConstantFields
+          - PrintMark-Layout-ThemeConstantLayerSources
+        tests:
           - PrintMarkLibrary_ThemeConstants_FooterShowsTemplateIdentityBesideDocumentIdentity
-          - NavigationSubsystem_SampleProject_TechnicalBuildNotes_FooterShowsTemplateIdentity
+          - PrintMarkLibrary_ThemeConstants_ReachFurnitureLayersWatermarkImagesAndConditions
+
+      - id: PrintMark-Lib-ThemeConstantOutputName
+        title: >-
+          The library shall let the output name of a project read the constants of the theme as {theme.name}, as the
+          theme files and the overrides of the project give them and not as the metadata of the document has them.
+        tags: [system]
+        justification: |
+          The name of the file may carry the identity of the template, and it must come from the theme as the page text
+          does, not from the document.
+        children:
+          - PrintMark-Project-OutputNameThemeConstants
+        tests:
+          - PrintMarkLibrary_ThemeConstants_OutputName_ReadsConstantsAndNotMetadata
 
       - id: PrintMark-Lib-CellAlignment
         title: >-
           The library shall let a theme align the cells of a header or footer row at the top, in the middle, or at the
-          bottom of the row, so that cells of different heights line up (for example the page number on the last line
-          of a two-line cell), and shall draw the row exactly as before when no alignment is given.
+          bottom of the row, on every page, so that cells of different heights line up (for example the page number on
+          the last line of a two-line cell), and shall draw the row exactly as before when no alignment is given.
         tags: [system]
         justification: |
           Furniture often mixes a two-line text with a one-line page number; without vertical alignment the short cell
@@ -774,8 +800,10 @@ sections:
         children:
           - PrintMark-Theming-CellValign
           - PrintMark-Layout-CellValign
+          - PrintMark-Layout-CellValignTagging
         tests:
           - PrintMarkLibrary_HeaderFooter_CellValign_BottomAlignsThePageNumber
+          - PrintMarkLibrary_HeaderFooter_CellValign_TopMiddleBottomAndNone_PlaceTheCellOnEveryPage
 
       - id: PrintMark-Lib-PageNumbering
         title: >-

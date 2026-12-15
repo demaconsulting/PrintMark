@@ -443,6 +443,7 @@ sections:
               in every field text; it is layered like every other value so that a project can adjust it for one build.
             tests:
               - ThemingSubsystem_Constants_LayerAndAreNotChangedByMetadata
+              - ThemingSubsystem_Constants_NestedNamesInvalidInputAndFieldRules_FollowTheRules
             children:
               - PrintMark-ThemeBinder-Constants
               - PrintMark-ThemeBinder-ConstantsInvalid
@@ -458,7 +459,7 @@ sections:
               A constant must be usable wherever a field is, and a misspelled constant name must be found instead of
               silently leaving a gap in a header.
             tests:
-              - ThemingSubsystem_Constants_LayerAndAreNotChangedByMetadata
+              - ThemingSubsystem_Constants_NestedNamesInvalidInputAndFieldRules_FollowTheRules
             children:
               - PrintMark-FieldTemplate-ThemeConstants
               - PrintMark-FieldTemplate-ThemeConstantMissing
@@ -488,6 +489,7 @@ sections:
               every other value of a row; a misspelled value must be found.
             tests:
               - ThemingSubsystem_PageTemplate_CellValign_BindsFromFooterRowAndCell
+              - ThemingSubsystem_PageTemplate_CellValign_PrecedenceMiddleDefaultAndInvalid
             children:
               - PrintMark-PageTemplate-CellValign
               - PrintMark-ThemeBinder-CellValign

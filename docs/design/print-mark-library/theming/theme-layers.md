@@ -42,6 +42,10 @@ constants `{pn: A, rev: B}` under a file and `{rev: C}` in the overrides give `p
 `none` for the whole map clears the constants of the lower layers. The unit reads no constant from the metadata of the
 document: metadata never enters a theme tree.
 
+The rule for `layers` is tied to the place of the list: only the list that is the `layers` of a page template (the path
+`page-templates` / name / `layers`) is merged by `id`. A list that has the name `layers` anywhere else, for example one
+that a constant holds (`constants: {layers: [a, b]}`), is an ordinary list and the higher one replaces the lower one.
+
 #### Key Methods
 
 ##### ThemeLayers.BuiltIn()
