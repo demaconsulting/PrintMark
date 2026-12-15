@@ -62,6 +62,41 @@ public class LayoutSubsystemContentTests
     }
 
     /// <summary>
+    ///     Proves that the font size, the caption, and the wrapping option of a code fence reach the page: the text is
+    ///     drawn at the size asked for, the numbered caption stands above the code, a line that must not wrap is kept
+    ///     whole by shrinking it, and the same line wraps over several lines without the option.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_CodeBlock_FontSizeCaptionAndWrapOption_ReachThePage()
+    {
+        // Arrange
+        var longLine = string.Join(' ', Enumerable.Repeat("alpha", 15));
+        var sized = "```{.cs font-size=7 caption=\"Demo listing\"}\nvar a = 1;\n```\n";
+        var wrapped = $"```{{.cs font-size=10}}\n{longLine}\n```\n";
+        var whole = $"```{{.cs font-size=10 wrap=false}}\n{longLine}\n```\n";
+
+        // Act
+        var sizedLayout = Layout(sized);
+        var wrappedLayout = Layout(wrapped);
+        var wholeLayout = Layout(whole);
+
+        // Assert: the code is set at 7 points and the caption is numbered and above it
+        var code = Items<PlacedText>(sizedLayout).Single(text => text.Text == "var a = 1;");
+        Assert.All(code.Runs, run => Assert.Equal(7, run.Size));
+        var caption = Items<PlacedText>(sizedLayout).Single(text => text.Role == ItemRole.Content && text.Text == "Listing 1: Demo listing");
+        Assert.True(caption.Bounds.Bottom <= code.Bounds.Y + 0.001, "the caption stands above the code");
+
+        // Assert: without the option the line wraps at 10 points; with wrap=false it is one line, shrunk to fit the panel
+        var wrappedLines = Items<PlacedText>(wrappedLayout).Where(text => text.Role == ItemRole.Content).ToList();
+        var wholeLines = Items<PlacedText>(wholeLayout).Where(text => text.Role == ItemRole.Content).ToList();
+        Assert.True(wrappedLines.Count > 1);
+        Assert.All(wrappedLines.SelectMany(line => line.Runs), run => Assert.Equal(10, run.Size));
+        var single = Assert.Single(wholeLines);
+        Assert.All(single.Runs, run => Assert.True(run.Size < 10, "the whole line is shrunk to fit"));
+        Assert.True(single.Bounds.Right <= Default.Page.Width - Default.Page.Margins.Right + 0.001);
+    }
+
+    /// <summary>
     ///     Proves that an admonition is one box on the page: its title and content are content text, and the bar, fill, and
     ///     border of its style are drawn behind them.
     /// </summary>

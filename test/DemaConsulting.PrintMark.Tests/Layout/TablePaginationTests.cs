@@ -118,26 +118,32 @@ public class TablePaginationTests
     }
 
     /// <summary>
-    ///     Proves that no row of a table is cut by a page break: the lines of each row are all on one page.
+    ///     Proves that no row of a table is cut by a page break and that rows keep their own text and their order: on each
+    ///     page every row id is followed by its own complete description and its own result, and the rows of the pages
+    ///     together are the rows of the table once, in order.
     /// </summary>
     [Fact]
     public void LayoutSubsystem_TablePagination_WrappedRows_AreAtomic()
     {
-        // Arrange: every row takes three lines
-        var rows = string.Concat(Enumerable.Range(1, 60).Select(i => $"| R{i} | {LayoutTestSupport.Words(28)} | x |\n"));
+        // Arrange: every row takes three lines, and each description ends with a marker that names its row
+        var description = LayoutTestSupport.Words(28);
+        var rows = string.Concat(Enumerable.Range(1, 60).Select(i => $"| R{i} | {description} u{i} | x |\n"));
         var markdown = "| ID | Description | Result |\n|---|---|---|\n" + rows;
 
         // Act
         var layout = TableTestSupport.Layout(markdown);
 
-        // Assert: on each page every row id is followed by its complete description
+        // Assert: the pages hold the rows once in order, and on each page every row is complete and unmixed
         Assert.True(layout.Pages.Count > 2);
-        var words = LayoutTestSupport.Words(28).Split(' ');
+        Assert.Equal(Enumerable.Range(1, 60).Select(i => $"R{i}"), layout.Pages.SelectMany(BodyRowIds));
         foreach (var page in layout.Pages)
         {
             var text = string.Join(' ', LayoutTestSupport.ContentOf(page).Select(line => line.Text.Trim()));
-            var count = BodyRowIds(page).Count();
-            Assert.Equal(count, System.Text.RegularExpressions.Regex.Matches(text, words[^1] + @"\s+x", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(5)).Count);
+            foreach (var id in BodyRowIds(page))
+            {
+                var number = id[1..];
+                Assert.Contains($"{id} {description} u{number} x", text, StringComparison.Ordinal);
+            }
         }
     }
 

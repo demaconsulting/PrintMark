@@ -211,46 +211,63 @@ public class LayoutSubsystemTests
     }
 
     /// <summary>
-    ///     Proves that headings are drawn in sizes that fall with the level, in the document order, and that no page of
-    ///     a long document ends with a heading.
+    ///     Proves that headings of all six levels are drawn in sizes that never grow with the level, in the document order,
+    ///     that no page of a long document ends with a heading, and that each heading is on the same page as the first
+    ///     line of whatever block follows it (a paragraph, a list, a code block, or a quotation).
     /// </summary>
     [Fact]
     public void LayoutSubsystem_Paginate_Headings_SizedByLevelAndKeptWithText()
     {
-        // Arrange: many sections so that headings land at page ends in some position
+        // Arrange: many sections of all six levels, each followed by another kind of block, so that headings land at page ends in some position
         var blocks = new List<Block>();
-        for (var i = 0; i < 40; i++)
+        for (var i = 0; i < 60; i++)
         {
-            blocks.Add(Head((i % 3) + 1, $"Heading {i}"));
-            blocks.Add(Para(Words(35 + ((i * 11) % 60))));
+            blocks.Add(Head((i % 6) + 1, $"Heading {i}"));
+            blocks.Add((i % 4) switch
+            {
+                0 => Para($"Body {i} " + Words(35 + ((i * 11) % 60))),
+                1 => ListOf(false, true, $"Item {i} " + Words(20), Words(10)),
+                2 => Code($"code {i}\n" + string.Join('\n', Enumerable.Range(1, 3 + (i % 5)).Select(n => $"line {n}"))),
+                _ => Quote(Para($"Quote {i} " + Words(30 + ((i * 7) % 40))))
+            });
         }
 
         // Act
         var layout = Paginator.Paginate(Doc(blocks.ToArray()), DefaultTheme(), FontLibrary.Default, "t");
 
-        // Assert: sizes fall with the level
+        // Assert: sizes never grow with the level and the first level is larger than the last
         var headings = layout.Pages.SelectMany(ContentOf).Where(text => text.Node!.Kind == StructureKind.Heading).ToList();
-        Assert.Equal(40, headings.Count);
+        Assert.Equal(60, headings.Count);
         var sizeByLevel = headings.GroupBy(text => text.Node!.HeadingLevel).ToDictionary(group => group.Key, group => group.First().Runs[0].Size);
-        Assert.True(sizeByLevel[1] > sizeByLevel[2]);
-        Assert.True(sizeByLevel[2] > sizeByLevel[3]);
+        Assert.Equal([1, 2, 3, 4, 5, 6], sizeByLevel.Keys.Order());
+        for (var level = 1; level < 6; level++)
+        {
+            Assert.True(sizeByLevel[level] >= sizeByLevel[level + 1], $"level {level} is not smaller than level {level + 1}");
+        }
+
+        Assert.True(sizeByLevel[1] > sizeByLevel[6]);
 
         // Assert: the last line of a page is never a heading
         Assert.True(layout.PageCount > 3);
         Assert.All(layout.Pages, page => Assert.NotEqual(StructureKind.Heading, ContentOf(page)[^1].Node!.Kind));
 
-        // Assert: the headings come in document order, and each is on the same page as the paragraph that follows it
-        Assert.Equal(Enumerable.Range(0, 40).Select(i => $"Heading {i}"), headings.Select(text => text.Text));
-        foreach (var page in layout.Pages)
+        // Assert: the headings come in document order, and each is on the page of the first line that follows it
+        Assert.Equal(Enumerable.Range(0, 60).Select(i => $"Heading {i}"), headings.Select(text => text.Text));
+        var pageOfLine = layout.Pages
+            .SelectMany((page, index) => ContentOf(page).Select(line => (line.Text, Page: index)))
+            .ToList();
+        foreach (var heading in pageOfLine.Where(line => line.Text.StartsWith("Heading ", StringComparison.Ordinal)))
         {
-            var lines = ContentOf(page);
-            for (var i = 0; i < lines.Count; i++)
+            var number = heading.Text["Heading ".Length..];
+            var marker = (int.Parse(number, System.Globalization.CultureInfo.InvariantCulture) % 4) switch
             {
-                if (lines[i].Node!.Kind == StructureKind.Heading)
-                {
-                    Assert.Equal(StructureKind.Paragraph, lines[i + 1].Node!.Kind);
-                }
-            }
+                0 => $"Body {number} ",
+                1 => $"Item {number} ",
+                2 => $"code {number}",
+                _ => $"Quote {number} "
+            };
+            var first = pageOfLine.First(line => line.Text.StartsWith(marker, StringComparison.Ordinal));
+            Assert.Equal(heading.Page, first.Page);
         }
     }
 
@@ -718,40 +735,125 @@ public class LayoutSubsystemTests
     }
 
     /// <summary>
-    ///     Proves that the layout a caller receives cannot be changed through its collections: they are read-only
-    ///     snapshots, so mutating them is impossible and the layout stays as produced.
+    ///     Builds a document, parts, and theme that make a layout with every collection a caller can reach: several pages,
+    ///     diagnostics, page labels, an outline, decoration text blocks, and lines with runs.
+    /// </summary>
+    /// <returns>The layout.</returns>
+    private static PageLayout LayoutWithEveryCollection()
+    {
+        var theme = TemplateTheme("""
+            page-templates:
+              default:
+                size: letter
+                margins: {top: 72, bottom: 72, left: 72, right: 72}
+                layers:
+                  - {id: mark, kind: watermark, text: DRAFT, rotate: 45, opacity: 0.2, z: over}
+            """);
+        var runs = new Dictionary<string, RunSpec> { ["main"] = new(PageNumberStyle.LowerRoman, 1, BlankPolicy.Count) };
+        var document = Doc(Head(1, "Intro"), Para("text \u2713 " + Words(500)), Head(2, "More"), Para(Words(300)));
+        return PaginateParts([new PartInput("a", 0, null, false, document)], theme, new LayoutOptions(runs, PageSide.Recto, true));
+    }
+
+    /// <summary>
+    ///     Asserts that a collection of a layout cannot be modified through the interfaces it exposes.
+    /// </summary>
+    /// <typeparam name="T">The type of the elements.</typeparam>
+    /// <param name="collection">The collection.</param>
+    /// <param name="sample">An element to try to add.</param>
+    private static void AssertCannotBeChanged<T>(IReadOnlyList<T> collection, T sample)
+    {
+        var list = Assert.IsAssignableFrom<IList<T>>(collection);
+        Assert.True(list.IsReadOnly);
+        Assert.Throws<NotSupportedException>(() => list.Add(sample));
+        Assert.Throws<NotSupportedException>(() => list.Clear());
+        if (list.Count > 0)
+        {
+            Assert.Throws<NotSupportedException>(() => list[0] = sample);
+            Assert.Throws<NotSupportedException>(() => list.RemoveAt(0));
+        }
+    }
+
+    /// <summary>
+    ///     Proves that the layout a caller receives cannot be changed through any of its collections: the pages, their
+    ///     items, the diagnostics, the page labels, the outline, the lines of text blocks, and the runs of lines are all
+    ///     read-only, so that a try to add, set, or remove fails and the layout stays as produced.
     /// </summary>
     [Fact]
     public void LayoutSubsystem_Paginate_Layout_CannotBeChangedThroughItsCollections()
     {
         // Act
-        var layout = Paginate(Doc(Para("text \u2713")));
+        var layout = LayoutWithEveryCollection();
+        var before = Describe(layout);
 
-        // Assert: none of the collections of the layout can be modified through its interface
-        Assert.False(layout.Pages is IList<Page> { IsReadOnly: false });
-        Assert.False(layout.Diagnostics is IList<Diagnostic> { IsReadOnly: false });
-        Assert.False(layout.Pages[0].Items is IList<PlacedItem> { IsReadOnly: false });
-        var text = Assert.IsType<PlacedText>(layout.Pages[0].Items.First(item => item is PlacedText { Role: ItemRole.Content }));
-        Assert.False(text.Runs is IList<PlacedRun> { IsReadOnly: false });
+        // Assert: every collection path is read-only, with elements to try on
+        var text = layout.Pages[0].Items.OfType<PlacedText>().First(item => item.Role == ItemRole.Content);
+        var block = layout.Pages[0].Items.OfType<PlacedTextBlock>().First();
+        AssertCannotBeChanged(layout.Pages, layout.Pages[0]);
+        AssertCannotBeChanged(layout.Diagnostics, new Diagnostic(DiagnosticSeverity.Info, "PM0000", "x", null, null));
+        AssertCannotBeChanged(layout.Labels!, layout.Labels![0]);
+        AssertCannotBeChanged(layout.Outline, layout.Outline[0]);
+        AssertCannotBeChanged(layout.Pages[0].Items, text);
+        AssertCannotBeChanged(text.Runs, text.Runs[0]);
+        AssertCannotBeChanged(block.Lines, text);
+        Assert.NotEmpty(layout.Diagnostics);
+        Assert.Equal(before, Describe(layout));
     }
 
     /// <summary>
-    ///     Proves that laying out the same document twice gives the same boxes.
+    ///     Describes a whole layout as text: every page with its identity and geometry, every item with its bounds and its
+    ///     own values (text, runs with face, size, color, and position, shapes, destinations, links, structure kinds),
+    ///     the page labels, the outline, and the diagnostics.
+    /// </summary>
+    /// <param name="layout">The layout.</param>
+    /// <returns>The description; equal layouts give equal text.</returns>
+    private static string Describe(PageLayout layout)
+    {
+        static string Run(PlacedRun run) => $"{run.Text}@{run.X:0.###}+{run.Width:0.###}/{run.Face.Family}{(run.Face.Bold ? "B" : string.Empty)}{(run.Face.Italic ? "I" : string.Empty)}{run.Size:0.###}#{run.Color}";
+        static string Chain(StructureNode? node) => node is null ? "-" : string.Join('>', node.PathFromRoot().Select(n => n.Kind));
+        static string Line(PlacedText line) => $"T[{line.Bounds}|{line.Baseline:0.###}|{line.Role}|{Chain(line.Node)}|{string.Join(',', line.Runs.Select(Run))}]";
+
+        string Item(PlacedItem item) => item switch
+        {
+            PlacedText text => Line(text),
+            PlacedTextBlock block => $"B[{block.Bounds}|{block.Over}|{block.Opacity}|{block.Rotate}|{block.Watermark}|{string.Join(';', block.Lines.Select(Line))}]",
+            PlacedShape shape => $"S[{shape.Bounds}|{shape.Fill}|{shape.Stroke}|{shape.Opacity}|{shape.Over}]",
+            PlacedDestination destination => $"D[{destination.Bounds}|{destination.Name}]",
+            PlacedLink link => $"L[{link.Bounds}|{link.Node.Uri}|{link.Node.Dest}]",
+            PlacedFill fill => $"F[{fill.Bounds}|{fill.Color}]",
+            PlacedRule rule => $"R[{rule.Bounds}|{rule.Color}]",
+            _ => $"{item.GetType().Name}[{item.Bounds}]"
+        };
+
+        var pages = layout.Pages.Select(page => $"P{page.Number}:{page.Identity}:{page.Geometry}\n  " + string.Join("\n  ", page.Items.Select(Item)));
+        var labels = (layout.Labels ?? []).Select(label => $"{label.StartPageIndex}/{label.Style}/{label.Prefix}/{label.FirstNumber}");
+        var outline = layout.Outline.Select(entry => $"{entry.Title}/{entry.Depth}/{entry.Dest}/{entry.IsOpen}");
+        var diagnostics = layout.Diagnostics.Select(d => $"{d.Severity}/{d.Code}/{d.Message}/{d.Source}/{d.Line}");
+        return string.Join("\n", pages) + "\nLabels: " + string.Join(';', labels) + "\nOutline: " + string.Join(';', outline) + "\nDiagnostics: " + string.Join(';', diagnostics);
+    }
+
+    /// <summary>
+    ///     Proves that laying out the same input twice gives the same layout in every part of it: the pages and their
+    ///     identities, all items with their values, runs, and structure, the page labels, the outline, and the diagnostics,
+    ///     and that the same holds when a table of contents has to settle.
     /// </summary>
     [Fact]
     public void LayoutSubsystem_Paginate_SameInputTwice_GivesSameLayout()
     {
         // Arrange
-        string Describe(PageLayout layout) => string.Join(
-            "|",
-            layout.Pages.SelectMany(page => page.Items.Select(item => $"{page.Number}:{item.GetType().Name}:{item.Bounds}:{(item as PlacedText)?.Text}")));
+        PartInput[] withToc = [new("toc", 0, null, false, Doc()) { Kind = PartKind.Toc }, new("body", 1, null, false, MixedDocument())];
 
         // Act
-        var first = Describe(Paginate(MixedDocument()));
-        var second = Describe(Paginate(MixedDocument()));
+        var first = Describe(LayoutWithEveryCollection());
+        var second = Describe(LayoutWithEveryCollection());
+        var settledFirst = Describe(PaginateParts(withToc, DefaultTheme()));
+        var settledSecond = Describe(PaginateParts(withToc, DefaultTheme()));
 
         // Assert
         Assert.Equal(first, second);
+        Assert.Equal(settledFirst, settledSecond);
+        Assert.Contains("Labels: 0/LowerRoman", first, StringComparison.Ordinal);
+        Assert.Contains("Outline: Intro/1/", first, StringComparison.Ordinal);
+        Assert.Contains("PM0035", first, StringComparison.Ordinal);
     }
 
     private static Theme TemplateTheme(string yaml)
@@ -769,14 +871,16 @@ public class LayoutSubsystemTests
 
     /// <summary>
     ///     Proves that parts with page templates, start rules, and mirrored margins give pages of the template of their
-    ///     part, insert a blank page where a start rule asks for one, and keep all content inside the content area of the
-    ///     page it is on, whatever the page size.
+    ///     part with the content frame of the side of each page (the gutter on the inside edge), keep all content inside
+    ///     that frame, align content as the template asks, insert a blank page where a start rule asks for one, and give
+    ///     that blank page the furniture of the blank template.
     /// </summary>
     [Fact]
     public void LayoutSubsystem_Paginate_PartsWithTemplates_GivePagesOfTheirTemplateInsideTheirMargins()
     {
         // Arrange
         var theme = TemplateTheme("""
+            defaults: {blank-template: blank}
             page-templates:
               default:
                 size: letter
@@ -784,31 +888,49 @@ public class LayoutSubsystemTests
               wide:
                 inherits: default
                 orientation: landscape
+              centered:
+                inherits: default
+                content: {valign: middle}
+              blank:
+                inherits: default
+                footer: {all: {center: "Intentionally blank"}}
             """);
         PartInput[] parts =
         [
             new("a", 0, null, false, Doc(Head(1, "One"), Para(Words(100)))),
-            new("b", 1, "wide", false, Doc(Para(Words(400)))) { Start = PartStart.Recto }
+            new("b", 1, "wide", false, Doc(Para(Words(400)))) { Start = PartStart.Recto },
+            new("c", 2, "centered", false, Doc(Para("Short divider text."))) { Start = PartStart.Next }
         ];
 
         // Act
         var layout = PaginateParts(parts, theme);
 
-        // Assert
-        Assert.Contains(layout.Pages, page => page.Identity!.Role == PageRole.Blank);
-        Assert.Equal(["a", "b"], layout.Pages.Where(page => page.Identity!.Role != PageRole.Blank).Select(page => page.Identity!.PartId).Distinct().ToArray());
-        foreach (var page in layout.Pages)
+        // Assert: the blank page is inserted, the parts keep their order, and the blank page carries the furniture of the blank template
+        Assert.Equal(["a", "b", "c"], layout.Pages.Where(page => page.Identity!.Role != PageRole.Blank).Select(page => page.Identity!.PartId).Distinct().ToArray());
+        var blank = Assert.Single(layout.Pages, page => page.Identity!.Role == PageRole.Blank);
+        Assert.Empty(ContentOf(blank));
+        Assert.Equal("Intentionally blank", string.Concat(blank.Items.OfType<PlacedText>().Where(text => text.Role == ItemRole.Footer).Select(text => text.Text)));
+
+        // Assert: on every page the content lies in the frame of its side; the gutter is on the inside edge (left of a recto page)
+        foreach (var page in layout.Pages.Where(page => page.Identity!.Role != PageRole.Blank))
         {
             var geometry = page.Geometry ?? new PageGeometry(layout.Setup.Width, layout.Setup.Height);
-            var content = page.Items.OfType<PlacedText>().Where(text => text.Role == ItemRole.Content).ToList();
-            Assert.All(content, text => Assert.True(text.Bounds.X >= 72 - 0.01 && text.Bounds.Right <= geometry.Width - 72 + 0.01 && text.Bounds.Bottom <= geometry.Height - 72 + 0.01, text.Text));
-            if (page.Identity!.PartId == "b" && page.Identity.Role != PageRole.Blank)
+            var recto = page.Identity!.Side == PageSide.Recto;
+            var left = recto ? 72 + 18 : 72;
+            var right = geometry.Width - (recto ? 72 : 72 + 18);
+            var content = ContentOf(page);
+            Assert.All(content, text => Assert.True(text.Bounds.X >= left - 0.01 && text.Bounds.Right <= right + 0.01 && text.Bounds.Bottom <= geometry.Height - 72 + 0.01, $"{text.Text} on page {page.Number}"));
+            Assert.Equal(left, content.Min(text => text.Bounds.X), 0.01);
+            if (page.Identity.PartId == "b")
             {
                 Assert.Equal((792.0, 612.0), (geometry.Width, geometry.Height));
             }
         }
 
+        // Assert: part b starts on a recto page, and the centered template moves the short text of part c into the middle
         Assert.Equal(PageSide.Recto, layout.Pages.First(page => page.Identity!.PartId == "b" && page.Identity.Role != PageRole.Blank).Identity!.Side);
+        var divider = ContentOf(layout.Pages.First(page => page.Identity!.PartId == "c"))[0];
+        Assert.True(divider.Bounds.Y > 250, $"the divider text is in the middle of the page, not at {divider.Bounds.Y}");
     }
 
     /// <summary>
@@ -851,8 +973,10 @@ public class LayoutSubsystemTests
     }
 
     /// <summary>
-    ///     Proves that the layers of a page template decorate every page behind and in front of the content, that a
-    ///     watermark is decoration and not content, and that the content is not moved by them.
+    ///     Proves that the layers of a page template decorate every page behind and in front of the content, with the
+    ///     colors, opacity, and kinds they ask for, that layers are chosen by side, that a watermark is decoration and not
+    ///     content, that the content is not moved by any of them (the positions of all content lines equal those of an
+    ///     undecorated layout), and that a picture that is missing and text that does not fit are reported.
     /// </summary>
     [Fact]
     public void LayoutSubsystem_Paginate_PageLayers_DecorateBehindAndInFrontOfTheContent()
@@ -864,7 +988,12 @@ public class LayoutSubsystemTests
                 size: letter
                 margins: {top: 72, bottom: 72, left: 72, right: 72}
                 layers:
-                  - {id: band, kind: rect, fill: "#102030", z: under, box: {left: 0, right: 0, top: 0, height: 30}}
+                  - {id: band, kind: rect, fill: "#102030", opacity: 0.5, z: under, box: {left: 0, right: 0, top: 0, height: 30}}
+                  - {id: verso-bar, kind: rect, fill: "#FF0000", on: verso, z: under, box: {left: 0, width: 10, top: 0, height: 10}}
+                  - {id: rule, kind: rule, color: "#333333", thickness: 2pt, z: under, box: {left: 72, right: 72, top: 60}}
+                  - {id: tag, kind: text, text: "TAG", z: over, box: {left: 400, width: 100, top: 10, height: 20}}
+                  - {id: crowded, kind: text, text: "alpha beta gamma delta epsilon zeta eta theta iota kappa", z: over, box: {left: 400, width: 60, top: 40, height: 14}}
+                  - {id: logo, kind: image, src: missing.png, z: under, box: {left: 10, width: 40, top: 10, height: 40}}
                   - {id: mark, kind: watermark, text: DRAFT, rotate: 45, opacity: 0.2, z: over}
             """);
         var plain = TemplateTheme("""
@@ -879,16 +1008,36 @@ public class LayoutSubsystemTests
         var decorated = PaginateParts(parts, layered);
         var bare = PaginateParts(parts, plain);
 
-        // Assert
+        // Assert: the same pages with the content at the same places
         Assert.Equal(bare.PageCount, decorated.PageCount);
         Assert.Equal(ContentLines(bare), ContentLines(decorated));
+        for (var i = 0; i < bare.PageCount; i++)
+        {
+            Assert.Equal(ContentOf(bare.Pages[i]).Select(line => line.Bounds), ContentOf(decorated.Pages[i]).Select(line => line.Bounds));
+        }
+
         foreach (var page in decorated.Pages)
         {
             var items = page.Items.ToList();
             var firstText = items.FindIndex(item => item is PlacedText { Role: ItemRole.Content });
-            Assert.IsType<PlacedShape>(items[0]);
+
+            // Assert: layers under the content come first with their colors and opacity, layers over it come after it
+            var band = Assert.IsType<PlacedShape>(items[0]);
+            Assert.Equal((new Rgb(0x10, 0x20, 0x30), 0.5), (band.Fill!.Value, band.Opacity));
+            Assert.Equal(new Rgb(0x33, 0x33, 0x33), Assert.Single(items.OfType<PlacedShape>(), shape => shape.Bounds.Height < 3 && !shape.Over).Fill);
             Assert.True(items.FindIndex(item => item is PlacedTextBlock { Watermark: true }) > firstText);
+            Assert.All(items.OfType<PlacedTextBlock>().Where(block => !block.Watermark), block => Assert.True(block.Over && items.IndexOf(block) > firstText));
+
+            // Assert: the layer for verso pages is only on verso pages
+            var versoBars = items.OfType<PlacedShape>().Count(shape => shape.Fill == new Rgb(0xFF, 0, 0));
+            Assert.Equal(page.Identity!.Side == PageSide.Verso ? 1 : 0, versoBars);
         }
+
+        // Assert: the missing picture is reported (once for the document) and its layer is left out; the cramped text is reported and clipped
+        Assert.Single(decorated.Diagnostics, d => d.Code == DiagnosticCodes.ImageProblem && d.Message.Contains("'logo'", StringComparison.Ordinal));
+        Assert.Empty(decorated.Pages.SelectMany(page => page.Items.OfType<PlacedPicture>()));
+        Assert.Single(decorated.Diagnostics, d => d.Code == DiagnosticCodes.TextOverflow && d.Message.Contains("'crowded'", StringComparison.Ordinal));
+        Assert.DoesNotContain(bare.Diagnostics, d => d.Code is DiagnosticCodes.ImageProblem or DiagnosticCodes.TextOverflow);
     }
 
     /// <summary>
@@ -919,6 +1068,100 @@ public class LayoutSubsystemTests
         Assert.All(kernedLine.Runs, run => Assert.Equal(run.Face.Measure(run.Text, run.Size), run.Width, 0.0001));
         Assert.All(brandLine.Runs, run => Assert.Equal("Brand", run.Face.Family));
         Assert.Equal("AVATAR WAVE AVATAR", brandLine.Text);
+    }
+
+    /// <summary>
+    ///     Proves the rest of the numbering of page runs: a letter style with a prefix and a start value other than one, a run
+    ///     that starts counting at another number, and the policy for blank pages (counted in the run or left without a
+    ///     number), both in the text that the pages print and in the ranges of page labels handed to the renderer.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_Paginate_PageRuns_PrefixLetterStyleStartAndBlankPolicy()
+    {
+        // Arrange: a one-page preface, then a body that must start on a right-hand page, which needs a blank page between
+        var theme = TemplateTheme("""
+            defaults: {blank-template: blank}
+            page-templates:
+              default:
+                size: letter
+                margins: {top: 72, bottom: 72, left: 72, right: 72}
+                footer: {all: {center: "[{page}]"}}
+              blank:
+                inherits: default
+            """);
+        PartInput[] parts =
+        [
+            new("preface", 0, null, false, Doc(Para("Preface."))) { Run = "front" },
+            new("body", 1, null, false, Doc(Para("Body."))) { Run = "main", Restart = true, Start = PartStart.Recto }
+        ];
+        LayoutOptions Options(BlankPolicy blanks) => new(
+            new Dictionary<string, RunSpec>
+            {
+                ["front"] = new(PageNumberStyle.UpperAlpha, 3, blanks, "F-"),
+                ["main"] = new(PageNumberStyle.Arabic, 10, BlankPolicy.Count)
+            },
+            PageSide.Recto,
+            true);
+        static string Footer(Page page) => string.Concat(page.Items.OfType<PlacedText>().Where(text => text.Role == ItemRole.Footer).Select(text => text.Text));
+
+        // Act
+        var skipped = PaginateParts(parts, theme, Options(BlankPolicy.Skip));
+        var counted = PaginateParts(parts, theme, Options(BlankPolicy.Count));
+
+        // Assert: letters with the prefix from the start value, the blank page with no number or the next one, the body from 10
+        Assert.Equal(["[F-C]", "[]", "[10]"], skipped.Pages.Select(Footer));
+        Assert.Equal(["[F-C]", "[F-D]", "[10]"], counted.Pages.Select(Footer));
+        Assert.Equal([PageRole.First, PageRole.Blank, PageRole.First], skipped.Pages.Select(page => page.Identity!.Role));
+
+        // Assert: the ranges of labels follow the same rules (a page without a number starts a range of its own)
+        (int Start, PageNumberStyle? Style, string? Prefix, int First)[] skippedRanges = [(0, PageNumberStyle.UpperAlpha, "F-", 3), (1, null, "F-", 1), (2, PageNumberStyle.Arabic, null, 10)];
+        (int Start, PageNumberStyle? Style, string? Prefix, int First)[] countedRanges = [(0, PageNumberStyle.UpperAlpha, "F-", 3), (2, PageNumberStyle.Arabic, null, 10)];
+        Assert.Equal(skippedRanges, skipped.Labels!.Select(label => (label.StartPageIndex, label.Style, label.Prefix, label.FirstNumber)));
+        Assert.Equal(countedRanges, counted.Labels!.Select(label => (label.StartPageIndex, label.Style, label.Prefix, label.FirstNumber)));
+    }
+
+    /// <summary>
+    ///     Proves that a generated table of contents and the lists of tables and figures link to the places they list and
+    ///     print the labels of the pages those places are really on: every entry is a link rectangle to the destination of
+    ///     its heading, table, or figure, and the label at the end of its line is the label of the page of that destination.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_Paginate_TocAndLists_LinkToTheirTargetsAndPrintRealLabels()
+    {
+        // Arrange: chapters with a table and a diagram each, behind a table of contents and both lists
+        var markdown = new System.Text.StringBuilder();
+        for (var i = 1; i <= 6; i++)
+        {
+            markdown.Append(System.Globalization.CultureInfo.InvariantCulture, $"# Chapter {i}\n\n{Words(260)}\n\nTable: Data {i}\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n```mermaid {{caption=\"Flow {i}\"}}\ngraph LR\n  A --> B\n```\n\n");
+        }
+
+        var body = MarkdownParser.Parse([new MarkdownSource("t.md", markdown.ToString())]).Document;
+        PartInput[] parts =
+        [
+            new("toc", 0, null, false, Doc()) { Kind = PartKind.Toc, Depth = 1 },
+            new("lot", 1, null, false, Doc()) { Kind = PartKind.ListOfTables },
+            new("lof", 2, null, false, Doc()) { Kind = PartKind.ListOfFigures },
+            new("body", 3, null, false, body) { Start = PartStart.Next }
+        ];
+
+        // Act
+        var layout = Paginator.Paginate(parts, DefaultTheme(), FontLibrary.Default, MetaMap.Empty.With("title", new MetaScalar("Lists")), false, LayoutOptions.Default with { Images = ImageLibrary.None });
+
+        // Assert: every destination is known and the generated pages link to each of them
+        var labelOf = layout.Pages
+            .SelectMany(page => page.Items.OfType<PlacedDestination>().Select(destination => (destination.Name, page.Identity!.Label)))
+            .ToDictionary(entry => entry.Name, entry => entry.Label, StringComparer.Ordinal);
+        var generated = layout.Pages.Where(page => page.Identity!.PartId is "toc" or "lot" or "lof").ToList();
+        var links = generated.SelectMany(page => page.Items.OfType<PlacedLink>()).Select(link => link.Node.Dest).ToList();
+        Assert.Equal(layout.Outline.Select(entry => entry.Dest).Concat(Enumerable.Range(1, 6).Select(i => $"pm:table-{i}")).Concat(Enumerable.Range(1, 6).Select(i => $"pm:figure-{i}")).Order(StringComparer.Ordinal), links.Order(StringComparer.Ordinal));
+        Assert.All(links, dest => Assert.True(labelOf.ContainsKey(dest!), dest));
+
+        // Assert: the labels printed at the ends of the lines are the real labels of the pages of the targets: first the
+        // chapters of the table of contents, then the tables, then the figures
+        var generatedLines = generated.SelectMany(ContentOf).Where(line => line.Runs.Count > 1).Select(line => line.Runs[^1].Text).ToList();
+        var targets = layout.Outline.Select(entry => entry.Dest).Concat(Enumerable.Range(1, 6).Select(i => $"pm:table-{i}")).Concat(Enumerable.Range(1, 6).Select(i => $"pm:figure-{i}"));
+        Assert.Equal(targets.Select(dest => labelOf[dest]), generatedLines);
+        Assert.DoesNotContain(layout.Diagnostics, d => d.Code == DiagnosticCodes.TableOfContentsUnstable);
     }
 
     /// <summary>
