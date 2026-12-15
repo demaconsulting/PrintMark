@@ -21,7 +21,7 @@ it was built from changes is a failure.
 
 #### Test Scenarios
 
-- `PageLayout_Box_Edges_AreOriginPlusSize`: right and bottom edges are origin plus size and boxes compare by value.
+- `PageLayout_Area_Edges_AreOriginPlusSize`: right and bottom edges are origin plus size and areas compare by value.
 - `PageLayout_StructureNode_Properties_ReportKindParentAndDetails`: kind, parent, heading level, outline level, and
   address are reported, with 0 and none as defaults.
 - `PageLayout_StructureNode_PathFromRoot_ListsOutermostFirst`: the path lists the ancestors outermost first and the
@@ -35,3 +35,10 @@ it was built from changes is a failure.
 - `PageLayout_PlacedLink_Target_IsTheUriOfItsElement`: a link rectangle gives its address through its element.
 - `PageLayout_PageLayout_PagesAndSetup_AreKept`: the layout keeps its setup, pages, and diagnostics and reports the
   count.
+- `PageLayout_StructureNode_TableFigureAndDestinationDetails_AreKept`: a table cell reports the columns it spans (1 by
+  default), a figure its alternative text, and a link inside the document its destination and no address.
+- `PageLayout_PageIdentityLabelsAndOutline_DefaultToNoneAndAreKeptWhenGiven`: a page has no identity and no size of its
+  own and a layout has no labels and an empty outline unless given, and they are kept (identity, size, label ranges, and
+  outline entries with their depth, destination, and open state) when given.
+- `PageLayout_PlacedDecoration_Records_KeepDrawingOrderOpacityAndRotation`: a shape, a text block (marked as a
+  watermark), and a destination keep their drawing position, opacity, rotation, lines, name, and area.

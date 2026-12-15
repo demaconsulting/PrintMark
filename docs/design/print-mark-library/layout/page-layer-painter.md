@@ -1,0 +1,108 @@
+### PageLayerPainter
+
+![Layout Structure](LayoutView.svg)
+
+The PageLayerPainter unit turns the layers and the header and footer of a page template into decoration and running text
+for one page. Its source files are `Layout/PageLayerPainter.cs` (the layers) and `Layout/LayerPainters.cs` (the field
+values of a page, and the header and footer rows with their rules).
+
+#### Purpose
+
+A page template describes its look as layers (rectangles, rules, images, text, watermarks, signatory blocks) and as
+header and footer rows. The unit is the one place that knows how each of them is drawn, so that the paginator only
+decides where a page begins and ends. Everything it makes is decoration (an artifact of the PDF file) except text and
+signatory blocks that belong to the document, which are tagged content.
+
+#### Data Model
+
+The unit is two static classes without state, `PageLayerPainter` and `LayerPainters`, and these types of the same files:
+
+- **`PageFieldContext`**: the field values of one page. It extends the field context of the field template with the late
+  fields that only the finished flow can supply: `{page}` (the label of the page in its run), `{page.number}`, `{pages}`
+  (the pages of the run), `{pages.total}` (the pages of the file), `{physical-page}`, `{section}` and `{section-number}`
+  (the last level-1 heading that starts on or before the page), and `{part}` (the identifier of the part).
+- **`FurnitureContext`**: what the painters need besides the page: the theme, the fonts, the block layouter (which makes
+  text showable and lays out signatory rows), the list that receives diagnostics (the caller removes duplicates), and
+  the images that layers draw.
+
+The layers are the types of the page template: a layer has an identifier, whether it is behind or in front of the
+content, the side it is on, a condition field, an opacity, and a box; rectangle, line, image, text, and signatories
+layers add their own settings, and the header and footer of a template are lowered to row layers and rule layers.
+
+#### Key Methods
+
+##### PageLayerPainter.Paint(template, geometry, frame, side, fields, context, under, over)
+
+Paints the layers of a page into two lists, the decoration behind the content and the decoration in front of it, each in
+the order of the layers. A layer is skipped when it names a side other than the side of the page, or when its condition
+field (`when`) expands to nothing. The box of a layer is resolved against the page or the content frame by `BoxMath`.
+Per kind:
+
+- **Rectangle**: a `PlacedShape` with the fill, outline, outline width, corner radius, and opacity; nothing when it has
+  neither fill nor outline or when its box has no area.
+- **Line**: one `PlacedShape` for a single rule, two for a double rule, horizontal when the box is wider than it is
+  high and vertical otherwise, centered in its box (a missing thickness is zero).
+- **Image**: the source (with fields expanded) is looked up in the image library. A picture that cannot be found or used
+  is reported as `PM0019` (Warning) that names the layer and the template, and the layer is left out. Otherwise a
+  `PlacedPicture` clips to the box and draws the whole picture in the rectangle that `BoxMath.FitImage` gives.
+- **Text**: the paragraphs of the layer (each in its style, or the style of the template) have their fields expanded,
+  are made showable, split at line feeds, and broken into lines by `LineBreaker` at the width of the box less its
+  padding. The height of the box is the given height or the height of the text plus the padding; the text is placed from
+  the top, middle, or bottom of the box by its vertical alignment, each paragraph aligned left, center, or right, with
+  the gap of the layer between paragraphs. A line that begins at or below the bottom of the box is left out and the text
+  is clipped to the box by the renderer; when text was left out or a line is wider than the box the layer is reported as
+  `PM0022` (Warning). The text is never shrunk. The lines of a layer that belongs to the document carry their own
+  paragraph element (role content); a layer marked as an artifact or a watermark has role decoration and no element. An
+  optional background becomes a shape behind the text. A rotated text is wrapped to the diagonal of its reference when
+  it has no width.
+- **Signatories**: the signatory blocks (the groups, columns, anchors, and title that the layer selects, otherwise those
+  of the theme) are laid out as rows by the block layouter at the inner width of the box and placed with the row
+  placement of the paginator, as content of the document. When the layer has a height and the rows are taller, the rows
+  that fit are kept, the others are left out, and `PM0022` (Warning) is reported. An optional border is drawn around the
+  blocks.
+
+##### LayerPainters.Lower(template, side, role) and LayerPainters.Paint(layers, template, frame, fields, context)
+
+`Lower` turns the header and the footer of a template into layers for one page: a row layer for the row that the side
+and role of the page select (the first-page, right-hand, or left-hand row) and a rule layer for the rule, header first,
+then footer. `Paint` paints them in that order. A row has up to three cells (left, center, right) of one or more lines.
+For each line the fields are expanded, white space is folded to single spaces so that the line stays on one line, the
+text is made showable, and a line that is empty is dropped. The row spans the content width of the page frame (a
+mirrored gutter moves it), hangs from the top edge at the header distance or stands on the bottom edge at the footer
+distance, and is as high as its highest cell. Each cell takes the width its text needs (and its box the padding around
+the text, with a minimum or a fixed width); when the row is too full the widest cell gives way first. A text that is
+wider than its cell is shortened with an ellipsis. A cell with a box draws its background as a shape behind the text and
+centers the text in it, and a cell may have a rule under its text. The row text becomes `PlacedText` with the role
+header or footer and no structure element, and rules become `PlacedRule`, so that the renderer draws them as page
+decoration. The rule of the row lies on the content side of the row, a small padding away from the text of the row (or
+where the row would have been when it is empty).
+
+##### LayerPainters.ReservedHeight(slots, template, context)
+
+The height from the page edge to the content side of the rule that a header or footer reserves, over all three rows of
+the set (first, odd, and even); 0 when there is none. The paginator uses it to keep content from overlapping the
+furniture.
+
+#### Error Handling
+
+Nothing here fails because of a theme or a document: a layer whose picture cannot be used, or whose text does not fit,
+is reported as a warning (`PM0019`, `PM0022`) and drawn as far as possible or left out; fields that expand to nothing
+drop their line or layer; a box without area draws nothing. A missing field is reported by the field template. All
+diagnostics are added to the list of the context, from which the paginator removes duplicates (the furniture of every
+page reports the same problem). Null arguments are not checked: the paginator is the only caller and passes values it
+has made.
+
+#### Dependencies
+
+- **PageTemplate** (Theming): the layers, slots, rules, and boxes. **Theme**: text styles and the signatory style.
+- **BoxMath**: the rectangles of boxes and the fit of pictures.
+- **LineBreaker**: the lines of text layers. **FontLibrary**: faces and measuring.
+- **BlockLayouter** and **SignatoryModel**: showable text, and the rows of signatory blocks.
+- **FieldTemplate** and **DocumentMetadata**: the expansion of fields and the metadata they come from.
+- **ImageLibrary**: the pictures of image layers.
+- **PageLayout**: the placed items it creates. **Compiler**: the `Diagnostic` type and its codes.
+- **Paginator**: the placement of rows (`PlaceRows`), which the paginator also calls (so the units call each other).
+
+#### Callers
+
+`Paginator`, in pass 2 of the layout, once per page.

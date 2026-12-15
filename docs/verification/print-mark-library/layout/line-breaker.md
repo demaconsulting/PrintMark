@@ -63,3 +63,10 @@ across styled pieces, or a lost blank line between trailing forced breaks is a f
 - `LineBreaker_WrapPreformatted_LongText_CutsBetweenCharactersAndKeepsEverything`: a long line is cut into lines that
   fit (never clipped) and all characters are kept.
 - `LineBreaker_WrapPreformatted_NullArguments_ThrowArgumentNullException`: null text and null style are rejected.
+- `LineBreaker_Break_ZeroWidthSpace_AllowsBreakAndIsNotDrawn`: a long identifier with zero-width spaces breaks at them
+  and the lines contain no zero-width space.
+- `LineBreaker_NaturalWidths_ChunksAndForcedBreaks_GiveNarrowestAndWidest`: the narrowest width is that of the widest
+  word, the widest is that of the longest line between forced breaks, and input without text gives zero for both.
+- `LineBreaker_WrapStyled_LongLine_KeepsEveryCharacterAndBreaksAfterSpaces`: a long highlighted line keeps every
+  character, breaks after spaces, makes continuation lines narrower by the indent, is kept whole when wrapping is off,
+  and a line without spaces is cut between characters.

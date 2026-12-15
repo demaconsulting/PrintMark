@@ -10,10 +10,13 @@ directly from the document model, through `Paginator.Paginate` with the built-in
 test reads the resulting PDF file back with PdfKit, independently of the code under test: the text and its glyphs (font,
 size, color, and starting point), the logical structure (types, nesting, text, and pages of the elements), the link
 annotations, the rectangles of the page content with the marked content around them, the embedded font programs, the
-metadata, and the findings of the accessibility checker, and compares them with the layout that was rendered. The
-helper `PdfReadback.cs` does the reading for all tests of the library, and `RenderingTestSupport.cs` adds the readers
-that only the rendering tests need. Nothing is mocked; the subsystem has no dependencies
-beyond the layout types, the theme, and PdfKit, all of which are used for real.
+metadata, and the findings of the accessibility checker, and compares them with the layout that was rendered. The helper
+`PdfReadback.cs` does the reading for all tests of the library, and `RenderingTestSupport.cs` adds the readers that only
+the rendering tests need. The subsystem tests that use the page templates of a theme make the theme from a small YAML
+text. The structure of tables, figures, tables of contents, and signature fields is verified by the feature tests of
+those features, which render real layouts and read the finished files back in the same way; they are named in the
+scenarios. Nothing is mocked; the subsystem has no dependencies beyond the layout types, the theme, the project types,
+and PdfKit, all of which are used for real.
 
 ### Test Environment
 
@@ -26,7 +29,10 @@ text that is not tagged or that differs from the layout in text, face, size, col
 at a page break, a heading tag that skips a level, a link without a clickable area, address, or description on one of
 its lines, a decoration that is not an artifact, header or footer text in the structure, a font that is not embedded as
 a subset or an embedded font that no text uses, a metadata field that is missing, wrong, or invented, metadata that is
-not well-formed, or two different files for one document on one runtime is a failure.
+not well-formed, two different files for one document on one runtime, a page without its own size or label, a bookmark
+or link that does not go to the page of its heading, a PDF/A claim that is missing or that fails the checker, an
+attachment that is missing or has a wrong checksum, decoration that is in the structure, a table, figure, or table of
+contents without its structure, or a kerned word that is drawn with another width than it was measured is a failure.
 
 ### Test Scenarios
 
@@ -67,6 +73,27 @@ not well-formed, or two different files for one document on one runtime is a fai
   without one no date is in either.
 - `RenderingSubsystem_Render_MetadataText_IsEscapedSoThatXmpStaysValid`: markup that would end the packet, control
   characters, and an unpaired surrogate leave the XMP well-formed, and the valid text is kept.
+- `RenderingSubsystem_Render_PageRunsAndTemplates_WriteLabelsAndPageSizes`: a landscape front page and a portrait body
+  page have their own sizes in the file, and the page labels read back are i and 1.
+- `RenderingSubsystem_Render_Headings_WriteNestedBookmarksToTheirPages`: the headings of a document are the bookmarks
+  Alpha, Beta (one level deeper), and Gamma, each with a resolved destination, the last one on the page that has Gamma.
+- `RenderingSubsystem_Render_PdfAWithAttachments_PassesTheCheckers`: a file with PDF/A-3 level b and one attachment
+  carries the PDF/A claim, passes the PDF/A and accessibility checks, and embeds the attachment under its name.
+- `RenderingSubsystem_Render_PageLayers_AreArtifactsOutsideTheStructure`: the watermark glyphs are artifacts with the
+  watermark subtype and are in no structure element, the color band is a layout artifact, and the checker finds nothing.
+- `RenderingSubsystem_Render_KernedLayout_DrawsTheMeasuredWidths`: a kerned word occupies in the file the width that
+  layout measured, which is less than the plain width of the word.
+- `TableRendering_Structure_TableCaptionHeadBodyRowsCells`, `TableRendering_Structure_HeaderScopeColumnAndLinkInCell`,
+  `TableRendering_Structure_SpanningCellHasColSpan`, and `TableRendering_Painting_RectanglesAreArtifacts` (in
+  `Layout/TableRenderingTests.cs`): the structure of a table (table, head, body, rows, cells, caption), the column scope
+  of its header cells, the column span of a merged cell, and the artifacts of its fills and borders.
+- `FigureRendering_Structure_FigureWithAltAndCaptionSibling` and
+  `FigureRendering_Structure_DecorativeImage_ArtifactNoFigure` (in `Layout/FigureRenderingTests.cs`): a figure element
+  with its alternative text and a caption beside it, and a decorative picture that is an artifact.
+- `TocRendering_Structure_IsTocTociLinkAndAccessible` (in `Navigation/TocRenderingTests.cs`): a table of contents is a
+  `TOC` whose entries are `TOCI` items with links, and the file has no accessibility finding.
+- `SignatureFields_Enabled_AreOnTheSignatureLinesAndTagged` (in `Layout/SignatureFieldTests.cs`): one empty signature
+  field per signer on its signature line, tagged as a form element of its cell.
 
 Equivalence of the files of two runtimes is not testable in one test run; it follows from the compressor being the only
 part of the file that the runtime decides.

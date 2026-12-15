@@ -7,8 +7,11 @@ This document describes the unit-level verification strategy for the `PdfRendere
 The unit is verified by unit tests in `Rendering/PdfRendererTests.cs` that build page layouts by hand (with the helpers
 in `Rendering/RenderingTestSupport.cs`: runs, lines, link areas, and pages with exact positions), render them, and read
 the resulting file back with PdfKit through `PdfReadback.cs`. Building the layout by hand makes each scenario about one
-kind of placed item at a known position. `StructureTagger`, `FontLibrary` (for real font faces), the layout types, and
-PdfKit are documented dependencies and are used for real. Nothing is mocked.
+kind of placed item at a known position. The tests of the navigation feature in `Navigation/NavigationRenderingTests.cs`
+and of kerning in `Rendering/PdfRendererKerningTests.cs` call the renderer the same way (the first compile small
+documents and read back bookmarks and destinations) and are named in the scenarios. The test PNG of the figure test
+comes from `TestImages.cs`. `StructureTagger`, `FontLibrary` (for real font faces), the layout types, and PdfKit are
+documented dependencies and are used for real. Nothing is mocked.
 
 #### Test Environment
 
@@ -20,8 +23,11 @@ All scenarios below pass on every target framework. A box at the wrong position,
 color, a missing page, a line of content that is not tagged or an empty line of content without an element that is
 accepted, a decoration that is tagged or untagged instead of an artifact, a justified word at the wrong place, a link
 without area, description, or target, a field of the metadata that is missing, wrong, or invented, metadata that is not
-well-formed or that loses a valid character, a file that differs between two runs on one runtime, or a finding of the
-accessibility checker is a failure.
+well-formed or that loses a valid character, a file that differs between two runs on one runtime, a page without its
+size or label, a missing or wrong bookmark or destination, a missing or wrong PDF/A claim, an attachment that is missing
+or altered, a signature field at the wrong place or outside the structure, decoration or watermark text in the
+structure, a picture without its element or alternative text, a drawn word that is not as wide as it was measured, or a
+finding of the accessibility checker is a failure.
 
 #### Test Scenarios
 
@@ -69,3 +75,30 @@ accessibility checker is a failure.
   of a run is embedded as a subset.
 - `PdfRenderer_Render_EmbeddedFonts_AreSubsetsWithGlyphsForEveryDrawnCharacter`: two faces give two embedded TrueType
   subsets, every drawn character has a glyph, and the font program is small and grows with the glyphs that are used.
+- `PdfRenderer_Render_PageGeometryAndLabels_AreWrittenFromTheLayout`: a page with its own landscape size has that size
+  and the others the size of the layout, and two label ranges (roman, then arabic with the prefix `A-` starting at 5)
+  read back as i, ii, and A-5.
+- `PdfRenderer_Render_PdfALevelAndAttachments_IdentifyTheFileAndEmbedTheFiles`: level u gives the PDF/A claim with part
+  3 and conformance U next to the PDF/UA claim, passes both checkers, embeds the attachment with its name, media type,
+  relationship, fixed date, valid checksum, and exact bytes, and the same layout without a level has no claim and no
+  attachment.
+- `PdfRenderer_Render_SignatureFields_AreFormElementsOfTheirCellAndDuplicatesAreReported`: one widget at the layout
+  rectangle (converted to PDF coordinates), a form element in the structure, and one warning `PM0032` for the second
+  field of the same name.
+- `PdfRenderer_Render_LayerDecoration_IsDrawnAsArtifacts`: a shape is an artifact of the type layout, a watermark is
+  text with the pagination type and the watermark subtype that is in no structure element, and the file has no finding.
+- `PdfRenderer_Render_FigureImages_AreTaggedWithAlternativeTextOrDrawnAsArtifacts`: a picture with a figure element has
+  the alternative text, one without is drawn as well, both are drawn, and the file has no finding.
+- `PdfRenderer_Render_EmptyTableCell_IsPartOfTheStructure`: an empty cell is a `TD` element beside the cell with text.
+- `PdfRenderer_Render_Headings_WriteOutlineWithNumbersAndPages`, `PdfRenderer_Render_BookmarksDisabled_WritesNoOutline`,
+  `PdfRenderer_Render_CrossFileLink_GoesToNamedDestinationOnTheRightPage`,
+  `PdfRenderer_Render_UnknownDestination_ReportsAndWritesNoLink`, and
+  `PdfRenderer_Render_CustomIdentifier_NamesTheDestination` (in `Navigation/NavigationRenderingTests.cs`): the bookmarks
+  with their numbers, nesting, and pages, no outline when the layout has none, links that go to the destination of a
+  heading (also a later one), a warning and no link for an unknown destination, and the names of destinations.
+- `PdfRenderer_Render_KernedWord_DrawnAdvanceEqualsMeasuredWidth`,
+  `PdfRenderer_Render_KernedText_NoKerningAcrossSpaces`,
+  `PdfRenderer_Render_TextWithoutKerning_DrawnAdvanceEqualsPlainWidth`, and
+  `PdfRenderer_Render_CffFont_KernedAndSubsettable` (in `Rendering/PdfRendererKerningTests.cs`): a drawn word advances
+  by the measured width for bundled and CFF fonts, also with justification and never across a space, text without
+  kerning advances by the plain width, and the CFF font is embedded as a subset.

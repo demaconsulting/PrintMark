@@ -6,8 +6,13 @@ This document describes the unit-level verification strategy for the `Paginator`
 
 The unit is verified by unit tests in `Layout/PaginatorTests.cs` that lay out small documents with the built-in theme or
 a variant with a short page (so that a few paragraphs provoke page breaks at known positions) and assert on the items of
-the resulting pages: positions, texts, roles, rectangles, page numbers, and diagnostics. `BlockLayouter`, `LineBreaker`,
-`FontLibrary`, the theme, and the document model are documented dependencies and are used for real. Nothing is mocked.
+the resulting pages: positions, texts, roles, rectangles, page numbers, and diagnostics, and by unit tests in
+`Layout/PaginatorFlowTests.cs` that lay out parts with page templates made from small YAML themes and assert on the
+identity, geometry, and furniture of the pages (blank pages, runs and labels, templates, the mirrored frame, fields by
+side, and vertical alignment). The settling of the page numbers of generated parts and the destinations and outline are
+verified by tests of the navigation feature in `Navigation/` that call the paginator directly and are named in the
+scenarios. `BlockLayouter`, `LineBreaker`, `FontLibrary`, `PageLayerPainter`, `PageNumbering`, the theme and its binder,
+and the document model are documented dependencies and are used for real. Nothing is mocked.
 
 #### Test Environment
 
@@ -17,8 +22,9 @@ No setup beyond the standard test runner.
 
 All scenarios below pass on every target framework. Content outside the content area, a lost or reordered row, a page
 that is not filled before it breaks, a heading at the end of a page, a widow or orphan where the rules allow avoiding
-it, a panel or bar with a gap, a missing link rectangle, wrong running text, a layout that differs between two runs, or
-a loop or exception on oversized content is a failure.
+it, a panel or bar with a gap, a missing link rectangle, wrong running text, a layout that differs between two runs, a
+loop or exception on oversized content, a blank page that is missing, superfluous, or numbered against the policy, a
+page with the geometry or margins of the wrong template, a wrong label, or an unreported template problem is a failure.
 
 #### Test Scenarios
 
@@ -66,3 +72,35 @@ a loop or exception on oversized content is a failure.
   replaced and reported once.
 - `Paginator_Paginate_SameInputTwice_GivesSameLayout`: two runs give the same items.
 - `Paginator_Paginate_NullArguments_ThrowArgumentNullException`: null arguments are rejected.
+- `Paginator_Paginate_PartStartRecto_InsertsBlankPageWithoutFurniture`: a part that must start on a right-hand page
+  after a part that ends on one gets a blank left-hand page that has no header, takes a number, and is followed by the
+  part on page 3.
+- `Paginator_Paginate_PartStartAndFirstPageSide_DecideBlankPages`: no blank page when the part already starts on the
+  required side, and one blank page when the first physical page is declared to be a left-hand page.
+- `Paginator_Paginate_BlankPolicy_DecidesWhetherBlankPagesAreNumbered`: by default the blank page counts (1, 2, 3); in a
+  run that skips blanks it has no label and the next page is 2.
+- `Paginator_Paginate_PageRuns_NumberPagesAndGiveLabelRanges`: a roman front run, an arabic body that restarts, and an
+  appendix run with a prefix give the labels i, 1, and A-A, the header shows them, and the label ranges (start page,
+  style, prefix) are given only when the options ask for labels.
+- `Paginator_Paginate_PartTemplates_GiveTheirGeometryAndFirstPageTemplate`: a landscape template gives a landscape page,
+  and the first page of a part uses the larger top margin of its opener template.
+- `Paginator_Paginate_TemplateProblems_AreReportedAndLayoutContinues`: an undefined template and a first-page template
+  of another width are errors, and all text is still laid out.
+- `Paginator_Paginate_MirroredGutter_MovesContentFrameBySide`: the content starts at 90 points on a right-hand page and
+  at 72 on a left-hand page with a gutter of 18.
+- `Paginator_Paginate_SlotsAndFields_FillPerSideAndPage`: the first-page, left-hand, and right-hand rows are used where
+  they belong with the part, the title, the section, and the page and page count filled in.
+- `Paginator_Paginate_ContentValign_MovesContentToTheMiddle`: a template with centered content places a single line far
+  below the top.
+- `Paginator_Paginate_Headings_DefineOneDestinationEach`,
+  `Paginator_Paginate_HeadingWithoutAnchor_GetsGeneratedDestination`,
+  `Paginator_Paginate_NumberedHeadings_OutlineHasNumberAndText`,
+  `Paginator_Paginate_UnnumberedHeadings_OutlineHasTextOnly`,
+  `Paginator_Paginate_BookmarkDepthAndSwitch_LimitTheOutline`, and
+  `Paginator_Paginate_LinkToDestination_HasNodeWithDestination` (in `Navigation/NavigationLayoutTests.cs`):
+  destinations, outline entries, bookmark depth, and links to destinations.
+- `TocSettling_MultiPageToc_PrintsRealLabels`, `TocSettling_RomanFrontRun_ShowsArabicLabelsOfContent`,
+  `TocSettling_TooFewPasses_ReportsUnstableAndStillLaysOut`, and `TocSettling_SameInput_SameLayout` (in
+  `Navigation/TocSettlingTests.cs`, which call the paginator directly): the labels that a table of contents prints are
+  the real labels of the pages, also in a roman front run, an unsettled table is a warning that still gives a complete
+  layout, and the layout is repeatable.
