@@ -110,7 +110,7 @@ public class ProjectFileTests
             layout: {first-page-side: verso}
             parts:
               - {id: cover, kind: cover, template: splash}
-              - {id: toc, kind: toc, run: front, title: Inhalt, depth: 2}
+              - {id: toc, kind: toc, run: front, title: Chapters, depth: 2}
               - {id: ch, files: [a.md], each-file: true, start: recto, first-template: opener}
             """;
 
@@ -121,7 +121,7 @@ public class ProjectFileTests
         Assert.NotNull(model);
         Assert.Empty(diagnostics);
         Assert.Equal([PartKind.Cover, PartKind.Toc, PartKind.Content], model.Parts.Select(p => p.Kind));
-        Assert.Equal("Inhalt", model.Parts[1].Title);
+        Assert.Equal("Chapters", model.Parts[1].Title);
         Assert.Equal(2, model.Parts[1].Depth);
         Assert.Equal("front", model.Parts[1].Run);
         Assert.Equal(new RunSpec(PageNumberStyle.LowerRoman, 3, BlankPolicy.Skip), model.Runs["front"]);
@@ -156,7 +156,7 @@ public class ProjectFileTests
     public void ProjectFile_Parse_UnknownKey_WarnsWithSuggestion()
     {
         // Act
-        var (model, diagnostics) = Parse("printmark: 1\nfiles: [a.md]\noutptu: x.pdf\nx-team: ok\n");
+        var (model, diagnostics) = Parse("printmark: 1\nfiles: [a.md]\noutputs: x.pdf\nx-team: ok\n");
 
         // Assert
         Assert.NotNull(model);
@@ -185,5 +185,108 @@ public class ProjectFileTests
         // Assert
         Assert.Null(model);
         Assert.Contains(diagnostics, d => d.Severity == DiagnosticSeverity.Error && d.Message.Contains(expected, StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Proves that a part that joins a page run which the project does not define is an error that lists the runs.
+    /// </summary>
+    [Fact]
+    public void ProjectFile_Parse_UndefinedRun_IsError()
+    {
+        // Act
+        var (model, diagnostics) = Parse("printmark: 1\npage-runs: {front: {style: lower-roman}}\nparts:\n  - {id: a, files: [a.md], run: nowhere}\n");
+
+        // Assert
+        Assert.Null(model);
+        var error = Assert.Single(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.Contains("page run 'nowhere'", error.Message, StringComparison.Ordinal);
+        Assert.Contains("front, main", error.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves how path texts are resolved: relative to the folder given, with the file folder token, normalized with
+    ///     forward slashes, and an empty text refused.
+    /// </summary>
+    [Fact]
+    public void ProjectFile_Paths_Resolve_RelativeTokenAndEmpty()
+    {
+        // Act
+        var relative = ProjectPaths.TryResolve("a/../b.md", "proj", "proj/sub", out var relativePath, out _);
+        var token = ProjectPaths.TryResolve("${.}/x.md", "proj", "proj/sub", out var tokenPath, out _);
+        var rootFolder = ProjectPaths.TryResolve("${.}/x.md", string.Empty, string.Empty, out var rootPath, out _);
+        var empty = ProjectPaths.TryResolve(" ", "proj", "proj", out _, out var problem);
+
+        // Assert
+        Assert.True(relative);
+        Assert.Equal("proj/b.md", relativePath);
+        Assert.True(token);
+        Assert.Equal("proj/sub/x.md", tokenPath);
+        Assert.True(rootFolder);
+        Assert.Equal("x.md", rootPath);
+        Assert.False(empty);
+        Assert.Contains("empty", problem, StringComparison.Ordinal);
+        Assert.Equal("proj/sub", ProjectPaths.FolderOf("proj/sub/printmark.yaml"));
+        Assert.Equal(string.Empty, ProjectPaths.FolderOf("printmark.yaml"));
+        Assert.True(ProjectPaths.IsPattern("ch/*.md"));
+        Assert.False(ProjectPaths.IsPattern("ch/one.md"));
+    }
+
+    /// <summary>
+    ///     Proves that <c>pdfa</c> reads the four levels and rejects any other value, and that a project without it has no
+    ///     level.
+    /// </summary>
+    [Fact]
+    public void ProjectFile_Parse_PdfALevel_ReadsLevelsAndRejectsOthers()
+    {
+        // Act
+        var levels = new[] { "none", "a3a", "a3b", "a3u" }.Select(level => Parse($"printmark: 1\nfiles: [a.md]\npdfa: {level}\n").Model!.PdfA).ToList();
+        var (absent, _) = Parse("printmark: 1\nfiles: [a.md]\n");
+        var (bad, badDiagnostics) = Parse("printmark: 1\nfiles: [a.md]\npdfa: a4\n");
+
+        // Assert
+        Assert.Equal([PdfALevel.None, PdfALevel.A3a, PdfALevel.A3b, PdfALevel.A3u], levels);
+        Assert.Null(absent!.PdfA);
+        Assert.Null(bad);
+        Assert.Contains(badDiagnostics, d => d.Severity == DiagnosticSeverity.Error && d.Message.Contains("none, a3a, a3b, or a3u", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Proves that <c>attachments</c> reads the switches, the relationship, and the extra files (a path, or a map with
+    ///     a name, description, media type, and relationship), and reports a missing path, a bad relationship, and an
+    ///     unknown key.
+    /// </summary>
+    [Fact]
+    public void ProjectFile_Parse_Attachments_ReadSwitchesRelationshipAndFiles()
+    {
+        // Arrange
+        const string yaml = """
+            printmark: 1
+            files: [a.md]
+            attachments:
+              sources: true
+              project-files: true
+              relationship: data
+              files:
+                - data/results.csv
+                - {path: notes.txt, name: extra/notes.txt, description: Notes, media-type: text/plain, relationship: supplement}
+            """;
+
+        // Act
+        var (model, diagnostics) = Parse(yaml);
+        var (missing, missingDiagnostics) = Parse("printmark: 1\nfiles: [a.md]\nattachments: {files: [{name: x}], relationship: owner, bogus: 1}\n");
+
+        // Assert
+        Assert.Empty(diagnostics);
+        var spec = model!.Attachments!;
+        Assert.True(spec.Sources);
+        Assert.True(spec.ProjectFiles);
+        Assert.Equal(DemaConsulting.PdfKit.PdfAssociatedFileRelationship.Data, spec.Relationship);
+        Assert.Equal(["proj/data/results.csv", "proj/notes.txt"], spec.Files.Select(file => file.Path));
+        Assert.Null(spec.Files[0].Name);
+        Assert.Equal(("extra/notes.txt", "Notes", "text/plain", DemaConsulting.PdfKit.PdfAssociatedFileRelationship.Supplement), (spec.Files[1].Name, spec.Files[1].Description, spec.Files[1].MediaType, spec.Files[1].Relationship!.Value));
+        Assert.Null(missing);
+        Assert.Contains(missingDiagnostics, d => d.Message.Contains("needs a 'path'", StringComparison.Ordinal));
+        Assert.Contains(missingDiagnostics, d => d.Message.Contains("'relationship' must be", StringComparison.Ordinal));
+        Assert.Contains(missingDiagnostics, d => d is { Code: DiagnosticCodes.UnknownKey });
     }
 }

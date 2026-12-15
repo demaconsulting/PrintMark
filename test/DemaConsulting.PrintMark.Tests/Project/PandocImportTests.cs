@@ -146,7 +146,7 @@ public class PandocImportTests
     public void PandocImport_Parse_IgnoredUnknownAndMissingKeys_AreReported()
     {
         // Act
-        var (model, diagnostics) = Import("input-files: [a.md]\nfrom: markdown\ntemplat: x\ntoc: false\n");
+        var (model, diagnostics) = Import("input-files: [a.md]\nfrom: markdown\ntemplates: x\ntoc: false\n");
 
         // Assert: Info for from, a did-you-mean warning for the typo, no toc part for false
         Assert.NotNull(model);

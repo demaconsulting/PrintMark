@@ -103,7 +103,7 @@ internal static class DiagnosticCodes
 
     /// <summary>
     ///     A font file of a theme cannot be used (Error: it cannot be read, is not a font, uses an unsupported feature, or
-    ///     its licence forbids embedding), or is embedded whole because it cannot be subset (Info).
+    ///     its license forbids embedding), or is embedded whole because it cannot be subset (Info).
     /// </summary>
     public const string FontProblem = "PM0018";
 

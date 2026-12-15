@@ -277,7 +277,7 @@ public class YamlReaderTests
     public void YamlBinder_CheckKeys_UnknownKey_WarnsWithSuggestionAndSkipsFreeForm()
     {
         // Arrange: a map with a typo, a far-off key, and a free-form key
-        var (node, _) = Read("outptu: a\nzzzzzzzz: b\nx-note: c\noutput: d\n");
+        var (node, _) = Read("outputs: a\nunrelated-setting-name: b\nx-note: c\noutput: d\n");
         var diagnostics = new List<Diagnostic>();
 
         // Act: check against the known keys
@@ -289,5 +289,43 @@ public class YamlReaderTests
         Assert.Equal([1, 2], diagnostics.Select(d => d.Line));
         Assert.Contains("Did you mean 'output'?", diagnostics[0].Message, StringComparison.Ordinal);
         Assert.DoesNotContain("Did you mean", diagnostics[1].Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the typed access of the binder gives the value in the right shape, and reports a value of a wrong
+    ///     shape as an error at the place of the value, with the name of the setting.
+    /// </summary>
+    [Fact]
+    public void YamlBinder_TypedAccess_WrongShapes_AreReportedAtThePlace()
+    {
+        // Arrange: a map with one value of each shape, written so that the lines are 1 to 7
+        var (node, _) = Read("flag: true\ntext: hello\ncount: 3\nlist: [a, b]\nmap: {k: v}\nquoted: \"true\"\nbig: 99\n");
+        var map = (YamlMap)node!;
+        var diagnostics = new List<Diagnostic>();
+        var binder = new YamlBinder(diagnostics);
+
+        // Act
+        var good = (binder.AsBool(map.Find("flag")!.Value, "'flag'"), binder.AsText(map.Find("text")!.Value, "'text'"), binder.AsInt(map.Find("count")!.Value, "'count'", 1, 5));
+        var texts = binder.AsTextList(map.Find("list")!.Value, "'list'");
+        var single = binder.AsTextList(map.Find("text")!.Value, "'text'");
+        var wrong = new object?[]
+        {
+            binder.AsBool(map.Find("quoted")!.Value, "'quoted'"),
+            binder.AsInt(map.Find("big")!.Value, "'big'", 1, 5),
+            binder.AsText(map.Find("list")!.Value, "'list'"),
+            binder.AsMap(map.Find("text")!.Value, "'text'"),
+            binder.AsSequence(map.Find("map")!.Value, "'map'")
+        };
+
+        // Assert
+        Assert.Equal((true, "hello", 3), good);
+        Assert.Equal(["a", "b"], texts);
+        Assert.Equal(["hello"], single);
+        Assert.All(wrong, Assert.Null);
+        Assert.Equal([6, 7, 4, 2, 5], diagnostics.Select(d => d.Line ?? 0));
+        Assert.All(diagnostics, d => Assert.Equal((DiagnosticSeverity.Error, DiagnosticCodes.ProjectFileProblem), (d.Severity, d.Code)));
+        Assert.Contains("'quoted' must be true or false", diagnostics[0].Message, StringComparison.Ordinal);
+        Assert.Contains("from 1 to 5", diagnostics[1].Message, StringComparison.Ordinal);
+        Assert.Contains("must be text, not a list", diagnostics[2].Message, StringComparison.Ordinal);
     }
 }

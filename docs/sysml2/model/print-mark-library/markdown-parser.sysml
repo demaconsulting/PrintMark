@@ -2,18 +2,26 @@ package PrintMarkLibrary_MarkdownParser {
     private import SoftwareItemMetadata::*;
 
     part def MarkdownParser {
-        doc /* Turns Markdown sources into the document model with Markdig, replacing unsupported constructs by readable text and reporting them as diagnostics. */
+        doc /* Turns Markdown sources into the document model with Markdig (tables, figures, diagrams, code fence options, admonitions, and links between the files of a document included), replacing unsupported constructs by readable text and reporting them as diagnostics. */
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.PrintMark/MarkdownParser.cs");
-            testFiles = ("test/DemaConsulting.PrintMark.Tests/MarkdownParserTests.cs");
+            testFiles = (
+                "test/DemaConsulting.PrintMark.Tests/MarkdownParserTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/MarkdownParserTableTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/MarkdownParserFigureTests.cs");
             designFiles = ("docs/design/print-mark-library/markdown-parser.md");
             verificationFiles = ("docs/verification/print-mark-library/markdown-parser.md");
             requirementFiles = ("docs/reqstream/print-mark-library/markdown-parser.yaml");
         }
 
-        // The parser builds the document model and its diagnostics, and delegates Markdown syntax to Markdig
+        // The parser builds the document model and its diagnostics, delegates Markdown syntax to Markdig, takes the
+        // anchors of headings and the lookup of link targets from the navigation units, and resolves the path of a link
+        // with the path rules of the project file
         dependency MarkdownParser to PrintMarkLibrary_DocumentModel::DocumentModel;
+        dependency MarkdownParser to PrintMarkLibrary_AnchorSlug::AnchorSlug;
+        dependency MarkdownParser to PrintMarkLibrary_LinkTargets::LinkTargets;
+        dependency MarkdownParser to PrintMarkLibrary_ProjectFile::ProjectFile;
         dependency MarkdownParser to OtsDependencies::Markdig;
     }
 }

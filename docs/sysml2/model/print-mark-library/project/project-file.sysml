@@ -1,0 +1,110 @@
+package PrintMarkLibrary_ProjectFile {
+    private import SoftwareItemMetadata::*;
+    private import ScalarValues::*;
+
+    enum def PartKind {
+        doc /* The kind of a part of a document; the kind decides which keys of the part are valid. */
+        enum Content;
+        enum Cover;
+        enum BackCover;
+        enum Toc;
+        enum ListOfFigures;
+        enum ListOfTables;
+        enum Signatories;
+        enum Revisions;
+    }
+
+    enum def PartStart {
+        doc /* Where a part may start. */
+        enum Any;
+        enum Next;
+        enum Recto;
+        enum Verso;
+    }
+
+    enum def PageNumberStyle {
+        doc /* The numbering style of a page run. */
+        enum Arabic;
+        enum LowerRoman;
+        enum UpperRoman;
+        enum LowerAlpha;
+        enum UpperAlpha;
+    }
+
+    attribute def PartSpec {
+        doc /* One part of a document: its kind, templates, start rule, page run, files, and the settings of the generated kinds. */
+        attribute id : String;
+        attribute kind : PartKind;
+        attribute template : String [0..1];
+        attribute firstTemplate : String [0..1];
+        attribute start : PartStart;
+        attribute run : String;
+        attribute restart : Boolean;
+        attribute sources : String [0..*];
+        attribute eachFile : Boolean;
+        attribute numbered : Boolean;
+        attribute title : String [0..1];
+        attribute depth : Integer [0..1];
+    }
+
+    attribute def RunSpec {
+        doc /* A page run: pages that are numbered together, with a style, a first number, whether inserted blank pages count, and an optional prefix. */
+        attribute style : PageNumberStyle;
+        attribute start : Integer;
+        attribute countsBlankPages : Boolean;
+        attribute prefix : String [0..1];
+    }
+
+    attribute def AttachmentSpec {
+        doc /* The attachments key of a project: whether the sources and the project files are embedded, the relationship, and the extra files. */
+        attribute sources : Boolean;
+        attribute projectFiles : Boolean;
+        attribute files : String [0..*];
+        attribute relationship : String;
+    }
+
+    attribute def ProjectFileModel {
+        doc /* The contents of a native project file with every path resolved: the one model that the loader works from. */
+        attribute path : String;
+        attribute folder : String;
+        attribute output : String [0..1];
+        attribute language : String [0..1];
+        attribute metadataFiles : String [0..*];
+        attribute themeFiles : String [0..*];
+        attribute resourcePath : String [0..*];
+        attribute numberHeadings : Boolean;
+        attribute firstPageSide : String [0..1];
+        attribute strict : Boolean;
+        attribute linkBaseUrl : String [0..1];
+        attribute parts : PartSpec [0..*];
+        attribute runs : RunSpec [0..*];
+        attribute attachments : AttachmentSpec [0..1];
+    }
+
+    part def ProjectFile {
+        doc /* Binds a native project file to the model of the project (parts, page runs, heading numbers, table of contents defaults, link base address, PDF/A level, and attachments), resolves the paths in it, and reports what is wrong or unknown. */
+
+        metadata info : SoftwareInfo {
+            sourceFiles = (
+                "src/DemaConsulting.PrintMark/Project/ProjectFile.cs",
+                "src/DemaConsulting.PrintMark/Project/DocumentSpec.cs",
+                "src/DemaConsulting.PrintMark/Project/AttachmentFile.cs");
+            testFiles = (
+                "test/DemaConsulting.PrintMark.Tests/Project/ProjectFileTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Project/TocPartTests.cs");
+            designFiles = ("docs/design/print-mark-library/project/project-file.md");
+            verificationFiles = ("docs/verification/print-mark-library/project/project-file.md");
+            requirementFiles = ("docs/reqstream/print-mark-library/project/project-file.yaml");
+        }
+
+        // The model is bound from the tree of the reader, the inline metadata is a metadata tree, a link base address is checked by the link targets, and the problems use the diagnostic types of the compiler
+        dependency ProjectFile to PrintMarkLibrary_YamlReader::YamlReader;
+        dependency ProjectFile to PrintMarkLibrary_DocumentMetadata::DocumentMetadata;
+        dependency ProjectFile to PrintMarkLibrary_LinkTargets::LinkTargets;
+        dependency ProjectFile to PrintMarkLibrary_Compiler::Compiler;
+
+        // The relationship of an attachment is a type of the PDF library, and paths are normalized by the file scope package
+        dependency ProjectFile to SharedPackages::PdfKit;
+        dependency ProjectFile to SharedPackages::FileScope;
+    }
+}

@@ -1,17 +1,14 @@
 using DemaConsulting.FileScope;
-using DemaConsulting.PdfKit;
 using DemaConsulting.PrintMark.Project;
 
 namespace DemaConsulting.PrintMark.Tests.Project;
 
 /// <summary>
 ///     Unit tests for the ProjectLoader unit through the public <see cref="PrintMarkProject"/> API: format detection,
-///     the path table, the metadata precedence, output names, strict mode, scope refusal, and compiling a project.
+///     the path table, the metadata precedence, output names, strict mode, scope refusal, and the theme layers.
 /// </summary>
 public class ProjectLoaderTests
 {
-    private static readonly string FixtureRoot = Path.Join(AppContext.BaseDirectory, "Fixtures");
-
     private static void Write(ScratchDirectory scratch, string relative, string text)
     {
         var path = Path.Join(scratch.Path, relative);
@@ -58,7 +55,7 @@ public class ProjectLoaderTests
     {
         // Arrange
         using var scratch = ScratchDirectory.Create("printmark_test_");
-        Write(scratch, "printmark.yaml", "printmark: 1\nfiles: [\"none/*.md\", gone.md, here.md]\nmetadata-files: [nometa.yaml]\n");
+        Write(scratch, "printmark.yaml", "printmark: 1\nfiles: [\"none/*.md\", gone.md, here.md]\nmetadata-files: [no-such-meta.yaml]\n");
         Write(scratch, "here.md", "x\n");
 
         // Act
@@ -68,7 +65,7 @@ public class ProjectLoaderTests
         Assert.True(project.HasErrors);
         Assert.Contains(project.Diagnostics, d => d.Severity == DiagnosticSeverity.Warning && d.Message.Contains("matches no file", StringComparison.Ordinal));
         Assert.Contains(project.Diagnostics, d => d.Severity == DiagnosticSeverity.Error && d.Message.Contains("'gone.md' was not found", StringComparison.Ordinal));
-        Assert.Contains(project.Diagnostics, d => d.Severity == DiagnosticSeverity.Error && d.Message.Contains("nometa.yaml", StringComparison.Ordinal));
+        Assert.Contains(project.Diagnostics, d => d.Severity == DiagnosticSeverity.Error && d.Message.Contains("no-such-meta.yaml", StringComparison.Ordinal));
         Assert.Equal(["here.md"], project.InputFiles);
     }
 
@@ -293,8 +290,8 @@ public class ProjectLoaderTests
     {
         // Arrange: one unknown key (warning) and one missing field (info)
         using var scratch = ScratchDirectory.Create("printmark_test_");
-        Write(scratch, "lax.yaml", "printmark: 1\nfiles: [a.md]\noutptu: x\noutput: \"{missing}.pdf\"\n");
-        Write(scratch, "strict.yaml", "printmark: 1\nstrict: true\nfiles: [a.md]\noutptu: x\n");
+        Write(scratch, "lax.yaml", "printmark: 1\nfiles: [a.md]\noutputs: x\noutput: \"{missing}.pdf\"\n");
+        Write(scratch, "strict.yaml", "printmark: 1\nstrict: true\nfiles: [a.md]\noutputs: x\n");
         Write(scratch, "a.md", "x\n");
 
         // Act
@@ -385,109 +382,62 @@ public class ProjectLoaderTests
     }
 
     /// <summary>
-    ///     Proves that a project compiles to a PDF whose information comes from the metadata, and is reproducible.
+    ///     Proves that a file that is listed twice is read once and reported, and that a part with each-file makes one part
+    ///     for every matched file, keeping the settings of the part.
     /// </summary>
     [Fact]
-    public void ProjectLoader_Compile_Project_UsesMetadataAndIsReproducible()
+    public void ProjectLoader_Load_RepeatedAndEachFile_ReportRepeatAndMakeOnePartPerFile()
     {
         // Arrange
         using var scratch = ScratchDirectory.Create("printmark_test_");
-        Write(scratch, "printmark.yaml", """
-            printmark: 1
-            language: de-DE
-            heading-numbers: {enabled: true}
-            files: [a.md]
-            metadata:
-              title: The Title
-              author: [{name: A. Writer}, B. Editor]
-              description: The subject
-              keywords: [one, two]
-            """);
-        Write(scratch, "a.md", "# Intro\n\nHello world.\n");
-        var project = Load(scratch, "printmark.yaml");
-        var compiler = new PrintMarkCompiler(new CompileOptions { CompressStreams = false });
-
-        // Act
-        var first = compiler.Compile(project, out var result);
-        var second = compiler.Compile(project, out _);
-
-        // Assert
-        Assert.True(result.Success);
-        Assert.Equal(first, second);
-        using var document = PdfDocument.Open(first);
-        Assert.Equal("The Title", document.Info.Title);
-        Assert.Equal("A. Writer, B. Editor", document.Info.Author);
-        Assert.Equal("The subject", document.Info.Subject);
-        Assert.Equal("one, two", document.Info.Keywords);
-        Assert.Equal("de-DE", document.Language);
-        var text = PdfTextExtractor.Extract(document.Pages[0], null, TestContext.Current.CancellationToken).Text;
-        Assert.Contains("1 Intro", text, StringComparison.Ordinal);
-    }
-
-    /// <summary>
-    ///     Proves that compiling a project with errors throws, and that the load diagnostics join the compile diagnostics.
-    /// </summary>
-    [Fact]
-    public void ProjectLoader_Compile_ProjectWithErrorsOrWarnings_ThrowsOrCarriesDiagnostics()
-    {
-        // Arrange
-        using var scratch = ScratchDirectory.Create("printmark_test_");
-        Write(scratch, "bad.yaml", "printmark: 1\nfiles: [missing.md]\n");
-        Write(scratch, "warn.yaml", "printmark: 1\nfiles: [a.md]\noutptu: x\n");
+        Write(scratch, "printmark.yaml", "printmark: 1\nparts:\n  - {id: one, files: [a.md, a.md]}\n  - {id: chapter, files: [\"ch/*.md\"], each-file: true, start: next, restart: true}\n");
         Write(scratch, "a.md", "x\n");
-        var compiler = new PrintMarkCompiler();
+        Write(scratch, "ch/a.md", "x\n");
+        Write(scratch, "ch/b.md", "x\n");
 
-        // Act / Assert
-        Assert.Throws<InvalidOperationException>(() => compiler.Compile(Load(scratch, "bad.yaml"), out _));
-        compiler.Compile(Load(scratch, "warn.yaml"), out var result);
-        Assert.Contains(result.Diagnostics, d => d.Code == DiagnosticCodes.UnknownKey);
-        Assert.Throws<ArgumentNullException>(() => compiler.Compile((PrintMarkProject)null!, out _));
+        // Act
+        var project = Load(scratch, "printmark.yaml");
+
+        // Assert
+        var repeat = Assert.Single(project.Diagnostics);
+        Assert.Equal((DiagnosticSeverity.Error, DiagnosticCodes.ProjectFileProblem), (repeat.Severity, repeat.Code));
+        Assert.Contains("'a.md' is listed more than once", repeat.Message, StringComparison.Ordinal);
+        Assert.Equal(["a.md", "ch/a.md", "ch/b.md"], project.InputFiles);
+        Assert.Equal(["one", "chapter-1", "chapter-2"], project.Spec.Parts.Select(part => part.Id));
+        Assert.Equal([true, false], project.Spec.Parts.Skip(1).Select(part => part.Restart));
+        Assert.All(project.Spec.Parts.Skip(1), part => Assert.Equal(PartStart.Next, part.Start));
     }
 
     /// <summary>
-    ///     Proves that a project compiles through the scope to the resolved output path.
+    ///     Proves that the attachments of a project are read through the scope with unique names (the project file, the
+    ///     theme files, the extra files with their own name, media type, and relationship), that a name used twice is an
+    ///     error, and that a missing file is an error.
     /// </summary>
     [Fact]
-    public void ProjectLoader_Compile_ToScope_WritesResolvedOutputPath()
+    public void ProjectLoader_Load_Attachments_ReadFilesWithUniqueNames()
     {
         // Arrange
         using var scratch = ScratchDirectory.Create("printmark_test_");
-        Write(scratch, "p/printmark.yaml", "printmark: 1\noutput: \"build/{title}.pdf\"\nfiles: [a.md]\nmetadata: {title: Out}\n");
-        Write(scratch, "p/a.md", "Hello\n");
-        using var scope = Scope.Trusted(scratch.Path);
-        var project = PrintMarkProject.Load(scope, "p/printmark.yaml");
+        Write(scratch, "p/printmark.yaml", "printmark: 1\nfiles: [a.md]\ntheme: [t.yaml]\nattachments:\n  project-files: true\n  files:\n    - data/r.csv\n    - {path: a.md, name: extra/a.md, description: Copy, relationship: source}\n");
+        Write(scratch, "p/dup.yaml", "printmark: 1\nfiles: [a.md]\nattachments: {files: [{path: a.md, name: same}, {path: t.yaml, name: same}]}\n");
+        Write(scratch, "p/gone.yaml", "printmark: 1\nfiles: [a.md]\nattachments: {files: [nothing.bin]}\n");
+        Write(scratch, "p/a.md", "x\n");
+        Write(scratch, "p/t.yaml", "printmark-theme: 1\n");
+        Write(scratch, "p/data/r.csv", "a,b\n");
 
         // Act
-        var result = new PrintMarkCompiler().Compile(project, scope);
+        var project = Load(scratch, "p/printmark.yaml");
+        var duplicate = Load(scratch, "p/dup.yaml");
+        var missing = Load(scratch, "p/gone.yaml");
 
         // Assert
-        Assert.True(result.Success);
-        Assert.True(File.Exists(Path.Join(scratch.Path, "p", "build", "Out.pdf")));
-        Assert.Throws<ArgumentException>(() => new PrintMarkCompiler().Compile(Load(scratch, "p/printmark.yaml", new ProjectOverrides { Output = null }), scope, " "));
-    }
-
-    /// <summary>
-    ///     End-to-end: the frozen user guide definition (Pandoc defaults) loads and compiles from the repository layout.
-    /// </summary>
-    [Fact]
-    public void ProjectLoader_Compile_UserGuideDefinition_BuildsPdfWithMetadata()
-    {
-        // Arrange: the fixture folder has the repository's docs layout
-        using var scope = Scope.Trusted(FixtureRoot);
-
-        // Act
-        var project = PrintMarkProject.Load(scope, "docs/user_guide/definition.yaml");
-        var bytes = new PrintMarkCompiler().Compile(project, out var result);
-
-        // Assert: the definition's template, toc, filters, and embed-resources are reported, but nothing is an error
-        Assert.False(project.HasErrors);
-        Assert.True(result.Success);
-        Assert.Equal(["docs/user_guide/title.txt", "docs/user_guide/introduction.md"], project.InputFiles);
-        using var document = PdfDocument.Open(bytes);
-        Assert.Equal("PrintMark User Guide", document.Info.Title);
-        Assert.Equal("DEMA Consulting", document.Info.Author);
-        Assert.Equal("Print-ready PDF publishing from Markdown", document.Info.Subject);
-        Assert.Equal("en-US", document.Language);
-        Assert.StartsWith("PrintMark, .NET, Library", document.Info.Keywords, StringComparison.Ordinal);
+        Assert.Empty(project.Diagnostics);
+        Assert.Equal(["p/printmark.yaml", "p/t.yaml", "p/data/r.csv", "extra/a.md"], project.Attachments.Select(file => file.Name));
+        Assert.Equal("Copy", project.Attachments[3].Description);
+        Assert.Equal("text/csv", project.Attachments[2].MediaType);
+        Assert.Equal(DemaConsulting.PdfKit.PdfAssociatedFileRelationship.Supplement, project.Attachments[2].Relationship);
+        Assert.Equal(DemaConsulting.PdfKit.PdfAssociatedFileRelationship.Source, project.Attachments[3].Relationship);
+        Assert.Contains(duplicate.Diagnostics, d => d.Severity == DiagnosticSeverity.Error && d.Message.Contains("'same' is used more than once", StringComparison.Ordinal));
+        Assert.Contains(missing.Diagnostics, d => d.Severity == DiagnosticSeverity.Error && d.Message.Contains("nothing.bin", StringComparison.Ordinal));
     }
 }

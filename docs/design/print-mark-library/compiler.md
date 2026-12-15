@@ -2,76 +2,106 @@
 
 ![PrintMarkLibrary Structure](PrintMarkLibraryView.svg)
 
-The Compiler unit is the public entry point of the library: it takes Markdown sources and options, runs the stages of
-the pipeline, and returns the PDF file together with the diagnostics. Its source files are `PrintMarkCompiler.cs` (the
-entry point), `CompileOptions.cs` and `CompileResult.cs` (its options and result), and the public supporting types that
-it accepts and returns: `MarkdownSource.cs` (the input), `PageSize.cs` (the paper sizes), `Diagnostic.cs`,
-`DiagnosticSeverity.cs`, and `DiagnosticCodes.cs` (the report types and the stable codes of all stages).
+The Compiler unit is the public entry point of the library: it takes Markdown sources (or a loaded project) and options,
+runs the stages of the pipeline, and returns the PDF file together with the diagnostics. Its source files are
+`PrintMarkCompiler.cs` (the entry point), `CompileOptions.cs` and `CompileResult.cs` (its options and result),
+`PrintMarkProject.cs` and `ProjectOverrides.cs` (the public face of a loaded project), `GeneratedParts.cs` (the parts
+that the project generates from its metadata), `PdfALevel.cs`, and the public supporting types that it accepts and
+returns: `MarkdownSource.cs` (the input), `PageSize.cs` (the paper sizes), `Diagnostic.cs`, `DiagnosticSeverity.cs`, and
+`DiagnosticCodes.cs` (the report types and the stable codes of all stages).
 
 ### Purpose
 
-The unit exists so that callers deal with one small, stable API while the stages behind it (parsing, theming, layout,
-rendering) stay internal and free to change. It owns everything a caller touches: it validates the input and the options
-where the mistake is made, chooses the title, runs the stages in order, collects the diagnostics of all stages in the
-order of the stages, checks the finished file for accessibility problems, and delivers the bytes. It is also the only
-place that decides how the options change the built-in theme, so no other stage knows about options.
+The unit exists so that callers deal with one small, stable API while the stages behind it (project loading, parsing,
+theming, layout, rendering) stay internal and free to change. It owns everything a caller touches: it validates the
+input and the options where the mistake is made, chooses the title, runs the stages in order, collects the diagnostics
+of all stages in the order of the stages, identifies the file as PDF/A and embeds attachments when asked, checks the
+finished file for accessibility and PDF/A problems, and delivers the bytes. It is also the only place that decides how
+the options and the settings of a project combine, so no other stage knows about options.
 
 ### Data Model
 
 All public types are immutable and safe to share between threads.
 
-- `PrintMarkCompiler` (sealed class): the constructor (options or none) and three `Compile` overloads that deliver the
-  file as bytes, to a stream, or (through a caller-supplied FileScope scope) to a file.
+- `PrintMarkCompiler` (sealed class): the constructor (options or none) and the `Compile` overloads that deliver the
+  file as bytes, to a stream, or (through a caller-supplied FileScope scope) to a file; each exists for a list of
+  sources and for a loaded project.
 - `CompileOptions` (sealed class with `init` properties): `Title`, `Author`, `Subject`, `Keywords` (a read-only copy of
-  the list that is set), `Language` (default `en-US`), `PageSize` (default Letter), `Justify`, `NumberHeadings`,
-  `CreationDate` (default none), and `CompressStreams` (default on).
+  the list that is set), `Language` (default `en-US`), `PageSize`, `Justify`, `NumberHeadings`, `PdfA`, and
+  `AttachSources` (all four `null` by default, so that the theme or the project decides), `CreationDate` (default
+  none), `CompressStreams` (default on), `ImageScope` (the scope through which pictures are read, default none), and
+  `LinkBaseUrl` (default none).
 - `CompileResult` (record): `Diagnostics` (a read-only copy of the list given; the list and its entries must not be
   null), `PageCount` (at least 1), and `Success` (no diagnostic of severity error).
 - `MarkdownSource` (record): `Name` (not null or empty, unique within one compilation) and `Text` (not null, may be
   empty); `FromFile(scope, path)` reads UTF-8 through the scope that the caller supplies and honors a byte order mark.
+- `PrintMarkProject` (sealed class): the result of loading; its public members are `Diagnostics`, `HasErrors`,
+  `Metadata`, `ResolvedOutputPath`, and `InputFiles`, and its static `Load` and `LoadFiles`. Internally it also holds
+  the document specification, the sources that were read, the PDF information, the layered theme tree, the loaded fonts,
+  the images of the page layers, the attachments, and the scope for links. The unit that reads the files is
+  *ProjectLoader Design*.
+- `ProjectOverrides` (sealed class): the command-line settings `Title`, `Author`, `Meta` (a copy), `Strict`, `Output`,
+  and `ThemeFiles` (a copy).
 - `Diagnostic` (record): `Severity`, `Code`, `Message`, and the optional `Source` and `Line`.
 - `DiagnosticSeverity` (enumeration): `Info`, `Warning`, `Error`, ordered by seriousness.
-- `PageSize` (enumeration): `Letter` and `A4`.
-- `DiagnosticCodes` (internal static class): the stable code constants `PM0001` to `PM0011`.
+- `PageSize` (enumeration): `Letter` and `A4`. `PdfALevel` (enumeration): `None`, `A3a`, `A3b`, `A3u`.
+- `DiagnosticCodes` (internal static class): the stable code constants `PM0001` to `PM0035`.
+- `GeneratedParts` (internal static class): builds the document of a revision history part and of a signatories part.
 
 The compiler keeps a reference to its options, whose keyword list is already a copy; it has no other state, which is
 what makes one compiler safe to use from several threads.
 
-Diagnostic codes, by stage: parsing `PM0001` (table), `PM0002` (image), `PM0003` (HTML block), `PM0004` (inline HTML),
-`PM0005` (footnote), `PM0006` (link target that is not an absolute web or mail address), `PM0007` (unknown construct or
-nesting beyond the limit); layout `PM0008` (character that no bundled font can show); the compiler and renderer `PM0009`
-(no content, a note), `PM0010` (a link address that could not be written, a warning), and `PM0011` (finding of the
-accessibility check, a warning). Codes are never reused or renumbered.
+Diagnostic codes, by stage: parsing `PM0001` (table content simplified, Info), `PM0002` (image not placed or not
+fetched), `PM0003` (HTML block), `PM0004` (inline HTML), `PM0005` (footnote), `PM0006` (link target that cannot be
+followed), `PM0007` (unknown construct or nesting beyond the limit), `PM0028` (link to a heading or file that is not
+found; an error in strict mode); project and theme loading `PM0012` (a problem of a file), `PM0013` (unknown key),
+`PM0014` (Pandoc key ignored), `PM0017` (later feature), `PM0020` (theme cycle), `PM0021` to `PM0023` (page
+templates); layout `PM0008` (character that no bundled font can show), `PM0015` and `PM0016` (fields), `PM0018`
+(fonts), `PM0019` and `PM0022` (page layers), `PM0024` to `PM0027` (pictures, diagrams, and table width), `PM0029` and
+`PM0030` (table of contents), `PM0031` (code too wide), `PM0032` (signatories, revisions, and attachments), `PM0035`
+(symbol replaced); the compiler and renderer `PM0009` (no content, a note), `PM0010` (a link address that could not be
+written, a warning), `PM0011` (finding of the accessibility check, a warning), `PM0033` (no document date for PDF/A or
+attachments, a note), and `PM0034` (finding of the PDF/A check). Codes are never reused or renumbered.
 
 ### Key Methods
 
-#### PrintMarkCompiler.Compile(sources, out result)
+#### PrintMarkCompiler.CompileCore (the pipeline)
 
-The core overload; the stream and file overloads call it and then write the bytes. Steps:
+The private core that every `Compile` overload calls, for sources with or without a project. Steps:
 
-1. Validate the sources: the list is not null and not empty, no entry is null, and no two entries have the same name.
-2. Parse with `MarkdownParser.Parse`; start the diagnostics with those of the parser; when the document has no blocks
-   add the note `PM0009`.
-3. Choose the title: the title option (trimmed); otherwise the plain text of the first top-level level-1 heading with
-   white space folded; otherwise the name of the first source without folder and extension; otherwise `Untitled`.
-4. Create the theme: the built-in theme for the paper size, with the body alignment set to justified when asked and the
-   heading numbering switched on when asked (both by deriving a copy with `with`).
-5. Lay out with `Paginator.Paginate` and the shared `FontLibrary.Default`; add the layout diagnostics.
-6. Render with `PdfRenderer.Render` and the settings (title, author, subject, keywords, language, creation date,
-   compression); add the renderer diagnostics.
-7. Check the bytes with `CheckAccessibility` and add each finding as a warning `PM0011`.
+1. Validate the sources (see *Source validation*).
+2. Combine the options with the project: with a project, `MergeProject` gives the options whose unset title, author,
+   subject, keywords, and language come from the metadata of the project (a value in the options wins); page size,
+   justification, and heading numbers stay as given because they are the highest level of the theme precedence.
+3. Build the link targets (`LinkTargets`) from the names of the sources, or from the file scope when there is one (the
+   scope of the project, the scope of the call, or `ImageScope`), with the base address (options before project) and the
+   strict flag of the project; parse with `MarkdownParser.Parse(sources, links)`; start the diagnostics with those of
+   the parser; when the document has no blocks add the note `PM0009`.
+4. Choose the title (see *Title*), then the theme: the layers of the project (or the built-in theme) and the
+   command-line scalar options are merged by `ThemeLayers.Layer`, and `ThemeBinder.Bind` types the result; the problems
+   of a theme that belongs to a project were reported when the project loaded, so they are added only without a project.
+5. Create the fonts (`FontLibrary`, with the custom fonts of the project), the metadata (the project metadata with the
+   title added), and the images (`ImageLibrary` of the scope, or none); split the document into the parts the paginator
+   lays out (`CreateParts`: one part without a project, else one per part of the project with the blocks of its sources,
+   the fields of its front matter, and the generated documents); lay out with `Paginator.Paginate`; add the layout
+   diagnostics.
+6. Work out PDF/A and attachments: the level (options, else project, else none), the files to embed
+   (`CollectAttachments`), and the date (`DocumentDate`); render with `PdfRenderer.Render` and the settings; add the
+   renderer diagnostics.
+7. Check the bytes with `CheckAccessibility` and, for PDF/A, `CheckPdfA` (strict projects make a finding an error).
 8. Return the bytes and the `CompileResult` with the page count of the layout.
 
-Preconditions are those of step 1. Postconditions: a valid PDF file is always produced for valid arguments, whatever the
-Markdown says; the result lists the diagnostics in the order of the stages. The bytes depend only on the sources and the
-options (no clock, machine, user, or random value is read), so one runtime gives identical bytes for identical input;
-two runtimes can compress the streams differently and give equivalent but not byte-identical files.
+Postconditions: a valid PDF file is always produced for valid arguments, whatever the Markdown says; the result lists
+the diagnostics in the order of the stages. The bytes depend only on the sources, the files read, and the options (no
+clock, machine, user, or random value is read), so one runtime gives identical bytes for identical input; two runtimes
+can compress the streams differently and give equivalent but not byte-identical files.
 
-#### PrintMarkCompiler.Compile(sources, stream) and Compile(sources, scope, path)
+#### Compile overloads
 
-The stream overload requires a non-null, writable stream (`ArgumentNullException` and `ArgumentException` naming
-`output`), compiles into memory first, and then writes all bytes in one call, so a failed compilation never leaves
-partial output; the stream is not closed, and an exception of the stream itself reaches the caller unchanged.
+`Compile(sources, out result)` is the byte overload. The stream overload requires a non-null, writable stream
+(`ArgumentNullException` and `ArgumentException` naming `output`), compiles into memory first, and then writes all bytes
+in one call, so a failed compilation never leaves partial output; the stream is not closed, and an exception of the
+stream itself reaches the caller unchanged.
 
 The file overload requires a scope that is not null and a path that is not null, empty, or white space
 (`ArgumentNullException` naming `scope` or `outputPath`, `ArgumentException` naming `outputPath`), compiles first, and
@@ -84,10 +114,20 @@ then hands the bytes to the scope with `Scope.WriteFile`. The library has no wri
 3. replaces the destination with that file in one operation, replacing a symbolic link or hard link at the path as a
    name instead of writing through it;
 4. if any step fails, removes the temporary file and lets the exception propagate. The destination is touched only by
-   step 3, so an existing file stays as it was after a failed compilation or a failed write (for example when the
-   destination is an existing folder).
+   step 3, so an existing file stays as it was after a failed compilation or a failed write.
 
-A file that was replaced is complete: a reader never sees a partial document.
+#### Compile(project, ...)
+
+The project overloads require a project that is not null (and a stream or scope that is not null), refuse a project with
+errors with an `InvalidOperationException`, and compile the sources that the project read (`project.Sources`) through
+`CompileCore`. The returned diagnostics are those of loading followed by those of compiling. The scope overload uses the
+path argument, else `ResolvedOutputPath` of the project, and throws an `ArgumentException` when neither exists.
+
+#### PrintMarkProject.Load(scope, path, overrides) and LoadFiles(scope, files, overrides)
+
+Require a scope that is not null and a path or list that is not null, empty, or white space, and delegate to
+`ProjectLoader`; everything that is wrong in a file is a diagnostic of the returned project (see *ProjectLoader
+Design*).
 
 #### MarkdownSource.FromFile(scope, path)
 
@@ -105,9 +145,13 @@ changes its own list later cannot change the compiler). The invalid conditions a
 null but empty or white space; a language that is not a plausible tag (a language of two or three ASCII letters
 followed by parts of one to eight ASCII letters or digits separated by hyphens, surrounding white space ignored); a
 paper size that is not a defined value; a keyword that is null. A problem raises an `ArgumentException` (or
-`ArgumentOutOfRangeException` for the paper size) that names the options parameter. The defaults are no title, author,
-subject, or creation date, no keywords, language `en-US`, Letter, no justification, no heading numbers, and compressed
-streams.
+`ArgumentOutOfRangeException` for the paper size) that names the options parameter.
+
+#### Title
+
+The title option (trimmed); otherwise the plain text of the first top-level level-1 heading with white space folded;
+otherwise the name of the first source without folder and extension; otherwise `Untitled`. With a project the title of
+its metadata is the option when the compiler's own options give none.
 
 #### Source validation
 
@@ -115,6 +159,25 @@ streams.
 null entry, and a list in which two entries have the same `Name` (`ArgumentException`). Names are compared exactly, so
 `A.md` and `a.md` are different sources. `MarkdownSource` itself rejects a null name (`ArgumentNullException`), an
 empty name (`ArgumentException`), and a null text (`ArgumentNullException`); an empty text is valid.
+
+#### PDF/A and attachments
+
+The level is `options.PdfA ?? project.pdfa ?? None`; with a level, the renderer records the identification and, because
+PDF/A needs dates, the date comes from `CreationDate`, else the `date` of the metadata, else 1970-01-01 with the note
+`PM0033` (so the output stays reproducible). Attachments are the Markdown sources (when
+`AttachSources ?? project attachments.sources`), named by `AttachmentFile.NameOf(source name)` and embedded once per
+name as UTF-8 text without a byte order mark with the relationship of the project (default `Source`), then the files
+that the project loaded; a name that is already used is left out with the warning `PM0032`. `CheckPdfA` opens the
+finished file with PdfKit, runs the PDF/A checker, and returns one diagnostic `PM0034` per finding (a warning, an error
+when the project is strict).
+
+#### Generated parts
+
+`GeneratedParts.Signatories(part, theme)` gives a document with the heading of the part (its title, else the title of
+the theme); the paginator adds the signatory blocks. `GeneratedParts.Revisions(part, theme, metadata)` reads the
+list at the metadata path of the revision style (default `revisions`; each entry a map or a text), reverses it when the
+style says newest first, and gives the heading and a table with the columns of the style (weights become relative
+widths), or a paragraph with the empty text when there is no revision.
 
 #### PrintMarkCompiler.CheckAccessibility(pdf)
 
@@ -124,25 +187,31 @@ conformance validator, so the library says "no findings of the checker" and neve
 
 ### Error Handling
 
-Misuse of the API raises argument exceptions as described above. Markdown never fails: unsupported constructs,
-characters without a glyph, and links that cannot be written are diagnostics. Problems with a file or a stream (a
-no permission, a path that the scope refuses, a failing stream) are the .NET exceptions of the operation and are not
-converted. Nothing
-is caught silently. The library itself does not produce diagnostics of severity error today; the severity exists so that
-callers (the command-line tool) can report their own errors in the same form.
+Misuse of the API raises argument exceptions as described above, and a project with errors raises
+`InvalidOperationException`. Markdown never fails: unsupported constructs, characters without a glyph, pictures that
+cannot be read, and links that cannot be written are diagnostics. Mistakes in project, metadata, and theme files are
+diagnostics of the project. Problems with a file or a stream (no permission, a path that the scope refuses, a failing
+stream) are the .NET exceptions of the operation and are not converted. Nothing is caught silently. The compiler
+itself produces diagnostics of severity error only for strict-mode link problems and PDF/A findings of a strict project;
+the severity exists so that callers (the command-line tool) can report their own errors in the same form.
 
 ### Dependencies
 
-- **MarkdownParser**: the document and the diagnostics of the sources.
-- **BuiltInTheme** and **Theme** (Theming): the theme that the options adjust.
-- **Paginator**, **FontLibrary** (Layout): the page layout and the shared fonts.
-- **PdfRenderer** (Rendering): the PDF bytes and the diagnostics of rendering.
-- **DocumentModel**: the document and `InlineText` (for the title).
-- **PdfKit** (Shared Package): opening the finished file and the accessibility checker.
+- **MarkdownParser**: the document, the front matter, and the diagnostics of the sources.
+- **ProjectSubsystem** (**ProjectLoader**, **DocumentMetadata**, **YamlReader**): loading a project, the metadata and
+  PDF information, and the front matter of the parts.
+- **ThemingSubsystem** (**ThemeLayers**, **ThemeBinder**, **Theme**): the theme that the options adjust.
+- **NavigationSubsystem** (**LinkTargets**): the targets of links between files.
+- **LayoutSubsystem** (**Paginator**, **FontLibrary**, **ImageLibrary**): the page layout, the shared fonts, and the
+  pictures.
+- **RenderingSubsystem** (**PdfRenderer**): the PDF bytes and the diagnostics of rendering.
+- **DocumentModel**: the document, `Heading`, and `InlineText` (for the title and the generated parts).
+- **PdfKit** (Shared Package): opening the finished file, the accessibility and PDF/A checkers, and the associated-file
+  relationship.
 - **FileScope** (Shared Package): reads the Markdown files and writes the PDF file through the scope of the caller; see
-  *FileScope Integration Design* (`docs/design/shared/file-scope.md`).
+  *FileScope Integration Design*.
 
 ### Callers
 
-Library users call the public methods; the command-line tool reads its files through its own scope, calls `Compile`
-with the sources, and prints the diagnostics.
+Library users call the public methods; the command-line tool loads a project (or a list of files) through its own scope,
+calls `Compile` with the project, and prints the diagnostics.

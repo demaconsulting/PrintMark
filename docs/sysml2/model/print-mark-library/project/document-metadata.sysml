@@ -1,0 +1,52 @@
+package PrintMarkLibrary_DocumentMetadata {
+    private import SoftwareItemMetadata::*;
+    private import ScalarValues::*;
+
+    attribute def MetaValue {
+        doc /* A node of the metadata tree: a text, a list, or a map. */
+    }
+
+    attribute def MetaScalar :> MetaValue {
+        doc /* A text value, with the file in which it was written (none for the command line). */
+        attribute text : String;
+        attribute origin : String [0..1];
+    }
+
+    attribute def MetaList :> MetaValue {
+        doc /* A list of values. */
+        attribute items : MetaValue [0..*];
+    }
+
+    attribute def MetaMap :> MetaValue {
+        doc /* A map of values; the root of the metadata is always a map. The map is modeled as parallel key and value lists, in the order the keys were first added. */
+        attribute entries_key : String [0..*];
+        attribute entries_value : MetaValue [0..*];
+    }
+
+    attribute def PdfInfo {
+        doc /* The PDF document information that the metadata maps to. */
+        attribute title : String [0..1];
+        attribute author : String [0..1];
+        attribute 'subject' : String [0..1];
+        attribute keywords : String [0..*];
+        attribute language : String [0..1];
+    }
+
+    part def DocumentMetadata {
+        doc /* Holds the metadata of a document as a tree read and set by dotted path, layers several trees with a fixed precedence, and maps the result to the PDF document information. The metadata value types are part of this unit. */
+
+        metadata info : SoftwareInfo {
+            sourceFiles = (
+                "src/DemaConsulting.PrintMark/Project/DocumentMetadata.cs",
+                "src/DemaConsulting.PrintMark/MetaValue.cs");
+            testFiles = ("test/DemaConsulting.PrintMark.Tests/Project/DocumentMetadataTests.cs");
+            designFiles = ("docs/design/print-mark-library/project/document-metadata.md");
+            verificationFiles = ("docs/verification/print-mark-library/project/document-metadata.md");
+            requirementFiles = ("docs/reqstream/print-mark-library/project/document-metadata.yaml");
+        }
+
+        // The metadata is converted from the tree of the reader, and the problems use the diagnostic types of the compiler
+        dependency DocumentMetadata to PrintMarkLibrary_YamlReader::YamlReader;
+        dependency DocumentMetadata to PrintMarkLibrary_Compiler::Compiler;
+    }
+}

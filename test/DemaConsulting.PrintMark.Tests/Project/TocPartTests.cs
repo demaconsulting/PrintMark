@@ -97,7 +97,7 @@ public class TocPartTests
         // Arrange
         const string yaml = """
             printmark: 1
-            toc: {depth: 2, title: Inhalt}
+            toc: {depth: 2, title: Chapters}
             parts:
               - {id: a, kind: toc}
               - {id: b, kind: toc, depth: 4, title: Other}
@@ -111,8 +111,8 @@ public class TocPartTests
         // Assert: the list keeps its own (default) title
         Assert.NotNull(model);
         Assert.Empty(diagnostics);
-        Assert.Equal((2, "Inhalt"), (model.TocDepth, model.TocTitle));
-        Assert.Equal((2, "Inhalt"), (model.Parts[0].Depth, model.Parts[0].Title));
+        Assert.Equal((2, "Chapters"), (model.TocDepth, model.TocTitle));
+        Assert.Equal((2, "Chapters"), (model.Parts[0].Depth, model.Parts[0].Title));
         Assert.Equal((4, "Other"), (model.Parts[1].Depth, model.Parts[1].Title));
         Assert.Null(model.Parts[2].Title);
     }
@@ -124,7 +124,7 @@ public class TocPartTests
     public void ProjectFile_Parse_TopLevelTocBadKeys_AreReported()
     {
         // Act
-        var (model, diagnostics) = Parse("printmark: 1\ntoc: {depth: 7, colour: red}\nfiles: [a.md]\n");
+        var (model, diagnostics) = Parse("printmark: 1\ntoc: {depth: 7, color: red}\nfiles: [a.md]\n");
 
         // Assert
         Assert.Null(model);

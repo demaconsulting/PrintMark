@@ -8,6 +8,14 @@ package PrintMarkLibrary_Compiler {
         enum A4;
     }
 
+    enum def PdfALevel {
+        doc /* The PDF/A-3 conformance level that a compilation identifies the PDF file with. */
+        enum None;
+        enum A3a;
+        enum A3b;
+        enum A3u;
+    }
+
     enum def DiagnosticSeverity {
         doc /* How serious a diagnostic is, from least to most serious. */
         enum Info;
@@ -22,18 +30,41 @@ package PrintMarkLibrary_Compiler {
     }
 
     attribute def CompileOptions {
-        doc /* The choices a caller makes when compiling; every one is optional and has a default (language en-US, Letter, no justification, no heading numbers, compressed streams). */
+        doc /* The choices a caller makes when compiling; every one is optional and has a default (language en-US and compressed streams; the paper size, justification, heading numbers, PDF/A level, and attaching of the sources follow the theme or the project when not given). */
         attribute title : String [0..1];
         attribute author : String [0..1];
         attribute 'subject' : String [0..1];
         attribute keywords : String [0..*];
         attribute language : String;
-        attribute pageSize : PageSize;
-        attribute justify : Boolean;
-        attribute numberHeadings : Boolean;
+        attribute pageSize : PageSize [0..1];
+        attribute justify : Boolean [0..1];
+        attribute numberHeadings : Boolean [0..1];
         // The creation date as an ISO 8601 date and time; absent by default so that the output is reproducible
         attribute creationDate : String [0..1];
         attribute compressStreams : Boolean;
+        attribute pdfA : PdfALevel [0..1];
+        attribute attachSources : Boolean [0..1];
+        // The base address that links to files outside the document are made absolute with
+        attribute linkBaseUrl : String [0..1];
+    }
+
+    attribute def ProjectOverrides {
+        doc /* Values that override what a project file says, each of which counts only when given: the settings of the command line. The metadata values are a dictionary, modeled as parallel key and value lists. */
+        attribute title : String [0..1];
+        attribute author : String [0..1];
+        attribute meta_key : String [0..*];
+        attribute meta_value : String [0..*];
+        attribute strict : Boolean [0..1];
+        attribute output : String [0..1];
+        attribute themeFiles : String [0..*];
+    }
+
+    attribute def PrintMarkProject {
+        doc /* A loaded project: the input files, the layered metadata, the resolved output path, and the diagnostics of loading; a project with errors cannot be compiled. */
+        attribute inputFiles : String [0..*];
+        attribute resolvedOutputPath : String [0..1];
+        attribute hasErrors : Boolean;
+        attribute diagnostics : Diagnostic [0..*];
     }
 
     attribute def Diagnostic {
@@ -54,7 +85,7 @@ package PrintMarkLibrary_Compiler {
     }
 
     part def Compiler {
-        doc /* The public entry point of the library: validates sources and options, runs the stages of the pipeline, collects their diagnostics, checks the finished file for accessibility problems, and delivers the PDF file. The public supporting types (MarkdownSource, CompileOptions, CompileResult, Diagnostic, DiagnosticSeverity, PageSize) and the stable diagnostic codes are part of this unit. */
+        doc /* The public entry point of the library: validates sources and options, compiles Markdown sources or a loaded project through the stages of the pipeline, combines the options with the settings of the project, identifies the file as PDF/A and embeds attachments when asked, collects the diagnostics, checks the finished file for accessibility and PDF/A problems, and delivers the PDF file. The public supporting types (MarkdownSource, CompileOptions, CompileResult, Diagnostic, DiagnosticSeverity, PageSize, PdfALevel, PrintMarkProject, ProjectOverrides), the stable diagnostic codes, and the generation of the revision history and signatories parts are part of this unit. */
 
         attribute options : CompileOptions;
 
@@ -67,15 +98,29 @@ package PrintMarkLibrary_Compiler {
                 "src/DemaConsulting.PrintMark/PageSize.cs",
                 "src/DemaConsulting.PrintMark/Diagnostic.cs",
                 "src/DemaConsulting.PrintMark/DiagnosticSeverity.cs",
-                "src/DemaConsulting.PrintMark/DiagnosticCodes.cs");
-            testFiles = ("test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerTests.cs");
+                "src/DemaConsulting.PrintMark/DiagnosticCodes.cs",
+                "src/DemaConsulting.PrintMark/PdfALevel.cs",
+                "src/DemaConsulting.PrintMark/PrintMarkProject.cs",
+                "src/DemaConsulting.PrintMark/ProjectOverrides.cs",
+                "src/DemaConsulting.PrintMark/GeneratedParts.cs");
+            testFiles = (
+                "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerProjectTests.cs");
             designFiles = ("docs/design/print-mark-library/compiler.md");
             verificationFiles = ("docs/verification/print-mark-library/compiler.md");
             requirementFiles = ("docs/reqstream/print-mark-library/compiler.yaml");
         }
 
-        // The compiler drives the stages in order: parse, theme, layout, render; the accessibility check of the finished
-        // file uses PdfKit directly, and the files that it reads and writes go through the FileScope scope of the caller
+        // The compiler drives the stages in order: load the project, parse, theme, layout, render; the accessibility and
+        // PDF/A checks of the finished file use PdfKit directly, and the files that it reads and writes go through the
+        // FileScope scope of the caller
+        dependency Compiler to PrintMarkLibrary_ProjectLoader::ProjectLoader;
+        dependency Compiler to PrintMarkLibrary_DocumentMetadata::DocumentMetadata;
+        dependency Compiler to PrintMarkLibrary_YamlReader::YamlReader;
+        dependency Compiler to PrintMarkLibrary_LinkTargets::LinkTargets;
+        dependency Compiler to PrintMarkLibrary_ThemeLayers::ThemeLayers;
+        dependency Compiler to PrintMarkLibrary_ThemeBinder::ThemeBinder;
+        dependency Compiler to PrintMarkLibrary_ImageLibrary::ImageLibrary;
         dependency Compiler to PrintMarkLibrary_MarkdownParser::MarkdownParser;
         dependency Compiler to PrintMarkLibrary_DocumentModel::DocumentModel;
         dependency Compiler to PrintMarkLibrary_ThemingSubsystem::ThemingSubsystem;
