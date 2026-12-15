@@ -17,11 +17,11 @@ self-validation suite against internal test requirements and records results. Th
 the requirement evidence; requirement-to-test coverage is tracked by the ReqStream trace matrix, not in this document.
 
 Second, the pipeline and `lint.ps1` run ReqStream on the real requirements as integration evidence, in two separate
-gates. The lint and orphan gate (`reqstream --lint --enforce`) fails on a structural problem or an orphan. The report and
-test-evidence gate (`reqstream --enforce` with `requirements.yaml` and all accumulated TRX test-evidence files) generates
-`requirements.md`, `justifications.md`, and `trace_matrix.md`, and fails when a requirement lacks passing test evidence.
-If ReqStream failed or produced no output, the subsequent PrintMark compilation step would fail. A passing CI build
-therefore shows that ReqStream processed the project's real requirements and found complete test coverage.
+gates. The lint and orphan gate (`reqstream --lint --enforce`) fails on a structural problem or an orphan. The report
+and test-evidence gate (`reqstream --enforce` with `requirements.yaml` and all accumulated TRX test-evidence files)
+generates `requirements.md`, `justifications.md`, and `trace_matrix.md`, and fails when a requirement lacks passing test
+evidence. If ReqStream failed or produced no output, the subsequent PrintMark compilation step would fail. A passing CI
+build therefore shows that ReqStream processed the project's real requirements and found complete test coverage.
 
 ### Test Scenarios
 
@@ -85,4 +85,3 @@ deliberate issues.
 **Expected**: Correctly identifies and reports the issues, one line per problem, and exits with code 1.
 
 **Requirement coverage**: `PrintMark-OTS-ReqStream-Lint`.
-

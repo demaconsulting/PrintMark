@@ -6,8 +6,8 @@ for this OTS item are defined in the FileAssert OTS Software Requirements docume
 ### Required Functionality
 
 DemaConsulting.FileAssert asserts, from a configuration file, that the generated files (PDF documents, SVG diagrams, and
-NuGet packages) exist in the expected number and contain the expected content, exits with code 1 when an assertion fails,
-and writes the test outcomes as a results file. It provides evidence that PrintMark produced the documents and
+NuGet packages) exist in the expected number and contain the expected content, exits with code 1 when an assertion
+fails, and writes the test outcomes as a results file. It provides evidence that PrintMark produced the documents and
 independently confirms file assertion is functioning. Self-validation proves the tool itself is operational before
 ReqStream consumes the results.
 
@@ -102,4 +102,3 @@ same assertions as files.
   FileAssert_Pdf
 - **`PrintMark-OTS-FileAssert-Xml`**: FileAssert_Xml
 - **`PrintMark-OTS-FileAssert-Zip`**: FileAssert_Zip
-

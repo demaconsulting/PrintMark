@@ -9,8 +9,8 @@ package.
 ### Advertised Features Consumed
 
 - **Embedded fonts** (`PrintMark-Shared-PdfKit-EmbeddedFonts`, `-FontCoverage`, and `-TextWidth`): loading TrueType font
-  files (`PdfEmbeddedFont.Load`), reporting whether a font maps a character (`TryGetGlyphId`, `CanEncode`), and measuring
-  the width of text at a size (`MeasureWidth`).
+  files (`PdfEmbeddedFont.Load`), reporting whether a font maps a character (`TryGetGlyphId`, `CanEncode`), and
+  measuring the width of text at a size (`MeasureWidth`).
 - **Font subsets** (`PrintMark-Shared-PdfKit-FontSubsets` and `-TextExtraction`): writing the glyphs that a document
   shows as an embedded subset of each font, with a mapping back to text, so that the text can be extracted again.
 - **Page content** (`PrintMark-Shared-PdfKit-PageContent`): creating a document and pages of a given media box, and

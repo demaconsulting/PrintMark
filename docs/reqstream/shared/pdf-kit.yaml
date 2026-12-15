@@ -228,8 +228,8 @@ sections:
             title: >-
               PdfKit shall embed a PNG file of its documented subset (RGB, gray, and palette color types, without an
               alpha channel, not interlaced, and with at most fully transparent or fully opaque palette entries) as it
-              is, so that the saved document holds the pixel data of the file unchanged with the size, bit depth, and color
-              space of the file, shall refuse a PNG file that it does not embed as it is (with an alpha channel,
+              is, so that the saved document holds the pixel data of the file unchanged with the size, bit depth, and
+              color space of the file, shall refuse a PNG file that it does not embed as it is (with an alpha channel,
               interlaced, or with partly transparent palette entries) with an error code of the reason, shall refuse a
               damaged PNG file as malformed, and shall make an image from decoded RGBA pixels.
             justification: |

@@ -35,13 +35,13 @@ is not larger or whose content differs, or two files that should be identical an
 
 ### Test Scenarios
 
-**Embedded Fonts** (`PrintMark-Shared-PdfKit-EmbeddedFonts`): the bundled TrueType fonts load as fonts that can be embedded
-and subset (and PdfKit would refuse a font whose license forbids embedding). Tested by
+**Embedded Fonts** (`PrintMark-Shared-PdfKit-EmbeddedFonts`): the bundled TrueType fonts load as fonts that can be
+embedded and subset (and PdfKit would refuse a font whose license forbids embedding). Tested by
 `LiberationFonts_Load_EachFace_LoadsAsEmbeddableSubsettableFont`.
 
-**Font Coverage** (`PrintMark-Shared-PdfKit-FontCoverage`): coverage is reported per character, and the characters that a
-font lacks are reported as unmapped. Tested by `LiberationFonts_Coverage_EachFace_CoversLatinPunctuationAndBullets` and
-`LiberationFonts_Coverage_UncoveredCharacters_AreReportedUnmapped`.
+**Font Coverage** (`PrintMark-Shared-PdfKit-FontCoverage`): coverage is reported per character, and the characters that
+a font lacks are reported as unmapped. Tested by `LiberationFonts_Coverage_EachFace_CoversLatinPunctuationAndBullets`
+and `LiberationFonts_Coverage_UncoveredCharacters_AreReportedUnmapped`.
 
 **Text Width** (`PrintMark-Shared-PdfKit-TextWidth`): text widths are measured and scale with the size. Tested by
 `LiberationFonts_Metrics_Widths_ScaleWithSize`.
@@ -57,9 +57,9 @@ extracted again from the saved document. Tested by `LiberationFonts_Embed_AllFac
 **Page Content** (`PrintMark-Shared-PdfKit-PageContent`): pages have the requested media box, text appears at the
 positions drawn (the letters read back have the expected positions), position adjustments move the following words by
 the adjustment, and filled rectangles appear where they were drawn. A4 and Letter pages have media boxes of 595.28 by
-841.89 and 612 by 792 points; text drawn at (72, 700) reads back starting at the left position given; an adjustment of one
-em (1000 thousandths) after a word moves the next word by 12 points at the size of 12; and a red rectangle at
-(100, 100, 50, 20) is written with that position, size, and fill color. Tested by
+841.89 and 612 by 792 points; text drawn at (72, 700) reads back starting at the left position given; an adjustment of
+one em (1000 thousandths) after a word moves the next word by 12 points at the size of 12; and a red rectangle at (100,
+100, 50, 20) is written with that position, size, and fill color. Tested by
 `PdfKit_PageContent_PagesTextAdjustmentsAndRectangles_AreWrittenAsDrawn`,
 `PdfRenderer_Render_TextLine_DrawsTextAtLayoutPosition`, `PdfRenderer_Render_JustifiedLine_WidensEachSpaceByExtraSpace`,
 `PdfRenderer_Render_FillAndRule_AreDrawnAsArtifactRectangles`, and
@@ -93,8 +93,8 @@ description, lies where it was placed, and is part of the link element. Tested b
 `PrintMarkLibrary_Hyperlinks_AbsoluteLink_ProducesLinkAnnotation`.
 
 **Document Metadata** (`PrintMark-Shared-PdfKit-DocumentMetadata`): the information dictionary, the XMP metadata (kept
-and extended by the PDF/UA identification, with the title added), and the language read back as written, and the preference to show the title is set. Tested by
-`PdfKit_DocumentMetadata_InformationLanguageAndXmp_AreReadBackAsGiven`,
+and extended by the PDF/UA identification, with the title added), and the language read back as written, and the
+preference to show the title is set. Tested by `PdfKit_DocumentMetadata_InformationLanguageAndXmp_AreReadBackAsGiven`,
 `PdfRenderer_Render_Metadata_IsWrittenToInfoAndXmp`,
 `PdfRenderer_Render_NoOptionalMetadata_WritesNoDatesAndNoOptionalFields`, and
 `PrintMarkLibrary_Metadata_Options_AreWrittenToInfoAndXmp`.

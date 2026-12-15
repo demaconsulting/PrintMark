@@ -55,9 +55,9 @@ from scratch by the test and the JPEG file is a small fixture that CanvasNet wro
 and TIFF pictures of the solid color (200, 40, 60) is exactly that color and fully opaque, and every pixel of the JPEG
 picture is within three levels of it. Tested by `CanvasNet_Render_RasterFormats_KeepTheColorOfEveryPixel`.
 
-**Raster Alpha** (`PrintMark-Shared-CanvasNet-RasterAlpha`): a PNG file whose pixels have the color (200, 40, 60) and the
-alpha 128 is decoded with exactly that color and alpha in every pixel, an opaque PNG file and a BMP file with the alpha
-255. Tested by `CanvasNet_Render_RasterPictures_DecodesPngWithAlphaAndBmpToPixels` and
+**Raster Alpha** (`PrintMark-Shared-CanvasNet-RasterAlpha`): a PNG file whose pixels have the color (200, 40, 60) and
+the alpha 128 is decoded with exactly that color and alpha in every pixel, an opaque PNG file and a BMP file with the
+alpha 255. Tested by `CanvasNet_Render_RasterPictures_DecodesPngWithAlphaAndBmpToPixels` and
 `ImageLibrary_TryGetPicture_PngWithAlpha_KeepsAlpha`.
 
 **Pixel Limit** (`PrintMark-Shared-CanvasNet-PixelLimit`): a PNG file of 4096 pixels is refused when at most 100 pixels

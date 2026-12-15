@@ -87,16 +87,18 @@ mark honored, and a missing file is a `FileNotFoundException` that names the pat
 `PrintMarkCompiler_MarkdownSource_Construction_ValidatesAndComparesByValue`, and
 `CompileCommand_Run_OneFile_WritesPdfAndReportsPageCount`.
 
-**Atomic Write** (`PrintMark-Shared-FileScope-AtomicWrite`): a text content, a byte content, and a stream that a callback
-fills each replace the content of an existing file in one step, and the folder holds only the output afterward; the
-library writes compiled bytes this way, and the tool writes the PDF file and the results file. Tested by
+**Atomic Write** (`PrintMark-Shared-FileScope-AtomicWrite`): a text content, a byte content, and a stream that a
+callback fills each replace the content of an existing file in one step, and the folder holds only the output afterward;
+the library writes compiled bytes this way, and the tool writes the PDF file and the results file. Tested by
 `FileScope_Write_ExistingFile_ReplacesContentFromTextBytesAndStream` and
 `CompileCommand_Run_ExistingOutput_ReplacedOnSuccess`.
 
 **Atomic Write Folders** (`PrintMark-Shared-FileScope-AtomicWrite-Folders`): the missing folders of the destination are
-created for the text, byte, and stream forms. Tested by `FileScope_Write_MissingFolders_AreCreatedForTextBytesAndStream`,
-`PrintMarkCompiler_Compile_FilePath_MissingFolder_CreatesFolders`, `CompileCommand_Run_OutputFolderMissing_CreatesFolder`,
-`Validation_Run_WithResultsFileInMissingFolder_WritesFile`, and `PrintMarkTool_OutputFiles_MissingFolder_CreatesFolders`.
+created for the text, byte, and stream forms. Tested by
+`FileScope_Write_MissingFolders_AreCreatedForTextBytesAndStream`,
+`PrintMarkCompiler_Compile_FilePath_MissingFolder_CreatesFolders`,
+`CompileCommand_Run_OutputFolderMissing_CreatesFolder`, `Validation_Run_WithResultsFileInMissingFolder_WritesFile`, and
+`PrintMarkTool_OutputFiles_MissingFolder_CreatesFolders`.
 
 **Atomic Write Links** (`PrintMark-Shared-FileScope-AtomicWrite-Links`): a hard link at the destination is replaced as a
 name while the other name of the file keeps its content. Tested by
@@ -146,9 +148,9 @@ path, and answers a refused path with the decision (a fault and a message) inste
 `CompileCommand_Run_MissingInputFile_ReportsErrorAndWritesNothing`, and
 `CompileCommand_Run_FileAccessBlock_InputThroughLinkedFolder_IsRefused`.
 
-**Reads Without Exceptions** (`PrintMark-Shared-FileScope-TryRead`): the content of a file below the root is returned
-as bytes and as text (a byte order mark honored), a path outside the root is answered with `false` and a decision with
-the fault `OutsideRoots`, and a missing file is answered, for the bytes and for the text, with `false`, no content, and a
+**Reads Without Exceptions** (`PrintMark-Shared-FileScope-TryRead`): the content of a file below the root is returned as
+bytes and as text (a byte order mark honored), a path outside the root is answered with `false` and a decision with the
+fault `OutsideRoots`, and a missing file is answered, for the bytes and for the text, with `false`, no content, and a
 decision that is not allowed with the fault `NotFound` and a message. Tested by
 `FileScope_TryReadAllBytesAndText_FileMissingAndRefused_ReturnContentOrDecision`,
 `ProjectLoader_Load_WithinScope_RefusesFilesOutsideRoots`, `ThemedProject_CustomFont_OutsideScope_IsRefused`, and

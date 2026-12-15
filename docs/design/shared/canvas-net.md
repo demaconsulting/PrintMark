@@ -14,9 +14,9 @@ under the OTS tools).
 - **Diagrams** (`PrintMark-Shared-CanvasNet-Diagrams`): the same call draws the text of a Mermaid, a PlantUML, or a
   Vega-Lite diagram, chosen by the extension of the file name that the caller passes (`.mmd`, `.puml`, `.vl.json`).
 - **Raster pictures** (`PrintMark-Shared-CanvasNet-RasterPictures`, `-RasterColor`, and `-RasterAlpha`): the same call
-  decodes the raster formats (PNG, JPEG, GIF, BMP, TIFF) into pixels of the size of the picture, with the red, green, and
-  blue of every pixel kept (a JPEG within the loss of that format) and, for a PNG picture, its alpha channel; PrintMark
-  uses it for the files that PdfKit does not embed as they are.
+  decodes the raster formats (PNG, JPEG, GIF, BMP, TIFF) into pixels of the size of the picture, with the red, green,
+  and blue of every pixel kept (a JPEG within the loss of that format) and, for a PNG picture, its alpha channel;
+  PrintMark uses it for the files that PdfKit does not embed as they are.
 - **Pixel limit** (`PrintMark-Shared-CanvasNet-PixelLimit`): `ViewerRenderOptions.MaxDecodedPixels` refuses a picture
   with more pixels than the limit, with an exception and no drawing, and draws a picture that has exactly as many.
 - **Error reporting** (`PrintMark-Shared-CanvasNet-ErrorReporting`, `-ErrorLocation`, and `-Diagnostics`): a source that

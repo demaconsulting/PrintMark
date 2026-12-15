@@ -5,10 +5,10 @@ OTS item are defined in the TestResults OTS Software Requirements document (`doc
 
 ### Required Functionality
 
-TestResults (`PrintMark-OTS-TestResults-Trx`, `PrintMark-OTS-TestResults-Trx-Fields`,
-`PrintMark-OTS-TestResults-JUnit`, `PrintMark-OTS-TestResults-JUnit-Fields`, and
-`PrintMark-OTS-TestResults-JUnit-Failure`) shall serialize the self-validation results of the tool to well-formed TRX and
-JUnit XML documents that keep the name, outcome (Passed or Failed), and duration of each test.
+TestResults (`PrintMark-OTS-TestResults-Trx`, `PrintMark-OTS-TestResults-Trx-Fields`, `PrintMark-OTS-TestResults-JUnit`,
+`PrintMark-OTS-TestResults-JUnit-Fields`, and `PrintMark-OTS-TestResults-JUnit-Failure`) shall serialize the
+self-validation results of the tool to well-formed TRX and JUnit XML documents that keep the name, outcome (Passed or
+Failed), and duration of each test.
 
 ### Verification Approach
 
@@ -52,8 +52,8 @@ This scenario is tested by `TestResults_JUnit_Serialize_WritesWellFormedSuitesWi
 `PrintMarkTool_ValidateWithXmlResults_Requested_GeneratesJUnitFile`.
 
 **JUnit Fields**: The test cases carry the test names and the durations in seconds, a failure element on the failed test
-only, and no error element, and the deserializer returns the same names, outcomes, and durations. This scenario is tested
-by `TestResults_JUnit_Serialize_WritesWellFormedSuitesWithNamesOutcomesAndDurations`.
+only, and no error element, and the deserializer returns the same names, outcomes, and durations. This scenario is
+tested by `TestResults_JUnit_Serialize_WritesWellFormedSuitesWithNamesOutcomesAndDurations`.
 
 **JUnit Failure**: The failed test is written with a failure element that carries its error message, there is no error
 element in the document, and the passed tests have neither. This scenario is tested by
@@ -61,4 +61,3 @@ element in the document, and the passed tests have neither. This scenario is tes
 
 The choice of the format by extension, the error for an unsupported extension, and the handling of write errors are
 behaviors of the Validation unit, not of the package, and are verified by the tests of that unit.
-

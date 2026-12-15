@@ -28,9 +28,9 @@ Each feature has one requirement in `docs/reqstream/shared/file-scope.yaml`.
 - **Whole-file reads** (`PrintMark-Shared-FileScope-ReadFile`) — `Scope.ReadAllText` (UTF-8, a byte order mark honored)
   and `Scope.ReadAllBytes` read a regular file; a missing file is a `FileNotFoundException` that names the path.
 - **Reads without exceptions** (`PrintMark-Shared-FileScope-TryRead`) — `Scope.TryReadAllText` and
-  `Scope.TryReadAllBytes` give the content, or answer `false` with the decision (a message and a stable fault, `NotFound`
-  for a missing file) for a missing file or a path that the scope refuses. The project, theme, font, and picture readers use them so that a file
-  that cannot be read becomes a diagnostic that names the file and the reason.
+  `Scope.TryReadAllBytes` give the content, or answer `false` with the decision (a message and a stable fault,
+  `NotFound` for a missing file) for a missing file or a path that the scope refuses. The project, theme, font, and
+  picture readers use them so that a file that cannot be read becomes a diagnostic that names the file and the reason.
 - **Glob matching** (`PrintMark-Shared-FileScope-Glob`) — `Scope.Glob(PatternList, GlobOptions)` lists the files that
   match a pattern below the base folder of the scope in a fixed order, and returns the diagnostics of the walk. A folder
   link is reported and not entered unless the options say so, so a pattern does not reach files that the link policy
@@ -38,19 +38,19 @@ Each feature has one requirement in `docs/reqstream/shared/file-scope.yaml`.
 - **Atomic output writes** (`PrintMark-Shared-FileScope-AtomicWrite`, `-AtomicWrite-Folders`, `-AtomicWrite-Links`, and
   `-AtomicWrite-Failure`) — `Scope.WriteFile`, `Scope.WriteAllText`, and `Scope.Write(path, Action<Stream>)` write a
   temporary file in the folder of the destination and rename it over the destination in one step, create the missing
-  folders, replace a symbolic link or hard link at the destination instead of writing through it, and leave no partial or
-  temporary file when the write fails. The streaming form hands the callback the stream of the temporary file, so no
+  folders, replace a symbolic link or hard link at the destination instead of writing through it, and leave no partial
+  or temporary file when the write fails. The streaming form hands the callback the stream of the temporary file, so no
   content is buffered a second time (a design property that no requirement states, because it is not observable): the
   tool saves the PDF file with it, and writes its results file with the text form; the library writes the bytes of a
   compiled file with the byte form.
 - **Crash-safe log stream** (`PrintMark-Shared-FileScope-CrashSafeLog`) — `Scope.CreateOrReplace` replaces the
   destination with a new, empty file when it is opened, creates the missing folders, keeps the previous file when the
   open fails, replaces a symbolic link or hard link at the destination as a name and never writes through it, and
-  returns an ordinary write stream, so that entries flushed one by one are readable from a new handle after the writer is
-  abandoned (the durability of a flushed write to an ordinary stream; a guarantee of the storage device is not claimed).
-  On Windows the handle holds
-  delete access, so another process (and a read through the same scope) can open the file while it is open only when its
-  share mode includes `FileShare.Delete`; that is a platform note, and the tool reads the log only after it was closed.
+  returns an ordinary write stream, so that entries flushed one by one are readable from a new handle after the writer
+  is abandoned (the durability of a flushed write to an ordinary stream; a guarantee of the storage device is not
+  claimed). On Windows the handle holds delete access, so another process (and a read through the same scope) can open
+  the file while it is open only when its share mode includes `FileShare.Delete`; that is a platform note, and the tool
+  reads the log only after it was closed.
 - **Real-path reporting** (`PrintMark-Shared-FileScope-RealPath`) — `Scope.TryGetRealPath` reports the real path of an
   existing entry, or of a missing entry below an existing folder, with symbolic links, junctions, and the on-disk letter
   case resolved, and `PathIdentity.Comparer` compares paths with the rules of the platform.

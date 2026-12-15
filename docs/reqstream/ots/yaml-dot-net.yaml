@@ -73,8 +73,8 @@ sections:
             title: >-
               YamlDotNet shall refuse malformed YAML text with an exception: a YamlException that carries the one-based
               line and column where the problem starts for a syntax error that it detects (an unclosed quote, a tab used
-              for indentation, or an inconsistent indentation), and an InvalidOperationException that carries no position
-              for an unclosed flow collection.
+              for indentation, or an inconsistent indentation), and an InvalidOperationException that carries no
+              position for an unclosed flow collection.
             justification: |
               A file with a syntax error is reported as a diagnostic of the project, with the line when there is one,
               and never ends the run with an unexpected failure. The reader needs to know which exception carries a

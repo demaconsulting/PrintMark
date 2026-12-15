@@ -108,8 +108,8 @@ sections:
           - id: PrintMark-Shared-CanvasNet-ErrorLocation
             title: >-
               CanvasNet shall report the file, the line, and the column of the problem in the exception for a source
-              that has a syntax error (a damaged SVG picture, a Mermaid text, or a Vega-Lite chart), and shall give a hint
-              with advice for the problem when it has one.
+              that has a syntax error (a damaged SVG picture, a Mermaid text, or a Vega-Lite chart), and shall give a
+              hint with advice for the problem when it has one.
             justification: |
               The diagnostic of the document names the place of the problem and what to do about it, so that the author
               of a diagram can find and fix the error without running the diagram elsewhere.
@@ -119,8 +119,8 @@ sections:
 
           - id: PrintMark-Shared-CanvasNet-Diagnostics
             title: >-
-              CanvasNet shall list with a successful drawing the notes about what it did not draw, each with a code and a
-              message, so that an SVG picture whose embedded picture cannot be loaded is drawn without it and the note
+              CanvasNet shall list with a successful drawing the notes about what it did not draw, each with a code and
+              a message, so that an SVG picture whose embedded picture cannot be loaded is drawn without it and the note
               names the picture.
             justification: |
               A figure that is drawn only in part must not look complete without a word: PrintMark keeps the notes of

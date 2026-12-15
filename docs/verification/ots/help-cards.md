@@ -12,11 +12,11 @@ of the tool, and report differences between the stated and the actual results of
 ### Verification Approach
 
 HelpCards is a runtime library of the tool with no self-validation mode, so it is verified in two ways. The tests in
-`test/OtsSoftwareTests/HelpCardsTests.cs` use the real package directly (not through the tool) with a small set of
-cards that is held in memory: they answer the help verb and a topic from the cards, validate cards with and without a
-defect, and run a command example against results that match and results that differ from the stated ones. The tests
-of the tool (the project `DemaConsulting.PrintMark.Tool.Tests`) additionally use the real package with the cards embedded
-in the tool assembly and the built tool as integration evidence. Nothing is mocked.
+`test/OtsSoftwareTests/HelpCardsTests.cs` use the real package directly (not through the tool) with a small set of cards
+that is held in memory: they answer the help verb and a topic from the cards, validate cards with and without a defect,
+and run a command example against results that match and results that differ from the stated ones. The tests of the tool
+(the project `DemaConsulting.PrintMark.Tool.Tests`) additionally use the real package with the cards embedded in the
+tool assembly and the built tool as integration evidence. Nothing is mocked.
 
 ### Test Environment
 
@@ -33,17 +33,18 @@ differs from what its card states and is not reported is a failure.
 ### Test Scenarios
 
 **Help Command** (`PrintMark-OTS-HelpCards-Cli`): The help verb is answered from the cards, and its topic index prints
-the `Help topics (demo help <topic>):` header with the root topic and its summary; a topic name prints its card with
-the tool name filled in; arguments that do not start with the verb are not a help command. This is proven with cards in
+the `Help topics (demo help <topic>):` header with the root topic and its summary; a topic name prints its card with the
+tool name filled in; arguments that do not start with the verb are not a help command. This is proven with cards in
 memory by `HelpCards_Cli_HelpVerbAndTopic_AreAnsweredFromTheCards`. The shipped cards are answered in-process and by the
-built tool, with the `Help topics (printmark help <topic>):` header and an `id  description` row for every root topic, as
-integration evidence by `HelpCommand_TryRun_HelpVerb_PrintsTopicIndexAndReturnsZero` and
+built tool, with the `Help topics (printmark help <topic>):` header and an `id  description` row for every root topic,
+as integration evidence by `HelpCommand_TryRun_HelpVerb_PrintsTopicIndexAndReturnsZero` and
 `PrintMarkTool_HelpTopics_HelpVerb_ListsTopics`.
 
 **Card Validation** (`PrintMark-OTS-HelpCards-Testing`): The validator reports no error for well-formed cards and an
-error that names the tag for a card whose tag is not in the closed vocabulary (`HelpCards_Validator_DefectiveCard_IsReportedAsAnError`).
-It accepts the shipped cards, with warnings treated as errors and the expected set of topics and purpose tags, as
-integration evidence (`HelpCommand_CreateOptions_ShippedCatalog_PassesValidation`).
+error that names the tag for a card whose tag is not in the closed vocabulary
+(`HelpCards_Validator_DefectiveCard_IsReportedAsAnError`). It accepts the shipped cards, with warnings treated as errors
+and the expected set of topics and purpose tags, as integration evidence
+(`HelpCommand_CreateOptions_ShippedCatalog_PassesValidation`).
 
 **Example Results** (`PrintMark-OTS-HelpCards-Examples`): The example runner runs the command example of a card, reports
 nothing when the exit code and output are the stated ones, and reports a problem for the exit code and one for the

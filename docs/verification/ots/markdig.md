@@ -62,9 +62,10 @@ node, a property with a wrong value, or an exception that is not thrown for the 
   first block.
 - `Markdig_Parse_SourcePositions_ReportZeroBasedLines` (`PrintMark-OTS-Markdig-SourcePositions`): lines of a paragraph
   and a heading.
-- `Markdig_Parse_SourcePositionsOfNestedAndExtensionBlocks_ReportZeroBasedLines` (`PrintMark-OTS-Markdig-SourcePositions`):
-  lines of front matter, a list and its item, a block quote nested in the item, fenced code, a table and both its rows,
-  a custom container and the paragraph in it, an HTML block, and a thematic break.
+- `Markdig_Parse_SourcePositionsOfNestedAndExtensionBlocks_ReportZeroBasedLines`
+  (`PrintMark-OTS-Markdig-SourcePositions`): lines of front matter, a list and its item, a block quote nested in the
+  item, fenced code, a table and both its rows, a custom container and the paragraph in it, an HTML block, and a
+  thematic break.
 - `Markdig_Parse_HtmlBlocks_ReportKindIncludingComments` (`PrintMark-OTS-Markdig-HtmlBlocks`): a comment block and
   another HTML block are told apart.
 - `Markdig_Parse_ExcessiveNesting_ThrowsArgumentException` (`PrintMark-OTS-Markdig-NestingLimit`): thousands of nested
