@@ -6,14 +6,16 @@ This document describes the overall Off-The-Shelf (OTS) integration strategy for
 
 OTS items fall into two categories:
 
-- **Runtime OTS items** are linked into a package and ship with it. PrintMarkLibrary has three: **Markdig**, the
+- **Runtime OTS items** are consumed by a package at run time. PrintMark ships the Liberation Fonts (inside the library
+  assembly, with their license) and the help cards (inside the tool assembly) itself; it does not redistribute the other
+  items, which NuGet restores as dependencies of the PrintMark packages. PrintMarkLibrary has three: **Markdig**, the
   Markdown parser used by the `MarkdownParser` unit, **YamlDotNet**, the YAML parser used by the `YamlReader` unit,
   and **Liberation Fonts**, the bundled typefaces named by the default theme and embedded in the output. Each has an
   individual design document (`docs/design/ots/{ots-name}.md`) and is verified by a test file in
   `test/OtsSoftwareTests/`. PrintMarkTool has two more: **HelpCards**, which serves the
-  built-in `help` command, and **TestResults**, which writes the self-validation results. They are verified through
-  the tests of the tool itself. The package references for analyzers, SourceLink, SBOM generation, and ApiMark are
-  private build-time assets that do not flow to consumers.
+  built-in `help` command, and **TestResults**, which writes the self-validation results. They are verified by their own
+  test files in `test/OtsSoftwareTests/` and by the tests of the tool itself. The package references for analyzers,
+  SourceLink, SBOM generation, and ApiMark are private build-time assets that do not flow to consumers.
 - **OTS tools** build, test, document, and check the library and the tool but never ship. Each one provides a
   stage of the documentation, requirements-traceability, testing, linting, and quality-reporting
   pipeline invoked by `build.ps1`, `lint.ps1`, `fix.ps1`, and the `.github/workflows/build.yaml` CI

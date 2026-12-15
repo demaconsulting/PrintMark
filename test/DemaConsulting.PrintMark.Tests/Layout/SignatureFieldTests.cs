@@ -102,7 +102,7 @@ public class SignatureFieldTests
 
     /// <summary>
     ///     Proves that a name pattern that gives two signers the same name leaves the second field out with a warning, and that
-    ///     fields in a PDF/A document are reported, because an empty field has no appearance.
+    ///     fields in a PDF/A document are refused: an error and no PDF/A claim, because an empty field has no appearance.
     /// </summary>
     [Fact]
     public void PrintMarkLibrary_SignatureFields_ProblemsAreReported()
@@ -115,6 +115,9 @@ public class SignatureFieldTests
         Assert.Single(Widgets(duplicate));
         Assert.Equal(2, duplicateResult.Diagnostics.Count(d => d.Code == DiagnosticCodes.SignatoryProblem && d.Message.Contains("'Same' was left out", StringComparison.Ordinal)));
         Assert.Equal(3, Widgets(archived).Count);
-        Assert.Single(archivedResult.Diagnostics, d => d.Code == DiagnosticCodes.SignatoryProblem && d.Message.Contains("6.3.3", StringComparison.Ordinal));
+        var refused = Assert.Single(archivedResult.Diagnostics, d => d.Code == DiagnosticCodes.SignatoryProblem && d.Message.Contains("6.3.3", StringComparison.Ordinal));
+        Assert.Equal(DiagnosticSeverity.Error, refused.Severity);
+        Assert.Null(archived.Document.GetXmpInfo()?.PdfA);
+        Assert.DoesNotContain(archivedResult.Diagnostics, d => d.Code == DiagnosticCodes.PdfAFinding);
     }
 }

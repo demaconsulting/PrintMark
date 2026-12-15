@@ -18,7 +18,7 @@ sections:
               - SysML2Tools_LintSelfTest
 
           - id: PrintMark-OTS-SysML2Tools-Render
-            title: SysML2Tools shall render the declared views to SVG diagrams.
+            title: SysML2Tools shall render every view declared in the model to an SVG diagram.
             justification: |
               The rendered diagrams are embedded in the design documentation, so a failure to
               render must fail the build rather than silently omit a diagram.
@@ -28,3 +28,15 @@ sections:
               - SysML2Tools_SoftwareStructureViewSvg
               - SysML2Tools_PrintMarkLibraryViewSvg
               - SysML2Tools_ToolchainViewSvg
+              - SysML2Tools_ThemingViewSvg
+              - SysML2Tools_ProjectViewSvg
+              - SysML2Tools_NavigationViewSvg
+              - SysML2Tools_LayoutViewSvg
+              - SysML2Tools_RenderingViewSvg
+              - SysML2Tools_RenderingDependenciesViewSvg
+              - SysML2Tools_LayoutTextDependenciesViewSvg
+              - SysML2Tools_LayoutPageDependenciesViewSvg
+              - SysML2Tools_PrintMarkToolViewSvg
+              - SysML2Tools_CliViewSvg
+              - SysML2Tools_SelfTestViewSvg
+              - SysML2Tools_CliDependenciesViewSvg

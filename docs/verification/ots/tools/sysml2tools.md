@@ -19,11 +19,12 @@ and writes a TRX file consumed by `reqstream --enforce`.
 
 Second, `lint.ps1` runs `dotnet sysml2tools lint --strict-unresolved 'docs/sysml2/**/*.sysml'` against the actual
 PrintMark model and fails the build on any syntax or reference error. The build-docs job runs
-`dotnet sysml2tools render` to produce one SVG file per declared view under `docs/design/generated/`. FileAssert then
-directly asserts that each declared view's SVG file exists and is well-formed XML with an `<svg>` root element
-(`SysML2Tools_SoftwareStructureViewSvg`, `SysML2Tools_PrintMarkLibraryViewSvg`, `SysML2Tools_ToolchainViewSvg`), before
-PrintMark compiles `docs/design/*.md`, which embed those SVG files by filename. A CI build failure at any of these steps
-is evidence that SysML2Tools did not produce the required model validation or diagrams against the real model.
+`dotnet sysml2tools render` to produce one SVG file per declared view under `docs/design/generated/`, then PrintMark
+compiles `docs/design/*.md`, which embed those SVG files by filename, and FileAssert runs afterwards. FileAssert
+directly asserts that the SVG file of every declared view exists and is well-formed XML with an `<svg>` root element
+(one test per view, named `SysML2Tools_<ViewName>Svg`, for example `SysML2Tools_SoftwareStructureViewSvg`; the full list
+is under Requirements Coverage). A CI build failure at any of these steps is evidence that SysML2Tools did not produce
+the required model validation or diagrams against the real model.
 
 ### Test Scenarios
 
@@ -79,9 +80,112 @@ named `svg`.
 
 **Requirement coverage**: `PrintMark-OTS-SysML2Tools-Render`.
 
+#### SysML2Tools_ThemingViewSvg
+
+**Scenario**: Same as `SysML2Tools_SoftwareStructureViewSvg`, for `docs/design/generated/ThemingView.svg`.
+
+**Expected**: Exactly one file exists at that path, and it is well-formed XML with a root element named `svg`.
+
+**Requirement coverage**: `PrintMark-OTS-SysML2Tools-Render`.
+
+#### SysML2Tools_ProjectViewSvg
+
+**Scenario**: Same as `SysML2Tools_SoftwareStructureViewSvg`, for `docs/design/generated/ProjectView.svg`.
+
+**Expected**: Exactly one file exists at that path, and it is well-formed XML with a root element named `svg`.
+
+**Requirement coverage**: `PrintMark-OTS-SysML2Tools-Render`.
+
+#### SysML2Tools_NavigationViewSvg
+
+**Scenario**: Same as `SysML2Tools_SoftwareStructureViewSvg`, for `docs/design/generated/NavigationView.svg`.
+
+**Expected**: Exactly one file exists at that path, and it is well-formed XML with a root element named `svg`.
+
+**Requirement coverage**: `PrintMark-OTS-SysML2Tools-Render`.
+
+#### SysML2Tools_LayoutViewSvg
+
+**Scenario**: Same as `SysML2Tools_SoftwareStructureViewSvg`, for `docs/design/generated/LayoutView.svg`.
+
+**Expected**: Exactly one file exists at that path, and it is well-formed XML with a root element named `svg`.
+
+**Requirement coverage**: `PrintMark-OTS-SysML2Tools-Render`.
+
+#### SysML2Tools_RenderingViewSvg
+
+**Scenario**: Same as `SysML2Tools_SoftwareStructureViewSvg`, for `docs/design/generated/RenderingView.svg`.
+
+**Expected**: Exactly one file exists at that path, and it is well-formed XML with a root element named `svg`.
+
+**Requirement coverage**: `PrintMark-OTS-SysML2Tools-Render`.
+
+#### SysML2Tools_RenderingDependenciesViewSvg
+
+**Scenario**: Same as `SysML2Tools_SoftwareStructureViewSvg`, for
+`docs/design/generated/RenderingDependenciesView.svg`.
+
+**Expected**: Exactly one file exists at that path, and it is well-formed XML with a root element named `svg`.
+
+**Requirement coverage**: `PrintMark-OTS-SysML2Tools-Render`.
+
+#### SysML2Tools_LayoutTextDependenciesViewSvg
+
+**Scenario**: Same as `SysML2Tools_SoftwareStructureViewSvg`, for
+`docs/design/generated/LayoutTextDependenciesView.svg`.
+
+**Expected**: Exactly one file exists at that path, and it is well-formed XML with a root element named `svg`.
+
+**Requirement coverage**: `PrintMark-OTS-SysML2Tools-Render`.
+
+#### SysML2Tools_LayoutPageDependenciesViewSvg
+
+**Scenario**: Same as `SysML2Tools_SoftwareStructureViewSvg`, for
+`docs/design/generated/LayoutPageDependenciesView.svg`.
+
+**Expected**: Exactly one file exists at that path, and it is well-formed XML with a root element named `svg`.
+
+**Requirement coverage**: `PrintMark-OTS-SysML2Tools-Render`.
+
+#### SysML2Tools_PrintMarkToolViewSvg
+
+**Scenario**: Same as `SysML2Tools_SoftwareStructureViewSvg`, for `docs/design/generated/PrintMarkToolView.svg`.
+
+**Expected**: Exactly one file exists at that path, and it is well-formed XML with a root element named `svg`.
+
+**Requirement coverage**: `PrintMark-OTS-SysML2Tools-Render`.
+
+#### SysML2Tools_CliViewSvg
+
+**Scenario**: Same as `SysML2Tools_SoftwareStructureViewSvg`, for `docs/design/generated/CliView.svg`.
+
+**Expected**: Exactly one file exists at that path, and it is well-formed XML with a root element named `svg`.
+
+**Requirement coverage**: `PrintMark-OTS-SysML2Tools-Render`.
+
+#### SysML2Tools_SelfTestViewSvg
+
+**Scenario**: Same as `SysML2Tools_SoftwareStructureViewSvg`, for `docs/design/generated/SelfTestView.svg`.
+
+**Expected**: Exactly one file exists at that path, and it is well-formed XML with a root element named `svg`.
+
+**Requirement coverage**: `PrintMark-OTS-SysML2Tools-Render`.
+
+#### SysML2Tools_CliDependenciesViewSvg
+
+**Scenario**: Same as `SysML2Tools_SoftwareStructureViewSvg`, for `docs/design/generated/CliDependenciesView.svg`.
+
+**Expected**: Exactly one file exists at that path, and it is well-formed XML with a root element named `svg`.
+
+**Requirement coverage**: `PrintMark-OTS-SysML2Tools-Render`.
+
 ### Requirements Coverage
 
 - **`PrintMark-OTS-SysML2Tools-Lint`**: SysML2Tools_LintSelfTest
-- **`PrintMark-OTS-SysML2Tools-Render`**: SysML2Tools_RenderSvgSelfTest,
-  SysML2Tools_SoftwareStructureViewSvg, SysML2Tools_PrintMarkLibraryViewSvg,
-  SysML2Tools_ToolchainViewSvg
+- **`PrintMark-OTS-SysML2Tools-Render`**: SysML2Tools_RenderSvgSelfTest, and the view tests
+  SysML2Tools_SoftwareStructureViewSvg, SysML2Tools_PrintMarkLibraryViewSvg, SysML2Tools_ToolchainViewSvg,
+  SysML2Tools_ThemingViewSvg, SysML2Tools_ProjectViewSvg, SysML2Tools_NavigationViewSvg,
+  SysML2Tools_LayoutViewSvg, SysML2Tools_RenderingViewSvg, SysML2Tools_RenderingDependenciesViewSvg,
+  SysML2Tools_LayoutTextDependenciesViewSvg, SysML2Tools_LayoutPageDependenciesViewSvg,
+  SysML2Tools_PrintMarkToolViewSvg, SysML2Tools_CliViewSvg, SysML2Tools_SelfTestViewSvg,
+  SysML2Tools_CliDependenciesViewSvg

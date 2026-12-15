@@ -189,7 +189,9 @@ so the bytes of the PDF file do not depend on where the build runs), and embedde
 name as UTF-8 text without a byte order mark with the relationship of the project (default `Source`), then the files
 that the project loaded; a name that is already used is left out with the warning `PM0032`. `CheckPdfA` opens the
 finished file with PdfKit, runs the PDF/A checker, and returns one diagnostic `PM0034` per finding (a warning, an error
-when the project is strict).
+when the project is strict). The compiler does not run the PDF/A checker on a file that the renderer refused to identify
+as PDF/A (a PDF/A level together with empty signature fields, `PdfRenderer.RefusesPdfA`): such a file makes no claim, so
+the findings (no identification, no output intent, no schema) would only repeat the `PM0032` error.
 
 #### Generated parts
 

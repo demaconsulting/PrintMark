@@ -134,7 +134,10 @@ the order of the stages is a failure.
   identification and the date, and an option of none wins.
 - `PrintMarkCompiler_CheckPdfA_Findings_AreWarningsOrErrorsWhenStrict`: (in `PdfAAttachmentTests.cs`, cited from there)
   a file without the identification gives findings with the PDF/A code, warnings or errors when strict.
-- `PrintMarkCompiler_Compile_AttachSources_EmbedsEachSourceOnce`: each source is embedded once with its name (relative
+- `PrintMarkCompiler_CompileProject_PdfAWithSignatureFields_ReportsTheErrorWithoutCheckerFindings`: a PDF/A level
+  together with empty signature fields gives the one `PM0032` error and no `PM0034` finding, because the file makes no
+  PDF/A claim and the checker findings would only repeat the refusal.-
+  `PrintMarkCompiler_Compile_AttachSources_EmbedsEachSourceOnce`: each source is embedded once with its name (relative
   to the folder of the project, not to the working folder), the Markdown media type, and its exact UTF-8 text; without
   the option nothing is embedded. (That the names and the bytes do not depend on the working folder is also proved with
   two working folders by the ProjectLoader tests

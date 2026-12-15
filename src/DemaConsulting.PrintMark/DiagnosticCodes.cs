@@ -185,8 +185,10 @@ internal static class DiagnosticCodes
     public const string CodeTooWide = "PM0031";
 
     /// <summary>
-    ///     The data of a signatory block or the revision history has a problem: an entry that is neither text nor a map, an
-    ///     unknown style name, or a duplicate signature field name (Warning).
+    ///     The data of a signatory block, the revision history, or the attachments has a problem: an entry that is neither
+    ///     text nor a map, an unknown style name, a duplicate signature field name, or a duplicate attachment name (Warning);
+    ///     a PDF/A level together with visible empty signature fields is an Error, because the file cannot conform and
+    ///     carries no PDF/A claim.
     /// </summary>
     public const string SignatoryProblem = "PM0032";
 
@@ -198,12 +200,13 @@ internal static class DiagnosticCodes
 
     /// <summary>
     ///     The PDF/A checker of the PDF library found something in the finished file (Warning; Error in a strict project).
+    ///     The checker does not run on a file that makes no PDF/A claim because of the <see cref="SignatoryProblem"/> error.
     /// </summary>
     public const string PdfAFinding = "PM0034";
 
     /// <summary>
-    ///     A symbol that the bundled fonts do not have was replaced by a look-alike (Info); the message names the
-    ///     character and its replacement.
+    ///     A symbol that the bundled fonts do not have was replaced by a look-alike (Warning), once for
+    ///     each distinct character; the message names the character and its replacement.
     /// </summary>
     public const string SymbolSubstituted = "PM0035";
 }

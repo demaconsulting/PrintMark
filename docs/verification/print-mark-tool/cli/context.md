@@ -304,7 +304,8 @@ This scenario is tested by `Context_Create_LogFlag_InvalidPath_ThrowsInvalidOper
 **Context_Create_LogFlag_PathWithNulCharacter_ThrowsInvalidOperationExceptionWrappingArgumentException**:
 `Context.Create` is called with a `--log` path that contains a NUL character; an `InvalidOperationException` whose
 message starts with `Failed to open log file` is thrown, and its inner exception is the argument exception
-(`PathException`) of the file scope, so a malformed path and a path that cannot be opened reach the caller as one exception type.
+(`PathException`) of the file scope, so a malformed path and a path that cannot be opened reach the caller as one
+exception type.
 This scenario is tested by
 `Context_Create_LogFlag_PathWithNulCharacter_ThrowsInvalidOperationExceptionWrappingArgumentException`.
 

@@ -291,9 +291,11 @@ public sealed class PrintMarkCompiler
         var rendered = PdfRenderer.Render(layout, settings);
         diagnostics.AddRange(rendered.Diagnostics);
 
-        // Stage 4: ask the accessibility checker (and, for PDF/A, the PDF/A checker) about the finished file and pass its findings on
+        // Stage 4: ask the accessibility checker (and, for PDF/A, the PDF/A checker) about the finished file and pass its findings on.
+        // A file that the renderer refused to identify as PDF/A (empty signature fields) makes no claim, so the PDF/A checker
+        // would only repeat the error that was reported with its own findings
         diagnostics.AddRange(CheckAccessibility(rendered.Bytes));
-        if (pdfa != PdfALevel.None)
+        if (pdfa != PdfALevel.None && !PdfRenderer.RefusesPdfA(layout))
         {
             diagnostics.AddRange(CheckPdfA(rendered.Bytes, project?.Spec.Strict ?? false));
         }

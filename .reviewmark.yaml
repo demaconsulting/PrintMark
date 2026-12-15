@@ -72,7 +72,6 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryFeatureTests.cs"   # integration tests (projects)
       - "test/DemaConsulting.PrintMark.Tests/PdfReadback.cs"                    # test helper: reads PDF files back
       - "test/DemaConsulting.PrintMark.Tests/Layout/SignatoryTests.cs"          # integration tests (signing)
-      - "test/DemaConsulting.PrintMark.Tests/Layout/SignatoriesLayerTests.cs"   # integration tests (signatory layer)
       - "test/DemaConsulting.PrintMark.Tests/Layout/SignatureFieldTests.cs"     # integration tests (signature fields)
       - "src/DemaConsulting.PrintMark/NamespaceDoc.cs"                          # namespace documentation (ApiMark)
 
@@ -134,6 +133,7 @@ reviews:
       - "src/DemaConsulting.PrintMark/GeneratedParts.cs"                              # unit source
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerTests.cs"               # unit tests
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerProjectTests.cs"        # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Rendering/PdfAAttachmentTests.cs"        # unit tests
 
   # PrintMarkLibrary-MarkdownParser Review (one per unit)
   - id: PrintMarkLibrary-MarkdownParser
@@ -150,6 +150,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/MarkdownParserTableTests.cs"             # unit tests
       - "test/DemaConsulting.PrintMark.Tests/MarkdownParserFigureTests.cs"            # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Navigation/MarkdownParserLinkTests.cs"   # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/CodeBlockTests.cs"                       # unit tests
 
   # PrintMarkLibrary-DocumentModel Review (one per unit)
   - id: PrintMarkLibrary-DocumentModel
@@ -258,6 +259,7 @@ reviews:
       - "docs/verification/print-mark-library/project/pandoc-import.md"               # unit verification
       - "src/DemaConsulting.PrintMark/Project/PandocImport.cs"                        # unit source
       - "test/DemaConsulting.PrintMark.Tests/Project/PandocImportTests.cs"            # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Project/TocPartTests.cs"                 # unit tests
 
   # PrintMarkLibrary-Project-DocumentMetadata Review (one per unit)
   - id: PrintMarkLibrary-Project-DocumentMetadata
@@ -335,6 +337,7 @@ reviews:
       - "docs/design/print-mark-library/theming.md"                                   # subsystem design
       - "docs/verification/print-mark-library/theming.md"                             # subsystem verification
       - "test/DemaConsulting.PrintMark.Tests/Theming/ThemingSubsystemTests.cs"        # subsystem tests
+      - "test/DemaConsulting.PrintMark.Tests/Theming/ThemeFileTests.cs"               # subsystem tests
 
   # PrintMarkLibrary-Theming-Theme Review (one per unit)
   - id: PrintMarkLibrary-Theming-Theme
@@ -386,7 +389,6 @@ reviews:
       - "docs/verification/print-mark-library/theming/theme-layers.md"                # unit verification
       - "src/DemaConsulting.PrintMark/Theming/ThemeLayers.cs"                         # unit source
       - "test/DemaConsulting.PrintMark.Tests/Theming/ThemeLayersTests.cs"             # unit tests
-      - "test/DemaConsulting.PrintMark.Tests/Theming/ThemeFileTests.cs"               # unit tests
 
   # PrintMarkLibrary-Theming-ThemeBinder Review (one per unit)
   - id: PrintMarkLibrary-Theming-ThemeBinder
@@ -506,6 +508,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterTests.cs"            # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterFigureTests.cs"      # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterSignatoryTests.cs"   # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Layout/FigureLayoutTests.cs"             # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/TableLayoutTests.cs"              # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/FigureTestSupport.cs"             # test support
       - "test/DemaConsulting.PrintMark.Tests/Layout/TableTestSupport.cs"              # test support
@@ -606,6 +609,7 @@ reviews:
       - "src/DemaConsulting.PrintMark/Layout/LayerPainters.cs"                        # unit source
       - "test/DemaConsulting.PrintMark.Tests/Layout/PageLayerPainterTests.cs"         # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/PageLayerTests.cs"                # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Layout/SignatoriesLayerTests.cs"         # unit tests
 
   # PrintMarkLibrary-Layout-BoxMath Review (one per unit)
   - id: PrintMarkLibrary-Layout-BoxMath
@@ -668,6 +672,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/Rendering/PdfAAttachmentTests.cs"        # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/FigureRenderingTests.cs"          # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/TableRenderingTests.cs"           # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Navigation/NavigationRenderingTests.cs"  # unit tests
 
   # PrintMarkLibrary-Rendering-StructureTagger Review (one per unit)
   - id: PrintMarkLibrary-Rendering-StructureTagger
@@ -701,6 +706,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tool.Tests/Runner.cs"                    # test helper: runs the tool process
       - "test/DemaConsulting.PrintMark.Tool.Tests/LinkGate.cs"                  # test helper: link fixtures
       - "test/DemaConsulting.PrintMark.Tool.Tests/PdfFile.cs"                   # test helper: reads PDF files back
+      - "test/DemaConsulting.PrintMark.Tool.Tests/StartupHook.cs"               # test helper: startup hook
       - "test/DemaConsulting.PrintMark.Tool.Tests/AssemblyInfo.cs"              # test helper: assembly-wide settings
 
   # PrintMarkTool-Design Review (one per system)
@@ -868,6 +874,7 @@ reviews:
       - "docs/reqstream/ots/help-cards.yaml"                        # OTS requirements
       - "docs/design/ots/help-cards.md"                             # OTS integration design
       - "docs/verification/ots/help-cards.md"                       # OTS verification
+      - "test/OtsSoftwareTests/HelpCardsTests.cs"                   # OTS integration tests
 
   # OTS-TestResults Review (one per OTS item)
   - id: OTS-TestResults

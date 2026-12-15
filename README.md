@@ -122,9 +122,9 @@ printmark printmark.yaml --meta docnumber=GW-0042 --meta status=Released
 PrintMark never reads the clock, so the same sources and options give the same bytes on the same .NET runtime. The PDF
 file gets a creation date only from the `SOURCE_DATE_EPOCH` environment variable or a `date` in the metadata (PDF/A and
 attachments record 1970-01-01 without one). .NET 10 and .NET 11 give equivalent files that are not necessarily
-byte-identical, and the names of attachments are paths relative to the folder of the build, so run the build from the
-same folder when you embed files and need identical bytes (see [Reproducible output][link-guide-reproducible]). A Pandoc
-`definition.yaml` defaults file can be given in place of a `printmark.yaml`; keys that PrintMark cannot use are
+byte-identical. The names of attachments are paths relative to the project folder (or the common folder of the input
+files), so they do not depend on the folder in which you build (see [Reproducible output][link-guide-reproducible]). A
+Pandoc `definition.yaml` defaults file can be given in place of a `printmark.yaml`; keys that PrintMark cannot use are
 reported.
 
 The tool prints diagnostics for Markdown it cannot render, such as HTML and footnotes, and exits `0` unless there is

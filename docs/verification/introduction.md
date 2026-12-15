@@ -46,7 +46,10 @@ constituent software items, specifically:
   **CompileCommand** units
 - **SelfTest (Subsystem)** — Self-validation of the tool, with the **Validation** unit
 
-The following runtime OTS items and Shared Packages are also covered; they ship with the library or the tool:
+The following runtime OTS items and Shared Packages are also covered. The library or the tool consumes them at run time;
+PrintMark does not redistribute them, except that the Liberation Fonts are shipped inside the library assembly (with
+their license) and the help cards inside the tool assembly. NuGet restores the other items as dependencies of the
+PrintMark packages:
 
 - **Markdig** — Markdown parser (library)
 - **YamlDotNet** — YAML parser (library)
@@ -116,11 +119,22 @@ The following topics are explicitly excluded from this verification documentatio
 
 - Build pipeline and CI/CD process testing
 - Infrastructure and hosting environment testing
+- Test projects and test infrastructure (they provide the verification evidence and are not themselves software items
+  under verification)
 
 ## Companion Artifact Structure
 
 Each software item covered by this document has corresponding artifacts in parallel directory
-trees. In-house items have artifacts in these parallel locations:
+trees. The two systems sit at the root of each tree as files named after the system, and subsystems and units sit in
+nested folders. The system artifacts are:
+
+- Requirements: `docs/reqstream/{system}.yaml` (kebab-case)
+- Design docs: `docs/design/{system}.md` (kebab-case)
+- Verification design: `docs/verification/{system}.md` (kebab-case)
+- Tests: `test/{System}.Tests/` (the file names are not tied to the system name)
+
+The subsystem and unit artifacts are nested; `{item}` is the kebab-case name of a subsystem or a unit, and the path
+between `{system}/` and `{item}` holds the names of its parent subsystems (a unit directly under a system has none):
 
 - Requirements: `docs/reqstream/{system}/.../{item}.yaml` (kebab-case)
 - Design docs: `docs/design/{system}/.../{item}.md` (kebab-case)
@@ -141,10 +155,8 @@ Runtime OTS items and Shared Packages have parallel artifacts in:
 
 - Requirements: `docs/reqstream/ots/{ots-name}.yaml` and `docs/reqstream/shared/{package-name}.yaml` (kebab-case)
 - Verification: `docs/verification/ots/{ots-name}.md` and `docs/verification/shared/{package-name}.md` (kebab-case)
-- Tests of runtime OTS items (Markdig, YamlDotNet, the Liberation Fonts, TestResults) and of the PdfKit, FileScope, and
-  CanvasNet shared packages: `test/OtsSoftwareTests/{OtsName}Tests.cs`
-- Tests of the runtime OTS item HelpCards: the tool's own tests in
-  `test/DemaConsulting.PrintMark.Tool.Tests/`, named in its verification document
+- Tests of runtime OTS items (Markdig, YamlDotNet, the Liberation Fonts, TestResults, HelpCards) and of the PdfKit,
+  FileScope, and CanvasNet shared packages: `test/OtsSoftwareTests/{OtsName}Tests.cs`
 - SysML2 model: `docs/sysml2/model/ots.sysml` and `docs/sysml2/model/shared.sysml`
 
 Review-sets: defined in `.reviewmark.yaml`

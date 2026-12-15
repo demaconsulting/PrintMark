@@ -91,15 +91,35 @@ sections:
       - id: Quality-SelfHostedDocs
         title: >-
           The repository shall build every controlled document (user guide, requirements, design, verification,
-          review plan and report, code quality report, and build notes) from its sources with its own PrintMark tool
-          in the build pipeline, and shall assert that each generated PDF file exists and contains the expected
-          content.
+          review plan and report, code quality report, and build notes) from its sources with its own PrintMark
+          tool in the build pipeline.
         tags: [quality]
         justification: |
           A documentation tool that is not used on its own documents has not been shown to work on real ones. Building
           every document with the tool that the repository ships proves the tool on a growing body of controlled
-          documents at each build, and asserting on the generated files keeps a broken document from being published.
-          This grouping requirement links the OTS evidence of the document assertions to the quality root.
+          documents at each build. The evidence is the FileAssert assertion of each generated PDF file that runs before
+          ReqStream consumes the results. The requirements document and the trace matrix are built by PrintMark after
+          ReqStream has consumed them (they are produced from its report), so their assertions are not available as
+          evidence here; they run after ReqStream and are listed under the assertion requirement below.
+        tests:
+          - PrintMark_BuildNotesPdf
+          - PrintMark_CodeQualityPdf
+          - PrintMark_ReviewPlanPdf
+          - PrintMark_ReviewReportPdf
+          - PrintMark_DesignPdf
+          - PrintMark_VerificationPdf
+          - PrintMark_UserGuidePdf
+
+      - id: Quality-DocumentAssertions
+        title: >-
+          The repository shall assert that each generated document PDF file exists and contains the expected
+          metadata and content.
+        tags: [quality]
+        justification: |
+          Asserting on the generated files keeps a broken or empty document from being published, whichever tool
+          produced it. This grouping requirement links the OTS evidence of the document assertions to the quality
+          root; the assertions of the requirements document and the trace matrix run after ReqStream and are
+          therefore listed in the FileAssert configuration, not as evidence here.
         children:
           - PrintMark-OTS-FileAssert
 

@@ -21,11 +21,14 @@ afterwards.
 - All unit tests pass with zero failures.
 - Exit code 0 is returned for all valid flag combinations.
 - Exit code 1 is returned when invalid arguments are supplied to `Program.Main`, when no input file is given, and for a
-  `help` command that fails (an unknown topic): the tool has one failure code.
+  `help` command that fails (an unknown topic): the tool has one code for an expected failure.
 - Exit code 1 and one `Error:` line on stderr are returned for an invalid argument, for a log file that cannot be
   opened, and for every kind of expected failure (argument, operation, file-system, path-format, and bad-data
   exceptions) that is raised through the action seam of `Program.Execute`.
-- Any other exception is written as one `Unexpected error:` line and re-thrown.
+- Any other exception is written as one `Unexpected error:` line and re-thrown, so the runtime ends the process with its
+  crash code. The unit evidence is the action seam of `Program.Execute`; the system-level evidence of this contract is
+  `PrintMarkTool_UnexpectedError_Raised_ReportsUnexpectedErrorAndCrashesWithRuntimeCode` (in `print-mark-tool.md`),
+  which runs the tool process with a test-only startup hook that raises an unexpected exception.
 - `Program.Version` returns a non-empty, non-null string.
 - `Program.Main` answers the `help` command before the options are parsed, and the usage information lists every option
   of the tool (including the project, theme, PDF/A, attachment, strict, and file access options), the legacy `--result`

@@ -145,6 +145,21 @@ internal sealed class PdfRenderer
     }
 
     /// <summary>
+    ///     Tells whether a PDF/A level cannot be claimed for a layout: it has visible empty signature fields, which have
+    ///     no appearance, so the file would not conform (ISO 19005-3, 6.3.3). The renderer then reports an error and
+    ///     leaves the PDF/A identification out; the compiler skips the PDF/A checker for such a file.
+    /// </summary>
+    /// <param name="layout">The layout to draw. Must not be null.</param>
+    /// <returns><see langword="true"/> when the layout has at least one signature field.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="layout"/> is null.</exception>
+    internal static bool RefusesPdfA(PageLayout layout)
+    {
+        ArgumentNullException.ThrowIfNull(layout);
+
+        return layout.Pages.Any(page => page.Items.OfType<PlacedSignatureField>().Any());
+    }
+
+    /// <summary>
     ///     Renders a laid-out document as a tagged PDF file.
     /// </summary>
     /// <param name="layout">The layout to draw. Must not be null.</param>
@@ -167,8 +182,7 @@ internal sealed class PdfRenderer
         ArgumentException.ThrowIfNullOrWhiteSpace(settings.Language);
 
         // The identification is decided before the metadata is written: it cannot be taken back afterwards
-        var fieldsConflict = settings.PdfA is not null
-            && layout.Pages.Any(page => page.Items.OfType<PlacedSignatureField>().Any());
+        var fieldsConflict = settings.PdfA is not null && RefusesPdfA(layout);
 
         using var document = PdfDocument.Create();
         ApplyMetadata(document, settings, identifyPdfA: !fieldsConflict);

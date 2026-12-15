@@ -449,6 +449,34 @@ public class PrintMarkCompilerProjectTests
     }
 
     /// <summary>
+    ///     Proves that a PDF/A level together with empty signature fields reports the error once and no PDF/A checker
+    ///     findings: the file carries no PDF/A claim, so the checker findings (no identification, no output intent, no
+    ///     schema) would only repeat the same refusal.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_CompileProject_PdfAWithSignatureFields_ReportsTheErrorWithoutCheckerFindings()
+    {
+        // Arrange
+        const string Yaml = """
+            printmark: 1
+            metadata: {title: P, date: 2026-01-01, approver: [{name: Person 1, role: Role}]}
+            pdfa: a3u
+            parts:
+              - {id: a, files: [a.md]}
+              - {id: sign, kind: signatories, signature-fields: true}
+            """;
+
+        // Act
+        using var pdf = Build(Yaml, "# A\n", out var result);
+
+        // Assert
+        Assert.False(result.Success);
+        var error = Assert.Single(result.Diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.Equal(DiagnosticCodes.SignatoryProblem, error.Code);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code == DiagnosticCodes.PdfAFinding);
+    }
+
+    /// <summary>
     ///     Proves that loading a project rejects a missing scope, a missing path, and an empty list of files with
     ///     argument exceptions, and reports a problem of the content as a diagnostic instead of throwing.
     /// </summary>

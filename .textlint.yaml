@@ -46,6 +46,8 @@ files:
 # Project-specific technical terms and tool names
 words:
   - autolinks
+  - biblatex
+  - citeproc
   - DEMA
   - demaconsulting
   - distinguishability
@@ -62,6 +64,7 @@ words:
   - layouter
   - lintmark
   - Markdig
+  - natbib
   - ncipollo
   - nestings
   - netstandard
@@ -72,6 +75,7 @@ words:
   - PLTE
   - printmark
   - readback
+  - rmse
   - SARIF
   - Sensmetry
   - Setext

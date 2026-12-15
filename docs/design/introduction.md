@@ -188,7 +188,8 @@ src/DemaConsulting.PrintMark/
 │   ├── Length.cs               — Length values and units (Theme unit)
 │   ├── TableStyle.cs           — Table style values (Theme unit)
 │   ├── FigureStyle.cs          — Figure style values (Theme unit)
-│   ├── NavigationStyle.cs      — Outline (bookmark) and navigation style values (Theme unit)│   ├── SignatoryStyle.cs       — Signatory block style values (Theme unit)
+│   ├── NavigationStyle.cs      — Outline (bookmark) and navigation style values (Theme unit)
+│   ├── SignatoryStyle.cs       — Signatory block style values (Theme unit)
 │   ├── BuiltInTheme.cs         — Default theme per paper size (BuiltInTheme unit)
 │   ├── BuiltInThemeYaml.cs     — The built-in theme as YAML text (BuiltInTheme unit)
 │   ├── ThemeLayers.cs          — Layered loading of built-in, project, and override themes (ThemeLayers unit)
@@ -254,14 +255,25 @@ Throughout this document:
 
 ## Companion Artifact Structure
 
-Each software item has corresponding artifacts in parallel directory trees:
+Each software item has corresponding artifacts in parallel directory trees. The two systems sit at the root of each
+tree as files named after the system (kebab-case); subsystems and units sit in folders named after their system and
+subsystem:
 
-- Requirements: `docs/reqstream/{system}/.../{item}.yaml` (kebab-case; the systems are `print-mark-library` and
-  `print-mark-tool`)
-- Design docs: `docs/design/{system}/.../{item}.md` (kebab-case)
-- Verification design: `docs/verification/{system}/.../{item}.md` (kebab-case)
-- Source code: `src/{Project}/.../{Item}.cs` (PascalCase for C#; the projects are `DemaConsulting.PrintMark` and
-  `DemaConsulting.PrintMark.Tool`)
+- System requirements: `docs/reqstream/{system}.yaml` (the systems are `print-mark-library` and `print-mark-tool`)
+- System design: `docs/design/{system}.md`
+- System verification design: `docs/verification/{system}.md`
+- System SysML2 model: `docs/sysml2/model/{system}.sysml`
+- System tests: `test/{Project}.Tests/` (the projects are `DemaConsulting.PrintMark` and
+  `DemaConsulting.PrintMark.Tool`; the file names are not tied to the system name)
+
+Subsystems and units follow nested patterns, in which `{item}` is the kebab-case name of a subsystem or a unit and the
+path between `{system}/` and `{item}` holds the names of its parent subsystems (a unit directly under a system has
+none):
+
+- Requirements: `docs/reqstream/{system}/.../{item}.yaml`
+- Design docs: `docs/design/{system}/.../{item}.md`
+- Verification design: `docs/verification/{system}/.../{item}.md`
+- Source code: `src/{Project}/.../{Item}.cs` (PascalCase for C#)
 - Tests: `test/{Project}.Tests/.../{Item}Tests.cs` (PascalCase for C#)
 - SysML2 model: `docs/sysml2/model/{system}/.../{item}.sysml` (kebab-case)
 - Review-sets: defined in `.reviewmark.yaml`
@@ -272,9 +284,8 @@ Runtime OTS items and Shared Packages have parallel artifacts that sit beside th
 - Design (integration and usage): `docs/design/ots/{ots-name}.md` and `docs/design/shared/{package-name}.md`
 - Verification: `docs/verification/ots/{ots-name}.md` and `docs/verification/shared/{package-name}.md`
 - Tests of runtime OTS items: `test/OtsSoftwareTests/{OtsName}Tests.cs` (never prefixed with a system name) for
-  Markdig, YamlDotNet, the Liberation Fonts, and TestResults; HelpCards is verified through the tests of the tool
-  (`test/DemaConsulting.PrintMark.Tool.Tests/`). Shared Packages are verified by direct tests of the package in
-  `test/OtsSoftwareTests/PdfKitTests.cs`, `test/OtsSoftwareTests/FileScopeTests.cs`, and
+  Markdig, YamlDotNet, the Liberation Fonts, TestResults, and HelpCards. Shared Packages are verified by direct tests of
+  the package in `test/OtsSoftwareTests/PdfKitTests.cs`, `test/OtsSoftwareTests/FileScopeTests.cs`, and
   `test/OtsSoftwareTests/CanvasNetTests.cs` and by tests of the system that uses them
 - SysML2 model: `docs/sysml2/model/ots.sysml` and `docs/sysml2/model/shared.sysml`
 

@@ -499,6 +499,7 @@ sections:
               A claim that the checker doubts must be visible to the author or fail a strict build.
             tests:
               - PrintMarkCompiler_CheckPdfA_Findings_AreWarningsOrErrorsWhenStrict
+              - PrintMarkCompiler_CompileProject_PdfAWithSignatureFields_ReportsTheErrorWithoutCheckerFindings
 
           - id: PrintMark-Compiler-PdfANone
             title: >-
