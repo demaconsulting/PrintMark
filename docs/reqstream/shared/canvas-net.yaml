@@ -41,11 +41,36 @@ sections:
 
           - id: PrintMark-Shared-CanvasNet-RasterPictures
             title: >-
-              CanvasNet shall decode raster pictures that the PDF library does not embed as they are (a PNG file with an
-              alpha channel, and files such as BMP) into pixels of the size of the picture, with the alpha channel kept.
+              CanvasNet shall decode a PNG, JPEG, GIF, BMP, or TIFF picture into pixels of the width and height of the
+              picture.
             justification: |
-              Pictures come in many formats. The files that cannot be embedded as they are are decoded by CanvasNet, so
-              that a document can use them and keeps their transparency.
+              Pictures come in many formats, and the document must be able to use any of the formats that PrintMark
+              accepts. The files that the PDF library cannot embed as they are are decoded by CanvasNet, so the
+              formats are named: a format that is not decoded would end the figure with a diagnostic.
+            tags: [shared]
+            tests:
+              - CanvasNet_Render_RasterFormats_DecodeToPixelsOfThePictureSize
+
+          - id: PrintMark-Shared-CanvasNet-RasterColor
+            title: >-
+              CanvasNet shall keep the red, green, and blue levels of every pixel of a decoded PNG, GIF, BMP, or TIFF
+              picture exactly, and of a decoded JPEG picture within the loss of that format, and shall decode a picture
+              without an alpha channel as fully opaque.
+            justification: |
+              A figure must show the colors that its author chose. The levels of the channels are the observable result of
+              the decoding; a swapped or shifted channel would change the colors of every picture without any error.
+            tags: [shared]
+            tests:
+              - CanvasNet_Render_RasterFormats_KeepTheColorOfEveryPixel
+
+          - id: PrintMark-Shared-CanvasNet-RasterAlpha
+            title: >-
+              CanvasNet shall keep the alpha channel of a decoded PNG picture, with the color of each pixel unchanged by
+              the alpha, so that a half transparent pixel is decoded as the color it was written with and the alpha it
+              had.
+            justification: |
+              Pictures with transparency (logos, icons) must keep it in the document, so that the page shows through; a
+              color that the alpha changed would show as a wrong color against the page.
             tags: [shared]
             tests:
               - CanvasNet_Render_RasterPictures_DecodesPngWithAlphaAndBmpToPixels
@@ -53,14 +78,17 @@ sections:
 
           - id: PrintMark-Shared-CanvasNet-PixelLimit
             title: >-
-              CanvasNet shall refuse a picture that has more pixels than a limit that the caller sets, before it
-              allocates them.
+              CanvasNet shall refuse a picture that has more pixels than a limit that the caller sets, with an exception
+              and no drawing, and shall draw a picture that has exactly as many pixels as the limit.
             justification: |
               A document may come from an author whom the person who runs the tool does not trust, and a picture with an
-              enormous size must end with a diagnostic and not exhaust the memory of the machine.
+              enormous size must end with a diagnostic and not exhaust the memory of the machine. The observable result
+              is the refusal of a picture above the limit without a returned drawing, and the drawing of a picture at the
+              limit, so that the boundary is exact.
             tags: [shared]
             tests:
               - CanvasNet_Render_PixelLimit_RefusesLargerPictureWithViewerException
+              - CanvasNet_Render_PixelLimit_AtTheLimitDrawsAndOneBelowRefuses
 
           - id: PrintMark-Shared-CanvasNet-ErrorReporting
             title: >-
@@ -76,3 +104,27 @@ sections:
               - CanvasNet_Render_InvalidSources_AreReportedAsViewerExceptionWithCode
               - ImageLibrary_TryGetPicture_InvalidMermaid_DiagramRenderFailed
               - LayoutSubsystem_FigureFallback_InvalidDiagram_SourceShownAsCode
+
+          - id: PrintMark-Shared-CanvasNet-ErrorLocation
+            title: >-
+              CanvasNet shall report the file, the line, and the column of the problem in the exception for a source
+              that has a syntax error (a damaged SVG picture, a Mermaid text, or a Vega-Lite chart), and shall give a hint
+              with advice for the problem when it has one.
+            justification: |
+              The diagnostic of the document names the place of the problem and what to do about it, so that the author
+              of a diagram can find and fix the error without running the diagram elsewhere.
+            tags: [shared]
+            tests:
+              - CanvasNet_Render_SourceErrors_CarryLocationAndHint
+
+          - id: PrintMark-Shared-CanvasNet-Diagnostics
+            title: >-
+              CanvasNet shall list with a successful drawing the notes about what it did not draw, each with a code and a
+              message, so that an SVG picture whose embedded picture cannot be loaded is drawn without it and the note
+              names the picture.
+            justification: |
+              A figure that is drawn only in part must not look complete without a word: PrintMark keeps the notes of
+              the renderer with the picture and reports them.
+            tags: [shared]
+            tests:
+              - CanvasNet_Render_UndrawnPicture_ListsDiagnosticAndDrawsTheRest

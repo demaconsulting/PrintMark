@@ -27,8 +27,9 @@ framework.
 ### Acceptance Criteria
 
 All scenarios below pass on every target framework. A drawing with another size than the one asked for, a pixel with
-the wrong color or alpha, a diagram that is not drawn, a picture above the pixel limit that is drawn, or a failure that
-is not a `ViewerException` is a failure.
+the wrong color or alpha, a blank diagram or one without the distinctive fill color of its renderer, a picture above
+the pixel limit that is drawn or a picture at the limit that is refused, or a failure that is not a `ViewerException`
+is a failure.
 
 ### Test Scenarios
 
@@ -39,16 +40,30 @@ Tested by `CanvasNet_Render_Svg_DrawsPixelsAtRequestedWidthKeepingProportions`,
 `LayoutSubsystem_FigureVector_DrawnAtResolutionOfPlacedWidth`.
 
 **Diagrams** (`PrintMark-Shared-CanvasNet-Diagrams`): a Mermaid flow, a PlantUML sequence, and a Vega-Lite chart are
-each drawn into pixels of a useful size. Tested by `CanvasNet_Render_DiagramSources_DrawMermaidPlantUmlAndVegaLite`,
+each drawn into pixels of a useful size with more than 50 distinct colors (so the drawing is not blank), with the
+distinctive fill of its renderer in more than 1000 pixels (the node fill of Mermaid, the participant fill of PlantUML,
+and the bar fill of Vega-Lite), and each with a size of its own. Tested by
+`CanvasNet_Render_DiagramSources_DrawMermaidPlantUmlAndVegaLite`,
 `ImageLibrary_TryGetPicture_Diagram_DrawnWithoutScope`, and `LayoutSubsystem_FigureDiagram_MermaidDrawnWithCaption`.
 
-**Raster Pictures** (`PrintMark-Shared-CanvasNet-RasterPictures`): a PNG file with half transparent pixels keeps its
-size, color, and alpha; an opaque PNG file and a BMP file are decoded with their size and color. Tested by
-`CanvasNet_Render_RasterPictures_DecodesPngWithAlphaAndBmpToPixels` and
+**Raster Formats** (`PrintMark-Shared-CanvasNet-RasterPictures`): a PNG, a JPEG, a GIF, a BMP, and a TIFF picture, each
+of another size, are decoded to a drawing of the width and height of the picture. The GIF, BMP, and TIFF files are built
+from scratch by the test and the JPEG file is a small fixture that CanvasNet wrote. Tested by
+`CanvasNet_Render_RasterFormats_DecodeToPixelsOfThePictureSize`.
+
+**Raster Color** (`PrintMark-Shared-CanvasNet-RasterColor`): every pixel of the PNG (with and without alpha), GIF, BMP,
+and TIFF pictures of the solid color (200, 40, 60) is exactly that color and fully opaque, and every pixel of the JPEG
+picture is within three levels of it. Tested by `CanvasNet_Render_RasterFormats_KeepTheColorOfEveryPixel`.
+
+**Raster Alpha** (`PrintMark-Shared-CanvasNet-RasterAlpha`): a PNG file whose pixels have the color (200, 40, 60) and the
+alpha 128 is decoded with exactly that color and alpha in every pixel, an opaque PNG file and a BMP file with the alpha
+255. Tested by `CanvasNet_Render_RasterPictures_DecodesPngWithAlphaAndBmpToPixels` and
 `ImageLibrary_TryGetPicture_PngWithAlpha_KeepsAlpha`.
 
 **Pixel Limit** (`PrintMark-Shared-CanvasNet-PixelLimit`): a PNG file of 4096 pixels is refused when at most 100 pixels
-may be decoded. Tested by `CanvasNet_Render_PixelLimit_RefusesLargerPictureWithViewerException`.
+may be decoded, and a PNG file of 32 pixels is drawn in full when the limit is 32 and refused, with no drawing returned,
+when the limit is 31. Tested by `CanvasNet_Render_PixelLimit_RefusesLargerPictureWithViewerException` and
+`CanvasNet_Render_PixelLimit_AtTheLimitDrawsAndOneBelowRefuses`.
 
 **Error Reporting** (`PrintMark-Shared-CanvasNet-ErrorReporting`): a damaged SVG picture, a text that is not a Mermaid
 diagram, and bytes that are not a PNG file each raise a `ViewerException` with a code and a message, and a diagram with
@@ -56,3 +71,12 @@ an error is reported by the `ImageLibrary` unit and shown as its text. Tested by
 `CanvasNet_Render_InvalidSources_AreReportedAsViewerExceptionWithCode`,
 `ImageLibrary_TryGetPicture_InvalidMermaid_DiagramRenderFailed`, and
 `LayoutSubsystem_FigureFallback_InvalidDiagram_SourceShownAsCode`.
+
+**Error Location** (`PrintMark-Shared-CanvasNet-ErrorLocation`): a damaged SVG picture (code `corrupt-input`, line 1,
+column 46), a text that is not a Mermaid diagram (code `mermaid-error`, line 1, column 1), and a cut-off Vega-Lite chart
+(code `vega-lite-error`, line 1, column 11) carry the file name and that position, and the Mermaid error carries a hint
+that names the type keyword. Tested by `CanvasNet_Render_SourceErrors_CarryLocationAndHint`.
+
+**Diagnostics** (`PrintMark-Shared-CanvasNet-Diagnostics`): an SVG picture that embeds a file that cannot be loaded is
+drawn at its size, and the result lists one note with the code `svg-image-unresolved` that names the file. Tested by
+`CanvasNet_Render_UndrawnPicture_ListsDiagnosticAndDrawsTheRest`.

@@ -125,6 +125,150 @@ internal static class TestPictures
     }
 
     /// <summary>
+    ///     The red, green, and blue of the solid color that every picture of this class has (the JPEG, being lossy, has
+    ///     it within a few levels).
+    /// </summary>
+    public static readonly byte[] SolidRgb = [200, 40, 60];
+
+    /// <summary>
+    ///     Writes a GIF file of one solid color: a global color table of 256 entries whose first entry is the solid color,
+    ///     and LZW data that restarts the code table with a clear code, so that every pixel is one literal code.
+    /// </summary>
+    /// <param name="width">The width in pixels.</param>
+    /// <param name="height">The height in pixels; the picture may have at most 250 pixels.</param>
+    /// <returns>The file bytes.</returns>
+    public static byte[] Gif(int width, int height)
+    {
+        const int clearCode = 256;
+        const int endCode = 257;
+        const int codeBits = 9;
+        var pixels = width * height;
+        if (pixels > 250)
+        {
+            throw new ArgumentOutOfRangeException(nameof(width), "At most 250 pixels keep the code size at 9 bits.");
+        }
+
+        // The codes: clear, one literal code of index 0 for each pixel, end of information
+        var codes = new List<int> { clearCode };
+        codes.AddRange(Enumerable.Repeat(0, pixels));
+        codes.Add(endCode);
+
+        // Pack the codes, 9 bits each, least significant bit first
+        var packed = new List<byte>();
+        var buffer = 0;
+        var bufferBits = 0;
+        foreach (var code in codes)
+        {
+            buffer |= code << bufferBits;
+            bufferBits += codeBits;
+            while (bufferBits >= 8)
+            {
+                packed.Add((byte)(buffer & 0xFF));
+                buffer >>= 8;
+                bufferBits -= 8;
+            }
+        }
+
+        if (bufferBits > 0)
+        {
+            packed.Add((byte)(buffer & 0xFF));
+        }
+
+        using var file = new MemoryStream();
+        file.Write("GIF89a"u8);
+        var screen = new byte[7];
+        BinaryPrimitives.WriteInt16LittleEndian(screen.AsSpan(0), (short)width);
+        BinaryPrimitives.WriteInt16LittleEndian(screen.AsSpan(2), (short)height);
+        screen[4] = 0xF7; // a global color table of 256 entries
+        file.Write(screen);
+        var table = new byte[768];
+        SolidRgb.CopyTo(table, 0);
+        file.Write(table);
+        var descriptor = new byte[10];
+        descriptor[0] = 0x2C;
+        BinaryPrimitives.WriteInt16LittleEndian(descriptor.AsSpan(5), (short)width);
+        BinaryPrimitives.WriteInt16LittleEndian(descriptor.AsSpan(7), (short)height);
+        file.Write(descriptor);
+        file.WriteByte(8); // the minimum code size
+        for (var offset = 0; offset < packed.Count; offset += 255)
+        {
+            var count = Math.Min(255, packed.Count - offset);
+            file.WriteByte((byte)count);
+            file.Write(packed.GetRange(offset, count).ToArray());
+        }
+
+        file.WriteByte(0);
+        file.WriteByte(0x3B);
+        return file.ToArray();
+    }
+
+    /// <summary>
+    ///     Writes a baseline TIFF file of one solid color: little-endian, 8 bits for each of red, green, and blue,
+    ///     uncompressed, in one strip.
+    /// </summary>
+    /// <param name="width">The width in pixels.</param>
+    /// <param name="height">The height in pixels.</param>
+    /// <returns>The file bytes.</returns>
+    public static byte[] Tiff(int width, int height)
+    {
+        const int entries = 9;
+        var ifdSize = 2 + (entries * 12) + 4;
+        var bitsOffset = 8 + ifdSize;
+        var dataOffset = bitsOffset + 6;
+        var dataSize = width * height * 3;
+        var file = new byte[dataOffset + dataSize];
+        file[0] = (byte)'I';
+        file[1] = (byte)'I';
+        BinaryPrimitives.WriteInt16LittleEndian(file.AsSpan(2), 42);
+        BinaryPrimitives.WriteInt32LittleEndian(file.AsSpan(4), 8);
+        BinaryPrimitives.WriteInt16LittleEndian(file.AsSpan(8), entries);
+
+        // The entries, sorted by tag: a tag, a type (3 = SHORT, 4 = LONG), a count, and the value or its offset
+        var position = 10;
+        void Entry(int tag, int type, int count, int value)
+        {
+            BinaryPrimitives.WriteInt16LittleEndian(file.AsSpan(position), (short)tag);
+            BinaryPrimitives.WriteInt16LittleEndian(file.AsSpan(position + 2), (short)type);
+            BinaryPrimitives.WriteInt32LittleEndian(file.AsSpan(position + 4), count);
+            BinaryPrimitives.WriteInt32LittleEndian(file.AsSpan(position + 8), value);
+            position += 12;
+        }
+
+        Entry(256, 4, 1, width);
+        Entry(257, 4, 1, height);
+        Entry(258, 3, 3, bitsOffset);
+        Entry(259, 3, 1, 1);
+        Entry(262, 3, 1, 2);
+        Entry(273, 4, 1, dataOffset);
+        Entry(277, 3, 1, 3);
+        Entry(278, 4, 1, height);
+        Entry(279, 4, 1, dataSize);
+        BinaryPrimitives.WriteInt16LittleEndian(file.AsSpan(bitsOffset), 8);
+        BinaryPrimitives.WriteInt16LittleEndian(file.AsSpan(bitsOffset + 2), 8);
+        BinaryPrimitives.WriteInt16LittleEndian(file.AsSpan(bitsOffset + 4), 8);
+        for (var pixel = 0; pixel < width * height; pixel++)
+        {
+            SolidRgb.CopyTo(file, dataOffset + (pixel * 3));
+        }
+
+        return file;
+    }
+
+    /// <summary>
+    ///     Returns a JPEG file of 8 by 4 pixels in one solid color. The file was written by CanvasNet from a vector picture
+    ///     of that color (a JPEG encoder cannot be built from scratch in a few lines) and is stored as text so that no binary
+    ///     test file is needed.
+    /// </summary>
+    /// <returns>The file bytes.</returns>
+    public static byte[] Jpeg8By4() => Convert.FromBase64String(
+        "/9j/2wBDAAMCAgMCAgMDAwMEAwMEBQgFBQQEBQoHBwYIDAoMDAsKCwsNDhIQDQ4RDgsLEBYQERMUFRUVDA8XGBYUGBIUFRT/2wBDAQMEBAUEBQkFBQkUDQsN" +
+        "FBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBT/wAARCAAEAAgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAA" +
+        "AgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKT" +
+        "lJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcF" +
+        "BAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJma" +
+        "oqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDxqiiivkj+0D//2Q==");
+
+    /// <summary>
     ///     Writes one PNG chunk: length, type, data, and the checksum of type and data.
     /// </summary>
     /// <param name="file">The file being written.</param>
