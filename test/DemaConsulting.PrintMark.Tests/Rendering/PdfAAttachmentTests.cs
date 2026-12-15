@@ -134,8 +134,8 @@ public class PdfAAttachmentTests
         {
             Assert.Equal("text/markdown", files[i].MediaType);
             Assert.Equal("Source", files[i].Relationship?.ToString());
-            Assert.Equal(Date, files[i].Created);
-            Assert.Equal(Date, files[i].Modified);
+            Assert.Equal(Date, files[i].CreationDate);
+            Assert.Equal(Date, files[i].ModificationDate);
             Assert.True(files[i].VerifyCheckSum());
             Assert.Equal(new UTF8Encoding(false).GetBytes(sources[i].Text), files[i].GetBytes().ToArray());
         }
@@ -184,7 +184,7 @@ public class PdfAAttachmentTests
         Assert.Equal("Supplement", files["data/results.csv"].Relationship?.ToString());
         Assert.Equal("text/plain", files["extra/readme.md"].MediaType);
         Assert.Equal("A copy", files["extra/readme.md"].Description);
-        Assert.All(files.Values, f => Assert.Equal(Date, f.Modified));
+        Assert.All(files.Values, f => Assert.Equal(Date, f.ModificationDate));
         Assert.Equal((3, "B"), (pdf.Document.GetXmpInfo()?.PdfA?.Part ?? 0, pdf.Document.GetXmpInfo()?.PdfA?.Conformance));
         Assert.Empty(PdfAChecker.Check(pdf.Document));
         Assert.DoesNotContain(result.Diagnostics, d => d.Code == DiagnosticCodes.NoDocumentDate);

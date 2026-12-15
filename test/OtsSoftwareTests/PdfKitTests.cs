@@ -71,7 +71,7 @@ public class PdfKitTests
         var structure = document.StructureBuilder;
         if (spec.Language is not null)
         {
-            structure.Language = spec.Language;
+            document.Language = spec.Language;
         }
 
         if (spec.PdfUa)
@@ -111,7 +111,7 @@ public class PdfKitTests
                 content.BeginText().SetFont(font, 11).MoveText(72, 660).ShowText(Sample).EndText();
             }
 
-            var annotation = page.AddLinkAnnotation(new PdfRectangle(72, 655, 300, 672), "https://example.com/", "the site");
+            var annotation = page.AddLinkAnnotation(new PdfRectangle(72, 655, 300, 672), new Uri("https://example.com/"), "the site");
             if (spec.LinkInStructure)
             {
                 link.AddAnnotation(page, annotation);
@@ -297,7 +297,7 @@ public class PdfKitTests
     {
         // Arrange: a document with a document element that is still open
         using var document = PdfDocument.Create();
-        document.StructureBuilder.Language = "en-US";
+        document.Language = "en-US";
         document.StructureBuilder.EnablePdfUa("Test document");
         document.AddPage(PdfPageSize.Letter).BeginContent().Finish();
         var root = document.StructureBuilder.BeginElement(PdfStandardStructureType.Document);
@@ -325,7 +325,7 @@ public class PdfKitTests
     {
         // Arrange: one paragraph element, tagged on page 1 and on page 2
         using var document = PdfDocument.Create();
-        document.StructureBuilder.Language = "en-US";
+        document.Language = "en-US";
         document.StructureBuilder.EnablePdfUa("Test document");
         var root = document.StructureBuilder.BeginElement(PdfStandardStructureType.Document);
         var paragraph = root.BeginChild(PdfStandardStructureType.P);
@@ -400,7 +400,7 @@ public class PdfKitTests
         {
             // Arrange: one accessible document kept in memory
             using var document = PdfDocument.Create();
-            document.StructureBuilder.Language = "en-US";
+            document.Language = "en-US";
             document.StructureBuilder.EnablePdfUa("Test document");
             var page = document.AddPage(PdfPageSize.Letter);
             var content = page.BeginContent();
@@ -564,7 +564,7 @@ public class PdfKitTests
         document.Info.Producer = "PrintMark OTS tests";
         document.Info.CreationDate = date;
         document.Info.ModificationDate = date;
-        document.StructureBuilder.Language = "en-US";
+        document.Language = "en-US";
         document.StructureBuilder.EnablePdfUa("The title");
         document.StructureBuilder.BeginElement(PdfStandardStructureType.Document).End();
         document.AddPage(PdfPageSize.Letter);
@@ -834,7 +834,7 @@ public class PdfKitTests
         var date = new DateTimeOffset(2026, 11, 30, 0, 0, 0, TimeSpan.Zero);
         var payload = Encoding.UTF8.GetBytes("# Source\n\nText of the source file.\n");
         using var document = PdfDocument.Create();
-        document.StructureBuilder.Language = "en-US";
+        document.Language = "en-US";
         document.StructureBuilder.EnablePdfUa("Archive");
         document.Info.CreationDate = date;
         document.Info.ModificationDate = date;
@@ -846,8 +846,8 @@ public class PdfKitTests
             {
                 MediaType = "text/markdown",
                 Description = "The source",
-                Created = date,
-                Modified = date,
+                CreationDate = date,
+                ModificationDate = date,
                 Relationship = PdfAssociatedFileRelationship.Source
             });
         document.EnablePdfA(PdfAConformance.A3u);
@@ -861,8 +861,8 @@ public class PdfKitTests
         Assert.Equal("text/markdown", file.MediaType);
         Assert.Equal("The source", file.Description);
         Assert.Equal("Source", file.Relationship?.ToString());
-        Assert.Equal(date, file.Created);
-        Assert.Equal(date, file.Modified);
+        Assert.Equal(date, file.CreationDate);
+        Assert.Equal(date, file.ModificationDate);
         Assert.True(file.VerifyCheckSum());
         Assert.Equal(payload, file.GetBytes().ToArray());
 
@@ -883,7 +883,7 @@ public class PdfKitTests
     {
         // Arrange: a document that claims PDF/A-3 with a standard font, and a document with no identification
         using var claimed = PdfDocument.Create();
-        claimed.StructureBuilder.Language = "en-US";
+        claimed.Language = "en-US";
         var claimedContent = claimed.AddPage(PdfPageSize.Letter).BeginContent();
         claimedContent.BeginText().SetFont(PdfStandardFont.Helvetica, 11).MoveText(72, 700).ShowText("text").EndText();
         claimedContent.Finish();

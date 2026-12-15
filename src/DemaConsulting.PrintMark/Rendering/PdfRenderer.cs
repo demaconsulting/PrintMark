@@ -220,7 +220,7 @@ internal sealed class PdfRenderer
         document.SetXmpMetadata(BuildXmp(settings));
 
         var structure = document.StructureBuilder;
-        structure.Language = settings.Language.Trim();
+        document.Language = settings.Language.Trim();
         structure.EnablePdfUa(settings.Title);
 
         var info = document.Info;
@@ -257,8 +257,8 @@ internal sealed class PdfRenderer
                 {
                     MediaType = attachment.MediaType,
                     Description = attachment.Description,
-                    Created = settings.AttachmentDate,
-                    Modified = settings.AttachmentDate,
+                    CreationDate = settings.AttachmentDate,
+                    ModificationDate = settings.AttachmentDate,
                     Relationship = attachment.Relationship
                 });
         }
@@ -592,7 +592,7 @@ internal sealed class PdfRenderer
         }
 
         var element = _tagger.Enter(picture.Node);
-        element.SetBoundingBox(new PdfRectangle(bounds.X, _pageHeight - bounds.Bottom, bounds.X + bounds.Width, _pageHeight - bounds.Y));
+        element.BoundingBox = new PdfRectangle(bounds.X, _pageHeight - bounds.Bottom, bounds.X + bounds.Width, _pageHeight - bounds.Y);
         using (content.Tag(element))
         {
             content.DrawImage(picture.Image, bounds.X, _pageHeight - bounds.Bottom, bounds.Width, bounds.Height);

@@ -391,17 +391,16 @@ public class PageLayerPainterTests
     }
 
     /// <summary>
-    ///     Proves that an image layer with a PNG that cannot be decoded at all (an interlaced one, a known gap of the
-    ///     decoder) is reported as a warning with the same reason as for a figure, and the layer is left out.
+    ///     Proves that an image layer with a PNG that cannot be decoded at all (a damaged one) is reported as a warning with the same reason as for a figure, and the layer is left out.
     /// </summary>
     [Fact]
-    public void PageLayerPainter_Paint_ImageLayerWithInterlacedPng_ReportsTheReasonOfTheFigurePath()
+    public void PageLayerPainter_Paint_ImageLayerWithDamagedPng_ReportsTheReasonOfTheFigurePath()
     {
         // Arrange
         using var scratch = DemaConsulting.FileScope.ScratchDirectory.Create("printmark_test_");
-        File.WriteAllBytes(Path.Join(scratch.Path, "lace.png"), TestImages.PngInterlaced(37, 21));
+        File.WriteAllBytes(Path.Join(scratch.Path, "bad.png"), TestImages.WithBadCrc(TestImages.Png(20, 10)));
         using var scope = DemaConsulting.FileScope.Scope.Trusted(scratch.Path);
-        var theme = ThemeWithLayers("      - {id: logo, kind: image, src: lace.png, box: {left: 50, top: 100, width: 200, height: 100}}\n");
+        var theme = ThemeWithLayers("      - {id: logo, kind: image, src: bad.png, box: {left: 50, top: 100, width: 200, height: 100}}\n");
 
         // Act
         var layout = LayWithImages(theme, scope);
@@ -409,7 +408,7 @@ public class PageLayerPainterTests
         // Assert
         var warning = Assert.Single(layout.Diagnostics, d => d.Code == DiagnosticCodes.ImageProblem);
         Assert.Equal(DiagnosticSeverity.Warning, warning.Severity);
-        Assert.Matches("(?i)interlace", warning.Message);
+        Assert.Matches("(?i)damaged", warning.Message);
         Assert.Empty(layout.Pages[0].Items.OfType<PlacedPicture>());
     }
 

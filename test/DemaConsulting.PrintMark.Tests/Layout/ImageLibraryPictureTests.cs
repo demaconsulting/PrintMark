@@ -103,11 +103,11 @@ public class ImageLibraryPictureTests
     }
 
     /// <summary>
-    ///     Proves that an interlaced PNG, which neither the PDF library nor CanvasNet can read (known gap of both), is reported
-    ///     as not decodable with the reason, and does not throw.
+    ///     Proves that an interlaced PNG, which the PDF library cannot embed as it is, is decoded to pixels by CanvasNet and is
+    ///     usable with its size.
     /// </summary>
     [Fact]
-    public void ImageLibrary_TryGetPicture_InterlacedPng_NotDecodable()
+    public void ImageLibrary_TryGetPicture_InterlacedPng_DecodedToPixels()
     {
         // Arrange
         using var scratch = ScratchDirectory.Create("printmark_test_");
@@ -115,12 +115,12 @@ public class ImageLibraryPictureTests
         var library = new ImageLibrary(scratch.Scope, []);
 
         // Act
-        var found = library.TryGetPicture(File("lace.png"), "doc.md", null, Style, out _, out var problem);
+        var found = library.TryGetPicture(File("lace.png"), "doc.md", null, Style, out var picture, out var problem);
 
         // Assert
-        Assert.False(found);
-        Assert.Equal(DiagnosticCodes.ImageNotDecodable, problem.Code);
-        Assert.Matches("(?i)interlace", problem.Message);
+        Assert.True(found, problem?.Message);
+        Assert.Equal((37, 21), (picture.PixelWidth, picture.PixelHeight));
+        Assert.False(picture.IsVector);
     }
 
     /// <summary>
@@ -698,23 +698,23 @@ public class ImageLibraryPictureTests
 
     /// <summary>
     ///     Proves that an image layer treats the files the PDF library embeds as they are (a PNG without alpha, a JPEG)
-    ///     exactly as before, and that a PNG that cannot be decoded is reported with the same reason as for a figure.
+    ///     exactly as before, and that a damaged PNG is reported with the same reason as for a figure.
     /// </summary>
     [Fact]
-    public void ImageLibrary_TryGet_PlainPngJpegAndInterlacedPng_PassThroughOrReportTheFigureProblem()
+    public void ImageLibrary_TryGet_PlainPngJpegAndDamagedPng_PassThroughOrReportTheFigureProblem()
     {
         // Arrange
         using var scratch = ScratchDirectory.Create("printmark_test_");
         scratch.Write("plain.png", TestImages.Png(12, 6));
         scratch.Write("photo.jpg", TestImages.Jpeg(30, 20));
-        scratch.Write("lace.png", TestImages.PngInterlaced(37, 21));
+        scratch.Write("bad.png", TestImages.WithBadCrc(TestImages.Png(20, 10)));
         var library = new ImageLibrary(scratch.Scope, []);
 
         // Act
         var plain = library.TryGet("plain.png", out var plainImage, out var plainProblem);
         var photo = library.TryGet("photo.jpg", out var photoImage, out var photoProblem);
-        var lace = library.TryGet("lace.png", out _, out var laceProblem);
-        var laceAsFigure = library.TryGetPicture(File("lace.png"), "doc.md", null, Style, out _, out var figureProblem);
+        var bad = library.TryGet("bad.png", out _, out var badProblem);
+        var badAsFigure = library.TryGetPicture(File("bad.png"), "doc.md", null, Style, out _, out var figureProblem);
 
         // Assert
         Assert.True(plain, plainProblem);
@@ -722,9 +722,9 @@ public class ImageLibraryPictureTests
         Assert.Equal((12, 6), (plainImage.Width, plainImage.Height));
         Assert.True(photo, photoProblem);
         Assert.Equal((30, 20), (photoImage.Width, photoImage.Height));
-        Assert.False(lace);
-        Assert.False(laceAsFigure);
-        Assert.Contains(figureProblem.Message, laceProblem, StringComparison.Ordinal);
+        Assert.False(bad);
+        Assert.False(badAsFigure);
+        Assert.Contains(figureProblem.Message, badProblem, StringComparison.Ordinal);
     }
 
     /// <summary>

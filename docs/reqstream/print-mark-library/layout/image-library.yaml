@@ -33,7 +33,7 @@ sections:
                   - ImageLibrary_TryGetPicture_PngSubset_PassesThroughWhatPdfKitTakesAndDecodesTheRest
                   - ImageLibrary_TryGetPicture_Jpeg_PassedThrough
                   - ImageLibrary_TryGet_PngWithAlpha_IsDecodedAndKeepsAlpha
-                  - ImageLibrary_TryGet_PlainPngJpegAndInterlacedPng_PassThroughOrReportTheFigureProblem
+                  - ImageLibrary_TryGet_PlainPngJpegAndDamagedPng_PassThroughOrReportTheFigureProblem
 
               - id: PrintMark-ImageLibrary-OtherRasters
                 title: >-
@@ -48,6 +48,7 @@ sections:
                   - ImageLibrary_TryGetPicture_Bmp_DecodedToPixels
                   - ImageLibrary_TryGetPicture_GifAndTiff_DecodedToPixels
                   - ImageLibrary_TryGetPicture_PngWithAlpha_KeepsAlpha
+                  - ImageLibrary_TryGetPicture_InterlacedPng_DecodedToPixels
                   - ImageLibrary_TryGetPicture_PngSubset_PassesThroughWhatPdfKitTakesAndDecodesTheRest
 
               - id: PrintMark-ImageLibrary-VectorPictures
@@ -103,7 +104,7 @@ sections:
                   The ImageLibrary shall report a picture that cannot be used, without failing or throwing, as not found
                   (a missing file or no file scope, naming the places that were looked in, or a file that exists in no
                   place where it can be read, with the reason) or as not decodable (a damaged file or JPEG, an
-                  interlaced PNG, an extension that is not supported), with the reason.
+                  extension that is not supported), with the reason.
                 justification: |
                   A bad picture must not stop the document, and the author needs a reason that says what to fix.
                 children:
@@ -114,7 +115,6 @@ sections:
                   - ImageLibrary_TryGetPicture_MissingFile_ImageNotFound
                   - ImageLibrary_TryGetPicture_NoScope_ImageNotFound
                   - ImageLibrary_TryGetPicture_OnlyUnreadableCandidate_ReportsCannotBeRead
-                  - ImageLibrary_TryGetPicture_InterlacedPng_NotDecodable
                   - ImageLibrary_TryGetPicture_MalformedJpeg_NotDecodable
                   - ImageLibrary_TryGetPicture_DamagedPng_ReportedAsDamaged
                   - ImageLibrary_TryGetPicture_CorruptFile_NoCrashAndProblem

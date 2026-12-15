@@ -455,7 +455,7 @@ public class PageFlowTests
 
         // Assert
         Assert.Equal(2, pdf.PageCount);
-        Assert.Null(pdf.Document.PageLabels);
+        Assert.False(pdf.Document.PageLabels.IsPresent);
         Assert.Equal(string.Empty, pdf.Text(0).Trim());
         Assert.Contains("Page 2 of 2", pdf.Text(1), StringComparison.Ordinal);
     }

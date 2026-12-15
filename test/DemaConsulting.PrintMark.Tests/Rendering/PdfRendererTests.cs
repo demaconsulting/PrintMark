@@ -146,8 +146,8 @@ public class PdfRendererTests
         Assert.Equal(["en-GB"], xmp.Languages);
         Assert.Equal("DemaConsulting.PrintMark", xmp.Producer);
         Assert.Equal("DemaConsulting.PrintMark", xmp.CreatorTool);
-        Assert.Equal(date, xmp.CreateDate);
-        Assert.Equal(date, xmp.ModifyDate);
+        Assert.Equal(date, xmp.CreationDate);
+        Assert.Equal(date, xmp.ModificationDate);
         Assert.Equal(1, xmp.PdfUaPart);
 
         // Assert: the document language of the structure
@@ -174,8 +174,8 @@ public class PdfRendererTests
         Assert.Equal(whole, pdf.Document.Info.ModificationDate);
         var xmp = pdf.Document.GetXmpInfo();
         Assert.NotNull(xmp);
-        Assert.Equal(whole, xmp.CreateDate);
-        Assert.Equal(whole, xmp.ModifyDate);
+        Assert.Equal(whole, xmp.CreationDate);
+        Assert.Equal(whole, xmp.ModificationDate);
     }
 
     /// <summary>
@@ -236,7 +236,7 @@ public class PdfRendererTests
         Assert.Empty(xmp.Creators);
         Assert.Null(xmp.Description);
         Assert.Null(xmp.Keywords);
-        Assert.Null(xmp.CreateDate);
+        Assert.Null(xmp.CreationDate);
         Assert.DoesNotContain("/CreationDate", pdf.Raw, StringComparison.Ordinal);
     }
 
@@ -760,7 +760,7 @@ public class PdfRendererTests
         Assert.Empty(pdf.AccessibilityIssues);
         var file = Assert.Single(pdf.Document.EmbeddedFiles);
         Assert.Equal(("docs/a.md", "text/markdown", "Source"), (file.Name, file.MediaType, file.Relationship?.ToString()));
-        Assert.Equal((date, date), (file.Created, file.Modified));
+        Assert.Equal((date, date), (file.CreationDate, file.ModificationDate));
         Assert.True(file.VerifyCheckSum());
         Assert.Equal(source, file.GetBytes().ToArray());
         Assert.Null(plain.Document.GetXmpInfo()?.PdfA);
@@ -1082,7 +1082,7 @@ public class PdfRendererTests
 
         // Assert
         Assert.Equal(2, pdf.Document.EmbeddedFiles.Count);
-        Assert.All(pdf.Document.EmbeddedFiles, file => Assert.Equal((date, date), (file.Created, file.Modified)));
+        Assert.All(pdf.Document.EmbeddedFiles, file => Assert.Equal((date, date), (file.CreationDate, file.ModificationDate)));
     }
 
     /// <summary>

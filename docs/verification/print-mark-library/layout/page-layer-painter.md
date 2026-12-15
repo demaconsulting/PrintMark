@@ -47,8 +47,8 @@ that is not identical to a row aligned at the top is a failure.
 - `PageLayerPainter_Paint_ImageLayer_FitsThePictureInItsBox`: a two-to-one picture in a square box covers it (twice as
   wide as the box, shifted left by half the overflow) or is contained in it (half as high as the box, centered).
 - `PageLayerPainter_Paint_ImageLayerWithAlphaPng_IsDrawnWithItsTransparency` and
-  `PageLayerPainter_Paint_ImageLayerWithInterlacedPng_ReportsTheReasonOfTheFigurePath`: an image layer with a PNG that
-  has an alpha channel is drawn with its transparency (no PM0019), and one with an interlaced PNG, which neither path
+  `PageLayerPainter_Paint_ImageLayerWithDamagedPng_ReportsTheReasonOfTheFigurePath`: an image layer with a PNG that
+  has an alpha channel is drawn with its transparency (no PM0019), and one with a damaged PNG, which neither path
   can decode, gives one warning with the same reason that a figure gives, and no picture.
 - `PageLayerPainter_Paint_MissingImage_IsWarningAndLayerIsLeftOut`: a picture that is not there gives one warning that
   names the layer, no picture, and the other layer is still drawn.

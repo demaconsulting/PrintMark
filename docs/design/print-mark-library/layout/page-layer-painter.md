@@ -53,7 +53,7 @@ its own styles). Per kind:
   high and vertical otherwise, centered in its box (a missing thickness is zero).
 - **Image**: the source (with fields expanded) is looked up in the image library, which decodes it like the picture of a
   figure (`ImageLibrary.TryGet`), so a PNG with an alpha channel is drawn with its transparency. A picture that cannot
-  be found or used (an interlaced PNG, a damaged file) is reported as `PM0019` (Warning) with the reason that a figure
+  be found or used (a damaged file) is reported as `PM0019` (Warning) with the reason that a figure
   would give, which names the layer and the template, and the layer is left out. Otherwise a `PlacedPicture` clips to
   the box and draws the whole picture in the rectangle that `BoxMath.FitImage` gives.
 - **Text**: the paragraphs of the layer (each in its style, or the style of the template) have their fields expanded,

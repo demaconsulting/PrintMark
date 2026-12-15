@@ -51,9 +51,9 @@
        measured, and embedded. -->
   <ItemGroup>
     <PackageReference Include="Markdig" Version="1.6.0" />
-    <PackageReference Include="DemaConsulting.PdfKit.Core" Version="0.1.0-beta.6" />
+    <PackageReference Include="DemaConsulting.PdfKit.Core" Version="0.1.0-beta.8" />
     <!-- DemaConsulting.PdfKit.Signing is part of the PdfKit Shared Package: it writes the empty signature fields. -->
-    <PackageReference Include="DemaConsulting.PdfKit.Signing" Version="0.1.0-beta.6" />
+    <PackageReference Include="DemaConsulting.PdfKit.Signing" Version="0.1.0-beta.8" />
     <!-- YamlDotNet is a runtime OTS item, used here to prove the event parser that the project reader builds on. -->
     <PackageReference Include="YamlDotNet" Version="18.1.1" />
     <!-- DemaConsulting.CanvasNet.Viewer is a Shared Package, used here to prove that diagram sources and pictures are

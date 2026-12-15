@@ -219,7 +219,7 @@ public class StructureTaggerTests
         // Arrange: a document with one page, some tagged content, and elements left open
         using var document = PdfDocument.Create();
         var page = document.AddPage(PdfPageSize.Letter);
-        document.StructureBuilder.Language = "en-US";
+        document.Language = "en-US";
         document.StructureBuilder.EnablePdfUa("Title");
         var tagger = new StructureTagger(document.StructureBuilder);
         var element = tagger.Enter(new StructureNode(StructureKind.Paragraph, new StructureNode(StructureKind.BlockQuote, null)));
@@ -250,7 +250,7 @@ public class StructureTaggerTests
         // Arrange
         using var document = PdfDocument.Create();
         document.AddPage(PdfPageSize.Letter);
-        document.StructureBuilder.Language = "en-US";
+        document.Language = "en-US";
         document.StructureBuilder.EnablePdfUa("Title");
         var tagger = new StructureTagger(document.StructureBuilder);
         var table = new StructureNode(StructureKind.Table, null);

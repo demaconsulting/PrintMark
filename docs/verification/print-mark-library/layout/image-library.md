@@ -28,8 +28,8 @@ more than ten percent, a missing report code or reason, or a raster picture that
 
 - `ImageLibrary_TryGetPicture_PlainPng_PassedThrough`: a PNG is embedded unchanged with its size.
 - `ImageLibrary_TryGetPicture_PngWithAlpha_KeepsAlpha`: a PNG with real transparency keeps its alpha channel.
-- `ImageLibrary_TryGetPicture_InterlacedPng_NotDecodable`: an interlaced PNG is reported as not decodable with the
-  reason.
+- `ImageLibrary_TryGetPicture_InterlacedPng_DecodedToPixels`: an interlaced PNG, which the PDF library cannot embed
+  as it is, is decoded to pixels with its size.
 - `ImageLibrary_TryGetPicture_PngSubset_PassesThroughWhatPdfKitTakesAndDecodesTheRest`: 16-bit and fully transparent
   palette PNG files pass through, a partially transparent palette PNG is decoded and keeps its alpha.
 - `ImageLibrary_TryGetPicture_DamagedPng_ReportedAsDamaged`: a PNG with a bad checksum is reported at once.
@@ -41,9 +41,9 @@ more than ten percent, a missing report code or reason, or a raster picture that
 - `ImageLibrary_TryGetPicture_MalformedJpeg_NotDecodable`: a file with the signature of a JPEG and nothing else is
   reported as not decodable instead of throwing.
 - `ImageLibrary_TryGet_PngWithAlpha_IsDecodedAndKeepsAlpha` and
-  `ImageLibrary_TryGet_PlainPngJpegAndInterlacedPng_PassThroughOrReportTheFigureProblem`: the image of a layer goes the
+  `ImageLibrary_TryGet_PlainPngJpegAndDamagedPng_PassThroughOrReportTheFigureProblem`: the image of a layer goes the
   same way as a picture of a figure: a PNG with alpha is decoded and keeps its alpha, a plain PNG and a JPEG are
-  embedded unchanged, and an interlaced PNG is reported with the reason that the figure path gives for it.
+  embedded unchanged, and a damaged PNG is reported with the reason that the figure path gives for it.
 - `ImageLibrary_TryGetPicture_Svg_DrawnAtResolutionOfPlacedWidth`: an SVG is drawn at its natural size and again at the
   resolution of the placed width.
 - `ImageLibrary_TryGetPicture_Svg_WidthIsCapped`: the pixel width is limited by the style and by the total pixels.
