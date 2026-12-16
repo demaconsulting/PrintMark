@@ -26,7 +26,10 @@ under the OTS tools).
   not be loaded.
 
 The package can also draw other formats (PDF, Office drawings, OpenSCAD, MathML), edit and compare images, and offers
-help cards about its formats. PrintMark does not use these features and does not claim them.
+help cards about its formats. PrintMark does not use these features and does not claim them. One regression check
+(`CanvasNet_Render_PdfPageWithCffFontSubset_DrawsTheTextOnTheBackground`) draws a PDF page that uses a CFF font subset,
+the form in which PrintMark embeds the OpenType fonts of a theme, because external PDF consumers such as DocDown render
+that output; it verifies no requirement.
 
 ### Integration Pattern
 
