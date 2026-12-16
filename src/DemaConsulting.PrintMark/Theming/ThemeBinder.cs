@@ -585,9 +585,9 @@ internal sealed class ThemeBinder
     /// <remarks>
     ///     A map of the glyph style without a glyph, a glyph of more or fewer than one printable character, a glyph with
     ///     the line style, a width or length with the glyph style, a width outside 0.1pt to 5pt, a length outside 1pt to
-    ///     100pt (or not an absolute length), a style that is neither word, a color that is not one, an empty list of
-    ///     levels, and a level outside 1 to 6 are each reported with file and line (every wrong member is reported), and
-    ///     the connector that was in effect stays.
+    ///     100pt (or not an absolute length), a style that is neither <c>glyph</c> nor <c>line</c>, a color that is not
+    ///     one, an empty list of levels, and a level outside 1 to 6 are each reported with file and line (every wrong
+    ///     member is reported), and the connector that was in effect stays.
     /// </remarks>
     /// <param name="node">The value of the key.</param>
     /// <param name="fallback">The connector that is kept when the value is wrong.</param>
