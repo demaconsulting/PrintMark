@@ -354,13 +354,16 @@ sections:
               - id: PrintMark-PageLayerPainter-SpanClassUnknown
                 title: >-
                   The PageLayerPainter shall draw a span whose class the theme does not define as the text around it and
-                  report the class as a warning (PM0036), for the cells of a header and footer and for text layers.
+                  report the class as a warning (PM0036), once for each class in a layout however many cells, text layer
+                  entries, and pages use it (and not again for a class that the body text already reported), for the
+                  cells of a header and footer and for text layers.
                 justification: |
                   The binder rejects such a class in a theme, but a theme that is built or changed in code can still
-                  lose a class; the text must still be drawn and the loss must be said.
+                  lose a class; the text must still be drawn and the loss must be said once, not on every page.
                 tests:
                   - PageLayerPainter_Paint_SpanClassNotDefined_IsReportedAndDrawnPlain
                   - PageLayerPainter_Paint_TextLayerUndefinedClass_IsReportedOnceAndDrawnPlain
+                  - PageLayerPainter_Paint_SpanClassNotDefined_IsReportedOncePerClassAndLayout
 
               - id: PrintMark-PageLayerPainter-StackedSignatoryLayer
                 title: >-

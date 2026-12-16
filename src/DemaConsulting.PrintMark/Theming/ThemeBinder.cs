@@ -2314,8 +2314,8 @@ internal sealed class ThemeBinder
             geometry,
             margins,
             ReadContent(map),
-            ReadSlotSet(map, "header", theme),
-            ReadSlotSet(map, "footer", theme),
+            ReadSlotSet(map, "header", layerTheme),
+            ReadSlotSet(map, "footer", layerTheme),
             style,
             headerDistance,
             footerDistance,
@@ -3176,7 +3176,7 @@ internal sealed class ThemeBinder
     /// </summary>
     /// <param name="template">The template map.</param>
     /// <param name="key">The key to read.</param>
-    /// <param name="theme">The theme being built, for its styles and fonts.</param>
+    /// <param name="theme">The theme the slot is drawn with: the template's own styles over the theme being built, for the styles and span classes the slot names.</param>
     /// <returns>The header or footer, or <see langword="null"/> for none.</returns>
     private SlotSet? ReadSlotSet(YamlMap template, string key, Theme theme)
     {

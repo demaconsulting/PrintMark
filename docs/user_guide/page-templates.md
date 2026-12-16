@@ -144,7 +144,8 @@ and a line that is too wide is cut from its end with an ellipsis that takes the 
 piece with a panel (`background`) draws it behind its text. The height of the line and the baseline are those of the
 style of the cell, so a class that sets a much larger size needs a taller cell. Brackets without braces after them are
 written as they are, and a class that the theme does not define is an error (`PM0012`) at the line of the text, because
-a header or footer cell reads the classes of the theme.
+a header or footer cell reads the classes of its page template (the classes of the theme and those that the template
+adds under its own `styles`).
 
 The `rule` has these keys:
 

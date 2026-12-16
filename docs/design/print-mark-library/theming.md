@@ -188,8 +188,9 @@ template, value by value). Text names a class with `[text]{.class}`; the binder 
 footer cell, text layer, and signatories layer title, and the signatory title, group heading, empty text, and row
 template, splits it with `FieldTemplate.SplitSpans`, and reports a class that no style defines as a `PM0012` error at
 the line of the text, once for each text (two texts on one line that name the same class are two errors, and a template
-that inherits a text does not report it again). A header or footer cell reads the classes of the theme (as it reads the
-style names of the theme), a layer those of its own template.
+that inherits a text does not report it again). A header or footer cell and a layer read the classes of their own
+template (the classes of the theme with those of the `styles` of the template; a header or footer cell reads the style
+names of the same theme).
 
 The signatory blocks have a second layout. `signatories.layout` is `table` (the default) or `stacked`. For the stacked
 layout the grammar of the keys is:

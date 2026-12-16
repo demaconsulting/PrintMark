@@ -2171,8 +2171,8 @@ public class ThemeBinderTests
     /// <summary>
     ///     Proves that a class that a header or footer cell, a text layer, or a signatory text names and that no style defines
     ///     is an error (PM0012) on the line of the text, each class once for each text, that a class of the theme is accepted,
-    ///     that a header or footer cell reads the classes of the theme and a layer those of its template, and that text without
-    ///     a span is not checked.
+    ///     that a header or footer cell and a layer read the classes of their template (the theme's and the template's own),
+    ///     and that text without a span is not checked.
     /// </summary>
     [Fact]
     public void ThemeBinder_Bind_SpanClasses_InCellsLayersAndSignatoryText_UnknownIsError()
@@ -2213,10 +2213,60 @@ public class ThemeBinderTests
         var errors = Errors(diagnostics);
         Assert.All(errors, error => Assert.Equal(DiagnosticCodes.ProjectFileProblem, error.Code));
         Assert.Equal(
-            [("nope", LineOf("heading:")), ("missing", LineOf("[x]{.missing}")), ("gone", LineOf("[bad]{.gone}")), ("gone2", LineOf("[bad2]{.gone2}")), ("local", LineOf("[local in a cell]{.local}"))],
+            [("nope", LineOf("heading:")), ("missing", LineOf("[x]{.missing}")), ("gone", LineOf("[bad]{.gone}")), ("gone2", LineOf("[bad2]{.gone2}"))],
             errors.Select(error => (Regex.Match(error.Message, "'([^']+)'", RegexOptions.None, TimeSpan.FromSeconds(5)).Groups[1].Value, error.Line ?? 0)).OrderBy(pair => pair.Item2).ToList());
         Assert.All(errors, error => Assert.Contains("styles.spans", error.Message, StringComparison.Ordinal));
-        Assert.Equal(5, errors.Count);
+        Assert.Equal(4, errors.Count);
+    }
+
+    /// <summary>
+    ///     Proves that the header and footer cells of a page template are checked against the classes of that template (the
+    ///     classes of the theme and those under its own <c>styles.spans</c>), as the pages of the template are drawn: a class
+    ///     that only the template defines is accepted, a class that only another template defines is an error (PM0012) with
+    ///     the file and line of the text, and a header or footer <c>style</c> that only the template defines is accepted.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_SpanClasses_InTemplateSlots_ReadTheClassesOfTheirTemplate()
+    {
+        // Arrange
+        const string yaml = """
+            styles:
+              spans: {label: {bold: true}}
+            page-templates:
+              default:
+                header:
+                  all:
+                    left: "[a]{.label}"
+                    right: "[b]{.only_wide}"
+              wide:
+                styles:
+                  note: {size: 9}
+                  spans: {only_wide: {italic: true}}
+                header:
+                  style: note
+                  all:
+                    left: "[c]{.label}"
+                    center: "[d]{.only_wide}"
+                footer:
+                  all:
+                    left: "[e]{.only_wide}"
+                    right: "[f]{.not_defined}"
+
+            """;
+        int LineOf(string text) => yaml.Split('\n').ToList().FindIndex(line => line.Contains(text, StringComparison.Ordinal)) + 2;
+
+        // Act
+        var diagnostics = new List<Diagnostic>();
+        var theme = Bind(yaml, diagnostics);
+
+        // Assert: only the class that the default template does not have and the class that nobody defines
+        var errors = Errors(diagnostics);
+        Assert.Equal(
+            [("only_wide", LineOf("[b]{.only_wide}")), ("not_defined", LineOf("[f]{.not_defined}"))],
+            errors.Select(error => (Regex.Match(error.Message, "'([^']+)'", RegexOptions.None, TimeSpan.FromSeconds(5)).Groups[1].Value, error.Line ?? 0)).OrderBy(pair => pair.Item2).ToList());
+        Assert.All(errors, error => Assert.Equal(DiagnosticCodes.ProjectFileProblem, error.Code));
+        Assert.Equal(2, diagnostics.Count);
+        Assert.Equal("note", theme.Templates["wide"].Header!.Style);
     }
 
     /// <summary>

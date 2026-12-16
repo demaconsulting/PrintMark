@@ -132,7 +132,9 @@ so the natural width of the cell, the alignment inside the cell, and the placeme
 that is too wide is cut from its end across the segments (`FitCellLine`) and the ellipsis takes the style of the last
 segment that is kept; a line of one segment is shortened by `FitToWidth` as before. The height and the baseline of the
 line stay those of the style of the cell, whatever the size of a span. A class that the theme does not define (the
-binder rejects one, but a theme built in code can lose it) is reported as `PM0036` and drawn as the text around it. The
+binder rejects one, but a theme built in code can lose it) is reported as `PM0036`, once for each class in a layout
+(`FurnitureContext.ReportUnknownSpan` hands it to the layouter, which remembers the classes it reported, the body text
+included, until `Reset`), and drawn as the text around it. The
 styles of the cells, their span classes, and `ReservedHeight` come from the theme of the page template
 (`PageTemplate.ScopedTheme`, the theme with the `styles` of the template applied) when the template has styles of its
 own, else from the theme of the document, so that the size, letter spacing, and classes that a template states are those

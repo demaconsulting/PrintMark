@@ -89,6 +89,22 @@ internal sealed record FurnitureContext(Theme Theme, FontLibrary Fonts, BlockLay
         Diagnostics.AddRange(Layouter.Diagnostics.Skip(known));
         return result;
     }
+
+    /// <summary>
+    ///     Reports a span class that the theme does not define, once for each class in a layout: the layouter remembers the
+    ///     classes it reported (the body text as well as the furniture), and its report is forwarded to the diagnostics of
+    ///     the page.
+    /// </summary>
+    /// <param name="className">The class name. Must not be null.</param>
+    /// <param name="run">The style of the surrounding text, which the text keeps.</param>
+    /// <returns>The given style, unchanged.</returns>
+    public RunStyle ReportUnknownSpan(string className, RunStyle run)
+    {
+        var known = Layouter.Diagnostics.Count;
+        var result = Layouter.ReportUnknownSpan(className, run, null, null);
+        Diagnostics.AddRange(Layouter.Diagnostics.Skip(known));
+        return result;
+    }
 }
 
 /// <summary>
@@ -387,13 +403,8 @@ internal static class LayerPainters
             return BlockLayouter.ApplySpan(context.Fonts, run, span);
         }
 
-        context.Diagnostics.Add(new Diagnostic(
-            DiagnosticSeverity.Warning,
-            DiagnosticCodes.SpanClassUnknown,
-            $"The span class '{className}' is not defined under 'styles.spans' of the theme; the text was drawn without it.",
-            null,
-            null));
-        return run;
+        // The layouter keeps the classes already reported (and forgets them on Reset), so a class is reported once for the layout
+        return context.ReportUnknownSpan(className, run);
     }
 
     /// <summary>

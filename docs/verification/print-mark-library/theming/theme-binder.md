@@ -249,10 +249,15 @@ and header or footer, or a bad alignment that is not reported, is a failure.
   with the changed class keeping its other values, while the theme and a template without styles keep the root classes.
 - `ThemeBinder_Bind_SpanClasses_InCellsLayersAndSignatoryText_UnknownIsError` (`PrintMark-ThemeBinder-SpanClassCheck`,
   `-Layers`, `-Signatories`, `-PerText`): an undefined class in a signatory group heading, a header cell (in a list of
-  lines), two text layer entries (a plain one and one written as a map), and a header cell of a template with a class of
-  its own are five `PM0012` errors, each at the line of its text and naming the classes of `styles.spans`; a class that
-  the theme defines, the title and empty text that use one, a layer of a template that uses its own class, and text with
-  a bracket and no marker report nothing.
+  lines), two text layer entries (a plain one and one written as a map) are four `PM0012` errors, each at the line of
+  its text and naming the classes of `styles.spans`; a class that
+  the theme defines, the title and empty text that use one, a header cell and a layer of a template that use its own
+  class, and text with a bracket and no marker report nothing.
+- `ThemeBinder_Bind_SpanClasses_InTemplateSlots_ReadTheClassesOfTheirTemplate`
+  (`PrintMark-ThemeBinder-SpanClassCheck`): a template that defines the class `only_wide` and the style `note` under its
+  own `styles` may use the class in a header and a footer cell and the style for its header with no report, while the
+  class in a cell of the default template (which does not have it) and a class that nobody defines are two `PM0012`
+  errors at the lines of their texts.
 - `ThemeBinder_Bind_SpanClasses_InFooterCells_UnknownIsErrorAndDefinedIsAccepted`
   (`PrintMark-ThemeBinder-SpanClassCheck`): a footer with a defined class in a left cell, an undefined class in the
   center cell, and a list in the right cell that holds a defined class, an undefined class, and a text with a bracket

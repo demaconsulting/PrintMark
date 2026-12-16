@@ -1345,6 +1345,51 @@ public class PageLayerPainterTests
     }
 
     /// <summary>
+    ///     Proves that the painters report a class that the theme does not define once for each class and layout, however
+    ///     many cells, text layer entries, and pages ask for it (the report is made by the painter, not only by the removal
+    ///     of repeated diagnostics at the end), that a class that the body text already reported is not reported again, that
+    ///     another class is reported on its own, and that a new layout (after a reset) reports a class again.
+    /// </summary>
+    [Fact]
+    public void PageLayerPainter_Paint_SpanClassNotDefined_IsReportedOncePerClassAndLayout()
+    {
+        // Arrange
+        var theme = TableTestSupport.BindTheme(SpanTheme, out _) with { Spans = new Dictionary<string, SpanStyle>() };
+        var layouter = new BlockLayouter(theme, FontLibrary.Default);
+        var reports = new List<Diagnostic>();
+        var context = new FurnitureContext(theme, FontLibrary.Default, layouter, reports);
+        var style = theme.Furniture.Text;
+        var run = new RunStyle(FontLibrary.Default.Resolve(style.Family, style.Bold, style.Italic), style.Size, style.Color, false, false, null, null, TextTransform.None, style.LetterSpacing);
+        var reportedByBody = layouter.ReportUnknownSpan("body", run, "doc.md", 7);
+
+        // Act: the same class for two entries on three pages, a class of the body text, and another class
+        var results = new List<RunStyle>();
+        for (var page = 0; page < 3; page++)
+        {
+            results.Add(LayerPainters.SpanRun(run, "ghost", theme, context));
+            results.Add(LayerPainters.SpanRun(run, "ghost", theme, context));
+        }
+
+        results.Add(LayerPainters.SpanRun(run, "body", theme, context));
+        results.Add(LayerPainters.SpanRun(run, "other", theme, context));
+        results.Add(LayerPainters.SpanRun(run, null, theme, context));
+        var once = reports.Select(d => d.Message).ToList();
+        layouter.Reset();
+        reports.Clear();
+        LayerPainters.SpanRun(run, "ghost", theme, context);
+
+        // Assert
+        Assert.Equal(run, reportedByBody);
+        Assert.All(results, result => Assert.Equal(run, result));
+        Assert.Equal(2, once.Count);
+        Assert.Contains("'ghost'", once[0], StringComparison.Ordinal);
+        Assert.Contains("'other'", once[1], StringComparison.Ordinal);
+        var again = Assert.Single(reports);
+        Assert.Equal((DiagnosticSeverity.Warning, DiagnosticCodes.SpanClassUnknown), (again.Severity, again.Code));
+        Assert.Contains("'ghost'", again.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Proves that the header and footer of a page template that has styles of its own are set with those styles: the
     ///     size and letter spacing of the cell style and the character style of a class that the template changes decide the
     ///     cells, with no report, and the larger text reserves more room at the top, while the same template without them

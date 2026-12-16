@@ -156,6 +156,11 @@ that is not identical to a row aligned at the top is a failure.
 - `PageLayerPainter_Paint_TextLayerUndefinedClass_IsReportedOnceAndDrawnPlain`
   (`PrintMark-PageLayerPainter-SpanClassUnknown`): a text layer with the class `ghost` in two entries, bound with the
   class and then without it, gives one warning (`PM0036`) naming the class and draws the words of both entries plain.
+- `PageLayerPainter_Paint_SpanClassNotDefined_IsReportedOncePerClassAndLayout`
+  (`PrintMark-PageLayerPainter-SpanClassUnknown`): the same undefined class asked for twice on each of three pages gives
+  one warning (`PM0036`) in the diagnostics of the painter, a class that the layouter reported for the body text is not
+  reported again, another class is reported on its own, every result is the style of the surrounding text, and after a
+  reset of the layouter the class is reported again.
 - `PageLayerPainter_Paint_ScopedTemplateStyles_DecideHeaderFooterCellsAndReservedHeight`
   (`PrintMark-PageLayerPainter-ScopedTemplateStyles`): a template with a cell style of 50 points and 2 points of spacing
   and its own color for a class gives header and footer cells of that size, spacing, and color with no report, the same

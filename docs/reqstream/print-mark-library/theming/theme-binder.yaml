@@ -574,14 +574,17 @@ sections:
               - id: PrintMark-ThemeBinder-SpanClassCheck
                 title: >-
                   The ThemeBinder shall check every class named by a span in a header or a footer cell against the
-                  classes of the theme, and report each class that is not defined as an error (PM0012) with the file
-                  and line of the text.
+                  classes of the theme of its page template (the classes of the theme and those that the template adds
+                  under its own styles.spans), and report each class that is not defined as an error (PM0012) with the
+                  file and line of the text.
                 justification: |
                   A class that no style defines would lose its style without a message in every page of the document;
-                  the place to say so is the line of the theme that wrote it.
+                  the place to say so is the line of the theme that wrote it. The cells are drawn with the classes of
+                  their template, so a class that only the template defines must not be reported.
                 tests:
                   - ThemeBinder_Bind_SpanClasses_InCellsLayersAndSignatoryText_UnknownIsError
                   - ThemeBinder_Bind_SpanClasses_InFooterCells_UnknownIsErrorAndDefinedIsAccepted
+                  - ThemeBinder_Bind_SpanClasses_InTemplateSlots_ReadTheClassesOfTheirTemplate
 
               - id: PrintMark-ThemeBinder-SpanClassCheck-Layers
                 title: >-
