@@ -24,7 +24,8 @@ with values and never with text.
   page); the theme files, the `overrides` node tree, and the resource path are carried to the theme layering step.
 - **`PartSpec`** (record): `Id`, `Kind` (`PartKind`: content, cover, back cover, table of contents, list of figures,
   list of tables, signatories, revisions), `Template`, `FirstTemplate`, `Start` (`PartStart`: any, next, recto, verso),
-  `Run`, `Restart`, `Sources` (the entries as written, later the matched files), `EachFile`, `Numbered`, and for
+  `Run`, `Restart`, `Sources` (the entries as written, later the matched files), `EachFile`, `Numbered`, `InToc`
+  (whether the headings of the part are listed in the generated table of contents; true when not written), and for
   generated kinds `Title`, `Depth`, `Groups`, `Anchors`, and `SignatureFields`. Every kind is laid out and rendered: a
   content part holds files, covers and back covers are template-only pages, and the generated kinds are built from the
   rest of the document (the comments of `DocumentSpec` say so).
@@ -66,6 +67,9 @@ project with nothing to print is refused here once, and the loader does not have
 Reads one part: the kind (default content), then every key valid for some kind but not this one is an error that names
 the kind, then unknown keys warn. A generated kind (toc and the lists) reads `start`, `restart`, `title`, `depth`; a
 signatories or revisions part reads its own keys; a content part needs `files`, and reads `each-file` and `numbered`.
+A content, signatories, or revisions part also reads `toc` (`ReadInToc`: `true` or `false`, true when it is not written;
+a value that is not one is a `PM0012` error at the value, and the key on a cover, back cover, table of contents, or list
+is the existing error that names the kind), and `ProjectLoader` keeps it when it expands an `each-file` part.
 A missing `id` becomes `part-{index}`; an `id` that is empty or only white space is an error at the line of the `id`
 (an empty identifier could not name the part in diagnostics or fields), and a repeated `id` is an error.
 

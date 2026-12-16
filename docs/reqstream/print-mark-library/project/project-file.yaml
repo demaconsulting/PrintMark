@@ -318,3 +318,16 @@ sections:
                   Free-form keys let teams add their own notes to a project file without noise.
                 tests:
                   - ProjectFile_Parse_UnknownKey_WarnsWithSuggestion
+
+              - id: PrintMark-ProjectFile-PartToc
+                title: >-
+                  The ProjectFile shall read toc (true or false) in a content, signatories, or revisions part as whether
+                  the headings of the part are in the generated contents (true when it is not written), report the key
+                  on any other kind of part, with the kind and the line, and report a value that is not true or false as
+                  an error (PM0012) with its file and line.
+                justification: |
+                  A key that a kind of part cannot use must not pass silently, and a part must never be hidden by a
+                  value that was not understood.
+                tests:
+                  - ProjectFile_Parse_PartTocKey_ReadsContentSignatoriesAndRevisions
+                  - ProjectFile_Parse_PartTocKey_OnOtherKinds_IsError

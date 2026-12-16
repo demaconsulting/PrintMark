@@ -336,6 +336,213 @@ public class TableLayoutTests
         Assert.Equal(rows[0].Height - 3, rule.Top, 3);
     }
 
+    // ----- vertical lines, frame color, alignment, padding, stripes, width -----
+
+    /// <summary>
+    ///     Gets the distance of the text of a cell from the top of its table row, over the slices of the row.
+    /// </summary>
+    private static double TextY(IEnumerable<FlowRow> slices, string text)
+    {
+        var y = 0.0;
+        foreach (var slice in slices)
+        {
+            if (slice.Items.OfType<RowText>().FirstOrDefault(item => item.Line.Text == text) is { } found)
+            {
+                return y + found.Top;
+            }
+
+            y += slice.Height;
+        }
+
+        throw new InvalidOperationException($"The row has no text '{text}'.");
+    }
+
+    /// <summary>
+    ///     Describes the rows of a layout as text (positions, sizes, colors, and text), so that two layouts can be compared.
+    /// </summary>
+    private static string Describe(IEnumerable<FlowRow> rows) =>
+        string.Join(
+            "|",
+            rows.Select(row => $"{row.GapBefore:R}/{row.Height:R}/{row.KeepWithNext}:" + string.Join(
+                ",",
+                row.Items.Select(item => item switch
+                {
+                    RowText text => $"T{text.X:R},{text.Top:R},{text.Line.Text}",
+                    RowFill fill => $"F{fill.X:R},{fill.Width:R},{fill.Color},{fill.JoinsPrevious}",
+                    RowBox box => $"B{box.X:R},{box.Top:R},{box.Width:R},{box.Height:R},{box.Color}",
+                    _ => item.GetType().Name
+                }))));
+
+    /// <summary>
+    ///     Proves that the vertical border mode draws the frame and the lines between the columns, with the line under the
+    ///     header and the lines along the top and bottom, but no line between body rows.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_TableVerticalBorders_DrawsFrameAndColumnLines()
+    {
+        // Act
+        var rows = LayOut("| a | b |\n|---|---|\n| 1 | 2 |\n| 3 | 4 |\n", "styles: {table: {borders: vertical}}");
+
+        // Assert: top, the line under the header, and the bottom are the only lines along the rows
+        var boxes = rows.SelectMany(row => row.Items.OfType<RowBox>()).ToList();
+        Assert.Equal(3, boxes.Count(box => box.Height < 2 && box.Width > 100));
+
+        // Assert: every row has the two lines of the frame and one line between the two columns
+        Assert.All(rows, row => Assert.Equal(3, row.Items.OfType<RowBox>().Count(box => box.Width < 2 && box.Height > 5)));
+        Assert.All(rows, row => Assert.Single(row.Items.OfType<RowBox>(), box => box.Width < 2 && box.X > 5 && box.X < FrameWidth - 5));
+        Assert.Equal(0, rows[1].Items.OfType<RowBox>().Count(box => box.Height < 2 && box.Width > 100));
+    }
+
+    /// <summary>
+    ///     Proves that the frame color changes the top, bottom, left, and right lines only, and that the lines between
+    ///     columns and the line under the header keep their own colors.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_TableOuterBorderColor_ColorsOnlyTheFrame()
+    {
+        // Act
+        var rows = LayOut(
+            "| a | b |\n|---|---|\n| 1 | 2 |\n",
+            "styles: {table: {borders: vertical, outer-border-color: '#FF0000', border-color: '#00FF00', header-rule-color: '#0000FF'}}");
+
+        // Assert: top and two sides on the header row; two sides and the bottom on the body row
+        var red = new Rgb(0xFF, 0, 0);
+        Assert.Equal(3, rows[0].Items.OfType<RowBox>().Count(box => box.Color == red));
+        Assert.Equal(3, rows[1].Items.OfType<RowBox>().Count(box => box.Color == red));
+
+        // Assert: the line between columns is green and the line under the header blue
+        Assert.All(rows, row => Assert.Single(row.Items.OfType<RowBox>(), box => box.Color == new Rgb(0, 0xFF, 0)));
+        Assert.Single(rows[0].Items.OfType<RowBox>(), box => box.Color == new Rgb(0, 0, 0xFF) && box.Width > 100);
+        Assert.DoesNotContain(rows[1].Items.OfType<RowBox>(), box => box.Color == new Rgb(0, 0, 0xFF));
+    }
+
+    /// <summary>
+    ///     Proves that a cell whose text is shorter than the row is placed at the top, in the middle (half the missing
+    ///     lines lower), or at the bottom (the missing lines lower) of the row, in every case on the slice that holds the
+    ///     line, and that the other cell keeps its place at the top.
+    /// </summary>
+    [Theory]
+    [InlineData("top", 0.0)]
+    [InlineData("middle", 0.5)]
+    [InlineData("bottom", 1.0)]
+    public void BlockLayouter_Layout_TableValign_TopMiddleBottom_ShiftWholeAndHalfLines(string valign, double share)
+    {
+        // Arrange: a long text in the second column makes the row several lines tall
+        var markdown = "| ID | Text |\n|---|---|\n| X1 | " + LayoutTestSupport.Words(80) + " |\n";
+
+        // Act
+        var rows = LayOut(markdown, $"styles: {{table: {{valign: {valign}}}}}");
+
+        // Assert
+        var body = rows.Where(row => !row.IsTableHeader).ToList();
+        Assert.True(body.Count > 3);
+        var lineHeight = 9.5 * 1.3;
+        Assert.Equal(3 + (share * (body.Count - 1) * lineHeight), TextY(body, "X1"), 3);
+
+        // The header cell is one line, so every alignment puts it at the top padding
+        Assert.Equal(3, TextY(rows.Where(row => row.IsTableHeader), "ID"), 3);
+
+        // Every line of the long cell is still on its own slice at the top padding or a whole line below it
+        Assert.All(body.SelectMany(row => row.Items.OfType<RowText>()).Where(text => text.X > 100), text => Assert.True(text.Top is 0 or 3, $"{text.Top}"));
+    }
+
+    /// <summary>
+    ///     Proves that the four sides of the padding move the text and add to the height of the row each by its own value.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_TablePaddingPerSide_ChangesRowHeightAndTextPosition()
+    {
+        // Act
+        var rows = LayOut("| a |\n|---|\n| 1 |\n", "styles: {table: {padding: [2, 7, 11, 13]}}");
+
+        // Assert: one line of 9.5 pt text at line height 1.3, 2 above and 11 below, and the text 13 from the left edge
+        Assert.Equal((9.5 * 1.3) + 13, rows[1].Height, 3);
+        var text = Texts([rows[1]]).Single();
+        Assert.Equal((13, 2), (text.X, text.Top));
+    }
+
+    /// <summary>
+    ///     Proves that the left and right padding narrow the room of the text, so that a text wraps earlier, and that they
+    ///     are part of the width that the columns need.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_TablePaddingPerSide_LeftAndRightNarrowTheText()
+    {
+        // Arrange: the same words with a small and a large padding at the sides
+        var markdown = "| a |\n|---|\n| " + LayoutTestSupport.Words(80) + " |\n";
+
+        // Act
+        var narrow = LayOut(markdown, "styles: {table: {padding: [3, 2, 3, 2]}}").Count;
+        var wide = LayOut(markdown, "styles: {table: {padding: [3, 2, 3, 100]}}").Count;
+
+        // Assert
+        Assert.True(wide > narrow, $"{wide} rows with the wide padding against {narrow}");
+    }
+
+    /// <summary>
+    ///     Proves that stripes start at the first body row when asked, and at the second one by default.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_TableStripeStart_OddShadesFirstBodyRow()
+    {
+        // Arrange
+        const string markdown = "| a |\n|---|\n| 1 |\n| 2 |\n| 3 |\n| 4 |\n";
+        const string stripes = "stripe-fill: '#445566'";
+
+        // Act
+        var odd = LayOut(markdown, $"styles: {{table: {{{stripes}, stripe-start: odd}}}}");
+        var even = LayOut(markdown, $"styles: {{table: {{{stripes}, stripe-start: even}}}}");
+        var plain = LayOut(markdown, $"styles: {{table: {{{stripes}}}}}");
+
+        // Assert
+        bool[] Shaded(List<FlowRow> rows) => [.. rows.Skip(1).Select(row => row.Items.OfType<RowFill>().Any())];
+        Assert.Equal([true, false, true, false], Shaded(odd));
+        Assert.Equal([false, true, false, true], Shaded(even));
+        Assert.Equal(Describe(even), Describe(plain));
+    }
+
+    /// <summary>
+    ///     Proves that a percentage width makes the table that share of the frame, that 100% is the full width, and that
+    ///     <c>auto</c> and <c>full</c> take a percentage back.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_TableWidthPercent_NarrowsTheTable()
+    {
+        // Arrange
+        const string markdown = "| a | b |\n|---|---|\n| 1 | 2 |\n";
+        double Width(string width) => LayOut(markdown, $"styles: {{table: {{width: {width}}}}}")[0].Items.OfType<RowFill>().Single().Width;
+
+        // Assert
+        Assert.Equal(FrameWidth * 0.5, Width("50%"), 3);
+        Assert.Equal(FrameWidth * 0.96, Width("96%"), 3);
+        Assert.Equal(FrameWidth, Width("100%"), 3);
+        Assert.Equal(FrameWidth, Width("full"), 3);
+        Assert.True(Width("auto") < 100);
+    }
+
+    /// <summary>
+    ///     Proves that a theme that states every new table key at its default value lays the table out exactly as a theme
+    ///     that states none of them (every position, size, color, and text).
+    /// </summary>
+    [Theory]
+    [InlineData("padding: [3, 5]")]
+    [InlineData("padding: [3, 5, 3, 5]")]
+    [InlineData("padding: 3 5")]
+    public void BlockLayouter_Layout_TableDefaultsRestated_IsIdentical(string padding)
+    {
+        // Arrange
+        var markdown = TableTestSupport.Rows(6) + "\nTable: Plants\n";
+        var restated = $"styles: {{table: {{borders: horizontal, {padding}, valign: top, stripe-start: even, width: full, outer-border-color: '#C9CED6'}}}}";
+
+        // Act
+        var plain = LayOut(markdown);
+        var same = LayOut(markdown, restated);
+
+        // Assert
+        Assert.NotEmpty(Describe(plain));
+        Assert.Equal(Describe(plain), Describe(same));
+    }
+
     // ----- structure -----
 
     /// <summary>

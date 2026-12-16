@@ -1,4 +1,5 @@
 using DemaConsulting.PrintMark.Layout;
+using DemaConsulting.PrintMark.Project;
 using DemaConsulting.PrintMark.Theming;
 using static DemaConsulting.PrintMark.Tests.Layout.LayoutTestSupport;
 
@@ -871,5 +872,211 @@ public class BlockLayouterTests
         Assert.Throws<ArgumentNullException>(() => new BlockLayouter(null!, FontLibrary.Default));
         Assert.Throws<ArgumentNullException>(() => new BlockLayouter(DefaultTheme(), null!));
         Assert.Throws<ArgumentNullException>(() => new BlockLayouter(DefaultTheme(), FontLibrary.Default).Layout(null!));
+    }
+
+    /// <summary>
+    ///     Lays out a table of contents of given entries with a theme and returns the rows after the title.
+    /// </summary>
+    /// <param name="theme">The theme.</param>
+    /// <param name="kind">The kind of the generated part.</param>
+    /// <param name="marks">The entries: kind, destination, label, text, and depth.</param>
+    /// <returns>The text lines of the entries in order.</returns>
+    private static List<RowText> EntryLines(Theme theme, PartKind kind, params NavMark[] marks)
+    {
+        var labels = marks.ToDictionary(mark => mark.Dest, _ => "7");
+        var rows = new BlockLayouter(theme, FontLibrary.Default).LayoutGenerated(kind, null, 6, marks, labels, theme.Page.ContentWidth);
+        return [.. TextsOf(rows).Skip(1)];
+    }
+
+    /// <summary>
+    ///     Proves that a table of contents without page numbers has no page label and no leader on any entry, that the
+    ///     default still has both, and that the title may use the room that the label column left.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Toc_NoPageNumbers_HasNoLeaderOrLabel()
+    {
+        // Arrange
+        var plain = DefaultTheme();
+        var off = plain with { Navigation = plain.Navigation with { Toc = TocStyle.Default with { PageNumbers = false } } };
+        NavMark[] marks = [new(NavKind.Heading, "a", string.Empty, "Alpha", 1), new(NavKind.Heading, "b", string.Empty, "Beta", 2)];
+
+        // Act
+        var withNumbers = EntryLines(plain, PartKind.Toc, marks);
+        var without = EntryLines(off, PartKind.Toc, marks);
+
+        // Assert: the default ends every entry with a leader and the label; the other is only the title
+        Assert.All(withNumbers, line => Assert.Equal("7", line.Line.Segments[^1].Text));
+        Assert.All(withNumbers, line => Assert.Contains(line.Line.Segments, segment => segment.Text.StartsWith('.')));
+        Assert.Equal(["Alpha", "Beta"], without.Select(line => line.Line.Text));
+        Assert.All(without, line => Assert.Single(line.Line.Segments));
+    }
+
+    /// <summary>
+    ///     Proves that the connector is a colored glyph and a space before the number of the entries of its levels only,
+    ///     and that the lines of a long title that wraps start after it.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Toc_Connector_AddsColoredGlyphAtListedLevels()
+    {
+        // Arrange
+        var green = Rgb.FromHex("#2F6B3A");
+        var plain = DefaultTheme();
+        var theme = plain with { Navigation = plain.Navigation with { Toc = TocStyle.Default with { Connector = new TocConnector("└", green, [2]) } } };
+        NavMark[] marks =
+        [
+            new(NavKind.Heading, "a", "1", "Alpha", 1),
+            new(NavKind.Heading, "b", "1.1", "Beta", 2),
+            new(NavKind.Heading, "c", "1.2", Words(40), 2)
+        ];
+
+        // Act
+        var lines = EntryLines(theme, PartKind.Toc, marks);
+        var without = EntryLines(plain, PartKind.Toc, marks);
+
+        // Assert: the top level has no glyph; level 2 starts with it, in its color, then the number
+        Assert.Equal("1", lines[0].Line.Segments[0].Text);
+        var beta = lines[1].Line.Segments;
+        Assert.Equal("└ ", beta[0].Text);
+        Assert.Equal(green, beta[0].Style.Color);
+        Assert.Equal("1.1", beta[1].Text);
+        Assert.NotEqual(green, beta[1].Style.Color);
+
+        // Assert: the title is as far right as the glyph is wide, and so are the lines that wrap
+        var glyphWidth = beta[0].Width;
+        var titleX = lines[1].Line.Segments.Take(3).Sum(segment => segment.Width);
+        var plainX = without[1].Line.Segments.Take(2).Sum(segment => segment.Width);
+        Assert.Equal(plainX + glyphWidth, titleX, 3);
+        var wrapped = lines.Skip(2).ToList();
+        Assert.True(wrapped.Count > 1);
+        Assert.Equal(without[3].X + glyphWidth, lines[3].X, 3);
+    }
+
+    /// <summary>
+    ///     Proves that the indent of a level in its style is the offset from the left edge, while a level without one
+    ///     keeps the step of the theme times the level.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Toc_LevelIndent_OverridesStep()
+    {
+        // Arrange
+        var plain = DefaultTheme();
+        var theme = plain with { Styles = new Dictionary<string, BlockStyle> { ["toc-2"] = plain.GetTocEntryStyle(2) with { Indent = 40 } } };
+        NavMark[] marks =
+        [
+            new(NavKind.Heading, "a", string.Empty, "One", 1),
+            new(NavKind.Heading, "b", string.Empty, "Two", 2),
+            new(NavKind.Heading, "c", string.Empty, "Three", 3)
+        ];
+
+        // Act
+        var lines = EntryLines(theme, PartKind.Toc, marks);
+
+        // Assert: 0 for the top level, the style's 40 for level 2, and two steps of 14 for level 3
+        Assert.Equal([0, 40, 28], lines.Select(line => line.X));
+    }
+
+    /// <summary>
+    ///     Proves that a contents style that states its defaults (page numbers on, no connector, no transform, the indent
+    ///     that the step gives for each level) lays out the contents and the lists with exactly the same rows as a style
+    ///     that states none: the same texts, positions, widths, and links, for every kind of generated part.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Toc_DefaultsRestated_IsIdenticalToNoKeys()
+    {
+        // Arrange
+        var plain = DefaultTheme();
+        var restated = plain with
+        {
+            Navigation = plain.Navigation with { Toc = TocStyle.Default with { PageNumbers = true, Connector = null } },
+            Styles = new Dictionary<string, BlockStyle>
+            {
+                ["toc-1"] = plain.GetTocEntryStyle(1) with { Indent = 0 },
+                ["toc-2"] = plain.GetTocEntryStyle(2) with { Indent = 14 },
+                ["toc-3"] = plain.GetTocEntryStyle(3) with { Indent = 28 }
+            }
+        };
+        NavMark[] marks =
+        [
+            new(NavKind.Heading, "a", "1", "Alpha", 1),
+            new(NavKind.Heading, "b", "1.1", "Beta", 2),
+            new(NavKind.Heading, "c", "1.1.1", Words(30), 3)
+        ];
+        static string Describe(IEnumerable<RowText> lines) =>
+            string.Join("|", lines.Select(line => $"{line.X:F3},{line.Line.Text},{line.Line.Width:F3},{line.Line.Segments.Count}"));
+
+        // Act / Assert: the table of contents and, with figure and table marks, both lists
+        Assert.Equal(Describe(EntryLines(plain, PartKind.Toc, marks)), Describe(EntryLines(restated, PartKind.Toc, marks)));
+        NavMark[] captions = [new(NavKind.Table, "t", "Table 1:", "Sizes", 1), new(NavKind.Table, "u", "Table 2:", Words(30), 1)];
+        Assert.Equal(Describe(EntryLines(plain, PartKind.ListOfTables, captions)), Describe(EntryLines(restated, PartKind.ListOfTables, captions)));
+    }
+
+    /// <summary>
+    ///     Proves that the transform of a contents style changes the title of its entries and the title of the part, and
+    ///     leaves the number, the page label, and the label of a list entry as they are.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Toc_TextTransform_ChangesEntriesNotLabels()
+    {
+        // Arrange
+        var theme = TableTestSupport.BindTheme("styles:\n  toc-1: {text-transform: uppercase}\n  toc-2: {text-transform: uppercase}\n  toc-title: {text-transform: lowercase}\n", out var diagnostics);
+        NavMark[] marks = [new(NavKind.Heading, "a", "1a", "Alpha Grove", 1), new(NavKind.Figure, "f", "Figure 1:", "Pear Tree", 2)];
+
+        // Act
+        var toc = EntryLines(theme, PartKind.Toc, marks[0]);
+        var list = EntryLines(theme, PartKind.ListOfFigures, marks[1]);
+        var titleRows = new BlockLayouter(theme, FontLibrary.Default).LayoutGenerated(PartKind.Toc, "Table Of Contents", 6, marks, new Dictionary<string, string>(), 468);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.Equal(["1a", "ALPHA GROVE", "7"], toc[0].Line.Segments.Where(segment => segment.Text.Trim('.', ' ').Length > 0).Select(segment => segment.Text));
+        Assert.Equal("Figure 1: PEAR TREE", list[0].Line.Segments[0].Text);
+        Assert.Equal("table of contents", TextsOf(titleRows)[0].Line.Text);
+    }
+
+    /// <summary>
+    ///     Proves that a heading, a paragraph, and a code span in it take the transform of their style, that the number of
+    ///     a numbered heading is not changed, and that code blocks are drawn as written.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Heading_TextTransform_ChangesInlineTextAndCodeSpansButNotNumbers()
+    {
+        // Arrange
+        var theme = TableTestSupport.BindTheme("heading-numbers: {enabled: true}\nstyles:\n  h1: {text-transform: uppercase}\n  body: {text-transform: lowercase}\n", out var diagnostics);
+        var document = Doc(
+            new Heading(1, [new TextRun("Alpha "), new CodeSpan("lane")], string.Empty, "t.md", 1),
+            ParaOf(new TextRun("Keep "), new CodeSpan("PEAR"), new TextRun(" Low")),
+            Code("MixedCode()"));
+
+        // Act
+        var texts = TextsOf(Rows(document, theme));
+
+        // Assert: "1" is the number, which is not a letter; the text and the code span follow the style
+        Assert.Empty(diagnostics);
+        Assert.Equal("1 ALPHA LANE", texts[0].Line.Text);
+        Assert.Equal("keep pear low", texts[1].Line.Text);
+        Assert.Equal("MixedCode()", texts[2].Line.Text);
+    }
+
+    /// <summary>
+    ///     Proves that the cells of a table, its header, and its caption take the transform of the table and caption
+    ///     styles, and that a table without the key is drawn as written.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Table_TextTransform_TransformsCellsHeaderAndCaption()
+    {
+        // Arrange
+        const string markdown = "Table: Pear sizes\n\n| Fruit | Weight |\n|---|---|\n| pip | kin |\n";
+        var theme = TableTestSupport.BindTheme("styles:\n  table: {text-transform: uppercase}\n  caption: {text-transform: uppercase}\n", out var diagnostics);
+
+        // Act
+        var changed = TextsOf(Rows(TableTestSupport.Parse(markdown).Document, theme)).Select(text => text.Line.Text).ToList();
+        var plain = TextsOf(Rows(TableTestSupport.Parse(markdown).Document)).Select(text => text.Line.Text).ToList();
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.Contains("TABLE 1: PEAR SIZES", changed);
+        Assert.Equal(["FRUIT", "WEIGHT", "PIP", "KIN"], changed.Where(text => text.Length <= 6));
+        Assert.Contains("Table 1: Pear sizes", plain);
+        Assert.Equal(["Fruit", "Weight", "pip", "kin"], plain.Where(text => text.Length <= 6));
     }
 }

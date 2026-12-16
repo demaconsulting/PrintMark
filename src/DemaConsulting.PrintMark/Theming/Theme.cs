@@ -123,6 +123,45 @@ internal sealed record PageSetup(double Width, double Height, Insets Margins)
 }
 
 /// <summary>
+///     How the letters of a text are changed before it is measured and drawn (the <c>text-transform</c> style key).
+/// </summary>
+internal enum TextTransform
+{
+    /// <summary>The text is drawn as written.</summary>
+    None,
+
+    /// <summary>Every letter is drawn as a capital.</summary>
+    Uppercase,
+
+    /// <summary>Every letter is drawn in lower case.</summary>
+    Lowercase
+}
+
+/// <summary>
+///     Applies a <see cref="TextTransform"/> to text.
+/// </summary>
+/// <remarks>
+///     One place does the change so that headings, contents, table cells, captions, and page furniture all follow the
+///     same rule. The invariant culture is used so that the result never depends on the machine, which keeps the output
+///     identical for identical input; for the bundled fonts the change keeps the number of characters.
+/// </remarks>
+internal static class TextTransforms
+{
+    /// <summary>
+    ///     Changes the letters of a text as the transform says.
+    /// </summary>
+    /// <param name="text">The text. Must not be null.</param>
+    /// <param name="transform">The transform.</param>
+    /// <returns>The text unchanged for <see cref="TextTransform.None"/>, else the changed text.</returns>
+    public static string Apply(string text, TextTransform transform) => transform switch
+    {
+        TextTransform.Uppercase => text.ToUpperInvariant(),
+        TextTransform.Lowercase => text.ToLowerInvariant(),
+        _ => text
+    };
+}
+
+/// <summary>
 ///     How a run of text looks: typeface, size, weight, slant, color, and line spacing.
 /// </summary>
 /// <param name="Family">
@@ -134,7 +173,8 @@ internal sealed record PageSetup(double Width, double Height, Insets Margins)
 /// <param name="Italic"><see langword="true"/> for the italic face of the family.</param>
 /// <param name="Color">Text color.</param>
 /// <param name="LineHeight">Distance between baselines as a multiple of <paramref name="Size"/>.</param>
-internal sealed record TextStyle(string Family, double Size, bool Bold, bool Italic, Rgb Color, double LineHeight);
+/// <param name="Transform">How the letters are changed before the text is measured and drawn; none by default.</param>
+internal sealed record TextStyle(string Family, double Size, bool Bold, bool Italic, Rgb Color, double LineHeight, TextTransform Transform = TextTransform.None);
 
 /// <summary>
 ///     How a text block (a paragraph or heading) looks: its text style, the space around it, and its alignment.
@@ -152,6 +192,10 @@ internal sealed record TextStyle(string Family, double Size, bool Bold, bool Ita
 ///     The side of the page that a block of this style must start on (<c>start: recto</c> or <c>verso</c>), or
 ///     <see langword="null"/> for no requirement; a blank page is inserted when needed.
 /// </param>
+/// <param name="Indent">
+///     The offset of the entries of a table of contents level from the left edge of the content, in points; only the
+///     <c>toc-1</c> to <c>toc-6</c> styles carry it, and <see langword="null"/> means the step of the level.
+/// </param>
 internal sealed record BlockStyle(
     TextStyle Text,
     double SpaceBefore,
@@ -159,7 +203,8 @@ internal sealed record BlockStyle(
     TextAlignment Alignment,
     bool StartsPage = false,
     bool? KeepWithNext = null,
-    PageSide? StartSide = null);
+    PageSide? StartSide = null,
+    double? Indent = null);
 
 /// <summary>
 ///     How a code block looks.

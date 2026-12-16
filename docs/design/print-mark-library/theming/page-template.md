@@ -49,16 +49,21 @@ Header and footer:
 
 | Type | Fields |
 | --- | --- |
-| `SlotSet` | `Style`, `Rule` (on the content side), `Odd`, `Even`, `First` (rows or null), `SuppressFirst` |
+| `SlotSet` | `Style`, `Rule` (on the content side), `Odd`, `Even`, `First` (rows or null), `SuppressFirst`, `Inset` |
 | `SlotRow` | `Left`, `Center`, `Right` (cells or null), `Valign` (the alignment of cells that set none, or null) |
-| `SlotCell` | `Lines` (field templates), `Style`, `Box` (a badge), `Rule` (a line under the text), `Valign` (or null) |
+| `SlotCell` | `Lines` (field templates), `Style`, `Box` (a badge), `Rule` (a line under the text), `Valign`, `Align` |
+| `SlotInset` | `Left`, `Right` (points; positive moves the edge of the row inward, negative outward) |
 | `CellBox` | `Background`, `Padding`, `MinWidth`, `Width`, `Height`, `Radius` |
-| `RuleSpec` | `Style` (single or double), `Color`, `Thickness`, `Gap` |
+| `RuleSpec` | `Style` (single or double), `Color`, `Thickness`, `Gap`, `Offset` (points from the row, or null) |
 
 The vertical alignment of a cell (`ContentValign`, the same enumeration as the content placement) is the `Valign` of the
 cell when it has one, else the `Valign` of its row, else top. The binder fills the row `Valign` from the nearest of the
 `first`, `odd`, or `even` row, then `all`, then the `valign` written on the header or footer, so the order of
-precedence for a cell is: cell, row (`first`, `odd`, or `even` over `all`), `all`, header or footer, top.
+precedence for a cell is: cell, row (`first`, `odd`, or `even` over `all`), `all`, header or footer, top. The
+`Align` of a cell, the `Offset` of a rule, and the `Inset` of a header or footer are null when nothing was written, and
+the painter then keeps the position alignment of the cell (left, centered, right, a boxed cell centered), the default
+distance of the rule (3 points for the rule of the header or footer, 2 points under a cell), and the width of the
+content frame, so a template without these values is painted as before.
 
 Layers: `Layer` is an abstract record whose cases are added to and never changed. Every layer has an `Id` (for
 overriding it in a derived template), `Z` (under or over the content), `On` (recto or verso only, or both), `When` (a

@@ -15,7 +15,9 @@ for code.
 #### Data Model
 
 - **`RunStyle`**: how a stretch of text looks: face, size, color, underline, strikethrough, background, and the link
-  element it belongs to. Equal styles merge into one segment; faces and link elements compare by reference.
+  element it belongs to. Equal styles merge into one segment; faces and link elements compare by reference. The
+  `Transform` of the style (the `text-transform` of the style that made the run) is part of the equality, so runs that
+  differ in it stay in separate segments; the breaker itself never changes any text.
 - **`IInlineItem`**: marker interface of the input, implemented by `TextItem` (text in a style) and `ForcedBreak`.
 - **`LineSegment`**: text of one style on a line with its natural width.
 - **`TextLine`**: the segments of a line, its natural width, and `ExtraSpace` (points that justification adds to every

@@ -388,9 +388,99 @@ public class ThemeBinderTests
 
         // Assert: five errors and the default style
         Assert.Equal(5, Errors(diagnostics).Count);
-        Assert.Contains(diagnostics, d => d.Message.Contains("'borders' must be horizontal, grid, box, or none", StringComparison.Ordinal));
+        Assert.Contains(diagnostics, d => d.Message.Contains("'borders' must be horizontal, grid, box, vertical, or none", StringComparison.Ordinal));
         Assert.Equal(TableStyle.For(Baseline.Body.Text), theme.Table);
         Assert.Null(Bind("name: Plain\n", []).Table);
+    }
+
+    /// <summary>
+    ///     Proves that the new table keys bind to their values: the vertical border mode, the frame color (also by palette
+    ///     name), the vertical alignment, the first striped row, the percentage width, and that <c>full</c> and <c>auto</c>
+    ///     clear a percentage again.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_TableOptions_ReadValues()
+    {
+        // Arrange
+        const string yaml = """
+            palette: {frame: "#2F6B3A"}
+            styles:
+              table: {borders: vertical, outer-border-color: $frame, valign: bottom, stripe-start: odd, width: 62.5%}
+
+            """;
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var table = Bind(yaml, diagnostics).Table ?? throw new InvalidOperationException("The theme has no table style.");
+        var full = Bind("styles: {table: {width: 50%, borders: box}}\n", []).Table!;
+        var cleared = Bind("styles: {table: {width: 100%}}\n", []).Table!;
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.Equal((TableBorders.Vertical, Rgb.FromHex("#2F6B3A"), ContentValign.Bottom, StripeStart.Odd), (table.Borders, table.OuterColor, table.CellValign, table.StripeStart));
+        Assert.Equal((0.625, true), (table.WidthFraction, table.FullWidth));
+        Assert.Equal((0.5, TableBorders.Box), (full.WidthFraction, full.Borders));
+        Assert.Null(cleared.WidthFraction);
+        Assert.True(cleared.FullWidth);
+
+        // The frame color follows the color of the lines between cells until it is stated
+        Assert.Equal(table.BorderColor, Baseline.EffectiveTable.OuterColor);
+        Assert.Null(Baseline.EffectiveTable.OuterBorderColor);
+    }
+
+    /// <summary>
+    ///     Proves that a padding of one, two, or four numbers is read per side (as a list or as text), that equal pairs of
+    ///     sides are the symmetric padding the table always had, and that other shapes and values are errors that keep the
+    ///     default padding.
+    /// </summary>
+    [Theory]
+    [InlineData("4", 4, 4, 4, 4, true)]
+    [InlineData("[2, 6]", 2, 6, 2, 6, true)]
+    [InlineData("'1 2 3 4'", 1, 2, 3, 4, false)]
+    [InlineData("[1, 2, 3, 4]", 1, 2, 3, 4, false)]
+    [InlineData("[3, 5, 3, 5]", 3, 5, 3, 5, true)]
+    public void ThemeBinder_Bind_TablePadding_OneTwoOrFourValues_ArePerSide(string value, double top, double right, double bottom, double left, bool symmetric)
+    {
+        // Act
+        var diagnostics = new List<Diagnostic>();
+        var table = Bind($"styles: {{table: {{padding: {value}}}}}\n", diagnostics).Table!;
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.Equal((top, right, bottom, left), (table.PadTop, table.PadRight, table.PadBottom, table.PadLeft));
+        Assert.Equal(symmetric, table.CellPadding is null);
+    }
+
+    /// <summary>
+    ///     Proves that a wrong padding, width, alignment, stripe start, or frame color is an error with the file and line.
+    /// </summary>
+    [Theory]
+    [InlineData("padding: [1, 2, 3]", "'padding' must be one number, two")]
+    [InlineData("padding: [1, 2, 3, 4, 5]", "'padding' must be one number, two")]
+    [InlineData("padding: [1, 2, 3, 500]", "'padding' must be numbers from 0 to 100")]
+    [InlineData("padding: NaN", "'padding' must be numbers from 0 to 100")]
+    [InlineData("padding: [NaN, 2]", "'padding' must be numbers from 0 to 100")]
+    [InlineData("padding: [1, Infinity]", "'padding' must be numbers from 0 to 100")]
+    [InlineData("padding: '1 -Infinity'", "'padding' must be numbers from 0 to 100")]
+    [InlineData("padding: {top: 1}", "'padding' must be one number, two")]
+    [InlineData("width: 0%", "'width' must be full, auto, or a percentage")]
+    [InlineData("width: 101%", "'width' must be full, auto, or a percentage")]
+    [InlineData("width: 5em", "'width' must be full, auto, or a percentage")]
+    [InlineData("valign: center", "'valign' must be top, middle, or bottom")]
+    [InlineData("stripe-start: first", "'stripe-start' must be even or odd")]
+    [InlineData("outer-border-color: blue", "'outer-border-color' must be a color")]
+    public void ThemeBinder_Bind_TableOptions_InvalidValues_ReportAndKeepDefaults(string setting, string message)
+    {
+        // Act
+        var diagnostics = new List<Diagnostic>();
+        var theme = Bind($"styles:\n  table: {{{setting}}}\n", diagnostics);
+
+        // Assert
+        var error = Assert.Single(Errors(diagnostics));
+        Assert.Contains(message, error.Message, StringComparison.Ordinal);
+        Assert.Equal(DiagnosticCodes.ProjectFileProblem, error.Code);
+        Assert.Equal(3, error.Line);
+        Assert.Equal(TableStyle.For(Baseline.Body.Text), theme.Table);
     }
 
     /// <summary>
@@ -625,7 +715,7 @@ public class ThemeBinderTests
     [Fact]
     public void ThemeBinder_Bind_KeysOfLaterReleases_AreWarningsAndIgnored()
     {
-        // Arrange: two style keys that are not supported yet, beside one that is
+        // Arrange: one style key that is not supported yet (letter-spacing), beside two that are
         const string yaml = """
             styles:
               h1: {size: 20, letter-spacing: 1pt, text-transform: uppercase}
@@ -636,10 +726,11 @@ public class ThemeBinderTests
         var diagnostics = new List<Diagnostic>();
         var theme = Bind(yaml, diagnostics);
 
-        // Assert: two warnings with the later-feature code and no error, and the supported key is applied
-        Assert.Equal(2, diagnostics.Count(d => d.Code == DiagnosticCodes.LaterFeature && d.Severity == DiagnosticSeverity.Warning));
-        Assert.Equal(2, diagnostics.Count);
+        // Assert: one warning with the later-feature code and no error, and the supported keys are applied
+        Assert.Single(diagnostics, d => d.Code == DiagnosticCodes.LaterFeature && d.Severity == DiagnosticSeverity.Warning);
+        Assert.Single(diagnostics);
         Assert.Equal(20, theme.Headings[0].Text.Size);
+        Assert.Equal(TextTransform.Uppercase, theme.Headings[0].Text.Transform);
     }
 
     /// <summary>
@@ -1110,5 +1201,566 @@ public class ThemeBinderTests
         Assert.All(errors, error => Assert.Contains("valign", error.Message, StringComparison.Ordinal));
         var row = theme.Templates["default"].Footer!.Odd!;
         Assert.Equal(ContentValign.Top, row.Left!.Valign);
+    }
+
+    /// <summary>
+    ///     Proves that the offset of a header or footer rule and of a cell rule is read in absolute units from 0 to 200
+    ///     points, that it is unset when it is not written, and that a layer rule does not know the key.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_RuleOffset_RangeAndUnits()
+    {
+        // Arrange
+        const string yaml = """
+            page-templates:
+              default:
+                header:
+                  rule: {offset: 10pt}
+                  all: {left: {text: L, rule: {offset: 0.1in}}}
+                footer:
+                  rule: {thickness: 1pt}
+                  all: {left: {text: L, rule: {offset: 2mm}}}
+
+            """;
+
+        // Act
+        var diagnostics = new List<Diagnostic>();
+        var theme = Bind(yaml, diagnostics);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        var template = theme.Templates["default"];
+        Assert.Equal(10, template.Header!.Rule!.Offset);
+        Assert.Equal(7.2, template.Header.Odd!.Left!.Rule!.Offset!.Value, 0.001);
+        Assert.Null(template.Footer!.Rule!.Offset);
+        Assert.Equal(2 * 72 / 25.4, template.Footer.Odd!.Left!.Rule!.Offset!.Value, 0.001);
+        Assert.Null(new RuleSpec(RuleLineStyle.Single, new Rgb(0, 0, 0), 1, 0).Offset);
+
+        // Act: values outside the range, relative units, and text
+        foreach (var bad in new[] { "-1pt", "201pt", "5%", "1em", "wide" })
+        {
+            var badDiagnostics = new List<Diagnostic>();
+            var badTheme = Bind($"page-templates: {{default: {{header: {{rule: {{offset: \"{bad}\"}}, all: {{left: x}}}}}}}}\n", badDiagnostics);
+            var error = Assert.Single(Errors(badDiagnostics));
+            Assert.Equal((DiagnosticCodes.ProjectFileProblem, Source, 2), (error.Code, error.Source, error.Line ?? 0));
+            Assert.Contains("offset", error.Message, StringComparison.Ordinal);
+            Assert.Null(badTheme.Templates["default"].Header!.Rule!.Offset);
+        }
+
+        // Act: a rule layer has no offset
+        var layerDiagnostics = new List<Diagnostic>();
+        Bind("page-templates:\n  default:\n    layers:\n      - {id: r, kind: rule, offset: 4pt, box: {left: 0, right: 0, top: 10}}\n", layerDiagnostics);
+        Assert.Contains(layerDiagnostics, d => d.Code == DiagnosticCodes.UnknownKey && d.Message.Contains("offset", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Proves that the inset of a header or footer is read as one length (both sides) or a map of left and right (a
+    ///     missing side is zero), that negative values are accepted, and that a relative unit, a value beyond 200 points,
+    ///     and an unknown side are errors with the file and line.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_Inset_SingleOrMapAndNegative()
+    {
+        // Arrange
+        const string yaml = """
+            page-templates:
+              default:
+                header:
+                  inset: 12pt
+                  all: {left: x}
+                footer:
+                  inset: {left: -6pt, right: 0.5in}
+                  all: {left: x}
+              body:
+                header: {inset: {right: 4mm}, all: {left: x}}
+
+            """;
+
+        // Act
+        var diagnostics = new List<Diagnostic>();
+        var theme = Bind(yaml, diagnostics);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.Equal(new SlotInset(12, 12), theme.Templates["default"].Header!.Inset);
+        Assert.Equal(new SlotInset(-6, 36), theme.Templates["default"].Footer!.Inset);
+        var body = theme.Templates["body"].Header!.Inset!;
+        Assert.Equal(0, body.Left);
+        Assert.Equal(4 * 72 / 25.4, body.Right, 0.001);
+        Assert.Null(Bind("page-templates: {default: {header: {all: {left: x}}}}\n", []).Templates["default"].Header!.Inset);
+
+        // Act: each of these is one error at line 2 and leaves the inset unset or zero on that side
+        foreach (var bad in new[] { "5%", "2em", "201pt", "-300pt", "wide" })
+        {
+            var badDiagnostics = new List<Diagnostic>();
+            Bind($"page-templates: {{default: {{header: {{inset: \"{bad}\", all: {{left: x}}}}}}}}\n", badDiagnostics);
+            var error = Assert.Single(Errors(badDiagnostics));
+            Assert.Equal((DiagnosticCodes.ProjectFileProblem, Source, 2), (error.Code, error.Source, error.Line ?? 0));
+            Assert.Contains("inset", error.Message, StringComparison.Ordinal);
+        }
+
+        var sideDiagnostics = new List<Diagnostic>();
+        var sideTheme = Bind("page-templates: {default: {header: {inset: {left: 3pt, right: 5%, top: 2pt}, all: {left: x}}}}\n", sideDiagnostics);
+        Assert.Single(Errors(sideDiagnostics));
+        Assert.Contains(sideDiagnostics, d => d.Code == DiagnosticCodes.UnknownKey && d.Message.Contains("top", StringComparison.Ordinal));
+        Assert.Equal(new SlotInset(3, 0), sideTheme.Templates["default"].Header!.Inset);
+    }
+
+    /// <summary>
+    ///     Proves that a header or footer cell reads its alignment (left, center, or right), leaves it unset when none is
+    ///     written, and reports justify or any other word as an error with its line.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_CellAlign_LeftCenterRightAndInvalid()
+    {
+        // Arrange
+        const string yaml = """
+            page-templates:
+              default:
+                header:
+                  all:
+                    left: {text: A, align: right}
+                    center: {text: B, align: left}
+                    right: {text: C, align: center}
+                footer:
+                  all:
+                    left: {text: A}
+                    right: plain
+
+            """;
+
+        // Act
+        var diagnostics = new List<Diagnostic>();
+        var theme = Bind(yaml, diagnostics);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        var header = theme.Templates["default"].Header!.Odd!;
+        Assert.Equal(TextAlignment.Right, header.Left!.Align);
+        Assert.Equal(TextAlignment.Left, header.Center!.Align);
+        Assert.Equal(TextAlignment.Center, header.Right!.Align);
+        var footer = theme.Templates["default"].Footer!.Odd!;
+        Assert.Null(footer.Left!.Align);
+        Assert.Null(footer.Right!.Align);
+
+        // Act: justify and other words
+        foreach (var bad in new[] { "justify", "middle" })
+        {
+            var badDiagnostics = new List<Diagnostic>();
+            var badTheme = Bind($"page-templates: {{default: {{header: {{all: {{left: {{text: A, align: {bad}}}}}}}}}}}\n", badDiagnostics);
+            var error = Assert.Single(Errors(badDiagnostics));
+            Assert.Equal((DiagnosticCodes.ProjectFileProblem, Source, 2), (error.Code, error.Source, error.Line ?? 0));
+            Assert.Contains("align", error.Message, StringComparison.Ordinal);
+            Assert.Null(badTheme.Templates["default"].Header!.Odd!.Left!.Align);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that <c>header: inherit</c> and <c>footer: inherit</c> take the header and footer of the parent template
+    ///     in place of the <c>none</c> that the built-in cover and contents templates carry, and that a template that does
+    ///     not say it keeps having none.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_InheritKeyword_ReplacesBuiltInNone()
+    {
+        // Arrange: a cover that inherits the body and takes its header only, a contents template that takes both,
+        // and a contents-like template that says nothing
+        const string yaml = """
+            page-templates:
+              body:
+                header: {all: {left: Orchard}}
+                footer: {all: {right: Lane}}
+              cover:
+                inherits: body
+                header: inherit
+              toc:
+                inherits: body
+                header: inherit
+                footer: inherit
+              plain-cover:
+                inherits: body
+                header: none
+
+            """;
+
+        // Act
+        var diagnostics = new List<Diagnostic>();
+        var theme = Bind(yaml, diagnostics);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.Equal(["Orchard"], theme.Templates["cover"].Header!.Odd!.Left!.Lines);
+        Assert.Null(theme.Templates["cover"].Footer);
+        Assert.Equal(["Orchard"], theme.Templates["toc"].Header!.Odd!.Left!.Lines);
+        Assert.Equal(["Lane"], theme.Templates["toc"].Footer!.Odd!.Right!.Lines);
+        Assert.Null(theme.Templates["plain-cover"].Header);
+        Assert.Equal(["Lane"], theme.Templates["plain-cover"].Footer!.Odd!.Right!.Lines);
+
+        // Assert: without the word the built-in none stays, as it always did
+        var without = Bind("page-templates:\n  body: {header: {all: {left: Orchard}}}\n  cover: {inherits: body}\n", []);
+        Assert.Null(without.Templates["cover"].Header);
+    }
+
+    /// <summary>
+    ///     Proves that <c>inherit</c> is an error with its file and line where no template supplies a header or footer: on
+    ///     the default template, or on a template whose parent is not defined.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_InheritKeyword_WithoutParent_Reports()
+    {
+        // Arrange
+        const string onDefault = "page-templates:\n  default:\n    header: inherit\n";
+        const string unknownParent = "page-templates:\n  cover:\n    inherits: nowhere\n    footer: inherit\n";
+
+        // Act
+        var defaultDiagnostics = new List<Diagnostic>();
+        var theme = Bind(onDefault, defaultDiagnostics);
+        var parentDiagnostics = new List<Diagnostic>();
+        Bind(unknownParent, parentDiagnostics);
+
+        // Assert
+        var error = Assert.Single(Errors(defaultDiagnostics));
+        Assert.Equal((DiagnosticCodes.ProjectFileProblem, Source, 4), (error.Code, error.Source, error.Line ?? 0));
+        Assert.Contains("inherit", error.Message, StringComparison.Ordinal);
+        Assert.Null(theme.Templates["default"].Header);
+        Assert.Contains(Errors(parentDiagnostics), d => d.Code == DiagnosticCodes.ProjectFileProblem && d.Line == 5 && d.Message.Contains("inherit", StringComparison.Ordinal));
+        Assert.Contains(Errors(parentDiagnostics), d => d.Code == DiagnosticCodes.UnknownTemplate);
+    }
+
+    /// <summary>
+    ///     Proves that <c>inherit</c> is an error with its file and line where the parent has no header or footer to give:
+    ///     the parent says <c>none</c>, or the parent's own <c>inherit</c> found nothing, and that the other slot of the same
+    ///     template still resolves.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_InheritKeyword_ParentWithoutThatSlot_Reports()
+    {
+        // Arrange: the body has a header and no footer; "quiet" has no header; each child asks for what its parent lacks
+        const string yaml = """
+            page-templates:
+              body:
+                header: {all: {left: Orchard}}
+                footer: none
+              quiet:
+                inherits: body
+                header: none
+              cover:
+                inherits: body
+                header: inherit
+                footer: inherit
+              toc:
+                inherits: quiet
+                header: inherit
+            """;
+
+        // Act
+        var diagnostics = new List<Diagnostic>();
+        var theme = Bind(yaml, diagnostics);
+
+        // Assert: the footer of the cover (parent says none) and the header of the contents (parent says none) are errors
+        var errors = Errors(diagnostics);
+        Assert.Equal([12, 15], errors.Select(error => error.Line ?? 0).Order());
+        Assert.All(errors, error => Assert.Equal((DiagnosticCodes.ProjectFileProblem, Source), (error.Code, error.Source)));
+        Assert.All(errors, error => Assert.Contains("inherit", error.Message, StringComparison.Ordinal));
+
+        // Assert: the slot that the parent can give still resolves, and the others stay without furniture
+        Assert.Equal(["Orchard"], theme.Templates["cover"].Header!.Odd!.Left!.Lines);
+        Assert.Null(theme.Templates["cover"].Footer);
+        Assert.Null(theme.Templates["toc"].Header);
+    }
+
+    /// <summary>
+    ///     Proves that <c>inherit</c> on a template whose parent has no header or footer key at all (the parent is a
+    ///     template of the theme file that the built-in theme knows no slot for) is reported at the entry, not skipped.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_InheritKeyword_ParentWithoutKey_Reports()
+    {
+        // Arrange: the tree has no built-in layer, so the parent has no header key at all
+        var tree = ThemeLayers.FromText("printmark-theme: 1\npage-templates:\n  default:\n    size: letter\n  cover:\n    inherits: default\n    header: inherit\n", Source, []);
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var theme = ThemeBinder.Bind(tree!, diagnostics);
+
+        // Assert
+        var error = Assert.Single(Errors(diagnostics));
+        Assert.Equal((DiagnosticCodes.ProjectFileProblem, Source, 7), (error.Code, error.Source, error.Line ?? 0));
+        Assert.Null(theme.Templates["cover"].Header);
+    }
+
+    /// <summary>
+    ///     Proves that <c>page-numbers</c> and the connector of the table of contents are read, that <c>levels</c> accepts
+    ///     a list, one level, or <c>all</c>, that the color is optional, and that the defaults hold when they are missing.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_TocPageNumbersAndConnector_ReadValues()
+    {
+        // Act
+        var diagnostics = new List<Diagnostic>();
+        var listed = Bind("navigation:\n  toc:\n    connector: {glyph: \"└\", color: \"#112233\", levels: [4, 2, 4]}\n", diagnostics);
+        var single = Bind("navigation: {toc: {page-numbers: true, connector: {glyph: \"-\", levels: 3}}}\n", diagnostics);
+        var all = Bind("navigation: {toc: {connector: {glyph: \"-\", levels: all}}}\n", diagnostics);
+        var defaults = Bind("navigation: {toc: {connector: {glyph: \"-\"}}}\n", diagnostics);
+        var off = Bind("navigation: {toc: {page-numbers: false}}\n", diagnostics);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.Equal(new TocConnector("└", Rgb.FromHex("#112233"), [2, 4]), listed.Navigation.Toc.Connector);
+        Assert.True(listed.Navigation.Toc.PageNumbers);
+        Assert.Equal([3], single.Navigation.Toc.Connector!.Levels);
+        Assert.Null(single.Navigation.Toc.Connector.Color);
+        Assert.Equal([1, 2, 3, 4, 5, 6], all.Navigation.Toc.Connector!.Levels);
+        Assert.Equal([2, 3, 4, 5, 6], defaults.Navigation.Toc.Connector!.Levels);
+        Assert.False(off.Navigation.Toc.PageNumbers);
+        Assert.Null(off.Navigation.Toc.Connector);
+        Assert.Equal(Baseline.Navigation.Toc, Bind("name: Plain\n", []).Navigation.Toc);
+    }
+
+    /// <summary>
+    ///     Proves that a wrong value of <c>page-numbers</c> or of the connector is an error with file and line, and that the
+    ///     value in effect stays: a glyph that is missing, empty, longer than one character, a space, or a control
+    ///     character, and levels outside 1 to 6.
+    /// </summary>
+    [Theory]
+    [InlineData("page-numbers: yes", 4, "'page-numbers'")]
+    [InlineData("connector: {color: \"#112233\"}", 4, "'glyph'")]
+    [InlineData("connector: {glyph: \"\"}", 4, "'glyph'")]
+    [InlineData("connector: {glyph: \"ab\"}", 4, "'glyph'")]
+    [InlineData("connector: {glyph: \" \"}", 4, "'glyph'")]
+    [InlineData("connector: {glyph: \"-\", levels: [0]}", 4, "'levels'")]
+    [InlineData("connector: {glyph: \"-\", levels: [7]}", 4, "'levels'")]
+    [InlineData("connector: {glyph: \"-\", levels: first}", 4, "'levels'")]
+    [InlineData("connector: {glyph: \"-\", color: red}", 4, "'color'")]
+    [InlineData("connector: dots", 4, "'connector'")]
+    public void ThemeBinder_Bind_TocPageNumbersAndConnector_InvalidValues_Report(string line, int expectedLine, string expectedName)
+    {
+        // Arrange
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var theme = Bind($"navigation:\n  toc:\n    {line}\n", diagnostics);
+
+        // Assert: one error naming the key, at its line; the built-in look stays
+        var error = Assert.Single(Errors(diagnostics));
+        Assert.Equal((DiagnosticCodes.ProjectFileProblem, Source, expectedLine), (error.Code, error.Source, error.Line ?? 0));
+        Assert.Contains(expectedName, error.Message, StringComparison.Ordinal);
+        Assert.True(theme.Navigation.Toc.PageNumbers);
+        Assert.Null(theme.Navigation.Toc.Connector);
+    }
+
+    /// <summary>
+    ///     Proves that an empty list of connector levels is an error that keeps the connector in effect (a connector that
+    ///     applies to no level could never draw), while one level, a list, and <c>all</c> stay valid.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_TocConnector_EmptyLevels_ReportsAndKeepsConnector()
+    {
+        // Act
+        var diagnostics = new List<Diagnostic>();
+        var theme = Bind("navigation:\n  toc:\n    connector: {glyph: \"-\", levels: []}\n", diagnostics);
+        var oneLevel = Bind("navigation: {toc: {connector: {glyph: \"-\", levels: [1]}}}\n", []);
+
+        // Assert: one error at the line of the levels, no connector (the built-in look is the connector in effect)
+        var error = Assert.Single(Errors(diagnostics));
+        Assert.Equal((DiagnosticCodes.ProjectFileProblem, Source, 4), (error.Code, error.Source, error.Line ?? 0));
+        Assert.Contains("'levels'", error.Message, StringComparison.Ordinal);
+        Assert.Null(theme.Navigation.Toc.Connector);
+        Assert.Equal([1], oneLevel.Navigation.Toc.Connector!.Levels);
+    }
+
+    /// <summary>
+    ///     Proves that a connector with several wrong members reports every one of them (the glyph, the color, and the
+    ///     levels), each at its own line, and keeps the connector in effect.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_TocConnector_SeveralWrongMembers_ReportEachOne()
+    {
+        // Arrange
+        const string yaml = """
+            navigation:
+              toc:
+                connector:
+                  glyph: ab
+                  color: red
+                  levels: [0, 2]
+            """;
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var theme = Bind(yaml, diagnostics);
+
+        // Assert: the glyph, the color, and the levels, each at its own line
+        var errors = Errors(diagnostics);
+        Assert.Equal(3, errors.Count);
+        Assert.Equal([5, 6, 7], errors.Select(error => error.Line ?? 0).Order());
+        Assert.Contains(errors, error => error.Message.Contains("'glyph'", StringComparison.Ordinal));
+        Assert.Contains(errors, error => error.Message.Contains("'color'", StringComparison.Ordinal));
+        Assert.Contains(errors, error => error.Message.Contains("level", StringComparison.Ordinal));
+        Assert.Null(theme.Navigation.Toc.Connector);
+    }
+
+    /// <summary>
+    ///     Proves that the contents indent of a level (<c>toc-1</c> to <c>toc-6</c>) accepts 0 to 400 points and nothing
+    ///     beyond, while the step between levels (<c>navigation.toc.indent</c>) accepts 0 to 200 points: the boundary values
+    ///     are accepted and the next value is an error with the file and line.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_TocIndent_Boundaries_LevelAllows400AndStepAllows200()
+    {
+        // Act
+        var diagnostics = new List<Diagnostic>();
+        var accepted = Bind("styles: {toc-1: {indent: 0}, toc-2: {indent: 400}}\nnavigation: {toc: {indent: 200}}\n", diagnostics);
+        var tooLevel = new List<Diagnostic>();
+        var levelTheme = Bind("styles:\n  toc-3: {indent: 400.5}\n", tooLevel);
+        var tooStep = new List<Diagnostic>();
+        var stepTheme = Bind("navigation:\n  toc: {indent: 201}\n", tooStep);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.Equal((0d, 400d), (accepted.GetTocEntryStyle(1).Indent!.Value, accepted.GetTocEntryStyle(2).Indent!.Value));
+        Assert.Equal(200, accepted.Navigation.Toc.Indent);
+        var levelError = Assert.Single(Errors(tooLevel));
+        Assert.Equal((DiagnosticCodes.ProjectFileProblem, 3), (levelError.Code, levelError.Line ?? 0));
+        Assert.Contains("0 to 400", levelError.Message, StringComparison.Ordinal);
+        Assert.Null(levelTheme.GetTocEntryStyle(3).Indent);
+        var stepError = Assert.Single(Errors(tooStep));
+        Assert.Equal((DiagnosticCodes.ProjectFileProblem, 3), (stepError.Code, stepError.Line ?? 0));
+        Assert.Contains("0 to 200", stepError.Message, StringComparison.Ordinal);
+        Assert.Equal(Baseline.Navigation.Toc.Indent, stepTheme.Navigation.Toc.Indent);
+    }
+
+    /// <summary>
+    ///     Proves that <c>indent</c> of a contents level style is an absolute offset between 0 and 400 points, that it is
+    ///     read for each of the six levels, that a value outside the range is an error that keeps the step, and that the
+    ///     title style does not take it.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_TocLevelIndent_ReadsOffsetAndRejectsBadValues()
+    {
+        // Arrange
+        const string yaml = """
+            styles:
+              toc-1: {indent: 0}
+              toc-2: {indent: 12.5}
+              toc-3: {indent: 400}
+              toc-4: {indent: -1}
+              toc-5: {indent: wide}
+              toc-6: {size: 9}
+              toc-title: {indent: 3}
+              h2: {indent: 3}
+            """;
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var theme = Bind(yaml, diagnostics);
+
+        // Assert: the three good values, no value where it was wrong or not given
+        Assert.Equal(new double?[] { 0, 12.5, 400 }, new[] { 1, 2, 3 }.Select(level => theme.GetTocEntryStyle(level).Indent));
+        Assert.All(new[] { 4, 5, 6 }, level => Assert.Null(theme.GetTocEntryStyle(level).Indent));
+        Assert.Equal(9, theme.GetTocEntryStyle(6).Text.Size);
+
+        // Assert: the two bad values are errors at their lines; the keys of the title and of a heading are unknown keys
+        var errors = Errors(diagnostics);
+        Assert.Equal([6, 7], errors.Select(error => error.Line ?? 0));
+        Assert.All(errors, error => Assert.Contains("'indent'", error.Message, StringComparison.Ordinal));
+        var unknown = diagnostics.Where(d => d.Code == DiagnosticCodes.UnknownKey).Select(d => d.Line ?? 0).Order().ToList();
+        Assert.Equal([9, 10], unknown);
+    }
+
+    /// <summary>
+    ///     Proves that <c>text-transform</c> reads <c>none</c>, <c>uppercase</c>, and <c>lowercase</c> on a body, heading,
+    ///     custom, table, and caption style, keeps the inherited value when it is not given, and reports any other value
+    ///     with file and line.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_TextTransform_ReadsValuesAndReportsInvalid()
+    {
+        // Arrange
+        const string yaml = """
+            styles:
+              body: {text-transform: uppercase}
+              h1: {text-transform: lowercase}
+              h2: {size: 20}
+              label: {text-transform: uppercase}
+              table: {text-transform: lowercase}
+              caption: {text-transform: none}
+              h3: {text-transform: capitalize}
+              h4: {text-transform: 3}
+            """;
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var theme = Bind(yaml, diagnostics);
+
+        // Assert
+        Assert.Equal(TextTransform.Uppercase, theme.Body.Text.Transform);
+        Assert.Equal(TextTransform.Lowercase, theme.Headings[0].Text.Transform);
+        Assert.Equal(TextTransform.None, theme.Headings[1].Text.Transform);
+        Assert.Equal(TextTransform.Uppercase, theme.Styles["label"].Text.Transform);
+        Assert.Equal(TextTransform.Lowercase, theme.EffectiveTable.Text.Transform);
+        Assert.Equal(TextTransform.None, theme.EffectiveCaption.Block.Text.Transform);
+        Assert.Equal(TextTransform.None, theme.Headings[2].Text.Transform);
+
+        // Assert: both wrong values are errors at their lines, naming the three words; nothing is a later-feature note
+        var errors = Errors(diagnostics);
+        Assert.Equal([9, 10], errors.Select(error => error.Line ?? 0));
+        Assert.All(errors, error => Assert.Equal(DiagnosticCodes.ProjectFileProblem, error.Code));
+        Assert.All(errors, error => Assert.Contains("none, uppercase, or lowercase", error.Message, StringComparison.Ordinal));
+        Assert.DoesNotContain(diagnostics, d => d.Code == DiagnosticCodes.LaterFeature);
+    }
+
+    /// <summary>
+    ///     Proves that the table and caption styles that a theme does not state follow the body style including its
+    ///     <c>text-transform</c>, and that a table style that states only another key keeps the transform of the body.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_TextTransform_OnBodyOnly_TableAndCaptionFollowTheBody()
+    {
+        // Act
+        var diagnostics = new List<Diagnostic>();
+        var bodyOnly = Bind("styles:\n  body: {text-transform: uppercase}\n", diagnostics);
+        var partial = Bind("styles:\n  body: {text-transform: lowercase}\n  table: {size: 11}\n  caption: {size: 11}\n", diagnostics);
+        var overridden = Bind("styles:\n  body: {text-transform: uppercase}\n  table: {text-transform: none}\n", diagnostics);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.Equal(TextTransform.Uppercase, bodyOnly.EffectiveTable.Text.Transform);
+        Assert.Equal(TextTransform.Uppercase, bodyOnly.EffectiveCaption.Block.Text.Transform);
+        Assert.Equal((TextTransform.Lowercase, 11d), (partial.EffectiveTable.Text.Transform, partial.EffectiveTable.Text.Size));
+        Assert.Equal(TextTransform.Lowercase, partial.EffectiveCaption.Block.Text.Transform);
+        Assert.Equal(TextTransform.None, overridden.EffectiveTable.Text.Transform);
+        Assert.Equal(TextTransform.Uppercase, overridden.EffectiveCaption.Block.Text.Transform);
+    }
+
+    /// <summary>
+    ///     Proves that the styles that never change their text (code, quote, list, rule, and link) do not take
+    ///     <c>text-transform</c>: the key is an unknown key with its line, as any other unsupported key, and
+    ///     <c>letter-spacing</c> is still reported as a key of a later release.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_TextTransform_OnStylesThatNeverChangeText_IsUnknownKey()
+    {
+        // Arrange
+        const string yaml = """
+            styles:
+              code: {text-transform: uppercase}
+              quote: {text-transform: uppercase}
+              list: {text-transform: uppercase}
+              rule: {text-transform: uppercase}
+              link: {text-transform: uppercase}
+              body: {letter-spacing: 1pt}
+            """;
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var theme = Bind(yaml, diagnostics);
+
+        // Assert
+        Assert.Equal([3, 4, 5, 6, 7], diagnostics.Where(d => d.Code == DiagnosticCodes.UnknownKey).Select(d => d.Line ?? 0));
+        var later = Assert.Single(diagnostics, d => d.Code == DiagnosticCodes.LaterFeature);
+        Assert.Contains("letter-spacing", later.Message, StringComparison.Ordinal);
+        Assert.Equal(TextTransform.None, theme.Code.Text.Transform);
+        Assert.Equal(TextTransform.None, theme.Body.Text.Transform);
     }
 }

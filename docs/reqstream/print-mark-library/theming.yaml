@@ -494,6 +494,106 @@ sections:
               - PrintMark-PageTemplate-CellValign
               - PrintMark-ThemeBinder-CellValign
 
+          - id: PrintMark-Theming-HeaderFooterGeometry
+            title: >-
+              The Theming subsystem shall let a theme give the rule of a header or footer and the rule of a cell an
+              offset from the row, give a header or footer an inset (one length for both sides, or a left and a right
+              length, each from -200 to 200 points), and give a header or footer cell an alignment (left, center, or
+              right), in absolute units, and shall report an offset or inset in a relative unit or out of its range, and
+              any other alignment, as an error (PM0012) with its file and line.
+            justification: |
+              Authors state the geometry where the header is written, with the same units and error rules as every other
+              length of a theme; a relative unit has no reference in a running header, and a misspelled or unsupported
+              value must be found.
+            tests:
+              - ThemingSubsystem_HeaderFooter_OffsetInsetAlignAndInherit_BindFromThemeFiles
+              - ThemingSubsystem_HeaderFooter_InvalidValues_ReportFileAndLine
+            children:
+              - PrintMark-PageTemplate-RuleOffset
+              - PrintMark-PageTemplate-SlotInset
+              - PrintMark-PageTemplate-CellAlign
+              - PrintMark-ThemeBinder-RuleOffset
+              - PrintMark-ThemeBinder-HeaderFooterInset
+              - PrintMark-ThemeBinder-CellAlign
+
+          - id: PrintMark-Theming-CoverFurnitureInherit
+            title: >-
+              The Theming subsystem shall let a page template say header: inherit or footer: inherit, so that the
+              template takes the header or footer of the template it inherits in place of a none that a lower layer of
+              the theme (the built-in cover and contents templates) wrote for the same template name, shall keep that
+              none for a template that does not say it, and shall report the word, with its file and line, where no
+              template supplies a header or footer (the template has no parent, or the parent has none).
+            justification: |
+              Themes layer by template name, so a cover that inherits the body would otherwise keep the absence of
+              furniture of the built-in cover with no way to remove it; making the choice a word of the template keeps
+              every existing theme as it is.
+            tests:
+              - ThemingSubsystem_HeaderFooter_OffsetInsetAlignAndInherit_BindFromThemeFiles
+              - ThemingSubsystem_HeaderFooter_InvalidValues_ReportFileAndLine
+              - ThemingSubsystem_HeaderFooter_InheritOnContentsTemplate_TakesTheParentFurnitureOrReports
+            children:
+              - PrintMark-ThemeBinder-InheritFurniture
+
+          - id: PrintMark-Theming-TocPresentationKeys
+            title: >-
+              The Theming subsystem shall let a theme switch the page labels of the table of contents and the lists on
+              or off (navigation.toc.page-numbers), choose a connector (none, or a glyph of one printable character with
+              an optional color and the levels from 1 to 6 or all that get it), and give each level of the contents
+              (toc-1 to toc-6) an absolute indent from 0 to 400 points, keep the built-in look for every key that is not
+              stated, and report any other value, with its file and line, as an error (PM0012), keeping the connector of
+              the built-in look (none) in effect when a member of a connector is wrong, whichever layer of the theme
+              wrote the wrong member (the layers are merged key by key before the values are read).
+            justification: |
+              Authors state how the contents look where the theme states every other look, with the same checks; a
+              wrong value must be found where it was written and must not change the look silently.
+            tests:
+              - ThemingSubsystem_Navigation_TocPresentationKeys_BindFromThemeFiles
+              - ThemingSubsystem_Navigation_TocPresentationKeys_InvalidValuesReportFileAndLine
+              - ThemingSubsystem_Navigation_TocConnector_LayeredOverrides_RecoverToTheBuiltInLook
+            children:
+              - PrintMark-ThemeBinder-TocPresentation
+              - PrintMark-ThemeBinder-TocLevelIndent
+              - PrintMark-Theme-TocConnectorStyle
+
+          - id: PrintMark-Theming-TextTransform
+            title: >-
+              The Theming subsystem shall let a theme give a body, heading, contents, furniture, custom, table, or
+              caption style a text-transform of none, uppercase, or lowercase, carry it with the text style (the
+              contents title follows h1, a contents level, the table, and the caption follow the body style when they do
+              not state their own), keep none for every style that does not state it, report any other value as an error
+              (PM0012) with its file and line, and report the key on the code, quote, list, rule, and link styles as an
+              unknown key.
+            justification: |
+              The key is a general property of a text style that a theme may already write, so it must work where text
+              is set and be refused where the text must never change; a key of a later release is no longer reported as
+              unsupported.
+            tests:
+              - ThemingSubsystem_TextTransform_BindsOnBlockTableAndCaption_NotOnCode
+              - ThemingSubsystem_TextTransform_ContentsAndCustomStyles_BindAndInherit
+            children:
+              - PrintMark-ThemeBinder-TextTransform
+              - PrintMark-Theme-TextTransform
+
+          - id: PrintMark-Theming-TableOptions
+            title: >-
+              The Theming subsystem shall let a theme give the table style one of the border modes horizontal (the
+              default, unchanged), grid, box, none, or vertical (the added mode), a color for the frame
+              (outer-border-color, a color or a palette name), a vertical alignment of the cell text (top, middle, or
+              bottom), the first striped body row (even or odd), a
+              padding of one number, two (vertical, horizontal), or four (top, right, bottom, left) from 0 to 100
+              points, and a width of full, auto, or a percentage greater than 0 and at most 100, keep the look of a
+              table that states none of them, and report any other value as an error (PM0012) with its file and line.
+            justification: |
+              A table is designed once in the theme and every table of the document follows; a wrong value must be found
+              where it was written and must never change the table silently.
+            tests:
+              - ThemingSubsystem_Table_NewKeys_BindFromThemeFiles
+              - ThemingSubsystem_Table_NewKeys_InvalidValuesReportFileAndLine
+            children:
+              - PrintMark-ThemeBinder-TableBorderModes
+              - PrintMark-ThemeBinder-TableOptions
+              - PrintMark-Theme-TableStyleOptions
+
           - id: PrintMark-Theming-HeadingNumbers
             title: >-
               The Theming subsystem shall let a theme switch heading numbers on or off with a format and a depth.

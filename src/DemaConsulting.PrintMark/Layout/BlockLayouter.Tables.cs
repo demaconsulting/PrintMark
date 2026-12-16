@@ -47,7 +47,7 @@ internal sealed partial class BlockLayouter
     {
         var style = _theme.EffectiveTable;
         var captionStyle = _theme.EffectiveCaption;
-        var padHorizontal = style.PaddingHorizontal;
+        var padSides = style.PadLeft + style.PadRight;
 
         var tableNode = new StructureNode(StructureKind.Table, parent);
         var headNode = table.Header.Count > 0 ? new StructureNode(StructureKind.TableHead, tableNode) : null;
@@ -86,14 +86,15 @@ internal sealed partial class BlockLayouter
         foreach (var cell in plans.SelectMany(plan => plan.Cells))
         {
             var (min, max) = LineBreaker.NaturalWidths(cell.Items);
-            measures.Add(new TableLayouter.CellMeasure(cell.Column, cell.Span, min + (2 * padHorizontal), max + (2 * padHorizontal)));
+            measures.Add(new TableLayouter.CellMeasure(cell.Column, cell.Span, min + padSides, max + padSides));
         }
 
-        var (minWidths, maxWidths) = TableLayouter.MeasureColumns(columnCount, measures, (2 * padHorizontal) + 1);
+        var (minWidths, maxWidths) = TableLayouter.MeasureColumns(columnCount, measures, padSides + 1);
         var relative = table.Columns.Count == columnCount && table.Columns.All(column => column.RelativeWidth is > 0)
             ? table.Columns.Select(column => column.RelativeWidth).ToArray()
             : null;
-        var widths = TableLayouter.AllocateWidths(minWidths, maxWidths, relative, frame.Width, style.FullWidth, out var squeezed);
+        var available = style.WidthFraction is { } fraction ? frame.Width * fraction : frame.Width;
+        var widths = TableLayouter.AllocateWidths(minWidths, maxWidths, relative, available, style.FullWidth, out var squeezed);
         if (squeezed)
         {
             _diagnostics.Add(new Diagnostic(
@@ -300,8 +301,10 @@ internal sealed partial class BlockLayouter
         double gapBefore,
         TableFlow flow)
     {
-        var padV = style.PaddingVertical;
-        var padH = style.PaddingHorizontal;
+        var padTop = style.PadTop;
+        var padBottom = style.PadBottom;
+        var padLeft = style.PadLeft;
+        var padRight = style.PadRight;
         var tableX = columnX[0];
         var tableWidth = columnX[^1] - tableX;
         var lineHeight = text.LineHeight * text.Size;
@@ -312,7 +315,7 @@ internal sealed partial class BlockLayouter
         foreach (var cell in plan.Cells)
         {
             var cellWidth = columnX[cell.Column + cell.Span] - columnX[cell.Column];
-            wrapped.Add(LineBreaker.Break(cell.Items, Math.Max(cellWidth - (2 * padH), 1), false));
+            wrapped.Add(LineBreaker.Break(cell.Items, Math.Max(cellWidth - (padLeft + padRight), 1), false));
         }
 
         var count = Math.Max(1, wrapped.Max(lines => lines.Count));
@@ -325,7 +328,7 @@ internal sealed partial class BlockLayouter
         {
             if (isLastRow)
             {
-                bottomLine = (style.OuterBorderWidth, style.BorderColor);
+                bottomLine = (style.OuterBorderWidth, style.OuterColor);
             }
             else if (lastHeader)
             {
@@ -338,16 +341,24 @@ internal sealed partial class BlockLayouter
         }
 
         var fill = plan.IsHeader ? style.HeaderFill : null;
-        if (!plan.IsHeader && plan.BodyIndex % 2 == 1)
+        if (!plan.IsHeader && plan.BodyIndex % 2 == (style.StripeStart == StripeStart.Odd ? 0 : 1))
         {
             fill = style.StripeFill;
         }
+
+        // The lines of a cell start at the top (or lower, in whole or half lines, for a middle or bottom aligned cell)
+        var slack = style.CellValign switch
+        {
+            ContentValign.Middle => 1,
+            ContentValign.Bottom => 2,
+            _ => 0
+        };
         var slices = new List<FlowRow>(count);
         for (var s = 0; s < count; s++)
         {
             var first = s == 0;
             var last = s == count - 1;
-            var height = lineHeight + (first ? padV : 0) + (last ? padV : 0);
+            var height = lineHeight + (first ? padTop : 0) + (last ? padBottom : 0);
             var items = new List<IRowItem>();
             if (fill is { } color)
             {
@@ -356,7 +367,7 @@ internal sealed partial class BlockLayouter
 
             AddBorders(items, style, new HashSet<int>(plan.Cells.Select(cell => cell.Column)), columnX, height, first && isFirstRow, last ? bottomLine : null);
 
-            // Text of this line of every cell; an empty cell is anchored on the first line so that it exists in the structure
+            // Text of this slice of every cell; an empty cell is anchored on the first slice so that it exists in the structure
             for (var c = 0; c < plan.Cells.Count; c++)
             {
                 var cell = plan.Cells[c];
@@ -374,11 +385,16 @@ internal sealed partial class BlockLayouter
                     continue;
                 }
 
-                if (s < lines.Count)
+                // The cell is shifted down by half lines (a middle or bottom aligned cell with fewer lines than the row):
+                // the line that starts in this slice, and whether it starts half a line into it, follow from that shift
+                var shift = slack * (count - lines.Count);
+                var offset = (2 * s) - shift;
+                var k = (offset + 1) >> 1;
+                if (k >= 0 && k < lines.Count)
                 {
                     var align = ColumnAlignment(columns, cell.Column);
-                    var x = cellX + padH + AlignmentOffset(align, cellWidth - (2 * padH), lines[s].Width);
-                    items.Add(new RowText(x, first ? padV : 0, lineHeight, baseline, lines[s], cell.Node));
+                    var x = cellX + padLeft + AlignmentOffset(align, cellWidth - (padLeft + padRight), lines[k].Width);
+                    items.Add(new RowText(x, (first ? padTop : 0) + ((offset & 1) * lineHeight / 2), lineHeight, baseline, lines[k], cell.Node));
                 }
             }
 
@@ -418,11 +434,12 @@ internal sealed partial class BlockLayouter
         var tableWidth = columnX[^1] - tableX;
         var outer = style.OuterBorderWidth;
         var inner = style.BorderWidth;
+        var frameColor = style.OuterColor;
 
         // The lines along the rows: the top edge of the table and the line under this row
         if (topOfTable && outer > 0)
         {
-            items.Add(new RowBox(tableX, 0, tableWidth, outer, style.BorderColor));
+            items.Add(new RowBox(tableX, 0, tableWidth, outer, frameColor));
         }
 
         if (bottomLine is { Width: > 0 } bottom)
@@ -430,16 +447,16 @@ internal sealed partial class BlockLayouter
             items.Add(new RowBox(tableX, height - bottom.Width, tableWidth, bottom.Width, bottom.Color));
         }
 
-        // Vertical lines: the frame, and the lines between columns for a grid (not across a spanning cell)
-        if (style.Borders is TableBorders.Grid or TableBorders.Box)
+        // Vertical lines: the frame, and the lines between columns for a grid or vertical table (not across a spanning cell)
+        if (style.Borders is TableBorders.Grid or TableBorders.Box or TableBorders.Vertical)
         {
             if (outer > 0)
             {
-                items.Add(new RowBox(tableX, 0, outer, height, style.BorderColor));
-                items.Add(new RowBox(tableX + tableWidth - outer, 0, outer, height, style.BorderColor));
+                items.Add(new RowBox(tableX, 0, outer, height, frameColor));
+                items.Add(new RowBox(tableX + tableWidth - outer, 0, outer, height, frameColor));
             }
 
-            if (style.Borders == TableBorders.Grid && inner > 0)
+            if (style.Borders is TableBorders.Grid or TableBorders.Vertical && inner > 0)
             {
                 for (var c = 1; c < columnX.Length - 1; c++)
                 {

@@ -56,6 +56,12 @@ internal sealed record PartInput(string Id, int Index, string? Template, bool St
     public bool Numbered { get; init; } = true;
 
     /// <summary>
+    ///     Gets a value indicating whether the headings of the part appear in the generated table of contents; the outline
+    ///     of the PDF file, the section numbers, and the links are not affected.
+    /// </summary>
+    public bool InToc { get; init; } = true;
+
+    /// <summary>
     ///     Gets the static fields of the part (<c>{part.title}</c>, ...), besides <c>id</c> and <c>index</c>.
     /// </summary>
     public IReadOnlyDictionary<string, string> Fields { get; init; } = new Dictionary<string, string>();
@@ -330,12 +336,12 @@ internal static class Paginator
             ? ChooseTemplate(null, theme, templates, diagnostics)
             : plans.First(plan => ReferenceEquals(plan.Part, firstPart)).FirstTemplate;
 
-        // The destinations that a generated part can list, in document order
+        // The destinations that a generated part can list, in document order; the headings of a part that asks to stay
+        // out of the contents are left out here (its figures and tables are still listed), while the outline, the
+        // numbering, and the links use other data and are not affected
         var navItems = plans
             .Where(plan => plan.Rows is not null)
-            .SelectMany(plan => plan.Rows!)
-            .Select(row => row.Nav)
-            .OfType<NavMark>()
+            .SelectMany(plan => plan.Rows!.Select(row => row.Nav).OfType<NavMark>().Where(nav => plan.Part.InToc || nav.Kind != NavKind.Heading))
             .ToList();
         var hasGenerated = plans.Any(plan => plan.Part.Kind.IsGenerated());
 

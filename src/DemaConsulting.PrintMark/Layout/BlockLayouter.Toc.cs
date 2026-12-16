@@ -78,7 +78,7 @@ internal sealed partial class BlockLayouter
         var titleNode = new StructureNode(StructureKind.Heading, null, 1, outlineLevel: 1);
         AppendText(
             titleNode,
-            [new TextItem(MakeShowable(titleRun.Face, titleText, null, null), titleRun)],
+            [new TextItem(MakeShowable(titleRun.Face, TextTransforms.Apply(titleText, titleRun.Transform), null, null), titleRun)],
             titleStyle,
             new Frame(0, contentWidth, false, null, 0),
             titleStyle.SpaceBefore,
@@ -105,7 +105,8 @@ internal sealed partial class BlockLayouter
         var tocNode = new StructureNode(StructureKind.Toc, null);
         var pages = entries.Select(entry => labels.TryGetValue(entry.Dest, out var label) ? label : "0").ToList();
 
-        // Measure what the columns need: the widest page label, and the widest number of each level
+        // Measure what the columns need: the widest page label, and the widest number of each level (a table of contents
+        // without page numbers has no label column, and so reserves nothing for it)
         int LevelOf(NavMark entry) => isToc ? Math.Clamp(entry.Depth, 1, Theme.HeadingLevels) : 2;
         var labelWidth = 0.0;
         var numberWidth = new Dictionary<int, double>();
@@ -114,7 +115,11 @@ internal sealed partial class BlockLayouter
             var level = LevelOf(entries[i]);
             var style = EntryStyle(isToc, level);
             var face = _fonts.Resolve(style.Text.Family, style.Text.Bold, style.Text.Italic);
-            labelWidth = Math.Max(labelWidth, face.Measure(pages[i], style.Text.Size));
+            if (toc.PageNumbers)
+            {
+                labelWidth = Math.Max(labelWidth, face.Measure(pages[i], style.Text.Size));
+            }
+
             if (isToc && entries[i].Label.Length > 0)
             {
                 var width = face.Measure(Showable(face, entries[i].Label), style.Text.Size) + (style.Text.Size * NumberGapEm);
@@ -122,7 +127,7 @@ internal sealed partial class BlockLayouter
             }
         }
 
-        var reserved = labelWidth + toc.PageGap;
+        var reserved = toc.PageNumbers ? labelWidth + toc.PageGap : 0;
         for (var i = 0; i < entries.Count; i++)
         {
             var entry = entries[i];
@@ -131,11 +136,20 @@ internal sealed partial class BlockLayouter
             var itemNode = new StructureNode(StructureKind.TocItem, tocNode);
             var linkNode = new StructureNode(StructureKind.Link, itemNode, 0, null, dest: entry.Dest);
             var run = CreateRunStyle(style.Text, null) with { Link = linkNode };
-            var indent = isToc ? (level - 1) * toc.Indent : 0;
+            var indent = isToc ? style.Indent ?? ((level - 1) * toc.Indent) : 0;
             var numberColumn = isToc ? numberWidth.GetValueOrDefault(level) : 0;
             var number = isToc ? Showable(run.Face, entry.Label) : string.Empty;
-            var text = isToc || entry.Label.Length == 0 ? entry.Text : entry.Label + " " + entry.Text;
-            var titleWidth = Math.Max(contentWidth - indent - numberColumn - reserved, LeastTitleWidth);
+
+            // The connector glyph (and the space after it) goes before the number; the title lines up after both
+            var connector = isToc && toc.Connector is { } candidate && candidate.Levels.Contains(level) ? candidate : null;
+            var connectorRun = connector is null ? run : run with { Color = connector.Color ?? run.Color };
+            var connectorText = connector is null ? string.Empty : Showable(run.Face, connector.Glyph) + " ";
+            var connectorWidth = connector is null ? 0 : run.Face.Measure(connectorText, run.Size);
+
+            // The letters of the title change as the entry style says; the label of a list entry and the number do not
+            var shown = TextTransforms.Apply(entry.Text, run.Transform);
+            var text = isToc || entry.Label.Length == 0 ? shown : entry.Label + " " + shown;
+            var titleWidth = Math.Max(contentWidth - indent - connectorWidth - numberColumn - reserved, LeastTitleWidth);
             var lines = LineBreaker.Break([new TextItem(MakeShowable(run.Face, text, null, null), run)], titleWidth, false);
             if (lines.Count == 0)
             {
@@ -149,25 +163,36 @@ internal sealed partial class BlockLayouter
                 var last = l == lines.Count - 1;
                 var segments = new List<LineSegment>();
 
-                // The first line starts with the number, and the lines of the title start in the column after it
+                // The first line starts with the connector and the number, and the lines of the title start in the
+                // column after them
                 var x = indent;
                 var used = 0.0;
-                if (l == 0 && number.Length > 0)
+                if (l == 0 && (number.Length > 0 || connector is not null))
                 {
-                    var width = run.Face.Measure(number, run.Size);
-                    segments.Add(new LineSegment(number, run, width));
-                    used = width;
-                    AddSpace(segments, run, numberColumn - used);
-                    used = numberColumn;
+                    if (connector is not null)
+                    {
+                        segments.Add(new LineSegment(connectorText, connectorRun, connectorWidth));
+                        used = connectorWidth;
+                    }
+
+                    if (number.Length > 0)
+                    {
+                        var width = run.Face.Measure(number, run.Size);
+                        segments.Add(new LineSegment(number, run, width));
+                        used += width;
+                    }
+
+                    AddSpace(segments, run, connectorWidth + numberColumn - used);
+                    used = connectorWidth + numberColumn;
                 }
                 else
                 {
-                    x += numberColumn;
+                    x += connectorWidth + numberColumn;
                 }
 
                 segments.AddRange(lines[l].Segments);
                 used += lines[l].Width;
-                if (last)
+                if (last && toc.PageNumbers)
                 {
                     AddLeaderAndPage(segments, run, toc, x, used, contentWidth, reserved, pages[i]);
                 }

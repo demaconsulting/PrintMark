@@ -111,3 +111,20 @@ failure.
   copied (a later change of the supplied dictionary does not reach the theme, a null value is rejected, and the
   dictionary that is read cannot be modified); two themes with the same constants are equal with the same hash code, and
   one extra, missing, or different constant makes them unequal.
+- `Theme_TextStyle_TransformDefaultsNone`: the text styles of the built-in theme (body, six headings, table, caption)
+  have no transform, a toc level has no indent, and a style with a transform is not equal to one without.
+- `Theme_TableAndCaptionStyleFor_PreserveTheTransformOfTheBody`: the default table and caption styles of a theme whose
+  body is uppercase, and `TableStyle.For` and `CaptionStyle.For` of a lower-case body style, have that transform, with
+  every other member as without it, and the plain theme has none.
+- `Theme_TextTransforms_Apply_ChangesOnlyTheLetters`: `none` leaves "Orchard Lane 12" as it is, `uppercase` gives
+  "ORCHARD LANE 12", `lowercase` gives "orchard lane 12", and an empty text stays empty.
+- `Theme_TocStyle_ConnectorDefaultsNull`: the contents style prints page numbers and has no connector by default, two
+  connectors with the same glyph, color, and levels (also when the levels are in different kinds of list) are equal with
+  the same hash code, one with other levels is not, and two contents styles with such connectors are equal.
+- `Theme_TocConnector_Levels_AreAnImmutableSnapshot`: a list that is changed after the connector was made does not
+  change the levels, the hash code, or the equality; the levels and the default levels cannot be changed through a cast
+  to a list (the attempt throws), and the default levels stay 2 to 6.
+- `Theme_TableStyle_NewOptions_DefaultToCurrentBehavior`: a default table style has no frame color (the frame has the
+  color of the lines), text at the top, stripes from the second row, no padding of its own sides and no share of the
+  width, and its four sides read the vertical and horizontal padding (3 and 5 points); a style with a padding of four
+  sides and a frame color answers with those values and keeps the color of the lines.

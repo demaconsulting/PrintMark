@@ -204,7 +204,7 @@ internal sealed partial class BlockLayouter
         TableFlow? flow)
     {
         var run = CreateRunStyle(style.Text, null);
-        var lines = LineBreaker.Break([new TextItem(MakeShowable(run.Face, text, null, null), run)], Math.Max(width, 1), false);
+        var lines = LineBreaker.Break([new TextItem(MakeShowable(run.Face, TextTransforms.Apply(text, run.Transform), null, null), run)], Math.Max(width, 1), false);
         var lineHeight = style.Text.LineHeight * style.Text.Size;
         var baseline = run.Face.BaselineOffset(style.Text.Size, lineHeight);
         var rows = new List<FlowRow>(lines.Count);
@@ -232,15 +232,15 @@ internal sealed partial class BlockLayouter
         double width,
         out bool squeezed)
     {
-        var padHorizontal = style.PaddingHorizontal;
+        var padSides = style.PadLeft + style.PadRight;
         var headerRun = CreateRunStyle(style.Text with { Bold = style.HeaderBold || style.Text.Bold, Size = style.HeaderSize ?? style.Text.Size }, null);
         var bodyRun = CreateRunStyle(style.Text, null);
         var measures = new List<TableLayouter.CellMeasure>();
         for (var c = 0; c < columns.Count; c++)
         {
             var column = columns[c];
-            var (headMin, headMax) = LineBreaker.NaturalWidths([new TextItem(MakeShowable(headerRun.Face, column.Header, null, null), headerRun)]);
-            measures.Add(new TableLayouter.CellMeasure(c, 1, headMin + (2 * padHorizontal), headMax + (2 * padHorizontal)));
+            var (headMin, headMax) = LineBreaker.NaturalWidths([new TextItem(MakeShowable(headerRun.Face, TextTransforms.Apply(column.Header, headerRun.Transform), null, null), headerRun)]);
+            measures.Add(new TableLayouter.CellMeasure(c, 1, headMin + padSides, headMax + padSides));
             if (column.IsLine)
             {
                 continue;
@@ -251,12 +251,12 @@ internal sealed partial class BlockLayouter
                 if (signer.Fields.TryGetValue(column.Field, out var text) && text.Length > 0)
                 {
                     var (min, max) = LineBreaker.NaturalWidths([new TextItem(MakeShowable(bodyRun.Face, text, null, null), bodyRun)]);
-                    measures.Add(new TableLayouter.CellMeasure(c, 1, min + (2 * padHorizontal), max + (2 * padHorizontal)));
+                    measures.Add(new TableLayouter.CellMeasure(c, 1, min + padSides, max + padSides));
                 }
             }
         }
 
-        var (minWidths, maxWidths) = TableLayouter.MeasureColumns(columns.Count, measures, (2 * padHorizontal) + 1);
+        var (minWidths, maxWidths) = TableLayouter.MeasureColumns(columns.Count, measures, padSides + 1);
         double?[] relative = [.. columns.Select(column => (double?)column.Weight)];
         var widths = TableLayouter.AllocateWidths(minWidths, maxWidths, relative, width, true, out squeezed);
         var edges = new double[columns.Count + 1];
@@ -292,12 +292,12 @@ internal sealed partial class BlockLayouter
         for (var c = 0; c < columns.Count; c++)
         {
             var cellWidth = columnX[c + 1] - columnX[c];
-            wrapped.Add(LineBreaker.Break([new TextItem(MakeShowable(run.Face, columns[c].Header, null, null), run)], Math.Max(cellWidth - (2 * style.PaddingHorizontal), 1), false));
+            wrapped.Add(LineBreaker.Break([new TextItem(MakeShowable(run.Face, TextTransforms.Apply(columns[c].Header, run.Transform), null, null), run)], Math.Max(cellWidth - (style.PadLeft + style.PadRight), 1), false));
         }
 
         var lineHeight = headerText.LineHeight * headerText.Size;
         var baseline = run.Face.BaselineOffset(headerText.Size, lineHeight);
-        var height = (wrapped.Max(lines => lines.Count) * lineHeight) + (2 * style.PaddingVertical);
+        var height = (wrapped.Max(lines => lines.Count) * lineHeight) + (style.PadTop + style.PadBottom);
         var items = new List<IRowItem>();
         if (style.HeaderFill is { } fill)
         {
@@ -317,8 +317,8 @@ internal sealed partial class BlockLayouter
 
             for (var l = 0; l < wrapped[c].Count; l++)
             {
-                var x = cellX + style.PaddingHorizontal + AlignmentOffset(columns[c].Align, cellWidth - (2 * style.PaddingHorizontal), wrapped[c][l].Width);
-                items.Add(new RowText(x, style.PaddingVertical + (l * lineHeight), lineHeight, baseline, wrapped[c][l], cells[c]));
+                var x = cellX + style.PadLeft + AlignmentOffset(columns[c].Align, cellWidth - (style.PadLeft + style.PadRight), wrapped[c][l].Width);
+                items.Add(new RowText(x, style.PadTop + (l * lineHeight), lineHeight, baseline, wrapped[c][l], cells[c]));
             }
         }
 
@@ -361,17 +361,17 @@ internal sealed partial class BlockLayouter
             var cellWidth = columnX[c + 1] - columnX[c];
             wrapped.Add(text.Length == 0
                 ? []
-                : LineBreaker.Break([new TextItem(MakeShowable(run.Face, text, null, null), run)], Math.Max(cellWidth - (2 * style.PaddingHorizontal), 1), false));
+                : LineBreaker.Break([new TextItem(MakeShowable(run.Face, text, null, null), run)], Math.Max(cellWidth - (style.PadLeft + style.PadRight), 1), false));
         }
 
-        var height = Math.Max(signatory.RowHeight, (wrapped.Max(lines => lines.Count) * lineHeight) + (2 * style.PaddingVertical));
+        var height = Math.Max(signatory.RowHeight, (wrapped.Max(lines => lines.Count) * lineHeight) + (style.PadTop + style.PadBottom));
         var items = new List<IRowItem>();
         (double Width, Rgb Color)? bottom = null;
         if (style.Borders != TableBorders.None)
         {
             if (last)
             {
-                bottom = (style.OuterBorderWidth, style.BorderColor);
+                bottom = (style.OuterBorderWidth, style.OuterColor);
             }
             else if (style.Borders is TableBorders.Horizontal or TableBorders.Grid)
             {
@@ -416,8 +416,8 @@ internal sealed partial class BlockLayouter
 
             for (var l = 0; l < wrapped[c].Count; l++)
             {
-                var x = cellX + style.PaddingHorizontal + AlignmentOffset(columns[c].Align, cellWidth - (2 * style.PaddingHorizontal), wrapped[c][l].Width);
-                items.Add(new RowText(x, style.PaddingVertical + (l * lineHeight), lineHeight, baseline, wrapped[c][l], cells[c]));
+                var x = cellX + style.PadLeft + AlignmentOffset(columns[c].Align, cellWidth - (style.PadLeft + style.PadRight), wrapped[c][l].Width);
+                items.Add(new RowText(x, style.PadTop + (l * lineHeight), lineHeight, baseline, wrapped[c][l], cells[c]));
             }
         }
 

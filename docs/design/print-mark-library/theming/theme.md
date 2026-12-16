@@ -29,19 +29,20 @@ default), `Styles` (custom named styles), `Templates`, `Defaults`, `Table`, `Cap
 | File | Types and what they describe |
 | --- | --- |
 | `Theme.cs` | `PageSetup` (`Width`, `Height`, `Margins`; derived `ContentWidth`, `ContentHeight`) and `Insets` |
-| `Theme.cs` | `TextStyle` (`Family`, `Size`, `Bold`, `Italic`, `Color`, `LineHeight` as a multiple of the size) |
-| `Theme.cs` | `BlockStyle` (`Text`, spacing, `Alignment`, and for headings `StartsPage`, `StartSide`, `KeepWithNext`) |
+| `Theme.cs` | `TextStyle` (`Family`, `Size`, `Bold`, `Italic`, `Color`, `LineHeight`, `Transform`) |
+| `Theme.cs` | `BlockStyle` (`Text`, spacing, `Alignment`, heading page rules, `Indent` for the `toc-N` styles) |
 | `Theme.cs` | `CodeStyle` (`Text`, `Background`, `Padding`, spacing, `Tokens`, `HighlightFill`, line numbers, label) |
 | `Theme.cs` | `TokenColors` (a color for each kind of token; null means the code text color) |
 | `Theme.cs` | `AdmonitionStyle` (`Fill`, `Border`, `Bar`, `Title`, `TitleColor`) with the default styles and aliases |
 | `Theme.cs` | `InlineCodeStyle`, `LinkStyle`, `QuoteStyle`, `ListStyle` (with `Bullets`), `RuleStyle` |
 | `Theme.cs` | `PageFurniture` (`Header`, `Footer`, `Text`, distances from the edge) and `RunningText` |
 | `Theme.cs` | `Rgb` (value type) and `TextAlignment` (`Left`, `Center`, `Right`, `Justify`) |
+| `Theme.cs` | `TextTransform` (`None`, `Uppercase`, `Lowercase`) and `TextTransforms.Apply(text, transform)` |
 | `Length.cs` | `Length` (`Value`, `Unit`) and `LengthUnit` (point, millimeter, centimeter, inch, percent, em) |
-| `TableStyle.cs` | `TableStyle` (cell text, header, stripes, lines, padding, width, spacing, repeated header, label) |
-| `TableStyle.cs` | `CaptionStyle` (`Block`, `LabelBold`, `AlignGiven`), `TableBorders`, `CaptionPosition` |
+| `TableStyle.cs` | `TableStyle` (cell text, header, stripes, lines, padding, width, caption, and the options) |
+| `TableStyle.cs` | `CaptionStyle`, `TableBorders`, `StripeStart`, and `CaptionPosition` |
 | `FigureStyle.cs` | `FigureStyle` (`Align`, `MaxHeight`, `CaptionPosition`, `Number`, `Label`, spacing, `Dpi`) |
-| `NavigationStyle.cs` | `NavigationStyle` with `BookmarkStyle` (`Enabled`, `Depth`, `OpenDepth`) and `TocStyle` |
+| `NavigationStyle.cs` | `NavigationStyle` with `BookmarkStyle`, `TocStyle`, and `TocConnector` |
 | `SignatoryStyle.cs` | `SignatoryStyle` with `SignatoryGroup`, `SignatoryColumn`, `SignatoryLine`, `AnchorStyle` |
 | `SignatoryStyle.cs` | `RevisionStyle` with `RevisionColumn` |
 
@@ -58,10 +59,17 @@ Defaults. A theme that says nothing has the style that every theme starts from:
 
 - **Table and caption**: not set (`Table` and `Caption` are null); `EffectiveTable` and `EffectiveCaption` then follow
   the body text (cells of 9.5 points in the family and color of the body text, a tinted bold header, horizontal lines,
-  a caption above the table, "Table {n}: " as the label, and numbering on).
+  a caption above the table, "Table {n}: " as the label, and numbering on). The options added later are unset: the
+  frame has the color of the lines (`OuterBorderColor` is null, `OuterColor` answers with the line color), the cell text
+  is at the top (`CellValign`), the stripes start with the second body row (`StripeStart.Even`), the padding of each
+  side is the symmetric vertical and horizontal padding (`CellPadding` is null; `PadTop` and `PadBottom` answer with
+  the vertical padding, `PadLeft` and `PadRight` with the horizontal one), and the table takes the whole width
+  (`WidthFraction` is null).
 - **Figure**: centered, at most 80 percent of the content height, caption below, "Figure {n}: ", drawn at 300 dpi.
 - **Navigation**: bookmarks for all six levels with the first level expanded, and a table of contents three levels deep
-  with a dotted leader.
+  with a dotted leader, page labels on, no connector, and the entries of a level offset by the step of the level (no
+  `Indent` on the `toc-N` styles).
+- **Text transform**: none on every text style, so text is drawn as written.
 - **Signatories**: groups for authors, reviewers (not shown when empty), and approvers; five columns; white anchors in
   the form `\s{n}\` and `\d{n}\`; no signature fields.
 - **Revisions**: columns for revision, date, description, and author; oldest first.
@@ -105,10 +113,30 @@ follows the first heading style (with room below and no page start) and the body
 above). `DefaultTocStyle(name)` gives the style that a named table of contents style starts from. A level outside 1 to 6
 uses the nearest level.
 
+##### TextTransforms.Apply(text, transform)
+
+Changes the letters of a text: `ToUpperInvariant` for `Uppercase`, `ToLowerInvariant` for `Lowercase`, and the text
+itself for `None`. The invariant culture keeps the result the same on every machine, which the determinism of the output
+needs; for the bundled fonts the change keeps the number of characters. The transform travels with the `TextStyle` (a
+trailing member that is `None` by default, so every style that does not state it is unchanged) and with the run style
+that layout makes from it. `TocConnector` compares two connectors by the glyph, the color, and the levels in order, so
+that two themes that were read from the same text are equal; its levels are a read-only snapshot (a copy that is wrapped
+read-only, and the default levels are one too), so that neither the list that was passed in nor a cast of the levels can
+change a connector or its hash code after the theme was made.
+
 ##### Theme.EffectiveTable and EffectiveCaption
 
 Return the table and caption style of the theme, or the default that follows the body text (`TableStyle.For(body)` and
-`CaptionStyle.For(body)`).
+`CaptionStyle.For(body)`): the family and the text transform of the body text (and, for the table, its color; the sizes
+and the line height are their own), so that a theme that states only a transform on the body gets it in its tables and
+captions.
+
+The table style gains its options as trailing `init` properties, so that the positional constructor that signatory
+tables, tests, and `TableStyle.For` use keeps its shape and a style that states none of them is equal to the style
+that existed before. `TableBorders.Vertical` is the mode with a frame and lines between the columns but none between
+the rows. `CellPadding` holds the four sides (top, right, bottom, left) only when they are not the symmetric pair; the
+four read-only accessors `PadTop`, `PadRight`, `PadBottom`, and `PadLeft` are what layout reads, so that both forms are
+used the same way, and `OuterColor` is the frame color or the color of the lines.
 
 ##### Theme.FindAdmonition(kind, style)
 

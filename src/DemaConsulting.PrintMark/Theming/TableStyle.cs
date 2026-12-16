@@ -15,7 +15,22 @@ internal enum TableBorders
     Box,
 
     /// <summary>No lines at all.</summary>
-    None
+    None,
+
+    /// <summary>A frame around the whole table, the lines between columns, and the header rule; no lines between body rows.</summary>
+    Vertical
+}
+
+/// <summary>
+///     Which body rows of a table take the stripe fill.
+/// </summary>
+internal enum StripeStart
+{
+    /// <summary>The second, fourth, ... body row (the first body row stays plain).</summary>
+    Even,
+
+    /// <summary>The first, third, ... body row.</summary>
+    Odd
 }
 
 /// <summary>
@@ -83,6 +98,58 @@ internal sealed record TableStyle(
     public const string DefaultLabel = "Table {n}: ";
 
     /// <summary>
+    ///     Gets the color of the frame of the table (top, bottom, left, and right) when it differs from the lines between cells;
+    ///     <see langword="null"/> uses <c>BorderColor</c>.
+    /// </summary>
+    public Rgb? OuterBorderColor { get; init; }
+
+    /// <summary>
+    ///     Gets where the text of every cell sits in the height of its row.
+    /// </summary>
+    public ContentValign CellValign { get; init; } = ContentValign.Top;
+
+    /// <summary>
+    ///     Gets which body rows take the stripe fill.
+    /// </summary>
+    public StripeStart StripeStart { get; init; } = StripeStart.Even;
+
+    /// <summary>
+    ///     Gets the padding of each side when the four sides differ; <see langword="null"/> means the symmetric
+    ///     <c>PaddingVertical</c> and <c>PaddingHorizontal</c>.
+    /// </summary>
+    public Insets? CellPadding { get; init; }
+
+    /// <summary>
+    ///     Gets the part of the content width that the table takes (greater than 0, less than 1); <see langword="null"/> uses the whole width.
+    /// </summary>
+    public double? WidthFraction { get; init; }
+
+    /// <summary>
+    ///     Gets the color of the frame of the table.
+    /// </summary>
+    public Rgb OuterColor => OuterBorderColor ?? BorderColor;
+
+    /// <summary>
+    ///     Gets the space above the text of a cell in points.
+    /// </summary>
+    public double PadTop => CellPadding?.Top ?? PaddingVertical;
+
+    /// <summary>
+    ///     Gets the space right of the text of a cell in points.
+    /// </summary>
+    public double PadRight => CellPadding?.Right ?? PaddingHorizontal;
+
+    /// <summary>
+    ///     Gets the space below the text of a cell in points.
+    /// </summary>
+    public double PadBottom => CellPadding?.Bottom ?? PaddingVertical;
+
+    /// <summary>
+    ///     Gets the space left of the text of a cell in points.
+    /// </summary>
+    public double PadLeft => CellPadding?.Left ?? PaddingHorizontal;
+
+    /// <summary>
     ///     Creates the default table style for a body text style: cells in the family and color of the body text.
     /// </summary>
     /// <param name="body">The body text style the cells follow.</param>
@@ -93,7 +160,7 @@ internal sealed record TableStyle(
 
         var ink = body.Color;
         return new TableStyle(
-            new TextStyle(body.Family, 9.5, false, false, ink, 1.3),
+            new TextStyle(body.Family, 9.5, false, false, ink, 1.3, body.Transform),
             Rgb.FromHex("#E8ECF1"),
             ink,
             true,
@@ -135,7 +202,7 @@ internal sealed record CaptionStyle(BlockStyle Block, bool LabelBold, bool Align
         ArgumentNullException.ThrowIfNull(body);
 
         return new CaptionStyle(
-            new BlockStyle(new TextStyle(body.Family, 9.5, false, false, Rgb.FromHex("#3F4752"), 1.3), 4, 6, TextAlignment.Left),
+            new BlockStyle(new TextStyle(body.Family, 9.5, false, false, Rgb.FromHex("#3F4752"), 1.3, body.Transform), 4, 6, TextAlignment.Left),
             true);
     }
 }

@@ -81,10 +81,15 @@ whole content area is placed alone at the top of a page and extends beyond the b
 only content that may leave the area. A part that must start on a given side of an open book gets a blank page in front
 of it when the flow would not reach that side; the blank page has the furniture that the blank template of the theme
 defines (none when the theme names no blank template) and no content. In pass 2 it gives every page its identity and
-number, places the rows of
-each page, adds the link rectangles and destinations, and has `PageLayerPainter` paint the layers, header, and footer
-with the fields of the page filled in. A document with a generated table of contents or list is laid out again with the
-page numbers that the last pass printed until they are the real ones.
+number, places the rows of each page, adds the link rectangles and destinations, and has `PageLayerPainter` paint the
+layers, header, and footer with the fields of the page filled in (the rule of a header or footer at its offset, the row
+and rule inside its inset, and the cells aligned as the template says). A document with a generated table of contents or
+list is laid out again with the page numbers that the last pass printed until they are the real ones. The generated
+table of contents lists the headings of every part that is in the contents (a part with `toc: false` is left out of
+the list only), and may print without page labels, with a connector glyph, and with an offset of its own for each level.
+A table can be a percentage of the content width, have the vertical border mode with a frame color of its own, pad each
+side separately, start its stripes at the first body row, and align the text of its cells at the top, middle, or bottom
+of the row; none of this changes a table whose style does not say it.
 
 Nested content (lists, quotations, and admonitions) is moved in from the left by an indent that is reduced when the
 nesting has used up the width, so that content stays between the margins however deeply it is nested and never extends
@@ -95,7 +100,8 @@ characters only where a word does not fit; it is never clipped, and the panel st
 and over page breaks.
 
 `BlockLayouter` flattens inline content into text items (applying emphasis, strong, strikethrough, code, and link
-styles), asks `LineBreaker` for lines, and measures through `FontFace`. Characters that a face cannot show are replaced
+styles, and the `text-transform` of the style, which changes the letters before they are measured), asks `LineBreaker`
+for lines, and measures through `FontFace`. Characters that a face cannot show are replaced
 through `FontLibrary.Substitute` before measuring (also in the running header and footer and the text of layers, whose
 reports `FurnitureContext.MakeShowable` forwards to the diagnostics of the page), and each distinct character is
 reported once as a warning, so that measured and drawn text agree and the PDF file never contains an empty glyph. With

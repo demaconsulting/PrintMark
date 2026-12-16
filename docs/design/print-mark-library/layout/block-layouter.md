@@ -162,16 +162,31 @@ short row does not reach, so that the structure is regular. Second it measures e
 `LineBreaker.NaturalWidths` (plus the padding) and asks `TableLayouter` for the narrowest and widest width of every
 column and for the widths that fit the frame (the relative widths of the source when they cover every column; a
 full-width style fills the frame); when the columns are squeezed below their narrowest width a warning (`PM0027`) is
-reported. Third it places the caption above or below as the style says. Then it builds the rows of every table row: each
-cell is wrapped to its width, the table row gets one row per line of its tallest cell, and every line carries the fills
-(header fill, stripe on every second body row), the lines of the border mode (along the rows, frame, grid; no vertical
-line across a spanning cell; header rule and outer border of their own widths), and the text of every cell on that line
-aligned in its column inside the padding. An empty cell gets a `RowCellAnchor` on the first line so that it exists in
-the structure. A table row is kept whole (all lines but the last keep with the next, so a page break falls between table
-rows), the header stays with the first body row, a last row stays with a caption below, and the last line of a body row
-carries the body index and the body row count as its group position. When the style repeats the header, an artifact copy
-of the header rows (no gap, no structure) is stored in the `TableFlow` that all rows of the table share, for the
-paginator to draw at the top of a page that continues the table.
+reported. Third it places the caption above or below as the style says. A style that gives a percentage width makes the
+frame passed to the column allocation that share of the frame width (the table stays at the left edge and its columns
+fill that width); every other style passes the whole frame. Then it builds the rows of every table row: each cell is
+wrapped to its width less the padding on its left and right, the table row gets one row per line of its tallest cell,
+and every line carries the fills (header fill, stripe on every second body row, starting with the second row or, for
+`stripe-start: odd`, with the first), the lines of the border mode (along the rows, frame, grid, or vertical; no
+vertical line across a spanning cell; header rule and outer border of their own widths; the top, bottom, and side lines
+of the frame in the frame color of the style, which is the color of the lines unless the style gives one), and the text
+of every cell on that line aligned in its column inside the padding. The vertical mode draws the lines of the frame and
+a line between every two columns on every row and the lines along the top, under the header, and along the bottom, but
+none between body rows. The padding of a cell is read by side (`PadTop`, `PadRight`, `PadBottom`, `PadLeft` of the
+style, which are the vertical and horizontal padding unless the style has four sides of its own): the first line of a
+row adds the top padding and the last line the bottom padding to its height. A cell with fewer lines than its row is
+moved down for the middle and bottom alignment by half or all of the missing lines, counted in half lines (an integer,
+so that no rounding error builds up): the line that starts in a line of the row is found from the shift, and a half line
+is a distance inside that line (`RowText.Top`), because nothing clips the text of a row. The alignment is the same for
+header and body cells, and the text never leaves the table row, which is kept whole. An empty cell gets a
+`RowCellAnchor` on the first line so that it exists in the structure. A table row is kept whole (all lines but the last
+keep with the next, so a page break falls between table rows), the header stays with the first body row, a last row
+stays with a caption below, and the last line of a body row carries the body index and the body row count as its group
+position. When the style repeats the header, an artifact copy of the header rows (no gap, no structure) is stored in the
+`TableFlow` that all rows of the table share, for the paginator to draw at the top of a page that continues the table.
+Every option of the table style that is not written has the value of the old behavior (the same arithmetic, so that the
+output of an unchanged theme is byte for byte the same), which the tests state by comparing the rows of a style that
+states every default with those of a style that states none.
 
 ##### Figures
 
@@ -203,18 +218,47 @@ with the pattern expanded by `SignatoryModel.Expand`, and when signature fields 
 the pattern is placed above the signature line. The heading and the header row of a group are repeated as artifact
 copies in the `TableFlow` of the group, unless the theme turns repeating off, so that a group that rolls over to the
 next page is labeled. The style of a heading or empty text is found by name (`h1` to `h6`, `body`, or a custom style); a
-name the theme does not define gives the body style and is reported once (`PM0032`).
+name the theme does not define gives the body style and is reported once (`PM0032`). The signer tables share the table
+style with the tables of the text: they read the sides of its padding (`PadTop` to `PadLeft`, which are the symmetric
+padding unless the style has four sides) and the color of its frame, so that the rows of an unchanged theme are the
+same, while `valign`, `stripe-start`, and a percentage `width` apply to the tables of the text only (a signer table
+always fills its width and has no stripes).
 
 ##### Generated parts (contents and lists)
 
 `LayoutGenerated(kind, title, depth, items, labels, width)` lays out a table of contents or a list of figures or tables:
 a title heading (not a destination), then one entry per destination of the kind (headings up to the depth for a table of
 contents, captions for the lists). Every entry is one `TOCI` structure element holding one link to the destination whose
-text is the whole line (number, title, leader, page label), so that the line is one clickable area. The number column
-of each level is as wide as the widest number of the level, titles line up in the column after it, the page label is
-right aligned at the content edge, the leader dots of all entries end at the same place, a long title wraps with the
-label on its last line, and every line of an entry but the last keeps with the next. A page label that is missing prints
-as `0`; a part with nothing to list shows its title only and reports a note (`PM0030`).
+text is the whole line (number, title, leader, page label), so that the line is one clickable area. The number column of
+each level is as wide as the widest number of the level, titles line up in the column after it, the page label is right
+aligned at the content edge, the leader dots of all entries end at the same place, a long title wraps with the label on
+its last line, and every line of an entry but the last keeps with the next. A page label that is missing prints as `0`;
+a part with nothing to list shows its title only and reports a note (`PM0030`). Three theme settings change an entry and
+none changes the others. With `page-numbers: false` there is no label column: the label and the leader are not measured
+or added, the title may use the width that the column would have taken, and the entry is still one link. The `connector`
+adds, on the first line of an entry of one of its levels (table of contents only), a segment of the glyph and one space
+in the color of the connector (else the color of the entry) before the number; the title and the lines of a title that
+wraps then start after the glyph and the number column. The `Indent` of the style of a level (the `toc-N` style) is the
+offset of the entry from the left edge in place of the step of the theme times the level less one. The letters of the
+title of an entry change by the `text-transform` of the entry style (a list entry keeps its label, such as `Figure 1:`,
+as it is), and so do the letters of the title of the part, before the text is made showable and measured; the numbers
+and the page labels never change.
+
+##### Text transform
+
+The transform of a style travels in `TextStyle.Transform`, which `CreateRunStyle` copies into `RunStyle.Transform`.
+`AddText` is the one place that turns the text of the inline content of paragraphs, headings, list items, table cells,
+captions, and their code spans into items, and it applies `TextTransforms.Apply` before `MakeShowable`, so the width
+that the line breaker measures is the width that is drawn and the same text is tagged. The rule is the same everywhere:
+an inline code span is text of the paragraph around it and follows the style of that text (the run style of the span
+keeps the transform of the surrounding run), while a code block is never transformed (its layout uses the code style,
+which has no transform, and `NormalizeCodeText` does not call `AddText`). The places that build their text without
+`AddText` apply the transform themselves in the same order: the title and entries of a table of contents or list, the
+group heading and the empty text of the signatories (`TextRows`), the column headers of the signer table
+(`ColumnPositions` measures and `BuildHeaderRow` wraps the transformed text, with the table style), and the title of an
+admonition. Heading numbers, list markers, the line numbers and lines of a code block, the page labels, and the data of
+the signers (the cells of the signer table below its header) are not changed; the cells of the revision history are
+table cells and follow the table style. The layout of the code block uses its own style, which has no transform.
 
 ##### Horizontal rules
 

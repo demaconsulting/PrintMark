@@ -67,7 +67,10 @@ Layers are merged before anything is checked, so a layer can change one value de
 maps merge by key, a scalar or a list replaces the value below it, and the word `none` removes whatever the lower layers
 have. A list of `layers` in a page template is merged by `id` instead of replaced: a layer with the `id` of a lower
 layer is merged over it, so `{id: banner, enabled: false}` switches a layer off, and every other layer is appended. The
-`constants` of a theme (see *Constants*) layer the same way as the rest of the theme.
+`constants` of a theme (see *Constants*) layer the same way as the rest of the theme. Page templates merge by name, so
+a template of your theme named `cover` or `toc` also carries the `header: none` and `footer: none` of the built-in
+template of that name; write `header: inherit` and `footer: inherit` in it to show the header and footer of the
+template it inherits (see *Showing the Header and Footer on a Cover* in *Page Templates and Numbering*).
 
 ```yaml
 # base.theme.yaml
@@ -89,9 +92,9 @@ file that cannot be read or is not valid YAML. A negative margin is a wrong valu
 not a single template name: the error names the key. A key that PrintMark does not know is a warning (`PM0013`) that
 names the closest known key, for example "Unknown key 'colors' in the style 'body'; it is ignored. Did you mean
 'color'?", and the document is still written; with `--strict` the warning is an error. The message names the theme file
-that holds the key and its line, also when several theme files are layered. Keys that start with `x-` are
-never reported. A key that a later release will honor is a warning (`PM0017`) and its value is ignored: `letter-spacing`
-and `text-transform` of a style, and `content.columns` of a page template. PrintMark has no multi-column flow.
+that holds the key and its line, also when several theme files are layered. Keys that start with `x-` are never
+reported. A key that a later release will honor is a warning (`PM0017`) and its value is ignored: `letter-spacing` of a
+style, and `content.columns` of a page template. PrintMark has no multi-column flow.
 
 ## Colors and Lengths
 
@@ -106,7 +109,9 @@ styles:
 
 Quote a color in YAML, because `#` starts a comment. A length is a number with a unit: `12` or `12pt` for points,
 `0.5in`, `10mm`, `2cm`, or `45%` of a reference length, such as the width of the page or of the content. The `em` unit,
-a multiple of the font size, is valid for spacing only. Sizes and spacing in `styles` are plain numbers in points.
+a multiple of the font size, is valid for spacing only. Sizes and spacing in `styles` are plain numbers in points. The
+`offset` of a rule and the `inset` of a header or footer take absolute units only (`pt`, `mm`, `cm`, and `in`), because
+a running header has no reference length for a percentage or an `em`.
 
 ## Fonts
 
@@ -239,9 +244,33 @@ style, adds:
 | `align` | `left`, `center`, `right`, or `justify` |
 | `keep-with-next` | `true` keeps the block on the page of the block after it; headings do by default |
 | `start` | For a heading style: `any`, `next` (a new page), `recto`, or `verso` (a new right-hand or left-hand page) |
+| `text-transform` | `none` (the default), `uppercase`, or `lowercase`: the letters are capitals or lower case |
 
 A heading style with `start: next` makes every heading of that level start a page, which is how a book gets a page per
 chapter. `start: recto` starts it on a right-hand page, and PrintMark inserts a blank page when needed.
+
+The `table` and `caption` styles accept `text-transform` too, and so do the text styles of the page furniture (`furn`)
+and of the text layers, which means the text of headers, footers, and layers. The change is made to the letters of the
+text before the lines are measured and broken, so capitals that are wider than lower case never run past the margin,
+and the text that is drawn is also the text that a screen reader or a search finds, and that the structure of the PDF
+file holds. It is made after fields such as `{title}` are expanded. It does not change the numbers of headings, the page
+labels of the contents entries and of the PDF file, the markers of lists, the data of the signers of a signatories part,
+the outline (bookmarks), or the file properties, and the code, quote, list, rule, and link styles do not accept the key
+(it is reported as an unknown key, `PM0013`): code must never be altered. A code span in a paragraph follows the
+paragraph, because it is text of the paragraph, and a code block is never changed. A style that is based on another (the
+table of contents title is based on `h1`, the entries on `body`, and the `table` and `caption` styles that state no
+transform follow `body`) takes its transform unless it states its own; a custom style that states no transform has none.
+The column headers of the signatories table and the cells of the revision history follow the `table` style; the names
+and other data of the signers are not changed.
+
+```yaml
+styles:
+  h1: {text-transform: uppercase}
+  toc-1: {text-transform: uppercase}
+  furn: {text-transform: uppercase}
+```
+
+A word other than `none`, `uppercase`, and `lowercase` is an error (`PM0012`) with the file and the line.
 
 ### The Built-in Styles
 
@@ -260,6 +289,9 @@ chapter. `start: recto` starts it on a right-hand page, and PrintMark inserts a 
 | `admonitions` | Boxes made with `:::` | `note`, `tip`, `important`, `warning`, `caution` |
 | `furn` | The text of headers and footers | Liberation Sans 9 pt, color `#4B5563` |
 | `toc-title`, `toc-1` to `toc-6` | The table of contents | See *Links, Contents, and Bookmarks* |
+
+The `toc-1` to `toc-6` styles also take `indent`, the offset of the entries of that level from the left edge in points
+(0 to 400); the connector and the page labels of the contents are keys of `navigation.toc`.
 
 The built-in palette is `ink` `#1F2328`, `muted` `#3F4752`, `running` `#4B5563`, `link` `#0B57D0`, `panel` `#F3F4F6`,
 `hairline` `#C9CED6`, and `bar` `#9CA3AF`. All text colors keep a contrast of at least 4.5 to 1 against white paper.
@@ -327,22 +359,52 @@ styles:
 | `header-bold` | Whether the header text is bold | `true` |
 | `header-size` | The size of the header text | The cell size |
 | `stripe-fill` | The fill of every second body row; `none` for none | `#F6F7F9` |
-| `borders` | `horizontal`, `grid`, `box`, or `none` | `horizontal` |
+| `stripe-start` | `even` shades the second, fourth, ... body row; `odd` the first, third, ... | `even` |
+| `borders` | `horizontal`, `grid`, `box`, `vertical`, or `none` | `horizontal` |
 | `border-color` | The color of the lines between cells | `#C9CED6` |
 | `border-width` | The width of those lines in points | 0.5 |
 | `outer-border-width` | The width of the outer lines of the table | 0.75 |
+| `outer-border-color` | The color of the frame (top, bottom, and sides) | `border-color` |
 | `header-rule-width` | The width of the line under the header; 0 for none | 1.0 |
 | `header-rule-color` | The color of that line | `#1F2328` |
-| `padding` | One number, or two (vertical and horizontal), in points | 3 and 5 |
-| `width` | `full` fills the width, `auto` is as wide as the content needs | `full` |
+| `valign` | Where the text of every cell sits in the height of its row: `top`, `middle`, or `bottom` | `top` |
+| `padding` | One number, two (vertical and horizontal), or four (top, right, bottom, left), in points | 3 and 5 |
+| `width` | `full` fills the width, `auto` fits the content, `80%` is that share of the content width | `full` |
 | `space-before`, `space-after` | The space around the table | 8 and 12 |
 | `repeat-header` | Repeats the header on every page that continues the table | `true` |
 | `caption` | `above` or `below` | `above` |
 | `number` | Whether table captions are numbered | `true` |
 | `label` | The label before the number; `{n}` is the number | `Table {n}: ` |
+| `text-transform` | `none`, `uppercase`, or `lowercase` for the text of the cells | `none` |
 
 `horizontal` draws the outer top and bottom lines, a line between rows, and the header rule, and no vertical lines.
-`grid` boxes every cell, `box` draws a frame around the whole table, and `none` draws no lines.
+`grid` boxes every cell, `box` draws a frame around the whole table, `vertical` draws the frame and a line between every
+two columns (but not across a cell that spans them) with no line between the rows, and `none` draws no lines. The
+line under the header and the outer top and bottom lines stay in every mode but `none`.
+
+A table with `padding: [4, 8, 6, 6]` has 4 points above the text, 8 on its right, 6 below, and 6 on its left; one number
+is used on every side, and two numbers are the vertical and the horizontal padding. With `valign: middle` or `bottom`, a
+cell with fewer lines than the tallest cell of its row sits lower: the text moves down by half or all of the missing
+lines (the header cells follow the same key). `width` with a percentage makes a table that share of the width of the
+content, left aligned, with its columns filling that width; `100%` is the same as `full`. A signatory table (see
+*Signatories, Revisions, and Attachments*) uses the sides of the padding and the frame color of this style as well, but
+it always fills the width, has no stripes, and keeps its text at the top; `valign`, `stripe-start`, and a percentage
+`width` apply to the tables of your text. A wrong value (a padding of three numbers, a width of 120%, an unknown border
+mode) is an error with the file and line.
+
+```yaml
+styles:
+  table:
+    borders: vertical
+    border-color: "#B9C7B0"
+    outer-border-color: "#2F6B3A"
+    outer-border-width: 1
+    stripe-fill: "#EEF3EA"
+    stripe-start: odd
+    valign: middle
+    padding: [4, 8, 6, 6]
+    width: 96%
+```
 
 ### Captions and Figures
 

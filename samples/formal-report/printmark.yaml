@@ -1,0 +1,26 @@
+---
+printmark: 1
+output: formal-report.pdf
+language: en-US
+metadata:
+  title: Harvest Operations Report
+  subtitle: Season 2026
+  company: Orchard Lane Cooperative
+  docrev: A
+  date: 2026-12-01
+  author:
+    - {name: M. Falkner, role: Operations lead}
+  approver:
+    - {name: T. Brandt, role: Cooperative chair}
+    - {name: S. Lindqvist, role: Treasurer}
+  revisions:
+    - {version: "0.1", date: 2026-11-10, description: First draft for the crew leads., author: M. Falkner}
+    - {version: "0.2", date: 2026-11-24, description: Adds the cold store and the picking schedule., author: M. Falkner}
+    - {version: "1.0", date: 2026-12-01, description: Accepted by the board of the cooperative., author: T. Brandt}
+theme: [formal-report.theme.yaml]
+parts:
+  - {id: cover, kind: cover}
+  - {id: contents, kind: toc, title: Contents, depth: 3, start: next}
+  - {id: report, files: [summary.md, orchards.md, schedule.md], start: next}
+  - {id: revisions, kind: revisions, start: next, toc: false}
+  - {id: signatures, kind: signatories, start: next, toc: false}

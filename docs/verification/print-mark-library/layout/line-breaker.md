@@ -70,3 +70,5 @@ across styled pieces, or a lost blank line between trailing forced breaks is a f
 - `LineBreaker_WrapStyled_LongLine_KeepsEveryCharacterAndBreaksAfterSpaces`: a long highlighted line keeps every
   character, breaks after spaces, makes continuation lines narrower by the indent, is kept whole when wrapping is off,
   and a line without spaces is cut between characters.
+- `LineBreaker_Break_RunsWithDifferentTransform_AreNotMerged`: two neighboring runs with the same transform give one
+  segment, and runs with an uppercase and no transform give two segments that keep their styles.

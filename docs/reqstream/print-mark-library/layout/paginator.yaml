@@ -384,3 +384,13 @@ sections:
                   that chooses a picture or switches a layer must be in it.
                 tests:
                   - Paginator_Paginate_ThemeConstants_ReachImageSourceAndLayerCondition
+
+              - id: PrintMark-Paginator-TocExcludedParts
+                title: >-
+                  The Paginator shall leave the headings of a part that asks to stay out of the contents out of the
+                  entries that the generated table of contents lists, and shall keep that part's figures and tables in
+                  the lists, its place in the layout, its destinations, and its entries of the outline.
+                justification: |
+                  Only the contents are affected; links and bookmarks that reach the part must keep working.
+                tests:
+                  - Paginator_Paginate_PartNotInToc_DropsHeadingMarksOnly

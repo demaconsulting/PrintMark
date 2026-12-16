@@ -612,6 +612,31 @@ public class ThemeTests
     }
 
     /// <summary>
+    ///     Proves that the table options added later default to what a table always did (frame in the line color, text at the
+    ///     top, stripes from the second row, symmetric padding, the whole width), and that the sides of the padding read
+    ///     from the symmetric values until a value of its own is set.
+    /// </summary>
+    [Fact]
+    public void Theme_TableStyle_NewOptions_DefaultToCurrentBehavior()
+    {
+        // Arrange
+        var style = TableStyle.For(new TextStyle("Family", 10, false, false, new Rgb(0, 0, 0), 1.3));
+
+        // Assert: nothing is set, so the old members decide
+        Assert.Null(style.OuterBorderColor);
+        Assert.Equal(style.BorderColor, style.OuterColor);
+        Assert.Equal((ContentValign.Top, StripeStart.Even, null, null), (style.CellValign, style.StripeStart, style.CellPadding, style.WidthFraction));
+        Assert.Equal((style.PaddingVertical, style.PaddingHorizontal, style.PaddingVertical, style.PaddingHorizontal), (style.PadTop, style.PadRight, style.PadBottom, style.PadLeft));
+        Assert.Equal((3.0, 5.0), (style.PadTop, style.PadRight));
+
+        // Assert: a value of its own wins for its side only
+        var own = style with { CellPadding = new Insets(1, 2, 3, 4), OuterBorderColor = new Rgb(9, 9, 9) };
+        Assert.Equal((1.0, 2.0, 3.0, 4.0), (own.PadTop, own.PadRight, own.PadBottom, own.PadLeft));
+        Assert.Equal(new Rgb(9, 9, 9), own.OuterColor);
+        Assert.Equal(style.BorderColor, own.BorderColor);
+    }
+
+    /// <summary>
     ///     Proves that the default table and caption styles need a body text style to follow.
     /// </summary>
     [Fact]
@@ -1040,5 +1065,121 @@ public class ThemeTests
         Assert.NotEqual(variant, other);
         Assert.Equal(variant.GetHashCode(), same.GetHashCode());
         Assert.NotEqual(theme.GetHashCode(), variant.GetHashCode());
+    }
+
+    /// <summary>
+    ///     Proves that a text style has no transform and a block style no level indent unless they are given, so that every
+    ///     existing style draws as before, and that a transform is part of the equality of a style.
+    /// </summary>
+    [Fact]
+    public void Theme_TextStyle_TransformDefaultsNone()
+    {
+        // Arrange
+        var theme = MakeTheme();
+
+        // Act
+        var upper = theme.Body.Text with { Transform = TextTransform.Uppercase };
+
+        // Assert
+        Assert.Equal(TextTransform.None, theme.Body.Text.Transform);
+        Assert.All(theme.Headings, heading => Assert.Equal(TextTransform.None, heading.Text.Transform));
+        Assert.Equal(TextTransform.None, theme.EffectiveTable.Text.Transform);
+        Assert.Equal(TextTransform.None, theme.EffectiveCaption.Block.Text.Transform);
+        Assert.Null(theme.GetTocEntryStyle(2).Indent);
+        Assert.NotEqual(theme.Body.Text, upper);
+    }
+
+    /// <summary>
+    ///     Proves that the table of contents style prints page numbers and has no connector by default, and that two
+    ///     connectors with the same glyph, color, and levels are equal.
+    /// </summary>
+    [Fact]
+    public void Theme_TocStyle_ConnectorDefaultsNull()
+    {
+        // Arrange
+        var first = new TocConnector("└", Rgb.FromHex("#2F6B3A"), [2, 3]);
+        var same = new TocConnector("└", Rgb.FromHex("#2F6B3A"), new List<int> { 2, 3 });
+
+        // Assert
+        Assert.True(TocStyle.Default.PageNumbers);
+        Assert.Null(TocStyle.Default.Connector);
+        Assert.Equal(first, same);
+        Assert.Equal(first.GetHashCode(), same.GetHashCode());
+        Assert.NotEqual(first, new TocConnector("└", Rgb.FromHex("#2F6B3A"), [2]));
+        Assert.Equal(TocStyle.Default with { Connector = first }, TocStyle.Default with { Connector = same });
+    }
+
+    /// <summary>
+    ///     Proves that the levels of a connector are a read-only snapshot: a list that the caller changes later, a cast of
+    ///     the levels (or of the default levels) to a list, and a mutation attempt do not change the connector, and the
+    ///     equality and the hash code stay the same.
+    /// </summary>
+    [Fact]
+    public void Theme_TocConnector_Levels_AreAnImmutableSnapshot()
+    {
+        // Arrange
+        var source = new List<int> { 2, 3 };
+        var connector = new TocConnector("└", null, source);
+        var hash = connector.GetHashCode();
+
+        // Act
+        source.Add(4);
+        source[0] = 5;
+
+        // Assert: the connector kept the levels it was made with
+        Assert.Equal([2, 3], connector.Levels);
+        Assert.Equal(hash, connector.GetHashCode());
+        Assert.Equal(new TocConnector("└", null, [2, 3]), connector);
+
+        // Assert: neither the levels nor the default levels can be changed through the collection interface
+        Assert.Throws<NotSupportedException>(() => ((IList<int>)connector.Levels).Add(9));
+        Assert.Throws<NotSupportedException>(() => ((IList<int>)connector.Levels)[0] = 9);
+        Assert.Throws<NotSupportedException>(() => ((IList<int>)TocConnector.DefaultLevels).Add(1));
+        Assert.Throws<NotSupportedException>(() => ((IList<int>)TocConnector.DefaultLevels)[0] = 1);
+        Assert.Equal([2, 3, 4, 5, 6], TocConnector.DefaultLevels);
+        Assert.Equal([2, 3], connector.Levels);
+        Assert.Equal(TocConnector.DefaultLevels, new TocConnector("-", null, TocConnector.DefaultLevels).Levels);
+    }
+
+    /// <summary>
+    ///     Proves that the default table and caption styles follow the whole body text style, the text transform included,
+    ///     and that they have none when the body has none.
+    /// </summary>
+    [Fact]
+    public void Theme_TableAndCaptionStyleFor_PreserveTheTransformOfTheBody()
+    {
+        // Arrange
+        var theme = MakeTheme();
+        var upper = theme with { Body = theme.Body with { Text = theme.Body.Text with { Transform = TextTransform.Uppercase } } };
+        var lower = theme.Body.Text with { Transform = TextTransform.Lowercase };
+
+        // Assert: the derived styles take the transform of the body, and only that changes against the plain styles
+        Assert.Equal(TextTransform.Uppercase, upper.EffectiveTable.Text.Transform);
+        Assert.Equal(TextTransform.Uppercase, upper.EffectiveCaption.Block.Text.Transform);
+        Assert.Equal(TextTransform.Lowercase, TableStyle.For(lower).Text.Transform);
+        Assert.Equal(TextTransform.Lowercase, CaptionStyle.For(lower).Block.Text.Transform);
+        Assert.Equal(TableStyle.For(theme.Body.Text).Text, upper.EffectiveTable.Text with { Transform = TextTransform.None });
+        Assert.Equal(TextTransform.None, theme.EffectiveTable.Text.Transform);
+        Assert.Equal(TextTransform.None, theme.EffectiveCaption.Block.Text.Transform);
+    }
+
+    /// <summary>
+    ///     Proves how a text transform changes a text: capitals, lower case, nothing, and only the letters of the text.
+    /// </summary>
+    [Theory]
+    [InlineData("none", "Orchard Lane 12", "Orchard Lane 12")]
+    [InlineData("uppercase", "Orchard Lane 12", "ORCHARD LANE 12")]
+    [InlineData("lowercase", "Orchard Lane 12", "orchard lane 12")]
+    [InlineData("uppercase", "", "")]
+    public void Theme_TextTransforms_Apply_ChangesOnlyTheLetters(string name, string text, string expected)
+    {
+        // Arrange
+        var transform = Enum.Parse<TextTransform>(name, ignoreCase: true);
+
+        // Act
+        var result = TextTransforms.Apply(text, transform);
+
+        // Assert
+        Assert.Equal(expected, result);
     }
 }

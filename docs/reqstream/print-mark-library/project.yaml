@@ -449,3 +449,18 @@ sections:
               - ProjectSubsystem_Load_YamlLimits_AreInclusiveAndNameTheLimit
             children:
               - PrintMark-YamlReader-Limits
+
+          - id: PrintMark-Project-PartTocKey
+            title: >-
+              The Project subsystem shall read the key toc of a content, signatories, or revisions part (true or false,
+              true when it is not written, also for each file of an each-file part), pass it with the part, and report
+              the key on any other kind of part, or a value that is not true or false, as an error (PM0012) with its
+              file and line.
+            justification: |
+              Whether a part is listed in the contents is a property of the project, written where the part is
+              written; parts that have no headings of their own to leave out must not accept a key that would silently
+              do nothing.
+            tests:
+              - ProjectSubsystem_Load_PartToc_ContentRevisionsSignatories_AreReadAndOthersRejected
+            children:
+              - PrintMark-ProjectFile-PartToc

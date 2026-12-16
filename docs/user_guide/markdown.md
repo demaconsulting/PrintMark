@@ -86,13 +86,14 @@ whether the caption goes above or below, see *Themes*.
 
 Column widths follow the content: every column gets at least the room its longest word needs, and the rest is shared in
 proportion to how much wider each column would like to be. The `width` key of the table style decides whether a table
-always fills the content width (`full`, the default) or is only as wide as its content needs (`auto`). When the
-longest source line of a pipe table is more than 72 characters, the widths follow the number of dashes in the separator
-row, as in Pandoc. Keep the source lines short, or set the dashes on purpose. The header row repeats on every page that
-continues a table, unless the theme turns that off. Cells hold inline text. A cell that spans columns works in a grid
-table. A row span is not supported, and a list or a code block in a cell is written as plain text, both with a note
-(`PM0001`). When the columns cannot all be given the width of their longest word, the columns are squeezed and the words
-that do not fit are broken between characters (`PM0027`).
+always fills the content width (`full`, the default), is only as wide as its content needs (`auto`), or is a share of
+the content width (`80%`, any percentage above 0 and up to 100; `100%` is the same as `full`), see *Themes* for the
+table style. When the longest source line of a pipe table is more than 72 characters, the widths follow the number of
+dashes in the separator row, as in Pandoc. Keep the source lines short, or set the dashes on purpose. The header row
+repeats on every page that continues a table, unless the theme turns that off. Cells hold inline text. A cell that spans
+columns works in a grid table. A row span is not supported, and a list or a code block in a cell is written as plain
+text, both with a note (`PM0001`). When the columns cannot all be given the width of their longest word, the columns are
+squeezed and the words that do not fit are broken between characters (`PM0027`).
 
 ## Figures
 

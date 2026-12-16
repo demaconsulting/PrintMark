@@ -212,6 +212,56 @@ sections:
                 tests:
                   - PageLayerPainter_Paint_CellValign_KeepsHeaderFooterRoleAndRowExtent
 
+              - id: PrintMark-PageLayerPainter-RuleOffset
+                title: >-
+                  The PageLayerPainter shall draw the rule of a header or footer the offset of its rule from the edge of
+                  its row (3 points when it gives none), the rule of a cell the offset of that rule under the cell (2
+                  points when it gives none), and reserve at the page edge the space that includes the offset, so that
+                  the content starts below the rule.
+                justification: |
+                  The distance between the text of a running header and its rule is part of the look of a template, and
+                  the content must never run into a rule that was moved.
+                tests:
+                  - PageLayerPainter_Paint_RuleOffset_MovesRuleAndReservedHeight
+                  - PageLayerPainter_Paint_CellRuleOffset_ReplacesTheGapUnderTheCell
+
+              - id: PrintMark-PageLayerPainter-RowInset
+                title: >-
+                  The PageLayerPainter shall draw the row and the rule of a header or footer narrower than the content
+                  frame by the left and right inset of that header or footer, or wider for a negative inset, share the
+                  width that is left between the cells, keep the center cell centered in it, and leave the position of
+                  the content and the other of header and footer unchanged.
+                justification: |
+                  Some templates run their rule and text slightly wider or narrower than the body text; the cells must
+                  stay inside the row they are given, and the header and footer are set independently.
+                tests:
+                  - PageLayerPainter_Paint_RowInset_NarrowsAndWidensRowAndRule
+
+              - id: PrintMark-PageLayerPainter-CellAlign
+                title: >-
+                  The PageLayerPainter shall align every line of a header or footer cell left, center, or right inside
+                  the width the cell is given (inside the padding of a boxed cell) as the alignment of the cell says,
+                  and shall use the position of the cell (left cell left, center cell centered, right cell right, boxed
+                  cell centered) when the cell gives none, keeping the header or footer role of the text, the decoration
+                  role of the rule and the box, and the extent of the row.
+                justification: |
+                  A multi-line cell often needs its lines flush with an edge other than the one its position gives; the
+                  text must remain page furniture outside the structure of the document, whatever its alignment.
+                tests:
+                  - PageLayerPainter_Paint_CellAlign_LeftCenterRightInsideCell_AndBoxed
+                  - PageLayerPainter_Paint_HeaderGeometry_KeepsHeaderRoleAndNoStructureNode
+
+              - id: PrintMark-PageLayerPainter-GeometryDefaultsRestated
+                title: >-
+                  The PageLayerPainter shall place every item of a header or footer whose template states the rule
+                  offset (3 points, 2 points for a cell rule), the inset (none), and the cell alignment (that of the
+                  position) at their defaults exactly where it places the items of a template that states none of them.
+                justification: |
+                  The geometry keys share the code of the old behavior; this is the proof that stating a default is the
+                  same as saying nothing.
+                tests:
+                  - PageLayerPainter_Paint_NoNewKeys_IsIdenticalToDefaults
+
               - id: PrintMark-PageLayerPainter-ThemeConstantLayerSources
                 title: >-
                   The PageLayerPainter shall expand {theme.name} in the source of an image layer, in the condition of a
@@ -222,3 +272,14 @@ sections:
                   must be readable in the three places where a layer reads fields, not only in its text.
                 tests:
                   - PageLayerPainter_Paint_ThemeConstants_ExpandInImageSourceConditionAndText
+
+              - id: PrintMark-PageLayerPainter-TransformedFurnitureText
+                title: >-
+                  The PageLayerPainter shall apply the text transform of the style of a header or footer cell and of a
+                  text layer to its text after the fields are expanded, before the text is made showable and measured,
+                  and shall keep the header and footer roles and the absence of a structure element of the placed text.
+                justification: |
+                  Page furniture follows the style of the template like any other text; it is not content, so it must
+                  stay outside the structure of the document whatever it shows.
+                tests:
+                  - PageLayerPainter_Paint_TransformedFurnitureText_KeepsHeaderFooterRole

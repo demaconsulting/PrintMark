@@ -480,3 +480,157 @@ sections:
                 tests:
                   - BlockLayouter_BuildSignatoryRows_UndefinedStyle_ReportedOnceAndBodyUsed
                   - BlockLayouter_BuildSignatoryRows_VeryNarrowWidth_ReportsTableTooNarrow
+
+              - id: PrintMark-BlockLayouter-TocNoPageNumbers
+                title: >-
+                  The BlockLayouter shall, when the theme switches page numbers off, lay out the entries of the table of
+                  contents and of the lists of figures and tables with no page label and no leader, give the title of an
+                  entry the width that the label column would have taken, and keep every entry one link, and shall lay
+                  out the entries with the label and the leader as before when page numbers are on.
+                justification: |
+                  A reader still clicks an entry that has no number, and a theme that says nothing must not change.
+                tests:
+                  - BlockLayouter_Toc_NoPageNumbers_HasNoLeaderOrLabel
+
+              - id: PrintMark-BlockLayouter-TocConnector
+                title: >-
+                  The BlockLayouter shall draw the connector glyph followed by a space, in the color of the connector or
+                  the text color of the entry, before the number of the entries of the levels of the connector on the
+                  first line of the entry, and start the title, and the lines of a title that wraps, after it, without
+                  changing the entries of the other levels.
+                justification: |
+                  The glyph shows how an entry hangs below its parent and must not disturb the column of the titles.
+                tests:
+                  - BlockLayouter_Toc_Connector_AddsColoredGlyphAtListedLevels
+
+              - id: PrintMark-BlockLayouter-TocLevelIndent
+                title: >-
+                  The BlockLayouter shall offset the entries of a level of the table of contents from the left edge by
+                  the indent of its style when it has one, and by the step of the theme times the level less one
+                  otherwise.
+                justification: |
+                  A theme states the offsets of a document that does not step evenly, and a theme that states none keeps
+                  the even step.
+                tests:
+                  - BlockLayouter_Toc_LevelIndent_OverridesStep
+
+              - id: PrintMark-BlockLayouter-TocDefaultsRestated
+                title: >-
+                  The BlockLayouter shall produce, for a contents style that states the page numbers, the connector, the
+                  level indents, and the text transform at their default values, rows with the same positions, widths,
+                  texts, and segments as for a style that states none of them, for the table of contents and the lists
+                  of figures and tables.
+                justification: |
+                  The contents options share the code of the old behavior; this is the proof that stating a default is
+                  the same as saying nothing.
+                tests:
+                  - BlockLayouter_Toc_DefaultsRestated_IsIdenticalToNoKeys
+
+              - id: PrintMark-BlockLayouter-TocTextTransform
+                title: >-
+                  The BlockLayouter shall change the letters of the title of the table of contents or list and of the
+                  title of each entry by the text transform of their styles before the text is made showable and
+                  measured, and shall not change the numbers, the page labels, or the labels of the entries of a list.
+                justification: |
+                  The numbers and page labels of the contents must stay what the numbering of the document says,
+                  whatever the look of the titles.
+                tests:
+                  - BlockLayouter_Toc_TextTransform_ChangesEntriesNotLabels
+
+              - id: PrintMark-BlockLayouter-TextTransformRuns
+                title: >-
+                  The BlockLayouter shall change the letters of the text of a run by the text transform of its style
+                  before the text is made showable and measured, in paragraphs, headings, list items, inline and code
+                  span text, table cells, captions, the column headers of the signatory tables, the heading and empty
+                  text of the signatories, and the title of an admonition, and shall not change heading numbers, code
+                  blocks, list markers, or the data of the signers.
+                justification: |
+                  Capitals are wider than lower case, so the lines must break on what is drawn; the numbers and the code
+                  must stay what the author wrote.
+                tests:
+                  - BlockLayouter_Heading_TextTransform_ChangesInlineTextAndCodeSpansButNotNumbers
+                  - BlockLayouter_Table_TextTransform_TransformsCellsHeaderAndCaption
+                  - BlockLayouter_BuildSignatoryRows_ColumnHeaders_FollowTheTableTextTransform
+
+              - id: PrintMark-BlockLayouter-TableVerticalBorders
+                title: >-
+                  The BlockLayouter shall draw, for the border mode vertical, the line along the top, the line under the
+                  header, the line along the bottom, the two lines of the frame on every row, and one line between every
+                  two columns (none across a spanning cell), and no line between body rows, and shall draw the other
+                  border modes with the lines they always had.
+                justification: |
+                  The frame and the lines inside a table are separate lines; the lines must follow the rows across
+                  pages.
+                tests:
+                  - BlockLayouter_Layout_TableVerticalBorders_DrawsFrameAndColumnLines
+                  - BlockLayouter_Layout_TableBorders_ModesDrawTheirLines
+
+              - id: PrintMark-BlockLayouter-TableFrameColor
+                title: >-
+                  The BlockLayouter shall draw the frame of a table (the line along the top, the line along the bottom,
+                  and the two sides of every row) in the frame color of the style, and keep the lines between columns,
+                  between rows, and under the header in their own colors.
+                justification: |
+                  The color of the frame must not change what is inside the table.
+                tests:
+                  - BlockLayouter_Layout_TableOuterBorderColor_ColorsOnlyTheFrame
+
+              - id: PrintMark-BlockLayouter-TableCellValign
+                title: >-
+                  The BlockLayouter shall place the lines of a table cell that has fewer lines than its row at the top,
+                  half the missing lines lower, or all the missing lines lower, for top, middle, and bottom, on the
+                  slice of the row that holds each line (a half line is a distance inside the slice), for header and
+                  body cells.
+                justification: |
+                  Rows are laid out in one slice per line so that a page can break between them; the shift must be exact
+                  and must not change the structure or the height of the row.
+                tests:
+                  - BlockLayouter_Layout_TableValign_TopMiddleBottom_ShiftWholeAndHalfLines
+
+              - id: PrintMark-BlockLayouter-TableCellPadding
+                title: >-
+                  The BlockLayouter shall take the space above, right, below, and left of the text of a table cell from
+                  the padding of that side, wrap the text in the cell width less the left and right padding, make the
+                  row as high as its text and the padding above and below, and use the same sides for the signatory
+                  tables, so that a style with equal pairs of sides gives exactly the rows it always gave.
+                justification: |
+                  The signatory tables share the table style; one rule for the padding keeps them alike and keeps old
+                  themes the same.
+                tests:
+                  - BlockLayouter_Layout_TablePaddingPerSide_ChangesRowHeightAndTextPosition
+                  - BlockLayouter_Layout_TablePaddingPerSide_LeftAndRightNarrowTheText
+                  - BlockLayouter_BuildSignatoryRows_PaddingPerSideAndFrameColor_FollowTheTableStyle
+
+              - id: PrintMark-BlockLayouter-TableStripeStart
+                title: >-
+                  The BlockLayouter shall fill the second, fourth, and following body rows with the stripe fill when the
+                  stripes start even, and the first, third, and following body rows when they start odd, and never fill
+                  a header row with it.
+                justification: |
+                  Which row is shaded first is a design decision, and the default must stay what tables always had.
+                tests:
+                  - BlockLayouter_Layout_TableStripeStart_OddShadesFirstBodyRow
+                  - BlockLayouter_Layout_TableFills_HeaderAndStripes
+
+              - id: PrintMark-BlockLayouter-TableWidthPercent
+                title: >-
+                  The BlockLayouter shall make a table whose style gives a percentage width that share of the content
+                  width (left aligned, with the columns filling it), make a width of 100% the full width, and keep the
+                  full and automatic widths as before.
+                justification: |
+                  A table narrower than the text block is a common design; the columns must share the narrower width the
+                  way they share the full one.
+                tests:
+                  - BlockLayouter_Layout_TableWidthPercent_NarrowsTheTable
+                  - BlockLayouter_Layout_TableWidth_FullFillsFrameAutoFitsContent
+
+              - id: PrintMark-BlockLayouter-TableDefaultsRestated
+                title: >-
+                  The BlockLayouter shall produce, for a table style that states the options of this release at their
+                  default values (including the padding on four sides), rows with the same heights, positions, fills,
+                  lines, colors, and text as for a style that states none of them.
+                justification: |
+                  The options share the code of the old behavior; this is the proof that stating a default is the same
+                  as saying nothing.
+                tests:
+                  - BlockLayouter_Layout_TableDefaultsRestated_IsIdentical

@@ -683,7 +683,9 @@ internal sealed partial class BlockLayouter
     {
         if (text.Length > 0)
         {
-            items.Add(new TextItem(MakeShowable(style.Face, text, block.SourceName, block.Line), style));
+            // The letters change first, so that the width of what is drawn is what the line breaker measures
+            var changed = TextTransforms.Apply(text, style.Transform);
+            items.Add(new TextItem(MakeShowable(style.Face, changed, block.SourceName, block.Line), style));
         }
     }
 
@@ -694,7 +696,7 @@ internal sealed partial class BlockLayouter
     /// <param name="color">A color that replaces the one of the text style, or <see langword="null"/> for none.</param>
     /// <returns>The run style.</returns>
     private RunStyle CreateRunStyle(TextStyle text, Rgb? color) =>
-        new(_fonts.Resolve(text.Family, text.Bold, text.Italic), text.Size, color ?? text.Color, false, false, null, null);
+        new(_fonts.Resolve(text.Family, text.Bold, text.Italic), text.Size, color ?? text.Color, false, false, null, null, text.Transform);
 
     /// <summary>
     ///     Computes the depth of the next heading in the outline of the document.

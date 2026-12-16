@@ -135,3 +135,7 @@ constant that does not reach the text of the furniture, a layer, a watermark, or
   image layer reads its source as `{theme.logo}.png` draws the picture that the constant names (read from a scratch
   folder), a layer with the condition `{theme.show}` is drawn, and a layer with the condition `{theme.off|}` (a constant
   that is not defined, with an empty default) is not, with no diagnostic above information.
+- `Paginator_Paginate_PartNotInToc_DropsHeadingMarksOnly` (in `Layout/PaginatorTests.cs`): with a contents, a list of
+  tables, a listed part, and a part that is not in the contents, the contents list the heading of the first part and not
+  that of the second, the list of tables still lists the caption of the second, the second part is laid out with its
+  heading and keeps its entry of the outline, with no diagnostic above information.

@@ -676,6 +676,221 @@ public class PageLayerPainterTests
     }
 
     /// <summary>
+    ///     Lays out one page with the given header (written with six spaces of indentation under the header) and a header
+    ///     rule of one point, so that the rule and the cells can be measured. The header stands 60 points from the edge, so
+    ///     that the space it reserves is larger than the top margin and moves the content.
+    /// </summary>
+    /// <param name="header">The keys of the header, after the rule line.</param>
+    /// <param name="rule">The text of the <c>rule</c> map of the header.</param>
+    /// <returns>The page.</returns>
+    private static Page HeaderPage(string header, string rule = "{style: single, color: \"#444444\", thickness: 1pt}") =>
+        Lay(ThemeWithLayers(string.Empty, $"    header-distance: 60\n    header:\n      rule: {rule}\n      all: none\n" + header)).Pages[0];
+
+    /// <summary>
+    ///     Finds the placed header line with a text.
+    /// </summary>
+    /// <param name="page">The page.</param>
+    /// <param name="text">The text of the line.</param>
+    /// <returns>The placed line.</returns>
+    private static PlacedText HeaderLine(Page page, string text) =>
+        page.Items.OfType<PlacedText>().Single(item => item.Role == ItemRole.Header && item.Text == text);
+
+    /// <summary>
+    ///     Finds the top of the first line of flowing content.
+    /// </summary>
+    /// <param name="page">The page.</param>
+    /// <returns>The top in points.</returns>
+    private static double ContentTop(Page page) =>
+        page.Items.OfType<PlacedText>().First(item => item.Role == ItemRole.Content).Bounds.Y;
+
+    /// <summary>
+    ///     Proves that the offset of a header or footer rule moves the rule away from (or toward) its row, and that the
+    ///     space reserved at the page edge, so the content, follows by the same amount, while a rule without an offset
+    ///     keeps the three points it always had.
+    /// </summary>
+    [Fact]
+    public void PageLayerPainter_Paint_RuleOffset_MovesRuleAndReservedHeight()
+    {
+        // Arrange
+        const string row = "      odd: {left: L}\n";
+
+        // Act
+        var plain = HeaderPage(row);
+        var far = HeaderPage(row, "{style: single, color: \"#444444\", thickness: 1pt, offset: 10pt}");
+        var near = HeaderPage(row, "{style: single, color: \"#444444\", thickness: 1pt, offset: 0}");
+        var footerDefault = FooterPage("      odd: {left: L}\n").Items.OfType<PlacedRule>().Single();
+        var footerOffset = Lay(ThemeWithLayers(string.Empty, "    footer:\n      rule: {style: single, color: \"#444444\", thickness: 1pt, offset: 8pt}\n      all: none\n      odd: {left: L}\n")).Pages[0];
+
+        // Assert: the header rule lies the offset below the row; the content starts as far below as the rule moved
+        var line = HeaderLine(plain, "L");
+        Assert.Equal(line.Bounds.Bottom + 3, plain.Items.OfType<PlacedRule>().Single().Bounds.Y, 0.001);
+        Assert.Equal(line.Bounds.Bottom + 10, far.Items.OfType<PlacedRule>().Single().Bounds.Y, 0.001);
+        Assert.Equal(line.Bounds.Bottom, near.Items.OfType<PlacedRule>().Single().Bounds.Y, 0.001);
+        Assert.Equal(ContentTop(plain) + 7, ContentTop(far), 0.001);
+        Assert.Equal(ContentTop(plain) - 3, ContentTop(near), 0.001);
+
+        // Assert: the footer rule lies the offset above the row
+        var footerLine = FooterLine(footerOffset, "L");
+        var rule = footerOffset.Items.OfType<PlacedRule>().Single();
+        Assert.Equal(footerLine.Bounds.Y - 8, rule.Bounds.Bottom, 0.001);
+        Assert.Equal(footerLine.Bounds.Y - 3, footerDefault.Bounds.Bottom, 0.001);
+    }
+
+    /// <summary>
+    ///     Proves that the offset of the rule of a cell replaces the two points between the cell and its rule, and that the
+    ///     row grows with it.
+    /// </summary>
+    [Fact]
+    public void PageLayerPainter_Paint_CellRuleOffset_ReplacesTheGapUnderTheCell()
+    {
+        // Arrange
+        const string rule = "rule: {style: single, color: \"#555555\", thickness: 1pt, offset: 6pt}";
+        const string plainRule = "rule: {style: single, color: \"#555555\", thickness: 1pt}";
+
+        // Act
+        var plain = HeaderPage($"      odd:\n        left: {{text: L, {plainRule}}}\n");
+        var moved = HeaderPage($"      odd:\n        left: {{text: L, {rule}}}\n");
+
+        // Assert
+        var cellRule = CellRule(plain);
+        var movedRule = CellRule(moved);
+        Assert.Equal(HeaderLine(plain, "L").Bounds.Bottom + 2, cellRule.Bounds.Y, 0.001);
+        Assert.Equal(HeaderLine(moved, "L").Bounds.Bottom + 6, movedRule.Bounds.Y, 0.001);
+        Assert.Equal(ContentTop(plain) + 4, ContentTop(moved), 0.001);
+
+        static PlacedRule CellRule(Page page) => page.Items.OfType<PlacedRule>().Single(item => item.Color == new Rgb(0x55, 0x55, 0x55));
+    }
+
+    /// <summary>
+    ///     Proves that the inset narrows the header row and its rule on both sides (a single length), on one side (a map),
+    ///     and widens it for a negative value, that the cells share the width that is left, and that the footer takes its
+    ///     own inset.
+    /// </summary>
+    [Fact]
+    public void PageLayerPainter_Paint_RowInset_NarrowsAndWidensRowAndRule()
+    {
+        // Arrange
+        const string row = "      odd: {left: L, center: C, right: R}\n";
+
+        // Act
+        var plain = HeaderPage(row);
+        var both = HeaderPage("      inset: 12pt\n" + row);
+        var sides = HeaderPage("      inset: {left: 10pt, right: 20pt}\n" + row);
+        var wider = HeaderPage("      inset: {left: -6pt, right: -9pt}\n" + row);
+        var footer = Lay(ThemeWithLayers(string.Empty, "    footer:\n      rule: {style: single, color: \"#444444\", thickness: 1pt}\n      inset: {right: 30pt}\n      all: none\n      odd: {left: L, right: R}\n")).Pages[0];
+
+        // Assert: both sides by the length
+        Assert.Equal(84, HeaderLine(both, "L").Bounds.X, 0.01);
+        Assert.Equal(528, HeaderLine(both, "R").Bounds.Right, 0.01);
+        Assert.Equal(new Area(84, plain.Items.OfType<PlacedRule>().Single().Bounds.Y, 444, 1), both.Items.OfType<PlacedRule>().Single().Bounds);
+
+        // Assert: one side each
+        Assert.Equal(82, HeaderLine(sides, "L").Bounds.X, 0.01);
+        Assert.Equal(520, HeaderLine(sides, "R").Bounds.Right, 0.01);
+        Assert.Equal(82, sides.Items.OfType<PlacedRule>().Single().Bounds.X, 0.01);
+        Assert.Equal(438, sides.Items.OfType<PlacedRule>().Single().Bounds.Width, 0.01);
+
+        // Assert: the center cell is centered in the narrowed row
+        Assert.Equal((82 + 520) / 2.0, HeaderLine(sides, "C").Bounds.X + (HeaderLine(sides, "C").Bounds.Width / 2), 0.05);
+
+        // Assert: negative values reach beyond the margins
+        Assert.Equal(66, HeaderLine(wider, "L").Bounds.X, 0.01);
+        Assert.Equal(549, HeaderLine(wider, "R").Bounds.Right, 0.01);
+        Assert.Equal(483, wider.Items.OfType<PlacedRule>().Single().Bounds.Width, 0.01);
+
+        // Assert: the footer keeps its own inset, and the header was not touched by it; the content does not move
+        Assert.Equal(72, FooterLine(footer, "L").Bounds.X, 0.01);
+        Assert.Equal(510, FooterLine(footer, "R").Bounds.Right, 0.01);
+        Assert.Equal(438, footer.Items.OfType<PlacedRule>().Single().Bounds.Width, 0.01);
+        Assert.Equal(ContentTop(plain), ContentTop(both), 0.001);
+        Assert.Equal(ContentTop(plain), ContentTop(wider), 0.001);
+    }
+
+    /// <summary>
+    ///     Proves that the alignment of a cell places each line inside the width the cell is given: the lines of a
+    ///     two-line cell line up on the left, center, or right edge of the cell, and a boxed cell aligns inside its padding
+    ///     and is centered when it says nothing.
+    /// </summary>
+    [Fact]
+    public void PageLayerPainter_Paint_CellAlign_LeftCenterRightInsideCell_AndBoxed()
+    {
+        // Arrange: the long first line gives the cell its width; the short second line is the one that moves
+        static string Row(string align) => $"      odd:\n        left: {{text: [\"A much longer line\", Hi], align: {align}}}\n";
+
+        // Act
+        var left = HeaderPage(Row("left"));
+        var center = HeaderPage(Row("center"));
+        var right = HeaderPage(Row("right"));
+        var plainLeft = HeaderPage("      odd:\n        left: [\"A much longer line\", Hi]\n");
+        var rightCell = HeaderPage("      odd:\n        right: {text: [\"A much longer line\", Hi], align: left}\n");
+        const string boxed = "box: {background: \"#102030\", padding: [2pt, 6pt], width: 120pt}";
+        var boxedDefault = HeaderPage($"      odd:\n        left: {{text: Hi, {boxed}}}\n");
+        var boxedLeft = HeaderPage($"      odd:\n        left: {{text: Hi, align: left, {boxed}}}\n");
+        var boxedRight = HeaderPage($"      odd:\n        left: {{text: Hi, align: right, {boxed}}}\n");
+
+        // Assert: the cell is as wide as its longest line and starts at the left edge of the frame
+        var longLine = HeaderLine(left, "A much longer line");
+        Assert.Equal(72, longLine.Bounds.X, 0.01);
+        Assert.Equal(72, HeaderLine(left, "Hi").Bounds.X, 0.01);
+        Assert.Equal(longLine.Bounds.Right, HeaderLine(right, "Hi").Bounds.Right, 0.01);
+        Assert.Equal(longLine.Bounds.X + (longLine.Bounds.Width / 2), HeaderLine(center, "Hi").Bounds.X + (HeaderLine(center, "Hi").Bounds.Width / 2), 0.01);
+        Assert.Equal(HeaderLine(plainLeft, "Hi").Bounds, HeaderLine(left, "Hi").Bounds);
+
+        // Assert: a right cell can be aligned left inside its own width
+        Assert.Equal(HeaderLine(rightCell, "A much longer line").Bounds.X, HeaderLine(rightCell, "Hi").Bounds.X, 0.01);
+
+        // Assert: a boxed cell is 120 points wide; its text is centered by default and moves inside the 6-point padding
+        var width = HeaderLine(boxedDefault, "Hi").Bounds.Width;
+        Assert.Equal(72 + 6 + ((108 - width) / 2), HeaderLine(boxedDefault, "Hi").Bounds.X, 0.01);
+        Assert.Equal(72 + 6, HeaderLine(boxedLeft, "Hi").Bounds.X, 0.01);
+        Assert.Equal(72 + 120 - 6, HeaderLine(boxedRight, "Hi").Bounds.Right, 0.01);
+    }
+
+    /// <summary>
+    ///     Proves that a theme that writes the defaults of the new keys (the three-point rule offset, the two-point cell rule
+    ///     offset, no inset, and the alignment that each position has anyway) lays out every item exactly as a theme that
+    ///     writes none of them.
+    /// </summary>
+    [Fact]
+    public void PageLayerPainter_Paint_NoNewKeys_IsIdenticalToDefaults()
+    {
+        // Arrange
+        const string cells = "left: {text: [L1, L2], RULE}, center: {text: C, box: {background: \"#102030\", padding: 2}}, right: R";
+        var plain = HeaderPage($"      odd: {{{cells.Replace("RULE", "rule: {style: single, color: \"#555555\", thickness: 1pt}")}}}\n");
+        var restated = HeaderPage(
+            "      inset: {left: 0, right: 0}\n      odd:\n        left: {text: [L1, L2], align: left, rule: {style: single, color: \"#555555\", thickness: 1pt, offset: 2pt}}\n"
+            + "        center: {text: C, align: center, box: {background: \"#102030\", padding: 2}}\n        right: {text: R, align: right}\n",
+            "{style: single, color: \"#444444\", thickness: 1pt, offset: 3pt}");
+
+        // Act
+        var before = plain.Items.Select(item => (item.GetType(), item.Bounds)).ToList();
+        var after = restated.Items.Select(item => (item.GetType(), item.Bounds)).ToList();
+
+        // Assert
+        Assert.NotEmpty(before);
+        Assert.Equal(before, after);
+    }
+
+    /// <summary>
+    ///     Proves that the new keys change only where the items stand: the text keeps the header role and stays outside the
+    ///     structure, and the rule and the boxes stay decoration.
+    /// </summary>
+    [Fact]
+    public void PageLayerPainter_Paint_HeaderGeometry_KeepsHeaderRoleAndNoStructureNode()
+    {
+        // Arrange and act
+        var page = HeaderPage(
+            "      inset: 10pt\n      odd:\n        left: {text: [L1, L2], align: right, rule: {style: single, color: \"#555555\", thickness: 1pt, offset: 5pt}}\n        right: R\n",
+            "{style: single, color: \"#444444\", thickness: 1pt, offset: 9pt}");
+
+        // Assert
+        var text = page.Items.OfType<PlacedText>().Where(item => item.Role == ItemRole.Header).ToList();
+        Assert.Equal(3, text.Count);
+        Assert.All(text, item => Assert.Null(item.Node));
+        Assert.Equal(2, page.Items.OfType<PlacedRule>().Count());
+    }
+
+    /// <summary>
     ///     Proves that when the cells of a header row are together wider than the content frame, they share one width
     ///     budget: every cell stays inside the frame, the cells keep a gap between them, and the center cell does not run
     ///     into a neighbor.
@@ -743,5 +958,33 @@ public class PageLayerPainterTests
         // Assert
         Assert.Equal((2 * theme.Body.Text.Size, 3 * theme.Body.Text.Size), (normal.Bounds.X, normal.Bounds.Width));
         Assert.Equal((40.0, 60.0), (scaled.Bounds.X, scaled.Bounds.Width));
+    }
+
+    /// <summary>
+    ///     Proves that the text of a header, a footer, and a text layer takes the <c>text-transform</c> of its style after
+    ///     its fields are expanded, that the placed lines keep the header and footer roles and no structure element, and
+    ///     that a style without the key is drawn as written.
+    /// </summary>
+    [Fact]
+    public void PageLayerPainter_Paint_TransformedFurnitureText_KeepsHeaderFooterRole()
+    {
+        // Arrange: the furniture style is in capitals (the style of the header and footer cells and of the layer)
+        const string furniture = "    header:\n      all: {left: \"Orchard {title}\", right: \"Page {page}\"}\n    footer:\n      all: {center: \"Fruit {page}\"}\n";
+        var plain = ThemeWithLayers("      - {id: note, kind: text, text: \"Quiet Lane\", box: {left: 72, width: 300, top: 300, height: 40}}\n", furniture);
+        var upperFurn = plain.Furniture.Text with { Transform = TextTransform.Uppercase };
+        var styles = new Dictionary<string, BlockStyle>(plain.Styles, StringComparer.Ordinal) { ["furn"] = new BlockStyle(upperFurn, 0, 0, TextAlignment.Left) };
+        var theme = plain with { Styles = styles, Furniture = plain.Furniture with { Text = upperFurn } };
+
+        // Act
+        var page = Lay(theme).Pages[0];
+        var unchanged = Lay(plain).Pages[0];
+
+        // Assert
+        var texts = page.Items.OfType<PlacedText>().ToList();
+        Assert.Equal(["ORCHARD LAYERS", "PAGE 1"], texts.Where(item => item.Role == ItemRole.Header).Select(item => item.Text));
+        Assert.Equal(["FRUIT 1"], texts.Where(item => item.Role == ItemRole.Footer).Select(item => item.Text));
+        Assert.All(texts.Where(item => item.Role is ItemRole.Header or ItemRole.Footer), item => Assert.Null(item.Node));
+        Assert.Contains(page.Items.OfType<PlacedTextBlock>().SelectMany(block => block.Lines), line => line.Text == "QUIET LANE");
+        Assert.Equal(["Orchard Layers", "Page 1"], unchanged.Items.OfType<PlacedText>().Where(item => item.Role == ItemRole.Header).Select(item => item.Text));
     }
 }

@@ -183,3 +183,52 @@ or a width that cannot be satisfied is a failure.
 - `BlockLayouter_AppendSignatories_AfterHeading_ReturnsHeadingAndBlocks`: appended blocks keep the heading laid out
   before them.
 - `BlockLayouter_BuildSignatoryRows_NullRequest_ThrowsArgumentNullException`: a null request is rejected.
+- `BlockLayouter_Toc_NoPageNumbers_HasNoLeaderOrLabel`: with the default theme every entry ends with a leader and the
+  label (7 in the test), and with page numbers off every entry is one segment of its title.
+- `BlockLayouter_Toc_Connector_AddsColoredGlyphAtListedLevels`: a connector for level 2 puts a glyph and a space in the
+  color of the connector before the number of the level 2 entries only, the title starts as far right as the glyph is
+  wide, and the second line of a title that wraps starts that far right too.
+- `BlockLayouter_Toc_LevelIndent_OverridesStep`: the entries of the levels 1, 2, and 3 stand at 0, at the 40 points of
+  the style of level 2, and at two steps of 14 points.
+- `BlockLayouter_Toc_TextTransform_ChangesEntriesNotLabels` (`PrintMark-BlockLayouter-TocTextTransform`): an entry on an
+  uppercase level has its title in capitals
+  with the number and the page label as they are, a list entry keeps `Figure 1:` and changes its title, and the title of
+  the part follows its own lowercase style.
+- `BlockLayouter_Toc_DefaultsRestated_IsIdenticalToNoKeys` (`PrintMark-BlockLayouter-TocDefaultsRestated`): a contents
+  style that states page numbers on, no connector, and the indents 0, 14, and 28 points gives, for the table of contents
+  and the list of tables, rows with the same offsets, texts, widths, and segment counts as the style that states none.
+- `BlockLayouter_Heading_TextTransform_ChangesInlineTextAndCodeSpansButNotNumbers`: a numbered heading with an
+  uppercase style shows its number first and its text and code span in capitals, a paragraph with a lowercase body style
+  shows its text and its code span in lower case, and a code block is as written.
+- `BlockLayouter_Table_TextTransform_TransformsCellsHeaderAndCaption`: the header, the cells, and the label and text of
+  the caption are in capitals with the table and caption styles, and as written without them.
+- `BlockLayouter_BuildSignatoryRows_ColumnHeaders_FollowTheTableTextTransform`
+  (`PrintMark-BlockLayouter-TextTransformRuns`): with an uppercase or lowercase table style the column headers of the
+  signatory table are "NAME", "ROLE", "COMPANY", "SIGNATURE", and "DATE" or their lower-case forms, each wider as
+  capitals than as written (so the measure saw the capitals), the name of the signer and the group heading are as
+  written, and no text leaves the width of a narrow table.
+- `BlockLayouter_Layout_TableVerticalBorders_DrawsFrameAndColumnLines`: with the vertical mode a table of a header and
+  two rows has three lines along the rows (the top, under the header, the bottom) and, on every row, the two lines of
+  the frame and one line between the two columns, with no line between the body rows.
+- `BlockLayouter_Layout_TableOuterBorderColor_ColorsOnlyTheFrame`: with a frame color, the top, the bottom, and the two
+  sides are in that color (three of them on each of two rows), while the line between the columns keeps the color of the
+  lines and the line under the header keeps the header rule color.
+- `BlockLayouter_Layout_TableValign_TopMiddleBottom_ShiftWholeAndHalfLines`: the short cell of a tall row is 3 points
+  (the padding) from the top of the row for `top`, half the missing lines lower for `middle`, and all the missing lines
+  lower for `bottom`, every line of the tall cell stays at the padding or at the top of its slice, and the one-line
+  header cell stays at the padding for all three.
+- `BlockLayouter_Layout_TablePaddingPerSide_ChangesRowHeightAndTextPosition`: a padding of 2, 7, 11, and 13 points makes
+  a one-line row as high as the line and 13 points, and puts its text 13 points from the left and 2 points from the top.
+- `BlockLayouter_Layout_TablePaddingPerSide_LeftAndRightNarrowTheText`: the same text wraps into more rows with a large
+  left padding than with a small one.
+- `BlockLayouter_Layout_TableStripeStart_OddShadesFirstBodyRow`: with `odd` the first and third body rows have the
+  stripe fill, with `even` and with no key the second and fourth do, and the rows of the two last are the same.
+- `BlockLayouter_Layout_TableWidthPercent_NarrowsTheTable`: widths of 50% and 96% make the fill that share of the 468
+  points, 100% and `full` the whole width, and `auto` less than 100 points for a table of two short cells.
+- `BlockLayouter_Layout_TableDefaultsRestated_IsIdentical`: for the padding written as `[3, 5]`, as `[3, 5, 3, 5]`, and
+  as `3 5`, a theme that states every table option at its default produces rows with the same gaps, heights, texts,
+  positions, fills, lines, and colors as the theme that states none, for a table of six rows with a caption.
+- `BlockLayouter_BuildSignatoryRows_PaddingPerSideAndFrameColor_FollowTheTableStyle`: the signatory tables use the sides
+  of the padding and the frame color of the table style: equal sides give the same rows, and a padding of 1, 2, 9, and
+  12 points makes the header row 4 points higher and puts its text 1 point from the top and 12 from the left, and a
+  frame color is on the lines of the table.

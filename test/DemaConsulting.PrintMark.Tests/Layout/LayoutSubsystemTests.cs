@@ -1031,6 +1031,70 @@ public class LayoutSubsystemTests
     }
 
     /// <summary>
+    ///     Proves that the layout of a header and footer follows the geometry of the template on every page: the rule stands
+    ///     the offset from the row, the row and its rule are set in or out of the frame by the inset of the header or of the
+    ///     footer, a cell is aligned inside its width, and the content of the page starts below the space that the offset
+    ///     makes the header reserve.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_HeaderFooterGeometry_RulePositionRowWidthAndAlign()
+    {
+        // Arrange
+        var theme = TemplateTheme("""
+            page-templates:
+              default:
+                size: letter
+                margins: {top: 72, bottom: 72, left: 72, right: 72}
+                header-distance: 60
+                footer-distance: 36
+                header:
+                  rule: {style: single, thickness: 1pt, color: "#444444", offset: 10pt}
+                  inset: {left: -8pt, right: 16pt}
+                  all: {left: ["Long header line", "Hi"], right: "Page {page}"}
+                footer:
+                  rule: {style: single, thickness: 1pt, color: "#444444", offset: 6pt}
+                  inset: 24pt
+                  all: {left: {text: ["Orchard", "Lane Fruit"], align: right}}
+            """);
+        PartInput[] parts =
+        [
+            new PartInput("a", 0, null, false, Doc(Para("First page."))),
+            new PartInput("b", 1, null, false, Doc(Para("Second page."))) { Start = PartStart.Next }
+        ];
+
+        // Act
+        var layout = PaginateParts(parts, theme);
+
+        // Assert
+        Assert.Equal(2, layout.PageCount);
+        Assert.DoesNotContain(layout.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        foreach (var page in layout.Pages)
+        {
+            var header = page.Items.OfType<PlacedText>().Where(text => text.Role == ItemRole.Header).ToList();
+            var footer = page.Items.OfType<PlacedText>().Where(text => text.Role == ItemRole.Footer).ToList();
+            var rules = page.Items.OfType<PlacedRule>().ToList();
+            var headerRule = rules.Single(rule => rule.Bounds.Y < 200);
+            var footerRule = rules.Single(rule => rule.Bounds.Y > 600);
+
+            // The header row is widened on the left and narrowed on the right, with its rule; the offset is 10 points
+            Assert.Equal(64, header.Min(text => text.Bounds.X), 0.01);
+            Assert.Equal(524, header.Max(text => text.Bounds.Right), 0.01);
+            Assert.Equal(new Area(64, header.Max(text => text.Bounds.Bottom) + 10, 460, 1), headerRule.Bounds);
+
+            // The footer is narrowed on both sides by 24 points; its first line is right-aligned with the second
+            Assert.Equal(96, footerRule.Bounds.X, 0.01);
+            Assert.Equal(420, footerRule.Bounds.Width, 0.01);
+            Assert.Equal(footerRule.Bounds.X, footer.Single(text => text.Text == "Lane Fruit").Bounds.X, 0.01);
+            Assert.Equal(footer.Single(text => text.Text == "Lane Fruit").Bounds.Right, footer.Single(text => text.Text == "Orchard").Bounds.Right, 0.01);
+            Assert.Equal(footer.Min(text => text.Bounds.Y) - 6, footerRule.Bounds.Bottom, 0.01);
+
+            // The content starts below the rule of the header: 60 + row + 10 + 1 + 3
+            var content = page.Items.OfType<PlacedText>().First(text => text.Role == ItemRole.Content);
+            Assert.Equal(headerRule.Bounds.Bottom + 3, content.Bounds.Y, 0.01);
+        }
+    }
+
+    /// <summary>
     ///     Proves that the constants of the theme are in the fields of every text that layout makes from a theme: a header
     ///     cell, a footer cell, a text layer, a watermark, and the text of an empty signatory group.
     /// </summary>
@@ -1609,5 +1673,656 @@ public class LayoutSubsystemTests
         }
 
         Assert.DoesNotContain(layout.Diagnostics, d => d.Code == DiagnosticCodes.TableOfContentsUnstable);
+    }
+
+    /// <summary>
+    ///     Proves that the layout of the table of contents leaves out the headings of a part that is not in the contents,
+    ///     while the part is laid out in full, its captions are listed, and its outline entry and destination stay.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_TocExclusion_PartNotInToc_DropsHeadingsKeepsOutlineAndCaptions()
+    {
+        // Arrange
+        PartInput[] parts =
+        [
+            new PartInput("toc", 0, null, false, Doc()) { Kind = PartKind.Toc, Depth = 6 },
+            new PartInput("lot", 1, null, false, Doc()) { Kind = PartKind.ListOfTables, Start = PartStart.Next },
+            new PartInput("shown", 2, null, false, Doc(Head(1, "Visible Chapter"), Para("Text."))) { Start = PartStart.Next },
+            new PartInput("hidden", 3, null, false, Doc(Head(1, "Hidden Chapter"), Para("Text."))) { Start = PartStart.Next, InToc = false }
+        ];
+
+        // Act
+        var layout = PaginateParts(parts, TemplateTheme("name: Plain\n"));
+
+        // Assert
+        var contents = layout.Pages.Where(page => page.Identity!.PartId == "toc").SelectMany(ContentOf).Select(line => line.Text).ToList();
+        Assert.Contains(contents, line => line.StartsWith("Visible Chapter", StringComparison.Ordinal));
+        Assert.DoesNotContain(contents, line => line.Contains("Hidden Chapter", StringComparison.Ordinal));
+        var hidden = layout.Pages.Single(page => page.Identity!.PartId == "hidden");
+        Assert.Contains("Hidden Chapter", ContentOf(hidden).Select(line => line.Text));
+        var entry = Assert.Single(layout.Outline, candidate => candidate.Title == "Hidden Chapter");
+        Assert.Contains(hidden.Items.OfType<PlacedDestination>(), destination => destination.Name == entry.Dest);
+    }
+
+    /// <summary>
+    ///     Proves that the layout of the table of contents follows its presentation keys: no page label and no leader
+    ///     when page numbers are off, the connector glyph in its color before the entries of its levels, the entries
+    ///     offset by their own indent, and every entry still a link.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_TocPresentation_NoPageNumbersConnectorAndIndent()
+    {
+        // Arrange
+        var theme = TemplateTheme("""
+            navigation:
+              toc:
+                page-numbers: false
+                connector: {glyph: "└", color: "#2F6B3A", levels: [2]}
+            styles:
+              toc-2: {indent: 30}
+              toc-3: {indent: 50}
+            """);
+        PartInput[] parts =
+        [
+            new PartInput("toc", 0, null, false, Doc()) { Kind = PartKind.Toc },
+            new PartInput("body", 1, null, false, Doc(Head(1, "Alpha"), Para("Text."), Head(2, "Beta"), Para("Text."), Head(3, "Gamma"), Para("Text."))) { Start = PartStart.Next }
+        ];
+
+        // Act
+        var layout = PaginateParts(parts, theme);
+
+        // Assert: the title and three entries, none with a label or a leader
+        var lines = layout.Pages.Where(page => page.Identity!.PartId == "toc").SelectMany(ContentOf).ToList();
+        Assert.Equal(["Contents", "Alpha", "└ Beta", "Gamma"], lines.Select(line => line.Text));
+        Assert.All(lines.Skip(1), line => Assert.False(line.Text.Any(c => char.IsDigit(c) || c == '.'), line.Text));
+        Assert.DoesNotContain(layout.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+
+        // Assert: the glyph is colored and the title is not, the offsets are the indents of the levels, entries are links
+        var beta = lines[2];
+        Assert.Equal(Rgb.FromHex("#2F6B3A"), beta.Runs[0].Color);
+        Assert.Equal(72 + 30, beta.Runs[0].X, 0.01);
+        Assert.Equal(72 + 50, lines[3].Runs[0].X, 0.01);
+        Assert.Equal(72, lines[1].Runs[0].X, 0.01);
+        Assert.All(lines.Skip(1), line => Assert.All(line.Runs, run => Assert.NotNull(run.Link)));
+    }
+
+    /// <summary>
+    ///     Proves that <c>text-transform</c> reaches the lines that layout places: the heading and its entry in the
+    ///     contents (not the page label), the running header text after its fields are expanded, and a text layer,
+    ///     while a paragraph of another style keeps what was written.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_TextTransform_TransformsContentsAndFurniture()
+    {
+        // Arrange
+        var theme = TemplateTheme("""
+            styles:
+              h1: {text-transform: uppercase}
+              toc-1: {text-transform: uppercase}
+              furn: {text-transform: uppercase}
+            page-templates:
+              default:
+                header: {all: {left: "Orchard {title}"}}
+                layers:
+                  - {id: quiet, kind: text, box: {left: 72, width: 200, top: 600, height: 20}, text: "Quiet Lane"}
+            """);
+        PartInput[] parts =
+        [
+            new PartInput("toc", 0, null, false, Doc()) { Kind = PartKind.Toc },
+            new PartInput("body", 1, null, false, Doc(Head(1, "Alpha Grove"), Para("Mixed Case."))) { Start = PartStart.Next }
+        ];
+
+        // Act
+        var layout = PaginateParts(parts, theme);
+
+        // Assert: the heading and the entry are in capitals, with the page label as it is
+        Assert.DoesNotContain(layout.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        var entry = layout.Pages.Where(page => page.Identity!.PartId == "toc").SelectMany(ContentOf).Single(line => line.Text.StartsWith("ALPHA", StringComparison.Ordinal));
+        Assert.EndsWith("2", entry.Text, StringComparison.Ordinal);
+        var page = layout.Pages.Single(candidate => candidate.Identity!.PartId == "body");
+        Assert.Equal(["ALPHA GROVE", "Mixed Case."], ContentOf(page).Select(line => line.Text));
+
+        // Assert: the header text is in capitals after the field was expanded, and so is the text layer
+        var header = page.Items.OfType<PlacedText>().Single(text => text.Role == ItemRole.Header);
+        Assert.Equal("ORCHARD SUBSYSTEM", header.Text);
+        Assert.Contains(page.Items.OfType<PlacedTextBlock>().SelectMany(block => block.Lines), line => line.Text == "QUIET LANE");
+    }
+
+    /// <summary>
+    ///     Proves that the table options reach the pages: a table that takes part of the width, the frame and column lines
+    ///     of the vertical mode with their own frame color, the text of every cell in the middle of its row, and that a
+    ///     table of many rows still breaks between rows with every line inside the page margins.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_Table_VerticalBordersValignPaddingStripeWidth()
+    {
+        // Arrange
+        var theme = TemplateTheme("""
+            styles:
+              table:
+                borders: vertical
+                outer-border-color: "#B3261E"
+                valign: middle
+                stripe-start: odd
+                padding: [4, 6, 4, 10]
+                width: 50%
+            """);
+
+        // Act
+        var layout = TableTestSupport.Layout(TableTestSupport.Rows(60), theme);
+
+        // Assert: the table fills half of the content width (468 points), and the pages have more than one page of rows
+        Assert.DoesNotContain(layout.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.True(layout.Pages.Count > 1);
+        var first = layout.Pages[0];
+        Assert.Equal(234, first.Items.OfType<PlacedFill>().Max(fill => fill.Bounds.Width), 0.01);
+
+        // Assert: frame lines in the color of the frame on every page, from the left edge to the half of the width
+        var red = Rgb.FromHex("#B3261E");
+        Assert.All(layout.Pages, page => Assert.Contains(page.Items.OfType<PlacedRule>(), rule => rule.Color == red && rule.Bounds.Width < 2 && rule.Bounds.X < 73));
+        Assert.All(layout.Pages, page => Assert.Contains(page.Items.OfType<PlacedRule>(), rule => rule.Color == red && rule.Bounds.Width < 2 && rule.Bounds.X > 72 + 234 - 2));
+
+        // Assert: the lines inside the table (between columns, under the header) keep their own colors
+        Assert.All(layout.Pages, page => Assert.Contains(page.Items.OfType<PlacedRule>(), rule => rule.Color != red && rule.Bounds.Width < 2 && rule.Bounds.X > 73 && rule.Bounds.X < 72 + 234 - 2));
+        Assert.All(layout.Pages, page => Assert.DoesNotContain(page.Items.OfType<PlacedRule>(), rule => rule.Color == red && rule.Bounds.Width < 2 && rule.Bounds.X > 73 && rule.Bounds.X < 72 + 234 - 2));
+
+        // Assert: the text starts at the left padding, and no line leaves the margins of the page
+        Assert.Contains(first.Items.OfType<PlacedText>(), text => text.Text == "ID" && Math.Abs(text.Bounds.X - 82) < 0.01);
+        Assert.All(layout.Pages, page => Assert.All(page.Items.OfType<PlacedText>().Where(text => text.Role == ItemRole.Content), text => Assert.True(text.Bounds.Y + text.Bounds.Height <= 792 - 72 + 0.01, $"{text.Text} ends at {text.Bounds.Y + text.Bounds.Height}")));
+    }
+
+    /// <summary>
+    ///     Proves that a theme that states every table option at its default value (the padding on four sides, a width of
+    ///     100%, text at the top, stripes from the second row, the frame in the color of the lines) lays a table that
+    ///     continues over several pages out exactly as a theme that states none of them: every placed item is the same.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_Table_DefaultsRestated_LaysOutAsBefore()
+    {
+        // Arrange
+        var restated = TemplateTheme("""
+            styles:
+              table: {borders: horizontal, padding: [3, 5, 3, 5], valign: top, stripe-start: even, width: 100%, outer-border-color: "#C9CED6"}
+            """);
+        var markdown = "Intro.\n\n" + TableTestSupport.Rows(90);
+        string Describe(PageLayout layout) => string.Join(
+            "|",
+            layout.Pages.SelectMany(page => page.Items.Select(item => item switch
+            {
+                PlacedText text => $"T{text.Bounds},{text.Text}",
+                PlacedFill fill => $"F{fill.Bounds},{fill.Color}",
+                PlacedRule rule => $"R{rule.Bounds},{rule.Color}",
+                _ => item.GetType().Name
+            })));
+
+        // Act
+        var plain = TableTestSupport.Layout(markdown);
+        var same = TableTestSupport.Layout(markdown, restated);
+
+        // Assert
+        Assert.True(plain.Pages.Count > 1);
+        Assert.Equal(Describe(plain), Describe(same));
+    }
+
+    /// <summary>
+    ///     Describes every placed item of a layout by its kind, position, and text, so that two layouts compare as a whole.
+    /// </summary>
+    /// <param name="layout">The layout.</param>
+    /// <returns>One line of text per layout.</returns>
+    private static string DescribeItems(PageLayout layout) => string.Join(
+        "|",
+        layout.Pages.SelectMany(page => page.Items.Select(item => item switch
+        {
+            PlacedText text => $"T{text.Bounds},{text.Role},{text.Text}",
+            PlacedFill fill => $"F{fill.Bounds},{fill.Color}",
+            PlacedRule rule => $"R{rule.Bounds},{rule.Color}",
+            PlacedLink link => $"L{link.Bounds},{link.Node.Dest}",
+            _ => item.GetType().Name
+        })));
+
+    /// <summary>
+    ///     Proves that a template that states the geometry of its header and footer at the defaults (the rule three
+    ///     points from its row, no inset, the cells aligned as their place says) lays out every page exactly as a template
+    ///     that states none of it, and that the same template with the geometry of the feature does not.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_HeaderFooterGeometry_DefaultsRestated_LaysOutAsBefore()
+    {
+        // Arrange
+        static Theme Themed(string rule, string inset, string leftAlign, string centerAlign, string rightAlign) => TemplateTheme(
+            "page-templates:\n  default:\n    size: letter\n    margins: {top: 72, bottom: 72, left: 72, right: 72}\n    header-distance: 60\n    footer-distance: 36\n"
+            + $"    header:\n      rule: {{style: single, thickness: 1pt, color: \"#444444\"{rule}}}\n{inset}      all: {{left: {{text: [\"Long header line\", \"Hi\"]{leftAlign}}}, right: {{text: \"Page {{page}}\"{rightAlign}}}}}\n"
+            + $"    footer:\n      rule: {{style: single, thickness: 1pt, color: \"#444444\"{rule}}}\n{inset}      all: {{center: {{text: \"Page {{page}} of {{pages}}\"{centerAlign}}}}}\n");
+        PartInput[] parts =
+        [
+            new PartInput("a", 0, null, false, Doc(Para("First page."))),
+            new PartInput("b", 1, null, false, Doc(Para("Second page."))) { Start = PartStart.Next }
+        ];
+
+        // Act
+        var none = PaginateParts(parts, Themed(string.Empty, string.Empty, string.Empty, string.Empty, string.Empty));
+        var restated = PaginateParts(parts, Themed(", offset: 3pt", "      inset: {left: 0, right: 0pt}\n", ", align: left", ", align: center", ", align: right"));
+        var geometry = PaginateParts(parts, Themed(", offset: 10pt", "      inset: {left: -8pt, right: 16pt}\n", ", align: right", ", align: left", ", align: left"));
+
+        // Assert
+        Assert.Equal(2, none.PageCount);
+        Assert.DoesNotContain(none.Diagnostics.Concat(restated.Diagnostics), d => d.Severity != DiagnosticSeverity.Info);
+        Assert.Equal(DescribeItems(none), DescribeItems(restated));
+        Assert.NotEqual(DescribeItems(none), DescribeItems(geometry));
+    }
+
+    /// <summary>
+    ///     Proves that the cells of a header are aligned left, center, or right inside their own width: the short second
+    ///     line of each cell lines up with the long first line at the edge or the middle that the alignment names, on
+    ///     every page.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_HeaderFooterGeometry_CellAlign_LeftCenterAndRight_AlignTheLinesOfTheCell()
+    {
+        // Arrange
+        var theme = TemplateTheme("""
+            page-templates:
+              default:
+                size: letter
+                margins: {top: 72, bottom: 72, left: 72, right: 72}
+                header:
+                  all:
+                    left: {text: ["Alpha Nursery Lane", "Aa"], align: right}
+                    center: {text: ["Beta Orchard Grove", "Bb"], align: left}
+                    right: {text: ["Gamma Pear Walk", "Cc"], align: center}
+            """);
+        PartInput[] parts =
+        [
+            new PartInput("a", 0, null, false, Doc(Para("First page."))),
+            new PartInput("b", 1, null, false, Doc(Para("Second page."))) { Start = PartStart.Next }
+        ];
+
+        // Act
+        var layout = PaginateParts(parts, theme);
+
+        // Assert
+        Assert.Equal(2, layout.PageCount);
+        Assert.DoesNotContain(layout.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        foreach (var page in layout.Pages)
+        {
+            var header = page.Items.OfType<PlacedText>().Where(text => text.Role == ItemRole.Header).ToList();
+            Area Of(string text) => header.Single(line => line.Text == text).Bounds;
+            Assert.Equal(Of("Alpha Nursery Lane").Right, Of("Aa").Right, 0.01);
+            Assert.True(Of("Aa").X > Of("Alpha Nursery Lane").X + 5);
+            Assert.Equal(Of("Beta Orchard Grove").X, Of("Bb").X, 0.01);
+            Assert.Equal(Of("Gamma Pear Walk").X + (Of("Gamma Pear Walk").Width / 2), Of("Cc").X + (Of("Cc").Width / 2), 0.01);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that the contents and both lists print no page label and no leader when page numbers are switched off,
+    ///     that a long entry wraps over lines that carry neither (the title may use the width of the label column), that
+    ///     every run of every entry is still a link to the caption it lists, and that the built-in look prints both.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_TocPresentation_NoPageNumbers_ListsAndWrappedEntriesStayLinks()
+    {
+        // Arrange
+        const string caption = "The flow of fruit through the packing house and onward to the cold store for the winter months and the long road back to the orchard";
+        var body = MarkdownParser.Parse([new MarkdownSource("t.md", $"# Alpha\n\nText.\n\nTable: {caption}\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n```mermaid {{caption=\"{caption}\"}}\ngraph LR\n  A --> B\n```\n")]).Document;
+        PartInput[] Parts() =>
+        [
+            new("toc", 0, null, false, Doc()) { Kind = PartKind.Toc },
+            new("lot", 1, null, false, Doc()) { Kind = PartKind.ListOfTables, Start = PartStart.Next },
+            new("lof", 2, null, false, Doc()) { Kind = PartKind.ListOfFigures, Start = PartStart.Next },
+            new("body", 3, null, false, body) { Start = PartStart.Next }
+        ];
+        var options = LayoutOptions.Default with { Images = ImageLibrary.None };
+        var off = TemplateTheme("navigation: {toc: {page-numbers: false}}\n");
+
+        // Act
+        var plain = Paginator.Paginate(Parts(), TemplateTheme("name: Plain\n"), FontLibrary.Default, MetaMap.Empty.With("title", new MetaScalar("Lists")), false, options);
+        var listed = Paginator.Paginate(Parts(), off, FontLibrary.Default, MetaMap.Empty.With("title", new MetaScalar("Lists")), false, options);
+
+        // Assert
+        List<PlacedText> Entries(PageLayout layout, string part) => [.. layout.Pages.Where(page => page.Identity!.PartId == part).SelectMany(ContentOf).Skip(1)];
+        foreach (var part in new[] { "toc", "lot", "lof" })
+        {
+            var lines = Entries(listed, part);
+            Assert.NotEmpty(lines);
+            Assert.All(lines, line => Assert.All(line.Runs, run => Assert.NotNull(run.Link)));
+            Assert.All(lines, line => Assert.DoesNotContain(line.Runs, run => run.Text.Contains('.') && run.Text.Trim('.', ' ').Length == 0));
+            Assert.All(lines, line => Assert.False(char.IsDigit(line.Text[^1]), line.Text));
+
+            // The built-in look ends the last line of every entry with the label of the page of its target
+            Assert.True(char.IsDigit(Entries(plain, part)[^1].Text[^1]));
+        }
+
+        // Assert: the long entry of each list wraps, and its lines are all links to the same destination
+        foreach (var part in new[] { "lot", "lof" })
+        {
+            var lines = Entries(listed, part);
+            Assert.True(lines.Count >= 2, $"{part} wraps");
+            Assert.Single(lines.SelectMany(line => line.Runs).Select(run => run.Link!.Dest).Distinct());
+            Assert.EndsWith("orchard", lines[^1].Text, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that the connector glyph stands in its own color before the entries of its levels only, that the lines
+    ///     of a title that wraps start after the glyph and not under it, and that an entry of another level, a list, and
+    ///     the title of the contents get no glyph.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_TocPresentation_Connector_WrapsTheTitleAfterTheGlyph()
+    {
+        // Arrange
+        const string title = "A subsection title that is long enough to wrap onto a second line of the entry in the contents of the document";
+        var theme = TemplateTheme("""
+            navigation:
+              toc:
+                connector: {glyph: "└", color: "#2F6B3A", levels: [2]}
+                page-numbers: false
+            """);
+        PartInput[] parts =
+        [
+            new PartInput("toc", 0, null, false, Doc()) { Kind = PartKind.Toc },
+            new PartInput("body", 1, null, false, Doc(Head(1, "Alpha"), Para("Text."), Head(2, title), Para("Text."))) { Start = PartStart.Next }
+        ];
+
+        // Act
+        var layout = PaginateParts(parts, theme);
+
+        // Assert
+        var lines = layout.Pages.Where(page => page.Identity!.PartId == "toc").SelectMany(ContentOf).ToList();
+        Assert.Equal("Contents", lines[0].Text);
+        Assert.DoesNotContain("└", lines[0].Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("└", lines[1].Text, StringComparison.Ordinal);
+        Assert.True(lines.Count >= 4, "the title of the second entry wraps");
+        Assert.StartsWith("└ ", lines[2].Text, StringComparison.Ordinal);
+        Assert.Equal(Rgb.FromHex("#2F6B3A"), lines[2].Runs[0].Color);
+        var titleX = lines[2].Runs[1].X;
+        Assert.True(titleX > lines[2].Runs[0].X + 4, "the title starts after the glyph");
+        Assert.All(lines.Skip(3), line => Assert.Equal(titleX, line.Runs[0].X, 0.01));
+        Assert.DoesNotContain("└", string.Concat(lines.Skip(3).Select(line => line.Text)), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a theme that states the contents keys at their defaults (page numbers on, no connector, the indent
+    ///     that the step gives for each level) lays out the contents and both lists exactly as a theme that states none.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_TocPresentation_DefaultsRestated_LaysOutAsBefore()
+    {
+        // Arrange
+        var body = MarkdownParser.Parse([new MarkdownSource("t.md", "# Alpha\n\nText.\n\n## Beta\n\nText.\n\n### Gamma\n\nText.\n\nTable: Sizes\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n```mermaid {caption=\"Flow\"}\ngraph LR\n  A --> B\n```\n")]).Document;
+        PartInput[] parts =
+        [
+            new("toc", 0, null, false, Doc()) { Kind = PartKind.Toc },
+            new("lot", 1, null, false, Doc()) { Kind = PartKind.ListOfTables, Start = PartStart.Next },
+            new("lof", 2, null, false, Doc()) { Kind = PartKind.ListOfFigures, Start = PartStart.Next },
+            new("body", 3, null, false, body) { Start = PartStart.Next }
+        ];
+        var options = LayoutOptions.Default with { Images = ImageLibrary.None };
+        var restated = TemplateTheme("navigation: {toc: {page-numbers: true, connector: none}}\nstyles:\n  toc-1: {indent: 0, text-transform: none}\n  toc-2: {indent: 14}\n  toc-3: {indent: 28}\n");
+        var themed = TemplateTheme("navigation: {toc: {page-numbers: false}}\nstyles:\n  toc-2: {indent: 30}\n");
+
+        // Act
+        var none = Paginator.Paginate(parts, TemplateTheme("name: Plain\n"), FontLibrary.Default, MetaMap.Empty, false, options);
+        var same = Paginator.Paginate(parts, restated, FontLibrary.Default, MetaMap.Empty, false, options);
+        var other = Paginator.Paginate(parts, themed, FontLibrary.Default, MetaMap.Empty, false, options);
+
+        // Assert
+        Assert.Equal(4, none.PageCount);
+        Assert.Equal(DescribeItems(none), DescribeItems(same));
+        Assert.NotEqual(DescribeItems(none), DescribeItems(other));
+    }
+
+    /// <summary>
+    ///     Proves that <c>text-transform</c> reaches the lines of paragraphs with their inline and code span text, the
+    ///     cells and caption of a table, the text of a footer, a text layer, and the title of the contents, and that a code
+    ///     block, the markers and numbers of a list, the heading of a style without the key, the page labels of the
+    ///     contents entries, and the titles of the outline are not changed.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_TextTransform_ParagraphsTablesFurnitureAndLayers_AreChangedOthersAreNot()
+    {
+        // Arrange
+        var theme = TemplateTheme("""
+            styles:
+              body: {text-transform: uppercase}
+              toc-title: {text-transform: lowercase}
+              toc-1: {text-transform: lowercase}
+              furn: {text-transform: uppercase}
+            page-templates:
+              default:
+                footer: {all: {left: "Rev {title} {page}", center: none, right: none}}
+                layers:
+                  - {id: quiet, kind: text, box: {left: 72, width: 200, top: 600, height: 20}, text: "Quiet Lane {title}"}
+            """);
+        var body = MarkdownParser.Parse([new MarkdownSource("t.md", "# Alpha Grove\n\nMixed *Case* body with `code Span` text.\n\n1. First Item\n\n```text\nlet Orchard = 1\n```\n\nTable: Apple sizes\n\n| Fruit | Weight |\n|---|---|\n| Pippin | 120 |\n")]).Document;
+        PartInput[] parts =
+        [
+            new PartInput("toc", 0, null, false, Doc()) { Kind = PartKind.Toc, Run = "front" },
+            new PartInput("body", 1, null, false, body) { Start = PartStart.Next, Run = "main" }
+        ];
+        var options = new LayoutOptions(
+            new Dictionary<string, RunSpec> { ["front"] = new(PageNumberStyle.UpperRoman, 1, BlankPolicy.Count), ["main"] = new(PageNumberStyle.UpperAlpha, 1, BlankPolicy.Count, "App-") },
+            PageSide.Recto,
+            true)
+        {
+            Images = ImageLibrary.None
+        };
+
+        // Act
+        var layout = PaginateParts(parts, theme, options);
+
+        // Assert: the title and the entry of the contents follow their styles, and the label of the page is as it is
+        Assert.DoesNotContain(layout.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        var contents = layout.Pages.Single(page => page.Identity!.PartId == "toc");
+        Assert.Equal("contents", ContentOf(contents)[0].Text);
+        Assert.EndsWith("App-A", ContentOf(contents)[1].Text, StringComparison.Ordinal);
+        Assert.StartsWith("alpha grove", ContentOf(contents)[1].Text, StringComparison.Ordinal);
+
+        // Assert: the paragraph (with its inline and code span text), the list item, and the table (cells and caption) are in capitals
+        var text = ContentOf(layout.Pages.Single(page => page.Identity!.PartId == "body")).Select(line => line.Text).ToList();
+        Assert.Contains("MIXED CASE BODY WITH CODE SPAN TEXT.", text);
+        Assert.Contains("FIRST ITEM", text);
+        Assert.Contains("PIPPIN", text);
+        Assert.Contains("TABLE 1: APPLE SIZES", text);
+
+        // Assert: the code block, the marker and the digits, and the heading (a style without the key) are as written
+        Assert.Contains("let Orchard = 1", text);
+        Assert.Contains("1.", text);
+        Assert.Contains("120", text);
+        Assert.Contains("Alpha Grove", text);
+        Assert.Equal("Alpha Grove", Assert.Single(layout.Outline).Title);
+
+        // Assert: the footer and the text layer are in capitals after their fields are expanded
+        var page = layout.Pages.Single(candidate => candidate.Identity!.PartId == "body");
+        Assert.Equal("REV SUBSYSTEM APP-A", page.Items.OfType<PlacedText>().Single(item => item.Role == ItemRole.Footer).Text);
+        Assert.Contains(page.Items.OfType<PlacedTextBlock>().SelectMany(block => block.Lines), line => line.Text == "QUIET LANE SUBSYSTEM");
+    }
+
+    /// <summary>
+    ///     Proves that the contents and the lists keep the entries of a part that is not in the contents: with captioned
+    ///     tables and figures in the excluded part, the list of tables and the list of figures list them as they do when the
+    ///     part is listed, while its headings are only in the part itself and in the outline.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_TocExclusion_PartNotInToc_KeepsTheEntriesOfItsTablesAndFigures()
+    {
+        // Arrange
+        var hidden = MarkdownParser.Parse([new MarkdownSource("t.md", "# Hidden Chapter\n\nText.\n\nTable: Hidden sizes\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n```mermaid {caption=\"Hidden flow\"}\ngraph LR\n  A --> B\n```\n")]).Document;
+        PartInput[] Parts(bool inToc) =>
+        [
+            new("toc", 0, null, false, Doc()) { Kind = PartKind.Toc, Depth = 6 },
+            new("lot", 1, null, false, Doc()) { Kind = PartKind.ListOfTables, Start = PartStart.Next },
+            new("lof", 2, null, false, Doc()) { Kind = PartKind.ListOfFigures, Start = PartStart.Next },
+            new("shown", 3, null, false, Doc(Head(1, "Visible Chapter"), Para("Text."))) { Start = PartStart.Next },
+            new("hidden", 4, null, false, hidden) { Start = PartStart.Next, InToc = inToc }
+        ];
+        var options = LayoutOptions.Default with { Images = ImageLibrary.None };
+        var theme = TemplateTheme("name: Plain\n");
+
+        // Act
+        var listed = Paginator.Paginate(Parts(true), theme, FontLibrary.Default, MetaMap.Empty, false, options);
+        var excluded = Paginator.Paginate(Parts(false), theme, FontLibrary.Default, MetaMap.Empty, false, options);
+
+        // Assert: the headings are out of the contents only, the outline keeps them
+        List<string> Part(PageLayout layout, string id) => [.. layout.Pages.Where(page => page.Identity!.PartId == id).SelectMany(ContentOf).Select(line => line.Text)];
+        Assert.Contains(Part(listed, "toc"), line => line.StartsWith("Hidden Chapter", StringComparison.Ordinal));
+        Assert.DoesNotContain(Part(excluded, "toc"), line => line.Contains("Hidden Chapter", StringComparison.Ordinal));
+        Assert.Contains("Hidden Chapter", excluded.Outline.Select(entry => entry.Title));
+
+        // Assert: both lists keep their entries, with the same lines and the same links
+        Assert.Contains(Part(excluded, "lot"), line => line.StartsWith("Table 1: Hidden sizes", StringComparison.Ordinal));
+        Assert.Contains(Part(excluded, "lof"), line => line.StartsWith("Figure 1: Hidden flow", StringComparison.Ordinal));
+        Assert.Equal(Part(listed, "lot"), Part(excluded, "lot"));
+        Assert.Equal(Part(listed, "lof"), Part(excluded, "lof"));
+        var links = excluded.Pages.Where(page => page.Identity!.PartId is "lot" or "lof").SelectMany(page => page.Items.OfType<PlacedLink>()).Select(link => link.Node.Dest).ToList();
+        Assert.Equal(["pm:table-1", "pm:figure-1"], links.Order(StringComparer.Ordinal).Reverse());
+    }
+
+    /// <summary>
+    ///     Proves the whole pattern of the vertical border mode on the pages of a table: the lines along the top, under
+    ///     the header, and along the bottom (and none between body rows), the frame on both sides of every row, the lines
+    ///     between columns on every page, and no line between two columns across a cell that spans them.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_Table_VerticalBorders_DrawTheWholePatternOnEveryPageAndNotAcrossSpans()
+    {
+        // Arrange
+        var theme = TableTestSupport.BindTheme("styles:\n  table: {borders: vertical}\n", out _);
+        const string spanning = "+-----+-----+-----+\n| a   | b   | c   |\n+=====+=====+=====+\n| wide      | x   |\n+-----+-----+-----+\n| p   | q   | r   |\n+-----+-----+-----+\n";
+
+        // Act
+        var spanned = TableTestSupport.Layout(spanning, theme);
+        var many = TableTestSupport.Layout(TableTestSupport.Rows(60), theme);
+
+        // Assert: along the columns, the three rows have four, three (no line across "wide"), and four lines
+        static bool Vertical(PlacedRule rule) => rule.Bounds.Width < 2 && rule.Bounds.Height > 5;
+        static bool Horizontal(PlacedRule rule) => rule.Bounds.Height < 2 && rule.Bounds.Width > 100;
+        var rows = spanned.Pages[0].Items.OfType<PlacedRule>().Where(Vertical).GroupBy(rule => Math.Round(rule.Bounds.Y, 1)).OrderBy(group => group.Key).Select(group => group.Count()).ToList();
+        Assert.Equal([4, 3, 4], rows);
+        Assert.Equal(3, spanned.Pages[0].Items.OfType<PlacedRule>().Count(Horizontal));
+
+        // Assert: on every page of the long table the frame stands, the lines between columns stand, and the lines along the
+        // rows are the top and the header rule (the header repeats), and the bottom on the last page
+        Assert.True(many.Pages.Count > 1);
+        for (var index = 0; index < many.Pages.Count; index++)
+        {
+            var rules = many.Pages[index].Items.OfType<PlacedRule>().ToList();
+            var verticals = rules.Where(Vertical).ToList();
+            Assert.Contains(verticals, rule => Math.Abs(rule.Bounds.X - 72) < 1);
+            Assert.Contains(verticals, rule => Math.Abs(rule.Bounds.Right - 540) < 1);
+            Assert.Equal(verticals.GroupBy(rule => Math.Round(rule.Bounds.Y, 1)).Count() * 4, verticals.Count);
+            Assert.Equal(index == many.Pages.Count - 1 ? 3 : 2, rules.Count(Horizontal));
+        }
+    }
+
+    /// <summary>
+    ///     Proves that the padding of the table style reaches the table of the signatories: the header text stands the
+    ///     padding of the left side from the edge of the table, and a table style that states the default padding lays the
+    ///     part out exactly as one that states none.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_Table_CellPadding_ReachesTheSignatoryTables()
+    {
+        // Arrange
+        var metadata = new MetaMap([new KeyValuePair<string, MetaValue>("approver", new MetaList([new MetaScalar("Ann Author")]))]);
+        PartInput[] parts = [new PartInput("sign", 0, null, false, Doc()) { Kind = PartKind.Signatories }];
+        PageLayout Lay(string options) => Paginator.Paginate(parts, TableTestSupport.BindTheme($"styles:\n  table: {{{options}}}\n", out _), FontLibrary.Default, metadata, false, null);
+
+        // Act
+        var plain = Lay("size: 9.5");
+        var restated = Lay("padding: [3, 5, 3, 5]");
+        var wide = Lay("padding: [2, 6, 2, 12]");
+
+        // Assert
+        double HeaderX(PageLayout layout) => layout.Pages[0].Items.OfType<PlacedText>().First(text => text.Text == "Name").Bounds.X;
+        Assert.Equal(72 + 5, HeaderX(plain), 0.01);
+        Assert.Equal(72 + 12, HeaderX(wide), 0.01);
+        Assert.Equal(DescribeItems(plain), DescribeItems(restated));
+    }
+
+    /// <summary>
+    ///     Proves that a table of many rows keeps its width share and its stripes on every page that holds a part of it:
+    ///     every page fills half of the content width, and the shaded rows alternate by the number of the row in the table
+    ///     (the odd rows when the stripes start odd), also at the start of a continuation page.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_Table_StripeStartAndWidth_ContinueOnEveryPageOfALongTable()
+    {
+        // Arrange
+        var theme = TableTestSupport.BindTheme("styles:\n  table: {stripe-start: odd, width: 50%}\n", out _);
+
+        // Act
+        var layout = TableTestSupport.Layout(TableTestSupport.Rows(60), theme);
+
+        // Assert
+        Assert.True(layout.Pages.Count > 1);
+        var seen = 0;
+        foreach (var page in layout.Pages)
+        {
+            var fills = page.Items.OfType<PlacedFill>().Where(fill => fill.Bounds.Width > 100 && fill.Bounds.Height > 8).ToList();
+            Assert.All(fills, fill => Assert.Equal(234, fill.Bounds.Width, 0.01));
+            foreach (var line in ContentOf(page).Where(text => text.Text.StartsWith('R') && text.Text.Length <= 3))
+            {
+                var number = int.Parse(line.Text[1..], System.Globalization.CultureInfo.InvariantCulture);
+                var shaded = fills.Any(fill => fill.Color != Rgb.FromHex("#E8ECF1") && fill.Bounds.Y < line.Bounds.Y && line.Bounds.Y < fill.Bounds.Bottom);
+                Assert.Equal(number % 2 == 1, shaded);
+                seen++;
+            }
+        }
+
+        Assert.Equal(60, seen);
+    }
+
+    /// <summary>
+    ///     Proves that the alignment, padding, stripes, and width of a table follow its style: a cell of one line stands at
+    ///     the top, in the middle, or at the bottom of the lines of the taller cell next to it, the padding is read as one,
+    ///     two, or four values, the stripes start at the first or second body row, the table has the share of the content
+    ///     width, and the signatory table has the same padding.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_Table_CellLayout_AlignPaddingStripesAndWidthFollowTheStyle()
+    {
+        // Arrange
+        const string markdown = "| Item | Notes |\n|---|---:|\n| Cedar | Prune lightly each winter, mulch the base well in spring, and water deeply through the dry weeks of late summer so the roots stay strong. |\n| Maple | Short. |\n";
+        Theme Themed(string options) => TableTestSupport.BindTheme($"styles:\n  table: {{{options}}}\n", out _);
+        PlacedText Line(PageLayout layout, string text) => layout.Pages[0].Items.OfType<PlacedText>().First(item => item.Text.StartsWith(text, StringComparison.Ordinal));
+
+        // Act
+        var plain = TableTestSupport.Layout(markdown);
+        var top = TableTestSupport.Layout(markdown, Themed("valign: top, width: 50%, stripe-start: odd"));
+        var middle = TableTestSupport.Layout(markdown, Themed("valign: middle, width: 50%"));
+        var bottom = TableTestSupport.Layout(markdown, Themed("valign: bottom, width: 50%"));
+        var single = TableTestSupport.Layout(markdown, Themed("padding: 6"));
+        var pair = TableTestSupport.Layout(markdown, Themed("padding: [2, 10]"));
+        var four = TableTestSupport.Layout(markdown, Themed("padding: [1, 2, 3, 4]"));
+
+        // Assert: the short cell is at the top, in the middle, or at the bottom of the lines of the tall one
+        var notes = top.Pages[0].Items.OfType<PlacedText>().Where(item => item.Bounds.X > 150 && item.Bounds.Y < Line(top, "Maple").Bounds.Y - 1 && item.Bounds.Y > Line(top, "Notes").Bounds.Bottom).ToList();
+        Assert.True(notes.Count >= 3, $"{notes.Count} lines of notes");
+        Assert.Equal(notes[0].Bounds.Y, Line(top, "Cedar").Bounds.Y, 0.5);
+        Assert.Equal((notes[0].Bounds.Y + notes[^1].Bounds.Y) / 2, Line(middle, "Cedar").Bounds.Y, 6.2);
+        Assert.True(Line(middle, "Cedar").Bounds.Y > Line(top, "Cedar").Bounds.Y + 5, "the middle is lower than the top");
+        Assert.Equal(notes[^1].Bounds.Y, Line(bottom, "Cedar").Bounds.Y, 0.5);
+
+        // Assert: the padding of the left side moves the text, the right side the end of the right-aligned column, the other two the rows
+        Assert.Equal(72 + 5, Line(plain, "Cedar").Bounds.X, 0.01);
+        Assert.Equal(72 + 6, Line(single, "Cedar").Bounds.X, 0.01);
+        Assert.Equal(72 + 10, Line(pair, "Cedar").Bounds.X, 0.01);
+        Assert.Equal(72 + 4, Line(four, "Cedar").Bounds.X, 0.01);
+        Assert.Equal(540 - 6, Line(single, "Short.").Bounds.Right, 0.01);
+        Assert.Equal(540 - 10, Line(pair, "Short.").Bounds.Right, 0.01);
+        Assert.Equal(540 - 2, Line(four, "Short.").Bounds.Right, 0.01);
+        const string simple = "| A | B |\n|---|---|\n| Cedar | x |\n| Maple | y |\n";
+        double Pitch(Theme? theme) => Line(TableTestSupport.Layout(simple, theme), "Maple").Bounds.Y - Line(TableTestSupport.Layout(simple, theme), "Cedar").Bounds.Y;
+        Assert.Equal(Pitch(null) + 6, Pitch(Themed("padding: 6")), 0.01);
+        Assert.Equal(Pitch(null) - 2, Pitch(Themed("padding: [2, 10]")), 0.01);
+        Assert.Equal(Pitch(null) - 2, Pitch(Themed("padding: [1, 2, 3, 4]")), 0.01);
+
+        // Assert: half of the content width, and the first body row shaded when the stripes start at the odd row
+        Assert.Equal(234, top.Pages[0].Items.OfType<PlacedFill>().Max(fill => fill.Bounds.Width), 0.01);
+        bool Shaded(PageLayout layout, string text) => layout.Pages[0].Items.OfType<PlacedFill>().Any(fill => fill.Bounds.Width > 100 && fill.Bounds.Height > 8 && fill.Bounds.Y < Line(layout, text).Bounds.Y && Line(layout, text).Bounds.Y < fill.Bounds.Bottom && fill.Color != Rgb.FromHex("#E8ECF1"));
+        Assert.True(Shaded(top, "Cedar") && !Shaded(top, "Maple"));
+        Assert.True(Shaded(plain, "Maple") && !Shaded(plain, "Cedar"));
     }
 }

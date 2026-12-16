@@ -96,7 +96,8 @@ The private core that every `Compile` overload calls, for sources with or withou
    without a project the metadata of the front matter, with the
    title added), and the images (`ImageLibrary` of the scope, or none); split the document into the parts the paginator
    lays out (`CreateParts`: one part without a project, else one per part of the project with the blocks of its sources,
-   the fields of its front matter, and the generated documents); lay out with `Paginator.Paginate`; add the layout
+   the fields of its front matter, the generated documents, and the flag of the part that says whether its headings are
+   in the contents (`InToc`, from `toc` of the part)); lay out with `Paginator.Paginate`; add the layout
    diagnostics.
 6. Work out PDF/A and attachments: the level (options, else project, else none), the files to embed
    (`CollectAttachments`), and the date (`DocumentDate`); render with `PdfRenderer.Render` and the settings; add the

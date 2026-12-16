@@ -663,4 +663,55 @@ public class ProjectSubsystemTests
         Assert.Empty(project.Spec.Parts);
         Assert.Empty(project.InputFiles);
     }
+
+    /// <summary>
+    ///     Proves that the <c>toc</c> key of a part is read for content, signatories, and revisions parts (also through
+    ///     <c>each-file</c> expansion), defaults to listed, and is refused with the file and line on a part kind that has
+    ///     no headings to leave out and on a value that is not true or false.
+    /// </summary>
+    [Fact]
+    public void ProjectSubsystem_Load_PartToc_ContentRevisionsSignatories_AreReadAndOthersRejected()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "p/a.md", "# A\n");
+        Write(scratch, "p/b.md", "# B\n");
+        Write(scratch, "p/x/c.md", "# C\n");
+        foreach (var name in new[] { "k/k1", "k/k2", "q/q1", "q/q2" })
+        {
+            Write(scratch, $"p/{name}.md", "# K\n");
+        }
+
+        Write(scratch, "p/printmark.yaml", """
+            printmark: 1
+            parts:
+              - {id: contents, kind: toc}
+              - {id: notes, files: ["*.md"], each-file: true, toc: false}
+              - {id: kept, files: ["k/*.md"], each-file: true, toc: true}
+              - {id: plain, files: ["q/*.md"], each-file: true}
+              - {id: sign, kind: signatories, toc: false}
+              - {id: rev, kind: revisions, toc: false}
+              - {id: other, files: [x/c.md]}
+            """);
+        Write(scratch, "bad/a.md", "# A\n");
+        Write(scratch, "bad/printmark.yaml", "printmark: 1\nparts:\n  - {id: cover, kind: cover, toc: false}\n  - {id: body, files: [a.md], toc: sometimes}\n");
+
+        // Act
+        var project = Load(scratch, "p/printmark.yaml");
+        var bad = Load(scratch, "bad/printmark.yaml");
+
+        // Assert: every part that can hold headings reads the key, a part that does not say it stays listed
+        Assert.Empty(project.Diagnostics);
+        Assert.Equal(
+            [("contents", true), ("notes-1", false), ("notes-2", false), ("kept-1", true), ("kept-2", true), ("plain-1", true), ("plain-2", true), ("sign", false), ("rev", false), ("other", true)],
+            project.Spec.Parts.Select(part => (part.Id, part.InToc)));
+
+        // Assert: both mistakes are errors with the file and the line, and the unusable part is not hidden
+        var errors = bad.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).ToList();
+        Assert.Equal(2, errors.Count);
+        Assert.Contains(errors, error => error.Line == 3 && error.Message.Contains("'toc'", StringComparison.Ordinal) && error.Message.Contains("cover", StringComparison.Ordinal));
+        Assert.Contains(errors, error => error.Line == 4 && error.Message.Contains("'toc'", StringComparison.Ordinal) && error.Message.Contains("true or false", StringComparison.Ordinal));
+        Assert.All(errors, error => Assert.Equal(DiagnosticCodes.ProjectFileProblem, error.Code));
+        Assert.All(errors, error => Assert.EndsWith("bad/printmark.yaml", error.Source?.Replace('\\', '/'), StringComparison.Ordinal));
+    }
 }

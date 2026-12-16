@@ -89,6 +89,30 @@ that is not identical to a row aligned at the top is a failure.
   the alignment, a short cell moves to the last line, and the cell of a header row is placed in the middle.
 - `PageLayerPainter_Paint_NoValign_IsIdenticalToTopAlignment`: a row without any alignment and the same row with top on
   every cell give identical items (positions included), the output that the layout had before the feature.
+- `PageLayerPainter_Paint_RuleOffset_MovesRuleAndReservedHeight`: a header whose rule has no offset stands 3 points
+  under its row, one with `offset: 10pt` 10 points and one with `offset: 0` against the row, and the content starts as
+  much lower or higher as the rule moved (the header stands far enough from the edge to reserve more than the margin);
+  the rule of a footer stands the offset above its row, 3 points without one.
+- `PageLayerPainter_Paint_CellRuleOffset_ReplacesTheGapUnderTheCell`: the rule of a cell stands 2 points under the cell
+  without an offset and 6 points with `offset: 6pt`, and the row (so the content) grows by the difference.
+- `PageLayerPainter_Paint_RowInset_NarrowsAndWidensRowAndRule`: an inset of 12 points narrows the left cell, the right
+  cell, and the rule on both sides; a map of 10 and 20 points narrows them by those amounts and keeps the center cell
+  centered in what is left; negative values of -6 and -9 points widen the row and rule beyond the frame; the footer
+  takes only its own inset (a header without one is untouched) and the content does not move.
+- `PageLayerPainter_Paint_CellAlign_LeftCenterRightInsideCell_AndBoxed`: the short second line of a two-line cell lines
+  up with the left edge, the middle, or the right edge of the first, longer line as the alignment says, the default is
+  the left edge; a right cell aligned left starts at the left edge of its own width; a boxed cell of 120 points is
+  centered inside its padding by default and aligns to the padding on the left or right.
+- `PageLayerPainter_Paint_NoNewKeys_IsIdenticalToDefaults`: a header that writes the default of every new key (an offset
+  of 3 and of 2 points, an inset of zero, and the alignment that each position has anyway) gives the identical items,
+  positions included, as the same header that writes none of them.
+- `PageLayerPainter_Paint_HeaderGeometry_KeepsHeaderRoleAndNoStructureNode`: with an offset, an inset, and an alignment
+  the cells keep the header role and no structure element, and the rule of the header and the rule of the cell are
+  both drawn.
+- `PageLayerPainter_Paint_TransformedFurnitureText_KeepsHeaderFooterRole`: with an uppercase furniture style the header
+  cells `Orchard {title}` and `Page {page}` are drawn "ORCHARD LAYERS" and "PAGE 1", the footer cell "FRUIT 1", and a
+  text layer "QUIET LANE" (the fields are expanded first), all with the header or footer role and no structure element,
+  while the same theme without the transform draws "Orchard Layers" and "Page 1".
 - `PageLayerPainter_Paint_ThemeConstants_ExpandInImageSourceConditionAndText`: a theme with constants lays out a page
   whose image layer reads its source as `{theme.logo}.png` (the constant names the tall picture, which is drawn 50 by
   100 points contained in a square box), whose layer with the condition `{theme.show}` is drawn, whose layer with the

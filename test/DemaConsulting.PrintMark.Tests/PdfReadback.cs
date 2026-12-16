@@ -223,6 +223,53 @@ internal sealed class PdfReadback : IDisposable
     }
 
     /// <summary>
+    ///     Gets the rectangles that the content stream of a page paints together with the fill color that was set when each
+    ///     was added (the lines of a table, the panels, and the bars are filled rectangles), following the colors through
+    ///     saved and restored graphics states.
+    /// </summary>
+    /// <param name="pageIndex">The zero-based page index.</param>
+    /// <returns>The rectangles as left, top, width, height in points from the top-left corner, and the fill color as the hexadecimal text <c>#RRGGBB</c>.</returns>
+    public IReadOnlyList<(double Left, double Top, double Width, double Height, string Color)> ColoredRectangles(int pageIndex)
+    {
+        var page = Document.Pages[pageIndex];
+        var height = page.MediaBox.Height;
+        var result = new List<(double, double, double, double, string)>();
+        var color = "#000000";
+        var saved = new Stack<string>();
+        foreach (var operation in page.GetContentOperations())
+        {
+            switch (operation.Operator)
+            {
+                case "q":
+                    saved.Push(color);
+                    break;
+                case "Q" when saved.Count > 0:
+                    color = saved.Pop();
+                    break;
+                case "rg":
+                case "g":
+                    var components = Numbers(operation.ToString());
+                    color = components.Length >= 3
+                        ? $"#{Channel(components[0])}{Channel(components[1])}{Channel(components[2])}"
+                        : $"#{Channel(components[0])}{Channel(components[0])}{Channel(components[0])}";
+                    break;
+                case "re":
+                    var numbers = Numbers(operation.ToString());
+                    result.Add((numbers[0], height - numbers[1] - numbers[3], numbers[2], numbers[3], color));
+                    break;
+            }
+        }
+
+        return result;
+
+        static double[] Numbers(string text) =>
+            [.. Regex.Matches(text, @"-?\d+(\.\d+)?", RegexOptions.None, TimeSpan.FromSeconds(5))
+                .Select(match => double.Parse(match.Value, System.Globalization.CultureInfo.InvariantCulture))];
+
+        static string Channel(double value) => ((int)Math.Round(value * 255)).ToString("X2", System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>
     ///     Gets the text of a page with all white space folded to single spaces, for checks that must not depend on where
     ///     lines were wrapped.
     /// </summary>
