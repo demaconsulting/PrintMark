@@ -145,7 +145,8 @@ failure.
   is a glyph of 0.5 points with no length by default, a drawn connector has an empty glyph, equal connectors in separate
   instances hash alike, a style, a width, a length, a missing length (also against a length of 0), and other levels each
   make connectors unequal, and a width or length that differs by 1e-7 is equal with the same hash code while 2e-6 is
-  not.
+  not. A missing length is equal to a missing length only; a stated length is compared by its value to the millionth of
+  a point.
 - `Theme_TocStyle_LeaderSpacing_DefaultsNullAndTakesPartInEquality` (`PrintMark-Theme-TocLeaderSpacing`): the contents
   style has no leader spacing by default (and the dot as leader), a spacing of zero is a spacing and differs from none,
   and two styles with the same spacing are equal with the same hash code.
@@ -156,6 +157,12 @@ failure.
   has no small capitals and the size 0.8 unless given, both members make styles unequal, the default table, caption, and
   contents styles follow the variant and the size of the body style with every other member unchanged, and a character
   style leaves both unset and counts them in its equality.
+- `Theme_TextStyle_SmallCaps_PageTemplateScopedTheme_TakesPartInEquality` (`PrintMark-Theme-SmallCaps`): two themes
+  whose page template has a scoped theme that differs only in the variant, or in the size, of the first heading style
+  are not equal, and two with the same scoped small capitals are equal with the same hash code.
+- `Theme_BlockStyle_KeepSpaceAtTop_PageTemplateScopedTheme_TakesPartInEquality` (`PrintMark-Theme-KeepSpaceAtTop`): two
+  themes whose page template has a scoped theme that differs only in the kept space of the body style are not equal, and
+  two with the same setting are equal with the same hash code.
 - `Theme_BlockStyle_KeepSpaceAtTop_DefaultsFalseAndTocTitleFollowsTheFirstHeading` (`PrintMark-Theme-KeepSpaceAtTop`):
   no block style keeps its space at the top by default, the setting makes styles and themes unequal, and the contents
   title (also through `DefaultTocStyle`) follows the setting of the first heading style while the contents entries do

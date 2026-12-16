@@ -427,15 +427,52 @@ sections:
           - id: PrintMark-Navigation-TocNumberGap
             title: >-
               The Navigation subsystem shall start the title of each entry of the table of contents at the number gap of
-              its level from its number (the column is never narrower than the widest number of the level and one
-              space), hang the wrapped lines of the title in that column, and keep the page labels at the right edge of
-              the content.
+              its level from its number, in one column for the entries of a level.
             justification: |
-              The titles of a level line up in the column that the theme states; a label that leaves its edge would
-              not line up with the others.
+              The titles of a level line up in the column that the theme states.
             tests:
               - NavigationSubsystem_Toc_NumberGap_AlignsTitles
               - NavigationSubsystem_Toc_NumberGap_BelowTheMinimum_StartsTitlesAfterTheWidestNumber
+
+          - id: PrintMark-Navigation-TocNumberGap-Floor
+            title: >-
+              The Navigation subsystem shall never make the number gap of a level of the table of contents narrower
+              than the widest number of the level and one space of the entry font, whatever the gap that the theme
+              states, and keep a gap that is wider.
+            justification: |
+              A gap that is too small must not bring a title against its number, and a wider gap is a design choice.
+            tests:
+              - NavigationSubsystem_Toc_NumberGap_BelowTheMinimum_StartsTitlesAfterTheWidestNumber
+
+          - id: PrintMark-Navigation-TocNumberGap-Hanging
+            title: >-
+              The Navigation subsystem shall start every wrapped line of the title of an entry of the table of contents
+              in the column of the first line of its title.
+            justification: |
+              A long title must not run back under its number.
+            tests:
+              - NavigationSubsystem_Toc_NumberGap_AlignsTitles
+              - NavigationSubsystem_Toc_NumberGap_BelowTheMinimum_StartsTitlesAfterTheWidestNumber
+
+          - id: PrintMark-Navigation-TocNumberGap-PageLabels
+            title: >-
+              The Navigation subsystem shall end the page label of every entry of the table of contents at the right
+              edge of the content whatever the number gap.
+            justification: |
+              A label that leaves its edge would not line up with the others.
+            tests:
+              - NavigationSubsystem_Toc_NumberGap_AlignsTitles
+              - NavigationSubsystem_Toc_NumberGap_BelowTheMinimum_StartsTitlesAfterTheWidestNumber
+
+          - id: PrintMark-Navigation-TocNumberGap-Theme
+            title: >-
+              The Navigation subsystem shall take the number gap of each level of the table of contents from the theme
+              (one length, or a list of lengths for the levels), as bound from the navigation.toc.number-gap key of a
+              theme file.
+            justification: |
+              The column of the titles is part of the design of a theme, so the layout must use the value that the
+              theme file states.
+            tests:
               - NavigationSubsystem_ThemeNavigation_TocLeaderMapAndNumberGap_AreBound
               - NavigationSubsystem_Compile_TocConnectorLeaderAndNumberGap_FromThemeFile_ShapeTheContents
 
@@ -444,26 +481,86 @@ sections:
               The Navigation subsystem shall draw the connector of an entry of a connected level of the table of
               contents as a vertical hairline of the stated width that runs from the end of the entry above it (from the
               top of the row at the top of a page) to a horizontal tick of the stated length 0.26 em above the baseline
-              of the entry (and on to the next entry of its level when there is one), start the title after the length,
-              and take the style, the width, and the length from the theme.
+              of the entry.
             justification: |
               The hairlines of the entries of a level show how the entries hang below their parent, and they must hold
               across the pages of a long contents list.
             tests:
               - NavigationSubsystem_TocLayout_ConnectorLine_DrawsStemAndTickAcrossPages
+              - NavigationSubsystem_TocLayout_ConnectorLine_NestedEntriesAcrossPages_BridgeTheStemAndLeaveNoOrphan
+
+          - id: PrintMark-Navigation-TocConnectorLine-RunOn
+            title: >-
+              The Navigation subsystem shall run the hairline of a connected entry of the table of contents on to the
+              next entry of its level through the rows of the deeper entries between the two (and over a page break),
+              and end the hairline of the last entry of the level at its tick, with no hairline left below it.
+            justification: |
+              The entries of a level hang from one line, whatever is nested between them, and a line must not end in
+              the air.
+            tests:
+              - NavigationSubsystem_TocLayout_ConnectorLine_NestedEntriesAcrossPages_BridgeTheStemAndLeaveNoOrphan
+
+          - id: PrintMark-Navigation-TocConnectorLine-Title
+            title: >-
+              The Navigation subsystem shall start the number and the title of an entry with a drawn connector after the
+              length of the connector, and the wrapped lines of the title in the column of the title.
+            justification: |
+              The hairlines must not run into the text of the entry.
+            tests:
+              - NavigationSubsystem_TocLayout_ConnectorLine_DrawsStemAndTickAcrossPages
+
+          - id: PrintMark-Navigation-TocConnectorLine-Theme
+            title: >-
+              The Navigation subsystem shall take the style, the width, and the length of the connector of the table of
+              contents from the theme, as bound from the navigation.toc.connector key of a theme file.
+            justification: |
+              The look of the connector is part of the design of a theme, so the layout must use the value that the
+              theme file states.
+            tests:
               - NavigationSubsystem_ThemeNavigation_TocConnectorStyle_IsBoundAndChecked
               - NavigationSubsystem_Compile_TocConnectorLeaderAndNumberGap_FromThemeFile_ShapeTheContents
               - NavigationSubsystem_SampleProject_TypesetHandbook_ShowsTheFidelityPolishFeatures
 
           - id: PrintMark-Navigation-TocLeaderSpacing
             title: >-
-              The Navigation subsystem shall draw the leader of an entry of the table of contents as dots at the stated
-              distance apart (never closer than the advance of a dot) that end one page gap before the widest page label
-              on every line of every page, and take the glyph and the spacing of the leader from the theme.
+              The Navigation subsystem shall draw the leader of an entry of the table of contents as leader glyphs at
+              the stated spacing, measured from the start of one glyph to the start of the next, and never less than the
+              advance of the glyph, so that two glyphs of any leader never overlap.
             justification: |
-              A solid leader needs dots that are closer than a dot and a space, and the ends of the leaders must line up
-              on every page, whatever the pitch.
+              A solid leader needs glyphs that are closer than a glyph and a space, and whatever glyph a theme states,
+              its glyphs must not print over one another.
             tests:
               - NavigationSubsystem_TocLayout_LeaderSpacing_EndsTogetherOnEveryPage
+              - NavigationSubsystem_TocLayout_LeaderSpacing_WrappedEntries_EndOnTheLastLine
+
+          - id: PrintMark-Navigation-TocLeaderSpacing-End
+            title: >-
+              The Navigation subsystem shall end the leader glyphs of every entry of the table of contents that has a
+              leader at the same place, one page gap before the widest page label, on every page.
+            justification: |
+              The ends of the leaders must line up on every page, whatever the spacing.
+            tests:
+              - NavigationSubsystem_TocLayout_LeaderSpacing_EndsTogetherOnEveryPage
+              - NavigationSubsystem_TocLayout_LeaderSpacing_WrappedEntries_EndOnTheLastLine
+
+          - id: PrintMark-Navigation-TocLeaderSpacing-WrappedEntries
+            title: >-
+              The Navigation subsystem shall put the leader and the page label of an entry of the table of contents
+              whose title wraps on the last line of the entry only, and start the lines of the entry at the same
+              place.
+            justification: |
+              A leader that ran from the first line would cross the title, and a label on an early line would be read
+              as the page of an unfinished title.
+            tests:
+              - NavigationSubsystem_TocLayout_LeaderSpacing_WrappedEntries_EndOnTheLastLine
+
+          - id: PrintMark-Navigation-TocLeaderSpacing-Theme
+            title: >-
+              The Navigation subsystem shall take the glyph and the spacing of the leader of the table of contents from
+              the theme, as bound from the navigation.toc.leader key of a theme file.
+            justification: |
+              The density of the leader is part of the design of a theme, so the layout must use the value that the
+              theme file states.
+            tests:
               - NavigationSubsystem_ThemeNavigation_TocLeaderMapAndNumberGap_AreBound
               - NavigationSubsystem_Compile_TocConnectorLeaderAndNumberGap_FromThemeFile_ShapeTheContents

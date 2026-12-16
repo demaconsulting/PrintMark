@@ -691,14 +691,18 @@ sections:
               - ThemingSubsystem_FidelityKeys_RestatedDefaults_EqualTheThemeWithoutThem
             children:
               - PrintMark-ThemeBinder-TocConnectorLine
+              - PrintMark-ThemeBinder-TocConnectorLine-Size
+              - PrintMark-ThemeBinder-TocConnectorLine-Invalid
+              - PrintMark-ThemeBinder-TocConnectorLine-Fallback
+              - PrintMark-ThemeBinder-TocConnectorLine-Defaults
               - PrintMark-Theme-TocConnectorLine
 
           - id: PrintMark-Theming-TocLeaderSpacing
             title: >-
               The Theming subsystem shall let a theme write the leader of the table of contents as one printable
               character (a space for none, as before) or as a map of a glyph (a dot when it is not written) and a
-              spacing between the starts of two characters (an absolute length from 0 to 50 points, the character plus
-              one space when it is not written), let a higher layer change one of the two, and report a wrong glyph, a
+              spacing between the starts of two glyphs (an absolute length from 0 to 50 points, the glyph plus one
+              space when it is not written), let a higher layer change one of the two, and report a wrong glyph, a
               spacing out of its range or in a relative unit, and a value that is neither a character nor a map, with
               its file and line, as an error (PM0012) that keeps the value in effect, and a key of the map that is not
               known as a warning (PM0013).
@@ -710,6 +714,11 @@ sections:
               - ThemingSubsystem_FidelityKeys_RestatedDefaults_EqualTheThemeWithoutThem
             children:
               - PrintMark-ThemeBinder-TocLeader
+              - PrintMark-ThemeBinder-TocLeader-Glyph
+              - PrintMark-ThemeBinder-TocLeader-Spacing
+              - PrintMark-ThemeBinder-TocLeader-Invalid
+              - PrintMark-ThemeBinder-TocLeader-UnknownKey
+              - PrintMark-ThemeBinder-TocLeader-Defaults
               - PrintMark-Theme-TocLeaderSpacing
 
           - id: PrintMark-Theming-StackedRowGap
@@ -726,6 +735,8 @@ sections:
               - ThemingSubsystem_FidelityKeys_RestatedDefaults_EqualTheThemeWithoutThem
             children:
               - PrintMark-ThemeBinder-SignatoryRowGap
+              - PrintMark-ThemeBinder-SignatoryRowGap-Invalid
+              - PrintMark-ThemeBinder-SignatoryRowGap-Defaults
               - PrintMark-Theme-SignatoryRowGap
 
           - id: PrintMark-Theming-SmallCaps
@@ -751,6 +762,12 @@ sections:
               - ThemingSubsystem_FidelityKeys_RestatedDefaults_EqualTheThemeWithoutThem
             children:
               - PrintMark-ThemeBinder-SmallCaps
+              - PrintMark-ThemeBinder-SmallCaps-Inheritance
+              - PrintMark-ThemeBinder-SmallCaps-Spans
+              - PrintMark-ThemeBinder-SmallCaps-PageTemplates
+              - PrintMark-ThemeBinder-SmallCaps-Invalid
+              - PrintMark-ThemeBinder-SmallCaps-Placement
+              - PrintMark-ThemeBinder-SmallCaps-Defaults
               - PrintMark-Theme-SmallCaps
 
           - id: PrintMark-Theming-KeepSpaceAtTop
@@ -769,6 +786,10 @@ sections:
               - ThemingSubsystem_FidelityKeys_RestatedDefaults_EqualTheThemeWithoutThem
             children:
               - PrintMark-ThemeBinder-KeepSpaceAtTop
+              - PrintMark-ThemeBinder-KeepSpaceAtTop-PageTemplates
+              - PrintMark-ThemeBinder-KeepSpaceAtTop-Invalid
+              - PrintMark-ThemeBinder-KeepSpaceAtTop-Placement
+              - PrintMark-ThemeBinder-KeepSpaceAtTop-Defaults
               - PrintMark-Theme-KeepSpaceAtTop
 
           - id: PrintMark-Theming-NumberGap

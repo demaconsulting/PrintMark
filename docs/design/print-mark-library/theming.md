@@ -125,23 +125,24 @@ parent is not defined, a template whose parent says `none` for that slot, or a p
 The table of contents and the lists have three more settings and every style has one, all of which leave the output
 exactly as before when they are not written. `navigation.toc.page-numbers: false` prints the table of contents and the
 lists of figures and tables without the page label and without the leader (one `navigation.toc` style governs all
-three); every entry stays one link. `navigation.toc.connector` is `none`, or a map of `glyph` (one printable character,
-required), `color` (the text color of the entry when not written), and `levels` (a non-empty list of levels from 1 to 6,
-one level, or `all`; levels 2 to 6 when not written): the glyph and one space are drawn before the number of the entries
-of those levels in the table of contents (not in the lists). `indent` on the styles `toc-1` to `toc-6` is an absolute
-offset from 0 to 400 points of the entries of that level from the left edge of the content, in place of the step
-`navigation.toc.indent` (0 to 200 points) times the level less one; `toc-title` does not take it. `text-transform` is
-`none` (the default), `uppercase`, or `lowercase` on the body, heading, contents, `furn`, and custom styles and on the
-`table` and `caption` styles. The rule is one for the whole program: the transform is part of the text style, a style
-that follows another style takes its transform unless it states its own (`toc-title` follows `h1`, the contents levels,
-`table`, and `caption` follow `body`, and a custom style starts from the furniture look, which has none), an inline code
-span is text of its paragraph and follows the style of the text around it, and a code block is never transformed (the
-code style does not take the key). The code, quote, list, rule, and
-link styles do not take the key: it is reported as an unknown key (`PM0013`), as before for every key a style does not
-know, and `content.columns` is the only key reported as a key of a later release (`PM0017`). A wrong value of
-any of these keys is a `PM0012` error with the file and line of the value, and the built-in value stays; a wrong member
-of the connector leaves the connector of the built-in look (none) in effect, because the layers of a theme are merged
-key by key before the values are read.
+three); every entry stays one link. `navigation.toc.connector` is `none`, or a map of `style` (`glyph`, the default, or
+`line`; see the six settings below, where the line style refuses `glyph` and takes `width` and `length`), `glyph` (one
+printable character as defined for the leader below, required for the glyph style), `color` (the text color of the entry
+when not written), and `levels` (a non-empty list of levels from 1 to 6, one level, or `all`; levels 2 to 6 when not
+written): the glyph and one space of the glyph style are drawn before the number of the entries of those levels in the
+table of contents (not in the lists). `indent` on the styles `toc-1` to `toc-6` is an absolute offset from 0 to 400
+points of the entries of that level from the left edge of the content, in place of the step `navigation.toc.indent` (0
+to 200 points) times the level less one; `toc-title` does not take it. `text-transform` is `none` (the default),
+`uppercase`, or `lowercase` on the body, heading, contents, `furn`, and custom styles and on the `table` and `caption`
+styles. The rule is one for the whole program: the transform is part of the text style, a style that follows another
+style takes its transform unless it states its own (`toc-title` follows `h1`, the contents levels, `table`, and
+`caption` follow `body`, and a custom style starts from the furniture look, which has none), an inline code span is text
+of its paragraph and follows the style of the text around it, and a code block is never transformed (the code style does
+not take the key). The code, quote, list, rule, and link styles do not take the key: it is reported as an unknown key
+(`PM0013`), as before for every key a style does not know, and `content.columns` is the only key reported as a key of a
+later release (`PM0017`). A wrong value of any of these keys is a `PM0012` error with the file and line of the value,
+and the built-in value stays; a wrong member of the connector leaves the connector of the built-in look (none) in
+effect, because the layers of a theme are merged key by key before the values are read.
 
 Five more settings of the text leave the output exactly as before when they are not written (or when they are written at
 their default). `letter-spacing` on the body, heading, contents, `furn`, custom, `table`, and `caption` styles is the
@@ -153,7 +154,8 @@ code must keep its grid. `heading-numbers.gap` and `navigation.toc.number-gap` a
 number to the start of its title as one absolute length or a list of one to six (one for each level, the last serving
 the deeper levels), each from 0 to 200 points; without them a heading has its number and one space, and a contents entry
 the widest number of its level and 0.6 em (a contents gap that is written is never less than the widest number of its
-level and one space of the entry font; the layout applies it). `styles.inline-code` has its own key list (`font`,
+level and one space of the entry font; the layout applies it; a level whose entries have no numbers keeps the column
+that is written, with no floor, and has none when no gap is written). `styles.inline-code` has its own key list (`font`,
 `size`, `scale`, `color`, `background`): `size` (1 to 400 points) sets code spans at that size whatever the text around
 them, `scale` (0.3 to 3) keeps the multiple of the surrounding size, the two exclude each other, and the name is no
 longer a custom style. The `background` is a color or `none`: the content layout paints a color as a panel behind inline
@@ -176,21 +178,23 @@ reads as before) or `line`, a drawn connector made of a vertical hairline and a 
 means the size of the entry, when not written); the glyph style refuses `width` and `length`; `%` and `em` are refused
 because a hairline has no reference, a style that is neither word is `PM0012`, and a wrong member leaves the connector
 of the built-in look in effect, like every other member. `navigation.toc.leader` is one printable character (a space for
-none) or a map of `glyph` (a dot when not written) and `spacing` (an absolute length from 0 to 50 points: the distance
-from the start of one leader character to the start of the next; unset, which means the character and one space, when
-not written); the character form is unchanged, a key of the map that is not known is `PM0013`, and a spacing that is
-less than the width of the character is raised to it by the layout. `signatories.row-gap` is an absolute length from 0
-to 200 points (0 by default): the space between two row templates of one signer in the stacked layout. `font-variant`
-(`normal`, the default, or `small-caps`) and `small-caps-size` (a percentage from 50% to 100% or the same in `em`, 80%
-by default; an absolute length is `PM0012` because a fixed size has no meaning for text of varying size) are accepted by
-the styles that accept `text-transform` (body, headings, `toc-title`, `toc-1` to `toc-6`, `furn`, custom styles,
-`table`, and `caption`) and by the character styles of `styles.spans`, where `font-variant: normal` resets; they are
-part of the text style, so a style that follows another takes them unless it states its own (the same rule as the
-transform, and the table and caption follow the body), and the code, quote, list, rule, link, and inline code styles do
-not take them (`PM0013`). `keep-space-at-top` is a boolean (false by default) of the styles that take `keep-with-next`
-(body, headings, `toc-title`, `toc-1` to `toc-6`, and custom styles) and not of `caption`, which reports it as an
-unknown key and does not apply it; the contents title follows `h1`. All of them work in the `styles` of a page template
-too, which are read by the same code.
+none; exactly one Unicode character, a character outside the basic plane counting as one, that is not a control or
+format character, not white space other than the plain space, and not unassigned or reserved for private use) or a map
+of `glyph` (a dot when not written) and `spacing` (an absolute length from 0 to 50 points: the distance from the start
+of one leader character to the start of the next; unset, which means the character and one space, when not written); the
+character form is unchanged, a key of the map that is not known is `PM0013`, and a spacing that is less than the width
+of the character is raised to it by the layout. `signatories.row-gap` is an absolute length from 0 to 200 points (0 by
+default): the space between two row templates of one signer in the stacked layout. `font-variant` (`normal`, the
+default, or `small-caps`) and `small-caps-size` (a percentage from 50% to 100% or the same in `em`, 80% by default; an
+absolute length is `PM0012` because a fixed size has no meaning for text of varying size) are accepted by the styles
+that accept `text-transform` (body, headings, `toc-title`, `toc-1` to `toc-6`, `furn`, custom styles, `table`, and
+`caption`) and by the character styles of `styles.spans`, where `font-variant: normal` resets; they are part of the text
+style, so a style that follows another takes them unless it states its own (the same rule as the transform, and the
+table and caption follow the body), and the code, quote, list, rule, link, and inline code styles do not take them
+(`PM0013`). `keep-space-at-top` is a boolean (false by default) of the styles that take `keep-with-next` (body,
+headings, `toc-title`, `toc-1` to `toc-6`, and custom styles) and not of `caption`, which reports it as an unknown key
+and does not apply it; the contents title follows `h1`. All of them work in the `styles` of a page template too, which
+are read by the same code.
 
 `styles.spans` holds the character styles: one map for each class, the class being a letter followed by letters, digits,
 underscores, and hyphens, and a value of `none` removing a class. A character style states any of `font` (a bundled or

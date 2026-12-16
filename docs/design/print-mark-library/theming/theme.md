@@ -172,17 +172,20 @@ Changes the letters of a text: `ToUpperInvariant` for `Uppercase`, `ToLowerInvar
 itself for `None`. The invariant culture keeps the result the same on every machine, which the determinism of the output
 needs; for the bundled fonts the change keeps the number of characters. The transform travels with the `TextStyle` (a
 trailing member that is `None` by default, so every style that does not state it is unchanged) and with the run style
-that layout makes from it. `TocConnector` compares two connectors by the glyph, the color, and the levels in order, so
-that two themes that were read from the same text are equal; its levels are a read-only snapshot (a copy that is wrapped
-read-only, and the default levels are one too), so that neither the list that was passed in nor a cast of the levels can
-change a connector or its hash code after the theme was made.
+that layout makes from it. `TocConnector` compares two connectors by the glyph, the color, the levels in order, the
+style, the width, and the length, so that two themes that were read from the same text are equal: the width and a stated
+length are compared by value to the millionth of a point (and hash alike), an unset length is equal to an unset length
+only (so that it differs from every stated length, also from 0), and the style is the enumeration value. Its levels are
+a read-only snapshot (a copy that is wrapped read-only, and the default levels are one too), so that neither the list
+that was passed in nor a cast of the levels can change a connector or its hash code after the theme was made.
 
 The letter spacing travels the same way: `TextStyle.LetterSpacing` is a trailing member (points added after every
 character, 0 by default, negative for tighter text), and layout carries it to the run style and the placed run. The
 inline code style (`Size`, `Color`), the list style (`LineHeight`), and the contents style (`NumberGap`, a `LevelGaps`
-that compares by content, see *PageTemplate Design*) are trailing members that are null by default; layout then keeps
-what it always did (a scale of the surrounding text, no color of its own, the line height of the body, and the column
-of the widest number).
+that compares by content, see *PageTemplate Design*, and `LeaderSpacing`, a number of points that takes part in the
+equality of the style like any other member, so that a stated 0 differs from null) are trailing members that are null by
+default; layout then keeps what it always did (a scale of the surrounding text, no color of its own, the line height of
+the body, the column of the widest number, and the leader character with one space after it).
 
 ##### Theme.EffectiveTable and EffectiveCaption
 

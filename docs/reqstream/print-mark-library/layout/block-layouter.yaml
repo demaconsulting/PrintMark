@@ -704,18 +704,42 @@ sections:
                   - BlockLayouter_Toc_NumberGap_WidensTheNumberColumnAndNeverNarrowsIt
                   - BlockLayouter_Toc_NumberGap_FloorIsTheWidestNumberAndOneSpace
 
+              - id: PrintMark-BlockLayouter-TocNumberGap-Unnumbered
+                title: >-
+                  The BlockLayouter shall start the title of an entry of a level of the table of contents whose entries
+                  have no numbers at the number gap that the theme states for that level (with no floor, since no number
+                  stands in front of the title), hang its wrapped lines there, and reserve no column for such a level
+                  when the theme states no number gap.
+                justification: |
+                  A level without numbers (a preface, an appendix list) still lines up with the column that the theme
+                  states for it, and a theme that says nothing must keep the contents as they were.
+                tests:
+                  - BlockLayouter_Toc_NumberGap_LevelWithoutNumbers_KeepsItsStatedColumn
+
               - id: PrintMark-BlockLayouter-TocLeaderPitch
                 title: >-
-                  The BlockLayouter shall, for a leader with a stated spacing, set the leader characters of an entry as
+                  The BlockLayouter shall, for a leader with a stated spacing, set the leader glyphs of an entry as
                   one run that ends a page gap before the widest page label at the same x on every entry, with as many
-                  characters as fit, each at the distance of the spacing from the next (never closer than the advance of
-                  the character, so that a spacing of 0 sets them solid), and draw no leader for a space.
+                  glyphs as fit, each at the distance of the spacing from the next (never closer than the advance of
+                  the glyph, so that a spacing of 0 sets them solid), and draw no leader for a space.
                 justification: |
-                  A solid or tightly spaced leader is a design choice; the characters must never overlap and the leader
+                  A solid or tightly spaced leader is a design choice; the glyphs must never overlap and the leader
                   must end where the labels begin on every line.
                 tests:
                   - BlockLayouter_Toc_LeaderPitch_SetsTheDistanceAndEndsAtTheSameXOnEveryEntry
                   - BlockLayouter_Toc_LeaderPitch_SpaceLeaderDrawsNoLeader
+
+              - id: PrintMark-BlockLayouter-TocLeaderGlyph
+                title: >-
+                  The BlockLayouter shall make the leader glyph of the table of contents showable with the face of each
+                  entry before it measures and draws it, in the dotted form and in the form with a stated spacing, so
+                  that a glyph that the fonts cannot show is replaced (by a look-alike or a question mark) in every
+                  leader and reported once as a warning, as for any other text.
+                justification: |
+                  A leader is text like any other: a glyph that the fonts lack must neither be measured at the width of
+                  a missing glyph nor drawn as one, and the author must be told.
+                tests:
+                  - BlockLayouter_Toc_Leader_GlyphTheFontsCannotShow_IsReplacedAndReportedOnce
 
               - id: PrintMark-BlockLayouter-InlineCodeSize
                 title: >-

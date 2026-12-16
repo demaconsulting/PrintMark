@@ -201,7 +201,8 @@ sections:
               - id: PrintMark-LineBreaker-SmallCaps
                 title: >-
                   The LineBreaker shall split the text of a run with small capitals into pieces (only the lower case
-                  letters whose capital the face can show become capitals at the small size, every other character
+                  letters, which are the letters of the Unicode category Ll and not title case letters, whose capital
+                  the face can show become capitals at the small size, every other character
                   keeping its text and the full size, and no piece carrying the flag), keep the pieces of one word as
                   one unbreakable chunk with the break opportunities and the hyphen state of the characters, measure
                   each piece at its own size in lines and natural widths alike, never merge runs that differ in their
@@ -213,6 +214,7 @@ sections:
                   - LineBreaker_SmallCapsSplit_LowerCaseOnly_BecomesSmallCapitalsAndTheRestKeepsItsSize
                   - LineBreaker_SmallCapsSplit_FlagOffOrEmptyText_ReturnsTheInput
                   - LineBreaker_SmallCapsSplit_CapitalTheFaceCannotShowAndSurrogatePairs_StayWholeAndFullSize
+                  - LineBreaker_SmallCapsSplit_TitleCaseLetter_StaysWholeAndFullSize
                   - LineBreaker_Break_SmallCapsHyphenAndDashState_ArePerCharacterAcrossPieces
                   - LineBreaker_Break_SmallCapsWord_IsOneChunkAndNeverExceedsTheWidth
                   - LineBreaker_NaturalWidths_SmallCaps_EqualTheWidthsOfBreak

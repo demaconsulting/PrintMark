@@ -385,7 +385,10 @@ and, next to it, what a stated gap needs at least (`numberNeed`, the widest numb
 entry font, with the letter spacing). Without a `NumberGap` the column of a level is the first (the default is
 unchanged); with one it is `max(gap of the level, numberNeed)`, so that a gap that already passes is kept as it is
 and a gap that is smaller than the numbers need is raised to the widest number and one space (the title always stands
-one space after its number), not to the number and 0.6 em.
+one space after its number), not to the number and 0.6 em. The gap is applied to every level that has an entry (the
+levels are collected from all entries, not only from those with a number): a level whose entries have no numbers has
+`numberNeed` of 0 and so takes the stated gap as its column (the title of such an entry and the wrapped lines of its
+title start there), and without a `NumberGap` such a level has no column, as before.
 
 *Drawn connector.* A connector of the style `Line` reserves a width (`TocConnector.Length`, one em of the entry style
 when the theme states none) in place of the width of a glyph and its space: the first line of the entry starts with a
@@ -411,7 +414,11 @@ overlap and a spacing of 0 is the tightest solid leader; the number of character
 `floor((end of leader - page gap - end of the entry so far) / pitch)`, where the end of the leader is the widest label
 less the page gap, which is the same for every entry, so every leader ends at the same x, and the characters are one
 segment whose letter spacing is the letter spacing of the entry plus `pitch - advance`, as wide as `count * pitch`. A
-space as the leader draws none, and without a `LeaderSpacing` the leader is as it was.
+space as the leader draws none, and without a `LeaderSpacing` the leader is as it was. In both forms the leader glyph is
+made showable with the face of the entry (`Showable`, like the connector glyph and every other text) before it is
+measured or drawn, once for each entry (the diagnostic is reported once for each glyph by the memory of `MakeShowable`):
+a glyph that the fonts cannot show is replaced as any other text is (by a look-alike or a question mark) and reported as
+a warning, so the pitch and the end of the leader are those of the glyph that is drawn.
 
 ##### Text transform
 

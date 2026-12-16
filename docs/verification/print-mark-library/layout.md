@@ -81,12 +81,12 @@ above, or that does not move the number and the title by its length, and a leade
 stated distance apart, or do not end at the same place on every entry (`PrintMark-Layout-TocConnectorLine` and
 `-TocLeaderSpacing`); a stacked signer row that is not the row gap below the row before it, a gap that a template left
 out adds, a gap in the table layout, or a gap above the first row of a signer (`PrintMark-Layout-StackedRowGap`); a
-lower case letter of small capitals that is not a capital at the small size, another character that is not at the full
-size, a run that is not as wide as it was measured, and a line that leaves its box for the width of the pieces
-(`PrintMark-Layout-SmallCaps`); a block that keeps its space at the top whose first row on a page does not start that
-space below the top of the content area, a space that is kept for another row or style, or a page that is filled without
-counting it (`PrintMark-Layout-KeepSpaceAtTop`); and a default of these settings that is stated and changes a page
-(`PrintMark-Layout-FidelityPolishDefaults`).
+lower case letter of small capitals that is not a capital at the small size, another character (also a title case
+letter) that is not at the full size, a run that is not as wide as it was measured, and a line that leaves its box for
+the width of the pieces (`PrintMark-Layout-SmallCaps`); a block that keeps its space at the top whose first row on a
+page does not start that space below the top of the content area, a space that is kept for another row or style, or a
+page that is filled without counting it (`PrintMark-Layout-KeepSpaceAtTop`); and a default of these settings that is
+stated and changes a page (`PrintMark-Layout-FidelityPolishDefaults`).
 
 ### Test Scenarios
 
@@ -331,6 +331,21 @@ counting it (`PrintMark-Layout-KeepSpaceAtTop`); and a default of these settings
   outline, and lays out the page of contents with the same items as without the key, and a contents number gap of 0
   starts the title of an entry one space after the widest number, which is 0.6 em less one space nearer than the title
   of the contents without the key.
+- `LayoutSubsystem_NumberGapContents_WidestNumberOfSeveralDigits_SetsTheColumnOfTheTitles`
+  (`PrintMark-Layout-NumberGapContents`): a contents of one chapter and ten sections (numbers 1.1 to 1.10, so that the
+  numbers of the level have one and two digits after the dot) with the gaps 20 and 1 puts the number of each entry at
+  the indent of its level and every title of level 2 at the end of the widest number (1.10) and one space of the entry
+  font, whatever the width of its own number, while the gap of 20 for level 1 is kept, and a gap of 60 for level 2 is
+  kept as it is.
+- `LayoutSubsystem_TextFidelity_ContentsNumberGapAtItsOwnColumn_LaysOutAsBefore`
+  (`PrintMark-Layout-TextFidelityContentsNumberGapDefaults`): a contents number gap that states, for each of the two
+  levels, the width of its number and 0.6 em of the font (read from the runs of the contents without the key) puts every
+  run of the contents and the body at the same place and width as without the key, and a gap of level 1 that is one
+  point wider moves the titles.
+- `LayoutSubsystem_TextFidelity_ContentsDefaultsRestated_LaysOutAsBefore`
+  (`PrintMark-Layout-TextFidelityContentsDefaults`): a theme that writes the leader `.`, the indent 14, the page gap 6,
+  and the connector none for the contents lays out the contents and the body with the same items and the same runs
+  (text, place, and width) as a theme that writes none, and an indent of 20 does not.
 - `LayoutSubsystem_TextFidelity_SignatoryDefaultsRestated_LaysOutAsBefore`
   (`PrintMark-Layout-TextFidelitySignatoryDefaults`): a theme that writes the table layout, the default rows, the body
   row style, a signer gap of 14, a rule line of 160 points with a drop of 1.5, and an empty text with an inset of 0 lays
@@ -364,10 +379,36 @@ counting it (`PrintMark-Layout-KeepSpaceAtTop`); and a default of these settings
   when another entry of its level follows), the ticks are 8 points long and 0.26 em above the baseline, both start at
   the indent of the entry, the number stands 8 points after the indent, and the leader of each entry is dots one advance
   apart that end 6 points before the page label at the same place on every entry.
+- `LayoutSubsystem_TocLeaderSpacing_PositiveSpacingCustomGlyphAndClamp_SetThePitchAndTheCommonEnd`
+  (`PrintMark-Layout-TocLeaderSpacing`): with the glyph `-` (not the dot) and a spacing of 5 points the leader of each
+  of three entries is a run of hyphens that is 5 points per character wide, whose letter spacing makes up the difference
+  to the advance of the hyphen, with a spacing of 0.5 points (below the advance) the same entries have hyphens one
+  advance apart and no letter spacing, so that they never overlap, the leader of every entry in both cases ends one page
+  gap (6 points) before the widest page label at the same x, the label ends at the right edge, and the wider spacing
+  leaves fewer hyphens on the same line.
+- `LayoutSubsystem_TocConnectorLine_NestedEntriesAcrossPages_BridgeTheStemAndLeaveNoOrphan`
+  (`PrintMark-Layout-TocConnectorLine`): a contents of one chapter, 60 sections of level 2, and 12 subsections of level
+  3 (after every fifth section), with a green connector of 0.5 points and 8 points on levels 2 and 3, over at least two
+  pages: every entry has a tick (72), the stems of level 2 on each page form one line without a gap between two stems
+  (also over the rows of the subsections) from the first row to the last row of the page, the row of a subsection
+  between two sections is crossed by exactly one stem of level 2 from its top to its bottom and has its own stem of
+  level 3 ending at its tick, the stem runs to the bottom of the last row of the first page, the next page begins with a
+  stem at the top of its first row (not above it), and the stem of level 2 of the last page ends at the tick of the last
+  section and does not run through the row of the subsection after it.
+- `LayoutSubsystem_KeepSpaceAtTop_AlignmentAndTightPage_CountTheKeptSpaceOnTheFirstRowOnly`
+  (`PrintMark-Layout-KeepSpaceAtTop`): with a heading space of 36 points that is kept and a short page, a page whose
+  content is centered puts the first row 18 points (half of the space) lower than without the key, a page whose content
+  is at the bottom has the first row and the last row where they are without the key, in both the distances between the
+  rows are those of the page without the key, and with a flow of one-line rows of 12 points that fills the first page,
+  the kept space takes the room of three rows from it (the first page has three rows fewer), the first row stands 36
+  points below the top and the second page begins at the top, because the paragraphs have no kept space, with the same
+  text.
 - `LayoutSubsystem_FidelityPolish_DefaultsRestated_LaysOutAsBefore` (`PrintMark-Layout-FidelityPolishDefaults`): a theme
   that writes the leader as a map with its glyph, the glyph connector with its style, the variant normal at 80% and no
   kept space for the text styles, and a row gap of 0 lays out a contents, a body with a table, and stacked signers with
-  the same items as a theme that writes none, and a row gap of 5 or small capitals with kept space does not.
+  the same items as a theme that writes none, and a row gap of 5 or small capitals with kept space does not (the
+  differing layouts of this one document show that the comparison is not vacuous; the effect of each setting is proven
+  by the tests of the requirement of that setting).
 - `LayoutSubsystem_CharacterStyles_MixInCellsLayersAndText` (`PrintMark-Layout-CharacterStyles` and
   `-CharacterStylesFurniture`): with three classes, a document with a span in a heading, a paragraph (also in strong
   text), and a table cell, a header with a label and a tinted page number, a footer with capitals, and a text layer with

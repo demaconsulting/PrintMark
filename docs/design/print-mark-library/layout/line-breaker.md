@@ -109,11 +109,12 @@ markers, connector glyphs) are never split; they are measured and drawn unsplit.
 
 1. A style without the flag gives the text and the style as they are, as one piece (none for an empty text), so the
    result for text without small capitals is exactly what it was.
-2. With the flag, a character becomes a small capital when it is a lower case letter whose invariant upper case
-   (`Rune.ToUpperInvariant`) is another character that the face can show; the piece is the upper case text at the size
-   of the style times `SmallCapsSize`. Every other character (capitals, digits, spaces, punctuation, `ß`, and a letter
-   whose capital the face lacks) stays as it is, at the full size. Characters are Unicode scalar values, so a surrogate
-   pair is never cut.
+2. With the flag, a character becomes a small capital when it is a lower case letter (`Rune.IsLower`, the Unicode
+   category Ll, so a title case letter such as U+01C5 is not one even though its invariant upper case differs) whose
+   invariant upper case (`Rune.ToUpperInvariant`) is another character that the face can show; the piece is the upper
+   case text at the size of the style times `SmallCapsSize`. Every other character (capitals, title case letters,
+   digits, spaces, punctuation, `ß`, and a letter whose capital the face lacks) stays as it is, at the full size.
+   Characters are Unicode scalar values, so a surrogate pair is never cut.
 3. No returned style carries the flag: the pieces are `SmallCaps.Plain(style)`, or that style with the small size, so
    that the segments that reach the renderer are ordinary runs of one size, and neighbors of the same kind are merged
    into one piece.

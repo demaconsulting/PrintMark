@@ -41,6 +41,16 @@ package PrintMarkLibrary_BlockLayouter {
         attribute color : PrintMarkLibrary_Theme::Rgb;
     }
 
+    attribute def RowStem :> RowItem {
+        doc /* A vertical hairline of a row from the top of the row to a stated depth, which can also cover the space above the row (the drawn connector of a table of contents). */
+        attribute x : Real;
+        attribute width : Real;
+        // Distance of the lower end from the top of the row
+        attribute bottom : Real;
+        attribute color : PrintMarkLibrary_Theme::Rgb;
+        attribute joinsPrevious : Boolean;
+    }
+
     attribute def RowImage :> RowItem {
         doc /* A picture placed in its row, with the figure element it belongs to (none for decoration). */
         attribute x : Real;
@@ -86,6 +96,8 @@ package PrintMarkLibrary_BlockLayouter {
     attribute def FlowRow {
         doc /* The smallest piece of vertical flow: one line of a block, with the space above it and the rules for where a page may break around it. */
         attribute gapBefore : Real;
+        // The space kept above the row when it is the first row of a page (keep-space-at-top); 0 drops the space there
+        attribute topSpace : Real;
         attribute height : Real;
         attribute items : RowItem [0..*];
         attribute keepWithNext : Boolean;

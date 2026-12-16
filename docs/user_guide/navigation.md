@@ -128,6 +128,7 @@ the deeper levels), each from 0 to 200 points in an absolute unit (`pt`, `mm`, `
 than the widest number of a level needs does not narrow the column below the widest number and one space of the entry
 text, so the titles of one level always line up, each one space after its number at the least, and `number-gap: 0` is
 the closest that the titles can stand (closer than the 0.6 times the size of the text of a contents without the key).
+A level whose entries have no numbers keeps the column that the gap states for it (there is no number to keep clear of).
 The page labels stay at the right edge. A gap in `%` or `em`, a negative gap, a gap above 200 points, and an empty list
 are errors (`PM0012`) with the file and the line.
 
@@ -142,7 +143,8 @@ is the text color of the entry when it is not written; `levels` is a list of lev
 and is the levels 2 to 6 when it is not written. The connector applies to the table of contents only, not to the lists.
 
 A connector of the style `glyph` draws one character, and a space, before the number. The `glyph` is required and is one
-printable character; the wrapped lines of a long title start after it. The connector is part of the link of the entry.
+printable character (see below); the wrapped lines of a long title start after it. The connector is part of the link of
+the entry.
 
 ```yaml
 navigation:
@@ -192,12 +194,17 @@ navigation:
     leader: {glyph: ".", spacing: 0}
 ```
 
-`glyph` is one printable character (the dot when it is not written; a space for none). `spacing` is an absolute length
-from 0 to 50 points: the distance from the start of one character of the leader to the start of the next. It is never
-less than the width of the character, so the characters never overlap, and `spacing: 0` is the tightest leader, a solid
-row of dots that touch one another; a larger value spaces them out. Without `spacing` the leader is the character and a
-space, as before. A `spacing` in `%` or `em`, a negative one, one above 50 points, a `glyph` of two characters, and any
-other key of the map are errors (`PM0012`, and `PM0013` for an unknown key) with the file and the line.
+`glyph` is one printable character (the dot when it is not written; a space for none). "One printable character" is
+exactly one Unicode character, so a character outside the basic plane counts as one; it is not a control or format
+character (such as a tab, a zero-width space, or a soft hyphen), not white space (such as a no-break space, but the
+plain space that means no leader), and not an unassigned or private-use character. The same rule applies to the `glyph`
+of a connector. `spacing` is an absolute length from 0 to 50 points: the distance from the start of one glyph of the
+leader to the start of the next. It is never less than the width of the glyph, so the glyphs never overlap, and
+`spacing: 0` is the tightest leader, a solid row of glyphs that touch one another (dots for the dot); a larger value
+spaces them out. Without `spacing` the leader is the glyph and a space, as before. A glyph that the font of the entry
+lacks is replaced and reported like any other character. A `spacing` in `%` or `em`, a negative one, one above 50
+points, a `glyph` that is not one printable character, and any other key of the map are errors (`PM0012`, and `PM0013`
+for an unknown key) with the file and the line.
 
 The style of the entries and of the title can also say `text-transform: uppercase` or `lowercase`, see *Themes*. The
 change applies to the title of the entry (and of the part), not to its number or to its page label; an entry of a list

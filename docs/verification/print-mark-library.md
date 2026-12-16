@@ -565,14 +565,20 @@ reads the PDF file back.
   document never names produces, for a document with a contents part, numbered headings, code spans, brackets and braces
   that are not spans, a list, a table, a code block, a header and footer with rules, and a signatories part, a file
   whose bytes equal those of the theme that writes none, and neither file has a character spacing operator.
+- `PrintMarkLibrary_TextFidelity_ContentsNumberGapAtItsOwnColumn_IsByteIdenticalToNoKeys`
+  (`PrintMark-Lib-TextFidelityDefaults-NumberGaps`): A theme with numbered headings and a contents number gap of two
+  lengths, each the column that its level has without a gap (the widest number of the level, 1 and 1.10 here, and 0.6
+  times the entry font size, computed from the font), produces, for a document with a contents part and sections up to
+  the number 1.10, a file whose bytes equal those of the theme without the key. (A contents gap of 0 or 1 is not a
+  default: it starts the titles one space after the widest number, which
+  `PrintMarkLibrary_NumberGap_ContentsGapBelowMinimum_KeepsTheTitlesClearOfTheWidestNumber` proves by position.)
 - `PrintMarkLibrary_TextFidelity_ContentsDefaultsRestated_IsByteIdenticalToNoKeys`
-  (`PrintMark-Lib-TextFidelityDefaults-NumberGaps`): A theme with numbered headings and the leader `.`, the indent 14,
-  the page gap 6, and the connector none of the contents produces, for a document with a contents part and sections up
-  to the number 1.10, a file whose bytes equal those of the theme without those keys. (A heading gap that states no more
+  (`PrintMark-Lib-TextFidelityDefaults-Contents`): A theme with numbered headings and the leader `.`, the indent 14, the
+  page gap 6, and the connector none of the contents produces, for a document with a contents part and sections up to
+  the number 1.10, a file whose bytes equal those of the theme without those keys. (A heading gap that states no more
   than the number needs puts the title where it is without a gap, which
   `PrintMarkLibrary_NumberGap_HeadingGapBelowMinimum_KeepsTheTitleClearOfTheNumber` proves by position; the number of
-  such a heading is drawn as a column of its own, so that file is not asserted byte for byte. A contents gap of 0 is not
-  a default: it starts the titles one space after the widest number.)
+  such a heading is drawn as a column of its own, so that file is not asserted byte for byte.)
 - `PrintMarkLibrary_TextFidelity_StackedDefaultsRestated_IsByteIdenticalToNoKeys`
   (`PrintMark-Lib-TextFidelityDefaults-StackedSignatories`): A theme with the stacked layout and every stacked key at
   its default (the four built-in row templates, row style `body`, signer gap 14, a rule line of 160 points with a drop

@@ -126,28 +126,28 @@ removal of duplicates would merge those two and is not used.
 
 The table of contents keys are read with the navigation section and the styles. `ReadNavigation` reads `page-numbers`
 (true or false), `indent` (the step between levels, a number from 0 to 200), and the `connector` (`ReadTocConnector`:
-the word `none`, or a map whose `glyph` must be exactly one printable character, one code point and not white space or a
-control character, whose `color` is read like every color, and whose `levels` (`ReadConnectorLevels`) is `all`, one
-level, or a non-empty list of levels from 1 to 6, kept in ascending order without repeats). Every member of the
-connector is checked before the result is chosen, so a connector with several wrong members reports each of them; a
-wrong glyph, color, or level, or an empty list of levels, reports `PM0012` at the node and leaves the connector that was
-in effect before the connector was read, which is the connector of the built-in look (none): the layers of a theme are
-merged key by key by `ThemeLayers` before the binder reads one tree, so a valid connector of a lower layer is not kept
-when a higher layer writes a wrong member of the same connector. The `TocConnector` snapshots its levels into a
-read-only collection. `indent` of a level is read by `ReadBlock` only for `toc-1` to `toc-6` (the other styles do not
-list the key, so it is an unknown key), as a number from 0 to 400 (a larger range than the step, because it is an offset
-from the left edge and not a step) stored as the nullable `BlockStyle.Indent`. `text-transform` is read by
-`ReadTransform` in `ReadBlock` (body, headings, contents, furniture, custom styles, and the caption through it) and in
-`ReadTable`, as `none`, `uppercase`, or `lowercase`, with the transform of the baseline style kept when the key is not
-written or is wrong (`PM0012` at the node); the baseline of the table and caption styles is the body style (so they
-follow its transform), of the contents levels the body, of the contents title `h1`, and of a custom style the furniture
-look; the key lists of the code, quote, list, rule, and link styles do not include it. `letter-spacing` is read in the
-same places by `ReadLetterSpacing`, after the size of the style is read: a number is points, a length in `pt`, `mm`,
-`cm`, or `in` is converted to points, and an `em` is multiplied by the font size of the style that states it (so the
-order of the keys does not matter); a percentage, text, a list, and a value outside -5 to 50 points are `PM0012` at the
-node and the spacing of the baseline stays (the table and caption styles and the contents levels follow the body, so a
-body spacing reaches them as points). The key is not in the lists of the code, quote, list, rule, link, and inline code
-styles (an unknown key), and `PM0017` is now reported for `content.columns` only.
+the word `none`, or a map whose `glyph` must be exactly one printable character (`IsOnePrintableCharacter`, see below),
+whose `color` is read like every color, and whose `levels` (`ReadConnectorLevels`) is `all`, one level, or a non-empty
+list of levels from 1 to 6, kept in ascending order without repeats). Every member of the connector is checked before
+the result is chosen, so a connector with several wrong members reports each of them; a wrong glyph, color, or level, or
+an empty list of levels, reports `PM0012` at the node and leaves the connector that was in effect before the connector
+was read, which is the connector of the built-in look (none): the layers of a theme are merged key by key by
+`ThemeLayers` before the binder reads one tree, so a valid connector of a lower layer is not kept when a higher layer
+writes a wrong member of the same connector. The `TocConnector` snapshots its levels into a read-only collection.
+`indent` of a level is read by `ReadBlock` only for `toc-1` to `toc-6` (the other styles do not list the key, so it is
+an unknown key), as a number from 0 to 400 (a larger range than the step, because it is an offset from the left edge and
+not a step) stored as the nullable `BlockStyle.Indent`. `text-transform` is read by `ReadTransform` in `ReadBlock`
+(body, headings, contents, furniture, custom styles, and the caption through it) and in `ReadTable`, as `none`,
+`uppercase`, or `lowercase`, with the transform of the baseline style kept when the key is not written or is wrong
+(`PM0012` at the node); the baseline of the table and caption styles is the body style (so they follow its transform),
+of the contents levels the body, of the contents title `h1`, and of a custom style the furniture look; the key lists of
+the code, quote, list, rule, and link styles do not include it. `letter-spacing` is read in the same places by
+`ReadLetterSpacing`, after the size of the style is read: a number is points, a length in `pt`, `mm`, `cm`, or `in` is
+converted to points, and an `em` is multiplied by the font size of the style that states it (so the order of the keys
+does not matter); a percentage, text, a list, and a value outside -5 to 50 points are `PM0012` at the node and the
+spacing of the baseline stays (the table and caption styles and the contents levels follow the body, so a body spacing
+reaches them as points). The key is not in the lists of the code, quote, list, rule, link, and inline code styles (an
+unknown key), and `PM0017` is now reported for `content.columns` only.
 
 `ReadHeadingNumbers` and `ReadNavigation` read `heading-numbers.gap` and `navigation.toc.number-gap` with
 `ReadLevelGaps`: one absolute length or a list of one to six (refusing `%` and `em` like `AbsolutePoints`), each from 0
@@ -166,23 +166,30 @@ when not written) and `length` from 1 to 100 points (null when not written), so 
 message as every absolute length. Every member is validated before the connector is chosen, so a connector with several
 wrong members reports each of them and leaves the connector in effect (none in the built-in look); a connector that is
 complete is `new TocConnector(glyph, color, levels, style, width, length)`. `ReadTocLeader` reads `leader`: a scalar is
-one printable character (`ReadLeaderGlyph`, the rule that the leader always had) and changes the glyph only (the layers
-of a theme are merged before the binder reads, and a scalar replaces a map of a lower layer, so the spacing is the
-default again); a map is checked against the keys `glyph` and `spacing` (`PM0013` for any other), a missing `glyph` is
-the dot, and `spacing` is read with `AbsolutePoints` from 0 to 50 points (null, the character and one space, when not
-written); a wrong glyph keeps the glyph in effect and a wrong spacing keeps the spacing in effect, each `PM0012` at its
-node. `signatories.row-gap` is read in `ReadSignatories` like `signer-gap` (an absolute length from 0 to 200 points, the
-default 0 when it is wrong). `ReadFontVariant` reads `font-variant` (`normal` is false and `small-caps` true; another
-word is `PM0012` "'font-variant' must be normal or small-caps." and the inherited value stays) and `ReadSmallCapsSize`
-reads `small-caps-size` as a percentage from 50% to 100% or `em` from 0.5 to 1, stored as a multiple of the text size
-(an absolute length, text, and a value outside the range are `PM0012` at the node and the inherited value stays). Both
-are called next to `ReadTransform` in `ReadBlock` and in `ReadTable` (so the table and the caption, whose baseline is
-the body, follow it) and, through the span keys, in `ReadSpan` (the `font-variant` of a character style is unset, true,
-or false, and the size is unset or a multiple); the key lists of the code, quote, list, rule, link, and inline code
-styles do not include them, so they are `PM0013`. `keep-space-at-top` is read in `ReadBlock` with `AsBool` when the
-style is not the caption (`ReadCaption` also removes the key from its list, so it is reported as unknown and not
-applied), and the baseline value stays when it is wrong. Every style of a page template is read by `ReadStyles` over the
-theme, so these keys need no code of their own in a template.
+one printable character (`ReadLeaderGlyph`; the plain space, which means no leader, is accepted as it always was) and
+changes the glyph only (the layers of a theme are merged before the binder reads, and a scalar replaces a map of a lower
+layer, so the spacing is the default again); a map is checked against the keys `glyph` and `spacing` (`PM0013` for any
+other), a missing `glyph` is the dot, and `spacing` is read with `AbsolutePoints` from 0 to 50 points (null, the
+character and one space, when not written); a wrong glyph keeps the glyph in effect and a wrong spacing keeps the
+spacing in effect, each `PM0012` at its node. *One printable character.* `IsOnePrintableCharacter` is the one rule of
+the leader glyph and the connector glyph: the text is exactly one Unicode scalar value (`Rune.TryGetRuneAt` at the start
+and the length of the scalar equal to the length of the text, so a surrogate pair is one character, a lone surrogate and
+an empty text are none), and that scalar is not a control character (`Rune.IsControl`), not white space of any kind
+(`Rune.IsWhiteSpace`, which includes the no-break and the ideographic space and the line and paragraph separators), and
+not of the Unicode category format (zero-width characters and the soft hyphen), private use, unassigned, or surrogate.
+The only white space that a leader accepts is the single plain space (no leader). `signatories.row-gap` is read in
+`ReadSignatories` like `signer-gap` (an absolute length from 0 to 200 points, the default 0 when it is wrong).
+`ReadFontVariant` reads `font-variant` (`normal` is false and `small-caps` true; another word is `PM0012`
+"'font-variant' must be normal or small-caps." and the inherited value stays) and `ReadSmallCapsSize` reads
+`small-caps-size` as a percentage from 50% to 100% or `em` from 0.5 to 1, stored as a multiple of the text size (an
+absolute length, text, and a value outside the range are `PM0012` at the node and the inherited value stays). Both are
+called next to `ReadTransform` in `ReadBlock` and in `ReadTable` (so the table and the caption, whose baseline is the
+body, follow it) and, through the span keys, in `ReadSpan` (the `font-variant` of a character style is unset, true, or
+false, and the size is unset or a multiple); the key lists of the code, quote, list, rule, link, and inline code styles
+do not include them, so they are `PM0013`. `keep-space-at-top` is read in `ReadBlock` with `AsBool` when the style is
+not the caption (`ReadCaption` also removes the key from its list, so it is reported as unknown and not applied), and
+the baseline value stays when it is wrong. Every style of a page template is read by `ReadStyles` over the theme, so
+these keys need no code of their own in a template.
 
 `ReadStyles` binds `inline-code` as a style of its own: the map is kept and read after the loop over the styles, by
 `ReadInlineCode`, so that its `font` wins over the family that `code` gives to inline code whatever the order of the

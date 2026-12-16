@@ -98,7 +98,7 @@ printmark --validate --results validation.trx
 For a document with a cover, a contents page, and its own look, write a project file, and optionally a theme file. A
 project lists the parts of the document; a theme defines the page templates, headers, footers, and styles (name it in
 the project with `theme: [guide.theme.yaml]`, or on the command line with `--theme`). The folder
-[samples][link-samples] has seven complete projects with their themes, each with the command that builds it:
+[samples][link-samples] has eight complete projects with their themes, each with the command that builds it:
 
 ```yaml
 # printmark.yaml

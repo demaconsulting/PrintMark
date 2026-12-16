@@ -61,7 +61,8 @@ Design*). Its contract, which the laid-out contents must satisfy and the tests o
   the titles of one level start in one column and the lines of a wrapped title hang in that column.
 - **Minimum.** The column is never narrower than the widest number of the level plus one space of the entry text, so a
   gap below that minimum (also for numbers of two or three digits, and a gap of 0) gives the minimum and a gap above it
-  is kept; the title always stands one space after its number, as in a numbered heading.
+  is kept; the title always stands one space after its number, as in a numbered heading. A level whose entries have no
+  numbers has no minimum and keeps the gap that is stated for it.
 - **Without the key.** The column is the widest number of the level and 0.6 em, which is a little wider than the
   minimum.
 - **Page labels.** The gap does not move them; they end at the right edge of the content.
@@ -80,11 +81,14 @@ contracts:
   the space between the two rows) down to the lower edge of the tick. At the top of a page the stem starts at the top of
   the row. The number and the title start after the length; the wrapped lines of a title hang as before and have no
   stem. The rectangles are artifacts, so the entry stays one link and one structure element.
-- **Leader.** `navigation.toc.leader` is one printable character (a space for none) or a map with a `glyph` and a
+- **Leader.** `navigation.toc.leader` is one printable character (exactly one Unicode character that is not a control or
+  format character, not white space, and not unassigned or private use; a space for none) or a map with a `glyph` and a
   `spacing` (an absolute length from 0 to 50 points; `%` and `em` are errors). Without a spacing the leader is the
-  character and a space, as before. With a spacing the dots stand one pitch apart, the pitch being the larger of the
-  spacing and the advance of the dot, so that dots never overlap and a spacing of 0 is the tightest solid leader. The
-  run of dots ends one page gap before the widest label on every entry of every page.
+  character and a space, as before. With a spacing the leader glyphs (the dot, or any other glyph that the theme
+  states) stand one pitch apart, the pitch being the larger of the spacing and the advance of the glyph, so that glyphs
+  never overlap and a spacing of 0 is the tightest solid leader. The run of glyphs ends one page gap before the widest
+  label on every entry of every page, on the last line of an entry whose title wraps (the lines before it have neither
+  leader nor label), and a glyph that the fonts cannot show is replaced and reported like any other text.
 
 The layout of the entries that applies the contracts is in the *BlockLayouter Design* (the table of contents, number
 columns, connector, leader, and hanging lines) and the *Paginator Design* (the stem across the space between rows),

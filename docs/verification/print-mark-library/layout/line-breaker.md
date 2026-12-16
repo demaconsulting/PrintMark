@@ -100,6 +100,10 @@ style without small capitals that is changed are failures too (`PrintMark-LineBr
   (`PrintMark-LineBreaker-SmallCaps`): a letter whose capital the bundled face lacks (U+0250) keeps its form and size
   while the letter after it becomes a capital, and a cased letter and an emoji outside the basic plane (surrogate pairs)
   stay whole at the full size between small capitals, with every character of the text kept.
+- `LineBreaker_SmallCapsSplit_TitleCaseLetter_StaysWholeAndFullSize` (`PrintMark-LineBreaker-SmallCaps`): the title case
+  letter U+01C5, whose invariant upper case U+01C4 differs and which the face can show but which is not a lower case
+  letter, stays whole at the full size between the lower case letters "a" and "b", which become the capitals "A" and "B"
+  at the small size.
 - `LineBreaker_Break_SmallCapsHyphenAndDashState_ArePerCharacterAcrossPieces` (`PrintMark-LineBreaker-SmallCaps`):
   "well-known" in a width that holds "KNOWN" but not both parts breaks after the hyphen into "WELL-" (pieces "WELL" at
   8.8 and "-" at 11 points) and "KNOWN" with the measured widths, a dash that starts the second of two items still

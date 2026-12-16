@@ -1612,6 +1612,9 @@ sections:
           makes them line up.
         children:
           - PrintMark-Navigation-TocNumberGap
+          - PrintMark-Navigation-TocNumberGap-Hanging
+          - PrintMark-Navigation-TocNumberGap-PageLabels
+          - PrintMark-Navigation-TocNumberGap-Theme
           - PrintMark-Layout-NumberGapContents
         tests:
           - PrintMarkLibrary_NumberGap_ContentsEntries_StartTextAtColumn
@@ -1634,6 +1637,8 @@ sections:
         justification: |
           A gap that is too small must not make the title run into the number, and the heading stays as readable as
           without the setting.
+        children:
+          - PrintMark-Layout-TextFidelityNumberGapDefaults
         tests:
           - PrintMarkLibrary_NumberGap_HeadingGapBelowMinimum_KeepsTheTitleClearOfTheNumber
 
@@ -1645,6 +1650,8 @@ sections:
         justification: |
           The titles of a level share a column; a gap that is too small must not bring them against the widest number,
           and the title of every heading and entry stands one space after its number, as in the numbered headings.
+        children:
+          - PrintMark-Navigation-TocNumberGap-Floor
         tests:
           - PrintMarkLibrary_NumberGap_ContentsGapBelowMinimum_KeepsTheTitlesClearOfTheWidestNumber
           - PrintMarkLibrary_TocNumberGap_BelowTheOldFloor_StartsTheTitleOneSpaceAfterTheWidestNumber
@@ -1916,6 +1923,20 @@ sections:
 
       - id: PrintMark-Lib-TextFidelityDefaults-NumberGaps
         title: >-
+          The library shall produce the same file, byte for byte, for a theme that states the number gap of each level
+          of the table of contents at the column that the level has without one (the widest number of the level and 0.6
+          em) as for a theme that states none.
+        tags: [system]
+        justification: |
+          A theme written in full must not change the contents page; a gap that is below the column of the numbers is
+          raised to the widest number and one space, so only a gap that states the old column leaves the page as it was.
+        children:
+          - PrintMark-Layout-TextFidelityContentsNumberGapDefaults
+        tests:
+          - PrintMarkLibrary_TextFidelity_ContentsNumberGapAtItsOwnColumn_IsByteIdenticalToNoKeys
+
+      - id: PrintMark-Lib-TextFidelityDefaults-Contents
+        title: >-
           The library shall produce the same file, byte for byte, for a theme that states the leader character, the
           indent of each level, the gap before the page label, and the connector none of the table of contents at their
           default values as for a theme that states none of them.
@@ -1923,7 +1944,7 @@ sections:
         justification: |
           A theme written in full must not change the contents page.
         children:
-          - PrintMark-Layout-TextFidelityNumberGapDefaults
+          - PrintMark-Layout-TextFidelityContentsDefaults
         tests:
           - PrintMarkLibrary_TextFidelity_ContentsDefaultsRestated_IsByteIdenticalToNoKeys
 
@@ -2163,22 +2184,28 @@ sections:
           - PrintMark-Theming-TocConnectorLine
           - PrintMark-Layout-TocConnectorLine
           - PrintMark-Navigation-TocConnectorLine
+          - PrintMark-Navigation-TocConnectorLine-RunOn
+          - PrintMark-Navigation-TocConnectorLine-Title
+          - PrintMark-Navigation-TocConnectorLine-Theme
         tests:
           - PrintMarkLibrary_TocConnectorLine_Contents_DrawHairlinesAndNoGlyph
 
       - id: PrintMark-Lib-TocLeaderSpacing
         title: >-
-          The library shall let a theme state the distance from one character of the leader of the table of contents to
-          the next (down to characters that touch one another), and end the leader of every entry at the same place
+          The library shall let a theme state the distance from one glyph of the leader of the table of contents to
+          the next (down to glyphs that touch one another), and end the leader of every entry at the same place
           before the widest page label.
         tags: [system]
         justification: |
-          The density of the dots is part of the look of a contents list; a solid leader needs dots that are closer than
-          a dot and a space, and the ends of the leaders must line up whatever the pitch.
+          The density of the leader is part of the look of a contents list; a solid leader needs glyphs that are closer
+          than a glyph and a space, and the ends of the leaders must line up whatever the pitch.
         children:
           - PrintMark-Theming-TocLeaderSpacing
           - PrintMark-Layout-TocLeaderSpacing
           - PrintMark-Navigation-TocLeaderSpacing
+          - PrintMark-Navigation-TocLeaderSpacing-End
+          - PrintMark-Navigation-TocLeaderSpacing-WrappedEntries
+          - PrintMark-Navigation-TocLeaderSpacing-Theme
         tests:
           - PrintMarkLibrary_TocLeaderSpacing_Contents_DrawsTheDotsAtTheStatedPitchEndingTogether
 

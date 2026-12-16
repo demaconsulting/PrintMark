@@ -37,12 +37,14 @@ or a width that cannot be satisfied is a failure.
 The criteria of the fidelity polish requirements are failures too: a drawn connector that is not at the stated place,
 width, length, and color, that does not join the row above, that is drawn on a wrapped line or another level, or that
 does not reserve its length, a leader that is not the stated distance apart (or overlaps), ends at another x on some
-entry, or is drawn for a space, a number column below the widest number and one space (or above a gap that passes), a
-row of a signer block that is not the row gap below the row before it (or that has it twice, after a template left out,
-or in the table), a piece of small capitals that is not at the small size, text that is not measured as drawn, a number
-or a page label that is split, a space at the top of a page that is on a row other than the first of its block or on a
-style that did not ask for it, and a restated default that changes a row (`PrintMark-BlockLayouter-TocConnectorLine`,
-`-TocLeaderPitch`, `-TocNumberGap`, `-StackedRowGap`, `-SmallCaps`, `-TopSpace`, and `-FidelityPolishDefaults`).
+entry, or is drawn for a space, a number column below the widest number and one space (or above a gap that passes, or a
+level without numbers that loses the gap that is stated for it), a leader glyph that is measured or drawn though the
+fonts cannot show it, a row of a signer block that is not the row gap below the row before it (or that has it twice,
+after a template left out, or in the table), a piece of small capitals that is not at the small size, text that is not
+measured as drawn, a number or a page label that is split, a space at the top of a page that is on a row other than the
+first of its block or on a style that did not ask for it, and a restated default that changes a row
+(`PrintMark-BlockLayouter-TocConnectorLine`, `-TocLeaderPitch`, `-TocLeaderGlyph`, `-TocNumberGap`,
+`-TocNumberGap-Unnumbered`, `-StackedRowGap`, `-SmallCaps`, `-TopSpace`, and `-FidelityPolishDefaults`).
 
 #### Test Scenarios
 
@@ -285,6 +287,17 @@ style that did not ask for it, and a restated default that changes a row (`Print
   numbers 1, 12, and 123 a gap of 0 and a gap of the widest number plus 1 point both give a column of the widest number
   and one space for every entry (and an entry without a number starts its title there), a gap of exactly that floor and
   a gap of 90 points are kept as they are, and without the key the column is the widest number and 0.6 em.
+- `BlockLayouter_Toc_NumberGap_LevelWithoutNumbers_KeepsItsStatedColumn`
+  (`PrintMark-BlockLayouter-TocNumberGap-Unnumbered`): with the gaps 30, 50, and 70, the titles of the entries of level
+  1 that have no number (the first and the last entry) start 30 points from the left edge although another level has
+  numbers, the entry of level 2 keeps its column of 50 points after its indent, the wrapped lines of the long title of
+  level 3 without a number start 28 plus 70 points from the edge on every line, and without the key such a level has no
+  column (its titles start at its indent).
+- `BlockLayouter_Toc_Leader_GlyphTheFontsCannotShow_IsReplacedAndReportedOnce`
+  (`PrintMark-BlockLayouter-TocLeaderGlyph`): a leader glyph that the bundled fonts lack (U+4E2D), in the dotted form
+  and with a spacing of 6 points, is replaced by a question mark in every segment of the leader (no segment holds the
+  glyph), gives the text and the width of the same contents with a question mark as the leader, ends every line at the
+  right edge, and is reported once as a warning (`PM0008`) however many entries have a leader.
 - `BlockLayouter_Toc_LeaderPitch_SetsTheDistanceAndEndsAtTheSameXOnEveryEntry`
   (`PrintMark-BlockLayouter-TocLeaderPitch`): with a leader spacing of 0 and of 1 point (below the advance of the dot)
   the dots of every entry are one advance apart with no letter spacing, end 6 points before the page label at the same x

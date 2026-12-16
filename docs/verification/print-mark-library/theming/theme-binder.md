@@ -200,27 +200,38 @@ follow the precedence of cell, row, `all`, and header or footer, or a bad alignm
 - `ThemeBinder_Bind_TocNumberGap_ScalarListAndInvalid` (`PrintMark-ThemeBinder-TocNumberGap`): a length and a list bind,
   the key stays unset when it is not written, and `10%`, `1.5em`, `-1`, `500`, text, and an empty list are each one
   `PM0012` error at the line of the value with the gap unset.
-- `ThemeBinder_Bind_TocConnectorLine_ReadsStyleWidthLengthAndDefaults` (`PrintMark-ThemeBinder-TocConnectorLine`):
+- `ThemeBinder_Bind_TocConnectorLine_ReadsStyleWidthLengthAndDefaults` (`PrintMark-ThemeBinder-TocConnectorLine` and
+  `-Size`):
   `style: line` with a color, a width of 1 point, a length of 8 points, and the levels `[3, 2]` binds as a line
   connector with an empty glyph and the levels 2 and 3; `style: line` alone has the width 0.5 and no length; `0.5mm` and
   `0.25in` bind in points; the ends 0.1 and 5 (width) and 1 and 100 (length) bind; and `style: glyph` written out is
   equal to the connector of a map without a style (the glyph style with the width 0.5 and no length).
-- `ThemeBinder_Bind_TocConnectorLine_InvalidValues_ReportPm0012WithFileAndLine`: a style of `other` (with and without a
-  glyph, message "'style' of a connector must be glyph or line."), a style that is a list, `style: glyph` without a
-  glyph, a glyph with `style: line`, a width and a length with the glyph style, a width of 0.09 and 5.1, a length of 0.9
-  and 101, a width and a length of `50%` and `1em` (message "must be an absolute length"), a width that is text, a color
-  that is not one, and a level of 7 are each one `PM0012` error at the line of the connector with no connector bound.
-- `ThemeBinder_Bind_TocConnectorLine_SeveralWrongMembers_ReportEachOne`: a line connector with a glyph, a width of 9,
-  and a length of 0 gives three `PM0012` errors at three lines (one for each member) and no connector.
-- `ThemeBinder_Bind_TocLeader_ScalarAndMapForms_ReadGlyphAndSpacing` (`PrintMark-ThemeBinder-TocLeader`): a theme that
+- `ThemeBinder_Bind_TocConnectorLine_InvalidValues_ReportPm0012WithFileAndLine`
+  (`PrintMark-ThemeBinder-TocConnectorLine-Invalid` and `-Fallback`): a style of `other` (with and without a glyph,
+  message "'style' of a connector must be glyph or line."), a style that is a list, `style: glyph` without a glyph, a
+  glyph with `style: line`, a width and a length with the glyph style, a width of 0.09 and 5.1, a length of 0.9 and 101,
+  a width and a length of `50%` and `1em` (message "must be an absolute length"), a width that is text, a color that is
+  not one, and a level of 7 are each one `PM0012` error at the line of the connector with no connector bound.
+- `ThemeBinder_Bind_TocConnectorLine_SeveralWrongMembers_ReportEachOne`
+  (`PrintMark-ThemeBinder-TocConnectorLine-Invalid` and `-Fallback`): a line connector with a glyph, a width of 9, and a
+  length of 0 gives three `PM0012` errors at three lines (one for each member) and no connector.
+- `ThemeBinder_Bind_TocLeader_ScalarAndMapForms_ReadGlyphAndSpacing` (`PrintMark-ThemeBinder-TocLeader` and
+  `-TocLeader-Spacing`): a theme that
   says nothing has the dot and no spacing; one character, a space (none), a map with a glyph and a spacing of 2 points,
   a map with a spacing of 0 (the dot), a map with only a glyph (no spacing), 50 points, `0.1in`, and `3mm` bind; a
   character in a higher layer replaces the map of a lower layer, so the spacing is the default again.
-- `ThemeBinder_Bind_TocLeader_InvalidValues_ReportPm0012WithFileAndLine`: a glyph of two characters or empty (in or
-  outside a map), a list, and a spacing of 51, -1, `50%`, `2em`, text, and a list are each one `PM0012` error at the
-  line of the value; a wrong glyph keeps the dot, a wrong spacing keeps the glyph that was written and no spacing.
-- `ThemeBinder_Bind_TocLeader_UnknownKey_IsWarningPm0013WithFileAndLine`: a map with a key `gap` is one `PM0013` warning
-  at its line and the glyph and the spacing next to it are bound.
+- `ThemeBinder_Bind_TocLeader_InvalidValues_ReportPm0012WithFileAndLine` (`PrintMark-ThemeBinder-TocLeader-Glyph`,
+  `-Spacing`, and `-Invalid`): a glyph of two characters or empty (in or outside a map), a glyph of two characters
+  outside the basic plane, a no-break space, an ideographic space, a zero-width space, a soft hyphen, a line separator,
+  a bell, a tab, a private-use character, an unassigned character, a tag character, two plain spaces, a list, and a
+  spacing of 51, -1, `50%`, `2em`, text, and a list are each one `PM0012` error at the line of the value; a wrong glyph
+  keeps the dot, a wrong spacing keeps the glyph that was written and no spacing.
+- `ThemeBinder_Bind_TocLeader_SupplementaryCharacter_IsOneCharacterAndAccepted`
+  (`PrintMark-ThemeBinder-TocLeader-Glyph`): a character outside the basic plane (a surrogate pair, U+1F600 in the
+  scalar form and U+10400 in the map form with a spacing of 3) is one character and binds as written, so does a letter
+  with its accent in it, and nothing is reported.
+- `ThemeBinder_Bind_TocLeader_UnknownKey_IsWarningPm0013WithFileAndLine` (`PrintMark-ThemeBinder-TocLeader-UnknownKey`):
+  a map with a key `gap` is one `PM0013` warning at its line and the glyph and the spacing next to it are bound.
 - `ThemeBinder_Bind_InlineCode_FamilySizeScaleColorAndBackground` (`PrintMark-ThemeBinder-InlineCodeStyle`): the family
   of `code` is the family of inline code, `inline-code` wins over it whatever the order of the keys and sets a size, a
   color, and a background, a scale alone binds with no size, `background: none` removes the panel, an unrelated theme
@@ -310,40 +321,59 @@ follow the precedence of cell, row, `all`, and header or footer, or a bad alignm
   points by default; `10`, `0.5in`, `0`, `200`, `1cm`, and `5mm` bind in points; a higher layer wins; `-1`, `201`,
   `12em`, `5%`, text, and a list are each one `PM0012` error at their file and line with 14 points in effect.
 - `ThemeBinder_Bind_SignatoryRowGap_AbsoluteLengthWithRange_DefaultLayersAndInvalid`
-  (`PrintMark-ThemeBinder-SignatoryRowGap`): no gap by default; `6`, `0.5in`, `0`, `200`, `1cm`, `5mm`, and `12pt` bind
-  in points; a higher layer wins; `-1`, `200.5`, `12em`, `5%`, text, and a list are each one `PM0012` error at their
-  file and line with no gap in effect.
-- `ThemeBinder_Bind_SmallCaps_ReadsFontVariantAndSizeOnEveryAcceptingStyle` (`PrintMark-ThemeBinder-SmallCaps`): the
+  (`PrintMark-ThemeBinder-SignatoryRowGap` and `-Invalid`): no gap by default; `6`, `0.5in`, `0`, `200`, `1cm`, `5mm`,
+  and `12pt` bind in points; a higher layer wins; `-1`, `200.5`, `12em`, `5%`, text, and a list are each one `PM0012`
+  error at their file and line with no gap in effect.
+- `ThemeBinder_Bind_SmallCaps_ReadsFontVariantAndSizeOnEveryAcceptingStyle` (`PrintMark-ThemeBinder-SmallCaps` and
+  `-SmallCaps-Inheritance`): the
   variant and the size (in percent and in ems, with the ends 50% and 100%) bind on the body, headings, the contents
   title and levels, a custom style, the furniture, the table, and the caption; a heading that writes only a size has the
   variant off, a style that writes only the variant has the size 0.8, `normal` switches the variant off, and the
   contents levels that write none follow the body.
-- `ThemeBinder_Bind_SmallCaps_InvalidValues_ReportPm0012WithFileAndLine`: a variant of `capitals`, `3`, and a list, and
-  a size of 49%, 101%, 0.49em, 1.01em, `8pt`, `0.8`, text, and a list are each one `PM0012` error on a heading and on
-  the table at their lines (two errors, no other diagnostic), the heading keeps the built-in look and the table keeps
-  the small capitals of the body.
-- `ThemeBinder_Bind_SmallCaps_OnBodyOnly_TableAndCaptionFollowTheBody`: a body with small capitals of 75% gives the
-  table and the caption the same, a table or caption that states another key keeps them, a table that says `normal` has
-  none while the caption follows the body, and the built-in table and caption have none.
-- `ThemeBinder_Bind_SmallCaps_OnCodeQuoteListRuleLinkAndInlineCode_IsUnknownKey`: both keys on the six styles are one
-  unknown key each at the line of the style (twelve `PM0013` warnings), the code style keeps the built-in values, and
-  the body that writes a size has it.
-- `ThemeBinder_Bind_SmallCaps_OnSpans_ReadsSwitchAndSize`: a class with the variant and 75% binds both, `normal` binds
-  false, a class with only a size binds only the size, and a class without the keys has both unset; a variant of
-  `capitals` and sizes of `12pt`, 40%, and 1.5em are each one `PM0012` error at their line that leaves the class with
-  its other values.
+- `ThemeBinder_Bind_SmallCaps_InvalidValues_ReportPm0012WithFileAndLine` (`PrintMark-ThemeBinder-SmallCaps-Invalid`): a
+  variant of `capitals`, `3`, and a list, and a size of 49%, 101%, 0.49em, 1.01em, `8pt`, `0.8`, text, and a list are
+  each one `PM0012` error on a heading and on the table at their lines (two errors, no other diagnostic), the heading
+  keeps the built-in look and the table keeps the small capitals of the body.
+- `ThemeBinder_Bind_SmallCaps_OnBodyOnly_TableAndCaptionFollowTheBody` (`PrintMark-ThemeBinder-SmallCaps-Inheritance`):
+  a body with small capitals of 75% gives the table and the caption the same, a table or caption that states another key
+  keeps them, a table that says `normal` has none while the caption follows the body, and the built-in table and caption
+  have none.
+- `ThemeBinder_Bind_SmallCaps_OnCodeQuoteListRuleLinkAndInlineCode_IsUnknownKey`
+  (`PrintMark-ThemeBinder-SmallCaps-Placement`): both keys on the six styles are one unknown key each at the line of the
+  style (twelve `PM0013` warnings), the code style keeps the built-in values, and the body that writes a size has it.
+- `ThemeBinder_Bind_SmallCaps_OnPageTemplateStyles_AreReadForTheTemplateOnly`
+  (`PrintMark-ThemeBinder-SmallCaps-PageTemplates` and `-Invalid`): a template whose body says `normal` over a theme
+  body of 75% small capitals has the variant off and the size 0.75, its first heading has the variant on at 0.6, a
+  custom style has the variant on at 0.8, and a character style has the variant on at 0.7, while the theme body keeps
+  small capitals, the theme has no character style, and the default template has no scoped theme; a second template with
+  only a size for the second heading has that size and the variant off; a variant of `bold-caps`, a size of `8pt`, and
+  the variant on the style `code` of a template are two `PM0012` errors and one `PM0013` warning at their lines.
+- `ThemeBinder_Bind_SmallCaps_OnSpans_ReadsSwitchAndSize` (`PrintMark-ThemeBinder-SmallCaps-Spans`): a class with the
+  variant and 75% binds both, `normal` binds false, a class with only a size binds only the size, and a class without
+  the keys has both unset; a variant of `capitals` and sizes of `12pt`, 40%, and 1.5em are each one `PM0012` error at
+  their line that leaves the class with its other values.
 - `ThemeBinder_Bind_KeepSpaceAtTop_ReadsSwitchOnBlockStyles` (`PrintMark-ThemeBinder-KeepSpaceAtTop`): the setting binds
   on the body, the first heading (with its space before), a contents level, and a custom style, `false` on a heading
   binds, the contents title follows the first heading unless it states its own, a style that writes nothing has it off,
   and the built-in styles have it off.
-- `ThemeBinder_Bind_KeepSpaceAtTop_InvalidAndUnsupportedPlaces_Report`: a value of `maybe` and `1` are two `PM0012`
-  errors at their lines that keep the setting off, the key on the caption, code, quote, list, rule, and link styles is
-  one `PM0013` warning each at its line and is not applied, and there is no other diagnostic.
-- `ThemeBinder_Bind_FidelityKeys_RestatedDefaults_EqualTheThemeWithoutThem` (all five): a theme that writes the dot as a
-  leader map, no connector, a row gap of zero, the variant `normal`, the size 80% (and 0.8em), and no kept space on the
-  body, a heading, the contents title and a level, the table, the caption, and the furniture binds with no diagnostic to
-  a navigation, signatories, body, headings, table, caption, and contents styles that are equal to those of a theme that
-  writes none of the keys.
+- `ThemeBinder_Bind_KeepSpaceAtTop_OnPageTemplateStyles_AreReadForTheTemplateOnly`
+  (`PrintMark-ThemeBinder-KeepSpaceAtTop-PageTemplates`): a template whose body keeps its space and whose first heading
+  says false (over a theme that keeps the space of the first heading) has the body on and the heading off, and a custom
+  style on, while the theme body stays off and the theme heading on; a second template that writes the second heading
+  has the first heading of the theme (on) and the second on, with the body off; the default template has no scoped
+  theme; a value of `perhaps` in a template is one `PM0012` error and the key on its caption one `PM0013` warning, at
+  their lines.
+- `ThemeBinder_Bind_KeepSpaceAtTop_InvalidAndUnsupportedPlaces_Report` (`PrintMark-ThemeBinder-KeepSpaceAtTop-Invalid`
+  and `-Placement`): a value of `maybe` and `1` are two `PM0012` errors at their lines that keep the setting off, the
+  key on the caption, code, quote, list, rule, and link styles is one `PM0013` warning each at its line and is not
+  applied, and there is no other diagnostic.
+- `ThemeBinder_Bind_FidelityKeys_RestatedDefaults_EqualTheThemeWithoutThem`
+  (`PrintMark-ThemeBinder-TocConnectorLine-Defaults`, `-TocLeader-Defaults`, `-SignatoryRowGap-Defaults`,
+  `-SmallCaps-Defaults`, and `-KeepSpaceAtTop-Defaults`): a theme that writes the dot as a leader map, no connector, a
+  row gap of zero, the variant `normal`, the size 80% (and 0.8em), and no kept space on the body, a heading, the
+  contents title and a level, the table, the caption, and the furniture binds with no diagnostic to a navigation,
+  signatories, body, headings, table, caption, and contents styles that are equal to those of a theme that writes none
+  of the keys.
 - `ThemeBinder_Bind_SignatoryLineStyle_RuleOrUnderscore_DefaultLayersAndInvalid`
   (`PrintMark-ThemeBinder-SignatoryLineStyle`): `rule` by default, `underscore` and `rule` bound, `dashed`, `5`, and a
   list each one `PM0012` error with `rule` in effect.
