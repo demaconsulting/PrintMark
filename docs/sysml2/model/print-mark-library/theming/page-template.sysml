@@ -97,6 +97,8 @@ package PrintMarkLibrary_PageTemplate {
         attribute color : PrintMarkLibrary_Theme::Rgb;
         attribute thickness : Real;
         attribute gap : Real;
+        // The space in points between the rule of a header or footer and the body; absent means 3 points
+        attribute contentGap : Real [0..1];
     }
 
     attribute def CellBox {
@@ -238,6 +240,9 @@ package PrintMarkLibrary_PageTemplate {
         attribute padding : Real [4];
         attribute borderColor : PrintMarkLibrary_Theme::Rgb [0..1];
         attribute borderWidth : Real;
+        // The layout and the row templates of this layer; absent means those of the theme
+        attribute layout : PrintMarkLibrary_Theme::SignatoryLayout [0..1];
+        attribute rows : String [0..8];
     }
 
     attribute def Typography {
@@ -254,6 +259,8 @@ package PrintMarkLibrary_PageTemplate {
         attribute enabled : Boolean;
         attribute format : String;
         attribute depth : Integer;
+        // The distance from the start of the number to the start of the title for each outline depth (the last serves the deeper ones); absent means one space
+        attribute gap : Real [0..6];
     }
 
     attribute def FontSpec {

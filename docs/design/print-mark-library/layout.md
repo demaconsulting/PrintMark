@@ -85,11 +85,18 @@ number, places the rows of each page, adds the link rectangles and destinations,
 layers, header, and footer with the fields of the page filled in (the rule of a header or footer at its offset, the row
 and rule inside its inset, and the cells aligned as the template says). A document with a generated table of contents or
 list is laid out again with the page numbers that the last pass printed until they are the real ones. The generated
-table of contents lists the headings of every part that is in the contents (a part with `toc: false` is left out of
-the list only), and may print without page labels, with a connector glyph, and with an offset of its own for each level.
-A table can be a percentage of the content width, have the vertical border mode with a frame color of its own, pad each
+table of contents lists the headings of every part that is in the contents (a part with `toc: false` is left out of the
+list only), and may print without page labels, with a connector glyph, and with an offset of its own for each level. A
+table can be a percentage of the content width, have the vertical border mode with a frame color of its own, pad each
 side separately, start its stripes at the first body row, and align the text of its cells at the top, middle, or bottom
-of the row; none of this changes a table whose style does not say it.
+of the row; none of this changes a table whose style does not say it. Text can carry a letter spacing, which every width
+of the layer includes (see *BlockLayouter Design* and *LineBreaker Design*); headings may hang their titles in a column
+after their numbers; code spans, lists, and the space between a header or footer rule and the body have settings of
+their own; text can carry character styles written as spans (a line of runs in several styles in a paragraph, a header
+or footer cell, a text layer, or a signatory text, see *BlockLayouter Design* and *PageLayerPainter Design*); the
+signers of a part or a layer can be laid out as stacked blocks of rows with signature and date lines instead of a table,
+and the empty text of a group has an area and an alignment (see *BlockLayouter Design*); and a theme that states none of
+them, or states them at their defaults, lays out every page as before.
 
 Nested content (lists, quotations, and admonitions) is moved in from the left by an indent that is reduced when the
 nesting has used up the width, so that content stays between the margins however deeply it is nested and never extends

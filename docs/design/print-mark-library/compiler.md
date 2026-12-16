@@ -50,7 +50,7 @@ All public types are immutable and safe to share between threads.
   line is null or at least 1 (`ArgumentOutOfRangeException`).
 - `DiagnosticSeverity` (enumeration): `Info`, `Warning`, `Error`, ordered by seriousness.
 - `PageSize` (enumeration): `Letter` and `A4`. `PdfALevel` (enumeration): `None`, `A3a`, `A3b`, `A3u`.
-- `DiagnosticCodes` (internal static class): the stable code constants `PM0001` to `PM0035`.
+- `DiagnosticCodes` (internal static class): the stable code constants `PM0001` to `PM0036`.
 - `GeneratedParts` (internal static class): builds the document of a revision history part and of a signatories part.
 
 The compiler keeps a reference to its options, whose keyword list is already a copy; it has no other state, which is
@@ -64,13 +64,13 @@ mode), `PM0007` (unknown construct or nesting beyond the limit), `PM0028` (link 
 an error in strict mode); project and theme loading `PM0012` (a problem of a file), `PM0013` (unknown key), `PM0014`
 (Pandoc key ignored), `PM0017` (later feature), `PM0020` (theme cycle), `PM0021` (the first-page template of a part has
 another content width than the template of the part, Error), `PM0023` (unknown template); layout `PM0008` (character
-that no bundled font can show), `PM0015` and `PM0016` (fields), `PM0018`
-(fonts), `PM0019` (an image of a page layer that is missing, cannot be read, or cannot be decoded or embedded; the layer
-is left out) and `PM0022` (page layers), `PM0024` to `PM0027` (pictures, diagrams, and table width), `PM0029` and
-`PM0030` (table of contents), `PM0031` (code too wide), `PM0032` (signatories, revisions, and attachments), `PM0035`
-(symbol replaced); the compiler and renderer `PM0009` (no content, a note), `PM0010` (a link address that could not be
-written, a warning), `PM0011` (finding of the accessibility check, a warning), `PM0033` (no document date for PDF/A or
-attachments, a note), and `PM0034` (finding of the PDF/A check). Codes are never reused or renumbered.
+that no bundled font can show), `PM0015` and `PM0016` (fields), `PM0018` (fonts), `PM0019` (an image of a page layer
+that is missing, cannot be read, or cannot be decoded or embedded; the layer is left out) and `PM0022` (page layers),
+`PM0024` to `PM0027` (pictures, diagrams, and table width), `PM0029` and `PM0030` (table of contents), `PM0031` (code
+too wide), `PM0032` (signatories, revisions, and attachments), `PM0035` (symbol replaced), `PM0036` (a span class that
+the theme does not define, a warning); the compiler and renderer `PM0009` (no content, a note), `PM0010` (a link address
+that could not be written, a warning), `PM0011` (finding of the accessibility check, a warning), `PM0033` (no document
+date for PDF/A or attachments, a note), and `PM0034` (finding of the PDF/A check). Codes are never reused or renumbered.
 
 ### Key Methods
 

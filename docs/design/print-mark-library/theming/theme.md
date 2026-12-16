@@ -23,18 +23,21 @@ internal to the assembly. Lengths are in points (1/72 inch) unless they are `Len
 `Theme` itself holds `Page`, `Body`, `Headings` (exactly six), `Code`, `InlineCode`, `Link`, `Quote`, `List`, `Rule`,
 `Furniture`, and `NumberHeadings`, and the sections that a theme file can add: `Typography`, `HeadingNumbers`, `Fonts`,
 `Constants` (fixed texts by name, without the prefix `theme.`, that field templates read as `{theme.name}`; empty by
-default), `Styles` (custom named styles), `Templates`, `Defaults`, `Table`, `Caption`, `Figure`, `Navigation`,
-`Signatories`, `Revisions`, and `Admonitions`. Its parts, by source file:
+default), `Styles` (custom named styles), `Spans` (the character styles by class name; empty by default), `Templates`,
+`Defaults`, `Table`, `Caption`, `Figure`, `Navigation`, `Signatories`, `Revisions`, and `Admonitions`. Its parts, by
+source file:
 
 | File | Types and what they describe |
 | --- | --- |
 | `Theme.cs` | `PageSetup` (`Width`, `Height`, `Margins`; derived `ContentWidth`, `ContentHeight`) and `Insets` |
-| `Theme.cs` | `TextStyle` (`Family`, `Size`, `Bold`, `Italic`, `Color`, `LineHeight`, `Transform`) |
+| `Theme.cs` | `TextStyle` (`Family`, `Size`, `Bold`, `Italic`, `Color`, `LineHeight`, `Transform`, `LetterSpacing`) |
 | `Theme.cs` | `BlockStyle` (`Text`, spacing, `Alignment`, heading page rules, `Indent` for the `toc-N` styles) |
 | `Theme.cs` | `CodeStyle` (`Text`, `Background`, `Padding`, spacing, `Tokens`, `HighlightFill`, line numbers, label) |
 | `Theme.cs` | `TokenColors` (a color for each kind of token; null means the code text color) |
 | `Theme.cs` | `AdmonitionStyle` (`Fill`, `Border`, `Bar`, `Title`, `TitleColor`) with the default styles and aliases |
-| `Theme.cs` | `InlineCodeStyle`, `LinkStyle`, `QuoteStyle`, `ListStyle` (with `Bullets`), `RuleStyle` |
+| `Theme.cs` | `InlineCodeStyle` (`Family`, `SizeScale`, `Background`, `Size`, `Color`) |
+| `Theme.cs` | `SpanStyle` (the character style of a class, every value unset unless stated) and `SizeSpec` |
+| `Theme.cs` | `LinkStyle`, `QuoteStyle`, `ListStyle` (with `Bullets` and `LineHeight`), `RuleStyle` |
 | `Theme.cs` | `PageFurniture` (`Header`, `Footer`, `Text`, distances from the edge) and `RunningText` |
 | `Theme.cs` | `Rgb` (value type) and `TextAlignment` (`Left`, `Center`, `Right`, `Justify`) |
 | `Theme.cs` | `TextTransform` (`None`, `Uppercase`, `Lowercase`) and `TextTransforms.Apply(text, transform)` |
@@ -42,15 +45,18 @@ default), `Styles` (custom named styles), `Templates`, `Defaults`, `Table`, `Cap
 | `TableStyle.cs` | `TableStyle` (cell text, header, stripes, lines, padding, width, caption, and the options) |
 | `TableStyle.cs` | `CaptionStyle`, `TableBorders`, `StripeStart`, and `CaptionPosition` |
 | `FigureStyle.cs` | `FigureStyle` (`Align`, `MaxHeight`, `CaptionPosition`, `Number`, `Label`, spacing, `Dpi`) |
-| `NavigationStyle.cs` | `NavigationStyle` with `BookmarkStyle`, `TocStyle`, and `TocConnector` |
-| `SignatoryStyle.cs` | `SignatoryStyle` with `SignatoryGroup`, `SignatoryColumn`, `SignatoryLine`, `AnchorStyle` |
+| `NavigationStyle.cs` | `NavigationStyle` with `BookmarkStyle`, `TocStyle` (with `NumberGap`), and `TocConnector` |
+| `SignatoryStyle.cs` | `SignatoryStyle` with `SignatoryGroup`, `SignatoryColumn`, `SignatoryLine`, and `AnchorStyle` |
+| `SignatoryStyle.cs` | `SignatoryLayout`, `SignatoryLineStyle`, and `SignatoryEmptyText` |
+| `SignatoryStyle.cs` | `SignatoryLineToken` (the line token of a row template) and `SignatoryLineKind` |
 | `SignatoryStyle.cs` | `RevisionStyle` with `RevisionColumn` |
 
 The values `Typography`, `HeadingNumbering`, `FontSpec`, `ThemeDefaults`, `PageTemplate`, and `PageSide` are carried by
 `Theme` but defined with the page masters; they are described in *PageTemplate Design*.
 
 Invariants: `Headings` has exactly six entries (level 1 first); `Bullets` is not empty; a `Length` keeps the unit that
-it was written in. The unit enforces the two collection invariants when a value is created or changed with `with`, and
+it was written in. `ListStyle.LineHeight` is part of the equality and the hash code of the style with the bullets, which
+compare by content. The unit enforces the two collection invariants when a value is created or changed with `with`, and
 rejects a violation with `ArgumentException` (`ArgumentNullException` for null); the positive lengths and the ranges of
 the other numbers are checked by the code that creates a theme from outside data (see *ThemeBinder Design*), and any
 other code that creates a theme must validate what it reads.
@@ -70,8 +76,26 @@ Defaults. A theme that says nothing has the style that every theme starts from:
   with a dotted leader, page labels on, no connector, and the entries of a level offset by the step of the level (no
   `Indent` on the `toc-N` styles).
 - **Text transform**: none on every text style, so text is drawn as written.
+- **Letter spacing**: none (0 points) on every text style, so no space is added after any character and no character
+  spacing is written to the file. The default table and caption styles (and the default contents entry styles) follow
+  the letter spacing of the body style, as they follow its text transform. The inline code style has no absolute size
+  and no color (it is 0.9 times the size of the text around it, in the color of that text), the list style has no line
+  height of its own (the paragraphs of its items have the line height of the body), and the contents style has no number
+  gap (the column of the numbers is as wide as the widest number of the level and 0.6 em).
 - **Signatories**: groups for authors, reviewers (not shown when empty), and approvers; five columns; white anchors in
-  the form `\s{n}\` and `\d{n}\`; no signature fields.
+  the form `\s{n}\` and `\d{n}\`; no signature fields; the table layout; the four built-in row templates of the stacked
+  layout (`{signature-line} {date-line}`, `{name}`, `{role}`, `{company}`) in the body style, 14 points between signers;
+  rule lines with the length 160 and the drop 1.5 points; and an empty text that fills the width with the alignment of
+  the empty style (`SignatoryEmptyText.Default`). `SignatoryLineToken.TryParse` is the one reader of a line token such
+  as `signature-line:44ch`: the name, and an optional length that is a whole number of characters (1 to 200, with `ch`)
+  or an absolute length (1 to 2000 points, with `pt`, `mm`, `cm`, `in`, or no unit); it tells a name that is not a line
+  (not a token) from a wrong length (a problem text and no token), so that the binder and the layout read a token the
+  same way.
+- **Character styles**: none (`Spans` is empty), so a span names a class that is not defined unless a theme defines it.
+  A `SpanStyle` that states nothing changes nothing: every value is unset and is inherited from the text around the
+  span. A `SizeSpec` is an absolute number of points or a multiple of a reference that layout knows only when the text
+  is laid out (the size of the text around the span for a size, the size of the span for a letter spacing); `Resolve`
+  gives the points.
 - **Revisions**: columns for revision, date, description, and author; oldest first.
 - **Admonitions**: note, tip, important, warning, and caution, with aliases such as info, hint, danger, error, and
   attention for the names that they stand for.
@@ -83,18 +107,18 @@ Defaults. A theme that says nothing has the style that every theme starts from:
 The records are immutable, but a record that holds a collection would share it with its caller. `Theme.Headings` and
 `ListStyle.Bullets` therefore copy what they are given into a private read-only snapshot (a copy of the elements wrapped
 in a read-only list), both in the constructor and in the `init` accessor that a `with` expression uses. The dictionaries
-of a theme (`Fonts`, `Constants`, `Styles`, `Templates`, and `Admonitions`) are copied into frozen dictionaries the same
-way (keeping
-the key comparison of the dictionary that was supplied), the groups and columns of `SignatoryStyle` and the columns of
-`RevisionStyle` are copied into read-only lists, and the shared default tables (the default admonition styles and
-aliases, and the default groups and columns) are frozen or read-only from the start, so nothing that is read can change
-what every theme starts from. A caller that
-keeps and later changes the list it supplied cannot reach the theme, a consumer that casts the list it reads cannot
-change it (the modifying calls throw `NotSupportedException`), and a variant never shares a list with the theme it came
-from, so one theme can serve any number of compilations. A null collection is rejected with `ArgumentNullException`. A
-theme compares equal to another theme when every section is equal, with the lists and the named collections compared by
-content (the generated record equality would compare references; the constants take part, so two themes that differ in
-one constant are unequal); `SignatoryStyle` and `RevisionStyle` do the same for their columns and groups.
+of a theme (`Fonts`, `Constants`, `Styles`, `Spans`, `Templates`, and `Admonitions`) are copied into frozen dictionaries
+the same way (keeping the key comparison of the dictionary that was supplied), the groups and columns of
+`SignatoryStyle` and the columns of `RevisionStyle` are copied into read-only lists, and the shared default tables (the
+default admonition styles and aliases, and the default groups and columns) are frozen or read-only from the start, so
+nothing that is read can change what every theme starts from. A caller that keeps and later changes the list it supplied
+cannot reach the theme, a consumer that casts the list it reads cannot change it (the modifying calls throw
+`NotSupportedException`), and a variant never shares a list with the theme it came from, so one theme can serve any
+number of compilations. A null collection is rejected with `ArgumentNullException`. A theme compares equal to another
+theme when every section is equal, with the lists and the named collections compared by content (the generated record
+equality would compare references; the constants take part, so two themes that differ in one constant are unequal);
+`SignatoryStyle` and `RevisionStyle` do the same for their columns and groups; `SignatoryStyle` also copies its row
+templates and `SignatoryEmptyText` copies the two columns that bound its area (compared by content).
 
 #### Key Methods
 
@@ -124,12 +148,19 @@ that two themes that were read from the same text are equal; its levels are a re
 read-only, and the default levels are one too), so that neither the list that was passed in nor a cast of the levels can
 change a connector or its hash code after the theme was made.
 
+The letter spacing travels the same way: `TextStyle.LetterSpacing` is a trailing member (points added after every
+character, 0 by default, negative for tighter text), and layout carries it to the run style and the placed run. The
+inline code style (`Size`, `Color`), the list style (`LineHeight`), and the contents style (`NumberGap`, a `LevelGaps`
+that compares by content, see *PageTemplate Design*) are trailing members that are null by default; layout then keeps
+what it always did (a scale of the surrounding text, no color of its own, the line height of the body, and the column
+of the widest number).
+
 ##### Theme.EffectiveTable and EffectiveCaption
 
 Return the table and caption style of the theme, or the default that follows the body text (`TableStyle.For(body)` and
-`CaptionStyle.For(body)`): the family and the text transform of the body text (and, for the table, its color; the sizes
-and the line height are their own), so that a theme that states only a transform on the body gets it in its tables and
-captions.
+`CaptionStyle.For(body)`): the family, the text transform, and the letter spacing of the body text (and, for the table,
+its color; the sizes and the line height are their own), so that a theme that states only a transform or a letter
+spacing on the body gets it in its tables and captions.
 
 The table style gains its options as trailing `init` properties, so that the positional constructor that signatory
 tables, tests, and `TableStyle.For` use keeps its shape and a style that states none of them is equal to the style

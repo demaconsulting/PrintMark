@@ -75,6 +75,28 @@ public class PageLayoutTests
     }
 
     /// <summary>
+    ///     Proves that a placed run has no letter spacing unless one is given, that the spacing is kept with the run, and that
+    ///     it takes part in the equality of runs.
+    /// </summary>
+    [Fact]
+    public void PageLayout_PlacedRun_LetterSpacing_DefaultsToZeroAndIsKept()
+    {
+        // Arrange
+        var face = FontLibrary.Default.Resolve("Liberation Sans", false, false);
+        var color = new Rgb(0, 0, 0);
+        var plain = new PlacedRun("abc", face, 11, color, 72, 20, false, false, null, null);
+
+        // Act
+        var spaced = new PlacedRun("abc", face, 11, color, 72, 22, false, false, null, null, 0.75);
+
+        // Assert
+        Assert.Equal(0, plain.LetterSpacing);
+        Assert.Equal(0.75, spaced.LetterSpacing);
+        Assert.NotEqual(plain, spaced with { Width = 20 });
+        Assert.Equal(plain, spaced with { Width = 20, LetterSpacing = 0 });
+    }
+
+    /// <summary>
     ///     Proves that placed text exposes its text (the runs joined) and the number of spaces that justification
     ///     widened, and that header and footer text carry no structure element.
     /// </summary>

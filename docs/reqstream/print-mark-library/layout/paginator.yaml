@@ -394,3 +394,14 @@ sections:
                   Only the contents are affected; links and bookmarks that reach the part must keep working.
                 tests:
                   - Paginator_Paginate_PartNotInToc_DropsHeadingMarksOnly
+
+              - id: PrintMark-Paginator-RunLetterSpacing
+                title: >-
+                  The Paginator shall give every placed run the letter spacing of the style of its segment, place the
+                  runs of a line one after the other by widths that include that spacing, and add the extra space of a
+                  justified line on top of it, so that a justified line of spaced text still spans the content width.
+                justification: |
+                  The renderer draws each run with the spacing that the run carries; the run widths must be the measured
+                  ones for the line to end where layout put its end.
+                tests:
+                  - Paginator_Paginate_LetterSpacing_CarriesTheSpacingIntoRunsAndTheirWidths

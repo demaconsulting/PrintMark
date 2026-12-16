@@ -150,9 +150,11 @@ its top. For each row the panels, rules, boxes, and pictures are added first and
 panels are drawn behind text. A panel that joins the row above also covers the space between them, unless the row is the
 first of its page. The text of a table row is placed cell by cell so that each cell is one element of the structure.
 Each text line becomes a `PlacedText`: its runs are laid out from the line origin and every space of a justified line is
-widened by `ExtraSpace`, so that the widths of the runs include the added space and the runs are contiguous. For every
-stretch of runs that belong to one link a `PlacedLink` with the rectangle of that stretch is added after the text (a
-repeated table header, which is decoration, gets none).
+widened by `ExtraSpace`, so that the widths of the runs include the added space and the runs are contiguous. The run
+takes the letter spacing of the style of its segment (`PlacedRun.LetterSpacing`); the width of the segment already
+includes the spacing of every character, so the positions need no change. For every stretch of runs that belong to one
+link a `PlacedLink` with the rectangle of that stretch is added after the text (a repeated table header, which is
+decoration, gets none).
 
 ##### Running header and footer
 
@@ -162,9 +164,10 @@ The painter turns the header and footer of the template into rows of up to three
 and a text wider than its cell is shortened with an ellipsis. A line that is empty after this is omitted, and a template
 without header or footer produces none. The header and footer of a template reach the painter as the template gives
 them, including the offset of the rule, the inset of the row, and the alignment of a cell;
-`LayerPainters.ReservedHeight` takes the offset into account, so the content of the page starts below a rule that was
-moved. A template that says `header: inherit` or `footer: inherit` has been resolved by the theme binder, so a cover or
-contents page that opts in carries the header and footer of its parent like any other template.
+`LayerPainters.ReservedHeight` takes the offset and the content gap of the rule into account, so the content of the page
+starts below a rule that was moved and keeps the stated space from it. A template that says `header: inherit` or
+`footer: inherit` has been resolved by the theme binder, so a cover or contents page that opts in carries the header and
+footer of its parent like any other template.
 
 #### Error Handling
 

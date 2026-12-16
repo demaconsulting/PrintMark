@@ -309,6 +309,78 @@ public class PdfRendererTests
     }
 
     /// <summary>
+    ///     Proves that a run with letter spacing is drawn with the character spacing operator set before its text and put
+    ///     back to zero after it, inside its own text object, so that the next run is not spaced, that every letter after the
+    ///     first stands the spacing further right than without it, and that the text a reader extracts is unchanged.
+    /// </summary>
+    [Fact]
+    public void PdfRenderer_Render_LetterSpacing_SetsCharacterSpacingAroundTheRunOnly()
+    {
+        // Arrange: one spaced line and one plain line, as separate lines of content
+        var paragraph = new StructureNode(StructureKind.Paragraph, null);
+        var plainRun = Run("spaced text");
+        var spacedRun = plainRun with { Width = plainRun.Width + (11 * 1.5), LetterSpacing = 1.5 };
+        var spacedLine = Line(paragraph, 100, 0, spacedRun);
+        var plainLine = Line(paragraph, 130, 0, Run("next line"));
+
+        // Act
+        using var pdf = Render(Layout([spacedLine, plainLine]), out _);
+        using var reference = Render(Layout([Line(paragraph, 100, 0, plainRun)]), out _);
+
+        // Assert: set, then reset, once each, around the spaced run and nowhere else
+        var spacing = pdf.Document.Pages[0].GetContentOperations().Where(operation => operation.Operator == "Tc").ToList();
+        Assert.Equal(2, spacing.Count);
+        Assert.Equal([1.5, 0.0], spacing.Select(operation => ((DemaConsulting.PdfKit.Objects.PdfNumber)Assert.Single(operation.Operands)).ToDouble()));
+        var operators = pdf.Operators(0).ToList();
+        var first = operators.IndexOf("Tc");
+        Assert.Equal("Tf", operators[first - 1]);
+        Assert.Equal("ET", operators[operators.IndexOf("Tc", first + 1) + 1]);
+        Assert.True(operators.IndexOf("Tc", first + 1) < operators.LastIndexOf("BT"));
+
+        // Assert: each letter is the spacing further right than the one before it, relative to the run without spacing
+        var letters = pdf.Letters(0).Take(11).ToList();
+        var base0 = reference.Letters(0).Take(11).ToList();
+        Assert.Equal(base0[0].Bounds.Left, letters[0].Bounds.Left, 0.01);
+        Assert.Equal(base0[2].Bounds.Left + (2 * 1.5), letters[2].Bounds.Left, 0.01);
+        Assert.Equal(base0[8].Bounds.Left + (8 * 1.5), letters[8].Bounds.Left, 0.05);
+
+        // Assert: the text is unchanged and the file passes the accessibility checker
+        Assert.Equal(["spaced text", "next line"], pdf.Lines(0).Select(line => line.Text));
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves that a run without letter spacing writes no character spacing operator at all, so that a file without the
+    ///     feature is the same as before, and that a justified spaced run is widened by the extra space on top of the
+    ///     spacing.
+    /// </summary>
+    [Fact]
+    public void PdfRenderer_Render_ZeroLetterSpacing_WritesNoOperatorAndJustifiedSpacingAdds()
+    {
+        // Arrange
+        var paragraph = new StructureNode(StructureKind.Paragraph, null);
+        var plainRun = Run("one two three");
+        var spacedRun = plainRun with { LetterSpacing = 1 };
+
+        // Act
+        using var plain = Render(Layout([Line(paragraph, 100, 0, plainRun)]), out _);
+        using var explicitZero = Render(Layout([Line(paragraph, 100, 0, plainRun with { LetterSpacing = 0 })]), out _);
+        using var justified = Render(Layout([Line(paragraph, 100, 6, spacedRun)]), out _);
+        using var unjustified = Render(Layout([Line(paragraph, 100, 0, spacedRun)]), out _);
+
+        // Assert: nothing is written for zero, and the bytes are those of a run that never heard of the spacing
+        Assert.DoesNotContain("Tc", plain.Operators(0));
+        Assert.Equal(plain.Bytes, explicitZero.Bytes);
+
+        // Assert: the second and third word start 6 and 12 points further right when justified, whatever the spacing
+        double StartOf(PdfReadback pdf, int index) => pdf.Letters(0).Where(l => !string.IsNullOrWhiteSpace(l.Text)).ElementAt(index).Bounds.Left;
+        Assert.Equal(StartOf(unjustified, 3) + 6, StartOf(justified, 3), 0.01);
+        Assert.Equal(StartOf(unjustified, 6) + 12, StartOf(justified, 6), 0.01);
+        Assert.Contains("Tc", justified.Operators(0));
+        Assert.Equal("one two three", justified.Lines(0).Single().Text);
+    }
+
+    /// <summary>
     ///     Proves that a justified line is drawn with an adjustment at each space: the words after a space move right by
     ///     the extra space, the line text is unchanged, and the first word stays where it was.
     /// </summary>
@@ -1182,5 +1254,45 @@ public class PdfRendererTests
         Assert.True(operators.IndexOf("Do") < firstText);
         var text = string.Concat(pdf.Letters(0).Select(letter => letter.Text));
         Assert.True(text.IndexOf("Body", StringComparison.Ordinal) < text.IndexOf("Front", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Proves that a run of a header and a run of a text layer that state a background get their panel, as a layout
+    ///     artifact drawn before the text of the line and sized as the run, that a run without a background gets none, and
+    ///     that the text is still an artifact and the file passes the accessibility checker.
+    /// </summary>
+    [Fact]
+    public void PdfRenderer_Render_FurnitureAndLayerRunsWithBackground_DrawTheirPanelsAsArtifactsBeforeTheText()
+    {
+        // Arrange: a header line of a tinted run and a plain run, and a layer line with one tinted run
+        var panel = new Rgb(0xEE, 0xF3, 0xFB);
+        var tinted = Run("Tinted", 72, background: panel);
+        var plain = Run(" plain", 72 + tinted.Width);
+        var header = Text(ItemRole.Header, null, 30, 0, tinted, plain);
+        var layerRun = Run("Layer", 100, background: panel);
+        var layerLine = new PlacedText(new Area(100, 300, 200, 16), 312, [layerRun], 0, ItemRole.Decoration, null);
+        var block = new PlacedTextBlock(new Area(100, 300, 200, 20), false, 1, 0, [layerLine], false);
+        var body = Line(new StructureNode(StructureKind.Paragraph, null), 400, 0, Run("Body"));
+
+        // Act
+        using var pdf = Render(Layout([header, block, body]), out _);
+
+        // Assert: exactly two panels, each the size of its run and the height of its line, and both layout artifacts
+        var panels = RenderingReadback.Rectangles(pdf, 0).Where(rectangle => rectangle.ArtifactType is not null).ToList();
+        Assert.Equal(2, panels.Count);
+        Assert.All(panels, AssertIsLayoutArtifact);
+        Assert.Contains(panels, p => Math.Abs(p.Left - 72) < 0.01 && Math.Abs(p.Width - tinted.Width) < 0.01 && Math.Abs(p.Top - 30) < 0.01 && Math.Abs(p.Height - 16) < 0.01);
+        Assert.Contains(panels, p => Math.Abs(p.Left - 100) < 0.01 && Math.Abs(p.Width - layerRun.Width) < 0.01 && Math.Abs(p.Top - 300) < 0.01);
+
+        // Assert: each panel is painted before the text of its line, in the order of the page items
+        var operators = pdf.Operators(0).ToList();
+        var firstPanel = operators.IndexOf("re");
+        var firstText = operators.IndexOf("BT");
+        Assert.True(firstPanel >= 0 && firstPanel < firstText);
+        Assert.Equal(3, operators.Count(op => op == "re"));
+
+        // Assert: the text of the header and the layer is still decoration, the body is content
+        Assert.Equal("LayerTinted plain", string.Concat(pdf.Letters(0).Where(RenderingReadback.IsArtifact).Select(letter => letter.Text)));
+        Assert.Empty(pdf.AccessibilityIssues);
     }
 }

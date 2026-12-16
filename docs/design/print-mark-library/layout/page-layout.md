@@ -48,7 +48,8 @@ parameters sets the property directly and does not copy again; the producers do 
   header, footer, or decoration), and the structure element (null for everything but content). `Text` joins the runs and
   `SpaceCount` counts the space characters.
 - **`PlacedRun`**: text, face, size, color, left edge, width (including added space), underline, strikethrough,
-  background, and link element.
+  background, link element, and letter spacing (points added after every character, included in the width; 0 by
+  default).
 - **`StructureNode`**: the role of an element (`StructureKind`: heading, paragraph, list, list item, label, list body,
   block quotation, code block, division (a note box), link, table, table head, table body, table row, table header cell,
   table cell, caption, figure, table of contents, and table of contents item), its enclosing element, for headings the
@@ -63,8 +64,9 @@ Items are drawn in list order. For a content item the renderer compares the path
 outermost first) with the elements that are open and closes and opens elements to match before drawing, so that an
 element that spans several lines or pages stays open. Text items with the role header, footer, or decoration, all fills
 and rules, and all decoration of layers are decoration, not content, except that the text of a layer that belongs to the
-document carries the role content and its own structure element. A justified line is drawn with explicit adjustments
-for each space, using `ExtraSpace`; the runs already carry the positions after justification.
+document carries the role content and its own structure element. A justified line is drawn with explicit adjustments for
+each space, using `ExtraSpace`; the runs already carry the positions after justification. A run that carries a letter
+spacing is drawn with that spacing after every character; its width already includes it.
 
 #### Key Methods
 

@@ -217,6 +217,30 @@ public class DocumentModelTests
     }
 
     /// <summary>
+    ///     Proves that a span exposes its class and content, contributes only its content to the plain text (also when nested
+    ///     in other formatting), and holds its own copy of the content list.
+    /// </summary>
+    [Fact]
+    public void DocumentModel_Span_ExposesClassAndContentAndPlainTextIsContent()
+    {
+        // Arrange: a span with emphasis inside it, inside strong text
+        var content = new List<IInline> { new TextRun("fill "), new Emphasis([new TextRun("this")]) };
+        var span = new Span("placeholder", content);
+
+        // Act
+        content.Add(new TextRun(" later"));
+        var wrapped = new Strong([new TextRun("a "), span, new TextRun(" b")]);
+
+        // Assert
+        Assert.Equal("placeholder", span.ClassName);
+        Assert.Equal(2, span.Content.Count);
+        Assert.Equal("fill this", span.PlainText);
+        Assert.Equal("a fill this b", wrapped.PlainText);
+        Assert.Equal("one", InlineText.ToPlainText([new Span("x", [new TextRun("one")])]));
+        Assert.Single((span with { Content = [new TextRun("z")] }).Content);
+    }
+
+    /// <summary>
     ///     Proves that both kinds of line break flatten to a single space so that neighboring words stay apart.
     /// </summary>
     [Fact]

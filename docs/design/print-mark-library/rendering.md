@@ -11,8 +11,10 @@ The subsystem has two units:
 
 - **PdfRenderer**: the entry point. It creates the PDF document with its metadata (and the PDF/A-3 identification when
   asked), draws every page of the layout with PdfKit (text, justified and kerned text, panels, rules, underlines, link
-  areas, pictures, layer decoration, signature fields), writes the bookmarks, named destinations, and page labels,
-  embeds the attachments, and saves the bytes. It also owns the choice of what is content and what is decoration.
+  areas, pictures, layer decoration, signature fields; a spaced run with the character spacing set around it, and the
+  panel behind a run with a background in content, header, footer, and layer text), writes
+  the bookmarks, named destinations, and page labels, embeds the attachments, and saves the bytes. It also owns the
+  choice of what is content and what is decoration.
 - **StructureTagger**: builds the structure tree of the tagged file. For each box that the renderer is about to draw it
   makes the matching structure elements the open ones, so that the content is recorded inside the right elements, in
   the right order.

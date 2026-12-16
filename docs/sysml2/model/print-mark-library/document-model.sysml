@@ -28,6 +28,12 @@ package PrintMarkLibrary_DocumentModel {
         attribute content : Inline [0..*];
     }
 
+    attribute def Span :> Inline {
+        doc /* Content marked with a named character style, written as bracketed text followed by a class in braces. */
+        attribute className : String;
+        attribute content : Inline [0..*];
+    }
+
     attribute def CodeSpan :> Inline {
         doc /* A short piece of code inside running text. */
         attribute text : String;

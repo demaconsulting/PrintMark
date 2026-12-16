@@ -391,6 +391,53 @@ public class PaginatorTests
     }
 
     /// <summary>
+    ///     Proves that the letter spacing of a style reaches every placed run, so that a run is as wide as its text in the face
+    ///     plus the spacing of each character, that the runs of a line follow each other without a gap, and that a justified
+    ///     line of spaced text still spans the content width with the extra space on its spaces; text without spacing places
+    ///     runs without it.
+    /// </summary>
+    [Fact]
+    public void Paginator_Paginate_LetterSpacing_CarriesTheSpacingIntoRunsAndTheirWidths()
+    {
+        // Arrange: justified body text with spacing, a strong run inside, and the same text without any spacing
+        var spaced = TableTestSupport.BindTheme("styles:\n  body: {letter-spacing: 0.5, align: justify}\n", out var diagnostics);
+        var plain = DefaultTheme();
+        var document = Doc(ParaOf(new TextRun(Words(30) + " "), new Strong([new TextRun(Words(20))]), new TextRun(" " + Words(30))));
+
+        // Act
+        var lines = ContentOf(Layout(document, spaced).Pages[0]);
+        var plainRuns = ContentOf(Layout(document, plain).Pages[0]);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.True(lines.Count > 3);
+        foreach (var line in lines)
+        {
+            Assert.All(line.Runs, run => Assert.Equal(0.5, run.LetterSpacing));
+            for (var i = 0; i < line.Runs.Count; i++)
+            {
+                var run = line.Runs[i];
+                var natural = run.Face.Measure(run.Text, run.Size) + (run.Text.Length * 0.5);
+                Assert.Equal(natural + (line.ExtraSpace * run.Text.Count(c => c == ' ')), run.Width, 3);
+                if (i > 0)
+                {
+                    Assert.Equal(line.Runs[i - 1].X + line.Runs[i - 1].Width, run.X, 6);
+                }
+            }
+        }
+
+        // Assert: every line but the last spans the content width with the extra space recorded
+        var left = spaced.Page.Margins.Left;
+        foreach (var line in lines.Take(lines.Count - 1))
+        {
+            Assert.True(line.ExtraSpace > 0);
+            Assert.Equal(left + spaced.Page.ContentWidth, line.Runs[^1].X + line.Runs[^1].Width, 3);
+        }
+
+        Assert.All(plainRuns.SelectMany(line => line.Runs), run => Assert.Equal(0, run.LetterSpacing));
+    }
+
+    /// <summary>
     ///     Proves that each line of a link that wraps gets its own rectangle, all of the same link element with the
     ///     address, and that a link inside a line covers exactly its text.
     /// </summary>

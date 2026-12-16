@@ -533,6 +533,34 @@ public class PageTemplateTests
     }
 
     /// <summary>
+    ///     Proves that a signatories layer asks for no layout and no rows unless it is given some, that the rows it is given are
+    ///     copied and cannot be changed, that an absent list stays absent through a <c>with</c> expression, and that a list that
+    ///     holds nothing usable is rejected.
+    /// </summary>
+    [Fact]
+    public void PageTemplate_SignatoriesLayer_LayoutAndRows_DefaultToNullAndAreCopied()
+    {
+        // Arrange
+        var box = new EdgeBox(BoxReference.Page, null, null, null, null, null, null);
+        var plain = new SignatoriesLayer("s", LayerZ.Under, null, null, 1, box, null, null, null, null, null, new Insets(0, 0, 0, 0), null, 0);
+        var rows = new List<string> { "{name}" };
+
+        // Act
+        var stacked = new SignatoriesLayer("s", LayerZ.Under, null, null, 1, box, null, null, null, null, null, new Insets(0, 0, 0, 0), null, 0, SignatoryLayout.Stacked, rows);
+        rows.Add("{role}");
+        var changed = stacked with { Rows = ["{signature-line}"] };
+
+        // Assert
+        Assert.Null(plain.Layout);
+        Assert.Null(plain.Rows);
+        Assert.Equal(SignatoryLayout.Stacked, stacked.Layout);
+        Assert.Equal(["{name}"], stacked.Rows);
+        Assert.Equal(["{signature-line}"], changed.Rows);
+        Assert.Throws<NotSupportedException>(() => ((IList<string>)stacked.Rows!)[0] = "x");
+        Assert.Throws<ArgumentException>(() => stacked with { Rows = [null!] });
+    }
+
+    /// <summary>
     ///     Proves that heading numbers follow the format up to the depth of the heading and that deeper headings are not
     ///     numbered.
     /// </summary>
@@ -597,6 +625,56 @@ public class PageTemplateTests
         Assert.Equal(6, on.Depth);
         Assert.Equal("3.2.1", on.FormatNumber([3, 2, 1, 0, 0, 0], 3));
         Assert.Equal("3.2.1.4.5.6", on.FormatNumber([3, 2, 1, 4, 5, 6], 6));
+    }
+
+    /// <summary>
+    ///     Proves that a heading numbering has no gap unless one is given, that a gap is a distance for each level whose last
+    ///     entry serves the deeper levels, that gaps compare by content, and that the number format is unchanged by a gap.
+    /// </summary>
+    [Fact]
+    public void PageTemplate_HeadingNumbering_Gap_DefaultsToNullAndComparesByContent()
+    {
+        // Arrange
+        var gaps = new LevelGaps([28, 36]);
+        var source = new List<double> { 28, 36 };
+        var copy = new LevelGaps(source);
+        source[0] = 99;
+
+        // Assert: no gap by default; the number format is the same with and without
+        Assert.Null(HeadingNumbering.Default.Gap);
+        var spaced = HeadingNumbering.Default with { Enabled = true, Gap = gaps };
+        Assert.Equal("1.2", spaced.FormatNumber([1, 2, 0, 0, 0, 0], 2));
+        Assert.Equal((HeadingNumbering.Default with { Enabled = true }).FormatNumber([1, 2, 0, 0, 0, 0], 2), spaced.FormatNumber([1, 2, 0, 0, 0, 0], 2));
+
+        // Assert: one distance per level, the last one for the deeper levels, and a private copy of the lengths
+        Assert.Equal([28d, 36d, 36d, 36d, 36d, 36d, 36d], Enumerable.Range(1, 7).Select(gaps.For));
+        Assert.Equal(28, gaps.For(0));
+        Assert.Equal([28d, 36d], copy.Values);
+        Assert.Equal(gaps, copy);
+        Assert.Equal(gaps.GetHashCode(), copy.GetHashCode());
+        Assert.NotEqual(gaps, new LevelGaps([28]));
+        Assert.NotEqual(HeadingNumbering.Default, HeadingNumbering.Default with { Gap = gaps });
+        Assert.Equal(HeadingNumbering.Default with { Gap = gaps }, HeadingNumbering.Default with { Gap = new LevelGaps([28, 36]) });
+        Assert.Throws<ArgumentException>(() => new LevelGaps([]));
+        Assert.Throws<ArgumentNullException>(() => new LevelGaps(null!));
+    }
+
+    /// <summary>
+    ///     Proves that a rule has no gap to the content unless one is given, so that the space of the rule that layout has
+    ///     always left stays the default, and that a gap of zero is a gap.
+    /// </summary>
+    [Fact]
+    public void PageTemplate_RuleSpec_ContentGap_DefaultsToNull()
+    {
+        // Arrange
+        var rule = new RuleSpec(RuleLineStyle.Single, new Rgb(1, 2, 3), 0.75, 0.25);
+
+        // Assert
+        Assert.Null(rule.ContentGap);
+        Assert.Null(rule.Offset);
+        Assert.Equal(0, (rule with { ContentGap = 0 }).ContentGap);
+        Assert.NotEqual(rule, rule with { ContentGap = 0 });
+        Assert.Equal(rule, new RuleSpec(RuleLineStyle.Single, new Rgb(1, 2, 3), 0.75, 0.25, null, null));
     }
 
     /// <summary>

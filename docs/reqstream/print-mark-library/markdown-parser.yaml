@@ -149,6 +149,31 @@ sections:
             children:
               - PrintMark-OTS-Markdig-Entities
 
+          - id: PrintMark-MarkdownParser-Spans
+            title: >-
+              The MarkdownParser shall read bracketed text followed by a class in braces as a span with that class (a
+              letter followed by letters, digits, underscores, and hyphens) in paragraphs, headings, list items, table
+              cells, and captions, with emphasis, code spans, links, and other spans allowed inside it, also after a
+              bracket that was never closed, shall keep escaped brackets, brackets without a partner, an empty span, a
+              gap before the braces, an invalid class, and braces that name a field as text, shall leave the attributes
+              after an image as they were, shall make the identifier and anchor of a heading from the words without the
+              markers, and shall convert a text without a marker exactly as before.
+            justification: |
+              Markdig's own attribute syntax would swallow every field-like brace in a document, so the notation is read
+              from the siblings of one container; a document that never uses it, and braces that are only braces, must
+              be read as they always were.
+            tests:
+              - MarkdownParser_Parse_Span_InParagraphHeadingAndList
+              - MarkdownParser_Parse_Span_WithEmphasisCodeAndLink
+              - MarkdownParser_Parse_Span_NestedAndAdjacent
+              - MarkdownParser_Parse_Span_UnmatchedOrEscaped_StaysText
+              - MarkdownParser_Parse_Span_FieldBracesInText_AreUntouched
+              - MarkdownParser_Parse_Span_AfterAnUnclosedBracket_IsFoundAndKeepsTheBracket
+              - MarkdownParser_Parse_Span_NextToAnInlineImage_StillDropsTheImageAttributes
+              - MarkdownParser_Table_Span_InCellHeaderAndCaption
+            children:
+              - PrintMark-OTS-Markdig-Inlines
+
           - id: PrintMark-MarkdownParser-Lists
             title: >-
               The MarkdownParser shall parse bulleted and numbered lists, with the start number of a numbered list,

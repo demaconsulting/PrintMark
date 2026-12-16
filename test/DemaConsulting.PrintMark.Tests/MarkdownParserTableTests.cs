@@ -135,6 +135,24 @@ public class MarkdownParserTableTests
     }
 
     /// <summary>
+    ///     Proves that a span in a table cell, a table caption, and a header cell is kept as a span inline.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Table_Span_InCellHeaderAndCaption()
+    {
+        // Act
+        var result = TableTestSupport.Parse("Table: Stock of [pears]{.caps}\n\n| Fruit | [Weight]{.label} |\n|---|---|\n| [Pippin]{.placeholder} | 120 |\n");
+
+        // Assert
+        Assert.Empty(result.Diagnostics);
+        var table = result.Document.Blocks.OfType<TableBlock>().Single();
+        Assert.Equal("Stock of pears", InlineText.ToPlainText(table.Caption!));
+        Assert.Contains(table.Caption!, inline => inline is Span { ClassName: "caps" });
+        Assert.Equal("label", Assert.IsType<Span>(Assert.Single(table.Header[0].Cells[1].Content)).ClassName);
+        Assert.Equal("placeholder", Assert.IsType<Span>(Assert.Single(table.Body[0].Cells[0].Content)).ClassName);
+    }
+
+    /// <summary>
     ///     Proves that a "Table:" paragraph before the table is its caption and is not a paragraph of its own.
     /// </summary>
     [Fact]

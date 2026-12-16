@@ -101,6 +101,50 @@ public class SignatureFieldTests
     }
 
     /// <summary>
+    ///     Proves that the fields work in the stacked layout too: one field per signer, above the rule of the first signature
+    ///     line and as wide as it, tagged as a form element, the file passing the accessibility checker, with the lines (rules
+    ///     or underscores) and the anchors artifacts and the texts of the rows content.
+    /// </summary>
+    [Theory]
+    [InlineData("rule")]
+    [InlineData("underscore")]
+    public void PrintMarkLibrary_SignatureFields_StackedLayout_AreAboveTheLinesAndAccessible(string style)
+    {
+        // Arrange / Act
+        using var pdf = Build(
+            "{id: sign, kind: signatories, signature-fields: true}",
+            "overrides:\n  signatories:\n    layout: stacked\n    rows: [\"{signature-line:30ch} {date-line:10ch}\", \"{name}\", \"{role}\"]\n    line: {style: " + style + "}\n    signature-fields: {height: 24}\n",
+            string.Empty,
+            out var result);
+
+        // Assert: three fields, one for each signer, each with the height of the theme
+        var widgets = Widgets(pdf);
+        Assert.Equal(3, widgets.Count);
+        Assert.All(widgets, widget => Assert.Equal(24, widget.Rectangle.Top - widget.Rectangle.Bottom, 0.05));
+        Assert.Contains("(Signature1)", pdf.Raw, StringComparison.Ordinal);
+        Assert.Contains("(Signature3)", pdf.Raw, StringComparison.Ordinal);
+
+        // Assert: the text is in the structure in reading order, the lines are not
+        Assert.Contains(pdf.Elements, e => e.Type == "Form");
+        var last = pdf.PageCount - 1;
+        Assert.Contains("Person 1 Role Person 2 Role Person 3 Role", System.Text.RegularExpressions.Regex.Replace(pdf.FoldedText(last), @"\\[sd]\d+\\|_+", string.Empty).Replace("  ", " ", StringComparison.Ordinal), StringComparison.Ordinal);
+        Assert.DoesNotContain(pdf.Elements, e => e.Text.Contains("____", StringComparison.Ordinal));
+        if (style == "rule")
+        {
+            Assert.Equal(6, pdf.Rectangles(last).Count(r => r.Height is > 0.7 and < 0.8 && r.Width > 30));
+        }
+        else
+        {
+            Assert.Contains("____", pdf.Text(last), StringComparison.Ordinal);
+        }
+
+        Assert.Contains("\\s3\\", pdf.Text(last), StringComparison.Ordinal);
+        Assert.Contains("\\d3\\", pdf.Text(last), StringComparison.Ordinal);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
     ///     Proves that a name pattern that gives two signers the same name leaves the second field out with a warning, and that
     ///     fields in a PDF/A document are refused: an error and no PDF/A claim, because an empty field has no appearance.
     /// </summary>

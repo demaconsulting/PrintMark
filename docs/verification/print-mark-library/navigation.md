@@ -190,3 +190,14 @@ output that differs between two compilations of the same input is a failure.
   its own heading or caption (the outline entry or `pm:table-1`), and in the rendered file the entries are as many link
   annotations as entries that go to resolved destinations on the pages of "Alpha" and of the table caption, with no
   entry that ends with a digit.
+- `NavigationSubsystem_Toc_NumberGap_AlignsTitles` (`PrintMark-Navigation-TocNumberGap`): with the contents gaps 40 and
+  60 points, the title of a first-level entry starts 40 points and that of a second-level entry 14 plus 60 points from
+  the left margin, the continuation line of a long title starts in the same column, and every page label ends at the
+  right edge of the content.
+- `NavigationSubsystem_SampleProject_MaintenanceProcedure_ShowsStackedSignatoriesAndCharacterStyles`
+  (`PrintMark-Navigation-SampleMaintenanceProcedure`): the maintenance procedure sample compiles with no diagnostic
+  above information and no accessibility finding, its cover has the approvals with the role of its approver,
+  its signatories part shows "Prepared by:", a signer without a role without a gap, and the placeholder of the empty
+  group, has no underscore in the structure and the anchors of all five signers, its header labels are bold, and its
+  headings show "1 Overview" (the number apart from the title); the sample is also one case of the compile scenario of
+  every sample (`NavigationSubsystem_SampleProject_Compile_IsCleanAndNavigable`).

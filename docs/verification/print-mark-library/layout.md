@@ -233,6 +233,34 @@ tables of the text and of the signatories (`PrintMark-Layout-TableCell*`, `-Tabl
 - `LayoutSubsystem_Table_CellPadding_ReachesTheSignatoryTables` (`PrintMark-Layout-TableCellPadding`): the header text
   of the signatories table stands 5 points from the edge by default and 12 points for a padding of `[2, 6, 2, 12]`, and
   the padding that restates the default lays the part out as no padding does.
+- `LayoutSubsystem_LetterSpacing_WidensLinesTablesAndFurniture` (`PrintMark-Layout-LetterSpacing`): with a letter
+  spacing on the body, the first-level heading, and the footer style, every placed run (paragraph, heading, table cell,
+  list item, footer) is as wide as its text in its face plus the spacing of each of its characters, carries the spacing
+  of its place (0.5, 1, and 0.25 points) and the code block carries none, and the words of the document are the words of
+  the document without spacing.
+- `LayoutSubsystem_NumberGap_HangsHeadingsAndContents` (`PrintMark-Layout-NumberGap`): with the gaps 30 and 44 points
+  for the headings and 34 and 50 for the contents, the number of each heading is a line of its own at the left margin in
+  the element of the heading and its title starts 30 or 44 points from the margin, the entries of the contents start
+  their titles at 34 and 14 plus 50 points, and the outline entries and destinations equal those of the document without
+  gaps.
+- `LayoutSubsystem_InlineCodeAndLists_SizeColorAndLinePitch` (`PrintMark-Layout-InlineCodeAndListTypography`): with an
+  inline code size of 8 points and a color, the code spans of a heading and a paragraph are 8 points and green and
+  nothing else is 8 points; the lines of a wrapped list item are 1.8 times the size apart, against 1.45 without the key.
+- `LayoutSubsystem_ContentGap_MovesTheBodyAwayFromTheRule` (`PrintMark-Layout-ContentGap`): a header and footer rule
+  with a content gap of 0 and of 15 points leave the rules where they were, put the first body line 3 points nearer and
+  12 points farther from the header rule than the default, and stop every body line above the footer rule by at least
+  the gap.
+- `LayoutSubsystem_TextFidelity_DefaultsRestated_LaysOutAsBefore` (`PrintMark-Layout-TextFidelityDefaults`): a theme
+  that writes a letter spacing of 0, the scale and family of inline code, the line height of the body for the lists, a
+  content gap of 3 points, and a character style that nothing names lays out every item of every page (the text, the
+  fills, the rules, and the links, each with its box) as the theme that writes none, and a theme with a letter spacing
+  does not.
+- `LayoutSubsystem_CharacterStyles_MixInCellsLayersAndText` (`PrintMark-Layout-CharacterStyles`): with three classes, a
+  document with a span in a heading, a paragraph (also in strong text), and a table cell, a header with a label and a
+  tinted page number, a footer with capitals, and a text layer with a tinted word is laid out with the runs of each line
+  in the styles of their classes (the paragraph in six runs under one structure element with the panel on the tinted
+  one, the heading in capitals, the footer spaced by a tenth of its size), the outline entry is plain text, and a class
+  that is not defined is reported once (`PM0036`) with the source of the Markdown file, the only warning.
 - `LayoutSubsystem_Table_StripeStartAndWidth_ContinueOnEveryPageOfALongTable` (`PrintMark-Layout-TableStripeStart` and
   `-TableWidth`): in a table of sixty rows with `stripe-start: odd` and a width of 50%, every page has fills 234 points
   wide and exactly the odd rows (by their number in the table) shaded, also the first row of a continuation page.
@@ -262,3 +290,13 @@ tables of the text and of the signatories (`PrintMark-Layout-TableCell*`, `-Tabl
 The evidence for the figure, table, code, and signatory requirements of the subsystem is held in
 `Layout/LayoutSubsystemContentTests.cs`, `Layout/FigureLayoutTests.cs`, and `Layout/TablePaginationTests.cs`, which are
 listed with `Layout/LayoutSubsystemTests.cs` in the SysML model of the subsystem.
+
+- `LayoutSubsystem_StackedSignatories_ManySigners_KeepEachBlockOnOnePage` (`PrintMark-Layout-StackedSignatories`): a
+  signatories part of sixteen signers in the stacked layout (rows of a line of 40 underscores, the name, and the role)
+  needs more than one page, every name stands with its role on one page, the names and roles are content in order, the
+  16 underscore lines are decoration and no content text holds an underscore or an anchor, the heading of the part is
+  the first content, there is no table text and no cell anchor, and there is no diagnostic above information.
+- `LayoutSubsystem_SignatoryEmptyText_Area_PlacesTheTextOnThePage` (`PrintMark-Layout-SignatoryEmptyText`): the empty
+  text of a group stands at the left edge of the content area without a setting and with an inset of 0, ends 12 points
+  from the right edge when aligned right with that inset, is centered in the page, starts 30 points in with a left
+  inset, and starts well to the right of the left edge when it is bounded by two columns.

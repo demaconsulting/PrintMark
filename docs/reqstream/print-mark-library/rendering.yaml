@@ -381,3 +381,31 @@ sections:
               - RenderingSubsystem_Render_TableOfContents_IsTaggedWithItemsAndLinks
             children:
               - PrintMark-StructureTagger-TableOfContentsElements
+
+          - id: PrintMark-Rendering-SpanPanels
+            title: >-
+              The Rendering subsystem shall draw the panel of every run that states a background behind its text, in
+              content, in the header and footer, and in the text of layers, each as a layout artifact the size of its
+              run and the height of its line that is painted before the text, so that the structure and the words that a
+              reader extracts are those of text without panels.
+            justification: |
+              A span with a background must look the same wherever it is written, and a panel is decoration that
+              assistive technology must skip.
+            tests:
+              - RenderingSubsystem_SpanPanels_AreDrawnBehindContentFurnitureAndLayerText
+            children:
+              - PrintMark-PdfRenderer-DecorationPanels
+
+          - id: PrintMark-Rendering-CharacterSpacing
+            title: >-
+              The Rendering subsystem shall draw a run with letter spacing with the character spacing of the run set
+              before its text and put back to zero after it, so that every drawn glyph is where layout measured it and
+              the next run is not spaced, write nothing for a run without spacing, and keep the words of the text as
+              written.
+            justification: |
+              Character spacing is graphics state that outlives the run; leaving it set would space every later run, and
+              writing it for plain text would change files that have no use for it.
+            tests:
+              - RenderingSubsystem_CharacterSpacing_WritesAndResetsTcForSpacedRunsOnly
+            children:
+              - PrintMark-PdfRenderer-CharacterSpacing

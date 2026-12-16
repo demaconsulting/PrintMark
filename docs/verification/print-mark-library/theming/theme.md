@@ -128,3 +128,33 @@ failure.
   color of the lines), text at the top, stripes from the second row, no padding of its own sides and no share of the
   width, and its four sides read the vertical and horizontal padding (3 and 5 points); a style with a padding of four
   sides and a frame color answers with those values and keeps the color of the lines.
+- `Theme_TextStyle_LetterSpacing_DefaultsToZeroAndTablesFollowTheBody` (`PrintMark-Theme-LetterSpacing`): a text style
+  has no letter spacing unless given, a style with one is not equal to one without, and the default table and caption
+  styles and the default contents style follow the spacing of the body style with every other member unchanged.
+- `Theme_TocStyle_NumberGap_DefaultsNullAndTakesPartInEquality` (`PrintMark-Theme-TocNumberGap`): the contents style has
+  no number gap by default, a gap gives a distance for each level (the last for the deeper levels), and two styles with
+  the same gaps are equal while one with another gap is not.
+- `Theme_InlineCodeStyle_SizeAndColor_DefaultToNull` (`PrintMark-Theme-InlineCodeSize`): the inline code style has no
+  size and no color by default and a scale of 0.9, a style with a size and a color answers with them and is not equal to
+  one without, and a style built with the three original members equals the default.
+- `Theme_ListStyle_LineHeight_DefaultsToNullAndTakesPartInEquality` (`PrintMark-Theme-ListLineHeight`): a list style has
+  no line height by default, two styles with equal bullets and values are equal with the same hash code, and a line
+  height makes them unequal with another hash code.
+- `Theme_Spans_DefaultEmptyAndSnapshotAndEquality` (`PrintMark-Theme-SpanStyles`): a theme has no character styles by
+  default, copies the dictionary it is given (a class added afterwards is not in the theme), is equal to a theme with
+  the same classes and not to one with another class value, has another hash code, rejects a null dictionary, and a
+  character style that states nothing has every value unset.
+- `Theme_SizeSpec_Resolve_AbsoluteIgnoresTheReferenceAndRelativeScalesIt` (`PrintMark-Theme-SpanStyles`): an absolute
+  length of 9 points is 9 whatever the reference, and a multiple of 0.85 and of -0.08 are those multiples of 20 and 10.
+- `Theme_SignatoryStyle_StackedMembers_DefaultAndTakePartInEquality` (`PrintMark-Theme-SignatoryLayoutStyle`): a
+  signatory style is a table with the four built-in rows, the body row style, 14 points between signers, no placement of
+  the empty text, and a rule line of 160 points with a drop of 1.5 by default; the rows are copied (a row added later is
+  not in the style), a style with the same values is equal with the same hash code, each of the layout, the rows, the
+  row style, the signer gap, the empty text, and the line style, length, and drop makes two styles unequal, a null list
+  of rows is rejected, and the columns of an empty text are copied and compared by content.
+- `Theme_SignatoryLineToken_TryParse_ReadsNameAndLength`, `Theme_SignatoryLineToken_TryParse_OtherNames_AreNotLines`,
+  and `Theme_SignatoryLineToken_TryParse_WrongLength_IsAProblem` (`PrintMark-Theme-SignatoryLineToken`): both line names
+  are read with no length, with a length in characters (also with spaces around the number), and with a length in
+  points, centimeters, and inches converted to points; `name`, `signature`, and `name:44ch` are not line tokens; and
+  lengths of 0 or 201 characters, 1.5 characters, 0 or 3000 points, a percentage, an `em`, a word, and nothing are
+  problems that quote the length and give no token; a null expression is rejected.

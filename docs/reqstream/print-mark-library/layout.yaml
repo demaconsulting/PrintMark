@@ -964,3 +964,129 @@ sections:
               - PrintMark-SignatoryModel-Numbering
               - PrintMark-SignatoryModel-BadEntries
               - PrintMark-SignatoryModel-Patterns
+
+          - id: PrintMark-Layout-LetterSpacing
+            title: >-
+              The Layout subsystem shall add the letter spacing of a style to the width of every character of the text
+              it measures (words, spaces, the lines of a paragraph, a heading, a list marker, a contents entry, a table
+              cell, a caption, a header or footer cell, and a text layer), break, justify, and align by that width,
+              carry the spacing into every placed run, and measure code without it.
+            justification: |
+              A line that is drawn wider than it was measured runs out of its box and spoils justification; the
+              measuring and the drawing must use the same width.
+            tests:
+              - LayoutSubsystem_LetterSpacing_WidensLinesTablesAndFurniture
+            children:
+              - PrintMark-LineBreaker-LetterSpacingWidths
+              - PrintMark-BlockLayouter-LetterSpacingRuns
+              - PrintMark-BlockLayouter-TocLetterSpacing
+              - PrintMark-PageLayerPainter-LetterSpacingFurniture
+              - PrintMark-PageLayout-RunLetterSpacing
+              - PrintMark-Paginator-RunLetterSpacing
+
+          - id: PrintMark-Layout-NumberGap
+            title: >-
+              The Layout subsystem shall put the number of a heading in a row item of its own at the left edge and start
+              the title at the gap of its depth (never closer than the number and one space), hang the lines of the
+              title there, keep the heading one structure element, and start the title of a contents entry at the gap of
+              its level with its wrapped lines hanging there.
+            justification: |
+              The columns of a numbered document line up the titles of a level; hanging lines keep a long title from
+              running under its number.
+            tests:
+              - LayoutSubsystem_NumberGap_HangsHeadingsAndContents
+            children:
+              - PrintMark-BlockLayouter-HeadingNumberGap
+              - PrintMark-BlockLayouter-TocNumberGap
+
+          - id: PrintMark-Layout-InlineCodeAndListTypography
+            title: >-
+              The Layout subsystem shall set a code span at the absolute size and color of the theme (or at the scale of
+              the surrounding text when the theme states no size) in running text and headings, and set the paragraphs
+              of list items, and the row of an empty item, at the line height of the list style.
+            justification: |
+              Code spans and lists must follow their own style, not the size or line height of what surrounds them.
+            tests:
+              - LayoutSubsystem_InlineCodeAndLists_SizeColorAndLinePitch
+            children:
+              - PrintMark-BlockLayouter-InlineCodeSize
+              - PrintMark-BlockLayouter-ListLineHeight
+
+          - id: PrintMark-Layout-ContentGap
+            title: >-
+              The Layout subsystem shall start the body below the rule of a header, and stop it above the rule of a
+              footer, by the content gap of the rule (three points when it states none), without moving the rule.
+            justification: |
+              The gap is the space between the running rule and the body; the rule itself is placed from its row.
+            tests:
+              - LayoutSubsystem_ContentGap_MovesTheBodyAwayFromTheRule
+            children:
+              - PrintMark-PageLayerPainter-ContentGap
+
+          - id: PrintMark-Layout-CharacterStyles
+            title: >-
+              The Layout subsystem shall draw the text of a span in the style of its class (the face, size, color,
+              panel, capitals, and letter spacing that the class states, over those of the text around it, with the
+              innermost style winning where spans, emphasis, strong text, and links meet), in the text of Markdown
+              blocks, the cells of the header and footer (as one line of runs that is folded, aligned, and shortened as
+              a line of one style, the ellipsis taking the style of the last text kept), the text layers (wrapped as one
+              paragraph of runs), and the title, group headings, and empty texts of the signatories, expand the fields
+              of each piece of a line after the markers are split off, report a class that the theme does not define
+              once for each class (PM0036), draw the text of such a span as the text around it, and lay out text without
+              a span as before.
+            justification: |
+              One style per line is not enough for labels and placeholders; every place that text is set must offer the
+              same spans, and a theme that defines classes that the text never names must not change a page.
+            tests:
+              - LayoutSubsystem_CharacterStyles_MixInCellsLayersAndText
+            children:
+              - PrintMark-BlockLayouter-SpanRuns
+              - PrintMark-BlockLayouter-SpanUnknownClass
+              - PrintMark-BlockLayouter-SignatorySpans
+              - PrintMark-PageLayerPainter-StyledCellText
+              - PrintMark-PageLayerPainter-StyledTextLayers
+              - PrintMark-PageLayerPainter-SpanClassUnknown
+
+          - id: PrintMark-Layout-TextFidelityDefaults
+            title: >-
+              The Layout subsystem shall lay out every page exactly as before for a theme that states the letter
+              spacing, the inline code scale and family, the list line height, and the content gap at their default
+              values, also when the theme defines character styles that the text never uses.
+            justification: |
+              The settings share the code of the old behavior; this is the proof that stating a default is the same as
+              saying nothing.
+            tests:
+              - LayoutSubsystem_TextFidelity_DefaultsRestated_LaysOutAsBefore
+            children:
+              - PrintMark-BlockLayouter-TextFidelityDefaults
+              - PrintMark-PageLayerPainter-LetterSpacingContentGapDefaults
+
+          - id: PrintMark-Layout-StackedSignatories
+            title: >-
+              The Layout subsystem shall lay out the signers of a part or a layer as stacked blocks (one division of the
+              structure for each signer, one paragraph for each row of text), keep the rows of a signer on one page
+              with the group heading before the first block and no repeated header, let the lines and anchors stay out
+              of the structure, and place the optional signature field on the first signature line of each signer.
+            justification: |
+              A block that is split over two pages cannot be signed; a line that is read as text confuses assistive
+              technology.
+            tests:
+              - LayoutSubsystem_StackedSignatories_ManySigners_KeepEachBlockOnOnePage
+            children:
+              - PrintMark-BlockLayouter-StackedSignerRows
+              - PrintMark-BlockLayouter-StackedLines
+              - PrintMark-PageLayerPainter-StackedSignatoryLayer
+
+          - id: PrintMark-Layout-SignatoryEmptyText
+            title: >-
+              The Layout subsystem shall place the empty text of a signatory group in the area of the theme (the block
+              or the span of two columns, narrowed by the inset) with the alignment of the theme, and at the left edge
+              with the alignment of the empty style when the theme states none, and report columns that are not drawn
+              once.
+            justification: |
+              The area is the only thing the empty text had no control over; the alignment already followed the block
+              style.
+            tests:
+              - LayoutSubsystem_SignatoryEmptyText_Area_PlacesTheTextOnThePage
+            children:
+              - PrintMark-BlockLayouter-SignatoryEmptyTextArea

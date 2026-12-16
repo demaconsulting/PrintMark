@@ -314,4 +314,129 @@ internal static class FieldTemplate
     /// <param name="message">The message.</param>
     private static void Bad(List<Diagnostic> diagnostics, string? source, int? line, string message) =>
         diagnostics.Add(new Diagnostic(DiagnosticSeverity.Error, DiagnosticCodes.BadField, message, source, line));
+
+    /// <summary>
+    ///     Splits a template into the pieces that a character style covers, before any field is expanded.
+    /// </summary>
+    /// <remarks>
+    ///     <para>
+    ///         <c>[text]{.class}</c> marks <c>text</c> (which may hold fields such as <c>[{page}]{.number}</c>) with the
+    ///         character style <c>class</c>. A class is a letter followed by letters, digits, underscores, and hyphens. A
+    ///         <c>[</c> without a matching <c>]{.class}</c>, and a <c>]{.class}</c> without an opener, stay literal text, and
+    ///         so does an empty <c>[]{.class}</c>. The closest unmatched <c>[</c> before a closer is its opener, so spans do not
+    ///         nest. A field (<c>{name}</c> or <c>{name|default}</c>) is never searched for brackets, and <c>{{</c> and
+    ///         <c>}}</c> stay literal braces (they remain in the text of the pieces for <see cref="Expand"/>).
+    ///     </para>
+    ///     <para>
+    ///         The split is made on the template, never on an expanded value, so that metadata cannot inject a span. A
+    ///         template without a span is returned as one piece of the whole template, unchanged.
+    ///     </para>
+    /// </remarks>
+    /// <param name="template">The template text. Must not be null.</param>
+    /// <returns>The pieces in order; never empty. The class of a piece is <see langword="null"/> for text outside a span.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="template"/> is null.</exception>
+    public static IReadOnlyList<TemplateSpan> SplitSpans(string template)
+    {
+        ArgumentNullException.ThrowIfNull(template);
+
+        if (!template.Contains("]{.", StringComparison.Ordinal))
+        {
+            return [new TemplateSpan(template, null)];
+        }
+
+        var pieces = new List<TemplateSpan>();
+        var opener = -1;
+        var consumed = 0;
+        var index = 0;
+        while (index < template.Length)
+        {
+            var c = template[index];
+            if ((c == '{' || c == '}') && index + 1 < template.Length && template[index + 1] == c)
+            {
+                index += 2;
+            }
+            else if (c == '{')
+            {
+                // A field is opaque: its default text may hold brackets that mean nothing here
+                var end = template.IndexOf('}', index + 1);
+                index = end < 0 ? template.Length : end + 1;
+            }
+            else if (c == '[')
+            {
+                opener = index;
+                index++;
+            }
+            else if (c == ']' && opener >= 0 && TryReadClass(template, index + 1, out var className, out var closerEnd) && index > opener + 1)
+            {
+                if (opener > consumed)
+                {
+                    pieces.Add(new TemplateSpan(template[consumed..opener], null));
+                }
+
+                pieces.Add(new TemplateSpan(template[(opener + 1)..index], className));
+                consumed = closerEnd;
+                opener = -1;
+                index = closerEnd;
+            }
+            else
+            {
+                index++;
+            }
+        }
+
+        if (consumed < template.Length)
+        {
+            pieces.Add(new TemplateSpan(template[consumed..], null));
+        }
+
+        return pieces.Count == 0 ? [new TemplateSpan(template, null)] : pieces;
+    }
+
+    /// <summary>
+    ///     Tells whether a class name is valid: a letter followed by letters, digits, underscores, and hyphens.
+    /// </summary>
+    /// <param name="name">The name. Must not be null.</param>
+    /// <returns><see langword="true"/> when the name can be the class of a span.</returns>
+    public static bool IsClassName(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+
+        return name.Length > 0 && char.IsAsciiLetter(name[0]) && name.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-');
+    }
+
+    /// <summary>
+    ///     Reads <c>{.class}</c> at a position.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="start">The position of the opening brace.</param>
+    /// <param name="className">Receives the class name.</param>
+    /// <param name="end">Receives the position after the closing brace.</param>
+    /// <returns><see langword="true"/> when a valid class marker starts at the position.</returns>
+    internal static bool TryReadClass(string text, int start, out string className, out int end)
+    {
+        className = string.Empty;
+        end = start;
+        if (start + 2 >= text.Length || text[start] != '{' || text[start + 1] != '.')
+        {
+            return false;
+        }
+
+        var close = text.IndexOf('}', start + 2);
+        if (close < 0 || !IsClassName(text[(start + 2)..close]))
+        {
+            return false;
+        }
+
+        className = text[(start + 2)..close];
+        end = close + 1;
+        return true;
+    }
 }
+
+/// <summary>
+///     One piece of a template that <see cref="FieldTemplate.SplitSpans"/> found: the text (still holding its fields) and the
+///     class of the character style that covers it.
+/// </summary>
+/// <param name="Text">The text of the piece, unexpanded.</param>
+/// <param name="Class">The class name, or <see langword="null"/> for text outside a span.</param>
+internal readonly record struct TemplateSpan(string Text, string? Class);

@@ -72,3 +72,15 @@ across styled pieces, or a lost blank line between trailing forced breaks is a f
   and a line without spaces is cut between characters.
 - `LineBreaker_Break_RunsWithDifferentTransform_AreNotMerged`: two neighboring runs with the same transform give one
   segment, and runs with an uppercase and no transform give two segments that keep their styles.
+- `LineBreaker_Break_LetterSpacing_AddsToWordsSpacesAndWrapsEarlier` (`PrintMark-LineBreaker-LetterSpacingWidths`): a
+  line of three words with 0.8 points is the width of the text in the face plus 0.8 for each of its 19 characters
+  (spaces included, the segment widths add up), and 40 words in 200 points need more lines with spacing than without, no
+  line wider than 200, and the same words.
+- `LineBreaker_Break_LetterSpacing_LongWordSplitAndNegativeSpacing_UseTheSameWidths`: a word wider than the line is
+  split between characters with the spacing of each character in the width of every part, a negative spacing narrows the
+  text, and a character with a surrogate pair counts once.
+- `LineBreaker_NaturalWidths_LetterSpacing_IncludesTheSpacing`: the narrowest width is the widest word and the widest
+  width the longest line, each with the spacing of its characters.
+- `LineBreaker_Break_LetterSpacing_JustifiesToTheWidthAndDoesNotMergeDifferentSpacing`: every line but the last of
+  justified spaced text fills the width, two neighboring runs with the same spacing give one segment, and runs with
+  0.8 points and none give two segments, each as wide as its own text.

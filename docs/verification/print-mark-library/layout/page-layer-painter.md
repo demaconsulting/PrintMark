@@ -113,6 +113,46 @@ that is not identical to a row aligned at the top is a failure.
   cells `Orchard {title}` and `Page {page}` are drawn "ORCHARD LAYERS" and "PAGE 1", the footer cell "FRUIT 1", and a
   text layer "QUIET LANE" (the fields are expanded first), all with the header or footer role and no structure element,
   while the same theme without the transform draws "Orchard Layers" and "Page 1".
+- `PageLayerPainter_Paint_RuleContentGap_MovesTheBodyAndKeepsTheRule` (`PrintMark-PageLayerPainter-ContentGap`): a
+  header rule with a content gap of 0 and of 12 points keeps the rule where it was and puts the body 3 points nearer and
+  9 points farther than the default, and a footer rule with the default and with 20 points keeps its rectangle while
+  every body line of every page stops above it by the gap.
+- `PageLayerPainter_Paint_FurnitureLetterSpacing_WidensCellsAndFitsThem`
+  (`PrintMark-PageLayerPainter-LetterSpacingFurniture`): with a furniture spacing of 1 point the runs of a header carry
+  it, the line "Orchard" is 7 points wider than without and exactly as wide as its run, the right cell still ends at the
+  right edge of the frame, and a cell that is too long is shortened with an ellipsis between its neighbors by the spaced
+  width.
+- `PageLayerPainter_Paint_TextLayerLetterSpacing_WrapsBySpacedWidth`: a text layer entry with a spacing of 1.5 points
+  wraps to more lines than the same entry without, none wider than the box, every run carries the spacing and is as wide
+  as its line, and the words are the same.
+- `PageLayerPainter_Paint_LetterSpacingAndContentGapDefaults_AreIdenticalToNoKeys`
+  (`PrintMark-PageLayerPainter-LetterSpacingContentGapDefaults`): a header that writes a content gap of 3 points gives
+  the identical items, positions included, as the same header without it, and every run has no spacing.
+- `PageLayerPainter_Paint_UnusedSpans_PlaceTheHeaderAsBefore`
+  (`PrintMark-PageLayerPainter-LetterSpacingContentGapDefaults`): a header with brackets, doubled braces, and fields but
+  no span is placed with the same items, bounds, and texts, and one run for each line, whether the theme defines a
+  character style or not, with no report.
+- `PageLayerPainter_Paint_CellSpans_MixStylesInOneLine` (`PrintMark-PageLayerPainter-StyledCellText`): a header with
+  `[Document: ]{.label}{docnumber}`, `a [note]{.caps} b`, and `[Page ]{.label}[{page}]{.ph}` is placed as three lines of
+  two, three, and two runs: the label bold and the value regular, the capitals at 80 percent of the size with a tenth of
+  that size as spacing and the line centered, and the number italic and blue on a panel with the right edge at 540; the
+  runs follow each other without a gap, each line is as wide as its runs, and the lines share a baseline.
+- `PageLayerPainter_Paint_CellSpans_FoldWhiteSpaceAcrossPieces` (`PrintMark-PageLayerPainter-StyledCellText`): the cell
+  line `  [A ]{.label}  [ B]{.ph}   ` is the text "A B" in the two runs "A " (bold) and "B" (italic), the white space
+  being one space that stays with the piece where it began.
+- `PageLayerPainter_Paint_CellSpans_EllipsisKeepsTheStyleOfTheLastKeptSegment`
+  (`PrintMark-PageLayerPainter-StyledCellText`): a label followed by a very long tinted text is cut inside the tinted
+  run, which ends with an ellipsis in its color, and the cell stays between its neighbors; a very long bold text
+  followed by a short tinted tail loses the tail and ends with a bold ellipsis in one run.
+- `PageLayerPainter_Paint_TextLayerSpans_WrapMixedRuns` (`PrintMark-PageLayerPainter-StyledTextLayers`): a layer entry
+  with `[beta gamma delta]{.ph}` in a box of 150 points wraps as one paragraph, no line is wider than the box, every
+  line is as wide as its runs, the tinted runs (over whichever lines the span was wrapped) carry the panel color, the
+  color, and the italic face and spell "beta gamma delta", and a second entry `Page [{page}]{.label} of {pages}` is its
+  own line of three runs with the number bold.
+- `PageLayerPainter_Paint_SpanClassNotDefined_IsReportedAndDrawnPlain`
+  (`PrintMark-PageLayerPainter-SpanClassUnknown`): a theme that lost its classes after binding gives one warning
+  (`PM0036`) for each class used in the header, whatever the number of pages, and the text is drawn in the style of its
+  cell.
 - `PageLayerPainter_Paint_ThemeConstants_ExpandInImageSourceConditionAndText`: a theme with constants lays out a page
   whose image layer reads its source as `{theme.logo}.png` (the constant names the tall picture, which is drawn 50 by
   100 points contained in a square box), whose layer with the condition `{theme.show}` is drawn, whose layer with the
@@ -125,3 +165,9 @@ that is not identical to a row aligned at the top is a failure.
   file scope and renderer): the signatory blocks of a layer are drawn in the box with the border and tagged as content,
   the groups and columns are selected with the signer numbers kept, anchors and the title are honored, a box that is
   too small drops the rows that do not fit and warns, and a layer and a part number the signers alike.
+- `PageLayerPainter_SignatoriesLayer_StackedOverride_LaysOutRowsWhilePartStaysATable`
+  (`PrintMark-PageLayerPainter-StackedSignatoryLayer`): a layer that asks for the stacked layout with two rows of its
+  own shows the names under their group headings without a column header, with two rules of 20 underscore widths and the
+  signature anchors of the signers numbered over the document (no date anchor, since its rows have no date line), no
+  table cell for the layer, while the signatories part of the same document is the table with its header and the same
+  number for the approver, with no diagnostic and no accessibility finding.

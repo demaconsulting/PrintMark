@@ -1207,4 +1207,87 @@ public class RenderingSubsystemTests
         Assert.Equal("Front", string.Concat(letters.Where(RenderingReadback.IsArtifact).Select(letter => letter.Text)));
         Assert.Empty(pdf.AccessibilityIssues);
     }
+
+    /// <summary>
+    ///     Proves through the whole subsystem that a document with letter spacing is drawn the way layout measured it: every
+    ///     glyph of a spaced run stands the measured distance and the spacing of the glyphs before it from the start of the
+    ///     run, the next run starts where layout placed it, the character spacing is set and reset once for every spaced run
+    ///     and never for another, the text reads as written, and the file passes the accessibility checker.
+    /// </summary>
+    [Fact]
+    public void RenderingSubsystem_CharacterSpacing_WritesAndResetsTcForSpacedRunsOnly()
+    {
+        // Arrange: a heading and a paragraph with spacing (the code block is never spaced), and a footer with its own spacing
+        var theme = TemplateTheme("styles:\n  body: {letter-spacing: 0.6}\n  h1: {letter-spacing: 2pt}\n  furn: {letter-spacing: 0.3}\npage-templates:\n  default:\n    footer: {all: {left: \"Rev {page}\", center: none, right: none}}\n");
+        var document = Doc(Head(1, "Alpha Grove"), ParaOf(new TextRun("Orchard rows run "), new Strong([new TextRun("north")]), new TextRun(" and south.")), Code("let x = 1"));
+        var layout = LayOut(document, theme);
+
+        // Act
+        using var pdf = Open(layout);
+
+        // Assert: glyph by glyph, the measured width of the text before it plus the spacing of every glyph before it
+        var runs = DrawnRuns(layout, pdf);
+        var spaced = runs.Where(drawn => drawn.Run.LetterSpacing != 0 && drawn.Run.Text.Length > 3).ToList();
+        Assert.True(spaced.Count >= 4);
+        foreach (var drawn in spaced)
+        {
+            var run = drawn.Run;
+            for (var i = 0; i < run.Text.Length; i++)
+            {
+                Assert.Equal(run.X + run.Face.Measure(run.Text[..i], run.Size) + (i * run.LetterSpacing), drawn.Letters[i].Origin.X, 0.02);
+            }
+        }
+
+        // Assert: one set and one reset for each spaced run, and the plain code run is not between them
+        var spacing = pdf.Document.Pages[0].GetContentOperations().Where(operation => operation.Operator == "Tc").ToList();
+        Assert.Equal(2 * runs.Count(drawn => drawn.Run.LetterSpacing != 0), spacing.Count);
+        Assert.Contains(runs, drawn => drawn.Run.LetterSpacing == 0 && drawn.Line.Node?.Kind == StructureKind.CodeBlock);
+        Assert.Equal(0.0, ((DemaConsulting.PdfKit.Objects.PdfNumber)spacing[1].Operands[0]).ToDouble());
+
+        // Assert: the words read as written, in the structure, and the file is accessible
+        var structure = RenderingReadback.Structure(pdf);
+        Assert.Equal("Orchard rows run north and south.", RenderingReadback.FoldedText(Assert.Single(structure, e => RenderingReadback.TypeOf(e) == "P")));
+        Assert.Contains("Alpha Grove", RenderingReadback.FoldedText(Assert.Single(structure, e => RenderingReadback.TypeOf(e) == "H1")), StringComparison.Ordinal);
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves through the whole subsystem that the panels of spans with a background are drawn behind their text in
+    ///     content, header, and layer text, each as a layout artifact the size of its run, and that the tagged structure and
+    ///     the text read as written.
+    /// </summary>
+    [Fact]
+    public void RenderingSubsystem_SpanPanels_AreDrawnBehindContentFurnitureAndLayerText()
+    {
+        // Arrange
+        var theme = TemplateTheme("""
+            styles:
+              spans:
+                ph: {color: "#1F5FBF", background: "#EEF3FB"}
+            page-templates:
+              default:
+                header: {all: {left: "Head [tint]{.ph}", center: none, right: none}}
+                layers:
+                  - {kind: text, box: {left: 72, top: 600, width: 200}, text: "Layer [tint]{.ph}"}
+            """);
+        var document = MarkdownParser.Parse([new MarkdownSource("t.md", "Body [tint]{.ph} text.\n")]).Document;
+        var layout = LayOut(document, theme);
+
+        // Act
+        using var pdf = Open(layout);
+
+        // Assert: one panel for each of the three tinted runs, sized as the run, each a layout artifact
+        var runs = layout.Pages[0].Items.OfType<PlacedText>().Concat(layout.Pages[0].Items.OfType<PlacedTextBlock>().SelectMany(block => block.Lines))
+            .SelectMany(line => line.Runs.Where(run => run.Background is not null).Select(run => (Line: line, Run: run)))
+            .ToList();
+        Assert.Equal(3, runs.Count);
+        var panels = RenderingReadback.Rectangles(pdf, 0).Where(rectangle => rectangle.ArtifactType is not null).ToList();
+        Assert.Equal(3, panels.Count);
+        Assert.All(panels, panel => Assert.Equal("Layout", panel.ArtifactType));
+        Assert.All(runs, pair => Assert.Contains(panels, panel => Math.Abs(panel.Left - pair.Run.X) < 0.01 && Math.Abs(panel.Width - pair.Run.Width) < 0.01 && Math.Abs(panel.Top - pair.Line.Bounds.Y) < 0.01));
+
+        // Assert: the words read as written and the structure holds the paragraph
+        Assert.Contains(RenderingReadback.Structure(pdf), e => RenderingReadback.TypeOf(e) == "P" && RenderingReadback.FoldedText(e) == "Body tint text.");
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
 }

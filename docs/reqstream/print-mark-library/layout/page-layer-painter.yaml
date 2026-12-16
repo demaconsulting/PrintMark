@@ -283,3 +283,89 @@ sections:
                   stay outside the structure of the document whatever it shows.
                 tests:
                   - PageLayerPainter_Paint_TransformedFurnitureText_KeepsHeaderFooterRole
+
+              - id: PrintMark-PageLayerPainter-ContentGap
+                title: >-
+                  The PageLayerPainter shall reserve, below the rule of a header and above the rule of a footer, the
+                  content gap that the rule states (the three points it always had when it states none, zero being a
+                  gap), so that the body starts or stops that far from the rule, and shall not move the rule.
+                justification: |
+                  The gap is part of the space that the header or footer takes at the edge of the page; the rule itself
+                  stands where its row and its offset put it.
+                tests:
+                  - PageLayerPainter_Paint_RuleContentGap_MovesTheBodyAndKeepsTheRule
+
+              - id: PrintMark-PageLayerPainter-LetterSpacingFurniture
+                title: >-
+                  The PageLayerPainter shall add the letter spacing of the style of a header or footer cell and of a
+                  text layer to the width of every character of its text, measure the cell, shorten a text that is too
+                  long, align it, and wrap the lines of a layer by that width, and shall give each placed run the
+                  spacing it was measured with.
+                justification: |
+                  Page furniture follows the style of the template like any other text, and must not leave its cell or
+                  box when the style has letter spacing.
+                tests:
+                  - PageLayerPainter_Paint_FurnitureLetterSpacing_WidensCellsAndFitsThem
+                  - PageLayerPainter_Paint_TextLayerLetterSpacing_WrapsBySpacedWidth
+
+              - id: PrintMark-PageLayerPainter-LetterSpacingContentGapDefaults
+                title: >-
+                  The PageLayerPainter shall place every item of a header and footer exactly as before for a style
+                  without letter spacing, for a rule whose content gap is the default of three points, and for a theme
+                  that defines character styles that the header and footer never name.
+                justification: |
+                  The settings share the code of the old behavior; this is the proof that stating a default is the
+                  same as saying nothing.
+                tests:
+                  - PageLayerPainter_Paint_LetterSpacingAndContentGapDefaults_AreIdenticalToNoKeys
+                  - PageLayerPainter_Paint_UnusedSpans_PlaceTheHeaderAsBefore
+
+              - id: PrintMark-PageLayerPainter-StyledCellText
+                title: >-
+                  The PageLayerPainter shall place the line of a header or footer cell that holds spans as one text of
+                  several runs, each in the face, size, color, panel, and letter spacing of its class over the style of
+                  the cell, with the fields of every piece expanded after the markers are split off, white space folded
+                  across the pieces (a run of it becoming one space that stays with the piece where it began, and the
+                  ends of the line trimmed), the width of the line the sum of the widths of its runs, the line aligned
+                  by that width, and a line that is too long cut from its end across the runs with an ellipsis in the
+                  style of the last text kept.
+                justification: |
+                  A label in bold followed by a value in regular type is the most common header; the line must be
+                  measured and shortened as the one line it is, and the ellipsis must not change the look of what is
+                  left.
+                tests:
+                  - PageLayerPainter_Paint_CellSpans_MixStylesInOneLine
+                  - PageLayerPainter_Paint_CellSpans_FoldWhiteSpaceAcrossPieces
+                  - PageLayerPainter_Paint_CellSpans_EllipsisKeepsTheStyleOfTheLastKeptSegment
+
+              - id: PrintMark-PageLayerPainter-StyledTextLayers
+                title: >-
+                  The PageLayerPainter shall wrap the entries of a text layer that hold spans as one paragraph of runs
+                  in the styles of their classes (with the fields of every piece expanded after the markers are split
+                  off and the transform of the style of each piece applied), place each run with its panel color, and
+                  keep every line inside the box with the width of the line the sum of the widths of its runs.
+                justification: |
+                  Covers and stamps mix styles in one sentence; the line breaker already measures mixed runs, so a span
+                  must wrap like any other text of a layer.
+                tests:
+                  - PageLayerPainter_Paint_TextLayerSpans_WrapMixedRuns
+
+              - id: PrintMark-PageLayerPainter-SpanClassUnknown
+                title: >-
+                  The PageLayerPainter shall draw a span whose class the theme does not define as the text around it and
+                  report the class as a warning (PM0036), for the cells of a header and footer and for text layers.
+                justification: |
+                  The binder rejects such a class in a theme, but a theme that is built or changed in code can still
+                  lose a class; the text must still be drawn and the loss must be said.
+                tests:
+                  - PageLayerPainter_Paint_SpanClassNotDefined_IsReportedAndDrawnPlain
+
+              - id: PrintMark-PageLayerPainter-StackedSignatoryLayer
+                title: >-
+                  The PageLayerPainter shall hand the layout and the row templates of a signatories layer to the block
+                  layouter, so that a layer can stack its signers while the theme and the part stay a table (or the
+                  reverse), with the same signer numbers and anchors as the part.
+                justification: |
+                  A cover shows a shorter block than the signatories part; the layer must not depend on the part.
+                tests:
+                  - PageLayerPainter_SignatoriesLayer_StackedOverride_LaysOutRowsWhilePartStaysATable

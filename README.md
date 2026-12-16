@@ -34,12 +34,14 @@ CanvasNet are the runtime dependencies][architecture]
 
 PrintMark provides:
 
-- 📄 **Markdown to PDF**: Turns Markdown into paginated, print-ready PDF files on US Letter or A4 pages
+- 📄 **Markdown to PDF**: Turns Markdown into paginated, print-ready PDF files on US Letter or A4 pages, with named
+  character styles for spans of text (`[text]` followed by a class in braces)
 - 📚 **Projects**: A `printmark.yaml` joins files into one document with a cover, contents, lists of tables and
   figures, a revision history, and signatories
-- 🎨 **YAML Themes**: Page templates with headers and footers (rule offset, inset, cell alignment, and furniture on
-  covers), fields, theme constants, covers, background layers, margins, a contents without page numbers,
-  `text-transform`, and styles
+- 🎨 **YAML Themes**: Page templates with headers and footers (rule offset, content gap, inset, cell alignment, and
+  furniture on covers), fields, theme constants, covers, background layers, margins, a contents without page numbers,
+  `text-transform`, `letter-spacing`, a column for heading and contents numbers, inline code and list typography,
+  character styles for spans of text in a line, and styles
 - 📊 **Tables, Figures, and Diagrams**: Pipe and grid tables with column lines, a frame color, vertical alignment, per
   side padding, striping, and percentage widths, captioned PNG and JPEG figures, and Mermaid, PlantUML, Vega-Lite, and
   SVG diagrams
@@ -49,8 +51,8 @@ PrintMark provides:
   installed fonts
 - 🗄️ **PDF/A-3**: `--pdfa a3a`, `a3b`, or `a3u` selects the conformance level; `--attach-sources` embeds the Markdown
   sources, and `attachments: {project-files: true}` in the project embeds the project and theme files
-- ✍️ **Signatures**: Signature blocks and signature fields, with invisible anchors for e-signature services such as
-  DocuSign
+- ✍️ **Signatures**: Signature blocks as a table or as stacked rows with signature and date lines (underscores or
+  rules, of a stated length), signature fields, and invisible anchors for e-signature services such as DocuSign
 - 📥 **Pandoc Import**: Reads a Pandoc `definition.yaml` defaults file and reports the keys it cannot use
 - ♻️ **Reproducible and Verifiable**: The same input and options give the same bytes on one .NET runtime, and
   `printmark --validate --results validation.trx` saves TRX or JUnit results for CI
@@ -95,7 +97,7 @@ printmark --validate --results validation.trx
 For a document with a cover, a contents page, and its own look, write a project file, and optionally a theme file. A
 project lists the parts of the document; a theme defines the page templates, headers, footers, and styles (name it in
 the project with `theme: [guide.theme.yaml]`, or on the command line with `--theme`). The folder
-[samples][link-samples] has five complete projects with their themes, each with the command that builds it:
+[samples][link-samples] has seven complete projects with their themes, each with the command that builds it:
 
 ```yaml
 # printmark.yaml

@@ -174,7 +174,11 @@ internal static class TextTransforms
 /// <param name="Color">Text color.</param>
 /// <param name="LineHeight">Distance between baselines as a multiple of <paramref name="Size"/>.</param>
 /// <param name="Transform">How the letters are changed before the text is measured and drawn; none by default.</param>
-internal sealed record TextStyle(string Family, double Size, bool Bold, bool Italic, Rgb Color, double LineHeight, TextTransform Transform = TextTransform.None);
+/// <param name="LetterSpacing">
+///     Extra space in points added after every character of the text (<c>letter-spacing</c>; negative is tighter); 0 by
+///     default, which draws and measures the text as the font says.
+/// </param>
+internal sealed record TextStyle(string Family, double Size, bool Bold, bool Italic, Rgb Color, double LineHeight, TextTransform Transform = TextTransform.None, double LetterSpacing = 0);
 
 /// <summary>
 ///     How a text block (a paragraph or heading) looks: its text style, the space around it, and its alignment.
@@ -354,7 +358,50 @@ internal sealed record AdmonitionStyle(Rgb Fill, Rgb Border, Rgb Bar, string Tit
 /// <param name="Family">Name of the font family for inline code.</param>
 /// <param name="SizeScale">Size of inline code as a multiple of the size of the surrounding text.</param>
 /// <param name="Background">Color of a panel behind inline code, or <see langword="null"/> for none.</param>
-internal sealed record InlineCodeStyle(string Family, double SizeScale, Rgb? Background);
+/// <param name="Size">
+///     Size of inline code in points, independent of the surrounding text, or <see langword="null"/> to scale the size of
+///     the surrounding text by <paramref name="SizeScale"/>.
+/// </param>
+/// <param name="Color">Color of inline code, or <see langword="null"/> for the color of the surrounding text.</param>
+internal sealed record InlineCodeStyle(string Family, double SizeScale, Rgb? Background, double? Size = null, Rgb? Color = null);
+
+/// <summary>
+///     A length that is either absolute or relative to a reference that layout knows only when the text is laid out: the
+///     size of a span is relative to the surrounding text, and the letter spacing of a span to the size of the span itself.
+/// </summary>
+/// <param name="Value">The number: points when <paramref name="Relative"/> is <see langword="false"/>, otherwise a multiple of the reference.</param>
+/// <param name="Relative"><see langword="true"/> for a multiple of the reference (<c>1.2em</c> or <c>120%</c>).</param>
+internal readonly record struct SizeSpec(double Value, bool Relative)
+{
+    /// <summary>
+    ///     Resolves the length against its reference.
+    /// </summary>
+    /// <param name="reference">The reference in points: the surrounding size, or the size of the span.</param>
+    /// <returns>The length in points.</returns>
+    public double Resolve(double reference) => Relative ? Value * reference : Value;
+}
+
+/// <summary>
+///     A character style: what a span <c>[text]{.class}</c> changes of the text it covers. Every value is optional, and a
+///     value that is not stated is inherited from the surrounding text.
+/// </summary>
+/// <param name="Family">Name of the font family, or <see langword="null"/> for the family of the surrounding text.</param>
+/// <param name="Size">The font size, absolute or a multiple of the surrounding size, or <see langword="null"/> for the surrounding size.</param>
+/// <param name="Bold"><see langword="true"/> or <see langword="false"/> to force the weight; <see langword="null"/> keeps it.</param>
+/// <param name="Italic"><see langword="true"/> or <see langword="false"/> to force the slant; <see langword="null"/> keeps it.</param>
+/// <param name="Color">Text color, or <see langword="null"/> to keep it.</param>
+/// <param name="Background">Color of a panel behind the text, or <see langword="null"/> for none.</param>
+/// <param name="Transform">How the letters are changed, or <see langword="null"/> to keep the transform of the surrounding text.</param>
+/// <param name="LetterSpacing">The extra space after every character, absolute or a multiple of the size of the span, or <see langword="null"/> to keep it.</param>
+internal sealed record SpanStyle(
+    string? Family = null,
+    SizeSpec? Size = null,
+    bool? Bold = null,
+    bool? Italic = null,
+    Rgb? Color = null,
+    Rgb? Background = null,
+    TextTransform? Transform = null,
+    SizeSpec? LetterSpacing = null);
 
 /// <summary>
 ///     How hyperlinks look.
@@ -392,6 +439,10 @@ internal sealed record QuoteStyle(
 /// <param name="LooseItemSpacing">Space between items of a loose list in points.</param>
 /// <param name="SpaceBefore">Space above an outermost list in points.</param>
 /// <param name="SpaceAfter">Space below an outermost list in points.</param>
+/// <param name="LineHeight">
+///     Line height of the paragraphs in list items as a multiple of their font size, or <see langword="null"/> for the
+///     line height of the body style.
+/// </param>
 /// <exception cref="ArgumentNullException">Thrown when <paramref name="Bullets"/> is null.</exception>
 /// <exception cref="ArgumentException">Thrown when <paramref name="Bullets"/> is empty or contains null.</exception>
 internal sealed record ListStyle(
@@ -400,7 +451,8 @@ internal sealed record ListStyle(
     double TightItemSpacing,
     double LooseItemSpacing,
     double SpaceBefore,
-    double SpaceAfter)
+    double SpaceAfter,
+    double? LineHeight = null)
 {
     /// <summary>
     ///     The bullet field; assigned from the constructor parameter and from <c>with</c> expressions, always as a
@@ -425,8 +477,8 @@ internal sealed record ListStyle(
     public bool Equals(ListStyle? other) =>
         other is not null
         && Bullets.SequenceEqual(other.Bullets)
-        && (Indent, TightItemSpacing, LooseItemSpacing, SpaceBefore, SpaceAfter).Equals(
-            (other.Indent, other.TightItemSpacing, other.LooseItemSpacing, other.SpaceBefore, other.SpaceAfter));
+        && (Indent, TightItemSpacing, LooseItemSpacing, SpaceBefore, SpaceAfter, LineHeight).Equals(
+            (other.Indent, other.TightItemSpacing, other.LooseItemSpacing, other.SpaceBefore, other.SpaceAfter, other.LineHeight));
 
     /// <summary>
     ///     Gets a hash code that is consistent with <see cref="Equals(ListStyle?)"/>.
@@ -445,6 +497,7 @@ internal sealed record ListStyle(
         hash.Add(LooseItemSpacing);
         hash.Add(SpaceBefore);
         hash.Add(SpaceAfter);
+        hash.Add(LineHeight);
         return hash.ToHashCode();
     }
 }
@@ -729,6 +782,18 @@ internal sealed record Theme(
     } = AdmonitionStyle.Defaults;
 
     /// <summary>
+    ///     Gets the character styles by class name (<c>styles.spans</c>): what a span <c>[text]{.class}</c> changes of the
+    ///     text it covers. Empty when the theme defines none. The theme keeps its own read-only copy of the dictionary that
+    ///     was supplied.
+    /// </summary>
+    /// <exception cref="ArgumentNullException">Thrown when the value that is set is null.</exception>
+    public IReadOnlyDictionary<string, SpanStyle> Spans
+    {
+        get;
+        init => field = ThemeCollections.SnapshotMap(value, nameof(Spans));
+    } = FrozenDictionary<string, SpanStyle>.Empty;
+
+    /// <summary>
     ///     Finds the style of an admonition and its title.
     /// </summary>
     /// <param name="kind">The lower-case name of the admonition.</param>
@@ -895,6 +960,7 @@ internal sealed record Theme(
         && SameEntries(Constants, other.Constants)
         && SameEntries(Styles, other.Styles)
         && SameEntries(Admonitions, other.Admonitions)
+        && SameEntries(Spans, other.Spans)
         && SameEntries(Templates, other.Templates);
 
     /// <summary>
@@ -937,6 +1003,7 @@ internal sealed record Theme(
         hash.Add(Revisions);
         hash.Add(Templates.Count);
         hash.Add(Admonitions.Count);
+        hash.Add(Spans.Count);
         hash.Add(Constants.Count);
         return hash.ToHashCode();
     }

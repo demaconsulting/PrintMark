@@ -56,5 +56,8 @@ or any list that changes after the producer changed its own is a failure.
 - `DocumentModel_Inline_TextAndCode_PlainTextIsOwnText`: text and code spans return their text.
 - `DocumentModel_Inline_FormattingAndLinks_PlainTextIgnoresFormatting`: nested formatting and a link flatten to words.
 - `DocumentModel_Inline_Link_ExposesUriAndContent`: a link exposes its address and its text content.
+- `DocumentModel_Span_ExposesClassAndContentAndPlainTextIsContent` (`PrintMark-DocumentModel-Span`): a span exposes its
+  class and content, copies the list it was given (a later change is not seen), has the plain text of its content also
+  inside strong text and through `ToPlainText`, and a derived span has the new content.
 - `DocumentModel_Inline_Breaks_PlainTextIsSingleSpace`: soft and hard breaks flatten to one space.
 - `DocumentModel_InlineText_ToPlainText_Null_ThrowsArgumentNullException`: null content is rejected.

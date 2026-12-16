@@ -200,6 +200,42 @@ public class ThemeFileTests
     }
 
     /// <summary>
+    ///     Proves that the character styles of two theme layers merge by class and by key (the upper layer changes one value of
+    ///     a class and adds a class), that the layered theme lays out a header cell with the merged style, and that a class
+    ///     that no layer defines is an error with its file and line.
+    /// </summary>
+    [Fact]
+    public void ThemeFile_Spans_MergeAcrossLayersAndStyleAHeaderCell()
+    {
+        // Arrange
+        var lower = Text("styles:\n  spans:\n    label: {bold: true, color: \"#102030\"}\n    old: {italic: true}\n");
+        var upper = Text("styles:\n  spans:\n    label: {color: \"#405060\"}\n    extra: {bold: true}\npage-templates:\n  default:\n    header:\n      all: {left: \"[Doc]{.label} [x]{.extra}\"}\n");
+        var wrong = Text("page-templates:\n  default:\n    header:\n      all: {left: \"[Doc]{.label}\"}\n");
+        var diagnostics = new List<Diagnostic>();
+        var unknown = new List<Diagnostic>();
+
+        // Act
+        var theme = Bind(diagnostics, lower, upper);
+        Bind(unknown, wrong);
+        var layout = Paginator.Paginate([new PartInput("body", 0, null, false, LayoutTestSupport.Doc(LayoutTestSupport.Para("Body.")))], theme, FontLibrary.Default, MetaMap.Empty.With("title", new MetaScalar("T")));
+
+        // Assert: merged by key
+        Assert.Empty(diagnostics);
+        Assert.Equal(["extra", "label", "old"], theme.Spans.Keys.Order());
+        Assert.Equal(new SpanStyle(Bold: true, Color: Rgb.FromHex("#405060")), theme.Spans["label"]);
+
+        // Assert: the header cell has a run with the merged style and one with the style of the upper layer
+        var header = layout.Pages[0].Items.OfType<PlacedText>().Single(item => item.Role == ItemRole.Header);
+        Assert.Equal(["Doc", " ", "x"], header.Runs.Select(run => run.Text));
+        Assert.Equal((true, Rgb.FromHex("#405060")), (header.Runs[0].Face.Bold, header.Runs[0].Color));
+        Assert.True(header.Runs[2].Face.Bold);
+
+        // Assert: a class that no layer defines is an error on the line of the text
+        var error = Assert.Single(unknown);
+        Assert.Equal((DiagnosticCodes.ProjectFileProblem, "test.yaml", 5), (error.Code, error.Source, error.Line ?? 0));
+    }
+
+    /// <summary>
     ///     Proves that keys of later releases are PM0017 warnings and ignored (a later theme still loads), and that unknown
     ///     keys are PM0013 with a suggestion.
     /// </summary>
@@ -224,9 +260,11 @@ public class ThemeFileTests
         // Assert
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
         Assert.Contains(diagnostics, d => d.Code == DiagnosticCodes.UnknownKey && d.Message.Contains("typography", StringComparison.Ordinal));
-        Assert.Equal(2, diagnostics.Count(d => d.Code == DiagnosticCodes.LaterFeature));
+        Assert.Equal(1, diagnostics.Count(d => d.Code == DiagnosticCodes.LaterFeature));
         Assert.DoesNotContain(diagnostics, d => d.Message.Contains("text-transform", StringComparison.Ordinal));
+        Assert.DoesNotContain(diagnostics, d => d.Message.Contains("letter-spacing", StringComparison.Ordinal));
         Assert.Equal(TextTransform.Uppercase, theme.Headings[0].Text.Transform);
+        Assert.Equal(1, theme.Headings[0].Text.LetterSpacing);
         Assert.True(theme.Typography.Kerning);
         Assert.Equal(20, theme.Headings[0].Text.Size);
         Assert.True(theme.Headings[0].StartsPage);

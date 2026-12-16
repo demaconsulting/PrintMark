@@ -93,8 +93,8 @@ not a single template name: the error names the key. A key that PrintMark does n
 names the closest known key, for example "Unknown key 'colors' in the style 'body'; it is ignored. Did you mean
 'color'?", and the document is still written; with `--strict` the warning is an error. The message names the theme file
 that holds the key and its line, also when several theme files are layered. Keys that start with `x-` are never
-reported. A key that a later release will honor is a warning (`PM0017`) and its value is ignored: `letter-spacing` of a
-style, and `content.columns` of a page template. PrintMark has no multi-column flow.
+reported. A key that a later release will honor is a warning (`PM0017`) and its value is ignored: `content.columns` of a
+page template (PrintMark has no multi-column flow).
 
 ## Colors and Lengths
 
@@ -109,9 +109,12 @@ styles:
 
 Quote a color in YAML, because `#` starts a comment. A length is a number with a unit: `12` or `12pt` for points,
 `0.5in`, `10mm`, `2cm`, or `45%` of a reference length, such as the width of the page or of the content. The `em` unit,
-a multiple of the font size, is valid for spacing only. Sizes and spacing in `styles` are plain numbers in points. The
-`offset` of a rule and the `inset` of a header or footer take absolute units only (`pt`, `mm`, `cm`, and `in`), because
-a running header has no reference length for a percentage or an `em`.
+a multiple of the font size, is valid for spacing only. Sizes and spacing in `styles` are plain numbers in points,
+except that `letter-spacing` also takes a length (see *Text Styles*). The `offset` and `content-gap` of a rule, the
+`gap` of the heading numbers, the `number-gap` of the contents, the `inset` of a header or footer, and the `signer-gap`,
+`line.length`, `line.drop`, and `empty-text.inset` of the signatories take absolute
+units only (`pt`, `mm`, `cm`, and `in`), because a running header and a number column have no reference length for a
+percentage or an `em`.
 
 ## Fonts
 
@@ -217,6 +220,22 @@ pattern is `{1}.{2}.{3}.{4}.{5}.{6}`. Pattern text between the counters, such as
 gives `2-1`. `depth` is the deepest level that is numbered, 1 to 6; deeper headings have no number. The headings of a
 part with `numbered: false` have no numbers.
 
+`gap` is the distance from the start of the number to the start of the title. Without it a heading is its number, one
+space, and its title. With `gap: 30` the number stands at the left edge and the title starts 30 points from it, and the
+lines of a long title start in that column (a hanging indent). `gap` is one length, or a list of one to six lengths, one
+for each level of the outline (the last one serves the deeper levels), each from 0 to 200 points in an absolute unit:
+
+```yaml
+heading-numbers: {enabled: true, depth: 3, gap: [28, 36, 44]}
+```
+
+A gap never brings the title closer than the number and one space need, so a long number such as `1.10.3` pushes the
+title instead of running into it. The level is the depth in the outline (the first heading of a document is level 1
+whatever its written level). The number and the title are still read as one heading ("1.1 Title") by a screen reader
+and by a search, and the bookmarks are unchanged. The gap applies to the headings of the text; the table of contents
+has its own key, `number-gap`, see *Links, Contents, and Bookmarks*. A gap of a percentage or in `em`, below 0 or above
+200 points, an empty list, or a list of more than six is an error (`PM0012`) with the file and the line.
+
 ## Styles
 
 The `styles` key holds one entry for every kind of block, and as many named styles of your own as you want. A style that
@@ -245,9 +264,22 @@ style, adds:
 | `keep-with-next` | `true` keeps the block on the page of the block after it; headings do by default |
 | `start` | For a heading style: `any`, `next` (a new page), `recto`, or `verso` (a new right-hand or left-hand page) |
 | `text-transform` | `none` (the default), `uppercase`, or `lowercase`: the letters are capitals or lower case |
+| `letter-spacing` | Extra space after every character: points, or a length such as `0.2mm` or `0.08em`; default `0` |
 
 A heading style with `start: next` makes every heading of that level start a page, which is how a book gets a page per
 chapter. `start: recto` starts it on a right-hand page, and PrintMark inserts a blank page when needed.
+
+`letter-spacing` adds the same space after every character of the text (spaces included; negative values set the text
+tighter), which is how titles and labels are tracked. It is part of the width of the text: lines are broken, justified,
+centered, and cut to fit with the spacing included, so spaced text never runs past a margin or out of a cell. The text
+that a screen reader or a search finds is not changed. A spacing in `em` is that multiple of the size of the style that
+states it and is converted when the style is read, so an `h1` of 24 points with `0.1em` has 2.4 points; a style that
+follows another (the contents levels, the `table`, and the `caption`) takes its spacing, in points, unless it states its
+own. The key is accepted by the same styles as `text-transform` (the body, headings, contents, `furn`, custom styles,
+`table`, and `caption`); it is not accepted by `code`, `quote`, `list`, `rule`, `link`, and `inline-code` (an unknown
+key, `PM0013`), because code must keep the grid of its columns. A very wide spacing can make some readers insert spaces
+when they extract the text, so keep it small for body text. A value that is a percentage, not a length, or outside -5 to
+50 points is an error (`PM0012`) with the file and the line.
 
 The `table` and `caption` styles accept `text-transform` too, and so do the text styles of the page furniture (`furn`)
 and of the text layers, which means the text of headers, footers, and layers. The change is made to the letters of the
@@ -280,13 +312,14 @@ A word other than `none`, `uppercase`, and `lowercase` is an error (`PM0012`) wi
 | `h1` to `h6` | Headings | Bold, 26, 21, 17, 14, 12, and 11 pt |
 | `code` | Code blocks, and the font of code spans | Liberation Mono 10 pt, panel `#F3F4F6`, padding 6 |
 | `quote` | Block quotations | Bar 3 pt, indent 18 pt, text color `#3F4752` |
-| `list` | Bulleted and numbered lists | Indent 20 pt, bullets for three levels |
+| `list` | Bulleted and numbered lists | Indent 20 pt, bullets for three levels, line height of the body |
 | `rule` | Horizontal rules | 0.75 pt, color `#C9CED6` |
 | `link` | Links | Color `#0B57D0`, underlined |
 | `table` | Tables | See below |
 | `caption` | Captions of tables, figures, and listings | 9.5 pt, color `#3F4752` |
 | `figure` | Figures | Centered, caption below, at most 80% of the content height |
 | `admonitions` | Boxes made with `:::` | `note`, `tip`, `important`, `warning`, `caution` |
+| `spans` | Character styles, one for each class | None, see *Character Styles* |
 | `furn` | The text of headers and footers | Liberation Sans 9 pt, color `#4B5563` |
 | `toc-title`, `toc-1` to `toc-6` | The table of contents | See *Links, Contents, and Bookmarks* |
 
@@ -311,18 +344,20 @@ styles:
     label: "Listing {n}: "
     tokens: {keyword: "#B3262E", type: "#6639BA", string: "#0A3069", comment: "#57606A"}
   quote: {color: "#3F4752", bar-color: "#9CA3AF", bar-width: 3, indent: 18}
-  list: {indent: 20, bullets: ["\u2022", "\u25E6", "\u25AA"], item-spacing: 2, loose-item-spacing: 8}
+  list: {indent: 20, bullets: ["\u2022", "\u25E6", "\u25AA"], item-spacing: 2, loose-item-spacing: 8, line-height: 1.3}
   rule: {color: "#C9CED6", thickness: 0.75, space-before: 10, space-after: 14}
   link: {color: "#0B57D0", underline: true}
+  inline-code: {size: 9.5, color: "#1F4D2B", background: "#EDF3EE"}
 ```
 
 | Style | Keys beyond the text keys |
 | ----------- | ---------------------------------------------------------------------------------------------- |
 | `code` | `background`, `padding`, spacing, `tokens`, `highlight`, `line-number-color`, `number`, `label` |
 | `quote` | `color`, `bar-color`, `bar-width`, `indent`, `space-before`, `space-after` |
-| `list` | `indent`, `bullets`, `item-spacing`, `loose-item-spacing`, `space-before`, `space-after` |
+| `list` | `indent`, `bullets`, `item-spacing`, `loose-item-spacing`, `space-before`, `space-after`, `line-height` |
 | `rule` | `color`, `thickness`, `space-before`, `space-after` |
 | `link` | `color`, `underline` |
+| `inline-code` | `font`, `size`, `scale`, `color`, `background` |
 
 The `tokens` of `code` give the colors of the kinds of token that the highlighter finds: `keyword`, `type`, `string`,
 `comment`, `number`, `preprocessor`, `property`, `tag`, `variable`, and `punctuation`. A kind with no color uses the
@@ -330,6 +365,19 @@ color of the code text. The defaults are chosen to be readable on the light pane
 lines that a fence highlights, `line-number-color` is the color of line numbers, and `number` and `label` control the
 numbered captions of listings; `{n}` is the number. The `bullets` list gives the marker of each nesting level, and a
 deeper level starts the list again.
+
+`line-height` of `list` is the distance between baselines of the paragraphs of the items, as a multiple of their size
+(0.5 to 5); without it the paragraphs of a list have the line height of the body. The marker of an item stands on the
+baseline of its first line, and the space between items stays `item-spacing` and `loose-item-spacing`.
+
+`inline-code` styles the code that is written inside a line of text, with backticks. Without it a code span is in the
+font of `code` at 0.9 times the size of the text around it, in the color of that text, with no panel. `font` is a family
+(the family of `code` when not written), `color` is the color of the code, and `background` is the color of the panel
+behind it (`none` for no panel). `size` sets the size in points (1 to 400) whatever the size of the text around it, so a
+code span in a heading or in a small note keeps one size; `scale` (0.3 to 3) keeps the code a multiple of the size of
+the text around it, as the default does. A style can state `size` or `scale`, not both (`PM0012`). The line height of
+the line is still that of the paragraph or heading, so a code span that is larger than the text around it needs a
+paragraph with room.
 
 ### Tables
 
@@ -443,6 +491,50 @@ An entry is named for the kind that a document writes after `:::`, and has `fill
 `::: risk` then prints a box with the title "Risk". A new kind that gives no `title` has no title line, unless the
 document writes one with a `title` attribute. The built-in kinds are `note`, `tip`, `important`, `warning`, and
 `caution`, with these bar colors: blue, green, purple, amber, and red.
+
+### Character Styles
+
+A character style is a look that text takes inside a line, and it is named by a class. Write the styles under
+`styles.spans`, one entry for each class, and use a class in the text with `[text]` and `{.class}` written directly
+after it (see *Writing Markdown* for Markdown, and *Page Templates* for headers, footers, and layers):
+
+```yaml
+styles:
+  spans:
+    label: {bold: true}
+    placeholder: {color: "#1F5FBF", italic: true, background: "#EEF3FB"}
+    caps: {text-transform: uppercase, letter-spacing: 0.08em, size: 85%}
+```
+
+A class is a letter followed by letters, digits, underscores, and hyphens. A character style states only what it
+changes, and everything it does not state comes from the text around the span:
+
+| Key | Meaning |
+| ---------------- | ------------------------------------------------------------------------------------------- |
+| `font` | A bundled family or a family of `fonts` |
+| `size` | Points (1 to 400), or a multiple of the size of the text around it: `85%` or `0.85em` (10% to 1000%) |
+| `bold`, `italic` | `true` or `false`; `false` makes the regular face, also inside bold or italic text |
+| `color` | `#RRGGBB` or `$name` |
+| `background` | The color of a panel behind the text, like that of inline code; `none` clears it |
+| `text-transform` | `none`, `uppercase`, or `lowercase` |
+| `letter-spacing` | Points or another absolute length, or `em` of the size of the span; -5 to 50 points |
+
+A span changes the face, the size, the color, the panel, the capitals, and the spacing of its text and nothing else: the
+height of a line stays that of its paragraph or cell, so a span that is much larger than the text around it needs room.
+Where styles meet, the innermost wins: a link inside a span has the color of links, a span inside a link has the color
+of the span, and a span with `bold: false` inside bold text is regular. A line may hold any number of spans, and its
+width is the sum of the widths of its pieces (with the spacing of each), so a line with spans is broken, justified,
+aligned, and cut to fit as one line. Small capitals are not provided; a span of `text-transform: uppercase` with a
+smaller `size` looks alike.
+
+The name `spans` is reserved under `styles`, as are the names of the built-in styles, and a page template may have its
+own `styles.spans`: its classes are added to those of the theme for the layers of that template, and a class that it
+states again changes only the keys that it gives (`none` removes the class). A header or footer cell reads the classes
+of the theme (as it does the names of styles), and a layer the classes of its own template. A class that is named in the
+text of a theme (a header or footer cell, a text layer, or the title, headings, and empty texts of the signatories) and
+defined nowhere is an error (`PM0012`) with the file and the line of the text; one that Markdown names is a warning
+(`PM0036`). A wrong value of a key is an error (`PM0012`) with the file and the line, and the value stays as the text
+around it has it.
 
 ### Custom Styles
 

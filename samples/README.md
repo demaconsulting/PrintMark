@@ -1,6 +1,6 @@
 # PrintMark samples
 
-Six small, original documents that each show one page look PrintMark can produce. Everything in them (names,
+Seven small, original documents that each show one page look PrintMark can produce. Everything in them (names,
 numbers, text, pictures) is invented for the samples. Each folder is a complete project: a `printmark.yaml` project
 file that lists the parts of the document and its metadata, one or more theme files (`*.theme.yaml`) that define the
 page templates, headers, footers, layers and styles, the Markdown content, and the pictures. The pictures are abstract
@@ -18,10 +18,10 @@ dotnet run --project src/DemaConsulting.PrintMark.Tool -f net10.0 -- --project s
 `--project` can be left out (the project file is then the first argument), and `--output` can be left out because
 each project names its own output file (`output:` in the project, written next to the project file). With the
 installed tool the command is `printmark samples/<look>/printmark.yaml --output <look>.pdf`. Add `--strict` to turn
-warnings into errors; all six samples build without warnings. To build all six with the installed tool:
+warnings into errors; all seven samples build without warnings. To build all seven with the installed tool:
 
 ```powershell
-foreach ($look in 'splash-cover', 'divider-pages', 'technical-build-notes', 'manual-badge', 'book-chapters', 'formal-report') {
+foreach ($look in 'splash-cover', 'divider-pages', 'technical-build-notes', 'manual-badge', 'book-chapters', 'formal-report', 'maintenance-procedure') {
     printmark --project "samples/$look/printmark.yaml" --output "$look.pdf" --strict
 }
 ```
@@ -39,6 +39,7 @@ works from any working folder. The tool prints one line, `Wrote <file> (<n> page
 | `manual-badge` | A manual with a page-number badge in the header and a black cover band |
 | `book-chapters` | An A5 book with recto-only chapters, blank versos and Roman front matter |
 | `formal-report` | A formal report with a ruled header on the cover too, a plain contents, and framed tables |
+| `maintenance-procedure` | A procedure with stacked approval blocks and character styles in a line |
 
 ### splash-cover
 
@@ -131,6 +132,26 @@ the signatory and revision tables follow the same style but fill the width. Feat
 cell `align`, `header: inherit`, `navigation.toc` options, `text-transform`, the part key `toc`, and the table keys
 above.
 
+### maintenance-procedure
+
+A short maintenance procedure for a fictitious LED beacon, set the way a controlled document often is: the approvals are
+written as a paper form, not as a table. The cover (a `kind: cover` part whose template inherits the default template
+and says `header: inherit` and `footer: inherit`) has a letter-spaced title (`letter-spacing` on `cover-title` and
+`cover-id`) and a `signatories` layer with `layout: stacked` and rows of its own: a label, a signature line of 30
+characters, `[Date]{.label}`, and a date line. The signatories part uses the theme's rows in the same layout, with
+`line: {style: underscore}` (the lines are artifacts, the anchors `\s1\` and `\d1\` stay on them), a `label` key on each
+signer for the text before the line (a signer without a role simply has no role row), `signer-gap` between the blocks,
+and an extra group that has nobody and prints its `empty` text with a character style, inset by `empty-text`. The header
+cells use `[Document: ]{.label}{docnumber}` (character styles under `styles.spans`: bold labels, an italic placeholder
+on a tinted panel, small capitals made from `text-transform` and a smaller `size`, and a monospaced unit); the text uses
+the same classes (`[the date of the visit]{.placeholder}`, `[42 V]{.unit}`). Headings and contents entries start their
+titles in a column after the numbers (`heading-numbers: {gap: [28, 36, 44]}`, `navigation.toc.number-gap`), code in
+running text keeps one size (`styles.inline-code: {size: 9.5}`), lists have their own line height (`styles.list`), and
+the body starts at the rule of the header (`rule: {content-gap: 0}`). Features: `signatories.layout`, `rows`,
+`row-style`, `signer-gap`, `line.style`, `empty-text`, a signatories layer with `layout` and `rows`, `styles.spans`,
+`letter-spacing`, `heading-numbers.gap`, `navigation.toc.number-gap`, `styles.inline-code`, `styles.list.line-height`,
+and `rule.content-gap`.
+
 ## Navigation in the samples
 
 The build notes and the manual open with a generated contents page (`kind: toc`) followed by a list of tables
@@ -148,7 +169,7 @@ sections.
   document samples are drawn from files next to the Markdown, and the diagrams are drawn from fenced `mermaid` blocks.
 - A pipe table with a source line longer than 72 characters takes its column widths from the dashes of the separator row
   (the Pandoc rule); keep the lines short so that the widths follow the content.
-- `letter-spacing` is not available yet (`text-transform` is: the manual writes its running title in capitals in
-  the metadata, and the formal report uses the style key).
+- Small capitals are not available (`text-transform` and `letter-spacing` are: the manual writes its running title in
+  capitals in the metadata, and the formal report uses the style key).
 - A header or footer cell merges over the cells of the theme it extends; use `center: none` to remove a cell that the
   parent theme defines.

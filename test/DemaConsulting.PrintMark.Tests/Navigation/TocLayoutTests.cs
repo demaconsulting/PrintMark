@@ -559,4 +559,34 @@ public class TocLayoutTests
         Assert.True(link.IsResolved);
         Assert.Contains("Appendix Note", pdf.FoldedText(link.PageIndex.GetValueOrDefault()), StringComparison.Ordinal);
     }
+
+    /// <summary>
+    ///     Proves, through the pages of a document, that the number gap of the contents starts the titles of each level that
+    ///     far from their numbers, in a column that the lines of a wrapped title share, and that the page labels still end at
+    ///     the right edge of the content.
+    /// </summary>
+    [Fact]
+    public void NavigationSubsystem_Toc_NumberGap_AlignsTitles()
+    {
+        // Arrange: chapters with one section each, a heading numbering, and a gap of 40 points for level 1 and 60 for level 2
+        var theme = TableTestSupport.BindTheme("heading-numbers: {enabled: true}\nnavigation:\n  toc:\n    number-gap: [40, 60]\n", out var diagnostics);
+        var body = TocTestSupport.Body(TocTestSupport.Chapters(2, sections: true) + "## A section with a title that is long enough to wrap over more than one line of the contents of this document\n\ntext\n", 1);
+
+        // Act
+        var layout = TocTestSupport.Lay([TocTestSupport.Generated(depth: 2), body], theme);
+
+        // Assert: the title run of an entry starts the gap after the number (the left margin is 72 points)
+        Assert.Empty(diagnostics);
+        var lines = TocTestSupport.TocLines(layout).Select(entry => entry.Line).Skip(1).ToList();
+        double TitleX(string title) => lines.SelectMany(line => line.Runs).First(run => run.Text.StartsWith(title, StringComparison.Ordinal)).X;
+        Assert.Equal(72 + 40, TitleX("Chapter 1"), 3);
+        Assert.Equal(72 + 14 + 60, TitleX("Section 1.1"), 3);
+
+        // Assert: the continuation line of the long title hangs in the same column, and every label ends at the right edge
+        var continuation = lines.Where(line => !char.IsDigit(line.Runs[0].Text[0])).ToList();
+        Assert.NotEmpty(continuation);
+        Assert.All(continuation, line => Assert.Equal(72 + 14 + 60, line.Runs[0].X, 3));
+        Assert.All(lines.Where(line => line.Runs[^1].Text.All(char.IsDigit)), line => Assert.Equal(TocTestSupport.RightEdge, line.Runs[^1].X + line.Runs[^1].Width, 0.5));
+        Assert.True(lines.Count >= 5);
+    }
 }

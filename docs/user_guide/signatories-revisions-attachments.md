@@ -93,6 +93,10 @@ signatories:
 | `repeat-headings` | Whether the heading and column header repeat on a continued page | `true` |
 | `anchors` | The e-signature anchors, see below | on |
 | `signature-fields` | The empty signature fields, see below | off |
+| `layout`, `rows`, `row-style`, `signer-gap` | The stacked layout, see *Stacked Signature Blocks* | table |
+| `empty-text` | Where the text of a group without signers is placed, see *Text Without Signers* | whole width |
+
+The `line` key also takes `style`, `length`, and `drop` for the stacked layout.
 
 A group has an `id`, which parts and layers use to select it, and these optional keys:
 
@@ -111,6 +115,12 @@ a warning says that words are broken between characters (`PM0027`).
 
 A name of a style under `group-heading-style` or `empty-style` that the theme does not define is reported once as a
 warning (`PM0032`), and the body style is used.
+
+The `title` of the signatories, the `heading` of a group, and its `empty` text may hold character styles, written
+`[text]` with a class in braces after it (see *Character Styles* in *Themes*):
+`empty: "[N/A]{.dim} - {justification|none}"` prints a dimmed "N/A" and the justification in the style of the text. The
+pieces are cut apart before the fields of the empty text are filled in, a class that the theme does not define is an
+error (`PM0012`) at the line of the text, and the text without a span is set as before.
 
 ### Signature Blocks on a Cover or Another Page
 
@@ -143,6 +153,135 @@ page-templates:
 
 A layer does not continue on a next page: rows that do not fit a box with a `height` are left out, so give the box room.
 The text of a layer is tagged like the text of a part. Signature lines on a layer have no PDF signature fields.
+
+A layer may also choose how its signers are arranged: `layout: stacked` (or `table`) and its own `rows`, see *Stacked
+Signature Blocks*. A cover can then show a short stacked block while the signatories part of the same document stays a
+table, or the other way round. The `layout` and `rows` of a layer are the only settings of the stacked layout that a
+layer states; the rest (row style, signer gap, lines) is read from the theme.
+
+## Stacked Signature Blocks
+
+The table is not the only way to print the signers. In the stacked layout each signer is a block of rows of text with
+the lines to sign and date on in the rows, as on a paper form:
+
+```text
+Approved by: ____________________________ Date ____________
+T. Vasquez
+Head of field service
+Harbor Light Works
+```
+
+You choose it with `layout: stacked` in the `signatories` key of the theme, and you write the rows as templates:
+
+```yaml
+signatories:
+  layout: stacked
+  rows:
+    - "{label} {signature-line:36ch} [Date]{.label} {date-line:14ch}"
+    - "{name}"
+    - "{role}"
+    - "{company}"
+  row-style: sign-row
+  signer-gap: 18
+  line: {style: underscore, color: "#333333", length: 150pt, drop: 1.5pt}
+```
+
+| Key | Meaning | Default |
+| ------------ | --------------------------------------------------------------------------------------- | ----------- |
+| `layout` | `table` or `stacked` | `table` |
+| `rows` | One to eight row templates for one signer, see below | the four rows of the example |
+| `row-style` | The block style of the rows: `body`, `h1` to `h6`, or a custom style | `body` |
+| `signer-gap` | The space between two signers, an absolute length from 0 to 200 points | 14 |
+| `line` | The look of the lines: `style`, `length`, and `drop` besides `color` and `width` | see below |
+
+A `row-style` that the theme does not define is reported once (`PM0032`) and the body style is used. The table keys
+`columns`, `column-headers`, `row-height`, and `repeat-headings` do not apply to the stacked layout: it
+has no columns, no header row, and nothing to repeat. The groups, their headings and `empty` texts, the anchors, and the
+signature fields work as before.
+
+### Spacing and Limits
+
+The space in a stacked block comes from a few places, and some settings of the table layout have no effect on it:
+
+- The space above the first signer of a group is the `space-after` of the group heading style. The space between two
+  signers of one group is `signer-gap`, and `signer-gap` is used for nothing else: it is not added between the last
+  signer of a group and the heading of the next group.
+- The rows of one signer follow each other without space. The `space-before` and `space-after` of the `row-style` are
+  not used between the rows of a signer or between two signers (the default style `body` has a `space-after` of its own,
+  which is why this is not changed). Use `signer-gap`, and the line height of the style, to open up the block. The
+  `space-after` of the `row-style` is used once, below the last signer of a group, where it collapses with the
+  `space-before` of whatever follows (the larger of the two counts); its `space-before` is never used.
+- The title of a signatories part or layer is set in its `title-style` (the style of the group headings when none is
+  named), and the `space-before` and `space-after` of that style are used for the title as for any block.
+- A group with `heading: ""` has no heading row, but the signer below it still has the `space-after` of the heading
+  style above it (and the `space-before` of the heading style is not used). To remove that space, name a
+  `group-heading-style` whose `space-after` is 0.
+- A row has no tab stops: a tab character is white space like a space. The white space of a row without a line token
+  collapses to single spaces and its leading spaces are dropped, as in any paragraph. To place text use the `align` of
+  the row style, separate rows, or the lines of a row with a line token, whose texts, spaces, and lines are placed from
+  the left edge as written.
+
+### Row Templates
+
+A row template is a text. It is expanded for each signer with the fields of the signer (`name`, `role`, `company`, and
+any other key the entry has, such as a `label`) and, for a field the signer does not have, with the fields of the
+document (`{company}` can be written once in the metadata for all signers). Everything of a field template works:
+`{field|default}` (`{role|}` is "empty is fine"), `{{` and `}}` for literal braces, and character styles written
+`[text]{.class}`. The special names are the two line tokens:
+
+| Token | Meaning |
+| ----- | ------- |
+| `{signature-line}` | A line to sign on, of the length `line.length` |
+| `{date-line}` | A line to date on, of the length `line.length` |
+| `{signature-line:44ch}` | A line as wide as 44 underscore characters of the font of the row (1 to 200) |
+| `{date-line:120pt}` | A line of a stated length in `pt`, `mm`, `cm`, or `in` (1 to 2000 points) |
+
+A row that has a line token is set as one line: the texts at their natural width and the lines at their length, from the
+left edge (or as the alignment of the row style says). If the row is wider than the block, the lines are shortened in
+the same proportion; a row whose texts alone are too wide is reported (`PM0032`). A row without a line token wraps like
+a paragraph. A row whose fields all have no value is left out, so a signer without a role has no empty line: put an
+optional field on a row of its own (`{role}`), not between other text (`{name}, {role}` leaves its comma behind when the
+role is missing). A field that a signer lacks is not reported as missing in a row template.
+
+The first signature line of a signer carries the anchor `\s{n}\` and, when the signature fields are on, the field; the
+first date line carries `\d{n}\`. A second line of the same kind is only a line. The field sits on the signature line,
+and the row is made tall enough for the field above the line.
+
+### Lines
+
+The `style` of the line is `rule` (the default), a thin rectangle of the thickness `width` just below the baseline of
+the row (`drop` points below it, default 1.5), or `underscore`, which writes underscore characters in the font of the
+row. A length in characters is exact in both styles (the rule is as wide as that many underscores); a length in points
+is rounded to whole characters for underscores. `color` colors both. The lines are artifacts of the PDF file, so
+assistive technology never reads "underscore underscore": only the texts of the rows are read, in order, with each
+signer in a group of its own. A signer's rows stay on one page, and the heading of a group stays with its first signer.
+
+| `line` key | Meaning | Default |
+| ---------- | ------------------------------------------------------------------------ | --------- |
+| `style` | `rule` or `underscore` | `rule` |
+| `length` | The length of a line token that states none, an absolute length from 1 to 2000 points | 160 |
+| `drop` | The distance of a rule below the baseline, 0 to 20 points | 1.5 |
+| `color`, `width` | The color and (for a rule) the thickness, as in the table layout | `#333333`, 0.75 |
+
+### Text Without Signers
+
+When a group has no signer, its `empty` text is printed under its heading. The `empty-text` key places that text:
+
+```yaml
+signatories:
+  empty-text: {align: left, inset: {left: 12pt, right: 0pt}, columns: [name, role]}
+```
+
+| Key | Meaning | Default |
+| --------- | ------------------------------------------------------------------------------------------ | ----------- |
+| `align` | `left`, `center`, or `right` inside the area | the alignment of `empty-style` |
+| `inset` | How far the area is narrowed on each side: one absolute length, or `{left, right}`, 0 to 400 points | 0 |
+| `columns` | The first and the last column of the area (table layout): `[name, role]` | the whole width |
+
+The area is the width of the block, or in the table layout the span from the text of the first named column to the text
+of the last. Columns that are not both columns of the table, in this order, are reported (`PM0032`) and the whole width
+is used. The stacked layout has no columns, so it ignores `columns`. A theme that writes none of the keys places the
+text as it always was placed.
 
 ## E-Signature Anchors
 

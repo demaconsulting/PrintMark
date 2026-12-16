@@ -102,6 +102,17 @@ sections:
               - DocumentModel_Inline_Breaks_PlainTextIsSingleSpace
               - DocumentModel_InlineText_ToPlainText_Null_ThrowsArgumentNullException
 
+          - id: PrintMark-DocumentModel-Span
+            title: >-
+              The DocumentModel shall represent a span as an inline with a class name and its own copy of the inline
+              content, whose plain text is the plain text of its content, so that headings, identifiers, and fallbacks
+              that read plain text ignore the style.
+            justification: |
+              The style of a span is a presentation choice; everything that reads the words must see the same words with
+              and without it.
+            tests:
+              - DocumentModel_Span_ExposesClassAndContentAndPlainTextIsContent
+
           - id: PrintMark-DocumentModel-Destinations
             title: >-
               The DocumentModel shall let a heading carry the anchor that links use to name it and the name of its

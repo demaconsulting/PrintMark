@@ -88,3 +88,20 @@ is a failure.
 - `FieldTemplate_Expand_MissingThemeConstant_ReportsPm0015InfoOrWarningWhenStrict`: an undefined constant expands to
   nothing with a missing-field diagnostic (information, a warning when strict) with the source and line, and the
   message names the constant.
+
+##### Spans
+
+- `FieldTemplate_SplitSpans_NoMarker_IsOnePieceOfTheWholeTemplate` (`PrintMark-FieldTemplate-SplitSpans`): a template
+  with fields, a lone bracket, and doubled braces and an empty template are each one piece of the whole text without a
+  class, and a null template is rejected.
+- `FieldTemplate_SplitSpans_SpansAndFields_AreSplitBeforeExpansion` (`PrintMark-FieldTemplate-SplitSpans`): a template
+  with a label, a field, a field inside a span, and a span that follows one directly is cut into five pieces with their
+  classes and unexpanded fields, doubled braces stay in their piece, and expanding the pieces gives the text with the
+  fields filled in and no diagnostic.
+- `FieldTemplate_SplitSpans_UnmatchedEmptyAndInvalid_StayLiteral` (`PrintMark-FieldTemplate-SplitSpans`): a marker
+  without an opener, an opener without a marker, an empty span, a class that starts with a digit, is empty, or has a
+  space, a bracket in the default of a field, and a marker behind a doubled brace each stay one piece of text; a class
+  with underscores, hyphens, and digits is a span; the closest opener takes the marker; and a metadata value that holds
+  a marker is expanded as text.
+- `FieldTemplate_SplitSpans_ClassNames_FollowTheGrammar` (`PrintMark-FieldTemplate-SplitSpans`): `label`, `A`, and
+  `a_b-9` are class names, and the empty text, `9a`, `-a`, `a b`, and `a.b` are not.

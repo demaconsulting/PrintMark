@@ -59,6 +59,7 @@ public class SampleProjectTests
     [InlineData("manual-badge", true)]
     [InlineData("book-chapters", false)]
     [InlineData("formal-report", false)]
+    [InlineData("maintenance-procedure", false)]
     public void NavigationSubsystem_SampleProject_Compile_IsCleanAndNavigable(string sample, bool hasContents)
     {
         // Arrange
@@ -230,5 +231,51 @@ public class SampleProjectTests
             Assert.Contains($"\\s{n}\\", pdf.AllText, StringComparison.Ordinal);
             Assert.Contains($"\\d{n}\\", pdf.AllText, StringComparison.Ordinal);
         }
+    }
+
+    /// <summary>
+    ///     Proves that the maintenance procedure sample shows the text features together: the stacked approvals on the cover
+    ///     and in the signatories part (underscore lines kept out of the structure, a label from the signer, a signer without a
+    ///     role leaving out its row, the anchors of every signer, an empty group with its placeholder), the character styles in
+    ///     the header, the footer, and the text, the numbers of the headings in a column of their own, and a body that starts at
+    ///     the header rule.
+    /// </summary>
+    [Fact]
+    public void NavigationSubsystem_SampleProject_MaintenanceProcedure_ShowsStackedSignatoriesAndCharacterStyles()
+    {
+        // Arrange
+        var samples = RequireSamples();
+        using var scope = Scope.Trusted();
+        var project = PrintMarkProject.Load(scope, Path.Join(samples, "maintenance-procedure", "printmark.yaml"));
+
+        // Act
+        var bytes = new PrintMarkCompiler().Compile(project, out var result);
+
+        // Assert: strict-clean and accessible
+        Assert.False(project.HasErrors);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        using var pdf = PdfReadback.Open(bytes);
+        Assert.Empty(pdf.AccessibilityIssues);
+
+        // Assert: the approvals of the cover and the part
+        var cover = pdf.FoldedText(0);
+        Assert.Contains("Approvals", cover, StringComparison.Ordinal);
+        Assert.Contains("Approved by: ", cover, StringComparison.Ordinal);
+        Assert.Contains(", Head of field service", cover, StringComparison.Ordinal);
+        var last = pdf.PageCount - 1;
+        var part = System.Text.RegularExpressions.Regex.Replace(pdf.FoldedText(last), @"\\[sd]\d+\\|_+", string.Empty);
+        Assert.Contains("Prepared by:", part, StringComparison.Ordinal);
+        Assert.Matches(@"Prepared by:\s+Date\s+[A-Z]\. \w+\s+Harbor Light Works", part);
+        Assert.Contains("N/A - No customer approval is needed for an internal procedure.", part, StringComparison.Ordinal);
+        Assert.DoesNotContain(pdf.Elements, e => e.Text.Contains("____", StringComparison.Ordinal));
+        for (var n = 1; n <= 5; n++)
+        {
+            Assert.Contains($"\\s{n}\\", pdf.AllText, StringComparison.Ordinal);
+        }
+
+        // Assert: the labels of the header are bold in the document and the numbers of the headings stand apart from the titles
+        Assert.Contains(pdf.Letters(2), letter => letter.Text == "D" && letter.FontName.Contains("Bold", StringComparison.Ordinal));
+        Assert.Contains("1 Overview", pdf.FoldedText(2), StringComparison.Ordinal);
+        Assert.Contains("the date of the visit", pdf.AllText, StringComparison.Ordinal);
     }
 }

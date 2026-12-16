@@ -33,7 +33,10 @@ and verified as a whole:
   labels that the table prints are the labels the pages really have.
 - **What the contents list.** A part whose project says `toc: false` leaves its headings out of the table of contents;
   its destinations, links, and outline entries are unchanged. A theme may print the contents without page labels, with a
-  glyph before chosen levels, and with an offset of its own for each level; an entry is a link in every case.
+  glyph before chosen levels, and with an offset of its own for each level; an entry is a link in every case. The column
+  of the numbers of each level may be as wide as a stated gap (`navigation.toc.number-gap`), so that the titles of a
+  level start at that distance from the numbers and their wrapped lines hang there; the page labels stay at the right
+  edge.
 
 ### Interfaces
 

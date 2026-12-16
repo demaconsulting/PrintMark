@@ -252,3 +252,35 @@ sections:
                   The painter must be able to tell a cell that chose its alignment from one that follows its position.
                 tests:
                   - PageTemplate_SlotCell_Align_IsCarriedAndDefaultsNull
+
+              - id: PrintMark-PageTemplate-HeadingNumberGap
+                title: >-
+                  The PageTemplate shall let the heading numbering carry a gap per level (the last serving the deeper
+                  levels) that is unset unless a theme gives it, compare it by content with a private copy of its
+                  lengths, and format the number as before whether a gap is given or not.
+                justification: |
+                  The numbering is compared with the numbering of other themes; a gap must not change what a number
+                  says.
+                tests:
+                  - PageTemplate_HeadingNumbering_Gap_DefaultsToNullAndComparesByContent
+
+              - id: PrintMark-PageTemplate-RuleContentGap
+                title: >-
+                  The PageTemplate shall let a rule carry the gap to the content, which is unset unless a theme gives
+                  it, so that zero is a gap and the default stays the three points that layout has always left.
+                justification: |
+                  The painter must be able to tell a rule that gave its gap from one that keeps the default.
+                tests:
+                  - PageTemplate_RuleSpec_ContentGap_DefaultsToNull
+
+              - id: PrintMark-PageTemplate-SignatoriesLayerLayout
+                title: >-
+                  The PageTemplate shall let a signatories layer carry a layout and row templates of its own that are
+                  unset unless a theme gives them, keep its own read-only copy of the rows, and reject a list of rows
+                  that holds a missing row.
+                justification: |
+                  A cover may stack its approvals while the signatories part of the same document stays a table; the
+                  layer
+                  must be able to tell its own choice from the one of the theme.
+                tests:
+                  - PageTemplate_SignatoriesLayer_LayoutAndRows_DefaultToNullAndAreCopied

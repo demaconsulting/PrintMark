@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using DemaConsulting.PrintMark.Project;
 using DemaConsulting.PrintMark.Theming;
 
@@ -709,16 +710,19 @@ public class ThemeBinderTests
     }
 
     /// <summary>
-    ///     Proves that keys that a later release honors are warnings that are ignored, so that a theme written for a
-    ///     later release still loads.
+    ///     Proves that a key that a later release honors is a warning that is ignored, so that a theme written for a
+    ///     later release still loads, while <c>letter-spacing</c> is honored.
     /// </summary>
     [Fact]
     public void ThemeBinder_Bind_KeysOfLaterReleases_AreWarningsAndIgnored()
     {
-        // Arrange: one style key that is not supported yet (letter-spacing), beside two that are
+        // Arrange: one key that is not supported yet (content.columns), beside styles that are
         const string yaml = """
             styles:
               h1: {size: 20, letter-spacing: 1pt, text-transform: uppercase}
+            page-templates:
+              default:
+                content: {columns: 2}
 
             """;
 
@@ -727,9 +731,11 @@ public class ThemeBinderTests
         var theme = Bind(yaml, diagnostics);
 
         // Assert: one warning with the later-feature code and no error, and the supported keys are applied
-        Assert.Single(diagnostics, d => d.Code == DiagnosticCodes.LaterFeature && d.Severity == DiagnosticSeverity.Warning);
+        var later = Assert.Single(diagnostics, d => d.Code == DiagnosticCodes.LaterFeature && d.Severity == DiagnosticSeverity.Warning);
+        Assert.Contains("content.columns", later.Message, StringComparison.Ordinal);
         Assert.Single(diagnostics);
         Assert.Equal(20, theme.Headings[0].Text.Size);
+        Assert.Equal(1, theme.Headings[0].Text.LetterSpacing);
         Assert.Equal(TextTransform.Uppercase, theme.Headings[0].Text.Transform);
     }
 
@@ -1736,7 +1742,7 @@ public class ThemeBinderTests
     /// <summary>
     ///     Proves that the styles that never change their text (code, quote, list, rule, and link) do not take
     ///     <c>text-transform</c>: the key is an unknown key with its line, as any other unsupported key, and
-    ///     <c>letter-spacing</c> is still reported as a key of a later release.
+    ///     <c>letter-spacing</c> on a body style is honored and no longer a key of a later release.
     /// </summary>
     [Fact]
     public void ThemeBinder_Bind_TextTransform_OnStylesThatNeverChangeText_IsUnknownKey()
@@ -1758,9 +1764,511 @@ public class ThemeBinderTests
 
         // Assert
         Assert.Equal([3, 4, 5, 6, 7], diagnostics.Where(d => d.Code == DiagnosticCodes.UnknownKey).Select(d => d.Line ?? 0));
-        var later = Assert.Single(diagnostics, d => d.Code == DiagnosticCodes.LaterFeature);
-        Assert.Contains("letter-spacing", later.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(diagnostics, d => d.Code == DiagnosticCodes.LaterFeature);
+        Assert.Equal(1, theme.Body.Text.LetterSpacing);
         Assert.Equal(TextTransform.None, theme.Code.Text.Transform);
         Assert.Equal(TextTransform.None, theme.Body.Text.Transform);
+    }
+
+    /// <summary>
+    ///     Proves that <c>letter-spacing</c> is read as points, as a length in points, millimeters, or inches, and as ems of
+    ///     the font size of the style that states it (whatever the order of the keys), that a style that states none keeps the
+    ///     spacing of the style it follows, and that nothing is reported.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_LetterSpacing_UnitsEmAndInheritance()
+    {
+        // Arrange: spacing on the body, headings, a contents level, furniture, and a custom style
+        const string yaml = """
+            styles:
+              body: {size: 10, letter-spacing: 0.5}
+              h1: {letter-spacing: 0.1em, size: 20}
+              h2: {letter-spacing: -0.25pt}
+              h3: {letter-spacing: 0.2mm}
+              h4: {letter-spacing: 0.01in}
+              toc-2: {size: 8}
+              furn: {letter-spacing: 1pt}
+              label: {size: 9, letter-spacing: 0.2em}
+
+            """;
+
+        // Act
+        var diagnostics = new List<Diagnostic>();
+        var theme = Bind(yaml, diagnostics);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.Equal(0.5, theme.Body.Text.LetterSpacing);
+        Assert.Equal(2, theme.Headings[0].Text.LetterSpacing, 6);
+        Assert.Equal(-0.25, theme.Headings[1].Text.LetterSpacing);
+        Assert.Equal(0.2 * 72 / 25.4, theme.Headings[2].Text.LetterSpacing, 6);
+        Assert.Equal(0.72, theme.Headings[3].Text.LetterSpacing, 6);
+        Assert.Equal(0, theme.Headings[4].Text.LetterSpacing);
+        Assert.Equal(1, theme.Furniture.Text.LetterSpacing);
+        Assert.Equal(1.8, theme.Styles["label"].Text.LetterSpacing, 6);
+
+        // Assert: the contents entries follow the body text, and the table and caption that state nothing follow it too
+        Assert.Equal(0.5, theme.GetTocEntryStyle(1).Text.LetterSpacing);
+        Assert.Equal(0.5, theme.EffectiveTable.Text.LetterSpacing);
+        Assert.Equal(0.5, theme.EffectiveCaption.Block.Text.LetterSpacing);
+        Assert.Equal(0, Baseline.Body.Text.LetterSpacing);
+    }
+
+    /// <summary>
+    ///     Proves that a wrong <c>letter-spacing</c> (a percentage, text, a value outside -5pt to 50pt, a list) is one error
+    ///     (PM0012) with its file and line, and that the spacing that was in effect stays.
+    /// </summary>
+    [Theory]
+    [InlineData("\"5%\"")]
+    [InlineData("wide")]
+    [InlineData("51")]
+    [InlineData("-5.5pt")]
+    [InlineData("[1, 2]")]
+    public void ThemeBinder_Bind_LetterSpacing_InvalidValues_ReportPm0012WithFileAndLine(string value)
+    {
+        // Act: the body states a valid spacing first and the wrong one is on line 3
+        var diagnostics = new List<Diagnostic>();
+        var theme = Bind($"styles:\n  body: {{letter-spacing: 0.5}}\n  h1: {{letter-spacing: {value}}}\n", diagnostics);
+
+        // Assert
+        var error = Assert.Single(Errors(diagnostics));
+        Assert.Equal((DiagnosticCodes.ProjectFileProblem, Source, 4), (error.Code, error.Source, error.Line ?? 0));
+        Assert.Contains("letter-spacing", error.Message, StringComparison.Ordinal);
+        Assert.Single(diagnostics);
+        Assert.Equal(0, theme.Headings[0].Text.LetterSpacing);
+        Assert.Equal(0.5, theme.Body.Text.LetterSpacing);
+    }
+
+    /// <summary>
+    ///     Proves that the styles whose text must keep its grid or that have no text of their own (code, quote, list, rule,
+    ///     link, inline code) do not take <c>letter-spacing</c>, and that the table and the caption do.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_LetterSpacing_OnCodeQuoteListRuleLinkAndInlineCode_IsUnknownKey()
+    {
+        // Arrange
+        const string yaml = """
+            styles:
+              code: {letter-spacing: 1pt}
+              quote: {letter-spacing: 1pt}
+              list: {letter-spacing: 1pt}
+              rule: {letter-spacing: 1pt}
+              link: {letter-spacing: 1pt}
+              inline-code: {letter-spacing: 1pt}
+              table: {letter-spacing: 0.3pt}
+              caption: {letter-spacing: 0.4pt}
+
+            """;
+
+        // Act
+        var diagnostics = new List<Diagnostic>();
+        var theme = Bind(yaml, diagnostics);
+
+        // Assert
+        Assert.Equal([3, 4, 5, 6, 7, 8], diagnostics.Where(d => d.Code == DiagnosticCodes.UnknownKey).Select(d => d.Line ?? 0));
+        Assert.Equal(6, diagnostics.Count);
+        Assert.Equal(0, theme.Code.Text.LetterSpacing);
+        Assert.Equal(0.3, theme.EffectiveTable.Text.LetterSpacing);
+        Assert.Equal(0.4, theme.EffectiveCaption.Block.Text.LetterSpacing);
+    }
+
+    /// <summary>
+    ///     Proves that <c>heading-numbers.gap</c> is read as one absolute length or as a list of one to six, that it stays
+    ///     unset when it is not written, and that every wrong value is one error (PM0012) with its file and line.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_HeadingNumbersGap_ScalarListAndInvalid()
+    {
+        // Act
+        var diagnostics = new List<Diagnostic>();
+        var plain = Bind("heading-numbers: {enabled: true}\n", diagnostics);
+        var scalar = Bind("heading-numbers: {gap: 30}\n", diagnostics);
+        var list = Bind("heading-numbers: {gap: [28, 36pt, 0.5in, 10mm]}\n", diagnostics);
+        var zero = Bind("heading-numbers: {gap: 0}\n", diagnostics);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.Null(plain.HeadingNumbers.Gap);
+        Assert.Equal(new LevelGaps([30]), scalar.HeadingNumbers.Gap);
+        Assert.Equal(4, list.HeadingNumbers.Gap!.Values.Count);
+        Assert.Equal([28d, 36d, 36d], list.HeadingNumbers.Gap.Values.Take(3));
+        Assert.Equal(10 * 72 / 25.4, list.HeadingNumbers.Gap.For(4), 6);
+        Assert.Equal(10 * 72 / 25.4, list.HeadingNumbers.Gap.For(6), 6);
+        Assert.Equal(0, zero.HeadingNumbers.Gap!.For(1));
+
+        // Act: a percentage, an em, a negative length, a length that is too large, text, an empty list, and seven lengths
+        foreach (var bad in new[] { "\"50%\"", "2em", "-3", "201", "wide", "[]", "[1, 2, 3, 4, 5, 6, 7]" })
+        {
+            var badDiagnostics = new List<Diagnostic>();
+            var badTheme = Bind($"heading-numbers:\n  gap: {bad}\n", badDiagnostics);
+            var error = Assert.Single(Errors(badDiagnostics));
+            Assert.Equal((DiagnosticCodes.ProjectFileProblem, Source, 3), (error.Code, error.Source, error.Line ?? 0));
+            Assert.Contains("gap", error.Message, StringComparison.Ordinal);
+            Assert.Null(badTheme.HeadingNumbers.Gap);
+        }
+
+        // Act: every wrong member of a list is reported
+        var members = new List<Diagnostic>();
+        Bind("heading-numbers:\n  gap: [10, 5%, 2em]\n", members);
+        Assert.Equal([3, 3], Errors(members).Select(error => error.Line ?? 0));
+    }
+
+    /// <summary>
+    ///     Proves that <c>navigation.toc.number-gap</c> is read like the heading number gap, that it stays unset when it is
+    ///     not written, and that a wrong value is one error (PM0012) with its file and line and keeps the value in effect.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_TocNumberGap_ScalarListAndInvalid()
+    {
+        // Act
+        var diagnostics = new List<Diagnostic>();
+        var plain = Bind("navigation: {toc: {depth: 2}}\n", diagnostics);
+        var scalar = Bind("navigation: {toc: {number-gap: 24}}\n", diagnostics);
+        var list = Bind("navigation: {toc: {number-gap: [20, 30pt]}}\n", diagnostics);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.Null(plain.Navigation.Toc.NumberGap);
+        Assert.Equal(new LevelGaps([24]), scalar.Navigation.Toc.NumberGap);
+        Assert.Equal([20d, 30d], list.Navigation.Toc.NumberGap!.Values);
+        Assert.Equal(30, list.Navigation.Toc.NumberGap.For(5));
+
+        // Act: wrong values keep the gap that was in effect (none)
+        foreach (var bad in new[] { "\"10%\"", "1.5em", "-1", "500", "nope", "[]" })
+        {
+            var badDiagnostics = new List<Diagnostic>();
+            var badTheme = Bind($"navigation:\n  toc:\n    number-gap: {bad}\n", badDiagnostics);
+            var error = Assert.Single(Errors(badDiagnostics));
+            Assert.Equal((DiagnosticCodes.ProjectFileProblem, Source, 4), (error.Code, error.Source, error.Line ?? 0));
+            Assert.Contains("number-gap", error.Message, StringComparison.Ordinal);
+            Assert.Null(badTheme.Navigation.Toc.NumberGap);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that <c>styles.inline-code</c> sets the family, an absolute size or a scale, a color, and a background,
+    ///     that it wins over the family of <c>code</c> whatever the order of the keys, that the built-in look stays for what is
+    ///     not stated, and that <c>none</c> removes a background.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_InlineCode_FamilySizeScaleColorAndBackground()
+    {
+        // Act
+        var diagnostics = new List<Diagnostic>();
+        var plain = Bind("styles:\n  code: {font: Liberation Serif}\n", diagnostics);
+        var absolute = Bind("styles:\n  inline-code: {font: Liberation Sans, size: 9.5, color: \"#112233\", background: \"#EEEEEE\"}\n  code: {font: Liberation Serif}\n", diagnostics);
+        var scaled = Bind("styles:\n  inline-code: {scale: 0.8}\n", diagnostics);
+        var cleared = Bind("styles:\n  inline-code: {background: none}\n", diagnostics);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.Equal(Baseline.InlineCode, Bind("styles:\n  body: {size: 12}\n", diagnostics).InlineCode);
+        Assert.Equal(("Liberation Serif", 0.9, (double?)null, (Rgb?)null), (plain.InlineCode.Family, plain.InlineCode.SizeScale, plain.InlineCode.Size, plain.InlineCode.Color));
+        Assert.Equal("Liberation Sans", absolute.InlineCode.Family);
+        Assert.Equal(9.5, absolute.InlineCode.Size);
+        Assert.Equal(Rgb.FromHex("#112233"), absolute.InlineCode.Color);
+        Assert.Equal(Rgb.FromHex("#EEEEEE"), absolute.InlineCode.Background);
+        Assert.Equal("Liberation Serif", absolute.Code.Text.Family);
+        Assert.Equal((0.8, (double?)null), (scaled.InlineCode.SizeScale, scaled.InlineCode.Size));
+        Assert.Null(cleared.InlineCode.Background);
+        Assert.DoesNotContain("inline-code", absolute.Styles.Keys);
+    }
+
+    /// <summary>
+    ///     Proves that an inline code style that states both <c>size</c> and <c>scale</c>, a size or scale outside its range,
+    ///     and a color that is not one are errors (PM0012) with their file and line, and that an unknown key is reported as
+    ///     such.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_InlineCode_InvalidValues_ReportErrorsWithFileAndLine()
+    {
+        // Act: size and scale together (the error is on the scale), a size and a scale out of range, and a wrong color
+        var both = new List<Diagnostic>();
+        var bothTheme = Bind("styles:\n  inline-code:\n    size: 9\n    scale: 0.8\n", both);
+        var sizeRange = new List<Diagnostic>();
+        Bind("styles:\n  inline-code:\n    size: 0.5\n", sizeRange);
+        var scaleRange = new List<Diagnostic>();
+        Bind("styles:\n  inline-code:\n    scale: 5\n", scaleRange);
+        var color = new List<Diagnostic>();
+        Bind("styles:\n  inline-code:\n    color: reddish\n", color);
+        var unknown = new List<Diagnostic>();
+        Bind("styles:\n  inline-code:\n    weight: 3\n", unknown);
+
+        // Assert
+        var error = Assert.Single(Errors(both));
+        Assert.Equal((DiagnosticCodes.ProjectFileProblem, 5), (error.Code, error.Line ?? 0));
+        Assert.Contains("exclude each other", error.Message, StringComparison.Ordinal);
+        Assert.Null(bothTheme.InlineCode.Size);
+        Assert.Equal(0.9, bothTheme.InlineCode.SizeScale);
+        Assert.Equal((DiagnosticCodes.ProjectFileProblem, 4), (Assert.Single(Errors(sizeRange)).Code, Assert.Single(Errors(sizeRange)).Line ?? 0));
+        Assert.Equal((DiagnosticCodes.ProjectFileProblem, 4), (Assert.Single(Errors(scaleRange)).Code, Assert.Single(Errors(scaleRange)).Line ?? 0));
+        Assert.Equal((DiagnosticCodes.ProjectFileProblem, 4), (Assert.Single(Errors(color)).Code, Assert.Single(Errors(color)).Line ?? 0));
+        Assert.Equal((DiagnosticCodes.UnknownKey, 4), (Assert.Single(unknown).Code, unknown[0].Line ?? 0));
+    }
+
+    /// <summary>
+    ///     Proves that <c>styles.list.line-height</c> is read from 0.5 to 5, stays unset when it is not written, and that a
+    ///     value outside the range or that is not a number is one error (PM0012) with its file and line.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_ListLineHeight_RangeAndInvalid()
+    {
+        // Act
+        var diagnostics = new List<Diagnostic>();
+        var plain = Bind("styles:\n  list: {indent: 12}\n", diagnostics);
+        var tall = Bind("styles:\n  list: {line-height: 1.15}\n", diagnostics);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.Null(plain.List.LineHeight);
+        Assert.Equal(1.15, tall.List.LineHeight);
+        Assert.Equal(12, plain.List.Indent);
+
+        // Act: out of range and text
+        foreach (var bad in new[] { "0.4", "5.5", "tall", "[1]" })
+        {
+            var badDiagnostics = new List<Diagnostic>();
+            var badTheme = Bind($"styles:\n  list:\n    line-height: {bad}\n", badDiagnostics);
+            var error = Assert.Single(Errors(badDiagnostics));
+            Assert.Equal((DiagnosticCodes.ProjectFileProblem, 4), (error.Code, error.Line ?? 0));
+            Assert.Contains("line-height", error.Message, StringComparison.Ordinal);
+            Assert.Null(badTheme.List.LineHeight);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that <c>styles.spans</c> reads a character style for each class: the family, an absolute or relative size,
+    ///     the weight and slant, the color, a background (and <c>none</c> to clear it), the text transform, and the letter
+    ///     spacing in absolute units or ems, that a value that is not stated stays unset, and that <c>spans</c> is not a
+    ///     custom block style.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_Spans_ReadKeysSizeAndSpacing()
+    {
+        // Arrange
+        const string yaml = """
+            styles:
+              spans:
+                label: {bold: true}
+                placeholder:
+                  color: "#1F5FBF"
+                  italic: true
+                  background: "#EEF3FB"
+                caps: {text-transform: uppercase, letter-spacing: 0.08em, size: 85%, font: Liberation Serif}
+                tight: {size: 9pt, letter-spacing: -0.5pt}
+                big: {size: 1.2em, letter-spacing: 0.2mm, bold: false}
+                off: {background: none, text-transform: none}
+
+            """;
+
+        // Act
+        var diagnostics = new List<Diagnostic>();
+        var theme = Bind(yaml, diagnostics);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.Equal(6, theme.Spans.Count);
+        Assert.Equal(new SpanStyle(Bold: true), theme.Spans["label"]);
+        Assert.Equal(new SpanStyle(Color: Rgb.FromHex("#1F5FBF"), Italic: true, Background: Rgb.FromHex("#EEF3FB")), theme.Spans["placeholder"]);
+        Assert.Equal(new SpanStyle("Liberation Serif", new SizeSpec(0.85, true), Transform: TextTransform.Uppercase, LetterSpacing: new SizeSpec(0.08, true)), theme.Spans["caps"]);
+        Assert.Equal(new SpanStyle(Size: new SizeSpec(9, false), LetterSpacing: new SizeSpec(-0.5, false)), theme.Spans["tight"]);
+        Assert.Equal(new SpanStyle(Size: new SizeSpec(1.2, true), Bold: false, LetterSpacing: new SizeSpec(0.2 * 72 / 25.4, false)), theme.Spans["big"]);
+        Assert.Equal(new SpanStyle(Transform: TextTransform.None), theme.Spans["off"]);
+        Assert.DoesNotContain("spans", theme.Styles.Keys);
+        Assert.Empty(Baseline.Spans);
+    }
+
+    /// <summary>
+    ///     Proves that a wrong value in a character style (a size or spacing out of range or of the wrong kind, a text that is
+    ///     not a boolean, a color that is not one, a transform that is not known, and a class that is not a map) is an error
+    ///     (PM0012) with its file and line, that the value stays unset, that a font that does not exist is a font problem, and
+    ///     that an unknown key is reported as such.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_Spans_InvalidValues_ReportPm0012WithFileAndLine()
+    {
+        // Act / Assert: each wrong value is one error on the line of the value, and the class keeps the other values
+        string[] cases =
+        [
+            "size: 0.5", "size: 20x", "size: 2000%", "size: 0.05em", "size: [1]",
+            "letter-spacing: 50%", "letter-spacing: 60", "letter-spacing: abc", "letter-spacing: 6em", "letter-spacing: [1]",
+            "bold: maybe", "italic: 1", "color: reddish", "background: [1]", "text-transform: small-caps"
+        ];
+        foreach (var wrong in cases)
+        {
+            var diagnostics = new List<Diagnostic>();
+            var theme = Bind($"styles:\n  spans:\n    x:\n      font: Liberation Serif\n      {wrong}\n", diagnostics);
+            var error = Assert.Single(Errors(diagnostics));
+            Assert.Equal((DiagnosticCodes.ProjectFileProblem, 6), (error.Code, error.Line ?? 0));
+            Assert.Equal("Liberation Serif", theme.Spans["x"].Family);
+            Assert.Null(theme.Spans["x"].Size);
+            Assert.Null(theme.Spans["x"].LetterSpacing);
+            Assert.Null(theme.Spans["x"].Transform);
+            Assert.Null(theme.Spans["x"].Bold);
+            Assert.Null(theme.Spans["x"].Color);
+        }
+
+        // Act: a class name that cannot be written in a marker, and a class that is not a map
+        var names = new List<Diagnostic>();
+        var named = Bind("styles:\n  spans:\n    1bad: {bold: true}\n    has space: {bold: true}\n    fine: 3\n", names);
+
+        // Assert
+        Assert.Equal([4, 5, 6], Errors(names).Select(error => error.Line ?? 0));
+        Assert.All(Errors(names), error => Assert.Equal(DiagnosticCodes.ProjectFileProblem, error.Code));
+        Assert.Empty(named.Spans);
+
+        // Act: a font that does not exist, and a key that does not exist
+        var font = new List<Diagnostic>();
+        var fontTheme = Bind("styles:\n  spans:\n    x: {font: Comic Nowhere}\n", font);
+        var unknown = new List<Diagnostic>();
+        Bind("styles:\n  spans:\n    x:\n      weight: 3\n", unknown);
+
+        // Assert
+        Assert.Equal(DiagnosticCodes.FontProblem, Assert.Single(Errors(font)).Code);
+        Assert.Null(fontTheme.Spans["x"].Family);
+        Assert.Equal((DiagnosticCodes.UnknownKey, 5), (Assert.Single(unknown).Code, unknown[0].Line ?? 0));
+    }
+
+    /// <summary>
+    ///     Proves that a template that states <c>styles.spans</c> adds to the classes of the theme for its own layers, changes
+    ///     a class value by value, can remove a class with <c>none</c>, and leaves the theme and the other templates unchanged.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_Spans_InTemplateStyles_MergeWithTheRootClasses()
+    {
+        // Arrange
+        const string yaml = """
+            styles:
+              spans:
+                label: {bold: true}
+                note: {italic: true}
+            page-templates:
+              default: {}
+              wide:
+                styles:
+                  spans:
+                    label: {color: "#102030"}
+                    local: {size: 120%}
+                    note: none
+
+            """;
+
+        // Act
+        var diagnostics = new List<Diagnostic>();
+        var theme = Bind(yaml, diagnostics);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.Equal(["label", "note"], theme.Spans.Keys.Order());
+        Assert.Null(theme.Templates["default"].ScopedTheme);
+        var scoped = Assert.IsType<Theme>(theme.Templates["wide"].ScopedTheme);
+        Assert.Equal(["label", "local"], scoped.Spans.Keys.Order());
+        Assert.Equal(new SpanStyle(Bold: true, Color: Rgb.FromHex("#102030")), scoped.Spans["label"]);
+        Assert.Equal(new SpanStyle(Size: new SizeSpec(1.2, true)), scoped.Spans["local"]);
+    }
+
+    /// <summary>
+    ///     Proves that a class that a header or footer cell, a text layer, or a signatory text names and that no style defines
+    ///     is an error (PM0012) on the line of the text, each class once for each text, that a class of the theme is accepted,
+    ///     that a header or footer cell reads the classes of the theme and a layer those of its template, and that text without
+    ///     a span is not checked.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_SpanClasses_InCellsLayersAndSignatoryText_UnknownIsError()
+    {
+        // Arrange
+        const string yaml = """
+            styles:
+              spans: {label: {bold: true}}
+            signatories:
+              title: "[Sign]{.label}"
+              groups:
+                - {id: a, heading: "[A]{.nope}", empty: "[N/A]{.label}"}
+            page-templates:
+              default:
+                header:
+                  all:
+                    left: "[Doc: ]{.label}{title}"
+                    right: ["[x]{.missing}", "plain [y]"]
+                layers:
+                  - {kind: text, box: {width: 100pt}, text: ["[ok]{.label}", "[bad]{.gone}", {text: "[bad2]{.gone2}"}]}
+              wide:
+                styles:
+                  spans: {local: {bold: true}}
+                header:
+                  all:
+                    left: "[local in a cell]{.local}"
+                layers:
+                  - {kind: text, box: {width: 100pt}, text: "[local]{.local}"}
+
+            """;
+        int LineOf(string text) => yaml.Split('\n').ToList().FindIndex(line => line.Contains(text, StringComparison.Ordinal)) + 2;
+
+        // Act
+        var diagnostics = new List<Diagnostic>();
+        Bind(yaml, diagnostics);
+
+        // Assert
+        var errors = Errors(diagnostics);
+        Assert.All(errors, error => Assert.Equal(DiagnosticCodes.ProjectFileProblem, error.Code));
+        Assert.Equal(
+            [("nope", LineOf("heading:")), ("missing", LineOf("[x]{.missing}")), ("gone", LineOf("[bad]{.gone}")), ("gone2", LineOf("[bad2]{.gone2}")), ("local", LineOf("[local in a cell]{.local}"))],
+            errors.Select(error => (Regex.Match(error.Message, "'([^']+)'", RegexOptions.None, TimeSpan.FromSeconds(5)).Groups[1].Value, error.Line ?? 0)).OrderBy(pair => pair.Item2).ToList());
+        Assert.All(errors, error => Assert.Contains("styles.spans", error.Message, StringComparison.Ordinal));
+        Assert.Equal(5, errors.Count);
+    }
+
+    /// <summary>
+    ///     Proves that the rule of a header or footer reads <c>content-gap</c> as an absolute length from 0 to 200 points
+    ///     (zero is a gap), leaves it unset when it is not written, reports a relative unit, a range, or text as an error
+    ///     (PM0012) with its file and line, and does not accept the key on the rule of a cell or on a rule layer.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_RuleContentGap_HeaderFooterOnlyAndRange()
+    {
+        // Arrange
+        const string yaml = """
+            page-templates:
+              default:
+                header:
+                  rule: {content-gap: 0}
+                  all: {left: A}
+                footer:
+                  rule: {thickness: 1pt, content-gap: 0.25in}
+                  all: {left: B}
+
+            """;
+
+        // Act
+        var diagnostics = new List<Diagnostic>();
+        var theme = Bind(yaml, diagnostics);
+        var plainDiagnostics = new List<Diagnostic>();
+        var plain = Bind("page-templates:\n  default:\n    footer:\n      rule: {thickness: 1pt}\n      all: {left: B}\n", plainDiagnostics);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.Empty(plainDiagnostics);
+        Assert.Equal(0, theme.Templates["default"].Header!.Rule!.ContentGap);
+        Assert.Equal(18, theme.Templates["default"].Footer!.Rule!.ContentGap);
+        Assert.Null(plain.Templates["default"].Footer!.Rule!.ContentGap);
+
+        // Act: relative units, values outside the range, and text
+        foreach (var bad in new[] { "-1pt", "201pt", "\"5%\"", "1em", "wide" })
+        {
+            var badDiagnostics = new List<Diagnostic>();
+            var badTheme = Bind($"page-templates: {{default: {{header: {{rule: {{content-gap: {bad}}}, all: {{left: x}}}}}}}}\n", badDiagnostics);
+            var error = Assert.Single(Errors(badDiagnostics));
+            Assert.Equal((DiagnosticCodes.ProjectFileProblem, Source, 2), (error.Code, error.Source, error.Line ?? 0));
+            Assert.Contains("content-gap", error.Message, StringComparison.Ordinal);
+            Assert.Null(badTheme.Templates["default"].Header!.Rule!.ContentGap);
+        }
+
+        // Act: the rule of a cell and a rule layer do not know the key
+        var cell = new List<Diagnostic>();
+        Bind("page-templates:\n  default:\n    header:\n      all: {left: {text: L, rule: {content-gap: 4pt}}}\n", cell);
+        var layer = new List<Diagnostic>();
+        Bind("page-templates:\n  default:\n    layers:\n      - {id: r, kind: rule, content-gap: 4pt, box: {left: 0, right: 0, top: 10}}\n", layer);
+        Assert.Contains(cell, d => d.Code == DiagnosticCodes.UnknownKey && d.Message.Contains("content-gap", StringComparison.Ordinal));
+        Assert.Contains(layer, d => d.Code == DiagnosticCodes.UnknownKey && d.Message.Contains("content-gap", StringComparison.Ordinal));
     }
 }

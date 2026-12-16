@@ -132,3 +132,15 @@ word that is not as wide as it was measured, or a finding of the accessibility c
   `PdfRenderer_Render_CffFont_KernedAndSubsettable` (in `Rendering/PdfRendererKerningTests.cs`): a drawn word advances
   by the measured width for bundled and CFF fonts, also with justification and never across a space, text without
   kerning advances by the plain width, and the CFF font is embedded as a subset.
+- `PdfRenderer_Render_LetterSpacing_SetsCharacterSpacingAroundTheRunOnly` (`PrintMark-PdfRenderer-CharacterSpacing`): a
+  spaced run is drawn with the character spacing set right after its font and set back to zero after its text, inside
+  its text object, two operators in all for a page with a spaced and a plain line, every glyph is as far right as the
+  number of glyphs before it times the spacing, the text is as written, and the checker finds nothing.
+- `PdfRenderer_Render_ZeroLetterSpacing_WritesNoOperatorAndJustifiedSpacingAdds`: a run without spacing writes no
+  operator and the file equals that of a run with an explicit spacing of zero, and the words of a justified spaced line
+  are the extra space farther right than in the unjustified spaced line.
+- `PdfRenderer_Render_FurnitureAndLayerRunsWithBackground_DrawTheirPanelsAsArtifactsBeforeTheText`
+  (`PrintMark-PdfRenderer-DecorationPanels`): a header line with a tinted and a plain run and a layer line with a tinted
+  run give exactly two panels, each a layout artifact at the left edge, the width of its run, and the top and height of
+  its line, painted before the first text of the page, and the text of the header and the layer is still an artifact in
+  no structure element.

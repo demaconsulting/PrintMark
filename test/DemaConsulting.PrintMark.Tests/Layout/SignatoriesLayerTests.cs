@@ -127,4 +127,37 @@ public class SignatoriesLayerTests
         Assert.Contains("\\s2\\", last, StringComparison.Ordinal);
         Assert.DoesNotContain("\\s1\\", last, StringComparison.Ordinal);
     }
+
+    /// <summary>
+    ///     Proves that a layer can ask for the stacked layout and its own rows while the signatories part of the same document
+    ///     stays a table, that the stacked blocks are rows of text with drawn lines in the box (no table elements), carry the
+    ///     anchors of the same signer numbers, and that the file passes the accessibility checker.
+    /// </summary>
+    [Fact]
+    public void PageLayerPainter_SignatoriesLayer_StackedOverride_LaysOutRowsWhilePartStaysATable()
+    {
+        // Arrange / Act
+        using var pdf = Build(
+            "{kind: signatories, layout: stacked, rows: [\"{name}\", \"{signature-line:20ch}\"], box: {of: content, left: 0, right: 0, top: 50}}",
+            Both,
+            out var result,
+            "  - {id: sign, kind: signatories, groups: [approvers], start: next}\n");
+
+        // Assert: the cover page has the rows, no column header, and one line (a drawn rule of 20 underscore widths) for each signer
+        var text = pdf.FoldedText(0);
+        Assert.Contains("Authors Ann Author", text, StringComparison.Ordinal);
+        Assert.Contains("Approvers Pat Approver", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Signature", text, StringComparison.Ordinal);
+        Assert.Equal(2, pdf.Rectangles(0).Count(r => r.Height is > 0.7 and < 0.8 && r.Width is > 50 and < 200));
+        Assert.Contains("\\s1\\", pdf.Text(0), StringComparison.Ordinal);
+        Assert.DoesNotContain("\\d1\\", pdf.Text(0), StringComparison.Ordinal);
+        Assert.DoesNotContain(pdf.Elements, e => e.Type == "TD" && e.Text == "Ann Author");
+
+        // Assert: the part is the table of the theme, with the same number for the approver
+        var last = pdf.FoldedText(pdf.PageCount - 1);
+        Assert.Contains("Approvers Name Role Company Signature Date Pat Approver", last, StringComparison.Ordinal);
+        Assert.Contains("\\s2\\", pdf.Text(pdf.PageCount - 1), StringComparison.Ordinal);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
 }

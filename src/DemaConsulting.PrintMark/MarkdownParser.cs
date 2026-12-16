@@ -277,31 +277,87 @@ internal static class MarkdownParser
                 return;
             }
 
+            // The text of a span is the text between its brackets: the brackets and the marker are markup, so that the anchor
+            // of a heading is made of the words that a reader sees
+            if (MayHoldSpan(container))
+            {
+                var atoms = new List<SpanAtom>();
+                var afterImage = false;
+                CollectAtoms(container, atoms, ref afterImage);
+                var matches = FindSpans(atoms);
+                if (matches.Count > 0)
+                {
+                    AppendSpanPlainText(atoms, 0, atoms.Count, matches, builder);
+                    return;
+                }
+            }
+
             foreach (var inline in container)
             {
-                switch (inline)
+                AppendInlinePlainText(inline, builder);
+            }
+        }
+
+        /// <summary>
+        ///     Appends the text of a range of atoms that hold spans, leaving out the brackets and markers of the spans.
+        /// </summary>
+        /// <param name="atoms">The characters and inlines.</param>
+        /// <param name="from">The first index of the range.</param>
+        /// <param name="to">The index after the range.</param>
+        /// <param name="matches">The spans by the index of their opening bracket.</param>
+        /// <param name="builder">Receives the text.</param>
+        private static void AppendSpanPlainText(List<SpanAtom> atoms, int from, int to, Dictionary<int, SpanMatch> matches, StringBuilder builder)
+        {
+            var i = from;
+            while (i < to)
+            {
+                if (atoms[i].Node is { } node)
                 {
-                    case MdInlines.LiteralInline literal:
-                        builder.Append(literal.Content.ToString());
-                        break;
-                    case MdInlines.HtmlEntityInline entity:
-                        builder.Append(entity.Transcoded.ToString());
-                        break;
-                    case MdInlines.LineBreakInline:
-                        builder.Append(' ');
-                        break;
-                    case MdInlines.CodeInline code:
-                        builder.Append(code.Content);
-                        break;
-                    case MdInlines.AutolinkInline auto:
-                        builder.Append(auto.Url);
-                        break;
-                    case MdInlines.HtmlInline:
-                        break;
-                    case MdInlines.ContainerInline nested:
-                        AppendPlainText(nested, builder);
-                        break;
+                    AppendInlinePlainText(node, builder);
                 }
+                else if (matches.TryGetValue(i, out var match))
+                {
+                    AppendSpanPlainText(atoms, i + 1, match.Close, matches, builder);
+                    i = match.End;
+                }
+                else
+                {
+                    builder.Append(atoms[i].Char);
+                }
+
+                i++;
+            }
+        }
+
+        /// <summary>
+        ///     Appends the text that a reader sees in one inline, without converting it.
+        /// </summary>
+        /// <param name="inline">The inline.</param>
+        /// <param name="builder">Receives the text.</param>
+        private static void AppendInlinePlainText(MdInlines.Inline inline, StringBuilder builder)
+        {
+            switch (inline)
+            {
+                case MdInlines.LiteralInline literal:
+                    builder.Append(literal.Content.ToString());
+                    break;
+                case MdInlines.HtmlEntityInline entity:
+                    builder.Append(entity.Transcoded.ToString());
+                    break;
+                case MdInlines.LineBreakInline:
+                    builder.Append(' ');
+                    break;
+                case MdInlines.CodeInline code:
+                    builder.Append(code.Content);
+                    break;
+                case MdInlines.AutolinkInline auto:
+                    builder.Append(auto.Url);
+                    break;
+                case MdInlines.HtmlInline:
+                    break;
+                case MdInlines.ContainerInline nested:
+                    AppendPlainText(nested, builder);
+                    break;
             }
         }
 
@@ -1231,6 +1287,13 @@ internal static class MarkdownParser
                 return result;
             }
 
+            // A container that can hold a span marker takes the span pass; every other container (nearly all of them) keeps
+            // the plain path below, so that a document without spans is converted exactly as before
+            if (MayHoldSpan(container) && TryConvertSpans(container, result))
+            {
+                return result;
+            }
+
             // Pandoc attributes after an image in running text ({width=50%}) belong to the image, which is not placed, so
             // they are dropped with it instead of being written as text
             var afterImage = false;
@@ -1249,6 +1312,284 @@ internal static class MarkdownParser
             }
 
             return result;
+        }
+
+        /// <summary>
+        ///     Tells whether the literal text of a container can hold the closing part of a span (<c>]{.</c>), which is the
+        ///     cheap test that keeps the span pass away from every container without one.
+        /// </summary>
+        /// <param name="container">The container.</param>
+        /// <returns><see langword="true"/> when consecutive literals of the container contain <c>]{.</c>.</returns>
+        private static bool MayHoldSpan(MdInlines.ContainerInline container)
+        {
+            var tail = string.Empty;
+            return HoldsMarker(container, ref tail);
+        }
+
+        /// <summary>
+        ///     Looks for the closing part of a span in the literals of a container, including those inside a bracket that
+        ///     Markdig left open (a <c>LinkDelimiterInline</c> holds everything after an unmatched <c>[</c>).
+        /// </summary>
+        /// <param name="container">The container.</param>
+        /// <param name="tail">The last characters of the literal before, which a marker may begin in.</param>
+        /// <returns><see langword="true"/> when a marker was found.</returns>
+        private static bool HoldsMarker(MdInlines.ContainerInline container, ref string tail)
+        {
+            foreach (var inline in container)
+            {
+                if (inline is MdInlines.LiteralInline literal)
+                {
+                    var text = tail + literal.Content.ToString();
+                    if (text.Contains("]{.", StringComparison.Ordinal))
+                    {
+                        return true;
+                    }
+
+                    tail = text.Length > 2 ? text[^2..] : text;
+                }
+                else if (inline is MdInlines.LinkDelimiterInline delimiter)
+                {
+                    tail = string.Empty;
+                    if (HoldsMarker(delimiter, ref tail))
+                    {
+                        return true;
+                    }
+                }
+                else
+                {
+                    tail = string.Empty;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        ///     One character of the text of a container, or one inline that is not text, for the span pass.
+        /// </summary>
+        /// <param name="Char">The character; ignored for an inline.</param>
+        /// <param name="Inert">Whether the character can never be a bracket of a span (an escaped character).</param>
+        /// <param name="Node">The Markdig inline, or <see langword="null"/> for a character.</param>
+        private readonly record struct SpanAtom(char Char, bool Inert, MdInlines.Inline? Node);
+
+        /// <summary>
+        ///     A span that the pass found: where it opens and closes, where its marker ends, and its class.
+        /// </summary>
+        /// <param name="Close">The index of the closing bracket.</param>
+        /// <param name="End">The index of the last character of the marker <c>{.class}</c>.</param>
+        /// <param name="ClassName">The class name.</param>
+        private readonly record struct SpanMatch(int Close, int End, string ClassName);
+
+        /// <summary>
+        ///     Converts the inlines of a container that holds <c>[text]{.class}</c> markers into model inlines with spans.
+        /// </summary>
+        /// <remarks>
+        ///     <para>
+        ///         The pass works on the siblings of one container: the characters of the literals and the other inlines
+        ///         (emphasis, code, links) in order. A <c>[</c> opens a span, and a <c>]</c> followed by <c>{.class}</c> closes the
+        ///         nearest opener that is still open; a span may hold emphasis, code, links, and other spans. A bracket that is
+        ///         escaped, one without its partner, and an empty <c>[]{.class}</c> stay text. Markdig's own generic attributes
+        ///         are not used, because they would swallow every <c>{field}</c> that a document writes.
+        ///     </para>
+        ///     <para>
+        ///         Nothing is converted until a span is found, so a container whose markers turn out to be text is converted
+        ///         by the plain path without any inline having been converted twice.
+        ///     </para>
+        /// </remarks>
+        /// <param name="container">The container.</param>
+        /// <param name="output">Receives the converted inlines.</param>
+        /// <returns><see langword="true"/> when at least one span was found; otherwise nothing was written.</returns>
+        private bool TryConvertSpans(MdInlines.ContainerInline container, List<IInline> output)
+        {
+            var atoms = new List<SpanAtom>();
+            var afterImage = false;
+            CollectAtoms(container, atoms, ref afterImage);
+            var matches = FindSpans(atoms);
+            if (matches.Count == 0)
+            {
+                return false;
+            }
+
+            BuildSpans(atoms, 0, atoms.Count, matches, output);
+            return true;
+        }
+
+        /// <summary>
+        ///     Turns the children of a container into atoms: every character of a literal, and every other inline as one atom.
+        ///     A bracket that Markdig left open is written back as its characters followed by what it holds, so that the text
+        ///     inside it takes part in the pass like any other.
+        /// </summary>
+        /// <param name="container">The container.</param>
+        /// <param name="atoms">Receives the atoms.</param>
+        /// <param name="afterImage">Whether the inline before was an image, whose attributes in braces are dropped.</param>
+        private static void CollectAtoms(MdInlines.ContainerInline container, List<SpanAtom> atoms, ref bool afterImage)
+        {
+            foreach (var inline in container)
+            {
+                if (inline is MdInlines.LiteralInline literal)
+                {
+                    var text = literal.Content.ToString();
+
+                    // The attributes after an image belong to the image, as on the plain path
+                    if (afterImage && text.StartsWith('{') && text.IndexOf('}', StringComparison.Ordinal) is var close and > 0)
+                    {
+                        text = text[(close + 1)..];
+                    }
+
+                    afterImage = false;
+                    for (var i = 0; i < text.Length; i++)
+                    {
+                        atoms.Add(new SpanAtom(text[i], i == 0 && literal.IsFirstCharacterEscaped, null));
+                    }
+                }
+                else if (inline is MdInlines.LinkDelimiterInline delimiter)
+                {
+                    afterImage = false;
+                    atoms.AddRange(delimiter.ToLiteral().Select(c => new SpanAtom(c, false, null)));
+                    CollectAtoms(delimiter, atoms, ref afterImage);
+                }
+                else
+                {
+                    afterImage = inline is MdInlines.LinkInline { IsImage: true };
+                    atoms.Add(new SpanAtom('\0', true, inline));
+                }
+            }
+        }
+
+        /// <summary>
+        ///     Finds the spans among the atoms of a container.
+        /// </summary>
+        /// <param name="atoms">The characters and inlines.</param>
+        /// <returns>The spans by the index of their opening bracket.</returns>
+        private static Dictionary<int, SpanMatch> FindSpans(List<SpanAtom> atoms)
+        {
+            var matches = new Dictionary<int, SpanMatch>();
+            var open = new Stack<int>();
+            var i = 0;
+            while (i < atoms.Count)
+            {
+                var atom = atoms[i];
+                if (atom.Node is null && !atom.Inert && atom.Char == '[')
+                {
+                    open.Push(i);
+                }
+                else if (atom.Node is null && !atom.Inert && atom.Char == ']' && open.Count > 0)
+                {
+                    var opener = open.Pop();
+                    if (i > opener + 1 && TryReadMarker(atoms, i + 1, out var className, out var end))
+                    {
+                        matches[opener] = new SpanMatch(i, end, className);
+                        i = end;
+                    }
+                }
+
+                i++;
+            }
+
+            return matches;
+        }
+
+        /// <summary>
+        ///     Reads <c>{.class}</c> at an atom index.
+        /// </summary>
+        /// <param name="atoms">The characters and inlines.</param>
+        /// <param name="start">The index of the opening brace.</param>
+        /// <param name="className">Receives the class name.</param>
+        /// <param name="end">Receives the index of the closing brace.</param>
+        /// <returns><see langword="true"/> when a valid marker starts at the index.</returns>
+        private static bool TryReadMarker(List<SpanAtom> atoms, int start, out string className, out int end)
+        {
+            className = string.Empty;
+            end = start;
+            if (start + 2 >= atoms.Count || !IsPlain(atoms[start], '{') || !IsPlain(atoms[start + 1], '.'))
+            {
+                return false;
+            }
+
+            var name = new StringBuilder();
+            for (var i = start + 2; i < atoms.Count; i++)
+            {
+                if (atoms[i].Node is not null)
+                {
+                    return false;
+                }
+
+                if (atoms[i].Char == '}')
+                {
+                    className = name.ToString();
+                    end = i;
+                    return Theming.FieldTemplate.IsClassName(className);
+                }
+
+                name.Append(atoms[i].Char);
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        ///     Tells whether an atom is a given character that is not an inline.
+        /// </summary>
+        /// <param name="atom">The atom.</param>
+        /// <param name="value">The character.</param>
+        /// <returns><see langword="true"/> when the atom is that character.</returns>
+        private static bool IsPlain(SpanAtom atom, char value) => atom.Node is null && atom.Char == value;
+
+        /// <summary>
+        ///     Converts a range of atoms into model inlines, turning the spans that were found into <see cref="Span"/> inlines.
+        /// </summary>
+        /// <param name="atoms">The characters and inlines.</param>
+        /// <param name="from">The first index of the range.</param>
+        /// <param name="to">The index after the range.</param>
+        /// <param name="matches">The spans by the index of their opening bracket.</param>
+        /// <param name="output">Receives the converted inlines.</param>
+        private void BuildSpans(List<SpanAtom> atoms, int from, int to, Dictionary<int, SpanMatch> matches, List<IInline> output)
+        {
+            var text = new StringBuilder();
+            void Flush()
+            {
+                AddText(output, text.ToString());
+                text.Clear();
+            }
+
+            var i = from;
+            while (i < to)
+            {
+                var atom = atoms[i];
+                if (atom.Node is { } node)
+                {
+                    Flush();
+                    var converted = new List<IInline>();
+                    ConvertInline(node, converted);
+                    foreach (var inline in converted)
+                    {
+                        if (inline is TextRun run)
+                        {
+                            AddText(output, run.Text);
+                        }
+                        else
+                        {
+                            output.Add(inline);
+                        }
+                    }
+                }
+                else if (matches.TryGetValue(i, out var match))
+                {
+                    Flush();
+                    var content = new List<IInline>();
+                    BuildSpans(atoms, i + 1, match.Close, matches, content);
+                    output.Add(new Span(match.ClassName, content));
+                    i = match.End;
+                }
+                else
+                {
+                    text.Append(atom.Char);
+                }
+
+                i++;
+            }
+
+            Flush();
         }
 
         /// <summary>

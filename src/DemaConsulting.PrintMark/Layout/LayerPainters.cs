@@ -221,7 +221,7 @@ internal static class LayerPainters
             return 0;
         }
 
-        return height + (slots.Rule is { } rule ? (rule.Offset ?? RulePadding) + rule.Thickness + RulePadding : 0);
+        return height + (slots.Rule is { } rule ? (rule.Offset ?? RulePadding) + rule.Thickness + (rule.ContentGap ?? RulePadding) : 0);
     }
 
     /// <summary>
@@ -262,10 +262,11 @@ internal static class LayerPainters
     /// <param name="face">The face it is drawn with.</param>
     /// <param name="size">The font size.</param>
     /// <param name="width">The available width.</param>
+    /// <param name="letterSpacing">The extra space after every character in points; 0 for none.</param>
     /// <returns>The text itself when it fits, otherwise its longest prefix that fits together with an ellipsis.</returns>
-    public static string FitToWidth(string text, FontFace face, double size, double width)
+    public static string FitToWidth(string text, FontFace face, double size, double width, double letterSpacing = 0)
     {
-        if (face.Measure(text, size) <= width + Tolerance)
+        if (TextMeasure.Width(face, text, size, letterSpacing) <= width + Tolerance)
         {
             return text;
         }
@@ -276,13 +277,234 @@ internal static class LayerPainters
         {
             runes.RemoveAt(runes.Count - 1);
             var candidate = string.Concat(runes.Select(rune => rune.ToString())).TrimEnd() + Ellipsis;
-            if (face.Measure(candidate, size) <= width + Tolerance)
+            if (TextMeasure.Width(face, candidate, size, letterSpacing) <= width + Tolerance)
             {
                 return candidate;
             }
         }
 
         return string.Empty;
+    }
+
+    /// <summary>
+    ///     A stretch of one cell line in one style: the text and everything the renderer needs to draw and measure it.
+    /// </summary>
+    /// <param name="Text">The showable text.</param>
+    /// <param name="Face">The font face.</param>
+    /// <param name="Size">The font size in points.</param>
+    /// <param name="Color">The text color.</param>
+    /// <param name="Background">The color of a panel behind the text, or <see langword="null"/> for none.</param>
+    /// <param name="LetterSpacing">The extra space after every character in points.</param>
+    private sealed record CellSegment(string Text, FontFace Face, double Size, Rgb Color, Rgb? Background, double LetterSpacing)
+    {
+        /// <summary>
+        ///     Gets the width of the text as it is drawn, with its letter spacing.
+        /// </summary>
+        public double Width => TextMeasure.Width(Face, Text, Size, LetterSpacing);
+    }
+
+    /// <summary>
+    ///     One line of a header or footer cell: its stretches in their styles, from left to right.
+    /// </summary>
+    /// <param name="Segments">The segments; one for a line without a span.</param>
+    private sealed record CellLine(IReadOnlyList<CellSegment> Segments)
+    {
+        /// <summary>
+        ///     Gets the width of the line: the sum of the widths of its segments.
+        /// </summary>
+        public double Width => Segments.Sum(segment => segment.Width);
+    }
+
+    /// <summary>
+    ///     Makes the line of a cell: the template is split into its spans, the fields of every piece are expanded, white space
+    ///     is folded across the pieces, and each piece is made showable in its own face.
+    /// </summary>
+    /// <param name="line">The line as written, which may hold <c>[text]{.class}</c>.</param>
+    /// <param name="style">The text style of the cell.</param>
+    /// <param name="face">The face of the cell style.</param>
+    /// <param name="theme">The theme whose spans name the classes.</param>
+    /// <param name="fields">The field values of the page.</param>
+    /// <param name="context">The shared context.</param>
+    /// <returns>The line, or <see langword="null"/> when it has no text.</returns>
+    private static CellLine? MakeCellLine(string line, TextStyle style, FontFace face, Theme theme, PageFieldContext fields, FurnitureContext context)
+    {
+        var pieces = FieldTemplate.SplitSpans(line);
+        if (pieces is [{ Class: null }])
+        {
+            // The fields come from the author, so the result is made showable and kept on one line
+            var expanded = FieldTemplate.Expand(line, fields, context.Diagnostics, "page furniture");
+            var text = context.MakeShowable(face, TextTransforms.Apply(CollapseWhitespace(expanded), style.Transform));
+            return text.Length > 0 ? new CellLine([new CellSegment(text, face, style.Size, style.Color, null, style.LetterSpacing)]) : null;
+        }
+
+        var baseRun = new RunStyle(face, style.Size, style.Color, false, false, null, null, style.Transform, style.LetterSpacing);
+        var runs = new List<RunStyle>(pieces.Count);
+        var raw = new List<string>(pieces.Count);
+        foreach (var piece in pieces)
+        {
+            runs.Add(SpanRun(baseRun, piece.Class, theme, context));
+            raw.Add(FieldTemplate.Expand(piece.Text, fields, context.Diagnostics, "page furniture"));
+        }
+
+        var collapsed = CollapseAcross(raw);
+        var segments = new List<CellSegment>();
+        for (var i = 0; i < collapsed.Length; i++)
+        {
+            if (collapsed[i].Length == 0)
+            {
+                continue;
+            }
+
+            var shown = context.MakeShowable(runs[i].Face, TextTransforms.Apply(collapsed[i], runs[i].Transform));
+            if (shown.Length > 0)
+            {
+                segments.Add(new CellSegment(shown, runs[i].Face, runs[i].Size, runs[i].Color, runs[i].Background, runs[i].LetterSpacing));
+            }
+        }
+
+        return segments.Count > 0 ? new CellLine(segments) : null;
+    }
+
+    /// <summary>
+    ///     Finds the style of the text of a span: the style of the surrounding text with the character style applied.
+    /// </summary>
+    /// <param name="run">The style of the surrounding text.</param>
+    /// <param name="className">The class of the span, or <see langword="null"/> for text outside a span.</param>
+    /// <param name="theme">The theme whose <c>styles.spans</c> names the classes.</param>
+    /// <param name="context">The shared context, which receives the report of a class that is not defined.</param>
+    /// <returns>The style; the given one for text outside a span and for a class that is not defined.</returns>
+    internal static RunStyle SpanRun(RunStyle run, string? className, Theme theme, FurnitureContext context)
+    {
+        if (className is null)
+        {
+            return run;
+        }
+
+        if (theme.Spans.TryGetValue(className, out var span))
+        {
+            return BlockLayouter.ApplySpan(context.Fonts, run, span);
+        }
+
+        context.Diagnostics.Add(new Diagnostic(
+            DiagnosticSeverity.Warning,
+            DiagnosticCodes.SpanClassUnknown,
+            $"The span class '{className}' is not defined under 'styles.spans' of the theme; the text was drawn without it.",
+            null,
+            null));
+        return run;
+    }
+
+    /// <summary>
+    ///     Folds the white space of the pieces of one line as <see cref="CollapseWhitespace"/> does for one text: every run of
+    ///     white space becomes one space, which stays with the piece where the run began, and the ends of the line are trimmed.
+    /// </summary>
+    /// <param name="texts">The expanded text of each piece.</param>
+    /// <returns>The folded text of each piece.</returns>
+    private static string[] CollapseAcross(IReadOnlyList<string> texts)
+    {
+        var builders = texts.Select(_ => new StringBuilder()).ToArray();
+        var pending = -1;
+        var any = false;
+        for (var i = 0; i < texts.Count; i++)
+        {
+            foreach (var rune in texts[i].EnumerateRunes())
+            {
+                if (FontLibrary.IsBreakingWhitespace(rune))
+                {
+                    if (any && pending < 0)
+                    {
+                        pending = i;
+                    }
+                }
+                else
+                {
+                    if (pending >= 0)
+                    {
+                        builders[pending].Append(' ');
+                        pending = -1;
+                    }
+
+                    builders[i].Append(rune);
+                    any = true;
+                }
+            }
+        }
+
+        return [.. builders.Select(builder => builder.ToString())];
+    }
+
+    /// <summary>
+    ///     Shortens a cell line with an ellipsis until it fits a width, cutting from the end across its segments; the
+    ///     ellipsis takes the style of the last segment that is kept.
+    /// </summary>
+    /// <param name="line">The line.</param>
+    /// <param name="width">The available width.</param>
+    /// <returns>The line itself when it fits, otherwise its longest prefix that fits together with an ellipsis; no segments when nothing fits.</returns>
+    private static CellLine FitCellLine(CellLine line, double width)
+    {
+        if (line.Segments.Count == 1)
+        {
+            var only = line.Segments[0];
+            var text = FitToWidth(only.Text, only.Face, only.Size, width, only.LetterSpacing);
+            if (text.Length == 0)
+            {
+                return new CellLine([]);
+            }
+
+            return text == only.Text ? line : new CellLine([only with { Text = text }]);
+        }
+
+        if (line.Width <= width + Tolerance)
+        {
+            return line;
+        }
+
+        var kept = line.Segments.ToList();
+        while (kept.Count > 0)
+        {
+            var runes = kept[^1].Text.EnumerateRunes().ToList();
+            runes.RemoveAt(runes.Count - 1);
+            if (runes.Count == 0)
+            {
+                kept.RemoveAt(kept.Count - 1);
+            }
+            else
+            {
+                kept[^1] = kept[^1] with { Text = string.Concat(runes.Select(rune => rune.ToString())) };
+            }
+
+            var candidate = kept.ToList();
+            while (candidate.Count > 0)
+            {
+                var trimmed = candidate[^1].Text.TrimEnd();
+                if (trimmed.Length == 0)
+                {
+                    candidate.RemoveAt(candidate.Count - 1);
+                }
+                else
+                {
+                    candidate[^1] = candidate[^1] with { Text = trimmed };
+                    break;
+                }
+            }
+
+            if (candidate.Count > 0)
+            {
+                candidate[^1] = candidate[^1] with { Text = candidate[^1].Text + Ellipsis };
+            }
+            else
+            {
+                candidate.Add(line.Segments[0] with { Text = Ellipsis });
+            }
+
+            var result = new CellLine(candidate);
+            if (result.Width <= width + Tolerance)
+            {
+                return result;
+            }
+        }
+
+        return new CellLine([]);
     }
 
     /// <summary>
@@ -375,7 +597,8 @@ internal static class LayerPainters
         List<PlacedItem> items)
     {
         var role = layer.IsFooter ? ItemRole.Footer : ItemRole.Header;
-        var cells = new List<(SlotCell Cell, int Position, TextStyle Style, FontFace Face, List<string> Lines)>();
+        var theme = context.Theme;
+        var cells = new List<(SlotCell Cell, int Position, TextStyle Style, FontFace Face, List<CellLine> Lines)>();
         var position = 0;
         foreach (var cell in new[] { layer.Row.Left, layer.Row.Center, layer.Row.Right })
         {
@@ -383,15 +606,12 @@ internal static class LayerPainters
             {
                 var style = StyleText(cell.Style ?? layer.Style, context);
                 var face = context.Fonts.Resolve(style.Family, style.Bold, style.Italic);
-                var lines = new List<string>();
+                var lines = new List<CellLine>();
                 foreach (var line in cell.Lines)
                 {
-                    // The fields come from the author, so the result is made showable and kept on one line
-                    var expanded = FieldTemplate.Expand(line, fields, context.Diagnostics, "page furniture");
-                    var text = context.MakeShowable(face, TextTransforms.Apply(CollapseWhitespace(expanded), style.Transform));
-                    if (text.Length > 0)
+                    if (MakeCellLine(line, style, face, theme, fields, context) is { } cellLine)
                     {
-                        lines.Add(text);
+                        lines.Add(cellLine);
                     }
                 }
 
@@ -420,8 +640,8 @@ internal static class LayerPainters
         var extra = cells.Select(c => c.Cell.Box is { } box ? box.Padding.Left + box.Padding.Right : 0).ToArray();
         var natural = cells
             .Select((c, i) => c.Cell.Box is { } box
-                ? box.Width ?? Math.Max(box.MinWidth, c.Lines.Max(line => c.Face.Measure(line, c.Style.Size)) + extra[i])
-                : c.Lines.Max(line => c.Face.Measure(line, c.Style.Size)))
+                ? box.Width ?? Math.Max(box.MinWidth, c.Lines.Max(line => line.Width) + extra[i])
+                : c.Lines.Max(line => line.Width))
             .ToArray();
         var minimum = cells.Select((c, i) => c.Cell.Box is { } box ? Math.Min(box.MinWidth, natural[i]) : 0).ToArray();
         var limits = AllocateWidths(natural, minimum, rowFrame.Width - (CellGap * (cells.Count - 1)));
@@ -463,13 +683,13 @@ internal static class LayerPainters
             var textTop = cellTop + (box is null ? 0 : padding.Top + Math.Max(0, (boxHeight - padding.Top - padding.Bottom - linesHeight) / 2));
             for (var k = 0; k < lines.Count; k++)
             {
-                var text = FitToWidth(lines[k], face, style.Size, outer - (box is null ? 0 : padding.Left + padding.Right));
-                if (text.Length == 0)
+                var fitted = FitCellLine(lines[k], outer - (box is null ? 0 : padding.Left + padding.Right));
+                if (fitted.Segments.Count == 0)
                 {
                     continue;
                 }
 
-                var width = face.Measure(text, style.Size);
+                var width = fitted.Width;
 
                 // The alignment of the cell (else its position) places each line inside the width the cell is given; a
                 // boxed cell works inside its padding and is centered unless it says otherwise
@@ -489,8 +709,15 @@ internal static class LayerPainters
                 });
                 var lineTop = textTop + (k * lineHeight);
                 var baseline = lineTop + face.BaselineOffset(style.Size, lineHeight);
-                var run = new PlacedRun(text, face, style.Size, style.Color, x, width, false, false, null, null);
-                items.Add(new PlacedText(new Area(x, lineTop, width, lineHeight), baseline, [run], 0, role, null));
+                var runs = new List<PlacedRun>(fitted.Segments.Count);
+                var runX = x;
+                foreach (var segment in fitted.Segments)
+                {
+                    runs.Add(new PlacedRun(segment.Text, segment.Face, segment.Size, segment.Color, runX, segment.Width, false, false, segment.Background, null, segment.LetterSpacing));
+                    runX += segment.Width;
+                }
+
+                items.Add(new PlacedText(new Area(x, lineTop, width, lineHeight), baseline, runs, 0, role, null));
             }
 
             if (cell.Rule is { } rule)

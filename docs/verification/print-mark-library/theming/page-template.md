@@ -92,3 +92,14 @@ documented one is a failure.
   two orphan lines.
 - `PageTemplate_Defaults_PartTemplates_NameTheBuiltInMasters`: body, cover, toc, and back-cover are the default masters,
   and there is no blank master.
+- `PageTemplate_HeadingNumbering_Gap_DefaultsToNullAndComparesByContent` (`PrintMark-PageTemplate-HeadingNumberGap`):
+  the numbering has no gap by default, the number format is the same with and without a gap, a gap gives a distance for
+  each level (the last for the deeper levels) from a private copy of its lengths, two gaps with the same lengths are
+  equal with the same hash code, and an empty list and a null list are rejected.
+- `PageTemplate_RuleSpec_ContentGap_DefaultsToNull` (`PrintMark-PageTemplate-RuleContentGap`): a rule has no content gap
+  unless given, a gap of zero is a gap and makes the rule unequal to one without, and a rule built with the original
+  members equals one with a null gap.
+- `PageTemplate_SignatoriesLayer_LayoutAndRows_DefaultToNullAndAreCopied`
+  (`PrintMark-PageTemplate-SignatoriesLayerLayout`): a signatories layer has no layout and no rows unless given, copies
+  the rows it is given (a row added later is not in the layer), keeps the rows of a `with` expression as a copy, cannot
+  be changed through its list interface, and rejects a list that holds a null row.

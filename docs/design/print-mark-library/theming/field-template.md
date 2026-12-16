@@ -41,6 +41,8 @@ The late fields are `page`, `page.number`, `pages`, `pages.total`, `physical-pag
   `{theme}` is still an ordinary metadata key.
 - `{name|default}` uses the default when the field is missing or empty; `{name|}` is an empty default, which is silent.
 - `{{` and `}}` are literal braces.
+- `[text]{.class}` marks `text` with the character style `class` (see *Spans* below). The markers are not fields: they
+  are split off with `SplitSpans` before the fields of each piece are expanded.
 
 #### Key Methods
 
@@ -69,6 +71,21 @@ default is reported as information (a warning when the context is strict); a val
 `none` in the metadata, or a wildcard of only such values, or a constant written as `none` or as an empty text) is a
 deliberate choice and is not reported. A constant that is not defined is reported with the code for a missing field and
 a message that names the constant and tells the author to define it under `constants` or to give a default.
+
+##### FieldTemplate.SplitSpans(template) and FieldTemplate.IsClassName(name)
+
+`SplitSpans` cuts a template into `TemplateSpan` pieces (the text, still holding its fields, and the class or null) at
+the markers of spans, `[text]{.class}`, and returns the whole template as one piece when it holds none (the common case,
+which costs one search for `]{.`). It runs before any field is expanded, on the template and never on a value, so that
+the metadata of a document cannot write a span. The scan walks the template once: a doubled brace is skipped as a pair,
+a field (`{` up to the next `}`) is skipped whole (a bracket in the default of a field means nothing), `[` remembers the
+closest opener, and `]` followed by `{.class}` closes the span of that opener when the span has text and the class is
+valid (a letter followed by letters, digits, underscores, and hyphens; `IsClassName`). Everything else stays text: a
+bracket without a partner, an empty `[]{.class}`, a marker without an opener, a gap before the braces, and an invalid
+class. The closest opener wins, so spans do not nest in a template (`[a [b]{.x}` is the text `[a ` and a span `b`), and
+a marker is never found inside a doubled brace (`]{{.x}}` is text). The callers expand each piece with `Expand` and make
+it showable in its own style; the pieces of one line are measured, folded, and placed as one line (see *PageLayerPainter
+Design*).
 
 #### Error Handling
 

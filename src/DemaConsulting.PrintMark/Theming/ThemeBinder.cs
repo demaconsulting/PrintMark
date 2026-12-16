@@ -19,15 +19,17 @@ namespace DemaConsulting.PrintMark.Theming;
 ///     <para>
 ///         Honored in this release: <c>palette</c>, <c>fonts</c>, <c>typography</c>, <c>heading-numbers</c>,
 ///         <c>styles</c> (heading, body, code, quote, list, rule, link, furniture, and custom styles, with the
-///         <c>text-transform</c> of the text styles and the <c>indent</c> of the table of contents levels),
-///         <c>navigation</c> (bookmarks and the table of contents with page numbers on or off and a connector),
+///         <c>text-transform</c> and <c>letter-spacing</c> of the text styles, the <c>indent</c> of the table of contents
+///         levels, the <c>inline-code</c> size and color, the <c>line-height</c> of lists, and the character styles of
+///         <c>spans</c> that <c>[text]{.class}</c> names),
+///         <c>navigation</c> (bookmarks and the table of contents with page numbers on or off, a connector, and a number gap),
 ///         <c>constants</c> (fixed texts that fields read as <c>{theme.name}</c>),
 ///         <c>defaults.parts</c>, and <c>page-templates</c> (size, orientation, margins with mirror and gutter, style,
-///         header and footer distances, header and footer slot sets with cell boxes, rules, and vertical alignment,
+///         header and footer distances, header and footer slot sets with cell boxes, rules (with the gap to the content),
+///         and vertical alignment,
 ///         <c>content.valign</c> and
 ///         <c>content: none</c>, template-scoped <c>styles</c>, <c>background</c>, and <c>layers</c> of the kinds rect,
-///         image, text, rule, and watermark). Ignored with a warning: <c>content.columns</c> and
-///         <c>letter-spacing</c>.
+///         image, text, rule, and watermark). Ignored with a warning: <c>content.columns</c>.
 ///     </para>
 /// </remarks>
 internal sealed class ThemeBinder
@@ -112,6 +114,12 @@ internal sealed class ThemeBinder
     private readonly Theme _baseline = BuiltInTheme.Create(PageSize.Letter);
 
     /// <summary>
+    ///     The texts of the theme that may name span classes but are read before the classes are: the signatory titles and
+    ///     group texts, checked against <c>styles.spans</c> once the styles are read.
+    /// </summary>
+    private readonly List<(YamlNode Node, string Text)> _pendingSpanTexts = [];
+
+    /// <summary>
     ///     Initializes a new instance of the <see cref="ThemeBinder"/> class.
     /// </summary>
     /// <param name="diagnostics">Receives the problems.</param>
@@ -158,6 +166,10 @@ internal sealed class ThemeBinder
         var styles = root.Find("styles")?.Value is { } stylesNode ? _binder.AsMap(stylesNode, "'styles'") : null;
         var theme = _baseline with { Typography = typography, HeadingNumbers = numbering, NumberHeadings = numbering.Enabled, Navigation = navigation, Signatories = signatories, Revisions = revisions, Constants = constants, Fonts = new Dictionary<string, FontSpec>(_fonts, StringComparer.OrdinalIgnoreCase) };
         theme = ReadStyles(theme, styles);
+        foreach (var (node, text) in _pendingSpanTexts)
+        {
+            CheckSpanClasses(text, node, theme.Spans);
+        }
         if (typography.Justify)
         {
             theme = theme with { Body = theme.Body with { Alignment = TextAlignment.Justify } };
@@ -336,11 +348,99 @@ internal sealed class ThemeBinder
             return result;
         }
 
-        _binder.CheckKeys(map, ["format", "depth", "enabled"], "'heading-numbers'");
+        _binder.CheckKeys(map, ["format", "depth", "enabled", "gap"], "'heading-numbers'");
         return new HeadingNumbering(
             map.Find("enabled") is { } enabled ? _binder.AsBool(enabled.Value, "'enabled'") ?? result.Enabled : result.Enabled,
             map.Find("format") is { } format ? _binder.AsText(format.Value, "'format'") ?? result.Format : result.Format,
-            map.Find("depth") is { } depth ? _binder.AsInt(depth.Value, "'depth'", 1, 6) ?? result.Depth : result.Depth);
+            map.Find("depth") is { } depth ? _binder.AsInt(depth.Value, "'depth'", 1, 6) ?? result.Depth : result.Depth,
+            map.Find("gap") is { } gap ? ReadLevelGaps(gap.Value, "'gap' of 'heading-numbers'") ?? result.Gap : result.Gap);
+    }
+
+    /// <summary>
+    ///     Reads a distance per level: one absolute length, or a list of one to six of them (a level beyond the list
+    ///     takes the last one).
+    /// </summary>
+    /// <remarks>
+    ///     A percentage or an <c>em</c>, a negative length, a length beyond 200 points, an empty list, and a list of more
+    ///     than six are each reported with file and line (every wrong member of a list is reported).
+    /// </remarks>
+    /// <param name="node">The value of the key.</param>
+    /// <param name="what">Names the value in messages.</param>
+    /// <returns>The distances, or <see langword="null"/> after a problem was reported.</returns>
+    private LevelGaps? ReadLevelGaps(YamlNode node, string what)
+    {
+        var items = node is YamlSequence sequence ? sequence.Items : [node];
+        if (items.Count is < 1 or > 6)
+        {
+            _binder.Error(node, $"{what} must be one length or a list of one to six lengths, one for each level.");
+            return null;
+        }
+
+        var values = new List<double>();
+        var valid = true;
+        foreach (var item in items)
+        {
+            if (AbsolutePoints(item, what, 0, MaxLevelGap) is { } points)
+            {
+                values.Add(points);
+            }
+            else
+            {
+                valid = false;
+            }
+        }
+
+        return valid ? new LevelGaps(values) : null;
+    }
+
+    /// <summary>
+    ///     The largest distance in points that a number gap may have.
+    /// </summary>
+    private const double MaxLevelGap = 200;
+
+    /// <summary>
+    ///     The least letter spacing in points.
+    /// </summary>
+    private const double MinLetterSpacing = -5;
+
+    /// <summary>
+    ///     The largest letter spacing in points.
+    /// </summary>
+    private const double MaxLetterSpacing = 50;
+
+    /// <summary>
+    ///     Reads the <c>letter-spacing</c> of a style: a number of points, or a length in points, millimeters, centimeters,
+    ///     inches, or <c>em</c> (the font size of the style that states it).
+    /// </summary>
+    /// <remarks>
+    ///     A percentage, a text that is not a length, and a value outside -5pt to 50pt are reported with file and line, and
+    ///     the inherited value stays.
+    /// </remarks>
+    /// <param name="map">The map of the style.</param>
+    /// <param name="fontSize">The font size of the style in points, which an <c>em</c> is of.</param>
+    /// <param name="baseline">The spacing that is kept when the key is missing or wrong.</param>
+    /// <returns>The letter spacing in points.</returns>
+    private double ReadLetterSpacing(YamlMap map, double fontSize, double baseline)
+    {
+        if (map.Find("letter-spacing") is not { } entry)
+        {
+            return baseline;
+        }
+
+        if (entry.Value is YamlScalar scalar && Length.TryParse(scalar.Value, out var length) && length.Unit != LengthUnit.Percent)
+        {
+            var points = length.ToPoints(0, fontSize);
+            if (points >= MinLetterSpacing && points <= MaxLetterSpacing)
+            {
+                return points;
+            }
+
+            _binder.Error(entry.Value, $"'letter-spacing' must be from -5pt to 50pt, not '{scalar.Value}'.");
+            return baseline;
+        }
+
+        _binder.Error(entry.Value, "'letter-spacing' must be a number of points or a length such as 0.5pt, 0.08em, or 0.2mm (not a percentage).");
+        return baseline;
     }
 
     /// <summary>
@@ -372,7 +472,7 @@ internal sealed class ThemeBinder
 
         if (map.Find("toc")?.Value is { } tocNode && _binder.AsMap(tocNode, "'navigation.toc'") is { } toc)
         {
-            _binder.CheckKeys(toc, ["depth", "leader", "indent", "page-gap", "title", "page-numbers", "connector"], "'navigation.toc'");
+            _binder.CheckKeys(toc, ["depth", "leader", "indent", "page-gap", "title", "page-numbers", "connector", "number-gap"], "'navigation.toc'");
             var start = result.Toc;
             var leader = start.Leader;
             if (toc.Find("leader") is { } leaderEntry && _binder.AsText(leaderEntry.Value, "'leader'") is { } leaderText)
@@ -396,7 +496,8 @@ internal sealed class ThemeBinder
                     toc.Find("page-gap") is { } gap ? Number(gap.Value, "'page-gap'", 0, 200) ?? start.PageGap : start.PageGap,
                     toc.Find("title") is { } title ? _binder.AsText(title.Value, "'title'") ?? start.Title : start.Title,
                     toc.Find("page-numbers") is { } numbers ? _binder.AsBool(numbers.Value, "'page-numbers'") ?? start.PageNumbers : start.PageNumbers,
-                    toc.Find("connector") is { } connector ? ReadTocConnector(connector.Value, start.Connector) : start.Connector)
+                    toc.Find("connector") is { } connector ? ReadTocConnector(connector.Value, start.Connector) : start.Connector,
+                    toc.Find("number-gap") is { } numberGap ? ReadLevelGaps(numberGap.Value, "'number-gap'") ?? start.NumberGap : start.NumberGap)
             };
         }
 
@@ -534,7 +635,25 @@ internal sealed class ThemeBinder
     ///     The keys of the <c>signatories</c> section.
     /// </summary>
     private static readonly string[] SignatoryKeys =
-        ["title", "groups", "columns", "column-headers", "row-height", "group-heading-style", "empty-style", "line", "repeat-headings", "anchors", "signature-fields"];
+    [
+        "title", "groups", "columns", "column-headers", "row-height", "group-heading-style", "empty-style", "line", "repeat-headings", "anchors",
+        "signature-fields", "layout", "rows", "row-style", "signer-gap", "empty-text"
+    ];
+
+    /// <summary>
+    ///     The most row templates that one signer block may have.
+    /// </summary>
+    private const int MaxSignatoryRows = 8;
+
+    /// <summary>
+    ///     The largest <c>signer-gap</c> in points.
+    /// </summary>
+    private const double MaxSignerGap = 200;
+
+    /// <summary>
+    ///     The largest inset of the empty text in points.
+    /// </summary>
+    private const double MaxEmptyTextInset = 400;
 
     /// <summary>
     ///     Reads the <c>signatories</c> section: groups, columns, lines, anchors, and signature fields.
@@ -550,8 +669,13 @@ internal sealed class ThemeBinder
         }
 
         _binder.CheckKeys(map, SignatoryKeys, "'signatories'");
+        if (map.Find("title") is { Value: YamlScalar titleNode })
+        {
+            _pendingSpanTexts.Add((titleNode, titleNode.Value));
+        }
         var groups = map.Find("groups") is { } groupsEntry ? ReadSignatoryGroups(groupsEntry.Value) : null;
         var columns = map.Find("columns") is { } columnsEntry ? ReadColumns(columnsEntry.Value, "'signatories.columns'") : null;
+        var rows = map.Find("rows") is { } rowsEntry ? ReadSignatoryRows(rowsEntry.Value, "'signatories.rows'", true) : null;
         return result with
         {
             Title = map.Find("title") is { } title ? _binder.AsText(title.Value, "'title'") ?? result.Title : result.Title,
@@ -564,8 +688,183 @@ internal sealed class ThemeBinder
             Line = map.Find("line") is { } line ? ReadSignatoryLine(line.Value, result.Line) : result.Line,
             RepeatHeadings = map.Find("repeat-headings") is { } repeat ? _binder.AsBool(repeat.Value, "'repeat-headings'") ?? result.RepeatHeadings : result.RepeatHeadings,
             Anchors = map.Find("anchors") is { } anchors ? ReadAnchors(anchors.Value, result.Anchors) : result.Anchors,
-            Fields = map.Find("signature-fields") is { } fields ? ReadSignatureFields(fields.Value, result.Fields) : result.Fields
+            Fields = map.Find("signature-fields") is { } fields ? ReadSignatureFields(fields.Value, result.Fields) : result.Fields,
+            Layout = map.Find("layout") is { } layout ? ReadSignatoryLayout(layout.Value) ?? result.Layout : result.Layout,
+            Rows = rows ?? result.Rows,
+            RowStyle = map.Find("row-style") is { } rowStyle ? _binder.AsText(rowStyle.Value, "'row-style'") ?? result.RowStyle : result.RowStyle,
+            SignerGap = map.Find("signer-gap") is { } signerGap ? AbsolutePoints(signerGap.Value, "'signer-gap'", 0, MaxSignerGap) ?? result.SignerGap : result.SignerGap,
+            EmptyText = map.Find("empty-text") is { } emptyText ? ReadEmptyText(emptyText.Value, result.EmptyText) : result.EmptyText
         };
+    }
+
+    /// <summary>
+    ///     Reads the <c>layout</c> of the signatory blocks: <c>table</c> or <c>stacked</c>.
+    /// </summary>
+    /// <param name="node">The node to read.</param>
+    /// <returns>The layout, or <see langword="null"/> after a problem was reported.</returns>
+    private SignatoryLayout? ReadSignatoryLayout(YamlNode node)
+    {
+        switch (_binder.AsText(node, "'layout'"))
+        {
+            case "table":
+                return SignatoryLayout.Table;
+            case "stacked":
+                return SignatoryLayout.Stacked;
+            case null:
+                return null;
+            default:
+                _binder.Error(node, "'layout' of the signatories must be table or stacked.");
+                return null;
+        }
+    }
+
+    /// <summary>
+    ///     Reads the row templates of the stacked layout: a list of one to eight texts, each of which may hold fields, line
+    ///     tokens (<c>{signature-line:44ch}</c>), and character styles.
+    /// </summary>
+    /// <remarks>
+    ///     A list that is empty or longer than eight rows, a row that is not text or is empty, and a line token with a length
+    ///     that is not valid are each reported with file and line. A span class a row names is checked against the classes of
+    ///     the theme once the styles are read (theme-level rows) or at once (layers, whose theme is known).
+    /// </remarks>
+    /// <param name="node">The node to read.</param>
+    /// <param name="what">Names the value in messages.</param>
+    /// <param name="deferSpans">Whether the span classes are checked once the styles are read.</param>
+    /// <param name="spans">The classes to check against at once, when <paramref name="deferSpans"/> is false.</param>
+    /// <returns>The row templates, or <see langword="null"/> after a problem was reported.</returns>
+    private List<string>? ReadSignatoryRows(YamlNode node, string what, bool deferSpans, IReadOnlyDictionary<string, SpanStyle>? spans = null)
+    {
+        if (_binder.AsSequence(node, what) is not { } sequence)
+        {
+            return null;
+        }
+
+        if (sequence.Items.Count is < 1 or > MaxSignatoryRows)
+        {
+            _binder.Error(node, $"{what} must list one to {MaxSignatoryRows} row templates.");
+            return null;
+        }
+
+        var rows = new List<string>();
+        var valid = true;
+        foreach (var item in sequence.Items)
+        {
+            if (item is not YamlScalar { IsNone: false } scalar || string.IsNullOrWhiteSpace(scalar.Value))
+            {
+                _binder.Error(item, $"Every row of {what} must be a text such as \"{{name}}\" or \"{{signature-line:44ch}} {{date-line:16ch}}\".");
+                valid = false;
+                continue;
+            }
+
+            valid &= CheckLineTokens(scalar);
+            if (deferSpans)
+            {
+                _pendingSpanTexts.Add((scalar, scalar.Value));
+            }
+            else if (spans is not null)
+            {
+                CheckSpanClasses(scalar.Value, scalar, spans);
+            }
+
+            rows.Add(scalar.Value);
+        }
+
+        return valid ? rows : null;
+    }
+
+    /// <summary>
+    ///     Reports every line token of a row template whose length is not valid.
+    /// </summary>
+    /// <param name="scalar">The row template.</param>
+    /// <returns><see langword="true"/> when every line token is valid.</returns>
+    private bool CheckLineTokens(YamlScalar scalar)
+    {
+        var valid = true;
+        var text = scalar.Value;
+        var index = 0;
+        while (index < text.Length)
+        {
+            if (text[index] == '{' && index + 1 < text.Length && text[index + 1] == '{')
+            {
+                index += 2;
+            }
+            else if (text[index] == '{')
+            {
+                var end = text.IndexOf('}', index + 1);
+                if (end < 0)
+                {
+                    break;
+                }
+
+                if (SignatoryLineToken.TryParse(text.Substring(index + 1, end - index - 1), out _, out var problem) && problem is not null)
+                {
+                    _binder.Error(scalar, problem);
+                    valid = false;
+                }
+
+                index = end + 1;
+            }
+            else
+            {
+                index++;
+            }
+        }
+
+        return valid;
+    }
+
+    /// <summary>
+    ///     Reads the <c>empty-text</c> placement of the signatories: alignment, inset, and the columns that bound the area.
+    /// </summary>
+    /// <param name="node">The node to read.</param>
+    /// <param name="baseline">The values that anything the file leaves out keeps.</param>
+    /// <returns>The empty text placement.</returns>
+    private SignatoryEmptyText ReadEmptyText(YamlNode node, SignatoryEmptyText baseline)
+    {
+        if (_binder.AsMap(node, "'signatories.empty-text'") is not { } map)
+        {
+            return baseline;
+        }
+
+        _binder.CheckKeys(map, ["align", "inset", "columns"], "'signatories.empty-text'");
+        var align = baseline.Align;
+        if (map.Find("align") is { } alignEntry)
+        {
+            align = ReadAlign(alignEntry.Value, "'empty-text'") ?? align;
+        }
+
+        var left = baseline.InsetLeft;
+        var right = baseline.InsetRight;
+        if (map.Find("inset") is { } insetEntry)
+        {
+            if (insetEntry.Value is YamlMap insetMap)
+            {
+                _binder.CheckKeys(insetMap, ["left", "right"], "'inset' of 'signatories.empty-text'");
+                left = insetMap.Find("left") is { } leftEntry ? AbsolutePoints(leftEntry.Value, "'inset' left", 0, MaxEmptyTextInset) ?? left : 0;
+                right = insetMap.Find("right") is { } rightEntry ? AbsolutePoints(rightEntry.Value, "'inset' right", 0, MaxEmptyTextInset) ?? right : 0;
+            }
+            else if (AbsolutePoints(insetEntry.Value, "'inset' of 'signatories.empty-text'", 0, MaxEmptyTextInset) is { } both)
+            {
+                left = both;
+                right = both;
+            }
+        }
+
+        var columns = baseline.Columns;
+        if (map.Find("columns") is { } columnsEntry)
+        {
+            var names = _binder.AsTextList(columnsEntry.Value, "'columns' of 'signatories.empty-text'");
+            if (names is { Count: 2 } && names.All(name => name.Length > 0))
+            {
+                columns = names;
+            }
+            else if (names is not null)
+            {
+                _binder.Error(columnsEntry.Value, "'columns' of 'signatories.empty-text' must name the first and the last column of the area: two field names such as [name, role].");
+            }
+        }
+
+        return new SignatoryEmptyText(align, left, right, columns);
     }
 
     /// <summary>
@@ -605,6 +904,15 @@ internal sealed class ThemeBinder
             var key = entry.Find("key") is { } keyEntry ? _binder.AsText(keyEntry.Value, "'key'") ?? id : id;
             var heading = entry.Find("heading") is { } headingEntry ? _binder.AsText(headingEntry.Value, "'heading'") ?? id : char.ToUpperInvariant(id[0]) + id[1..];
             var empty = entry.Find("empty") is { } emptyEntry ? _binder.AsText(emptyEntry.Value, "'empty'") ?? "N/A" : "N/A";
+            if (entry.Find("heading") is { Value: YamlScalar headingNode })
+            {
+                _pendingSpanTexts.Add((headingNode, headingNode.Value));
+            }
+
+            if (entry.Find("empty") is { Value: YamlScalar emptyNode })
+            {
+                _pendingSpanTexts.Add((emptyNode, emptyNode.Value));
+            }
             var showEmpty = entry.Find("show-empty") is not { } showEntry || (_binder.AsBool(showEntry.Value, "'show-empty'") ?? true);
             groups.Add(new SignatoryGroup(id, key, heading, empty, showEmpty));
         }
@@ -683,12 +991,36 @@ internal sealed class ThemeBinder
             return baseline;
         }
 
-        _binder.CheckKeys(map, ["color", "width", "inset", "bottom-gap"], "'signatories.line'");
+        _binder.CheckKeys(map, ["color", "width", "inset", "bottom-gap", "style", "length", "drop"], "'signatories.line'");
         return new SignatoryLine(
             map.Find("color") is { } color ? Color(color.Value, "'color'") ?? baseline.Color : baseline.Color,
             map.Find("width") is { } width ? Number(width.Value, "'width'", 0.1, 20) ?? baseline.Width : baseline.Width,
             map.Find("inset") is { } inset ? Number(inset.Value, "'inset'", 0, 100) ?? baseline.Inset : baseline.Inset,
-            map.Find("bottom-gap") is { } gap ? Number(gap.Value, "'bottom-gap'", 0, 100) ?? baseline.BottomGap : baseline.BottomGap);
+            map.Find("bottom-gap") is { } gap ? Number(gap.Value, "'bottom-gap'", 0, 100) ?? baseline.BottomGap : baseline.BottomGap,
+            map.Find("style") is { } style ? ReadSignatoryLineStyle(style.Value) ?? baseline.Style : baseline.Style,
+            map.Find("length") is { } length ? AbsolutePoints(length.Value, "'length' of 'signatories.line'", 1, SignatoryLineToken.MaxPoints) ?? baseline.Length : baseline.Length,
+            map.Find("drop") is { } drop ? AbsolutePoints(drop.Value, "'drop' of 'signatories.line'", 0, 20) ?? baseline.Drop : baseline.Drop);
+    }
+
+    /// <summary>
+    ///     Reads the <c>style</c> of the signature and date lines of the stacked layout: <c>rule</c> or <c>underscore</c>.
+    /// </summary>
+    /// <param name="node">The node to read.</param>
+    /// <returns>The style, or <see langword="null"/> after a problem was reported.</returns>
+    private SignatoryLineStyle? ReadSignatoryLineStyle(YamlNode node)
+    {
+        switch (_binder.AsText(node, "'style'"))
+        {
+            case "rule":
+                return SignatoryLineStyle.Rule;
+            case "underscore":
+                return SignatoryLineStyle.Underscore;
+            case null:
+                return null;
+            default:
+                _binder.Error(node, "'style' of 'signatories.line' must be rule or underscore.");
+                return null;
+        }
     }
 
     /// <summary>
@@ -791,6 +1123,7 @@ internal sealed class ThemeBinder
         var furnitureBase = new BlockStyle(theme.Furniture.Text, 0, 0, TextAlignment.Left);
         YamlMap? tableMap = null;
         YamlMap? captionMap = null;
+        YamlMap? inlineCodeMap = null;
         var tocMaps = new List<(string Name, YamlMap Map)>();
         foreach (var entry in styles.Entries)
         {
@@ -828,6 +1161,13 @@ internal sealed class ThemeBinder
                 case "admonitions":
                     theme = theme with { Admonitions = ReadAdmonitions(map, theme.Admonitions) };
                     break;
+                case "inline-code":
+                    // Read after the loop, so that it wins over the family of 'code' whatever the order of the keys
+                    inlineCodeMap = map;
+                    break;
+                case "spans":
+                    theme = theme with { Spans = ReadSpans(map, theme.Spans) };
+                    break;
                 case "figure":
                     theme = theme with { Figure = ReadFigure(map, theme.Figure) };
                     break;
@@ -852,6 +1192,11 @@ internal sealed class ThemeBinder
         }
 
         var furn = custom.TryGetValue("furn", out var furnStyle) ? furnStyle.Text : theme.Furniture.Text;
+
+        if (inlineCodeMap is not null)
+        {
+            theme = theme with { InlineCode = ReadInlineCode(inlineCodeMap, theme.InlineCode) };
+        }
 
         // Tables and captions follow the body text unless they say otherwise, so they are read once the body is final
         var withTables = theme with { Headings = headings, Styles = custom };
@@ -891,7 +1236,7 @@ internal sealed class ThemeBinder
         .. TextKeys,
         "header-fill", "header-color", "header-bold", "header-size", "stripe-fill", "border-color", "border-width",
         "outer-border-width", "outer-border-color", "header-rule-width", "header-rule-color", "borders", "padding", "width",
-        "valign", "stripe-start", "space-before", "space-after", "repeat-header", "caption", "number", "label", "text-transform"
+        "valign", "stripe-start", "space-before", "space-after", "repeat-header", "caption", "number", "label", "text-transform", "letter-spacing"
     ];
 
     /// <summary>
@@ -1024,7 +1369,12 @@ internal sealed class ThemeBinder
             label = labelText;
         }
 
-        var text = ReadText(map, baseline.Text, "table") with { Transform = ReadTransform(map, baseline.Text.Transform) };
+        var text = ReadText(map, baseline.Text, "table");
+        text = text with
+        {
+            Transform = ReadTransform(map, baseline.Text.Transform),
+            LetterSpacing = ReadLetterSpacing(map, text.Size, baseline.Text.LetterSpacing)
+        };
         var headerColor = map.Find("header-color") is { } headerColorEntry ? Color(headerColorEntry.Value, "'header-color'") ?? baseline.HeaderColor : baseline.HeaderColor;
         var headerSize = map.Find("header-size") is { } headerSizeEntry ? Number(headerSizeEntry.Value, "'header-size'", 1, 400) ?? baseline.HeaderSize : baseline.HeaderSize;
         var borderColor = map.Find("border-color") is { } borderColorEntry ? Color(borderColorEntry.Value, "'border-color'") ?? baseline.BorderColor : baseline.BorderColor;
@@ -1227,7 +1577,7 @@ internal sealed class ThemeBinder
     /// <returns>The caption style.</returns>
     private CaptionStyle ReadCaption(YamlMap map, CaptionStyle baseline)
     {
-        _binder.CheckKeys(map, [.. BlockKeys.Where(key => key is not ("start" or "keep-with-next" or "letter-spacing")), "label-bold"], "the style 'caption'");
+        _binder.CheckKeys(map, [.. BlockKeys.Where(key => key is not ("start" or "keep-with-next")), "label-bold"], "the style 'caption'");
         var block = ReadBlock(map, baseline.Block, "caption", ["label-bold"]);
         var labelBold = map.Find("label-bold") is { } bold ? _binder.AsBool(bold.Value, "'label-bold'") ?? baseline.LabelBold : baseline.LabelBold;
         return new CaptionStyle(block, labelBold, baseline.AlignGiven || map.Find("align") is not null);
@@ -1297,10 +1647,6 @@ internal sealed class ThemeBinder
     private BlockStyle ReadBlock(YamlMap map, BlockStyle baseline, string place, string[]? extraKeys = null)
     {
         _binder.CheckKeys(map, extraKeys is null ? BlockKeys : [.. BlockKeys, .. extraKeys], $"the style '{place}'");
-        if (map.Find("letter-spacing") is { } letterSpacing)
-        {
-            _binder.Later(letterSpacing.Value, "The style key 'letter-spacing'");
-        }
 
         var alignment = baseline.Alignment;
         if (map.Find("align") is { } align)
@@ -1343,8 +1689,14 @@ internal sealed class ThemeBinder
             }
         }
 
+        var text = ReadText(map, baseline.Text, place);
+        text = text with
+        {
+            Transform = ReadTransform(map, baseline.Text.Transform),
+            LetterSpacing = ReadLetterSpacing(map, text.Size, baseline.Text.LetterSpacing)
+        };
         return new BlockStyle(
-            ReadText(map, baseline.Text, place) with { Transform = ReadTransform(map, baseline.Text.Transform) },
+            text,
             map.Find("space-before") is { } before ? Number(before.Value, "'space-before'", 0, 1000) ?? baseline.SpaceBefore : baseline.SpaceBefore,
             map.Find("space-after") is { } after ? Number(after.Value, "'space-after'", 0, 1000) ?? baseline.SpaceAfter : baseline.SpaceAfter,
             alignment,
@@ -1508,7 +1860,7 @@ internal sealed class ThemeBinder
     /// <returns>The list style.</returns>
     private ListStyle ReadList(YamlMap map, ListStyle baseline)
     {
-        _binder.CheckKeys(map, ["indent", "bullets", "item-spacing", "loose-item-spacing", "space-before", "space-after"], "the style 'list'");
+        _binder.CheckKeys(map, ["indent", "bullets", "item-spacing", "loose-item-spacing", "space-before", "space-after", "line-height"], "the style 'list'");
         var bullets = baseline.Bullets;
         if (map.Find("bullets") is { } bulletsEntry)
         {
@@ -1525,7 +1877,225 @@ internal sealed class ThemeBinder
             map.Find("item-spacing") is { } tight ? Number(tight.Value, "'item-spacing'", 0, 200) ?? baseline.TightItemSpacing : baseline.TightItemSpacing,
             map.Find("loose-item-spacing") is { } loose ? Number(loose.Value, "'loose-item-spacing'", 0, 200) ?? baseline.LooseItemSpacing : baseline.LooseItemSpacing,
             map.Find("space-before") is { } before ? Number(before.Value, "'space-before'", 0, 1000) ?? baseline.SpaceBefore : baseline.SpaceBefore,
-            map.Find("space-after") is { } after ? Number(after.Value, "'space-after'", 0, 1000) ?? baseline.SpaceAfter : baseline.SpaceAfter);
+            map.Find("space-after") is { } after ? Number(after.Value, "'space-after'", 0, 1000) ?? baseline.SpaceAfter : baseline.SpaceAfter,
+            map.Find("line-height") is { } lineHeight ? Number(lineHeight.Value, "'line-height'", 0.5, 5) ?? baseline.LineHeight : baseline.LineHeight);
+    }
+
+    /// <summary>
+    ///     Reads the style of code inside running text: family, absolute size or scale, color, and background.
+    /// </summary>
+    /// <remarks>
+    ///     The <c>size</c> (points, independent of the surrounding text) and the <c>scale</c> (a multiple of the surrounding
+    ///     size) exclude each other: stating both is reported with file and line and both are ignored. The family is that of
+    ///     the <c>code</c> style unless <c>font</c> states one.
+    /// </remarks>
+    /// <param name="map">The map that holds the settings.</param>
+    /// <param name="baseline">The values that anything the file leaves out keeps.</param>
+    /// <returns>The inline code style.</returns>
+    private InlineCodeStyle ReadInlineCode(YamlMap map, InlineCodeStyle baseline)
+    {
+        _binder.CheckKeys(map, ["font", "size", "scale", "color", "background"], "the style 'inline-code'");
+        var family = baseline.Family;
+        if (map.Find("font") is { } font && _binder.AsText(font.Value, "'font' of 'inline-code'") is { } name)
+        {
+            family = CheckFamily(name, font.Value, baseline.Family);
+        }
+
+        var size = baseline.Size;
+        var scale = baseline.SizeScale;
+        if (map.Find("size") is not null && map.Find("scale") is { } scaleEntry)
+        {
+            _binder.Error(scaleEntry.Value, "'size' and 'scale' of 'inline-code' exclude each other; state one of them (the size, in points, does not follow the surrounding text).");
+        }
+        else if (map.Find("size") is { } onlySize)
+        {
+            size = Number(onlySize.Value, "'size' of 'inline-code'", 1, 400) ?? baseline.Size;
+        }
+        else if (map.Find("scale") is { } onlyScale && Number(onlyScale.Value, "'scale' of 'inline-code'", 0.3, 3) is { } given)
+        {
+            // A scale takes the place of an absolute size that a lower layer stated
+            scale = given;
+            size = null;
+        }
+
+        var color = map.Find("color") is { } colorEntry ? Color(colorEntry.Value, "'color'") ?? baseline.Color : baseline.Color;
+        var background = baseline.Background;
+        if (map.Find("background") is { } backgroundEntry)
+        {
+            // 'none' switches the panel off
+            background = backgroundEntry.Value is YamlScalar { IsNone: true } ? null : Color(backgroundEntry.Value, "'background'") ?? baseline.Background;
+        }
+
+        return new InlineCodeStyle(family, scale, background, size, color);
+    }
+
+    /// <summary>
+    ///     The keys of a character style.
+    /// </summary>
+    private static readonly string[] SpanKeys = ["font", "size", "bold", "italic", "color", "background", "text-transform", "letter-spacing"];
+
+    /// <summary>
+    ///     Reads the character styles of <c>styles.spans</c>: one map for each class.
+    /// </summary>
+    /// <remarks>
+    ///     A class that a lower theme layer or the theme states already keeps its values for every key that the map does not
+    ///     state, so a template can change one value of a class. A class name that is not a letter followed by letters,
+    ///     digits, underscores, and hyphens is reported with file and line and left out; a class whose value is <c>none</c>
+    ///     is removed.
+    /// </remarks>
+    /// <param name="map">The <c>spans</c> map.</param>
+    /// <param name="baseline">The classes that the theme has so far.</param>
+    /// <returns>The classes by name.</returns>
+    private IReadOnlyDictionary<string, SpanStyle> ReadSpans(YamlMap map, IReadOnlyDictionary<string, SpanStyle> baseline)
+    {
+        var result = new Dictionary<string, SpanStyle>(baseline, StringComparer.Ordinal);
+        foreach (var entry in map.Entries)
+        {
+            if (!FieldTemplate.IsClassName(entry.Key))
+            {
+                _binder.Error(entry.Value, $"The span class name '{entry.Key}' must be a letter followed by letters, digits, underscores, and hyphens.");
+                continue;
+            }
+
+            if (entry.Value is YamlScalar { IsNone: true })
+            {
+                result.Remove(entry.Key);
+                continue;
+            }
+
+            if (_binder.AsMap(entry.Value, $"The span class '{entry.Key}'") is { } styleMap)
+            {
+                result[entry.Key] = ReadSpan(styleMap, result.TryGetValue(entry.Key, out var existing) ? existing : new SpanStyle(), entry.Key);
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    ///     Reads one character style.
+    /// </summary>
+    /// <param name="map">The map that holds the settings.</param>
+    /// <param name="baseline">The values that anything the map leaves out keeps.</param>
+    /// <param name="name">The class name, for messages.</param>
+    /// <returns>The character style.</returns>
+    private SpanStyle ReadSpan(YamlMap map, SpanStyle baseline, string name)
+    {
+        _binder.CheckKeys(map, SpanKeys, $"the span class '{name}'");
+        var family = baseline.Family;
+        if (map.Find("font") is { } font && _binder.AsText(font.Value, $"'font' of the span class '{name}'") is { } fontName
+            && CheckFamily(fontName, font.Value, string.Empty) is { Length: > 0 } checkedFamily)
+        {
+            family = checkedFamily;
+        }
+
+        var background = baseline.Background;
+        if (map.Find("background") is { } backgroundEntry)
+        {
+            // 'none' switches the panel off
+            background = backgroundEntry.Value is YamlScalar { IsNone: true } ? null : Color(backgroundEntry.Value, "'background'") ?? baseline.Background;
+        }
+
+        var transform = baseline.Transform;
+        if (map.Find("text-transform") is not null)
+        {
+            var before = _diagnostics.Count;
+            var read = ReadTransform(map, TextTransform.None);
+            transform = _diagnostics.Count > before ? baseline.Transform : read;
+        }
+
+        return new SpanStyle(
+            family,
+            map.Find("size") is { } size ? ReadSpanLength(size.Value, "size", name, false) ?? baseline.Size : baseline.Size,
+            map.Find("bold") is { } bold ? _binder.AsBool(bold.Value, "'bold'") ?? baseline.Bold : baseline.Bold,
+            map.Find("italic") is { } italic ? _binder.AsBool(italic.Value, "'italic'") ?? baseline.Italic : baseline.Italic,
+            map.Find("color") is { } color ? Color(color.Value, "'color'") ?? baseline.Color : baseline.Color,
+            background,
+            transform,
+            map.Find("letter-spacing") is { } spacing ? ReadSpanLength(spacing.Value, "letter-spacing", name, true) ?? baseline.LetterSpacing : baseline.LetterSpacing);
+    }
+
+    /// <summary>
+    ///     Reads the <c>size</c> or the <c>letter-spacing</c> of a character style: a number of points, a length in an
+    ///     absolute unit, or a multiple of a reference that layout knows (<c>em</c>, or <c>%</c> for the size).
+    /// </summary>
+    /// <remarks>
+    ///     The size is a multiple of the surrounding size and the letter spacing a multiple of the size of the span, because
+    ///     the surrounding size is only known when the text is laid out. A value outside its range is reported with file and
+    ///     line and the inherited value stays.
+    /// </remarks>
+    /// <param name="node">The node to read.</param>
+    /// <param name="key">The key, <c>size</c> or <c>letter-spacing</c>.</param>
+    /// <param name="name">The class name, for messages.</param>
+    /// <param name="spacing">Whether the value is a letter spacing (otherwise a size).</param>
+    /// <returns>The length, or <see langword="null"/> after a problem was reported.</returns>
+    private SizeSpec? ReadSpanLength(YamlNode node, string key, string name, bool spacing)
+    {
+        var expected = spacing
+            ? "a number of points or a length such as 0.5pt or 0.08em (not a percentage), from -5pt to 50pt or -0.5em to 5em"
+            : "a number of points from 1 to 400, or a relative size such as 85%, 0.85em, from 10% to 1000%";
+        if (node is YamlScalar scalar && Length.TryParse(scalar.Value, out var length) && (length.Unit != LengthUnit.Percent || !spacing))
+        {
+            if (length.Unit is LengthUnit.Em or LengthUnit.Percent)
+            {
+                var multiple = length.Unit == LengthUnit.Percent ? length.Value / 100 : length.Value;
+                if (spacing ? multiple >= -0.5 && multiple <= 5 : multiple >= 0.1 && multiple <= 10)
+                {
+                    return new SizeSpec(multiple, true);
+                }
+            }
+            else
+            {
+                var points = length.ToPoints(0);
+                if (spacing ? points >= MinLetterSpacing && points <= MaxLetterSpacing : points >= 1 && points <= 400)
+                {
+                    return new SizeSpec(points, false);
+                }
+            }
+        }
+
+        _binder.Error(node, $"'{key}' of the span class '{name}' must be {expected}.");
+        return null;
+    }
+
+    /// <summary>
+    ///     Reports every class that a text names with <c>[text]{.class}</c> and the theme does not define.
+    /// </summary>
+    /// <param name="template">The text as written.</param>
+    /// <param name="node">The node the text came from, which names the file and line of the report.</param>
+    /// <param name="spans">The classes the theme defines.</param>
+    private void CheckSpanClasses(string template, YamlNode node, IReadOnlyDictionary<string, SpanStyle> spans)
+    {
+        var unknown = FieldTemplate.SplitSpans(template)
+            .Select(piece => piece.Class)
+            .Where(name => name is not null && !spans.ContainsKey(name))
+            .Distinct();
+        foreach (var className in unknown)
+        {
+            _binder.Error(node, $"The span class '{className}' is not defined under 'styles.spans'; define it there or remove '{{.{className}}}'.");
+        }
+    }
+
+    /// <summary>
+    ///     Reports the undefined span classes of a text node: one text, or every text of a list.
+    /// </summary>
+    /// <param name="node">The scalar or list of texts.</param>
+    /// <param name="spans">The classes the theme defines.</param>
+    private void CheckSpanClasses(YamlNode node, IReadOnlyDictionary<string, SpanStyle> spans)
+    {
+        switch (node)
+        {
+            case YamlScalar scalar:
+                CheckSpanClasses(scalar.Value, scalar, spans);
+                break;
+            case YamlSequence sequence:
+                foreach (var item in sequence.Items.OfType<YamlScalar>())
+                {
+                    CheckSpanClasses(item.Value, item, spans);
+                }
+
+                break;
+        }
     }
 
     /// <summary>
@@ -1987,7 +2557,7 @@ internal sealed class ThemeBinder
             "image" => ["src", "fit", "focus", "rotate"],
             "text" => ["text", "style", "align", "valign", "gap", "background", "padding", "rotate", "artifact", "radius"],
             "rule" => ["style", "color", "thickness", "gap"],
-            "signatories" => ["groups", "columns", "title", "title-style", "anchors", "padding", "border"],
+            "signatories" => ["groups", "columns", "title", "title-style", "anchors", "padding", "border", "layout", "rows"],
             _ => ["src", "fit", "focus", "text", "style", "align", "valign", "gap", "background", "padding", "rotate", "artifact", "radius"]
         };
         _binder.CheckKeys(map, [.. LayerCommonKeys, .. own], $"a '{kind}' layer");
@@ -2059,7 +2629,7 @@ internal sealed class ThemeBinder
             case "image":
                 return ReadImage(map, id, z, on, when, opacity, box);
             case "signatories":
-                return ReadSignatoriesLayer(map, id, z, on, when, opacity, box);
+                return ReadSignatoriesLayer(map, theme, id, z, on, when, opacity, box);
             default:
                 if (isWatermark && map.Find("src") is not null)
                 {
@@ -2074,6 +2644,7 @@ internal sealed class ThemeBinder
     ///     Reads a layer that shows the signatory blocks.
     /// </summary>
     /// <param name="map">The map that holds the settings.</param>
+    /// <param name="theme">The theme of the layer, whose spans the title may name.</param>
     /// <param name="id">The identifier of the layer.</param>
     /// <param name="z">Under or over the content.</param>
     /// <param name="on">The side restriction.</param>
@@ -2081,13 +2652,19 @@ internal sealed class ThemeBinder
     /// <param name="opacity">The opacity.</param>
     /// <param name="box">The box of the layer.</param>
     /// <returns>The layer.</returns>
-    private SignatoriesLayer ReadSignatoriesLayer(YamlMap map, string? id, LayerZ z, PageSide? on, string? when, double opacity, Box box)
+    private SignatoriesLayer ReadSignatoriesLayer(YamlMap map, Theme theme, string? id, LayerZ z, PageSide? on, string? when, double opacity, Box box)
     {
         var groups = map.Find("groups") is { } groupsEntry ? _binder.AsTextList(groupsEntry.Value, "'groups'") : null;
         var columns = map.Find("columns") is { } columnsEntry ? _binder.AsTextList(columnsEntry.Value, "'columns'") : null;
         var title = map.Find("title") is { } titleEntry ? _binder.AsText(titleEntry.Value, "'title'") : null;
+        if (map.Find("title") is { Value: YamlScalar titleNode })
+        {
+            CheckSpanClasses(titleNode.Value, titleNode, theme.Spans);
+        }
         var titleStyle = map.Find("title-style") is { } styleEntry ? _binder.AsText(styleEntry.Value, "'title-style'") : null;
         bool? anchors = map.Find("anchors") is { } anchorsEntry ? _binder.AsBool(anchorsEntry.Value, "'anchors'") : null;
+        var layout = map.Find("layout") is { } layoutEntry ? ReadSignatoryLayout(layoutEntry.Value) : null;
+        var rows = map.Find("rows") is { } rowsEntry ? ReadSignatoryRows(rowsEntry.Value, "'rows'", false, theme.Spans) : null;
         var padding = map.Find("padding") is { } paddingEntry ? ReadInsets(paddingEntry.Value, "'padding'") : new Insets(0, 0, 0, 0);
         Rgb? borderColor = null;
         var borderWidth = 0.75;
@@ -2098,7 +2675,7 @@ internal sealed class ThemeBinder
             borderWidth = border.Find("width") is { } widthEntry ? Points(widthEntry.Value, "'width'", 0, 0, 100) ?? borderWidth : borderWidth;
         }
 
-        return new SignatoriesLayer(id, z, on, when, opacity, box, groups, columns, title, titleStyle, anchors, padding, borderColor, borderWidth);
+        return new SignatoriesLayer(id, z, on, when, opacity, box, groups, columns, title, titleStyle, anchors, padding, borderColor, borderWidth, layout, rows);
     }
 
     /// <summary>
@@ -2158,6 +2735,7 @@ internal sealed class ThemeBinder
         {
             if (item is YamlScalar scalar)
             {
+                CheckSpanClasses(scalar.Value, scalar, theme.Spans);
                 entries.Add(new TextEntry(layerStyle, scalar.Value, null));
             }
             else if (_binder.AsMap(item, "An entry of 'text'") is { } entryMap)
@@ -2169,6 +2747,7 @@ internal sealed class ThemeBinder
                     continue;
                 }
 
+                CheckSpanClasses(text, entryText.Value, theme.Spans);
                 var style = entryMap.Find("style") is { } entryStyle ? _binder.AsText(entryStyle.Value, "'style'") : layerStyle;
                 var align = entryMap.Find("align") is { } entryAlign ? ReadAlign(entryAlign.Value) : null;
                 entries.Add(new TextEntry(style, text, align));
@@ -2212,8 +2791,9 @@ internal sealed class ThemeBinder
     ///     Reads a text alignment.
     /// </summary>
     /// <param name="node">The node to read.</param>
+    /// <param name="owner">What the alignment belongs to, named in the message of a wrong value.</param>
     /// <returns>The alignment, or <see langword="null"/> after a problem was reported.</returns>
-    private TextAlignment? ReadAlign(YamlNode node)
+    private TextAlignment? ReadAlign(YamlNode node, string owner = "a layer")
     {
         switch (_binder.AsText(node, "'align'"))
         {
@@ -2226,7 +2806,7 @@ internal sealed class ThemeBinder
             case null:
                 return null;
             default:
-                _binder.Error(node, "'align' of a layer must be left, center, or right.");
+                _binder.Error(node, $"'align' of {owner} must be left, center, or right.");
                 return null;
         }
     }
@@ -2634,12 +3214,12 @@ internal sealed class ThemeBinder
         SlotRow? Row(string name)
         {
             var node = map.Find(name) is { } specific ? ThemeLayers.Merge(all, specific.Value) : all;
-            return node is YamlMap rowMap ? ReadRow(rowMap) : null;
+            return node is YamlMap rowMap ? ReadRow(rowMap, theme) : null;
         }
 
         var suppressFirst = map.Find("first") is { Value: YamlScalar { IsNone: true } };
         var first = map.Find("first") is { Value: YamlMap } ? Row("first") : null;
-        return new SlotSet(style, ReadSlotRule(map), Row("odd"), Row("even"), first, suppressFirst, inset);
+        return new SlotSet(style, ReadSlotRule(map, allowContentGap: true), Row("odd"), Row("even"), first, suppressFirst, inset);
     }
 
     /// <summary>
@@ -2689,12 +3269,13 @@ internal sealed class ThemeBinder
     ///     Reads a row of three cells.
     /// </summary>
     /// <param name="map">The map that holds the settings.</param>
+    /// <param name="theme">The theme whose spans the text may name.</param>
     /// <returns>The row, or <see langword="null"/> when there is none.</returns>
-    private SlotRow? ReadRow(YamlMap map)
+    private SlotRow? ReadRow(YamlMap map, Theme theme)
     {
         _binder.CheckKeys(map, RowKeys, "a header or footer row");
         ContentValign? valign = map.Find("valign") is { } valignEntry ? ReadValign(valignEntry.Value, ContentValign.Top) : null;
-        var row = new SlotRow(ReadCell(map, "left"), ReadCell(map, "center"), ReadCell(map, "right"), valign);
+        var row = new SlotRow(ReadCell(map, "left", theme), ReadCell(map, "center", theme), ReadCell(map, "right", theme), valign);
         return row.Left is null && row.Center is null && row.Right is null ? null : row;
     }
 
@@ -2703,8 +3284,9 @@ internal sealed class ThemeBinder
     /// </summary>
     /// <param name="map">The map that holds the settings.</param>
     /// <param name="key">The key to read.</param>
+    /// <param name="theme">The theme whose spans the text may name.</param>
     /// <returns>The cell, or <see langword="null"/> when there is none.</returns>
-    private SlotCell? ReadCell(YamlMap map, string key)
+    private SlotCell? ReadCell(YamlMap map, string key, Theme theme)
     {
         if (map.Find(key) is not { } entry || entry.Value is YamlScalar { IsNone: true })
         {
@@ -2746,6 +3328,7 @@ internal sealed class ThemeBinder
         }
 
         var lines = _binder.AsTextList(node, $"the cell '{key}'");
+        CheckSpanClasses(node, theme.Spans);
         return new SlotCell(lines, style, box, rule, valign, align);
     }
 
@@ -2797,8 +3380,12 @@ internal sealed class ThemeBinder
     ///     Reads the rule on the content side of a header or footer.
     /// </summary>
     /// <param name="map">The map that holds the settings.</param>
+    /// <param name="allowContentGap">
+    ///     Whether the rule may state <c>content-gap</c>: only the rule of a header or footer separates a row from the
+    ///     body, so the rule of a cell or of a rule layer reports the key as unknown.
+    /// </param>
     /// <returns>The rule, or <see langword="null"/> for none.</returns>
-    private RuleSpec? ReadSlotRule(YamlMap map)
+    private RuleSpec? ReadSlotRule(YamlMap map, bool allowContentGap = false)
     {
         if (map.Find("rule") is not { } entry || entry.Value is YamlScalar { IsNone: true })
         {
@@ -2810,7 +3397,7 @@ internal sealed class ThemeBinder
             return null;
         }
 
-        _binder.CheckKeys(rule, ["style", "color", "thickness", "gap", "offset"], "'rule'");
+        _binder.CheckKeys(rule, allowContentGap ? ["style", "color", "thickness", "gap", "offset", "content-gap"] : ["style", "color", "thickness", "gap", "offset"], "'rule'");
         var style = RuleLineStyle.Single;
         if (rule.Find("style") is { } styleEntry)
         {
@@ -2835,7 +3422,8 @@ internal sealed class ThemeBinder
             : DefaultThickness(style);
         var gap = rule.Find("gap") is { } gapEntry ? Points(gapEntry.Value, "'gap'", 0, 0, 50) ?? thickness / 3 : thickness / 3;
         double? offset = rule.Find("offset") is { } offsetEntry ? AbsolutePoints(offsetEntry.Value, "'offset'", 0, InsetLimit) : null;
-        return new RuleSpec(style, color, thickness, Math.Min(gap, thickness * 0.8), offset);
+        double? contentGap = allowContentGap && rule.Find("content-gap") is { } contentGapEntry ? AbsolutePoints(contentGapEntry.Value, "'content-gap'", 0, InsetLimit) : null;
+        return new RuleSpec(style, color, thickness, Math.Min(gap, thickness * 0.8), offset, contentGap);
     }
 
     /// <summary>

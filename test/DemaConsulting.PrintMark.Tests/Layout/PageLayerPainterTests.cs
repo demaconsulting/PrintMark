@@ -987,4 +987,366 @@ public class PageLayerPainterTests
         Assert.Contains(page.Items.OfType<PlacedTextBlock>().SelectMany(block => block.Lines), line => line.Text == "QUIET LANE");
         Assert.Equal(["Orchard Layers", "Page 1"], unchanged.Items.OfType<PlacedText>().Where(item => item.Role == ItemRole.Header).Select(item => item.Text));
     }
+
+    /// <summary>
+    ///     Proves that the content gap of a header or footer rule moves the body, not the rule: the header body starts the
+    ///     stated space below the rule (zero is a space), the footer body stops that far above its rule, and a rule that
+    ///     states none keeps the three points it always had.
+    /// </summary>
+    [Fact]
+    public void PageLayerPainter_Paint_RuleContentGap_MovesTheBodyAndKeepsTheRule()
+    {
+        // Arrange
+        const string row = "      odd: {left: L}\n";
+        const string footerKeys = "    footer-distance: 60\n    footer:\n      rule: {style: single, color: \"#444444\", thickness: 1pt, GAP}\n      all: none\n      odd: {left: L}\n";
+
+        // Act
+        var plain = HeaderPage(row);
+        var tight = HeaderPage(row, "{style: single, color: \"#444444\", thickness: 1pt, content-gap: 0}");
+        var roomy = HeaderPage(row, "{style: single, color: \"#444444\", thickness: 1pt, content-gap: 12pt}");
+        PageLayout Footer(string gap) => LayLong(ThemeWithLayers(string.Empty, footerKeys.Replace("GAP", gap, StringComparison.Ordinal)), 900);
+        var footerDefault = Footer("offset: 3pt");
+        var footerGap = Footer("content-gap: 20pt");
+
+        // Assert: the rule stays where it is; the body moves by the difference of the gaps
+        var ruleY = plain.Items.OfType<PlacedRule>().Single().Bounds.Y;
+        Assert.Equal(ruleY, tight.Items.OfType<PlacedRule>().Single().Bounds.Y, 0.001);
+        Assert.Equal(ruleY, roomy.Items.OfType<PlacedRule>().Single().Bounds.Y, 0.001);
+        Assert.Equal(ContentTop(plain) - 3, ContentTop(tight), 0.001);
+        Assert.Equal(ContentTop(plain) + 9, ContentTop(roomy), 0.001);
+
+        // Assert: the body of every page of the footer layout stops above the rule by the stated gap
+        foreach (var (layout, gap) in new[] { (footerDefault, 3d), (footerGap, 20d) })
+        {
+            Assert.All(layout.Pages, page =>
+            {
+                var rule = page.Items.OfType<PlacedRule>().Single();
+                Assert.All(page.Items.OfType<PlacedText>().Where(item => item.Role == ItemRole.Content), line => Assert.True(line.Bounds.Bottom <= rule.Bounds.Y - gap + 0.01, $"{line.Bounds.Bottom} against {rule.Bounds.Y - gap}"));
+            });
+        }
+
+        Assert.Equal(footerDefault.Pages[0].Items.OfType<PlacedRule>().Single().Bounds, footerGap.Pages[0].Items.OfType<PlacedRule>().Single().Bounds);
+        Assert.True(footerGap.Pages.Count >= footerDefault.Pages.Count);
+    }
+
+    /// <summary>
+    ///     Proves that the letter spacing of the furniture style is part of the width of the cells of a header: the placed
+    ///     runs carry it, the width of each line is the width of its text plus the spacing of every character, a right
+    ///     aligned cell still ends at the right edge, and a text that is too long is shortened by the spaced width.
+    /// </summary>
+    [Fact]
+    public void PageLayerPainter_Paint_FurnitureLetterSpacing_WidensCellsAndFitsThem()
+    {
+        // Arrange
+        var plain = ThemeWithLayers(string.Empty, "    header:\n      all: {left: Orchard, right: \"Plot {page}\", center: \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}\n");
+        var spacedFurn = plain.Furniture.Text with { LetterSpacing = 1 };
+        var spaced = plain with
+        {
+            Furniture = plain.Furniture with { Text = spacedFurn },
+            Styles = new Dictionary<string, BlockStyle>(plain.Styles, StringComparer.Ordinal) { ["furn"] = new BlockStyle(spacedFurn, 0, 0, TextAlignment.Left) }
+        };
+
+        // Act
+        var before = Lay(plain).Pages[0].Items.OfType<PlacedText>().Where(item => item.Role == ItemRole.Header).OrderBy(item => item.Bounds.X).ToList();
+        var after = Lay(spaced).Pages[0].Items.OfType<PlacedText>().Where(item => item.Role == ItemRole.Header).OrderBy(item => item.Bounds.X).ToList();
+
+        // Assert: every run carries the spacing, and the line is wider by the spacing of each of its characters
+        Assert.All(before.SelectMany(item => item.Runs), run => Assert.Equal(0, run.LetterSpacing));
+        Assert.All(after.SelectMany(item => item.Runs), run => Assert.Equal(1, run.LetterSpacing));
+        var left = after.Single(item => item.Text == "Orchard");
+        Assert.Equal(before.Single(item => item.Text == "Orchard").Bounds.Width + 7, left.Bounds.Width, 0.001);
+        Assert.Equal(left.Runs[0].Width, left.Bounds.Width, 0.001);
+
+        // Assert: the right cell keeps its right edge on the frame, the long cell is cut to fit with its spacing
+        var right = after.Single(item => item.Text.StartsWith("Plot", StringComparison.Ordinal));
+        Assert.Equal(540, right.Bounds.Right, 0.01);
+        var cut = after.Single(item => item.Text.StartsWith('x'));
+        Assert.EndsWith("\u2026", cut.Text, StringComparison.Ordinal);
+        Assert.True(cut.Bounds.Right <= right.Bounds.X + 0.01 && cut.Bounds.X >= left.Bounds.Right - 0.01);
+        Assert.Equal(cut.Runs[0].Width, cut.Bounds.Width, 0.001);
+    }
+
+    /// <summary>
+    ///     Proves that the lines of a text layer are broken by the width that includes the letter spacing of their style and
+    ///     are placed with runs that carry it, so that they never exceed the box.
+    /// </summary>
+    [Fact]
+    public void PageLayerPainter_Paint_TextLayerLetterSpacing_WrapsBySpacedWidth()
+    {
+        // Arrange
+        const string layer = "styles:\n  note: {size: 10, letter-spacing: SPACING}\npage-templates:\n  default:\n    size: letter\n    margins: {top: 72, bottom: 72, left: 72, right: 72}\n    layers:\n      - id: note\n        kind: text\n        box: {left: 72, width: 150, top: 72, height: 300}\n        text: [{text: \"alpha beta gamma delta epsilon zeta eta theta iota kappa\", style: note}]\n";
+        var spaced = TableTestSupport.BindTheme(layer.Replace("SPACING", "1.5pt", StringComparison.Ordinal), out var diagnostics);
+        var plain = TableTestSupport.BindTheme(layer.Replace("SPACING", "0", StringComparison.Ordinal), out _);
+
+        // Act
+        var wide = Lay(spaced).Pages[0].Items.OfType<PlacedTextBlock>().Single().Lines;
+        var narrow = Lay(plain).Pages[0].Items.OfType<PlacedTextBlock>().Single().Lines;
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.True(wide.Count > narrow.Count);
+        Assert.All(wide, line => Assert.True(line.Bounds.Width <= 150.01, line.Text));
+        Assert.All(wide.SelectMany(line => line.Runs), run => Assert.Equal(1.5, run.LetterSpacing));
+        Assert.All(narrow.SelectMany(line => line.Runs), run => Assert.Equal(0, run.LetterSpacing));
+        Assert.All(wide, line => Assert.Equal(line.Runs.Sum(run => run.Width), line.Bounds.Width, 0.001));
+        Assert.Equal(string.Join(' ', narrow.Select(line => line.Text)), string.Join(' ', wide.Select(line => line.Text)));
+    }
+
+    /// <summary>
+    ///     The theme of the character style scenarios: three classes and a header with a span in each of its three cells.
+    /// </summary>
+    private const string SpanTheme = """
+        styles:
+          furn: {size: 10}
+          note: {size: 10, color: "#202020"}
+          spans:
+            label: {bold: true}
+            ph: {color: "#1F5FBF", italic: true, background: "#EEF3FB"}
+            caps: {text-transform: uppercase, size: 80%, letter-spacing: 0.1em}
+        page-templates:
+          default:
+            size: letter
+            margins: {top: 72, bottom: 72, left: 72, right: 72}
+            header:
+              all:
+                left: "[Document: ]{.label}{docnumber}"
+                center: "a [note]{.caps} b"
+                right: "[Page ]{.label}[{page}]{.ph}"
+        """;
+
+    /// <summary>
+    ///     Lists the placed header lines of a page from left to right.
+    /// </summary>
+    /// <param name="page">The page.</param>
+    /// <returns>The lines.</returns>
+    private static List<PlacedText> HeaderLines(Page page) =>
+        [.. page.Items.OfType<PlacedText>().Where(item => item.Role == ItemRole.Header).OrderBy(item => item.Bounds.X)];
+
+    /// <summary>
+    ///     Proves that a header cell with spans is placed as one line of several runs, each in the style of its class (weight,
+    ///     slant, color, panel, size, transform, and spacing), that the runs follow each other without a gap and the line is
+    ///     as wide as they are, that fields inside and outside a span are filled in, and that a cell without a span is one run
+    ///     in the style of its cell.
+    /// </summary>
+    [Fact]
+    public void PageLayerPainter_Paint_CellSpans_MixStylesInOneLine()
+    {
+        // Arrange
+        var theme = TableTestSupport.BindTheme(SpanTheme, out var diagnostics);
+
+        // Act
+        var layout = Lay(theme, 1, ("docnumber", "HL-100"));
+        var lines = HeaderLines(layout.Pages[0]);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.DoesNotContain(layout.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.Equal(["Document: HL-100", "a NOTE b", "Page 1"], lines.Select(line => line.Text));
+
+        // Assert: the left line is a bold label and a regular value that follow each other
+        var left = lines[0];
+        Assert.Equal(["Document: ", "HL-100"], left.Runs.Select(run => run.Text));
+        Assert.Equal([true, false], left.Runs.Select(run => run.Face.Bold));
+        Assert.Equal(left.Runs[0].X + left.Runs[0].Width, left.Runs[1].X, 0.001);
+        Assert.Equal(left.Runs.Sum(run => run.Width), left.Bounds.Width, 0.001);
+
+        // Assert: the middle line has capitals at 80% of the size with the spacing of a tenth of that size, and is centered
+        var middle = lines[1];
+        Assert.Equal(["a ", "NOTE", " b"], middle.Runs.Select(run => run.Text));
+        Assert.Equal((10d, 8d), (middle.Runs[0].Size, middle.Runs[1].Size));
+        Assert.Equal((0d, 0.8, 0d), (middle.Runs[0].LetterSpacing, middle.Runs[1].LetterSpacing, middle.Runs[2].LetterSpacing));
+        Assert.Equal(middle.Runs.Sum(run => run.Width), middle.Bounds.Width, 0.001);
+        Assert.Equal(306, middle.Bounds.X + (middle.Bounds.Width / 2), 0.01);
+
+        // Assert: the right line keeps its right edge on the frame, and its field inside the span has the panel and the color
+        var right = lines[2];
+        Assert.Equal(540, right.Bounds.Right, 0.01);
+        Assert.Equal(["Page ", "1"], right.Runs.Select(run => run.Text));
+        Assert.Equal((Rgb.FromHex("#1F5FBF"), (Rgb?)Rgb.FromHex("#EEF3FB"), true), (right.Runs[1].Color, right.Runs[1].Background, right.Runs[1].Face.Italic));
+        Assert.Null(right.Runs[0].Background);
+
+        // Assert: every line is header text without a structure element, and the cells all share one baseline
+        Assert.All(lines, line => Assert.Null(line.Node));
+        Assert.Single(lines.Select(line => line.Baseline).Distinct());
+    }
+
+    /// <summary>
+    ///     Proves that white space is folded across the pieces of a cell line (leading and trailing white space is dropped, a
+    ///     run of it is one space that stays with the piece where it began), so that a line with spans is as tidy as one without.
+    /// </summary>
+    [Fact]
+    public void PageLayerPainter_Paint_CellSpans_FoldWhiteSpaceAcrossPieces()
+    {
+        // Arrange
+        var theme = TableTestSupport.BindTheme(SpanTheme.Replace("a [note]{.caps} b", "  [A ]{.label}  [ B]{.ph}   ", StringComparison.Ordinal), out _);
+
+        // Act
+        var middle = HeaderLines(Lay(theme, 1, ("docnumber", "x")).Pages[0])[1];
+
+        // Assert
+        Assert.Equal("A B", middle.Text);
+        Assert.Equal(["A ", "B"], middle.Runs.Select(run => run.Text));
+        Assert.True(middle.Runs[0].Face.Bold);
+        Assert.True(middle.Runs[1].Face.Italic);
+    }
+
+    /// <summary>
+    ///     Proves that a cell line with spans that is too long for its cell is cut from the end across its segments and ends
+    ///     with an ellipsis in the style of the last segment that is kept, whether the cut is inside a later segment or has
+    ///     removed all of the later ones, and that the line never leaves its cell.
+    /// </summary>
+    [Fact]
+    public void PageLayerPainter_Paint_CellSpans_EllipsisKeepsTheStyleOfTheLastKeptSegment()
+    {
+        // Arrange: a center cell far too long for the row, once cut inside the second segment and once inside the first
+        const string longText = "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx";
+        var later = TableTestSupport.BindTheme(SpanTheme.Replace("a [note]{.caps} b", $"[Tag ]{{.label}}[{longText}]{{.ph}}", StringComparison.Ordinal), out _);
+        var first = TableTestSupport.BindTheme(SpanTheme.Replace("a [note]{.caps} b", $"[{longText}]{{.label}}[tail]{{.ph}}", StringComparison.Ordinal), out _);
+
+        // Act
+        var cutLater = HeaderLines(Lay(later, 1, ("docnumber", "HL-100")).Pages[0])[1];
+        var cutFirst = HeaderLines(Lay(first, 1, ("docnumber", "HL-100")).Pages[0])[1];
+        var left = HeaderLines(Lay(later, 1, ("docnumber", "HL-100")).Pages[0])[0];
+        var right = HeaderLines(Lay(later, 1, ("docnumber", "HL-100")).Pages[0])[2];
+
+        // Assert: the first cut keeps the label, and ends in the panel style of the long text
+        Assert.EndsWith("\u2026", cutLater.Text, StringComparison.Ordinal);
+        Assert.Equal(["Tag ", cutLater.Runs[1].Text], cutLater.Runs.Select(run => run.Text));
+        Assert.Equal((true, Rgb.FromHex("#1F5FBF")), (cutLater.Runs[0].Face.Bold, cutLater.Runs[1].Color));
+        Assert.EndsWith("\u2026", cutLater.Runs[1].Text, StringComparison.Ordinal);
+
+        // Assert: the second cut has lost the whole tail, and the ellipsis is bold like the label
+        Assert.EndsWith("\u2026", cutFirst.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("tail", cutFirst.Text, StringComparison.Ordinal);
+        Assert.Single(cutFirst.Runs);
+        Assert.True(cutFirst.Runs[0].Face.Bold);
+
+        // Assert: the cut line is as wide as its runs and stays between its neighbors
+        Assert.Equal(cutLater.Runs.Sum(run => run.Width), cutLater.Bounds.Width, 0.001);
+        Assert.True(cutLater.Bounds.X >= left.Bounds.Right - 0.01 && cutLater.Bounds.Right <= right.Bounds.X + 0.01);
+    }
+
+    /// <summary>
+    ///     Proves that the entries of a text layer with spans are wrapped as one paragraph of runs in different styles (a line
+    ///     can hold several), that a span keeps its panel color on the placed run, that fields inside and outside spans are
+    ///     filled in, that the width of a line is the width of its runs, and that no line leaves the box.
+    /// </summary>
+    [Fact]
+    public void PageLayerPainter_Paint_TextLayerSpans_WrapMixedRuns()
+    {
+        // Arrange
+        const string layer = """
+            styles:
+              note: {size: 10, color: "#202020"}
+              spans:
+                label: {bold: true}
+                ph: {color: "#1F5FBF", italic: true, background: "#EEF3FB"}
+            page-templates:
+              default:
+                size: letter
+                margins: {top: 72, bottom: 72, left: 72, right: 72}
+                layers:
+                  - id: note
+                    kind: text
+                    style: note
+                    box: {left: 72, width: 150, top: 72, height: 300}
+                    text:
+                      - "Alpha [beta gamma delta]{.ph} epsilon zeta eta theta iota kappa lambda"
+                      - "Page [{page}]{.label} of {pages}"
+            """;
+        var theme = TableTestSupport.BindTheme(layer, out var diagnostics);
+
+        // Act
+        var layout = Lay(theme);
+        var lines = layout.Pages[0].Items.OfType<PlacedTextBlock>().Single().Lines;
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.DoesNotContain(layout.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.Equal("Alpha beta gamma delta epsilon zeta eta theta iota kappa lambda Page 1 of 1", string.Join(' ', lines.Select(line => line.Text)));
+        Assert.All(lines, line => Assert.True(line.Bounds.Width <= 150.01, line.Text));
+        Assert.All(lines, line => Assert.Equal(line.Runs.Sum(run => run.Width), line.Bounds.Width, 0.001));
+
+        // Assert: the panel and color are on the runs of the span, in whatever lines it was wrapped over
+        var tinted = lines.SelectMany(line => line.Runs).Where(run => run.Background is not null).ToList();
+        Assert.Equal("beta gamma delta", string.Concat(tinted.Select(run => run.Text)).Trim().Replace("  ", " ", StringComparison.Ordinal));
+        Assert.All(tinted, run => Assert.Equal((Rgb.FromHex("#1F5FBF"), true), (run.Color, run.Face.Italic)));
+        Assert.Contains(lines, line => line.Runs.Count > 1);
+
+        // Assert: the second entry is its own paragraph with the number in bold
+        var last = lines[^1];
+        Assert.Equal("Page 1 of 1", last.Text);
+        Assert.Equal(["Page ", "1", " of 1"], last.Runs.Select(run => run.Text));
+        Assert.Equal([false, true, false], last.Runs.Select(run => run.Face.Bold));
+    }
+
+    /// <summary>
+    ///     Proves that a class that is not defined when the page is painted is drawn as the text around it and reported once
+    ///     (PM0036, a warning), for a cell and for a text layer, however often it is used.
+    /// </summary>
+    [Fact]
+    public void PageLayerPainter_Paint_SpanClassNotDefined_IsReportedAndDrawnPlain()
+    {
+        // Arrange: a theme that was bound with the classes and then lost them
+        var theme = TableTestSupport.BindTheme(SpanTheme, out _);
+        var broken = theme with { Spans = new Dictionary<string, SpanStyle>() };
+
+        // Act
+        var layout = Lay(broken, 2, ("docnumber", "HL-100"));
+
+        // Assert
+        var reports = layout.Diagnostics.Where(d => d.Code == DiagnosticCodes.SpanClassUnknown).ToList();
+        Assert.Equal(["caps", "label", "ph"], reports.Select(d => System.Text.RegularExpressions.Regex.Match(d.Message, "'([^']+)'", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(5)).Groups[1].Value).Order());
+        Assert.All(reports, d => Assert.Equal(DiagnosticSeverity.Warning, d.Severity));
+        var left = HeaderLines(layout.Pages[0])[0];
+        Assert.Equal("Document: HL-100", left.Text);
+        Assert.DoesNotContain(left.Runs, run => run.Face.Bold);
+    }
+
+    /// <summary>
+    ///     Proves that a header with no span is placed exactly as before when the theme defines character styles that it does
+    ///     not use: the same items, one run for each line, and no report.
+    /// </summary>
+    [Fact]
+    public void PageLayerPainter_Paint_UnusedSpans_PlaceTheHeaderAsBefore()
+    {
+        // Arrange
+        const string header = "page-templates:\n  default:\n    size: letter\n    margins: {top: 72, bottom: 72, left: 72, right: 72}\n    header:\n      all: {left: \"Orchard {docnumber} [draft]\", center: \"{{braces}}\", right: \"Page {page}\"}\n";
+        var plain = TableTestSupport.BindTheme(header, out _);
+        var defined = TableTestSupport.BindTheme("styles:\n  spans: {label: {bold: true, letter-spacing: 1pt}}\n" + header, out var diagnostics);
+
+        // Act
+        var before = Lay(plain, 1, ("docnumber", "HL-100")).Pages[0].Items;
+        var layout = Lay(defined, 1, ("docnumber", "HL-100"));
+        var after = layout.Pages[0].Items;
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.DoesNotContain(layout.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.Equal(before.Count, after.Count);
+        Assert.Equal(before.OfType<PlacedText>().Select(item => (item.Bounds, item.Text, item.Runs.Count)), after.OfType<PlacedText>().Select(item => (item.Bounds, item.Text, item.Runs.Count)));
+        Assert.All(after.OfType<PlacedText>().Where(item => item.Role == ItemRole.Header), item => Assert.Single(item.Runs));
+    }
+
+    /// <summary>
+    ///     Proves that a theme that writes the defaults of the new keys (no letter spacing, the three-point gap of the rule)
+    ///     lays out every item of a header exactly as a theme that writes none of them.
+    /// </summary>
+    [Fact]
+    public void PageLayerPainter_Paint_LetterSpacingAndContentGapDefaults_AreIdenticalToNoKeys()
+    {
+        // Arrange
+        const string row = "      odd: {left: L, center: C, right: R}\n";
+        var plain = HeaderPage(row);
+        var restated = HeaderPage(row, "{style: single, color: \"#444444\", thickness: 1pt, content-gap: 3pt}");
+
+        // Act
+        var before = plain.Items.Select(item => (item.GetType(), item.Bounds)).ToList();
+        var after = restated.Items.Select(item => (item.GetType(), item.Bounds)).ToList();
+
+        // Assert
+        Assert.NotEmpty(before);
+        Assert.Equal(before, after);
+        Assert.All(restated.Items.OfType<PlacedText>().SelectMany(item => item.Runs), run => Assert.Equal(0, run.LetterSpacing));
+    }
 }

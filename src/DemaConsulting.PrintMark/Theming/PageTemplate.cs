@@ -187,7 +187,12 @@ internal sealed record ContentSpec(ContentValign Valign, bool None = false);
 ///     The distance in points from the edge of the row (the bottom of a header row, the top of a footer row) to the rule, or
 ///     <see langword="null"/> for the default (3 points for a header or footer rule, 2 points for a cell rule).
 /// </param>
-internal sealed record RuleSpec(RuleLineStyle Style, Rgb Color, double Thickness, double Gap, double? Offset = null);
+/// <param name="ContentGap">
+///     The space in points between the rule of a header or footer and the body on the content side, or
+///     <see langword="null"/> for the default (3 points, the space that a rule has always left); cell rules and rule
+///     layers have none.
+/// </param>
+internal sealed record RuleSpec(RuleLineStyle Style, Rgb Color, double Thickness, double Gap, double? Offset = null, double? ContentGap = null);
 
 /// <summary>
 ///     One cell of a header or footer row: lines of field text, and an optional style name.
@@ -531,7 +536,9 @@ internal sealed record TextLayer(
 /// <param name="Padding">The space between the box and the blocks.</param>
 /// <param name="BorderColor">The color of a border around the box, or <see langword="null"/> for none.</param>
 /// <param name="BorderWidth">The width of the border in points.</param>
-/// <exception cref="ArgumentException">Thrown when <paramref name="Groups"/> or <paramref name="Columns"/> contains null.</exception>
+/// <param name="Layout">How the signers are arranged in this layer, or <see langword="null"/> for the layout of the theme.</param>
+/// <param name="Rows">The row templates of the stacked layout of this layer, or <see langword="null"/> for those of the theme.</param>
+/// <exception cref="ArgumentException">Thrown when <paramref name="Groups"/>, <paramref name="Columns"/> or <paramref name="Rows"/> contains null.</exception>
 internal sealed record SignatoriesLayer(
     string? Id,
     LayerZ Z,
@@ -546,8 +553,19 @@ internal sealed record SignatoriesLayer(
     bool? Anchors,
     Insets Padding,
     Rgb? BorderColor,
-    double BorderWidth) : Layer(Id, Z, On, When, Opacity, Box)
+    double BorderWidth,
+    SignatoryLayout? Layout = null,
+    IReadOnlyList<string>? Rows = null) : Layer(Id, Z, On, When, Opacity, Box)
 {
+    /// <summary>
+    ///     Gets the row templates of the stacked layout of this layer: a private, read-only copy of the collection that was
+    ///     supplied, or <see langword="null"/> for the rows of the theme.
+    /// </summary>
+    public IReadOnlyList<string>? Rows
+    {
+        get;
+        init => field = ThemeCollections.SnapshotOrNull(value, nameof(Rows));
+    } = ThemeCollections.SnapshotOrNull(Rows, nameof(Rows));
     /// <summary>
     ///     Gets the identifiers of the groups to show: a private, read-only copy of the collection that was supplied,
     ///     or <see langword="null"/> for all groups of the theme.
@@ -648,7 +666,11 @@ internal sealed record Typography(bool Kerning, bool Justify, int Widows, int Or
 /// <param name="Enabled">Whether headings are numbered.</param>
 /// <param name="Format">The format, such as <c>{1}.{2}.{3}</c>; the number of a heading of depth <c>n</c> ends at <c>{n}</c>.</param>
 /// <param name="Depth">The deepest heading depth that is numbered.</param>
-internal sealed record HeadingNumbering(bool Enabled, string Format, int Depth)
+/// <param name="Gap">
+///     The distance from the start of the number to the start of the heading text per outline depth, or
+///     <see langword="null"/> for the number followed by one space.
+/// </param>
+internal sealed record HeadingNumbering(bool Enabled, string Format, int Depth, LevelGaps? Gap = null)
 {
     /// <summary>
     ///     Gets the defaults: off, dotted numbers, six levels.
@@ -687,6 +709,58 @@ internal sealed record HeadingNumbering(bool Enabled, string Format, int Depth)
 
         return text;
     }
+}
+
+/// <summary>
+///     Distances by level: one length per level of a list (at most six), where a level beyond the list takes the last
+///     length.
+/// </summary>
+/// <remarks>
+///     The record keeps its own read-only copy of the lengths and compares by content, so that two themes read from the
+///     same text are equal.
+/// </remarks>
+internal sealed record LevelGaps
+{
+    /// <summary>
+    ///     Initializes a new instance of the <see cref="LevelGaps"/> record.
+    /// </summary>
+    /// <param name="values">The lengths in points, one to six, for the levels in order. Must not be null.</param>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="values"/> is null.</exception>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="values"/> is empty.</exception>
+    public LevelGaps(IEnumerable<double> values)
+    {
+        ArgumentNullException.ThrowIfNull(values);
+        Values = Array.AsReadOnly(values.ToArray());
+        if (Values.Count == 0)
+        {
+            throw new ArgumentException("At least one length is needed.", nameof(values));
+        }
+    }
+
+    /// <summary>
+    ///     Gets the lengths in points for the levels in order: a read-only copy of what the record was made with.
+    /// </summary>
+    public IReadOnlyList<double> Values { get; }
+
+    /// <summary>
+    ///     Gets the length of a level.
+    /// </summary>
+    /// <param name="level">The level, 1 for the outermost; a level beyond the list takes the last length.</param>
+    /// <returns>The length in points.</returns>
+    public double For(int level) => Values[Math.Clamp(level, 1, Values.Count) - 1];
+
+    /// <summary>
+    ///     Determines whether another list has the same lengths in the same order.
+    /// </summary>
+    /// <param name="other">The list to compare with.</param>
+    /// <returns><see langword="true"/> when the lengths are equal.</returns>
+    public bool Equals(LevelGaps? other) => other is not null && Values.SequenceEqual(other.Values);
+
+    /// <summary>
+    ///     Gets a hash code that agrees with <see cref="Equals(LevelGaps?)"/>.
+    /// </summary>
+    /// <returns>The hash code.</returns>
+    public override int GetHashCode() => Values.Aggregate(0, (hash, value) => HashCode.Combine(hash, value));
 }
 
 /// <summary>

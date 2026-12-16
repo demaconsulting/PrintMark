@@ -14,6 +14,7 @@ of the content of a Markdown file.
 | Emphasis and strong emphasis | The italic and bold faces of the font |
 | Strikethrough | A line through the text |
 | Code spans | The fixed-pitch font of the `code` style, slightly smaller than the text |
+| `[text]` followed by `{.class}` | A span: the text in a character style of the theme, see *Character Styles* |
 | Hard and soft line breaks | A hard break starts a new line; a soft break is a space |
 | Bulleted and numbered lists | Nested to any depth, with a marker for every item; a numbered list may start anywhere |
 | Block quotations | Indented with a bar, and may contain other blocks |
@@ -219,3 +220,28 @@ fonts do not cover, such as an emoji, is replaced by a question mark and reporte
 
 The zero-width space (U+200B) is a place where a long word may break, which is useful for long file names and
 identifiers. Kerning is on by default, and justification is off.
+
+### Character Styles
+
+A word, a phrase, or a placeholder can have a look of its own inside a line. Write the text in square brackets and
+follow it directly with a class in braces, and the theme decides how the class looks:
+
+```markdown
+Replace [the lamp model]{.placeholder} before you start, and read the [note]{.caps} that follows.
+```
+
+The class is a letter followed by letters, digits, underscores, and hyphens, and it names a character style under
+`styles.spans` of the theme, see *Themes*. The text of a span may hold emphasis, code spans, links, and other spans. A
+span works in paragraphs, headings, list items, table cells, and captions, and the same notation works in the text of
+headers, footers, and layers of a theme, see *Page Templates*. The words of the document are not changed: the markers
+are not part of the text that a reader, a search, the outline, or the anchor of a heading finds, so the heading
+`# Notes [on]{.caps} spans` has the anchor `#notes-on-spans`.
+
+Text that only looks like a span stays text. A bracket without its braces, braces without a bracket, an empty pair of
+brackets, a space between the bracket and the braces, a class that is not valid, and a bracket that is written with a
+backslash (`\[`) are written as they are, and so are braces around a field name such as `{title}`; PrintMark does not
+read Pandoc attributes on running text. A bracket that is also the label of a reference link of the document (a
+definition such as `[ref]: https://example.com`) is a link, not a span: Markdown turns `[ref]` into the link first and
+`{.class}` stays as text, so give the span another text or write the link in full. A class that the theme does not
+define is reported once for each class
+(`PM0036`, a warning) with the file and the line, and the text is written without a style.

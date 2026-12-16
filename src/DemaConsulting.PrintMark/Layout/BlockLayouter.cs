@@ -176,6 +176,7 @@ internal sealed partial class BlockLayouter
         _figureDestinations = 0;
         _listingNumber = 0;
         _reportedStyles.Clear();
+        _emptyColumnsReported = false;
         _pending = 0;
         _outline.Clear();
         _anonymousHeadings = 0;
@@ -362,11 +363,20 @@ internal sealed partial class BlockLayouter
 
         var items = new List<IInlineItem>();
 
-        // The number is part of the heading text, so that it is read and extracted with the heading
+        // The number is part of the heading text, so that it is read and extracted with the heading; with a number gap it
+        // stands in a column of its own in front of the first line of the title (a row item of the same heading element)
         var number = NextHeadingNumber(depth);
+        NumberColumn? column = null;
         if (number is not null)
         {
-            items.Add(new TextItem(number + " ", run));
+            if (_theme.HeadingNumbers.Gap is { } gaps)
+            {
+                column = new NumberColumn(number, run, Math.Max(gaps.For(depth), run.Measure(number + " ")));
+            }
+            else
+            {
+                items.Add(new TextItem(number + " ", run));
+            }
         }
 
         Flatten(heading.Content, run, node, heading, items);
@@ -378,8 +388,20 @@ internal sealed partial class BlockLayouter
         // Every heading is a place that links and bookmarks can go to
         var destination = heading.Destination is { Length: > 0 } named ? named : $"heading-{++_anonymousHeadings}";
         var nav = new NavMark(NavKind.Heading, destination, number ?? string.Empty, plain, depth);
-        AppendText(node, items, style, frame, style.SpaceBefore, style.SpaceAfter, style.KeepWithNext ?? true, mark, style.StartsPage, style.StartSide, nav);
+        AppendText(node, items, style, frame, style.SpaceBefore, style.SpaceAfter, style.KeepWithNext ?? true, mark, style.StartsPage, style.StartSide, nav, column);
     }
+
+    /// <summary>
+    ///     The number of a heading in a column of its own (<c>heading-numbers.gap</c>): the title starts one gap after the
+    ///     start of the number and its lines hang there.
+    /// </summary>
+    /// <param name="Text">The number such as <c>2.1</c>.</param>
+    /// <param name="Run">How the number looks: the style of the heading.</param>
+    /// <param name="Gap">
+    ///     The distance in points from the start of the number to the start of the title; never less than the number and a
+    ///     space need.
+    /// </param>
+    private sealed record NumberColumn(string Text, RunStyle Run, double Gap);
 
     /// <summary>
     ///     Lays out a paragraph.
@@ -390,6 +412,13 @@ internal sealed partial class BlockLayouter
     private void LayoutParagraph(Paragraph paragraph, Frame frame, StructureNode? parent)
     {
         var style = _theme.Body;
+
+        // The paragraphs of list items may have a line height of their own
+        if (frame.ListDepth > 0 && _theme.List.LineHeight is { } listLineHeight)
+        {
+            style = style with { Text = style.Text with { LineHeight = listLineHeight } };
+        }
+
         var node = new StructureNode(StructureKind.Paragraph, parent);
         var run = CreateRunStyle(style.Text, frame.TextColor);
 
@@ -414,7 +443,7 @@ internal sealed partial class BlockLayouter
         var listNode = new StructureNode(StructureKind.List, parent);
         var bodyText = _theme.Body.Text;
         var face = _fonts.Resolve(bodyText.Family, false, false);
-        var markerStyle = new RunStyle(face, bodyText.Size, frame.TextColor ?? bodyText.Color, false, false, null, null);
+        var markerStyle = new RunStyle(face, bodyText.Size, frame.TextColor ?? bodyText.Color, false, false, null, null, TextTransform.None, bodyText.LetterSpacing);
 
         // An outermost list is set apart from its neighbors; a nested list is spaced by the item that holds it
         if (frame.ListDepth == 0)
@@ -432,7 +461,7 @@ internal sealed partial class BlockLayouter
             markers[i] = MakeShowable(face, marker, list.SourceName, list.Line);
         }
 
-        var widest = markers.Length == 0 ? 0 : markers.Max(marker => face.Measure(marker, markerStyle.Size));
+        var widest = markers.Length == 0 ? 0 : markers.Max(marker => markerStyle.Measure(marker));
         var indent = Math.Max(style.Indent, widest + MarkerGap);
 
         for (var i = 0; i < list.Items.Count; i++)
@@ -479,7 +508,7 @@ internal sealed partial class BlockLayouter
         LayoutBlocks(item.Blocks, itemFrame, bodyNode);
 
         // An item without content still shows its marker, on a row of its own
-        var lineHeight = _theme.Body.Text.LineHeight * markerStyle.Size;
+        var lineHeight = (_theme.List.LineHeight ?? _theme.Body.Text.LineHeight) * markerStyle.Size;
         if (_rows.Count == start)
         {
             _rows.Add(new FlowRow(_pending, lineHeight, [], false, 0, 1));
@@ -493,7 +522,7 @@ internal sealed partial class BlockLayouter
         var height = firstText?.Height ?? first.Height;
         var baseline = firstText?.Baseline ?? markerStyle.Face.BaselineOffset(markerStyle.Size, height);
 
-        var width = markerStyle.Face.Measure(marker, markerStyle.Size);
+        var width = markerStyle.Measure(marker);
         var line = new TextLine([new LineSegment(marker, markerStyle, width)], width, 0);
         // When deep nesting has used up the indent, the marker stays at the left edge of the frame instead of leaving it
         var markerX = Math.Max(frame.X + appliedIndent - MarkerGap - width, frame.X);
@@ -553,6 +582,10 @@ internal sealed partial class BlockLayouter
     /// <param name="startsPage">Whether the block always starts a new page.</param>
     /// <param name="startSide">The side that the page of the block must be on, or <see langword="null"/>.</param>
     /// <param name="nav">The destination that starts at the first row, or <see langword="null"/>.</param>
+    /// <param name="column">
+    ///     The number of a heading in a column of its own, or <see langword="null"/> for none: the text is broken in the
+    ///     width after the column and its lines start there, and the number is placed on the first row.
+    /// </param>
     private void AppendText(
         StructureNode node,
         List<IInlineItem> items,
@@ -564,12 +597,22 @@ internal sealed partial class BlockLayouter
         HeadingMark? mark = null,
         bool startsPage = false,
         PageSide? startSide = null,
-        NavMark? nav = null)
+        NavMark? nav = null,
+        NumberColumn? column = null)
     {
-        var lines = LineBreaker.Break(items, frame.Width, style.Alignment == TextAlignment.Justify);
+        // The column never takes so much of the frame that less than the minimum width is left for the text
+        var columnWidth = column is null ? 0 : Math.Clamp(column.Gap, 0, Math.Max(frame.Width - MinimumWidth, 0));
+        var textFrame = column is null ? frame : frame with { X = frame.X + columnWidth, Width = frame.Width - columnWidth };
+        var lines = LineBreaker.Break(items, textFrame.Width, style.Alignment == TextAlignment.Justify);
         if (lines.Count == 0)
         {
-            return;
+            // A numbered heading without a title still shows its number
+            if (column is null)
+            {
+                return;
+            }
+
+            lines = [new TextLine([], 0, 0)];
         }
 
         var text = style.Text;
@@ -579,8 +622,17 @@ internal sealed partial class BlockLayouter
 
         for (var i = 0; i < lines.Count; i++)
         {
-            var x = frame.X + AlignmentOffset(style.Alignment, frame.Width, lines[i].JustifiedWidth);
-            IRowItem[] rowItems = [new RowText(x, 0, lineHeight, baseline, lines[i], node)];
+            var x = textFrame.X + AlignmentOffset(style.Alignment, textFrame.Width, lines[i].JustifiedWidth);
+
+            // A numbered heading without a title has only its number on the first row
+            IRowItem[] rowItems = column is not null && lines[i].Segments.Count == 0 ? [] : [new RowText(x, 0, lineHeight, baseline, lines[i], node)];
+            if (column is not null && i == 0)
+            {
+                var numberWidth = column.Run.Measure(column.Text);
+                var numberLine = new TextLine([new LineSegment(column.Text, column.Run, numberWidth)], numberWidth, 0);
+                rowItems = [new RowText(frame.X, 0, lineHeight, baseline, numberLine, node), .. rowItems];
+            }
+
             _rows.Add(new FlowRow(i == 0 ? Math.Max(_pending, before) : 0, lineHeight, rowItems, keepWithNext, i, lines.Count)
             {
                 Mark = i == 0 ? mark : null,
@@ -635,14 +687,25 @@ internal sealed partial class BlockLayouter
                 case Strikethrough strike:
                     Flatten(strike.Content, style with { Strikethrough = true }, parent, block, items);
                     break;
+                case Span span:
+                    // A class the theme does not define is reported once and the content is drawn as it is
+                    Flatten(
+                        span.Content,
+                        _theme.Spans.TryGetValue(span.ClassName, out var spanStyle) ? ApplySpan(_fonts, style, spanStyle) : ReportUnknownSpan(span.ClassName, style, block.SourceName, block.Line),
+                        parent,
+                        block,
+                        items);
+                    break;
                 case CodeSpan code:
-                    // Inline code uses the code family at a scaled size, keeping the weight and slant around it
+                    // Inline code uses the code family at a scaled size (or at the absolute size of the theme), keeping
+                    // the weight and slant around it
                     AddText(
                         code.Text,
                         style with
                         {
                             Face = _fonts.Resolve(_theme.InlineCode.Family, style.Face.Bold, style.Face.Italic),
-                            Size = style.Size * _theme.InlineCode.SizeScale,
+                            Size = _theme.InlineCode.Size ?? style.Size * _theme.InlineCode.SizeScale,
+                            Color = _theme.InlineCode.Color ?? style.Color,
                             Background = _theme.InlineCode.Background ?? style.Background
                         },
                         block,
@@ -679,14 +742,115 @@ internal sealed partial class BlockLayouter
     /// <param name="style">The style of the text.</param>
     /// <param name="block">The block the text belongs to, for diagnostics.</param>
     /// <param name="items">The list that receives the item.</param>
-    private void AddText(string text, RunStyle style, Block block, List<IInlineItem> items)
+    private void AddText(string text, RunStyle style, Block block, List<IInlineItem> items) =>
+        AddText(text, style, block.SourceName, block.Line, items);
+
+    /// <summary>
+    ///     Adds a text item after making its text showable; empty text adds nothing.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="style">The style of the text.</param>
+    /// <param name="source">The source the text came from, for diagnostics, or <see langword="null"/>.</param>
+    /// <param name="line">The line the text came from, or <see langword="null"/>.</param>
+    /// <param name="items">The list that receives the item.</param>
+    private void AddText(string text, RunStyle style, string? source, int? line, List<IInlineItem> items)
     {
         if (text.Length > 0)
         {
             // The letters change first, so that the width of what is drawn is what the line breaker measures
             var changed = TextTransforms.Apply(text, style.Transform);
-            items.Add(new TextItem(MakeShowable(style.Face, changed, block.SourceName, block.Line), style));
+            items.Add(new TextItem(MakeShowable(style.Face, changed, source, line), style));
         }
+    }
+
+    /// <summary>
+    ///     The classes of spans already reported as not defined, so that each is reported once.
+    /// </summary>
+    private readonly HashSet<string> _reportedSpans = [];
+
+    /// <summary>
+    ///     Applies a character style to the style of the surrounding text: every value that the span states replaces the
+    ///     one of the text, and every other value is kept.
+    /// </summary>
+    /// <remarks>
+    ///     One helper serves the Markdown text, the cells of the header and footer, the text layers, and the signatory text,
+    ///     so that a span looks the same everywhere. A size that is a multiple is a multiple of the surrounding size; a
+    ///     letter spacing that is a multiple is a multiple of the size of the span; the letter spacing is held to the range
+    ///     of the theme key (-5 to 50 points). The links and the faces of nested emphasis are applied by the caller, so the
+    ///     innermost style wins.
+    /// </remarks>
+    /// <param name="fonts">The fonts that resolve the face of the span.</param>
+    /// <param name="style">The style of the surrounding text.</param>
+    /// <param name="span">The character style.</param>
+    /// <returns>The style of the text of the span.</returns>
+    internal static RunStyle ApplySpan(FontLibrary fonts, RunStyle style, SpanStyle span)
+    {
+        var face = style.Face;
+        if (span.Family is not null || span.Bold is not null || span.Italic is not null)
+        {
+            face = fonts.Resolve(span.Family ?? face.Family, span.Bold ?? face.Bold, span.Italic ?? face.Italic);
+        }
+
+        var size = span.Size is { } sized ? sized.Resolve(style.Size) : style.Size;
+        var spacing = span.LetterSpacing is { } spaced ? Math.Clamp(spaced.Resolve(size), -5, 50) : style.LetterSpacing;
+        return style with
+        {
+            Face = face,
+            Size = size,
+            Color = span.Color ?? style.Color,
+            Background = span.Background ?? style.Background,
+            Transform = span.Transform ?? style.Transform,
+            LetterSpacing = spacing
+        };
+    }
+
+    /// <summary>
+    ///     Reports a span class that the theme does not define, once for each class.
+    /// </summary>
+    /// <param name="className">The class name.</param>
+    /// <param name="style">The style of the surrounding text, which the text keeps.</param>
+    /// <param name="source">The source of the text, or <see langword="null"/>.</param>
+    /// <param name="line">The line of the text, or <see langword="null"/>.</param>
+    /// <returns>The given style, unchanged.</returns>
+    internal RunStyle ReportUnknownSpan(string className, RunStyle style, string? source, int? line)
+    {
+        if (_reportedSpans.Add(className))
+        {
+            _diagnostics.Add(new Diagnostic(
+                DiagnosticSeverity.Warning,
+                DiagnosticCodes.SpanClassUnknown,
+                $"The span class '{className}' is not defined under 'styles.spans' of the theme; the text was drawn without it.",
+                source,
+                line));
+        }
+
+        return style;
+    }
+
+    /// <summary>
+    ///     Turns the pieces of a template (see <see cref="FieldTemplate.SplitSpans"/>) into text items, each in the style of its
+    ///     span: the fields of a piece are expanded when it is made, so that a field value can never write a span.
+    /// </summary>
+    /// <param name="pieces">The pieces of the template.</param>
+    /// <param name="run">The style of the text outside a span.</param>
+    /// <param name="fields">The values that expand the fields, or <see langword="null"/> to keep the text as written.</param>
+    /// <param name="source">The name of the place the template is from, for diagnostics.</param>
+    /// <returns>The text items; empty pieces add none.</returns>
+    private List<IInlineItem> TemplateItems(IReadOnlyList<TemplateSpan> pieces, RunStyle run, FieldContext? fields, string source)
+    {
+        var items = new List<IInlineItem>();
+        foreach (var piece in pieces)
+        {
+            var style = run;
+            if (piece.Class is not null)
+            {
+                style = _theme.Spans.TryGetValue(piece.Class, out var spanStyle) ? ApplySpan(_fonts, run, spanStyle) : ReportUnknownSpan(piece.Class, run, null, null);
+            }
+            var text = fields is null ? piece.Text : FieldTemplate.Expand(piece.Text, fields, _diagnostics, source);
+            AddText(text, style, null, null, items);
+        }
+
+        return items;
     }
 
     /// <summary>
@@ -696,7 +860,7 @@ internal sealed partial class BlockLayouter
     /// <param name="color">A color that replaces the one of the text style, or <see langword="null"/> for none.</param>
     /// <returns>The run style.</returns>
     private RunStyle CreateRunStyle(TextStyle text, Rgb? color) =>
-        new(_fonts.Resolve(text.Family, text.Bold, text.Italic), text.Size, color ?? text.Color, false, false, null, null, text.Transform);
+        new(_fonts.Resolve(text.Family, text.Bold, text.Italic), text.Size, color ?? text.Color, false, false, null, null, text.Transform, text.LetterSpacing);
 
     /// <summary>
     ///     Computes the depth of the next heading in the outline of the document.

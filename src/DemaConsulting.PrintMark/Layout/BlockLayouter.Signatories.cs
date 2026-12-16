@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text;
 using DemaConsulting.PrintMark.Theming;
 
 namespace DemaConsulting.PrintMark.Layout;
@@ -28,6 +30,16 @@ internal sealed record SignatoryRequest(
     ///     Gets a value indicating whether the surface writes an empty PDF signature field on every signature line.
     /// </summary>
     public bool SignatureFields { get; init; }
+
+    /// <summary>
+    ///     Gets how the signers are arranged on the surface, or <see langword="null"/> for the layout of the theme.
+    /// </summary>
+    public SignatoryLayout? Layout { get; init; }
+
+    /// <summary>
+    ///     Gets the row templates of the stacked layout on the surface, or <see langword="null"/> for the rows of the theme.
+    /// </summary>
+    public IReadOnlyList<string>? Rows { get; init; }
 }
 
 /// <summary>
@@ -89,7 +101,9 @@ internal sealed partial class BlockLayouter
             .Where(group => group.Signers.Count > 0 || group.Definition.ShowEmpty || request.ExplicitGroups)
             .ToList();
         var columns = request.Columns;
-        var columnX = ColumnPositions(visible, columns, table, request.Width, out var squeezed);
+        var stacked = (request.Layout ?? style.Layout) == SignatoryLayout.Stacked;
+        var squeezed = false;
+        var columnX = stacked ? new double[] { 0, request.Width } : ColumnPositions(visible, columns, table, request.Width, out squeezed);
         if (squeezed)
         {
             _diagnostics.Add(new Diagnostic(
@@ -103,18 +117,30 @@ internal sealed partial class BlockLayouter
         foreach (var group in visible)
         {
             var definition = group.Definition;
-            var flow = new TableFlow();
+            var flow = stacked ? null : new TableFlow();
             var headingNode = new StructureNode(StructureKind.Paragraph, null);
             var heading = TextRows(definition.Heading, headingStyle, headingNode, request.Width, Math.Max(pending, headingStyle.SpaceBefore), true, flow);
             rows.AddRange(heading);
 
             if (group.Signers.Count == 0)
             {
-                var emptyText = FieldTemplate.Expand(definition.Empty, request.Fields, _diagnostics, "signatories");
                 var emptyNode = new StructureNode(StructureKind.Paragraph, null);
-                var empty = TextRows(emptyText, emptyStyle, emptyNode, request.Width, headingStyle.SpaceAfter, false, null);
+                var empty = EmptyTextRows(definition.Empty, emptyStyle, emptyNode, request, columns, columnX, stacked, table, headingStyle.SpaceAfter);
                 rows.AddRange(empty);
                 pending = emptyStyle.SpaceAfter;
+                continue;
+            }
+
+            if (stacked)
+            {
+                var rowStyle = FindBlockStyle(style.RowStyle);
+                var templates = request.Rows ?? style.Rows;
+                for (var i = 0; i < group.Signers.Count; i++)
+                {
+                    rows.AddRange(BuildStackedSigner(group.Signers[i], templates, rowStyle, request, i == 0 ? headingStyle.SpaceAfter : style.SignerGap));
+                }
+
+                pending = rowStyle.SpaceAfter;
                 continue;
             }
 
@@ -123,7 +149,7 @@ internal sealed partial class BlockLayouter
             if (style.ColumnHeaders)
             {
                 var headNode = new StructureNode(StructureKind.TableHead, tableNode);
-                var header = BuildHeaderRow(columns, columnX, table, headNode, headingStyle.SpaceAfter, flow);
+                var header = BuildHeaderRow(columns, columnX, table, headNode, headingStyle.SpaceAfter, flow!);
                 rows.Add(header);
                 if (style.RepeatHeadings && table.RepeatHeader)
                 {
@@ -136,7 +162,7 @@ internal sealed partial class BlockLayouter
                 repeat.AddRange(heading.Select(row => row with { GapBefore = 0, Artifact = true, RowGroup = null, KeepWithNext = true, Table = null }));
             }
 
-            flow.RepeatHeader = repeat;
+            flow!.RepeatHeader = repeat;
             var bodyNode = new StructureNode(StructureKind.TableBody, tableNode);
             for (var i = 0; i < group.Signers.Count; i++)
             {
@@ -194,6 +220,11 @@ internal sealed partial class BlockLayouter
     /// <summary>
     ///     Breaks a text into rows of one paragraph with a style.
     /// </summary>
+    /// <remarks>
+    ///     The text may hold character styles written <c>[text]{.class}</c>; they are split off before any field is
+    ///     expanded (so that a field value can never write one). When <paramref name="fields"/> is given the fields of every
+    ///     piece are expanded with it.
+    /// </remarks>
     private List<FlowRow> TextRows(
         string text,
         BlockStyle style,
@@ -201,16 +232,31 @@ internal sealed partial class BlockLayouter
         double width,
         double gapBefore,
         bool keepWithNext,
-        TableFlow? flow)
+        TableFlow? flow,
+        FieldContext? fields = null,
+        double left = 0,
+        TextAlignment? align = null)
     {
         var run = CreateRunStyle(style.Text, null);
-        var lines = LineBreaker.Break([new TextItem(MakeShowable(run.Face, TextTransforms.Apply(text, run.Transform), null, null), run)], Math.Max(width, 1), false);
+        var pieces = FieldTemplate.SplitSpans(text);
+        List<IInlineItem> textItems;
+        if (pieces is [{ Class: null }])
+        {
+            var plain = fields is null ? text : FieldTemplate.Expand(text, fields, _diagnostics, "signatories");
+            textItems = [new TextItem(MakeShowable(run.Face, TextTransforms.Apply(plain, run.Transform), null, null), run)];
+        }
+        else
+        {
+            textItems = TemplateItems(pieces, run, fields, "signatories");
+        }
+
+        var lines = LineBreaker.Break(textItems, Math.Max(width, 1), false);
         var lineHeight = style.Text.LineHeight * style.Text.Size;
         var baseline = run.Face.BaselineOffset(style.Text.Size, lineHeight);
         var rows = new List<FlowRow>(lines.Count);
         for (var i = 0; i < lines.Count; i++)
         {
-            var x = AlignmentOffset(style.Alignment, width, lines[i].Width);
+            var x = left + AlignmentOffset(align ?? style.Alignment, width, lines[i].Width);
             IRowItem[] items = [new RowText(x, 0, lineHeight, baseline, lines[i], node)];
             rows.Add(new FlowRow(i == 0 ? gapBefore : 0, lineHeight, items, keepWithNext || i < lines.Count - 1, i, lines.Count)
             {
@@ -220,6 +266,579 @@ internal sealed partial class BlockLayouter
         }
 
         return rows;
+    }
+
+    /// <summary>
+    ///     Whether the columns that bound the area of the empty text were reported as not found.
+    /// </summary>
+    private bool _emptyColumnsReported;
+
+    /// <summary>
+    ///     Breaks the empty text of a group into rows inside its area: the width of the block (or the span of the columns the
+    ///     theme names for it), narrowed by the inset, and aligned as the theme states.
+    /// </summary>
+    /// <remarks>
+    ///     A theme that states no placement gets the whole width and the alignment of the empty style, as before. The area
+    ///     of a column span starts at the text of the first column (after its padding) and ends at the text of the last; the
+    ///     stacked layout has no columns and uses the width of the block. Columns that are not among the columns drawn, or
+    ///     that are in the wrong order, are reported once and the whole width is used.
+    /// </remarks>
+    private List<FlowRow> EmptyTextRows(
+        string text,
+        BlockStyle style,
+        StructureNode node,
+        SignatoryRequest request,
+        IReadOnlyList<SignatoryColumn> columns,
+        double[] columnX,
+        bool stacked,
+        TableStyle table,
+        double gapBefore)
+    {
+        var placement = _theme.Signatories.EmptyText;
+        var start = 0.0;
+        var end = request.Width;
+        if (!stacked && placement.Columns is [var firstName, var lastName])
+        {
+            var first = FindColumn(columns, firstName);
+            var last = FindColumn(columns, lastName);
+            if (first < 0 || last < first)
+            {
+                if (!_emptyColumnsReported)
+                {
+                    _emptyColumnsReported = true;
+                    _diagnostics.Add(new Diagnostic(
+                        DiagnosticSeverity.Warning,
+                        DiagnosticCodes.SignatoryProblem,
+                        $"The columns '{firstName}' and '{lastName}' of 'empty-text' are not two of the columns drawn, in this order; the empty text uses the whole width.",
+                        null,
+                        null));
+                }
+            }
+            else
+            {
+                start = columnX[first] + table.PadLeft;
+                end = columnX[last + 1] - table.PadRight;
+            }
+        }
+
+        var left = start + placement.InsetLeft;
+        var width = Math.Max(end - placement.InsetRight - left, 1);
+        return TextRows(text, style, node, width, gapBefore, false, null, request.Fields, left, placement.Align);
+    }
+
+    /// <summary>
+    ///     Finds the index of the column that shows a field.
+    /// </summary>
+    private static int FindColumn(IReadOnlyList<SignatoryColumn> columns, string field)
+    {
+        for (var i = 0; i < columns.Count; i++)
+        {
+            if (columns[i].Field == field)
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    /// <summary>
+    ///     The fields of a signer in front of the metadata of the document, and the late fields of the surface: what the row
+    ///     templates of a stacked block are expanded with. A field that the signer does not have comes from the document, so
+    ///     that a company that is the same for all signers is written once.
+    /// </summary>
+    private sealed class SignerFieldContext : FieldContext
+    {
+        /// <summary>
+        ///     The context of the surface, which knows the late fields (the page number).
+        /// </summary>
+        private readonly FieldContext _surface;
+
+        /// <summary>
+        ///     Initializes a new instance of the <see cref="SignerFieldContext"/> class.
+        /// </summary>
+        /// <param name="surface">The context of the surface.</param>
+        /// <param name="signer">The signer whose fields win.</param>
+        public SignerFieldContext(FieldContext surface, Signer signer)
+            : base(
+                surface.Metadata.Merge(new MetaMap(signer.Fields.Select(field => new KeyValuePair<string, MetaValue>(field.Key, new MetaScalar(field.Value))))),
+                surface.Part,
+                false,
+                surface.Constants)
+        {
+            _surface = surface;
+        }
+
+        /// <inheritdoc />
+        public override bool TryGetLateField(string name, out string value) => _surface.TryGetLateField(name, out value);
+    }
+
+    /// <summary>
+    ///     A stretch of one row template of the stacked layout after its fields were expanded: text in a style, or a line.
+    /// </summary>
+    /// <param name="Text">The showable text (already changed by the text transform); empty for a line.</param>
+    /// <param name="Style">The style of the text, or of the line (its font measures the underscores).</param>
+    /// <param name="Line">The line token, or <see langword="null"/> for text.</param>
+    private sealed record RowAtom(string Text, RunStyle Style, SignatoryLineToken? Line);
+
+    /// <summary>
+    ///     A piece of a row with lines as it is laid out from left to right: a gap, text, or a line.
+    /// </summary>
+    private sealed class RowPart
+    {
+        /// <summary>Gets or sets the width of the piece in points.</summary>
+        public double Width { get; set; }
+
+        /// <summary>Gets or sets the segments of a piece of text; <see langword="null"/> for a gap or a line.</summary>
+        public IReadOnlyList<LineSegment>? Segments { get; set; }
+
+        /// <summary>Gets or sets the line token of a line; <see langword="null"/> for a gap or text.</summary>
+        public SignatoryLineToken? Token { get; set; }
+
+        /// <summary>Gets or sets the style of a line.</summary>
+        public RunStyle? Style { get; set; }
+
+        /// <summary>Gets or sets the number of underscores of a line in the underscore style.</summary>
+        public int Characters { get; set; }
+    }
+
+    /// <summary>
+    ///     Which lines of a signer already carry the anchor and the signature field: only the first signature line and the
+    ///     first date line do, so that the anchors and the field names stay unique.
+    /// </summary>
+    private sealed class SignerLines
+    {
+        /// <summary>Gets or sets a value indicating whether the first signature line was laid out.</summary>
+        public bool Signature { get; set; }
+
+        /// <summary>Gets or sets a value indicating whether the first date line was laid out.</summary>
+        public bool Date { get; set; }
+    }
+
+    /// <summary>
+    ///     Lays out the block of one signer in the stacked layout: a division with one row for each row template that has
+    ///     something to show, kept together on one page.
+    /// </summary>
+    /// <param name="signer">The signer.</param>
+    /// <param name="templates">The row templates.</param>
+    /// <param name="rowStyle">The block style of the rows.</param>
+    /// <param name="request">What to draw.</param>
+    /// <param name="gapBefore">The space above the first row in points.</param>
+    /// <returns>The rows; empty when no row has anything to show.</returns>
+    private List<FlowRow> BuildStackedSigner(Signer signer, IReadOnlyList<string> templates, BlockStyle rowStyle, SignatoryRequest request, double gapBefore)
+    {
+        var division = new StructureNode(StructureKind.Division, null);
+        var context = new SignerFieldContext(request.Fields, signer);
+        var done = new SignerLines();
+        var built = new List<FlowRow>();
+        foreach (var template in templates)
+        {
+            built.AddRange(BuildStackedRow(template, signer, rowStyle, division, context, request, done));
+        }
+
+        // The rows of one signer stay on one page, and the space above the block is that of the caller
+        for (var i = 0; i < built.Count; i++)
+        {
+            built[i] = built[i] with { GapBefore = i == 0 ? gapBefore : built[i].GapBefore, KeepWithNext = i < built.Count - 1 };
+        }
+
+        return built;
+    }
+
+    /// <summary>
+    ///     Lays out one row template of a signer: one line when it holds a signature or date line, otherwise a paragraph that
+    ///     wraps; a row whose fields are all empty is left out.
+    /// </summary>
+    private List<FlowRow> BuildStackedRow(
+        string template,
+        Signer signer,
+        BlockStyle rowStyle,
+        StructureNode division,
+        FieldContext context,
+        SignatoryRequest request,
+        SignerLines done)
+    {
+        var run = CreateRunStyle(rowStyle.Text, null);
+        var atoms = ReadRowAtoms(template, run, context, out var fieldCount, out var filled);
+        var hasLine = atoms.Any(atom => atom.Line is not null);
+        if (!hasLine && ((fieldCount > 0 && filled == 0) || atoms.All(atom => atom.Text.Trim().Length == 0)))
+        {
+            return [];
+        }
+
+        var node = new StructureNode(StructureKind.Paragraph, division);
+        var lineHeight = rowStyle.Text.LineHeight * rowStyle.Text.Size;
+        var baseline = run.Face.BaselineOffset(rowStyle.Text.Size, lineHeight);
+        if (hasLine)
+        {
+            return [BuildLineRow(template, atoms, rowStyle, node, division, signer, request, done, lineHeight, baseline)];
+        }
+
+        var lines = LineBreaker.Break([.. atoms.Select(atom => (IInlineItem)new TextItem(atom.Text, atom.Style))], Math.Max(request.Width, 1), false);
+        var rows = new List<FlowRow>(lines.Count);
+        for (var i = 0; i < lines.Count; i++)
+        {
+            var x = AlignmentOffset(rowStyle.Alignment, request.Width, lines[i].Width);
+            IRowItem[] items = [new RowText(x, 0, lineHeight, baseline, lines[i], node)];
+            rows.Add(new FlowRow(0, lineHeight, items, true, i, lines.Count));
+        }
+
+        return rows;
+    }
+
+    /// <summary>
+    ///     Expands the fields of a row template and cuts it into text and lines, in the character styles it names.
+    /// </summary>
+    /// <remarks>
+    ///     The template is split into character styles before any field is expanded, so that a value can never write a
+    ///     span. A field the signer and the document do not have expands to nothing without a note (the row is then left
+    ///     out when none of its fields has a value); a malformed field is an error, as everywhere.
+    /// </remarks>
+    /// <param name="template">The row template.</param>
+    /// <param name="run">The style of the row outside a span.</param>
+    /// <param name="context">The values.</param>
+    /// <param name="fieldCount">Receives the number of fields of the template.</param>
+    /// <param name="filled">Receives the number of those fields that have a value.</param>
+    /// <returns>The text and the lines in order.</returns>
+    private List<RowAtom> ReadRowAtoms(string template, RunStyle run, FieldContext context, out int fieldCount, out int filled)
+    {
+        var atoms = new List<RowAtom>();
+        fieldCount = 0;
+        filled = 0;
+        var literal = new StringBuilder();
+        foreach (var piece in FieldTemplate.SplitSpans(template))
+        {
+            var style = run;
+            if (piece.Class is not null)
+            {
+                style = _theme.Spans.TryGetValue(piece.Class, out var spanStyle) ? ApplySpan(_fonts, run, spanStyle) : ReportUnknownSpan(piece.Class, run, null, null);
+            }
+
+            var text = piece.Text;
+            var index = 0;
+            while (index < text.Length)
+            {
+                var c = text[index];
+                if ((c == '{' || c == '}') && index + 1 < text.Length && text[index + 1] == c)
+                {
+                    literal.Append(c);
+                    index += 2;
+                }
+                else if (c == '}')
+                {
+                    _ = FieldTemplate.Expand("}", context, _diagnostics, "signatories");
+                    index++;
+                }
+                else if (c == '{')
+                {
+                    var end = text.IndexOf('}', index + 1);
+                    if (end < 0)
+                    {
+                        _ = FieldTemplate.Expand(text[index..], context, _diagnostics, "signatories");
+                        break;
+                    }
+
+                    var expression = text.Substring(index + 1, end - index - 1);
+                    if (SignatoryLineToken.TryParse(expression, out var token, out _) && token is not null)
+                    {
+                        AddAtom(atoms, literal, style);
+                        atoms.Add(new RowAtom(string.Empty, style, token));
+                    }
+                    else
+                    {
+                        fieldCount++;
+                        var scratch = new List<Diagnostic>();
+                        var value = FieldTemplate.Expand("{" + expression + "}", context, scratch, "signatories");
+                        _diagnostics.AddRange(scratch.Where(diagnostic => diagnostic.Code != DiagnosticCodes.MissingField));
+                        if (value.Length > 0)
+                        {
+                            filled++;
+                            literal.Append(value);
+                        }
+                    }
+
+                    index = end + 1;
+                }
+                else
+                {
+                    literal.Append(c);
+                    index++;
+                }
+            }
+
+            AddAtom(atoms, literal, style);
+        }
+
+        return atoms;
+    }
+
+    /// <summary>
+    ///     Adds the collected text as an atom of a style (after the text transform and the replacement of characters the
+    ///     font cannot show) and clears it.
+    /// </summary>
+    private void AddAtom(List<RowAtom> atoms, StringBuilder literal, RunStyle style)
+    {
+        if (literal.Length == 0)
+        {
+            return;
+        }
+
+        var shown = MakeShowable(style.Face, TextTransforms.Apply(literal.ToString(), style.Transform), null, null);
+        literal.Clear();
+        atoms.Add(new RowAtom(shown, style, null));
+    }
+
+    /// <summary>
+    ///     Lays out a row that holds signature or date lines as one line: the texts at their natural width and the lines at
+    ///     their length, from the left edge (or as the row style aligns them).
+    /// </summary>
+    /// <remarks>
+    ///     When the row is wider than the block the lines are shortened in proportion (never below nothing); a row that
+    ///     still does not fit is reported. The first signature line of a signer carries the anchor, the date line carries the
+    ///     date anchor, and a signature line carries the signature field when the surface asks for fields. The lines
+    ///     (rules and underscores) and the anchors are artifacts; the texts belong to the paragraph of the row.
+    /// </remarks>
+    private FlowRow BuildLineRow(
+        string template,
+        List<RowAtom> atoms,
+        BlockStyle rowStyle,
+        StructureNode node,
+        StructureNode division,
+        Signer signer,
+        SignatoryRequest request,
+        SignerLines done,
+        double lineHeight,
+        double baseline)
+    {
+        var signatory = _theme.Signatories;
+        var line = signatory.Line;
+        var anchor = signatory.Anchors;
+        var underscore = line.Style == SignatoryLineStyle.Underscore;
+        var parts = CutRow(atoms, line, underscore);
+
+        // Shorten the lines in proportion when the row is wider than the block
+        var total = parts.Sum(part => part.Width);
+        var lines = parts.Where(part => part.Token is not null).ToList();
+        var lineWidths = lines.Sum(part => part.Width);
+        if (total > request.Width + 0.001 && lineWidths > 0)
+        {
+            var factor = Math.Max(lineWidths - (total - request.Width), 0) / lineWidths;
+            foreach (var part in lines)
+            {
+                if (underscore)
+                {
+                    part.Characters = Math.Max((int)Math.Floor(part.Characters * factor), 0);
+                    part.Width = part.Characters == 0 ? 0 : part.Style!.Measure(new string('_', part.Characters));
+                }
+                else
+                {
+                    part.Width *= factor;
+                }
+            }
+
+            total = parts.Sum(part => part.Width);
+        }
+
+        if (total > request.Width + 0.01)
+        {
+            _diagnostics.Add(new Diagnostic(
+                DiagnosticSeverity.Warning,
+                DiagnosticCodes.SignatoryProblem,
+                $"The row '{template}' of the stacked signatory block is wider than the block ({request.Width.ToString("0.#", CultureInfo.InvariantCulture)} pt) even without its lines; shorten the texts or the row.",
+                null,
+                null));
+        }
+
+        // The signature field sits above the line, so the row makes room for it
+        var ruleTop = baseline + line.Drop;
+        var lineY = underscore ? baseline : ruleTop;
+        var fieldHeight = signatory.Fields.Height;
+        var wantsField = request.SignatureFields && !done.Signature
+            && lines.Any(part => part.Token!.Kind == SignatoryLineKind.Signature && part.Width > 0);
+        var pad = wantsField ? Math.Max(0, fieldHeight - lineY) : 0;
+        var height = pad + (underscore ? lineHeight : Math.Max(lineHeight, ruleTop + line.Width));
+
+        var items = new List<IRowItem>();
+        var x = AlignmentOffset(rowStyle.Alignment, request.Width, total);
+        foreach (var part in parts)
+        {
+            if (part.Segments is not null)
+            {
+                items.Add(new RowText(x, pad, lineHeight, baseline, new TextLine(part.Segments, part.Width, 0), node));
+            }
+            else if (part.Token is { } token && part.Width > 0)
+            {
+                AddLine(items, part, token, x, pad, lineHeight, baseline, ruleTop, line, anchor, division, signer, request, done, fieldHeight);
+            }
+
+            x += part.Width;
+        }
+
+        return new FlowRow(0, height, items, true, 0, 1);
+    }
+
+    /// <summary>
+    ///     Adds the items of one signature or date line to a row: the rule or the underscores, and for the first line of its
+    ///     kind the anchor and (for a signature line) the signature field.
+    /// </summary>
+    private void AddLine(
+        List<IRowItem> items,
+        RowPart part,
+        SignatoryLineToken token,
+        double x,
+        double pad,
+        double lineHeight,
+        double baseline,
+        double ruleTop,
+        SignatoryLine line,
+        AnchorStyle anchor,
+        StructureNode division,
+        Signer signer,
+        SignatoryRequest request,
+        SignerLines done,
+        double fieldHeight)
+    {
+        var underscore = line.Style == SignatoryLineStyle.Underscore;
+        if (underscore)
+        {
+            var style = part.Style! with { Color = line.Color };
+            var text = new string('_', part.Characters);
+            items.Add(new RowText(x, pad, lineHeight, baseline, new TextLine([new LineSegment(text, style, part.Width)], part.Width, 0), division) { Decoration = true });
+        }
+        else
+        {
+            items.Add(new RowBox(x, pad + ruleTop, part.Width, line.Width, line.Color));
+        }
+
+        var isSignature = token.Kind == SignatoryLineKind.Signature;
+        if (isSignature ? done.Signature : done.Date)
+        {
+            return;
+        }
+
+        if (isSignature)
+        {
+            done.Signature = true;
+        }
+        else
+        {
+            done.Date = true;
+        }
+
+        var lineY = pad + (underscore ? baseline : ruleTop);
+        if (isSignature && request.SignatureFields)
+        {
+            var name = SignatoryModel.Expand(_theme.Signatories.Fields.Name, signer).Replace('.', '_');
+            items.Add(new RowSignatureField(x, lineY - fieldHeight, part.Width, fieldHeight, name, division));
+        }
+
+        var pattern = isSignature ? anchor.Signature : anchor.Date;
+        if (request.Anchors && pattern is { Length: > 0 })
+        {
+            items.Add(AnchorText(SignatoryModel.Expand(pattern, signer), anchor, division, x + anchor.OffsetX, lineY + anchor.OffsetY));
+        }
+    }
+
+    /// <summary>
+    ///     The narrowest underscore in points from which a length in points is turned into a count of underscores; a letter
+    ///     spacing can make an underscore narrower, and then a line has one underscore (or the characters it names) and
+    ///     never a negative or huge width.
+    /// </summary>
+    private const double MinUnderscoreWidth = 0.5;
+
+    /// <summary>
+    ///     Cuts the atoms of a row with lines into the pieces that are laid out from left to right: texts (without the white
+    ///     space at their ends, which becomes a gap), gaps, and lines with their width.
+    /// </summary>
+    private List<RowPart> CutRow(List<RowAtom> atoms, SignatoryLine line, bool underscore)
+    {
+        var parts = new List<RowPart>();
+        var group = new List<(string Text, RunStyle Style)>();
+
+        void Flush()
+        {
+            if (group.Count == 0)
+            {
+                return;
+            }
+
+            var lead = 0.0;
+            while (group.Count > 0)
+            {
+                var (text, style) = group[0];
+                var trimmed = text.TrimStart();
+                lead += style.Measure(text[..(text.Length - trimmed.Length)]);
+                if (trimmed.Length > 0)
+                {
+                    group[0] = (trimmed, style);
+                    break;
+                }
+
+                group.RemoveAt(0);
+            }
+
+            var trail = 0.0;
+            while (group.Count > 0)
+            {
+                var (text, style) = group[^1];
+                var trimmed = text.TrimEnd();
+                trail += style.Measure(text[trimmed.Length..]);
+                if (trimmed.Length > 0)
+                {
+                    group[^1] = (trimmed, style);
+                    break;
+                }
+
+                group.RemoveAt(group.Count - 1);
+            }
+
+            if (lead > 0)
+            {
+                parts.Add(new RowPart { Width = lead });
+            }
+
+            if (group.Count > 0)
+            {
+                var segments = group.Select(entry => new LineSegment(entry.Text, entry.Style, entry.Style.Measure(entry.Text))).ToList();
+                parts.Add(new RowPart { Segments = segments, Width = segments.Sum(segment => segment.Width) });
+            }
+
+            if (trail > 0)
+            {
+                parts.Add(new RowPart { Width = trail });
+            }
+
+            group.Clear();
+        }
+
+        foreach (var atom in atoms)
+        {
+            if (atom.Line is not { } token)
+            {
+                group.Add((atom.Text, atom.Style));
+                continue;
+            }
+
+            Flush();
+            var unit = atom.Style.Measure("_");
+            var part = new RowPart { Token = token, Style = atom.Style };
+            if (underscore)
+            {
+                // A letter spacing can make an underscore as wide as nothing, or narrower: then the count cannot come
+                // from the length, so a line has the characters it names, or one, and never a negative width
+                part.Characters = token.Characters ?? (unit >= MinUnderscoreWidth ? Math.Max((int)Math.Round((token.Points ?? line.Length) / unit), 1) : 1);
+                part.Width = Math.Max(atom.Style.Measure(new string('_', part.Characters)), 0);
+            }
+            else
+            {
+                part.Width = Math.Max(token.Characters is { } characters ? characters * unit : token.Points ?? line.Length, 0);
+            }
+
+            parts.Add(part);
+        }
+
+        Flush();
+        return parts;
     }
 
     /// <summary>

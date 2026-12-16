@@ -34,6 +34,13 @@ package PrintMarkLibrary_Theme {
         enum Below;
     }
 
+    enum def TextTransform {
+        doc /* How the letters of a text are changed before it is measured and drawn. */
+        enum None;
+        enum Uppercase;
+        enum Lowercase;
+    }
+
     attribute def Rgb {
         doc /* A color of three 8-bit channels. */
         attribute red : Integer;
@@ -70,6 +77,9 @@ package PrintMarkLibrary_Theme {
         attribute italic : Boolean;
         attribute color : Rgb;
         attribute lineHeight : Real;
+        attribute transform : TextTransform;
+        // The extra space in points after every character of the text; negative is tighter
+        attribute letterSpacing : Real;
     }
 
     attribute def BlockStyle {
@@ -125,6 +135,27 @@ package PrintMarkLibrary_Theme {
         attribute family : String;
         attribute sizeScale : Real;
         attribute background : Rgb [0..1];
+        // The absolute size in points, independent of the surrounding text; absent means the scale applies
+        attribute size : Real [0..1];
+        attribute color : Rgb [0..1];
+    }
+
+    attribute def SizeSpec {
+        doc /* A length that is absolute (points) or a multiple of a reference that layout knows only when the text is laid out. */
+        attribute value : Real;
+        attribute relative : Boolean;
+    }
+
+    attribute def SpanStyle {
+        doc /* A character style: what a span changes of the text it covers; every value is optional and inherited from the text around it when it is not stated. */
+        attribute family : String [0..1];
+        attribute size : SizeSpec [0..1];
+        attribute bold : Boolean [0..1];
+        attribute italic : Boolean [0..1];
+        attribute color : Rgb [0..1];
+        attribute background : Rgb [0..1];
+        attribute transform : TextTransform [0..1];
+        attribute letterSpacing : SizeSpec [0..1];
     }
 
     attribute def LinkStyle {
@@ -151,6 +182,8 @@ package PrintMarkLibrary_Theme {
         attribute looseItemSpacing : Real;
         attribute spaceBefore : Real;
         attribute spaceAfter : Real;
+        // The line height of the paragraphs of list items; absent means the line height of the body
+        attribute lineHeight : Real [0..1];
     }
 
     attribute def RuleStyle {
@@ -235,6 +268,8 @@ package PrintMarkLibrary_Theme {
         attribute indent : Real;
         attribute pageGap : Real;
         attribute title : String [0..1];
+        // The width of the column of the numbers for each level (the last serves the deeper levels); absent means the widest number and 0.6 em
+        attribute numberGap : Real [0..6];
     }
 
     attribute def NavigationStyle {
@@ -277,6 +312,30 @@ package PrintMarkLibrary_Theme {
         attribute width : Real;
         attribute inset : Real;
         attribute bottomGap : Real;
+        // Stacked layout: a drawn rule or underscore characters, the length of a line token that gives none, and the drop of a rule below the baseline
+        attribute style : SignatoryLineStyle;
+        attribute length : Real;
+        attribute drop : Real;
+    }
+
+    enum def SignatoryLineStyle {
+        doc /* How a signature or date line of the stacked layout is drawn. */
+        enum Rule;
+        enum Underscore;
+    }
+
+    enum def SignatoryLayout {
+        doc /* How the signers are arranged: as a table, or as stacked blocks of rows. */
+        enum Table;
+        enum Stacked;
+    }
+
+    attribute def SignatoryEmptyText {
+        doc /* Where and how the empty text of a group is placed: alignment, inset, and the columns that bound the area (table layout). */
+        attribute alignment : TextAlignment [0..1];
+        attribute insetLeft : Real;
+        attribute insetRight : Real;
+        attribute columns : String [0..2];
     }
 
     attribute def SignatureFieldStyle {
@@ -287,7 +346,7 @@ package PrintMarkLibrary_Theme {
     }
 
     attribute def SignatoryStyle {
-        doc /* How the signatory blocks look and what they contain: groups, columns, lines, anchors, and fields. */
+        doc /* How the signatory blocks look and what they contain: groups, columns, lines, anchors, and fields; and for the stacked layout the row templates, the row style, the gap between signers, and the placement of the empty text. */
         attribute title : String;
         attribute groups : SignatoryGroup [1..*];
         attribute columns : SignatoryColumn [1..*];
@@ -299,6 +358,11 @@ package PrintMarkLibrary_Theme {
         attribute repeatHeadings : Boolean;
         attribute anchors : AnchorStyle;
         attribute fields : SignatureFieldStyle;
+        attribute layout : SignatoryLayout;
+        attribute rows : String [1..8];
+        attribute rowStyle : String;
+        attribute signerGap : Real;
+        attribute emptyText : SignatoryEmptyText;
     }
 
     attribute def RevisionColumn {
@@ -347,9 +411,10 @@ package PrintMarkLibrary_Theme {
         attribute fonts : PrintMarkLibrary_PageTemplate::FontSpec [0..*];
         attribute defaults : PrintMarkLibrary_PageTemplate::ThemeDefaults;
         attribute templates : PrintMarkLibrary_PageTemplate::PageTemplate [0..*];
-        // Styles by name that are not one of the built-in kinds, and admonition styles by name
+        // Styles by name that are not one of the built-in kinds, admonition styles by name, and the character styles by class
         attribute customStyles : BlockStyle [0..*];
         attribute admonitions : AdmonitionStyle [0..*];
+        attribute spans : SpanStyle [0..*];
 
         metadata info : SoftwareInfo {
             sourceFiles = (

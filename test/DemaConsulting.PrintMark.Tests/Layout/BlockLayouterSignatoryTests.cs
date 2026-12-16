@@ -229,6 +229,61 @@ public class BlockLayouterSignatoryTests
     }
 
     /// <summary>
+    ///     Proves that the title, the heading of a group, and the empty text of a group take character styles from
+    ///     <c>[text]{.class}</c> (the fields of the empty text are filled in per piece), that a text without a span is laid out
+    ///     as one run as before, and that a class that is not defined is reported once and drawn plain.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_BuildSignatoryRows_Spans_StyleTitleHeadingAndEmptyText()
+    {
+        // Arrange
+        var theme = TableTestSupport.BindTheme(
+            """
+            styles:
+              spans:
+                label: {bold: true}
+                ph: {color: "#1F5FBF", italic: true}
+                caps: {text-transform: uppercase}
+            signatories:
+              groups:
+                - {id: approver, heading: "[Approvers]{.label}", empty: "[N/A]{.ph} for {docnumber|none}"}
+                - {id: reviewer, heading: "Reviewers", empty: "plain [x]"}
+            """,
+            out var diagnostics);
+        var metadata = new MetaMap([new KeyValuePair<string, MetaValue>("docnumber", new MetaScalar("HL-1"))]);
+        var layouter = new BlockLayouter(theme, FontLibrary.Default);
+
+        // Act
+        var rows = layouter.BuildSignatoryRows(Request(theme, metadata, explicitGroups: true, title: "Sign-off [now]{.caps}"), 0);
+        var texts = rows.SelectMany(row => row.Items).OfType<RowText>().Where(text => !text.Decoration).ToList();
+
+        // Assert: the title has its capitals, the heading its weight, and the empty text its color and a field of the metadata
+        Assert.Empty(diagnostics);
+        Assert.Equal(["Sign-off NOW", "Approvers", "N/A for HL-1", "Reviewers", "plain [x]"], texts.Select(text => text.Line.Text));
+        Assert.Equal(["Sign-off ", "NOW"], texts[0].Line.Segments.Select(segment => segment.Text));
+        Assert.True(texts[1].Line.Segments[0].Style.Face.Bold);
+        Assert.Equal(["N/A", " for HL-1"], texts[2].Line.Segments.Select(segment => segment.Text));
+        Assert.Equal((true, Rgb.FromHex("#1F5FBF")), (texts[2].Line.Segments[0].Style.Face.Italic, texts[2].Line.Segments[0].Style.Color));
+        Assert.False(texts[2].Line.Segments[1].Style.Face.Italic);
+
+        // Assert: text without a span is one run, and the width of every line is the width of its runs
+        Assert.Single(texts[3].Line.Segments);
+        Assert.Single(texts[4].Line.Segments);
+        Assert.All(texts, text => Assert.Equal(text.Line.Segments.Sum(segment => segment.Style.Measure(segment.Text)), text.Line.Width, 6));
+        Assert.Empty(layouter.Diagnostics);
+
+        // Act: the same request when the theme has lost its classes
+        var lost = new BlockLayouter(theme with { Spans = new Dictionary<string, SpanStyle>() }, FontLibrary.Default);
+        var plainRows = lost.BuildSignatoryRows(Request(theme, metadata, explicitGroups: true, title: "Sign-off [now]{.caps}"), 0);
+
+        // Assert: each class is reported once, and the text is plain
+        var reports = lost.Diagnostics.Where(d => d.Code == DiagnosticCodes.SpanClassUnknown).ToList();
+        Assert.Equal(3, reports.Count);
+        Assert.Contains("Sign-off now", TextOf(plainRows));
+        Assert.All(plainRows.SelectMany(row => row.Items).OfType<RowText>().Where(text => text.Line.Text.StartsWith("N/A", StringComparison.Ordinal)), text => Assert.Single(text.Line.Segments));
+    }
+
+    /// <summary>
     ///     Proves that a title is printed above the groups when the surface gives one.
     /// </summary>
     [Fact]
@@ -317,5 +372,348 @@ public class BlockLayouterSignatoryTests
         // Act / Assert
         Assert.Throws<ArgumentNullException>(() => layouter.BuildSignatoryRows(null!, 0));
         Assert.Throws<ArgumentNullException>(() => layouter.AppendSignatories(null!));
+    }
+
+    private const string StackedGroup = "signatories:\n  layout: stacked\n  groups: [{id: g, key: g, heading: Signers}]\n";
+
+    private static Theme StackedTheme(string extra = "")
+    {
+        var theme = TableTestSupport.BindTheme(StackedGroup + extra, out var diagnostics);
+        Assert.Empty(diagnostics);
+        return theme;
+    }
+
+    private static MetaMap Signers(params string[][] people) =>
+        new([
+            new KeyValuePair<string, MetaValue>(
+                "g",
+                new MetaList(people.Select(person => (MetaValue)new MetaMap(person.Select(pair =>
+                {
+                    var at = pair.IndexOf('=', StringComparison.Ordinal);
+                    return new KeyValuePair<string, MetaValue>(pair[..at], new MetaScalar(pair[(at + 1)..]));
+                })))))
+        ]);
+
+    private static List<FlowRow> StackedRows(Theme theme, MetaMap metadata, bool anchors = true, bool signatureFields = false, double width = Width)
+    {
+        var layouter = new BlockLayouter(theme, FontLibrary.Default);
+        return [.. layouter.BuildSignatoryRows(Request(theme, metadata, anchors, false, signatureFields, width), 0)];
+    }
+
+    /// <summary>
+    ///     Proves that the stacked layout writes one block for each signer from the row templates: a row with the signature and
+    ///     date lines (two drawn rules of the default length, with the anchors of the signer on them), then the name and the
+    ///     role, that a row whose fields have no value is left out, that every row of a signer shares one division of the
+    ///     structure with a paragraph of its own, that the rows of a signer are kept together, and that the space above a
+    ///     signer is the signer gap (the space of the heading for the first).
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_BuildSignatoryRows_Stacked_RowsLinesAnchorsAndKeepTogether()
+    {
+        // Arrange
+        var theme = StackedTheme();
+        var metadata = Signers(["name=Ann Author", "role=Writer"], ["name=Bob Boss"]);
+
+        // Act
+        var rows = StackedRows(theme, metadata);
+
+        // Assert: the heading, then three rows for the first signer (company is empty and left out), then two for the second
+        Assert.Equal(["Signers", "Ann Author", "Writer", "Bob Boss"], TextOf(rows));
+        Assert.Equal(1 + 3 + 2, rows.Count);
+        Assert.All(rows, row => Assert.Null(row.Table));
+        var first = rows.Skip(1).Take(3).ToList();
+        var second = rows.Skip(4).ToList();
+
+        // Assert: the lines of the first row are two rules of 160 points, under the baseline of the row, with the anchors
+        var rules = first[0].Items.OfType<RowBox>().ToList();
+        Assert.Equal(2, rules.Count);
+        Assert.All(rules, rule => Assert.Equal((160d, 0.75), (rule.Width, rule.Height)));
+        Assert.True(rules[1].X > rules[0].X + 160, "a space between the lines");
+        Assert.Equal([@"\s1\", @"\d1\"], AnchorsOf(first).Select(anchor => anchor.Line.Text));
+        Assert.Equal([rules[0].X, rules[1].X], AnchorsOf(first).Select(anchor => anchor.X));
+        Assert.Equal([@"\s2\", @"\d2\"], AnchorsOf(second).Select(anchor => anchor.Line.Text));
+        Assert.Empty(first[0].Items.OfType<RowSignatureField>());
+
+        // Assert: the structure is a division for each signer with a paragraph for each row of text
+        var nodes = rows.Skip(1).SelectMany(row => row.Items).OfType<RowText>().Where(text => !text.Decoration).Select(text => text.Node).ToList();
+        Assert.All(nodes, node => Assert.Equal(StructureKind.Paragraph, node.Kind));
+        Assert.Equal(StructureKind.Division, nodes[0].Parent!.Kind);
+        Assert.Same(nodes[0].Parent, nodes[1].Parent);
+        Assert.NotSame(nodes[0].Parent, nodes[2].Parent);
+        Assert.NotSame(nodes[0], nodes[1]);
+
+        // Assert: the rows of one signer stay on a page, and the space above each signer
+        Assert.Equal([true, true, false], first.Select(row => row.KeepWithNext));
+        Assert.Equal([true, false], second.Select(row => row.KeepWithNext));
+        Assert.Equal(theme.GetHeading(3).SpaceAfter, first[0].GapBefore);
+        Assert.Equal(theme.Signatories.SignerGap, second[0].GapBefore);
+        Assert.All(first.Skip(1).Concat(second.Skip(1)), row => Assert.Equal(0, row.GapBefore));
+        Assert.All(rows.SelectMany(row => row.Items).OfType<RowBox>(), box => Assert.InRange(box.X + box.Width, 0, Width + 0.01));
+    }
+
+    /// <summary>
+    ///     Proves that a drawn rule lies just below the baseline of its row (by the drop) with the thickness and color of the
+    ///     line, that the underscore style draws the stated number of underscore characters in the font of the row as
+    ///     decoration (an artifact) instead, and that a length in characters is that many underscores wide in both styles.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_BuildSignatoryRows_Stacked_RuleVsUnderscore_Artifact()
+    {
+        // Arrange
+        const string rowsYaml = "  rows: [\"Sign {signature-line:20ch} on {date-line:50pt}\"]\n";
+        var rule = StackedTheme(rowsYaml + "  line: {color: \"#112233\", width: 1.5, drop: 2}\n");
+        var underscore = StackedTheme(rowsYaml + "  line: {style: underscore, color: \"#112233\"}\n");
+        var metadata = Signers(["name=Ann Author"]);
+
+        // Act
+        var ruleRow = StackedRows(rule, metadata, anchors: false)[1];
+        var underscoreRow = StackedRows(underscore, metadata, anchors: false)[1];
+
+        // Assert: the rule is a box of the line's thickness and color, 20 underscore widths and 50 points wide
+        var texts = ruleRow.Items.OfType<RowText>().ToList();
+        Assert.Equal(["Sign", "on"], texts.Select(text => text.Line.Text));
+        var style = texts[0].Line.Segments[0].Style;
+        var boxes = ruleRow.Items.OfType<RowBox>().ToList();
+        Assert.Equal(20 * style.Measure("_"), boxes[0].Width, 6);
+        Assert.Equal(50, boxes[1].Width, 6);
+        Assert.All(boxes, box => Assert.Equal((1.5, Rgb.FromHex("#112233")), (box.Height, box.Color)));
+        Assert.All(boxes, box => Assert.Equal(texts[0].Baseline + 2, box.Top, 6));
+        Assert.True(ruleRow.Height >= boxes[0].Top + 1.5);
+
+        // Assert: the line starts after the text and its space
+        Assert.True(boxes[0].X > texts[0].X + texts[0].Line.Width);
+
+        // Assert: the underscores are decoration in the line's color, 20 of them, and 50 points rounded to whole characters
+        Assert.Empty(underscoreRow.Items.OfType<RowBox>());
+        var marks = underscoreRow.Items.OfType<RowText>().Where(text => text.Decoration).ToList();
+        Assert.Equal(2, marks.Count);
+        Assert.Equal(new string('_', 20), marks[0].Line.Text);
+        Assert.Equal(Math.Round(50 / style.Measure("_")), marks[1].Line.Text.Length);
+        Assert.All(marks, mark => Assert.Equal(Rgb.FromHex("#112233"), mark.Line.Segments[0].Style.Color));
+        Assert.All(marks, mark => Assert.Equal(mark.Line.Segments[0].Style.Measure(mark.Line.Text), mark.Line.Width, 6));
+        Assert.Equal(["Sign", "on"], underscoreRow.Items.OfType<RowText>().Where(text => !text.Decoration).Select(text => text.Line.Text));
+    }
+
+    /// <summary>
+    ///     Proves that a letter spacing that makes an underscore as wide as nothing, or narrower, cannot turn a line into a
+    ///     negative width or an endless string: a line in points has one underscore (a line in characters keeps its count),
+    ///     the width of a line and of its underscores is never negative, a line that has no width is not drawn, and a rule in
+    ///     points keeps its length.
+    /// </summary>
+    /// <param name="style">The line style.</param>
+    [Theory]
+    [InlineData("rule")]
+    [InlineData("underscore")]
+    public void BlockLayouter_BuildSignatoryRows_Stacked_LettersSpacedBeyondTheUnderscore_KeepNonNegativeLines(string style)
+    {
+        // Arrange: a spacing that cancels the underscore exactly, and one that is wider than it
+        var invariant = System.Globalization.CultureInfo.InvariantCulture;
+        const string rowsYaml = "  rows: [\"Sign {signature-line:1ch}\"]\n  row-style: tight\n";
+        var plain = StackedTheme(rowsYaml + "styles:\n  tight: {size: 8}\n");
+        var plainRow = StackedRows(plain, Signers(["name=Ann Author"]), anchors: false)[1];
+        var unit = plainRow.Items.OfType<RowBox>().Single().Width;
+        var metadata = Signers(["name=Ann Author"]);
+
+        foreach (var spacing in new[] { unit.ToString("R", invariant), "5" })
+        {
+            var template = $"  rows: [\"Sign {{signature-line:100pt}} {{date-line:3ch}}\"]\n  row-style: tight\n  line: {{style: {style}}}\nstyles:\n  tight: {{size: 8, letter-spacing: -{spacing}pt}}\n";
+            var theme = StackedTheme(template);
+
+            // Act
+            var row = StackedRows(theme, metadata, anchors: false)[1];
+
+            // Assert: no line has a negative or endless width; a line that has no width is not drawn, and a rule in
+            // points keeps its length
+            var widths = style == "rule"
+                ? row.Items.OfType<RowBox>().Select(box => box.Width).ToList()
+                : [.. row.Items.OfType<RowText>().Where(text => text.Decoration).Select(text => text.Line.Width)];
+            Assert.All(widths, width => Assert.True(width >= 0 && double.IsFinite(width), $"width {width}"));
+            if (style == "rule")
+            {
+                Assert.Equal(100, Assert.Single(widths), 6);
+            }
+            else
+            {
+                Assert.All(row.Items.OfType<RowText>().Where(text => text.Decoration), mark => Assert.InRange(mark.Line.Text.Length, 1, 3));
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Proves how a row template is expanded: the fields of the signer win over those of the document, a field that only
+    ///     the document has is read from it, a row whose fields are all empty is left out without a note about the missing
+    ///     fields, a row of literal text stays, two braces are one brace, and the character styles of a row are applied.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_BuildSignatoryRows_Stacked_RowTemplate_ExpandsFieldsAndDropsEmptyRows()
+    {
+        // Arrange
+        var theme = StackedTheme(
+            "  rows:\n    - \"Name: {name}\"\n    - \"Role: {role}\"\n    - \"{company}, {{x}}\"\n    - \"Fixed text\"\n    - \"[Doc]{.label} {docnumber|none}\"\n"
+            + "styles:\n  spans:\n    label: {bold: true}\n");
+        var people = Signers(["name=Ann Author", "company=Signer Co"], ["name=Bob Boss"]);
+        var metadata = people.Merge(new MetaMap([new KeyValuePair<string, MetaValue>("company", new MetaScalar("Document Co")), new KeyValuePair<string, MetaValue>("docnumber", new MetaScalar("HL-1"))]));
+        var layouter = new BlockLayouter(theme, FontLibrary.Default);
+
+        // Act
+        var rows = layouter.BuildSignatoryRows(Request(theme, metadata), 0);
+
+        // Assert: no role row for anybody, and the signer's company before the document's
+        Assert.Equal(["Signers", "Name: Ann Author", "Signer Co, {x}", "Fixed text", "Doc HL-1", "Name: Bob Boss", "Document Co, {x}", "Fixed text", "Doc HL-1"], TextOf(rows));
+        Assert.DoesNotContain(layouter.Diagnostics, d => d.Code == DiagnosticCodes.MissingField);
+        Assert.Empty(layouter.Diagnostics);
+
+        // Assert: the span makes its piece bold
+        var doc = rows.SelectMany(row => row.Items).OfType<RowText>().First(text => text.Line.Text == "Doc HL-1");
+        Assert.Equal(["Doc", " HL-1"], doc.Line.Segments.Select(segment => segment.Text));
+        Assert.True(doc.Line.Segments[0].Style.Face.Bold);
+        Assert.False(doc.Line.Segments[1].Style.Face.Bold);
+    }
+
+    /// <summary>
+    ///     Proves that a row with lines that is wider than the block has its lines shortened in proportion so that it fits,
+    ///     that a line cannot be shortened below nothing so that a row of text that is too wide by itself is reported
+    ///     (PM0032), that a row without a line wraps like a paragraph, that a malformed field is reported, and that the
+    ///     alignment of the row style aligns a row with lines.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_BuildSignatoryRows_Stacked_WideRows_ShortenLinesWrapTextAndReport()
+    {
+        // Arrange
+        var metadata = Signers(["name=Ann Author"]);
+        var wide = StackedTheme("  rows: [\"Sign {signature-line:400pt} {date-line:200pt}\"]\n");
+        var tooWide = StackedTheme("  rows: [\"A very long label that cannot fit in a block of this little width {signature-line:100pt}\"]\n");
+        var wrapping = StackedTheme("  rows: [\"{name} signs this procedure after the review is done by everyone\"]\n");
+        var broken = StackedTheme("  rows: [\"{name} } {oops\"]\n");
+        var centered = StackedTheme("  rows: [\"{signature-line:100pt}\"]\n  row-style: centered\nstyles:\n  centered: {align: center}\n");
+
+        // Act
+        var wideLayouter = new BlockLayouter(wide, FontLibrary.Default);
+        var shortened = wideLayouter.BuildSignatoryRows(Request(wide, metadata, width: 300), 0)[1];
+        var tooWideLayouter = new BlockLayouter(tooWide, FontLibrary.Default);
+        _ = tooWideLayouter.BuildSignatoryRows(Request(tooWide, metadata, width: 120), 0);
+        var wrapped = StackedRows(wrapping, metadata, width: 150);
+        var brokenLayouter = new BlockLayouter(broken, FontLibrary.Default);
+        _ = brokenLayouter.BuildSignatoryRows(Request(broken, metadata), 0);
+        var centeredRow = StackedRows(centered, metadata)[1];
+
+        // Assert: the lines of 400 and 200 points shrink by the same factor, the row ends at the block's edge, nothing reported
+        var boxes = shortened.Items.OfType<RowBox>().ToList();
+        Assert.Equal(2, boxes.Count);
+        Assert.Equal(2, boxes[0].Width / boxes[1].Width, 6);
+        Assert.Equal(300, boxes[1].X + boxes[1].Width, 4);
+        Assert.Empty(wideLayouter.Diagnostics);
+
+        // Assert: the row that is too wide without its line is reported once, and its line is not drawn
+        var report = Assert.Single(tooWideLayouter.Diagnostics);
+        Assert.Equal((DiagnosticSeverity.Warning, DiagnosticCodes.SignatoryProblem), (report.Severity, report.Code));
+        Assert.Contains("wider than the block", report.Message, StringComparison.Ordinal);
+
+        // Assert: the row of text only is a paragraph of several lines of one group
+        var lines = wrapped.Skip(1).ToList();
+        Assert.True(lines.Count > 1);
+        Assert.Equal(Enumerable.Range(0, lines.Count), lines.Select(row => row.GroupLine));
+        Assert.All(lines, row => Assert.Equal(lines.Count, row.GroupLineCount));
+        Assert.All(lines.SelectMany(row => row.Items).OfType<RowText>(), text => Assert.InRange(text.X + text.Line.Width, 0, 150.01));
+
+        // Assert: a malformed field is an error of the field template
+        Assert.Contains(brokenLayouter.Diagnostics, d => d.Code == DiagnosticCodes.BadField);
+
+        // Assert: the alignment of the row style moves the row
+        Assert.Equal((Width - 100) / 2, centeredRow.Items.OfType<RowBox>().Single().X, 6);
+    }
+
+    /// <summary>
+    ///     Proves that a signature field is placed above the first signature line of a signer only when the surface asks for
+    ///     fields, as a form element under the division of the signer (not under a paragraph), with the width of the line and
+    ///     the height of the theme, with its bottom on the line, and that the row grows so that the field stays inside it.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_BuildSignatoryRows_Stacked_SignatureField_ParentedToTheSignerDivision()
+    {
+        // Arrange
+        var theme = StackedTheme("  rows: [\"{signature-line:100pt} {signature-line:50pt} {date-line:50pt}\", \"{name}\"]\n  signature-fields: {height: 30}\n");
+        var metadata = Signers(["name=Ann Author"], ["name=Bob Boss"]);
+
+        // Act
+        var with = StackedRows(theme, metadata, signatureFields: true);
+        var without = StackedRows(theme, metadata);
+
+        // Assert: one field for each signer on the first signature line, the second signature line has none
+        var fields = with.SelectMany(row => row.Items).OfType<RowSignatureField>().ToList();
+        Assert.Equal(["Signature1", "Signature2"], fields.Select(field => field.Name));
+        Assert.Empty(without.SelectMany(row => row.Items).OfType<RowSignatureField>());
+        Assert.All(fields, field => Assert.Equal(StructureKind.Division, field.Node.Kind));
+        Assert.All(fields, field => Assert.Equal((100d, 30d), (field.Width, field.Height)));
+
+        // Assert: the field ends on the line and starts inside the row, which grew; without fields the row is as high as a line of text
+        var signRow = with[1];
+        var rule = signRow.Items.OfType<RowBox>().First();
+        Assert.Equal(rule.Top, fields[0].Top + fields[0].Height, 6);
+        Assert.True(fields[0].Top >= 0);
+        Assert.True(signRow.Height > without[1].Height);
+        Assert.Equal(fields[0].X, rule.X, 6);
+
+        // Assert: the anchors are written for the first line of each kind only
+        Assert.Equal([@"\s1\", @"\d1\", @"\s2\", @"\d2\"], AnchorsOf(with).Select(anchor => anchor.Line.Text));
+    }
+
+    /// <summary>
+    ///     Proves that the empty text of a group is placed in the block as the theme says: aligned right or in the center of
+    ///     the area, narrowed by the inset, and, in the table layout, between the text of the first and the last column that
+    ///     are named; that columns that are not drawn are reported once and the whole width is used; and that a theme that
+    ///     states nothing places the text as before.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_BuildSignatoryRows_EmptyText_AlignInsetAndColumns_PlaceTheText()
+    {
+        // Arrange
+        const string group = "signatories:\n  groups: [{id: g, key: g, heading: Signers, empty: \"Nobody\"}]\n";
+        var plain = TableTestSupport.BindTheme(group, out _);
+        var right = TableTestSupport.BindTheme(group + "  empty-text: {align: right, inset: {left: 10, right: 20}}\n", out _);
+        var center = TableTestSupport.BindTheme(group + "  empty-text: {align: center}\n", out _);
+        var columns = TableTestSupport.BindTheme(group + "  empty-text: {align: left, columns: [role, signature], inset: {left: 3}}\n", out _);
+        var columnsFlush = TableTestSupport.BindTheme(group + "  empty-text: {align: left, columns: [role, signature]}\n", out _);
+        var columnsRight = TableTestSupport.BindTheme(group + "  empty-text: {align: right, columns: [role, date], inset: {right: 2}}\n", out _);
+        var missing = TableTestSupport.BindTheme(group + "  empty-text: {columns: [role, ghost]}\n", out _);
+        var stacked = TableTestSupport.BindTheme(group + "  layout: stacked\n  empty-text: {align: right, columns: [role, signature]}\n", out _);
+
+        RowText Empty(Theme theme, out BlockLayouter layouter)
+        {
+            layouter = new BlockLayouter(theme, FontLibrary.Default);
+            return layouter.BuildSignatoryRows(Request(theme, MetaMap.Empty, explicitGroups: true), 0).SelectMany(row => row.Items).OfType<RowText>().Single(text => text.Line.Text == "Nobody");
+        }
+
+        // Act
+        var normal = Empty(plain, out _);
+        var atRight = Empty(right, out _);
+        var atCenter = Empty(center, out _);
+        var inColumns = Empty(columns, out _);
+        var flush = Empty(columnsFlush, out _);
+        var columnsAtRight = Empty(columnsRight, out _);
+        var lost = Empty(missing, out var lostLayouter);
+        var inStacked = Empty(stacked, out _);
+
+        // Assert: the default is the left edge, as before
+        Assert.Equal(0, normal.X);
+        var wordWidth = normal.Line.Width;
+        Assert.Equal(Width - 20 - wordWidth, atRight.X, 6);
+        Assert.Equal((Width - wordWidth) / 2, atCenter.X, 6);
+
+        // Assert: the area of the columns starts at the text of the role column (after the cell padding) plus the inset, and
+        // ends at the text of the last column
+        var pad = plain.EffectiveTable;
+        Assert.InRange(flush.X, 100, 200);
+        Assert.Equal(flush.X + 3, inColumns.X, 6);
+        Assert.Equal(Width - pad.PadRight - 2, columnsAtRight.X + wordWidth, 6);
+
+        // Assert: columns that are not both drawn in this order are reported once and the whole width is used
+        Assert.Equal(0, lost.X);
+        var report = Assert.Single(lostLayouter.Diagnostics);
+        Assert.Equal(DiagnosticCodes.SignatoryProblem, report.Code);
+        Assert.Contains("ghost", report.Message, StringComparison.Ordinal);
+
+        // Assert: the stacked layout has no columns and uses the width of the block
+        Assert.Equal(Width - inStacked.Line.Width, inStacked.X, 6);
     }
 }

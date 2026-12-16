@@ -100,6 +100,15 @@ its structure, or a kerned word that is drawn with another width than it was mea
 - `RenderingSubsystem_Render_PageLayerVariants_AreArtifactsWithOpacityRotationAndOrder`: a picture and a text block are
   clipped and drawn as artifacts, opacity sets a graphics state for each translucent layer, the rotation is in the
   content, and the layer behind is drawn before the body and the layer in front after it.
+- `RenderingSubsystem_CharacterSpacing_WritesAndResetsTcForSpacedRunsOnly` (`PrintMark-Rendering-CharacterSpacing`): a
+  document with a spaced heading, paragraph (with a strong run), and footer, and a code block, is drawn with every glyph
+  of a spaced run at the measured width of the text before it plus the spacing of each glyph before it, one set and one
+  reset of the character spacing for each spaced run (the code run has none), the words of the paragraph and the heading
+  as written in the structure, and no finding of the accessibility checker.
+- `RenderingSubsystem_SpanPanels_AreDrawnBehindContentFurnitureAndLayerText` (`PrintMark-Rendering-SpanPanels`): a
+  document whose paragraph, header, and text layer each hold a tinted span is drawn with exactly three panels, each a
+  layout artifact with the left edge, width, and top of its run and line, the words of the paragraph as written in the
+  structure, and no finding of the accessibility checker.
 - `RenderingSubsystem_Render_KernedLayout_DrawsTheMeasuredWidths`: a kerned word occupies in the file the width that
   layout measured, which is less than the plain width of the word.
 - `RenderingSubsystem_Render_KernedLayout_PlacesEveryGlyphWhereLayoutMeasured`: every glyph of a kerned word starts

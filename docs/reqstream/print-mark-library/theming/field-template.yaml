@@ -186,3 +186,20 @@ sections:
                   author of the theme what to do.
                 tests:
                   - FieldTemplate_Expand_MissingThemeConstant_ReportsPm0015InfoOrWarningWhenStrict
+
+              - id: PrintMark-FieldTemplate-SplitSpans
+                title: >-
+                  The FieldTemplate shall split a template into pieces at the markers of a span (bracketed text followed
+                  by a class in braces, a class being a letter followed by letters, digits, underscores, and hyphens)
+                  before any field is expanded, so that the text of a span may hold fields and the value of a field can
+                  never write a span, keep brackets without a partner, an empty span, an invalid class, brackets inside
+                  a field, and doubled braces as text, let the closest open bracket take a marker, return a template
+                  without a marker as one piece of the whole text, and reject a missing template.
+                justification: |
+                  Header and footer text is written once for every page and filled with metadata; splitting the template
+                  and not the result keeps a document title that holds brackets from changing the style of a header.
+                tests:
+                  - FieldTemplate_SplitSpans_NoMarker_IsOnePieceOfTheWholeTemplate
+                  - FieldTemplate_SplitSpans_SpansAndFields_AreSplitBeforeExpansion
+                  - FieldTemplate_SplitSpans_UnmatchedEmptyAndInvalid_StayLiteral
+                  - FieldTemplate_SplitSpans_ClassNames_FollowTheGrammar

@@ -332,6 +332,102 @@ public class FieldTemplateTests
     }
 
     /// <summary>
+    ///     Proves that a template without a span marker is one piece that holds the whole template unchanged (fields,
+    ///     doubled braces, and lone brackets included), so that text without spans is expanded exactly as before.
+    /// </summary>
+    [Fact]
+    public void FieldTemplate_SplitSpans_NoMarker_IsOnePieceOfTheWholeTemplate()
+    {
+        // Act
+        var plain = FieldTemplate.SplitSpans("Page {page} of {pages} [draft] {{x}}");
+        var empty = FieldTemplate.SplitSpans(string.Empty);
+
+        // Assert
+        Assert.Equal([new TemplateSpan("Page {page} of {pages} [draft] {{x}}", null)], plain);
+        Assert.Equal([new TemplateSpan(string.Empty, null)], empty);
+        Assert.Throws<ArgumentNullException>(() => FieldTemplate.SplitSpans(null!));
+    }
+
+    /// <summary>
+    ///     Proves that a span is split off before any field is expanded: its text may hold fields, adjacent spans and the text
+    ///     between them are separate pieces in order, and the text of a piece is kept unexpanded for the caller.
+    /// </summary>
+    [Fact]
+    public void FieldTemplate_SplitSpans_SpansAndFields_AreSplitBeforeExpansion()
+    {
+        // Act
+        var pieces = FieldTemplate.SplitSpans("[Document: ]{.label}{docnumber} [{page}]{.num}[/]{.dim}{{done}}");
+
+        // Assert
+        Assert.Equal(
+            [
+                new TemplateSpan("Document: ", "label"),
+                new TemplateSpan("{docnumber} ", null),
+                new TemplateSpan("{page}", "num"),
+                new TemplateSpan("/", "dim"),
+                new TemplateSpan("{{done}}", null)
+            ],
+            pieces);
+
+        // Assert: expanding each piece gives the text with the fields filled in
+        var context = new FieldContext(Meta);
+        var diagnostics = new List<Diagnostic>();
+        var text = string.Concat(FieldTemplate.SplitSpans("[v]{.label}{version}").Select(piece => FieldTemplate.Expand(piece.Text, context, diagnostics)));
+        Assert.Equal("v1.0", text);
+        Assert.Empty(diagnostics);
+    }
+
+    /// <summary>
+    ///     Proves that a bracket without its partner, an empty span, an invalid class, a bracket inside a field, and a marker
+    ///     inside a doubled brace stay literal text, that the closest opener wins, and that the text of a value never makes a span.
+    /// </summary>
+    [Fact]
+    public void FieldTemplate_SplitSpans_UnmatchedEmptyAndInvalid_StayLiteral()
+    {
+        // Act / Assert: the marker without an opener, the opener without a marker, and an empty span
+        Assert.Equal([new TemplateSpan("a]{.x} b", null)], FieldTemplate.SplitSpans("a]{.x} b"));
+        Assert.Equal([new TemplateSpan("[a {.x}", null)], FieldTemplate.SplitSpans("[a {.x}"));
+        Assert.Equal([new TemplateSpan("[]{.x}", null)], FieldTemplate.SplitSpans("[]{.x}"));
+
+        // Act / Assert: classes that are not a letter followed by letters, digits, underscores, and hyphens
+        Assert.Equal([new TemplateSpan("[a]{.1x}", null)], FieldTemplate.SplitSpans("[a]{.1x}"));
+        Assert.Equal([new TemplateSpan("[a]{.}", null)], FieldTemplate.SplitSpans("[a]{.}"));
+        Assert.Equal([new TemplateSpan("[a]{.x y}", null)], FieldTemplate.SplitSpans("[a]{.x y}"));
+        Assert.Equal([new TemplateSpan("a", "Two_part-3")], FieldTemplate.SplitSpans("[a]{.Two_part-3}"));
+
+        // Act / Assert: a bracket in the default of a field is not an opener, and doubled braces hide a marker
+        Assert.Equal([new TemplateSpan("{x|[}t]{.c}", null)], FieldTemplate.SplitSpans("{x|[}t]{.c}"));
+        Assert.Equal([new TemplateSpan("[a]{{.c}}", null)], FieldTemplate.SplitSpans("[a]{{.c}}"));
+
+        // Act / Assert: the closest opener takes the marker, so spans do not nest in a template
+        Assert.Equal([new TemplateSpan("[a ", null), new TemplateSpan("b", "x"), new TemplateSpan(" c", null)], FieldTemplate.SplitSpans("[a [b]{.x} c"));
+
+        // Assert: a value that holds a marker stays plain text, because only the template is split
+        var context = new FieldContext(Load("title: \"[x]{.c}\"\n"));
+        var value = FieldTemplate.Expand("{title}", context, []);
+        Assert.Equal("[x]{.c}", value);
+        Assert.Equal([new TemplateSpan("{title}", null)], FieldTemplate.SplitSpans("{title}"));
+    }
+
+    /// <summary>
+    ///     Proves the grammar of a class name: a letter followed by letters, digits, underscores, and hyphens.
+    /// </summary>
+    [Theory]
+    [InlineData("label", true)]
+    [InlineData("A", true)]
+    [InlineData("a_b-9", true)]
+    [InlineData("", false)]
+    [InlineData("9a", false)]
+    [InlineData("-a", false)]
+    [InlineData("a b", false)]
+    [InlineData("a.b", false)]
+    public void FieldTemplate_SplitSpans_ClassNames_FollowTheGrammar(string name, bool valid)
+    {
+        // Act / Assert
+        Assert.Equal(valid, FieldTemplate.IsClassName(name));
+    }
+
+    /// <summary>
     ///     Proves that a missing template, context, or list of diagnostics is rejected.
     /// </summary>
     [Fact]

@@ -169,6 +169,28 @@ hint, and severity) or that stops a usable theme from being produced, or a field
 - `ThemingSubsystem_Table_NewKeys_InvalidValuesReportFileAndLine`: a border mode `dotted`, a `valign` of `center`, a
   `stripe-start` of `third`, a padding of three numbers, a width of 120%, and a frame color `red` are six `PM0012`
   errors, each with the file and the line of its value, and the built-in table style stays.
+- `ThemingSubsystem_LetterSpacing_BindsFromThemeFilesAndReportsInvalid` (`PrintMark-Theming-LetterSpacing`): a theme
+  file binds a letter spacing in ems on the body, in points on a heading, on a contents level, on the furniture, and on
+  the caption; the contents levels, the table, and the caption that state none follow the body; the key on `code` is one
+  unknown key at its line; there is no later-feature note; and a value of 90 on a heading is one `PM0012` error at its
+  line that keeps the built-in look.
+- `ThemingSubsystem_NumberGap_BindsFromThemeFilesAndReportsInvalid` (`PrintMark-Theming-NumberGap`): a theme file binds
+  a list of two gaps for the headings and one for the contents; a theme that states none has none; a gap of `10%` and a
+  list with `2em` are `PM0012` errors at their lines.
+- `ThemingSubsystem_InlineCodeAndList_BindFromThemeFilesAndReportInvalid` (`PrintMark-Theming-InlineCodeAndListStyle`):
+  a theme file binds an inline code size, color, and background (a palette name) and a list line height, a theme that
+  states none has the built-in look, and an inline code size together with a scale and a line height of 9 are `PM0012`
+  errors at their lines.
+- `ThemingSubsystem_RuleContentGap_BindsFromThemeFilesAndReportsInvalid` (`PrintMark-Theming-RuleContentGap`): a header
+  rule with a gap of zero is bound for its template and for a template that inherits it, a footer rule without a gap has
+  none, and a gap of `4em` is a `PM0012` error at its line.
+- `ThemingSubsystem_CharacterStyles_BindInTemplatesAndReportUnknownClass` (`PrintMark-Theming-CharacterStyles`): a theme
+  file binds two classes, a page template adds a third to its own copy of the theme only, a theme without spans has
+  none, and an undefined class in a header cell is one `PM0012` error at the line of the cell.
+- `ThemeFile_Spans_MergeAcrossLayersAndStyleAHeaderCell` (`PrintMark-Theming-CharacterStyles`): two theme layers merge
+  their classes by class and by key (the upper layer changes the color of one class and adds another), a header cell
+  that names both is placed with the merged styles, and a class that no layer defines is one `PM0012` error at the line
+  of the text in its file.
 
 #### Heading Numbers
 
@@ -176,3 +198,11 @@ hint, and severity) or that stops a usable theme from being produced, or a field
   format and a depth numbers headings to that depth in that format.
 - `ThemingSubsystem_Layers_HeadingNumbersOption_SwitchesNumbersOn`: the command-line option switches numbers on over a
   theme that leaves them off.
+
+#### Signatory Layout
+
+- `ThemingSubsystem_SignatoryLayout_Binds` (`PrintMark-Theming-SignatoryLayout`): a theme with the stacked layout, two
+  row templates (one with a span class that the theme defines and a line token of 40 characters), a signer gap, an
+  underscore line with a length, an empty text with an alignment and two columns, and a cover layer that asks for the
+  table binds without a diagnostic and has those values; a theme with a layout of `wide`, a signer gap of -3, and a line
+  length of 0 gives three `PM0012` errors at lines 3, 4, and 5 of the theme file.

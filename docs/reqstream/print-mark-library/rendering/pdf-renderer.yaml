@@ -412,3 +412,28 @@ sections:
                   - PdfRenderer_Render_KernedText_NoKerningAcrossSpaces
                   - PdfRenderer_Render_TextWithoutKerning_DrawnAdvanceEqualsPlainWidth
                   - PdfRenderer_Render_CffFont_KernedAndSubsettable
+
+              - id: PrintMark-PdfRenderer-DecorationPanels
+                title: >-
+                  The PdfRenderer shall draw the panel of a run that states a background in a header, a footer, and a
+                  text layer as a layout artifact the size of the run and the height of its line, before the text of the
+                  line, as it does for a line of content, and draw no panel for a run without a background.
+                justification: |
+                  A panel behind a span belongs to the look of the page wherever the span is written; it is decoration
+                  and must not enter the structure.
+                tests:
+                  - PdfRenderer_Render_FurnitureAndLayerRunsWithBackground_DrawTheirPanelsAsArtifactsBeforeTheText
+
+              - id: PrintMark-PdfRenderer-CharacterSpacing
+                title: >-
+                  The PdfRenderer shall draw a run that carries letter spacing with the character spacing operator set
+                  to that value after the font of the run and set back to zero before the text object ends, so that each
+                  glyph after the first stands the spacing further from the start of the run and the next run is not
+                  spaced, shall add the spacing to the extra space of a justified line, and shall write no such operator
+                  for a run without letter spacing.
+                justification: |
+                  Character spacing is graphics state, so it must be reset after the run that uses it; files without the
+                  feature must stay as they were.
+                tests:
+                  - PdfRenderer_Render_LetterSpacing_SetsCharacterSpacingAroundTheRunOnly
+                  - PdfRenderer_Render_ZeroLetterSpacing_WritesNoOperatorAndJustifiedSpacingAdds

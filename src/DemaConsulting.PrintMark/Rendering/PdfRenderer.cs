@@ -646,12 +646,27 @@ internal sealed class PdfRenderer
     private void DrawDecorationText(PdfContentBuilder content, PlacedText line, bool watermark)
     {
         var baseline = _pageHeight - line.Baseline;
+        DrawPanels(content, line);
         using (watermark ? content.Artifact(PdfArtifactType.Pagination, PdfArtifactSubtype.Watermark) : content.Artifact(PdfArtifactType.Layout))
         {
             foreach (var run in line.Runs)
             {
                 DrawRun(content, run, baseline, 0);
             }
+        }
+    }
+
+    /// <summary>
+    ///     Draws the panels behind the runs of a line that states a background (a span with a background color), each as a
+    ///     layout artifact, before the text so that the text is drawn on top.
+    /// </summary>
+    /// <param name="content">The content builder of the page.</param>
+    /// <param name="line">The line.</param>
+    private void DrawPanels(PdfContentBuilder content, PlacedText line)
+    {
+        foreach (var run in line.Runs.Where(run => run.Background is not null))
+        {
+            DrawRectangle(content, new Area(run.X, line.Bounds.Y, run.Width, line.Bounds.Height), run.Background!.Value);
         }
     }
 
@@ -721,10 +736,7 @@ internal sealed class PdfRenderer
         }
 
         // Panels behind runs go first so that the text is drawn on top of them
-        foreach (var run in line.Runs.Where(run => run.Background is not null))
-        {
-            DrawRectangle(content, new Area(run.X, line.Bounds.Y, run.Width, line.Bounds.Height), run.Background!.Value);
-        }
+        DrawPanels(content, line);
 
         // Draw the text in stretches that belong to the same element: the line's own element, or a link inside it
         var baseline = _pageHeight - line.Baseline;
@@ -775,6 +787,7 @@ internal sealed class PdfRenderer
     {
         var subtype = line.Role == ItemRole.Header ? PdfArtifactSubtype.Header : PdfArtifactSubtype.Footer;
         var baseline = _pageHeight - line.Baseline;
+        DrawPanels(content, line);
         using (content.Artifact(PdfArtifactType.Pagination, subtype))
         {
             foreach (var run in line.Runs)
@@ -797,7 +810,16 @@ internal sealed class PdfRenderer
     private static void DrawRun(PdfContentBuilder content, PlacedRun run, double baseline, double extraSpace, bool endsLine = false)
     {
         content.SetFillColor(ToPdfColor(run.Color));
-        content.BeginText().SetFont(run.Face.Font, run.Size).MoveText(run.X, baseline);
+        content.BeginText().SetFont(run.Face.Font, run.Size);
+
+        // Letter spacing is graphics state that outlives the text object, so it is set for this run only and put back
+        // after it; a run without it writes nothing, which keeps the output of text without letter spacing as it was
+        if (run.LetterSpacing != 0)
+        {
+            content.SetCharacterSpacing(run.LetterSpacing);
+        }
+
+        content.MoveText(run.X, baseline);
 
         var text = endsLine ? run.Text + " " : run.Text;
         var widen = extraSpace > 0 && text.Contains(' ', StringComparison.Ordinal);
@@ -813,6 +835,11 @@ internal sealed class PdfRenderer
         {
             // One piece: PdfKit draws it with the kerning that FontFace.Measure asks it to measure with
             content.ShowText(text, run.Face.Kerning);
+        }
+
+        if (run.LetterSpacing != 0)
+        {
+            content.SetCharacterSpacing(0);
         }
 
         content.EndText();
