@@ -407,11 +407,11 @@ internal sealed class ImageLibrary
     ///     Determines whether the PDF library refused a PNG because its pixels would have to be decoded, which CanvasNet can do.
     /// </summary>
     /// <remarks>
-    ///     These are the rejections that the documented PNG subset of <see cref="PdfImage.FromPng(byte[])"/> lists by code:
+    ///     These are the rejections that the documented PNG subset of <see cref="PdfImage.FromPng(ReadOnlySpan{byte})"/> lists by code:
     ///     an alpha channel, Adam7 interlacing, palette transparency that is not one range of fully transparent entries,
     ///     and an unknown critical chunk. Nothing else is guessed at.
     /// </remarks>
-    /// <param name="exception">The exception of <see cref="PdfImage.FromPng(byte[])"/>.</param>
+    /// <param name="exception">The exception of <see cref="PdfImage.FromPng(ReadOnlySpan{byte})"/>.</param>
     /// <returns><see langword="true"/> when decoding the pixels may give an embeddable image.</returns>
     private static bool NeedsPixelDecoding(PdfUnsupportedFeatureException exception) =>
         exception.Code is PdfErrorCodes.ImagePngAlpha

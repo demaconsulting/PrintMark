@@ -59,13 +59,13 @@ Returns the image of a template layer by path: the path as written, then the res
 are decoded by the same routine as the pictures of figures at their natural size (`DecodeUncached`): a PNG or JPEG that
 the PDF library can embed goes in unchanged, and a PNG with an alpha channel or palette transparency, or a JPEG the
 library cannot embed, is decoded to pixels by CanvasNet and keeps its transparency, so that an image layer shows every
-file that a figure can show (an interlaced PNG cannot be decoded in either path and is reported with the same reason).
-A problem is returned with its reason.
+file that a figure can show (an interlaced PNG is decoded by CanvasNet, and a damaged one is reported with the same
+reason in either path). A problem is returned with its reason.
 
 #### Error Handling
 
 A picture that cannot be used is never an exception: the file is missing or outside the scope (not found), is damaged,
-interlaced, of an unsupported kind, or too large (not decodable), or a diagram has an error (diagram failed). The
+of an unsupported kind, or too large (not decodable), or a diagram has an error (diagram failed). The
 exceptions of the PDF library and of CanvasNet for hostile or damaged input are caught by type and turned into a problem
 with the message of the library; a CanvasNet failure carries its own location and hint into the message. Only the codes,
 not the exceptions, leave the unit. The caller (the block layouter) reports the problem once per use and chooses the

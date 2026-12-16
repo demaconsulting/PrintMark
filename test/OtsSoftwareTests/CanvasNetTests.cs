@@ -192,6 +192,32 @@ public class CanvasNetTests
     }
 
     /// <summary>
+    ///     Proves that a PNG file with Adam7 interlacing, which the PDF library cannot embed as it is, is decoded to pixels of
+    ///     the size of the picture with the exact color of every pixel at its own position, fully opaque.
+    /// </summary>
+    [Fact]
+    public void CanvasNet_Render_InterlacedPng_DecodesEveryPixelToItsPosition()
+    {
+        // Arrange: a valid Adam7 file of 11 by 9 pixels, so that all seven passes hold pixels, each pixel of its own color
+        var source = TestPictures.PngInterlaced(11, 9);
+
+        // Act
+        var drawing = Draw(source, "picture.png");
+
+        // Assert: the size of the picture, and in every pixel the color written at that position and full opacity
+        Assert.Equal((11, 9), (drawing.Width, drawing.Height));
+        for (var y = 0; y < drawing.Height; y++)
+        {
+            for (var x = 0; x < drawing.Width; x++)
+            {
+                var offset = ((y * drawing.Width) + x) * 4;
+                byte[] expected = [.. TestPictures.InterlacedPixel(x, y), 255];
+                Assert.Equal(expected, drawing.Pixels[offset..(offset + 4)]);
+            }
+        }
+    }
+
+    /// <summary>
     ///     Proves that each raster format that PrintMark accepts (PNG, JPEG, GIF, BMP, and TIFF) is decoded to pixels of
     ///     the width and height of the picture.
     /// </summary>

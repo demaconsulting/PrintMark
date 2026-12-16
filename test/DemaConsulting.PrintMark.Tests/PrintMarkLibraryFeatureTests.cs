@@ -834,7 +834,7 @@ public class PrintMarkLibraryFeatureTests
 
         // Assert
         Assert.Equal(2, pdf.PageCount);
-        Assert.Null(pdf.Document.PageLabels);
+        Assert.False(pdf.Document.PageLabels.IsPresent);
         Assert.Equal(string.Empty, pdf.Text(0).Trim());
         Assert.Contains("Page 2 of 2", pdf.Text(1), StringComparison.Ordinal);
     }
@@ -975,7 +975,7 @@ public class PrintMarkLibraryFeatureTests
         {
             Assert.Equal("text/markdown", files[i].MediaType);
             Assert.Equal("Source", files[i].Relationship?.ToString());
-            Assert.Equal(GivenDate, files[i].Created);
+            Assert.Equal(GivenDate, files[i].CreationDate);
             Assert.True(files[i].VerifyCheckSum());
             Assert.Equal(new UTF8Encoding(false).GetBytes(sources[i].Text), files[i].GetBytes().ToArray());
         }
@@ -1024,7 +1024,7 @@ public class PrintMarkLibraryFeatureTests
         Assert.Equal("text/csv", files["data/results.csv"].MediaType);
         Assert.Equal("Supplement", files["data/results.csv"].Relationship?.ToString());
         Assert.Equal(("text/plain", "A copy"), (files["extra/readme.md"].MediaType, files["extra/readme.md"].Description));
-        Assert.All(files.Values, f => Assert.Equal(GivenDate, f.Modified));
+        Assert.All(files.Values, f => Assert.Equal(GivenDate, f.ModificationDate));
 
         // The options win over the project, and a project without the settings embeds nothing
         Assert.DoesNotContain(off.Document.EmbeddedFiles, f => f.Name == "a.md");

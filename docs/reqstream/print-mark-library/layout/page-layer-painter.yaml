@@ -44,7 +44,8 @@ sections:
                   their encoding while a figure shows them would force authors to convert artwork for no reason.
                 tests:
                   - PageLayerPainter_Paint_ImageLayerWithAlphaPng_IsDrawnWithItsTransparency
-                  - PageLayerPainter_Paint_ImageLayerWithInterlacedPng_ReportsTheReasonOfTheFigurePath
+                  - PageLayerPainter_Paint_ImageLayerWithInterlacedPng_IsDrawn
+                  - PageLayerPainter_Paint_ImageLayerWithDamagedPng_ReportsTheReasonOfTheFigurePath
 
               - id: PrintMark-PageLayerPainter-MissingPictures
                 title: >-

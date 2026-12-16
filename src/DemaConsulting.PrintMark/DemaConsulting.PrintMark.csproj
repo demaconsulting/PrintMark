@@ -90,11 +90,11 @@ Where to start: `PrintMarkCompiler` (compiles `MarkdownSource` values to a PDF f
        the caller (its Scope type is part of the public API). -->
   <ItemGroup>
     <PackageReference Include="Markdig" Version="1.6.0" />
-    <PackageReference Include="DemaConsulting.PdfKit.Core" Version="0.1.0-beta.6" />
-    <PackageReference Include="DemaConsulting.PdfKit.Signing" Version="0.1.0-beta.6" />
+    <PackageReference Include="DemaConsulting.PdfKit.Core" Version="0.1.0-beta.8" />
+    <PackageReference Include="DemaConsulting.PdfKit.Signing" Version="0.1.0-beta.8" />
     <PackageReference Include="DemaConsulting.FileScope" Version="0.1.0-beta.5" />
     <PackageReference Include="YamlDotNet" Version="18.1.1" />
-    <PackageReference Include="DemaConsulting.CanvasNet.Viewer" Version="0.2.1" />
+    <PackageReference Include="DemaConsulting.CanvasNet.Viewer" Version="0.3.0-beta.3" />
   </ItemGroup>
 
   <!-- Bundled Fonts: the Liberation Fonts (SIL Open Font License 1.1) are embedded unmodified by file name so the

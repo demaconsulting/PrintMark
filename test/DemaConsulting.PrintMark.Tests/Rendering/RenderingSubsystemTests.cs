@@ -666,13 +666,13 @@ public class RenderingSubsystemTests
 
         // Assert: the given date, with its offset, is in the information dictionary and in the XMP packet
         Assert.Equal(date, dated.Document.Info.CreationDate);
-        Assert.Equal(date, dated.Document.GetXmpInfo()?.CreateDate);
+        Assert.Equal(date, dated.Document.GetXmpInfo()?.CreationDate);
 
         // Assert: without a date there is none in either place
         Assert.Null(undated.Document.Info.CreationDate);
         Assert.Null(undated.Document.Info.ModificationDate);
-        Assert.Null(undated.Document.GetXmpInfo()?.CreateDate);
-        Assert.Null(undated.Document.GetXmpInfo()?.ModifyDate);
+        Assert.Null(undated.Document.GetXmpInfo()?.CreationDate);
+        Assert.Null(undated.Document.GetXmpInfo()?.ModificationDate);
     }
 
     /// <summary>
@@ -988,7 +988,7 @@ public class RenderingSubsystemTests
         // Assert
         var file = Assert.Single(pdf.Document.EmbeddedFiles);
         Assert.Equal(("source/a.md", "text/markdown", "The source of the document", "Source"), (file.Name, file.MediaType, file.Description, file.Relationship?.ToString()));
-        Assert.Equal((date, date), (file.Created, file.Modified));
+        Assert.Equal((date, date), (file.CreationDate, file.ModificationDate));
         Assert.True(file.VerifyCheckSum());
         Assert.Equal(content, file.GetBytes().ToArray());
     }

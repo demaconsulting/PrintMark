@@ -133,7 +133,7 @@ internal sealed class StructureTagger
             // A header cell heads its column, and a cell that spans columns says how many
             if (path[i].Kind == StructureKind.TableHeaderCell)
             {
-                element.SetTableScope(PdfStructureTableScope.Column);
+                element.TableScope = PdfStructureTableScope.Column;
             }
 
             if (path[i].ColumnSpan > 1)
@@ -178,7 +178,7 @@ internal sealed class StructureTagger
             return false;
         }
 
-        var annotation = page.AddLinkAnnotation(area, uri, description);
+        var annotation = page.AddLinkAnnotation(area, new Uri(uri, UriKind.RelativeOrAbsolute), description);
         _open[entry].Element.AddAnnotation(page, annotation);
         return true;
     }
@@ -206,7 +206,7 @@ internal sealed class StructureTagger
             return false;
         }
 
-        var annotation = page.AddNamedDestinationLink(area, destination, description);
+        var annotation = page.AddLinkAnnotation(area, PdfDestinationTarget.Named(destination), description);
         _open[entry].Element.AddAnnotation(page, annotation);
         return true;
     }
