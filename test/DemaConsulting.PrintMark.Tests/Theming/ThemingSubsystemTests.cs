@@ -2383,6 +2383,477 @@ public class ThemingSubsystemTests
     }
 
     /// <summary>
+    ///     Proves the <c>row-gap</c> of the stacked signatories in a theme file: none by default, an absolute length from 0
+    ///     to 200 points, a higher layer that wins, and a relative unit, a value out of range, or text as one error with its
+    ///     file and line after which no gap applies.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_RowGap_AbsoluteLengthWithRange_DefaultLayersAndInvalid()
+    {
+        // Act / Assert
+        SignatoryOptionChecks.Check(
+            "signatories:\n  row-gap: {VALUE}\n",
+            theme => theme.Signatories.RowGap,
+            0d,
+            [("6", 6d), ("0.5in", 36d), ("0", 0d), ("200", 200d)],
+            ["-1", "201", "12em", "\"5%\"", "wide"]);
+    }
+
+    /// <summary>
+    ///     Proves that a theme file and the layers of a theme bind a drawn connector for the table of contents (style, color,
+    ///     width, length, and levels), that a higher layer changes only the member it writes, that <c>none</c> removes it,
+    ///     and that a theme that says nothing has no connector.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_Navigation_TocConnectorLine_BindsFromThemeFilesAndLayers()
+    {
+        // Arrange
+        const string yaml = """
+            navigation:
+              toc:
+                connector: {style: line, color: "#2F6B3A", width: 0.75pt, length: 10pt, levels: [3, 2]}
+
+            """;
+        const string baseLayer = "navigation:\n  toc:\n    connector: {style: line, width: 1pt, length: 8pt, levels: [2]}\n";
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var theme = BindOverBuiltIn(yaml, diagnostics);
+        var recolored = SignatoryOptionChecks.BindLayers([baseLayer, "navigation:\n  toc:\n    connector: {color: \"#112233\"}\n"], diagnostics);
+        var widened = SignatoryOptionChecks.BindLayers([baseLayer, "navigation:\n  toc:\n    connector: {width: 2pt}\n"], diagnostics);
+        var cleared = SignatoryOptionChecks.BindLayers([baseLayer, "navigation:\n  toc:\n    connector: none\n"], diagnostics);
+        var plain = BindOverBuiltIn("name: Plain\n", []);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.Equal(new TocConnector(string.Empty, Rgb.FromHex("#2F6B3A"), [2, 3], TocConnectorStyle.Line, 0.75, 10), theme.Navigation.Toc.Connector);
+        Assert.Equal(new TocConnector(string.Empty, Rgb.FromHex("#112233"), [2], TocConnectorStyle.Line, 1, 8), recolored.Navigation.Toc.Connector);
+        Assert.Equal(new TocConnector(string.Empty, null, [2], TocConnectorStyle.Line, 2, 8), widened.Navigation.Toc.Connector);
+        Assert.Null(cleared.Navigation.Toc.Connector);
+        Assert.Null(plain.Navigation.Toc.Connector);
+    }
+
+    /// <summary>
+    ///     Proves that a wrong style, width, or length of a connector, and a glyph of a drawn connector or a width of a glyph
+    ///     connector, are each one error with the file and line of the connector that keeps the built-in look (no connector),
+    ///     and that a layer that makes the merged connector inconsistent is reported at the member that causes it.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_Navigation_TocConnectorLine_InvalidValuesReportFileAndLine()
+    {
+        // Arrange: each wrong connector on line 4 of the theme file, with the text that its message must hold
+        (string Connector, string Message)[] cases =
+        [
+            ("{style: dashed, glyph: \"-\"}", "'style' of a connector must be glyph or line."),
+            ("{style: line, glyph: \"-\"}", "has no 'glyph'"),
+            ("{glyph: \"-\", width: 1}", "'width' is only for a connector with style: line."),
+            ("{style: line, width: 5.5}", "'width'"),
+            ("{style: line, length: 0.5pt}", "'length'"),
+            ("{style: line, length: \"20%\"}", "'length' must be an absolute length"),
+        ];
+
+        foreach (var (connector, message) in cases)
+        {
+            // Act
+            var diagnostics = new List<Diagnostic>();
+            var theme = BindOverBuiltIn($"navigation:\n  toc:\n    connector: {connector}\n", diagnostics);
+
+            // Assert
+            var error = Assert.Single(diagnostics);
+            Assert.Equal((DiagnosticCodes.ProjectFileProblem, DiagnosticSeverity.Error, "project.theme.yaml", 4), (error.Code, error.Severity, error.Source, error.Line ?? 0));
+            Assert.Contains(message, error.Message, StringComparison.Ordinal);
+            Assert.Null(theme.Navigation.Toc.Connector);
+        }
+
+        // Act: a drawn connector of a lower layer that gets a glyph from a higher one, and the other way round
+        var glyphOverLine = new List<Diagnostic>();
+        var glyphTheme = SignatoryOptionChecks.BindLayers(["navigation:\n  toc:\n    connector: {style: line, width: 1}\n", "navigation:\n  toc:\n    connector: {glyph: \"-\"}\n"], glyphOverLine);
+        var lineOverGlyph = new List<Diagnostic>();
+        var lineTheme = SignatoryOptionChecks.BindLayers(["navigation:\n  toc:\n    connector: {glyph: \"-\"}\n", "navigation:\n  toc:\n    connector: {style: line}\n"], lineOverGlyph);
+
+        // Assert: one error each, at the glyph that does not belong to the line, and no connector
+        var glyphError = Assert.Single(glyphOverLine);
+        Assert.Equal((DiagnosticCodes.ProjectFileProblem, "layer2.yaml", 4), (glyphError.Code, glyphError.Source, glyphError.Line ?? 0));
+        Assert.Null(glyphTheme.Navigation.Toc.Connector);
+        var lineError = Assert.Single(lineOverGlyph);
+        Assert.Equal((DiagnosticCodes.ProjectFileProblem, "layer1.yaml", 4), (lineError.Code, lineError.Source, lineError.Line ?? 0));
+        Assert.Null(lineTheme.Navigation.Toc.Connector);
+    }
+
+    /// <summary>
+    ///     Proves that the <c>leader</c> of the contents binds from a theme file as one character or as a map of glyph and
+    ///     spacing, that a layer binds over another, that a wrong glyph or spacing is one error with its file and line
+    ///     and that the value in effect stays, and that an unknown key of the map is a warning.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_Navigation_TocLeader_ScalarAndMapForms_BindFromThemeFilesAndReportInvalid()
+    {
+        // Arrange
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var scalar = BindOverBuiltIn("navigation:\n  toc:\n    leader: \"-\"\n", diagnostics);
+        var map = BindOverBuiltIn("navigation:\n  toc:\n    leader: {glyph: \"·\", spacing: 1.5pt}\n", diagnostics);
+        var tight = BindOverBuiltIn("navigation:\n  toc:\n    leader: {spacing: 0}\n", diagnostics);
+        var layered = SignatoryOptionChecks.BindLayers(["navigation:\n  toc:\n    leader: {glyph: \"-\", spacing: 4}\n", "navigation:\n  toc:\n    leader: {spacing: 2}\n"], diagnostics);
+        var plain = BindOverBuiltIn("name: Plain\n", []);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.Equal(("-", (double?)null), (scalar.Navigation.Toc.Leader, scalar.Navigation.Toc.LeaderSpacing));
+        Assert.Equal(("·", (double?)1.5), (map.Navigation.Toc.Leader, map.Navigation.Toc.LeaderSpacing));
+        Assert.Equal((".", (double?)0), (tight.Navigation.Toc.Leader, tight.Navigation.Toc.LeaderSpacing));
+        Assert.Equal(("-", (double?)2), (layered.Navigation.Toc.Leader, layered.Navigation.Toc.LeaderSpacing));
+        Assert.Equal((".", (double?)null), (plain.Navigation.Toc.Leader, plain.Navigation.Toc.LeaderSpacing));
+
+        // Act / Assert: each wrong leader is one error at line 4, and the dot without spacing stays
+        foreach (var wrong in new[] { "ab", "{glyph: ab}", "{spacing: 51}", "{spacing: \"50%\"}", "{spacing: 2em}", "{spacing: wide}" })
+        {
+            var problems = new List<Diagnostic>();
+            var theme = BindOverBuiltIn($"navigation:\n  toc:\n    leader: {wrong}\n", problems);
+            var error = Assert.Single(problems);
+            Assert.Equal((DiagnosticCodes.ProjectFileProblem, DiagnosticSeverity.Error, "project.theme.yaml", 4), (error.Code, error.Severity, error.Source, error.Line ?? 0));
+            Assert.Equal((".", (double?)null), (theme.Navigation.Toc.Leader, theme.Navigation.Toc.LeaderSpacing));
+        }
+
+        // Act / Assert: an unknown key of the map is a warning and the known keys next to it are read
+        var unknownProblems = new List<Diagnostic>();
+        var unknown = BindOverBuiltIn("navigation:\n  toc:\n    leader: {glyph: \"-\", pitch: 3, spacing: 2}\n", unknownProblems);
+        var warning = Assert.Single(unknownProblems);
+        Assert.Equal((DiagnosticCodes.UnknownKey, DiagnosticSeverity.Warning, "project.theme.yaml", 4), (warning.Code, warning.Severity, warning.Source, warning.Line ?? 0));
+        Assert.Equal(("-", (double?)2), (unknown.Navigation.Toc.Leader, unknown.Navigation.Toc.LeaderSpacing));
+    }
+
+    /// <summary>
+    ///     Proves that <c>font-variant</c> and <c>small-caps-size</c> bind from a theme file on every kind of style that
+    ///     carries text (body, headings, contents, furniture, custom, table, and caption), that the styles that follow the body
+    ///     take its small capitals, that the furniture style reaches the text of the page layers, and that a theme that says
+    ///     nothing has none.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_SmallCaps_BindsFromThemeFilesOnEveryAcceptingStyle()
+    {
+        // Arrange
+        const string yaml = """
+            styles:
+              body: {font-variant: small-caps, small-caps-size: 75%}
+              h1: {small-caps-size: 0.6em}
+              h2: {font-variant: small-caps, small-caps-size: 60%}
+              toc-1: {font-variant: normal}
+              toc-title: {font-variant: small-caps}
+              furn: {font-variant: small-caps, small-caps-size: 90%}
+              label: {size: 9, font-variant: small-caps, small-caps-size: 50%}
+              note: {size: 8}
+              table: {font-variant: normal}
+              spans:
+                sc: {font-variant: small-caps}
+
+            """;
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var theme = BindOverBuiltIn(yaml, diagnostics);
+        var plain = BindOverBuiltIn("name: Plain\n", []);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.Equal((true, 0.75), (theme.Body.Text.SmallCaps, theme.Body.Text.SmallCapsSize));
+        Assert.Equal((false, 0.6), (theme.Headings[0].Text.SmallCaps, theme.Headings[0].Text.SmallCapsSize));
+        Assert.Equal((true, 0.6), (theme.Headings[1].Text.SmallCaps, theme.Headings[1].Text.SmallCapsSize));
+        Assert.Equal((false, 0.75), (theme.GetTocEntryStyle(1).Text.SmallCaps, theme.GetTocEntryStyle(1).Text.SmallCapsSize));
+        Assert.Equal((true, 0.75), (theme.GetTocEntryStyle(2).Text.SmallCaps, theme.GetTocEntryStyle(2).Text.SmallCapsSize));
+        Assert.Equal((true, 0.6), (theme.TocTitleStyle.Text.SmallCaps, theme.TocTitleStyle.Text.SmallCapsSize));
+        Assert.Equal((true, 0.9), (theme.Furniture.Text.SmallCaps, theme.Furniture.Text.SmallCapsSize));
+        Assert.Equal(theme.Furniture.Text, theme.FindText("furn"));
+        Assert.Equal((true, 0.5), (theme.Styles["label"].Text.SmallCaps, theme.Styles["label"].Text.SmallCapsSize));
+        Assert.Equal((false, TextStyle.DefaultSmallCapsSize), (theme.Styles["note"].Text.SmallCaps, theme.Styles["note"].Text.SmallCapsSize));
+        Assert.False(theme.EffectiveTable.Text.SmallCaps);
+        Assert.Equal((true, 0.75), (theme.EffectiveCaption.Block.Text.SmallCaps, theme.EffectiveCaption.Block.Text.SmallCapsSize));
+        Assert.Equal(new SpanStyle(SmallCaps: true), theme.Spans["sc"]);
+
+        // Assert: a theme that states nothing has no small capitals on any style
+        Assert.False(plain.Body.Text.SmallCaps);
+        Assert.All(plain.Headings, heading => Assert.False(heading.Text.SmallCaps));
+        Assert.False(plain.Furniture.Text.SmallCaps);
+        Assert.False(plain.TocTitleStyle.Text.SmallCaps);
+        Assert.All(Enumerable.Range(1, 6), level => Assert.False(plain.GetTocEntryStyle(level).Text.SmallCaps));
+        Assert.False(plain.EffectiveTable.Text.SmallCaps);
+        Assert.False(plain.EffectiveCaption.Block.Text.SmallCaps);
+    }
+
+    /// <summary>
+    ///     Proves the <c>font-variant</c> of a style in a theme file: normal by default, <c>small-caps</c> and <c>normal</c>
+    ///     are read, a higher layer wins, and any other value is one error with its file and line after which the default applies.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_SmallCaps_FontVariant_DefaultLayersAndInvalid()
+    {
+        // Act / Assert
+        SignatoryOptionChecks.Check(
+            "styles:\n  h1: {font-variant: {VALUE}}\n",
+            theme => theme.Headings[0].Text.SmallCaps,
+            false,
+            [("small-caps", true), ("normal", false)],
+            ["capitals", "3", "[small-caps]", "all-small-caps"]);
+    }
+
+    /// <summary>
+    ///     Proves the <c>small-caps-size</c> of a style in a theme file: 80 percent by default, a percentage or ems from 50% to
+    ///     100% are read, a higher layer wins, and a value out of the range, in an absolute unit, or that is not a length is one
+    ///     error with its file and line after which the default applies.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_SmallCaps_SmallCapsSize_PercentOrEmWithRange_DefaultLayersAndInvalid()
+    {
+        // Act / Assert
+        SignatoryOptionChecks.Check(
+            "styles:\n  h1: {small-caps-size: {VALUE}}\n",
+            theme => theme.Headings[0].Text.SmallCapsSize,
+            0.8,
+            [("70%", 0.7), ("0.9em", 0.9), ("50%", 0.5), ("100%", 1d), ("1em", 1d), ("0.5em", 0.5)],
+            ["49%", "101%", "0.4em", "1.1em", "12pt", "0.8", "wide", "[80%]"]);
+    }
+
+    /// <summary>
+    ///     Proves that the styles that never change their text (code, quote, list, rule, link, and inline code) report
+    ///     <c>font-variant</c> and <c>small-caps-size</c> as unknown keys at their lines, and that no theme key is reported as
+    ///     a key of a later release.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_SmallCaps_OnCodeQuoteListRuleLinkAndInlineCode_IsAnUnknownKey()
+    {
+        // Arrange
+        const string yaml = """
+            styles:
+              code: {font-variant: small-caps}
+              quote: {font-variant: small-caps}
+              list: {small-caps-size: 70%}
+              rule: {font-variant: small-caps}
+              link: {small-caps-size: 70%}
+              inline-code: {font-variant: small-caps}
+
+            """;
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var theme = BindOverBuiltIn(yaml, diagnostics);
+
+        // Assert
+        Assert.Equal([3, 4, 5, 6, 7, 8], diagnostics.Where(d => d.Code == DiagnosticCodes.UnknownKey).Select(d => d.Line ?? 0).Order());
+        Assert.Equal(6, diagnostics.Count);
+        Assert.All(diagnostics, d => Assert.Equal((DiagnosticSeverity.Warning, "project.theme.yaml"), (d.Severity, d.Source)));
+        Assert.False(theme.Code.Text.SmallCaps);
+        Assert.Equal(BindOverBuiltIn("name: Plain\n", []).InlineCode, theme.InlineCode);
+    }
+
+    /// <summary>
+    ///     Proves that the table and the caption follow the small capitals of the body unless they state their own, and
+    ///     that the styles of a page template take the keys: a template changes the small capitals of its own styles and its
+    ///     character styles, takes the setting of the theme for what it does not state, and leaves the theme and the other
+    ///     templates as they are.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_SmallCaps_TableCaptionAndTemplateStyles_FollowTheBodyOrStateTheirOwn()
+    {
+        // Arrange
+        const string yaml = """
+            styles:
+              body: {font-variant: small-caps, small-caps-size: 75%}
+            page-templates:
+              wide:
+                styles:
+                  body: {font-variant: normal}
+                  h1: {font-variant: small-caps, small-caps-size: 0.6em}
+                  label: {font-variant: small-caps}
+                  spans: {caps: {font-variant: small-caps, small-caps-size: 70%}}
+
+            """;
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var theme = BindOverBuiltIn(yaml, diagnostics);
+        var tableOwn = BindOverBuiltIn("styles:\n  body: {font-variant: small-caps}\n  table: {font-variant: normal}\n  caption: {small-caps-size: 60%}\n", diagnostics);
+        var wrong = new List<Diagnostic>();
+        BindOverBuiltIn("page-templates:\n  wide:\n    styles:\n      h1: {font-variant: bold-caps}\n", wrong);
+
+        // Assert: the table and the caption follow the body
+        Assert.Empty(diagnostics);
+        Assert.Equal((true, 0.75), (theme.EffectiveTable.Text.SmallCaps, theme.EffectiveTable.Text.SmallCapsSize));
+        Assert.Equal((true, 0.75), (theme.EffectiveCaption.Block.Text.SmallCaps, theme.EffectiveCaption.Block.Text.SmallCapsSize));
+        Assert.Equal((false, true), (tableOwn.EffectiveTable.Text.SmallCaps, tableOwn.EffectiveCaption.Block.Text.SmallCaps));
+        Assert.Equal(0.6, tableOwn.EffectiveCaption.Block.Text.SmallCapsSize);
+
+        // Assert: the template changes its own styles only
+        var scoped = Assert.IsType<Theme>(theme.Templates["wide"].ScopedTheme);
+        Assert.False(scoped.Body.Text.SmallCaps);
+        Assert.False(scoped.EffectiveTable.Text.SmallCaps);
+        Assert.Equal((true, 0.6), (scoped.Headings[0].Text.SmallCaps, scoped.Headings[0].Text.SmallCapsSize));
+        Assert.Equal((true, TextStyle.DefaultSmallCapsSize), (scoped.Styles["label"].Text.SmallCaps, scoped.Styles["label"].Text.SmallCapsSize));
+        Assert.Equal(new SpanStyle(SmallCaps: true, SmallCapsSize: 0.7), scoped.Spans["caps"]);
+        Assert.False(theme.Headings[0].Text.SmallCaps);
+        Assert.True(theme.Body.Text.SmallCaps);
+        Assert.Empty(theme.Spans);
+        Assert.Null(theme.Templates["default"].ScopedTheme);
+
+        // Assert: a wrong value in a template is one error at its line
+        var error = Assert.Single(wrong);
+        Assert.Equal((DiagnosticCodes.ProjectFileProblem, DiagnosticSeverity.Error, "project.theme.yaml", 5), (error.Code, error.Severity, error.Source, error.Line ?? 0));
+    }
+
+    /// <summary>
+    ///     Proves that <c>font-variant</c> and <c>small-caps-size</c> bind for the character styles of a theme file as a
+    ///     switch (a style that says <c>normal</c> resets) and a multiple of the size, and that a wrong value is one error
+    ///     with its file and line that leaves the character style as the others of its keys made it.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_SmallCaps_CharacterStyles_BindFromThemeFilesAndReportInvalid()
+    {
+        // Arrange
+        const string yaml = """
+            styles:
+              spans:
+                caps: {font-variant: small-caps, small-caps-size: 85%}
+                off: {font-variant: normal}
+                big: {small-caps-size: 1em}
+                broken: {bold: true, small-caps-size: 5em}
+
+            """;
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var theme = BindOverBuiltIn(yaml, diagnostics);
+
+        // Assert
+        Assert.Equal(new SpanStyle(SmallCaps: true, SmallCapsSize: 0.85), theme.Spans["caps"]);
+        Assert.Equal(new SpanStyle(SmallCaps: false), theme.Spans["off"]);
+        Assert.Equal(new SpanStyle(SmallCapsSize: 1), theme.Spans["big"]);
+        Assert.Equal(new SpanStyle(Bold: true), theme.Spans["broken"]);
+        var error = Assert.Single(diagnostics);
+        Assert.Equal((DiagnosticCodes.ProjectFileProblem, DiagnosticSeverity.Error, "project.theme.yaml", 7), (error.Code, error.Severity, error.Source, error.Line ?? 0));
+    }
+
+    /// <summary>
+    ///     Proves that <c>keep-space-at-top</c> binds from a theme file on the body, heading, contents, and custom styles
+    ///     and in the styles of a page template, that the contents title follows the first heading, that the caption refuses
+    ///     the key as an unknown key whose value is not applied, and that a value that is not a boolean is one error with its
+    ///     file and line.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_KeepSpaceAtTop_BindsOnBlockStylesAndTemplates_CaptionRefusesIt()
+    {
+        // Arrange
+        const string yaml = """
+            styles:
+              h1: {space-before: 36, keep-space-at-top: true}
+              caption: {keep-space-at-top: true}
+              h2: {keep-space-at-top: perhaps}
+              label: {keep-space-at-top: true}
+            page-templates:
+              wide:
+                styles:
+                  body: {keep-space-at-top: true}
+                  toc-title: {keep-space-at-top: false}
+
+            """;
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var theme = BindOverBuiltIn(yaml, diagnostics);
+        var plain = BindOverBuiltIn("name: Plain\n", []);
+
+        // Assert: the styles of the theme
+        Assert.True(theme.Headings[0].KeepSpaceAtTop);
+        Assert.Equal(36, theme.Headings[0].SpaceBefore);
+        Assert.False(theme.Headings[1].KeepSpaceAtTop);
+        Assert.True(theme.TocTitleStyle.KeepSpaceAtTop);
+        Assert.True(theme.Styles["label"].KeepSpaceAtTop);
+        Assert.False(theme.Body.KeepSpaceAtTop);
+        Assert.False(theme.EffectiveCaption.Block.KeepSpaceAtTop);
+
+        // Assert: the styles of the template take the setting of the theme for what they do not state
+        var scoped = Assert.IsType<Theme>(theme.Templates["wide"].ScopedTheme);
+        Assert.True(scoped.Body.KeepSpaceAtTop);
+        Assert.True(scoped.Headings[0].KeepSpaceAtTop);
+        Assert.False(scoped.TocTitleStyle.KeepSpaceAtTop);
+
+        // Assert: the refused caption key is a warning and the wrong value an error, each at its line
+        var warning = Assert.Single(diagnostics, d => d.Code == DiagnosticCodes.UnknownKey);
+        Assert.Equal((DiagnosticSeverity.Warning, "project.theme.yaml", 4), (warning.Severity, warning.Source, warning.Line ?? 0));
+        var error = Assert.Single(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.Equal((DiagnosticCodes.ProjectFileProblem, "project.theme.yaml", 5), (error.Code, error.Source, error.Line ?? 0));
+        Assert.Equal(2, diagnostics.Count);
+
+        // Assert: a theme that says nothing drops the space of every style
+        Assert.False(plain.Body.KeepSpaceAtTop);
+        Assert.All(plain.Headings, heading => Assert.False(heading.KeepSpaceAtTop));
+        Assert.False(plain.TocTitleStyle.KeepSpaceAtTop);
+    }
+
+    /// <summary>
+    ///     Proves the <c>keep-space-at-top</c> of a style in a theme file: off by default, <c>true</c> and <c>false</c> are
+    ///     read, a higher layer wins, and any other value is one error with its file and line after which the default applies.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_KeepSpaceAtTop_DefaultLayersAndInvalid()
+    {
+        // Act / Assert
+        SignatoryOptionChecks.Check(
+            "styles:\n  h1: {keep-space-at-top: {VALUE}}\n",
+            theme => theme.Headings[0].KeepSpaceAtTop,
+            false,
+            [("true", true), ("false", false)],
+            ["maybe", "2", "[true]"]);
+    }
+
+    /// <summary>
+    ///     Proves that a theme that restates every default of the fidelity keys (also in the styles of a page template)
+    ///     binds to the same styles as a theme that does not write them, with no diagnostic.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_FidelityKeys_RestatedDefaults_EqualTheThemeWithoutThem()
+    {
+        // Arrange
+        const string yaml = """
+            navigation:
+              toc:
+                leader: {glyph: "."}
+            signatories:
+              row-gap: 0
+            styles:
+              body: {font-variant: normal, small-caps-size: 80%, keep-space-at-top: false}
+              h2: {font-variant: normal, small-caps-size: 0.8em, keep-space-at-top: false}
+              toc-title: {font-variant: normal, keep-space-at-top: false}
+              table: {font-variant: normal, small-caps-size: 80%}
+              caption: {font-variant: normal}
+            page-templates:
+              wide:
+                styles:
+                  body: {font-variant: normal, small-caps-size: 80%, keep-space-at-top: false}
+                  h1: {keep-space-at-top: false}
+
+            """;
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var restated = BindOverBuiltIn(yaml, diagnostics);
+        var plain = BindOverBuiltIn("name: Plain\n", []);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.Equal(plain.Navigation, restated.Navigation);
+        Assert.Equal(plain.Signatories, restated.Signatories);
+        Assert.Equal(plain.Body, restated.Body);
+        Assert.Equal(plain.Headings, restated.Headings);
+        Assert.Equal(plain.EffectiveTable, restated.EffectiveTable);
+        Assert.Equal(plain.EffectiveCaption, restated.EffectiveCaption);
+        Assert.Equal(plain.TocTitleStyle, restated.TocTitleStyle);
+        Assert.All(Enumerable.Range(1, 6), level => Assert.Equal(plain.GetTocEntryStyle(level), restated.GetTocEntryStyle(level)));
+        var scoped = Assert.IsType<Theme>(restated.Templates["wide"].ScopedTheme);
+        Assert.Equal(plain.Body, scoped.Body);
+        Assert.Equal(plain.Headings, scoped.Headings);
+    }
+
+    /// <summary>
     ///     Proves the style of the signature and date lines in a theme file: a drawn rule by default, underscores when the
     ///     theme says so, a higher layer that wins, and any other value as one error with its file and line.
     /// </summary>

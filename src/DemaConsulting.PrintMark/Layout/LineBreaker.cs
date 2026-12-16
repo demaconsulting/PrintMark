@@ -28,6 +28,13 @@ namespace DemaConsulting.PrintMark.Layout;
 ///     the line breaker measures include it (see <see cref="Measure"/>), and the renderer draws the run with the same
 ///     value, so a drawn run is as wide as it was measured.
 /// </param>
+/// <param name="SmallCaps">
+///     Whether the lower case letters of the text are drawn as smaller capitals (<c>font-variant: small-caps</c>). The
+///     line breaker splits such text with <see cref="Layout.SmallCaps.Split"/> into pieces whose styles no longer carry
+///     the flag, so <see cref="Measure"/> always measures the raw text of one piece, and the segments that reach the
+///     renderer never carry the flag.
+/// </param>
+/// <param name="SmallCapsSize">The size of the small capitals as a multiple of <see cref="Size"/>; only used when <paramref name="SmallCaps"/> is set.</param>
 internal sealed record RunStyle(
     FontFace Face,
     double Size,
@@ -37,7 +44,9 @@ internal sealed record RunStyle(
     Rgb? Background,
     StructureNode? Link,
     TextTransform Transform = TextTransform.None,
-    double LetterSpacing = 0)
+    double LetterSpacing = 0,
+    bool SmallCaps = false,
+    double SmallCapsSize = TextStyle.DefaultSmallCapsSize)
 {
     /// <summary>
     ///     Measures a text as it is drawn in this style: the width of the text in the face plus the letter spacing of every
@@ -534,7 +543,8 @@ internal static class LineBreaker
                 FlushWord(word, style, pieces, breakAfter: true);
                 if (!afterSpace)
                 {
-                    pieces.Add(new Piece(PieceKind.Space, " ", style, style.Measure(" "), true));
+                    var spaceStyle = style.SmallCaps ? Layout.SmallCaps.Plain(style) : style;
+                    pieces.Add(new Piece(PieceKind.Space, " ", spaceStyle, spaceStyle.Measure(" "), true));
                     afterSpace = true;
                 }
 
@@ -597,7 +607,19 @@ internal static class LineBreaker
 
         var text = word.ToString();
         word.Clear();
-        pieces.Add(new Piece(PieceKind.Word, text, style, style.Measure(text), breakAfter));
+        if (!style.SmallCaps)
+        {
+            pieces.Add(new Piece(PieceKind.Word, text, style, style.Measure(text), breakAfter));
+            return;
+        }
+
+        // Small capitals: the pieces of one word stay one unbreakable chunk, a line may only break after the last one
+        var parts = Layout.SmallCaps.Split(text, style);
+        for (var i = 0; i < parts.Count; i++)
+        {
+            var (partText, partStyle) = parts[i];
+            pieces.Add(new Piece(PieceKind.Word, partText, partStyle, partStyle.Measure(partText), breakAfter && i == parts.Count - 1));
+        }
     }
 
     /// <summary>
@@ -759,5 +781,80 @@ internal static class LineBreaker
 
             return new TextLine(segments, segments.Sum(segment => segment.Width), 0);
         }
+    }
+}
+
+/// <summary>
+///     Splits text into the pieces that small capitals are drawn with.
+/// </summary>
+/// <remarks>
+///     <para>
+///         This is the one place that decides which character is drawn as a small capital, so the width that a layout site
+///         measures is the width that is drawn: every site that turns styled text into segments (the line breaker, the
+///         stacked signatory rows, and the cells of headers and footers) goes through <see cref="Split"/>.
+///     </para>
+///     <para>
+///         A lower case letter (a letter of the Unicode category Ll) becomes a small capital when its invariant upper case is
+///         one character that differs from it and that the face can show; every other character (capitals, title case letters,
+///         digits, punctuation, <c>ß</c>, characters without a showable capital) keeps the full size. Kerning pairs across a
+///         boundary between two pieces are not applied.
+///     </para>
+/// </remarks>
+internal static class SmallCaps
+{
+    /// <summary>
+    ///     Gets the style of the pieces that are not small capitals: the same style with the variant switched off.
+    /// </summary>
+    /// <param name="style">The style of the text. Must not be null.</param>
+    /// <returns>The style without the flag and with the default size of small capitals, so equal pieces compare equal.</returns>
+    public static RunStyle Plain(RunStyle style) =>
+        style with { SmallCaps = false, SmallCapsSize = TextStyle.DefaultSmallCapsSize };
+
+    /// <summary>
+    ///     Splits a text into pieces of full-size characters and of small capitals.
+    /// </summary>
+    /// <param name="text">The text, already transformed and showable by the face of <paramref name="style"/>. Must not be null.</param>
+    /// <param name="style">The style of the text. Must not be null.</param>
+    /// <returns>
+    ///     The pieces in order. A style without small capitals gives the text and style as they are (one piece, none for an
+    ///     empty text). Otherwise the small pieces are upper case and carry the size times the small capitals size, and
+    ///     no piece carries the flag; neighbors are merged, so two pieces in a row differ in their size.
+    /// </returns>
+    public static IReadOnlyList<(string Text, RunStyle Style)> Split(string text, RunStyle style)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentNullException.ThrowIfNull(style);
+
+        if (text.Length == 0)
+        {
+            return [];
+        }
+
+        if (!style.SmallCaps)
+        {
+            return [(text, style)];
+        }
+
+        var plain = Plain(style);
+        var small = plain with { Size = style.Size * style.SmallCapsSize };
+        var parts = new List<(string Text, RunStyle Style)>();
+        var buffer = new StringBuilder();
+        var bufferSmall = false;
+        foreach (var rune in text.EnumerateRunes())
+        {
+            var upper = Rune.ToUpperInvariant(rune);
+            var isSmall = Rune.IsLower(rune) && upper != rune && style.Face.CanShow(upper.Value);
+            if (buffer.Length > 0 && isSmall != bufferSmall)
+            {
+                parts.Add((buffer.ToString(), bufferSmall ? small : plain));
+                buffer.Clear();
+            }
+
+            bufferSmall = isSmall;
+            buffer.Append(isSmall ? upper : rune);
+        }
+
+        parts.Add((buffer.ToString(), bufferSmall ? small : plain));
+        return parts;
     }
 }

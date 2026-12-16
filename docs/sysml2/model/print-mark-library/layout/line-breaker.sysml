@@ -11,6 +11,10 @@ package PrintMarkLibrary_LineBreaker {
         attribute strikethrough : Boolean;
         attribute background : PrintMarkLibrary_Theme::Rgb [0..1];
         attribute link : PrintMarkLibrary_PageLayout::StructureNode [0..1];
+        // Whether the lower case letters are drawn as capitals at a smaller size, and that size as a multiple of the size
+        // of the text (0.8 by default, from 0.5 to 1 when a theme states it)
+        attribute smallCaps : Boolean;
+        attribute smallCapsSize : Real;
     }
 
     attribute def InlineItem {

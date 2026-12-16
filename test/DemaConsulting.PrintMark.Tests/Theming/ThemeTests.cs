@@ -860,6 +860,7 @@ public class ThemeTests
             ("rows content", () => plain with { Rows = ["{name}", .. plain.Rows.Skip(1)] }),
             ("row style", () => plain with { RowStyle = "furn" }),
             ("signer gap", () => plain with { SignerGap = 20 }),
+            ("row gap", () => plain with { RowGap = 6 }),
             ("empty text align", () => plain with { EmptyText = new SignatoryEmptyText(TextAlignment.Center) }),
             ("empty text columns", () => plain with { EmptyText = new SignatoryEmptyText(Columns: ["name", "role"]) })
         ];
@@ -1359,6 +1360,217 @@ public class ThemeTests
         Assert.NotEqual(plain, gapped);
         Assert.Equal(gapped, plain with { NumberGap = new LevelGaps([30, 40]) });
         Assert.Null(NavigationStyle.Default.Toc.NumberGap);
+    }
+
+    /// <summary>
+    ///     Proves that a connector is a glyph of 0.5 points width and the default length unless it is told otherwise, that
+    ///     the style, width, and length take part in the equality and the hash code of the connector (a width and a length
+    ///     compare to the millionth of a point, and no length differs from every length), and that a drawn connector has no glyph.
+    /// </summary>
+    [Fact]
+    public void Theme_TocConnector_LineStyle_DefaultsAndTakesPartInEqualityAndHash()
+    {
+        // Arrange
+        var glyph = new TocConnector("└", Rgb.FromHex("#2F6B3A"), [2, 3]);
+        var line = new TocConnector(string.Empty, null, [2, 3], TocConnectorStyle.Line, 1, 8);
+
+        // Assert: the defaults are the glyph connector of before
+        Assert.Equal((TocConnectorStyle.Glyph, 0.5, (double?)null), (glyph.Style, glyph.Width, glyph.Length));
+        Assert.Equal(0.5, TocConnector.DefaultWidth);
+        Assert.Equal(glyph, new TocConnector("└", Rgb.FromHex("#2F6B3A"), [2, 3], TocConnectorStyle.Glyph, 0.5, null));
+        Assert.Equal(string.Empty, line.Glyph);
+
+        // Assert: equal members are equal and hash alike, in separate instances
+        var same = new TocConnector(string.Empty, null, new List<int> { 2, 3 }, TocConnectorStyle.Line, 1, 8);
+        Assert.Equal(line, same);
+        Assert.Equal(line.GetHashCode(), same.GetHashCode());
+        Assert.Equal(TocStyle.Default with { Connector = line }, TocStyle.Default with { Connector = same });
+
+        // Assert: every member makes a connector another one
+        var plainLine = new TocConnector("-", null, [2], TocConnectorStyle.Line);
+        Assert.NotEqual(new TocConnector("-", null, [2]), plainLine);
+        Assert.NotEqual(line, line with { Width = 2 });
+        Assert.NotEqual(line, line with { Length = 9 });
+        Assert.NotEqual(line, line with { Length = null });
+        Assert.NotEqual(line with { Length = 0 }, line with { Length = null });
+        Assert.NotEqual(line, new TocConnector(string.Empty, null, [2], TocConnectorStyle.Line, 1, 8));
+        Assert.NotEqual(line.GetHashCode(), (line with { Width = 2 }).GetHashCode());
+        Assert.NotEqual(line.GetHashCode(), (line with { Length = null }).GetHashCode());
+
+        // Assert: lengths that differ by less than a millionth of a point are equal and hash alike
+        Assert.Equal(line, line with { Width = 1.0000001, Length = 8.0000001 });
+        Assert.Equal(line.GetHashCode(), (line with { Width = 1.0000001, Length = 8.0000001 }).GetHashCode());
+        Assert.NotEqual(line, line with { Width = 1.000002 });
+        Assert.NotEqual(line, line with { Length = 8.000002 });
+    }
+
+    /// <summary>
+    ///     Proves that the table of contents style has no leader spacing unless the theme gives one, that a spacing of zero
+    ///     is a spacing (not the default), and that it takes part in the equality of the style.
+    /// </summary>
+    [Fact]
+    public void Theme_TocStyle_LeaderSpacing_DefaultsNullAndTakesPartInEquality()
+    {
+        // Arrange
+        var plain = TocStyle.Default;
+        var tight = plain with { LeaderSpacing = 0 };
+        var spaced = plain with { LeaderSpacing = 3 };
+
+        // Assert
+        Assert.Null(plain.LeaderSpacing);
+        Assert.Null(NavigationStyle.Default.Toc.LeaderSpacing);
+        Assert.Equal(".", plain.Leader);
+        Assert.NotEqual(plain, tight);
+        Assert.NotEqual(tight, spaced);
+        Assert.Equal(spaced, plain with { LeaderSpacing = 3 });
+        Assert.Equal(spaced.GetHashCode(), (plain with { LeaderSpacing = 3 }).GetHashCode());
+    }
+
+    /// <summary>
+    ///     Proves that a signatory style has no gap between the row templates of a stacked block unless a theme gives one,
+    ///     and that the row gap takes part in the equality and in the hash code of the style to the millionth of a point.
+    /// </summary>
+    [Fact]
+    public void Theme_SignatoryStyle_RowGap_DefaultsToZeroAndTakesPartInEqualityAndHash()
+    {
+        // Arrange
+        var plain = SignatoryStyle.Default;
+        var gapped = plain with { RowGap = 6 };
+
+        // Assert
+        Assert.Equal(0, plain.RowGap);
+        Assert.NotEqual(plain, gapped);
+        Assert.Equal(gapped, plain with { RowGap = 6 });
+        Assert.Equal(gapped.GetHashCode(), (plain with { RowGap = 6 }).GetHashCode());
+        Assert.NotEqual(plain.GetHashCode(), gapped.GetHashCode());
+        Assert.Equal(plain, plain with { RowGap = 1e-7 });
+        Assert.Equal(plain.GetHashCode(), (plain with { RowGap = 1e-7 }).GetHashCode());
+        Assert.NotEqual(plain, plain with { RowGap = 2e-6 });
+        Assert.Equal(plain.SignerGap, gapped.SignerGap);
+    }
+
+    /// <summary>
+    ///     Proves that a text style has no small capitals unless one is given, with a size of 80 percent when it has them, that
+    ///     the variant and the size are members of its value, that a character style leaves both unset, and that the default
+    ///     table, caption, and contents styles follow the small capitals of the body style as they follow its transform.
+    /// </summary>
+    [Fact]
+    public void Theme_TextStyle_SmallCaps_DefaultsOffAt80PercentAndTablesFollowTheBody()
+    {
+        // Arrange
+        var theme = MakeTheme();
+        var small = theme.Body.Text with { SmallCaps = true, SmallCapsSize = 0.7 };
+        var capped = theme with { Body = theme.Body with { Text = small } };
+
+        // Act / Assert: nothing is added unless the style says so
+        Assert.Equal((false, 0.8), (theme.Body.Text.SmallCaps, theme.Body.Text.SmallCapsSize));
+        Assert.Equal(0.8, TextStyle.DefaultSmallCapsSize);
+        Assert.Equal((false, 0.8), (new TextStyle("Family", 10, false, false, new Rgb(0, 0, 0), 1.2).SmallCaps, new TextStyle("Family", 10, false, false, new Rgb(0, 0, 0), 1.2).SmallCapsSize));
+        Assert.All(theme.Headings, heading => Assert.False(heading.Text.SmallCaps));
+        Assert.False(theme.EffectiveTable.Text.SmallCaps);
+        Assert.False(theme.EffectiveCaption.Block.Text.SmallCaps);
+
+        // Assert: both are members of the value of a style
+        Assert.NotEqual(theme.Body.Text, small);
+        Assert.NotEqual(small, small with { SmallCapsSize = 0.75 });
+        Assert.NotEqual(small, small with { SmallCaps = false });
+        Assert.Equal(small, theme.Body.Text with { SmallCaps = true, SmallCapsSize = 0.7 });
+
+        // Assert: the derived styles follow the body, and nothing else of them changes
+        Assert.Equal((true, 0.7), (capped.EffectiveTable.Text.SmallCaps, capped.EffectiveTable.Text.SmallCapsSize));
+        Assert.Equal((true, 0.7), (capped.EffectiveCaption.Block.Text.SmallCaps, capped.EffectiveCaption.Block.Text.SmallCapsSize));
+        Assert.Equal((true, 0.7), (TableStyle.For(small).Text.SmallCaps, TableStyle.For(small).Text.SmallCapsSize));
+        Assert.Equal((true, 0.7), (CaptionStyle.For(small).Block.Text.SmallCaps, CaptionStyle.For(small).Block.Text.SmallCapsSize));
+        Assert.Equal(theme.EffectiveTable.Text, capped.EffectiveTable.Text with { SmallCaps = false, SmallCapsSize = 0.8 });
+        Assert.Equal((true, 0.7), (capped.DefaultTocStyle("toc-1").Text.SmallCaps, capped.DefaultTocStyle("toc-1").Text.SmallCapsSize));
+
+        // Assert: a character style says nothing about small capitals unless it is told to
+        Assert.Null(new SpanStyle().SmallCaps);
+        Assert.Null(new SpanStyle().SmallCapsSize);
+        Assert.NotEqual(new SpanStyle(), new SpanStyle(SmallCaps: true));
+        Assert.NotEqual(new SpanStyle(SmallCaps: true), new SpanStyle(SmallCaps: false));
+        Assert.NotEqual(new SpanStyle(SmallCapsSize: 0.7), new SpanStyle(SmallCapsSize: 0.75));
+        Assert.Equal(new SpanStyle(SmallCaps: true, SmallCapsSize: 0.7), new SpanStyle(SmallCaps: true, SmallCapsSize: 0.7));
+    }
+
+    /// <summary>
+    ///     Proves that the small capitals of a style in the scoped theme of a page template take part in the equality of the
+    ///     theme: two themes whose templates differ only in the variant or the size of one style are not equal, and equal
+    ///     templates give equal themes with equal hash codes.
+    /// </summary>
+    [Fact]
+    public void Theme_TextStyle_SmallCaps_PageTemplateScopedTheme_TakesPartInEquality()
+    {
+        // Arrange
+        var theme = MakeTheme();
+        var margins = new Margins(Length.Zero, Length.Zero, Length.Zero, Length.Zero, Length.Zero, false);
+        var template = new PageTemplate("wide", new PageGeometry(612, 792), margins, new ContentSpec(ContentValign.Top), null, null, "furn", 0, 0, []);
+        Theme Scoped(TextStyle text) => theme with { Headings = [theme.Headings[0] with { Text = text }, .. theme.Headings.Skip(1)] };
+        Theme WithTemplate(Theme scoped) => theme with { Templates = new Dictionary<string, PageTemplate> { ["wide"] = template with { ScopedTheme = scoped } } };
+        var text = theme.Headings[0].Text;
+
+        // Act
+        var plain = WithTemplate(Scoped(text));
+        var small = WithTemplate(Scoped(text with { SmallCaps = true }));
+        var sized = WithTemplate(Scoped(text with { SmallCaps = true, SmallCapsSize = 0.6 }));
+
+        // Assert
+        Assert.NotEqual(plain, small);
+        Assert.NotEqual(small, sized);
+        Assert.Equal(small, WithTemplate(Scoped(text with { SmallCaps = true })));
+        Assert.Equal(small.GetHashCode(), WithTemplate(Scoped(text with { SmallCaps = true })).GetHashCode());
+        Assert.Equal(plain, WithTemplate(Scoped(text)));
+    }
+
+    /// <summary>
+    ///     Proves that a block style drops its space at the top of a page unless a theme asks to keep it, that the setting is
+    ///     a member of the value of the style, and that the title of a contents follows the setting of the first heading
+    ///     style while an entry of a contents does not.
+    /// </summary>
+    [Fact]
+    public void Theme_BlockStyle_KeepSpaceAtTop_DefaultsFalseAndTocTitleFollowsTheFirstHeading()
+    {
+        // Arrange
+        var theme = MakeTheme();
+        var kept = theme with { Headings = [theme.Headings[0] with { KeepSpaceAtTop = true }, .. theme.Headings.Skip(1)] };
+
+        // Assert: nothing is kept unless a style says so
+        Assert.False(theme.Body.KeepSpaceAtTop);
+        Assert.All(theme.Headings, heading => Assert.False(heading.KeepSpaceAtTop));
+        Assert.False(theme.TocTitleStyle.KeepSpaceAtTop);
+        Assert.False(new BlockStyle(theme.Body.Text, 0, 0, TextAlignment.Left).KeepSpaceAtTop);
+
+        // Assert: the setting is part of the value of a style
+        Assert.NotEqual(theme.Headings[0], kept.Headings[0]);
+        Assert.Equal(kept.Headings[0], theme.Headings[0] with { KeepSpaceAtTop = true });
+        Assert.NotEqual(theme, kept);
+
+        // Assert: the contents title follows the first heading, the entries do not
+        Assert.True(kept.TocTitleStyle.KeepSpaceAtTop);
+        Assert.True(kept.DefaultTocStyle("toc-title").KeepSpaceAtTop);
+        Assert.All(Enumerable.Range(1, 6), level => Assert.False(kept.GetTocEntryStyle(level).KeepSpaceAtTop));
+        Assert.False(kept.DefaultTocStyle("toc-2").KeepSpaceAtTop);
+    }
+
+    /// <summary>
+    ///     Proves that the setting that keeps the space of a block at the top of a page in the scoped theme of a page template
+    ///     takes part in the equality of the theme: two themes whose templates differ only in the setting of one style are not
+    ///     equal, and equal templates give equal themes with equal hash codes.
+    /// </summary>
+    [Fact]
+    public void Theme_BlockStyle_KeepSpaceAtTop_PageTemplateScopedTheme_TakesPartInEquality()
+    {
+        // Arrange
+        var theme = MakeTheme();
+        var margins = new Margins(Length.Zero, Length.Zero, Length.Zero, Length.Zero, Length.Zero, false);
+        var template = new PageTemplate("wide", new PageGeometry(612, 792), margins, new ContentSpec(ContentValign.Top), null, null, "furn", 0, 0, []);
+        Theme Scoped(bool keep) => theme with { Body = theme.Body with { KeepSpaceAtTop = keep } };
+        Theme WithTemplate(Theme scoped) => theme with { Templates = new Dictionary<string, PageTemplate> { ["wide"] = template with { ScopedTheme = scoped } } };
+
+        // Assert
+        Assert.NotEqual(WithTemplate(Scoped(false)), WithTemplate(Scoped(true)));
+        Assert.Equal(WithTemplate(Scoped(true)), WithTemplate(Scoped(true)));
+        Assert.Equal(WithTemplate(Scoped(true)).GetHashCode(), WithTemplate(Scoped(true)).GetHashCode());
     }
 
     /// <summary>

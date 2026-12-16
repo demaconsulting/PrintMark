@@ -388,6 +388,77 @@ public partial class LayoutSubsystemTests
     }
 
     /// <summary>
+    ///     Proves that the row gap of the stacked layout moves the rows of a signer apart through the whole layout: the second
+    ///     row template is that far below the first, a template that is left out adds none, the first row of the next signer
+    ///     keeps the signer gap, a gap of 0 lays out the page as without the key, and the table layout ignores the gap.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_StackedSignatories_RowGap_SpacesTheRowsOfASignerAndTheTableIgnoresIt()
+    {
+        // Arrange: the first signer has no company, the second has a role only
+        const string rows = "  rows: [\"{name}\", \"{role}\", \"{company}\"]\n";
+        var plain = TemplateTheme(StackedKeys + rows);
+        var gapped = TemplateTheme(StackedKeys + rows + "  row-gap: 14\n");
+        var zero = TemplateTheme(StackedKeys + rows + "  row-gap: 0\n");
+        const string tableKeys = "signatories:\n  groups: [{id: g, key: g, heading: Signers}]\n";
+        var table = TemplateTheme(tableKeys);
+        var tableGapped = TemplateTheme(tableKeys + "  row-gap: 14\n");
+        var metadata = SignerMetadata(["name=Ann Author", "role=Writer"], ["role=Editor"]);
+
+        // Act
+        var before = LaySigners(plain, metadata);
+        var after = LaySigners(gapped, metadata);
+        double Top(PageLayout layout, string text) => AllContent(layout).Single(line => line.Text == text).Bounds.Y;
+
+        // Assert: the role of the first signer is 14 points lower, and so is everything below it, by the same 14 points
+        Assert.Equal(["Signatures", "Signers", "Ann Author", "Writer", "Editor"], ContentLines(after));
+        Assert.Equal(14, (Top(after, "Writer") - Top(after, "Ann Author")) - (Top(before, "Writer") - Top(before, "Ann Author")), 6);
+        Assert.Equal(14, Top(after, "Editor") - Top(before, "Editor"), 6);
+
+        // Assert: the second signer starts with its role (the name template is left out) and gets the signer gap, not the row gap
+        Assert.Equal(Top(before, "Editor") - Top(before, "Writer"), Top(after, "Editor") - Top(after, "Writer"), 6);
+        Assert.DoesNotContain(after.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+
+        // Assert: a gap of 0 and the table layout leave the page as it was
+        Assert.Equal(DescribeItems(before), DescribeItems(LaySigners(zero, metadata)));
+        Assert.Equal(DescribeItems(LaySigners(table, metadata)), DescribeItems(LaySigners(tableGapped, metadata)));
+        Assert.NotEqual(DescribeItems(before), DescribeItems(after));
+    }
+
+    /// <summary>
+    ///     Proves that small capitals reach the rows of a stacked signer block that have a signature or date line: the text
+    ///     is drawn as pieces of capitals at the small size and letters at the full size, the line starts after the pieces,
+    ///     and a row without a line is drawn the same way.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_StackedSignatories_SmallCaps_SplitTheRowsWithLinesAndThoseWithout()
+    {
+        // Arrange
+        var theme = TemplateTheme(StackedKeys + "  rows: [\"Task {signature-line:100pt}\", \"{name}\"]\n  row-style: caps\nstyles:\n  caps: {font-variant: small-caps, small-caps-size: 70%}\n");
+        var metadata = SignerMetadata(["name=Ann Bell"]);
+
+        // Act
+        var layout = LaySigners(theme, metadata);
+        var signed = AllContent(layout).Single(text => text.Text.StartsWith("TASK", StringComparison.Ordinal));
+        var name = AllContent(layout).Single(text => text.Text == "ANN BELL");
+        var rule = SignRules(layout).Single();
+
+        // Assert: the pieces at the sizes of the style, each as wide as its text at that size
+        Assert.DoesNotContain(layout.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        var size = signed.Runs[0].Size;
+        Assert.Equal(["T", "ASK"], signed.Runs.Take(2).Select(run => run.Text));
+        Assert.Equal([size, size * 0.7], signed.Runs.Take(2).Select(run => run.Size));
+        Assert.Equal(["A", "NN", " B", "ELL"], name.Runs.Select(run => run.Text));
+        Assert.Equal([size, size * 0.7, size, size * 0.7], name.Runs.Select(run => run.Size));
+        Assert.All(signed.Runs.Concat(name.Runs), run => Assert.Equal(run.Face.Measure(run.Text, run.Size), run.Width, 9));
+        Assert.Equal(name.Runs.Sum(run => run.Width), name.Bounds.Width, 6);
+
+        // Assert: the line is drawn after the pieces and has the length that was asked for
+        Assert.Equal(100, rule.Bounds.Width, 6);
+        Assert.True(rule.Bounds.X >= signed.Bounds.Right - 0.001);
+    }
+
+    /// <summary>
     ///     Compares numbers to a thousandth, so that the lengths of lines compare as lists.
     /// </summary>
     private sealed class DoubleComparer : IEqualityComparer<double>

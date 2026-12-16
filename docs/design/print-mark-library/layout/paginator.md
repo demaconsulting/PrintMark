@@ -89,20 +89,23 @@ The rows are then split over pages. A page starts with its first row (always pla
 content area, so that layout progresses) and takes the following rows while `used + gap + height` fits and no row forces
 a break. A page that continues a table starts with the repeated header rows of the table (decoration copies), which take
 their room first; the row that continues the table then stands below them with its own space above (the space above the
-first row of a page is dropped only when no header is carried), and `used` counts that space. If rows remain, the break
-is chosen as the latest position, not after the first row that does not fit, at which a break is allowed: the row before
-the break must not ask to stay with the next row (headings do, and so do all rows but the last of a stacked signer
-block, which the block layouter writes as a chain), and when the break lies inside a group of lines (a paragraph or a
-code block) at least as many lines as the orphan setting must stay above it and as many as the widow setting must move
-below it (two each by default). When no position is allowed the break is placed where the content stops fitting, so that
-layout always ends and no row is dropped. A chain of rows that stay together is therefore moved whole to the next page
-when it does not fit the rest of the page (a signer block, with the group heading before the first block), and is split
-where the content stops fitting only when no page can hold it: a signer block, or the headings with the first block,
-taller than the whole content area is placed row by row, in order, and nothing is reported, like every other chain that
-is taller than a page (this is the documented overflow policy; there is no separate atomic group). A row taller than the
-whole content area is placed alone at the top of a page and extends beyond the bottom of the content area; it is the
-only content that may leave the area. An empty document gets one empty page, which is the first page of its first part
-and so has the first-page template of that part when the part names one.
+first row of a page is dropped only when no header is carried), and `used` counts that space. The space above the first
+row of a page is `FlowRow.TopSpace` instead when the style of its block keeps it there (`keep-space-at-top`, 0
+otherwise, which is the old behavior): `used` of the first row counts `TopSpace` (so a page holds the rows that the kept
+space still leaves room for) where no header is carried. If rows remain, the break is chosen as the latest position, not
+after the first row that does not fit, at which a break is allowed: the row before the break must not ask to stay with
+the next row (headings do, and so do all rows but the last of a stacked signer block, which the block layouter writes as
+a chain), and when the break lies inside a group of lines (a paragraph or a code block) at least as many lines as the
+orphan setting must stay above it and as many as the widow setting must move below it (two each by default). When no
+position is allowed the break is placed where the content stops fitting, so that layout always ends and no row is
+dropped. A chain of rows that stay together is therefore moved whole to the next page when it does not fit the rest of
+the page (a signer block, with the group heading before the first block), and is split where the content stops fitting
+only when no page can hold it: a signer block, or the headings with the first block, taller than the whole content area
+is placed row by row, in order, and nothing is reported, like every other chain that is taller than a page (this is the
+documented overflow policy; there is no separate atomic group). A row taller than the whole content area is placed alone
+at the top of a page and extends beyond the bottom of the content area; it is the only content that may leave the area.
+An empty document gets one empty page, which is the first page of its first part and so has the first-page template of
+that part when the part names one.
 
 The content area of a template lies between its margins; where its header or footer (with its rule) would reach into the
 margin area, the area is reduced at that edge so that content never overlaps it (`LayerPainters.ReservedHeight` gives
@@ -136,30 +139,35 @@ prefix of the run) is made; the range of PDF page labels is extended when the pa
 style and prefix, next number) and started otherwise; the current section is updated from the level-1 headings that
 start on the page; the content frame is placed by the side of the page (a mirrored gutter moves it); the rows are placed
 one below the other from the top of the content area, moved down by the vertical alignment of the template (`middle` or
-`bottom` share the free room); the field context is made (the static fields of the metadata and the part, and the late
-fields `{page}`, `{page.number}`, `{pages}`, `{pages.total}`, `{physical-page}`, `{section}`, `{section-number}`, and
-`{part}`); the layers of the template are painted by `PageLayerPainter` (those behind the content go first in the item
-list, those in front last) and the header and footer by `LayerPainters` after the content. The constants of the theme
+`bottom` share the free room, which is what the rows need less the `TopSpace` of the first row and the gaps of the
+others); the field context is made (the static fields of the metadata and the part, and the late fields `{page}`,
+`{page.number}`, `{pages}`, `{pages.total}`, `{physical-page}`, `{section}`, `{section-number}`, and `{part}`); the
+layers of the template are painted by `PageLayerPainter` (those behind the content go first in the item list, those in
+front last) and the header and footer by `LayerPainters` after the content. The constants of the theme
 (`theme.Constants`) are given to this field context, and to the static field context of a signatories part (the text
 shown for an empty group, taken from the theme of the part), so `{theme.name}` works in the header and footer, the text
 and image layers, the watermark, the condition of a layer, and the empty-group text; the metadata cannot supply them.
-The headings of the page
-become the entries of the outline when the theme turns bookmarks on, limited by the depth the theme sets and open down
-to the open depth. The layout carries the page labels only when the options ask for them.
+The headings of the page become the entries of the outline when the theme turns bookmarks on, limited by the depth the
+theme sets and open down to the open depth. The layout carries the page labels only when the options ask for them.
 
 ##### Placing rows
 
 `Paginator.PlaceRows(rows, left, top)` (also used by the painter of signatory layers) places the rows one below the
-other; the space above the first row of a page is dropped. A row with a navigation mark gets a `PlacedDestination` at
-its top. For each row the panels, rules, boxes, and pictures are added first and the text lines after them, so that
-panels are drawn behind text. A panel that joins the row above also covers the space between them, unless the row is the
-first of its page. The text of a table row is placed cell by cell so that each cell is one element of the structure.
-Each text line becomes a `PlacedText`: its runs are laid out from the line origin and every space of a justified line is
-widened by `ExtraSpace`, so that the widths of the runs include the added space and the runs are contiguous. The run
-takes the letter spacing of the style of its segment (`PlacedRun.LetterSpacing`); the width of the segment already
-includes the spacing of every character, so the positions need no change. For every stretch of runs that belong to one
-link a `PlacedLink` with the rectangle of that stretch is added after the text (a repeated table header, which is
-decoration, gets none).
+other; the space above the first row of a page is dropped, except that a row with `TopSpace` is placed that far below
+the top (the top space replaces the dropped space and is not added to it, and only the first row of a page uses it). A
+row with a navigation mark gets a `PlacedDestination` at its top. For each row the panels, rules, boxes, and pictures
+are added first and the text lines after them, so that panels are drawn behind text. A panel that joins the row above
+also covers the space between them, unless the row is the first of its page. A `RowStem` (the vertical hairline of a
+drawn contents connector) is placed as a `PlacedRule` at its x from the left edge of the content: when it joins the row
+above and is not the first row of a page it starts at the bottom of the row above (`rowTop - gap`) and is `gap` higher
+than its `Bottom`, so the hairlines of the entries of a level are continuous; at the first row of a page, where nothing
+is above (also when the row keeps top space), it starts at the top of its row and is `Bottom` high. The text of a table
+row is placed cell by cell so that each cell is one element of the structure. Each text line becomes a `PlacedText`: its
+runs are laid out from the line origin and every space of a justified line is widened by `ExtraSpace`, so that the
+widths of the runs include the added space and the runs are contiguous. The run takes the letter spacing of the style of
+its segment (`PlacedRun.LetterSpacing`); the width of the segment already includes the spacing of every character, so
+the positions need no change. For every stretch of runs that belong to one link a `PlacedLink` with the rectangle of
+that stretch is added after the text (a repeated table header, which is decoration, gets none).
 
 ##### Running header and footer
 

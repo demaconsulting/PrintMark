@@ -27,12 +27,15 @@ tested without blocks.
   properties say what else the row is: `Mark` (a heading, for the `{section}` field of the page furniture), `Nav` (a
   destination that links, bookmarks, and lists go to), `StartsPage` and `StartSide` (a heading that starts a page on a
   side), `Table` and `IsTableHeader` and `RowGroup` (the row belongs to a table, to its header, and to which cells),
-  and `Artifact` (a repeated header that is drawn but not part of the structure).
+  `Artifact` (a repeated header that is drawn but not part of the structure), and `TopSpace` (the space before the row
+  that the paginator keeps above it when it is the first row of a page; 0 unless the style keeps its space at the top).
 - **Row items** (`IRowItem`): `RowText` (a `TextLine` with its horizontal position, top and height of its line box,
   baseline, and structure element; `Decoration` marks text that is not part of the structure, such as line numbers and
   invisible anchors), `RowFill` (a rectangle across the full row height: code panel, quotation bar, table fill;
   `JoinsPrevious` extends it over the space above), `RowRule` (a horizontal rule), `RowBox` (a filled box at a position
-  in the row: table lines, admonition border, signature line), `RowImage` (a picture with its figure element),
+  in the row: table lines, admonition border, signature line, the tick of a drawn contents connector), `RowStem` (the
+  vertical hairline of a drawn contents connector, from the top of the row, over the space above it when it joins the
+  row before, down to its bottom), `RowImage` (a picture with its figure element),
   `RowCellAnchor` (an empty table cell that must exist in the structure), and `RowSignatureField` (an empty PDF
   signature field with its name). Positions are relative to the left edge of the content area and the top of the row.
 - **`TableFlow`** and **`TableRowGroup`**: what the rows of one table share (the artifact copies of the header that a
@@ -144,6 +147,35 @@ size of a span.
 The text of the signatories (the title, a group heading, and the empty text of a group) goes through `TextRows`, which
 splits the template with `FieldTemplate.SplitSpans` before any field is expanded (only the empty text has fields) and
 turns each piece into items in the style of its class; a text without a span is one item as before.
+
+##### Small capitals
+
+The variant of a style travels in `TextStyle.SmallCaps` and `TextStyle.SmallCapsSize`, which `CreateRunStyle` copies
+into `RunStyle.SmallCaps` and `RunStyle.SmallCapsSize`; `ApplySpan` takes them from the character style when it states
+them (a span with `font-variant: normal` resets the flag, one with `font-variant: small-caps` turns it on, and the size
+of the capitals follows the span or else the text around it). The text is made of small capitals in one place only:
+`SmallCaps.Split` (see *LineBreaker Design*). Every site that turns text of a style into segments goes through it, so
+that the piece that is measured is the piece that is drawn: the line breaker for paragraphs, headings, list items, table
+cells (also their natural widths), captions, the titles and entries of the contents, and the text of the signatories;
+`BuildLineRow`, whose `CutRow` splits the text of a stacked signer row that has a signature or date line into segments
+(the pieces measure at their own sizes, and the lines are placed after them); and, outside this unit, the cells of the
+header and footer. The transform of the style is applied first (`AddText`), so the lower case letters that remain are
+the ones that become small capitals. What `BlockLayouter` builds by hand (the numbers of the headings, the markers of
+the lists, the number, spacer, leader, and page label of an entry of the contents, the connector glyph) is never split:
+it is measured and drawn whole at the size of its style. The lines of a code block are never split (the code style does
+not state the variant), while a code span is text of the paragraph around it and follows its variant, like the
+transform. Underline, strikethrough, link, and background apply to each piece of one size, and the letter spacing to
+every character; the kerning pairs across the boundary of two pieces are not applied.
+
+##### Space kept at the top of a page
+
+`BlockLayouter.AppendText` is the one place that sets `FlowRow.TopSpace`: when the style of the block has
+`KeepSpaceAtTop`, the first row of the block (a paragraph, a heading, the title of a contents) gets the space before of
+its own style as `TopSpace`, while `GapBefore` is still the larger of that space and the space left below the block
+above. Continuation lines have no top space, nor do the entries of the contents, captions, tables, and the other blocks
+(they use styles that do not take the key or are not text blocks). The paginator uses the value only where a row is the
+first of a page (see *Paginator Design*); the title of a contents has the key of the level 1 heading through
+`Theme.TocTitleStyle`. Without the key `TopSpace` is 0, which is the old behavior.
 
 ##### Lists
 
@@ -311,6 +343,13 @@ in the color of the line. The first signature line and the first date line of a 
 `RowText`, as in the table) and the signature line the signature field (a `RowSignatureField` under the division of the
 signer, whose height the row makes room for); texts belong to the paragraph of their row.
 
+The `RowGap` of the signatory style (`signatories.row-gap`, 0 by default) is the space between the row templates of one
+signer: `BuildStackedSigner` sets `GapBefore = RowGap` on the first row of every template after the first template that
+produced rows (a template that is left out has no rows and so adds none; a template that wraps has the gap above its
+first line only and keeps its line height inside). The first row of the signer keeps the space that the caller states
+(the space after the group heading or the signer gap), and a gap of 0 leaves every row as it was. The table layout
+ignores the key.
+
 ###### Empty text of a group
 
 `EmptyTextRows` places the empty text in an area: the width of the block, or (table layout) from the text of the first
@@ -325,20 +364,61 @@ width is used. A theme without the key gives the area and the alignment it alway
 a title heading (not a destination), then one entry per destination of the kind (headings up to the depth for a table of
 contents, captions for the lists). Every entry is one `TOCI` structure element holding one link to the destination whose
 text is the whole line (number, title, leader, page label), so that the line is one clickable area. The number column of
-each level is as wide as the widest number of the level plus 0.6 em (or the number gap of the level when that is wider,
-the `NumberGap` of the contents style), titles line up in the column after it, the page label is right aligned at the
-content edge, the leader dots of all entries end at the same place, a long title wraps with the label on its last line,
-and every line of an entry but the last keeps with the next. All widths include the letter spacing of the entry style. A
-page label that is missing prints as `0`; a part with nothing to list shows its title only and reports a note
-(`PM0030`). Three theme settings change an entry and none changes the others. With `page-numbers: false` there is no
-label column: the label and the leader are not measured or added, the title may use the width that the column would have
-taken, and the entry is still one link. The `connector` adds, on the first line of an entry of one of its levels (table
-of contents only), a segment of the glyph and one space in the color of the connector (else the color of the entry)
-before the number; the title and the lines of a title that wraps then start after the glyph and the number column. The
-`Indent` of the style of a level (the `toc-N` style) is the offset of the entry from the left edge in place of the step
-of the theme times the level less one. The letters of the title of an entry change by the `text-transform` of the entry
-style (a list entry keeps its label, such as `Figure 1:`, as it is), and so do the letters of the title of the part,
-before the text is made showable and measured; the numbers and the page labels never change.
+each level is as wide as the widest number of the level plus 0.6 em (or, when the contents style states a `NumberGap`,
+as wide as the gap of the level, never less than the widest number and one space, see *Number column floor*), titles
+line up in the column after it, the page label is right aligned at the content edge, the leader dots of all entries end
+at the same place, a long title wraps with the label on its last line, and every line of an entry but the last keeps
+with the next. All widths include the letter spacing of the entry style. A page label that is missing prints as `0`; a
+part with nothing to list shows its title only and reports a note (`PM0030`). Theme settings change an entry and none
+changes the others. With `page-numbers: false` there is no label column: the label and the leader are not measured or
+added, the title may use the width that the column would have taken, and the entry is still one link. The `connector`
+adds, on the first line of an entry of one of its levels (table of contents only), a segment of the glyph and one space
+in the color of the connector (else the color of the entry) before the number; the title and the lines of a title that
+wraps then start after the glyph and the number column. The `Indent` of the style of a level (the `toc-N` style) is the
+offset of the entry from the left edge in place of the step of the theme times the level less one. The letters of the
+title of an entry change by the `text-transform` of the entry style (a list entry keeps its label, such as `Figure 1:`,
+as it is), and so do the letters of the title of the part, before the text is made showable and measured; the numbers
+and the page labels never change.
+
+*Number column floor.* Every level measures the widest raw number of the level (`numberWidth`, the number and 0.6 em)
+and, next to it, what a stated gap needs at least (`numberNeed`, the widest number and the width of one space of the
+entry font, with the letter spacing). Without a `NumberGap` the column of a level is the first (the default is
+unchanged); with one it is `max(gap of the level, numberNeed)`, so that a gap that already passes is kept as it is
+and a gap that is smaller than the numbers need is raised to the widest number and one space (the title always stands
+one space after its number), not to the number and 0.6 em. The gap is applied to every level that has an entry (the
+levels are collected from all entries, not only from those with a number): a level whose entries have no numbers has
+`numberNeed` of 0 and so takes the stated gap as its column (the title of such an entry and the wrapped lines of its
+title start there), and without a `NumberGap` such a level has no column, as before.
+
+*Drawn connector.* A connector of the style `Line` reserves a width (`TocConnector.Length`, one em of the entry style
+when the theme states none) in place of the width of a glyph and its space: the first line of the entry starts with a
+spacer segment of that width (`AddSpace`, no glyph segment), then the number and the spacer of the column, so the
+number, the title, and the wrapped lines (which start at `indent + length + column`) are that much to the right. On that
+first line the row gets two items before its `RowText`, so that they are drawn under the text: a `RowStem` at
+`x = indent` of the width of the connector from the top of the row (and over the space above it when the previous row
+joins, see *Paginator Design*) to the bottom of the tick, and a `RowBox` for the tick, `length` wide, starting at the
+stem and `tickTop = baseline - 0.26 em - width / 2` from the top of the row (the baseline of the first line of the
+entry, the tick being about the height of the middle of the lower case letters). The stem ends at `tickTop + width`, so
+that stem and tick form a corner. When another entry of its level follows (with only deeper entries between the two),
+the stem instead runs on to the bottom of the row, and an open stem is drawn as a full-height `RowStem` in every row of
+the entries between the two, wrapped lines included; the next entry of the level, whose own stem joins the row above,
+ends it. The stems of the siblings of a level therefore form one continuous hairline (a tree), which ends at the tick of
+the last sibling and is not drawn through the rows of a shallower entry. Only the first line of an entry has its own
+tick; the color is that of the connector, else the color of the entry text. A connector of the style `Glyph` is as it
+was, and draws no hairline.
+
+*Leader pitch.* A `LeaderSpacing` of the contents style (the spacing of the `leader` map) replaces the leader unit (the
+character and a space) by a run of the leader character alone: the pitch (the distance from the start of one character
+to the start of the next) is `max(spacing, advance of the character with the letter spacing)`, so that characters never
+overlap and a spacing of 0 is the tightest solid leader; the number of characters is
+`floor((end of leader - page gap - end of the entry so far) / pitch)`, where the end of the leader is the widest label
+less the page gap, which is the same for every entry, so every leader ends at the same x, and the characters are one
+segment whose letter spacing is the letter spacing of the entry plus `pitch - advance`, as wide as `count * pitch`. A
+space as the leader draws none, and without a `LeaderSpacing` the leader is as it was. In both forms the leader glyph is
+made showable with the face of the entry (`Showable`, like the connector glyph and every other text) before it is
+measured or drawn, once for each entry (the diagnostic is reported once for each glyph by the memory of `MakeShowable`):
+a glyph that the fonts cannot show is replaced as any other text is (by a look-alike or a question mark) and reported as
+a warning, so the pitch and the end of the leader are those of the glyph that is drawn.
 
 ##### Text transform
 

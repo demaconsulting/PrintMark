@@ -98,12 +98,12 @@ sets the rest:
 | Key | Meaning |
 | ------------ | ---------------------------------------------------------------------------------- |
 | `depth` | The deepest level that a contents part lists when it names no depth, 1 to 6; default 3 |
-| `leader` | One printable character that fills the space before the page label; default `.`, a space for none |
+| `leader` | A character (a space for none) or a map with `glyph` and `spacing`; default `.`, see below |
 | `indent` | How far each level is indented more than the one above, in points; default 14 |
 | `page-gap` | The least space between the end of an entry and its page label, in points; default 6 |
 | `title` | The title when neither the part nor the project names one |
 | `page-numbers` | `true` (default) prints the leader and the page label; `false` prints neither (also in the lists) |
-| `connector` | `none` (the default), or a map with `glyph`, `color`, and `levels`, see below |
+| `connector` | `none` (the default), or a map with `style`, `color`, `levels`, and glyph or width and length |
 | `number-gap` | The width of the column that holds the numbers, so where the titles start, see below |
 
 ```yaml
@@ -125,21 +125,26 @@ of one level have a column as wide as the widest number of the level and 0.6 tim
 of the level start after it. With `number-gap: 40` the titles of every level start 40 points from their numbers, and a
 title that wraps hangs there. It is one length, or a list of one to six lengths, one for each level (the last serving
 the deeper levels), each from 0 to 200 points in an absolute unit (`pt`, `mm`, `cm`, or `in`). A gap that is narrower
-than the widest number of a level needs does not narrow the column, so the titles of one level always line up and never
-touch their numbers. The page labels stay at the right edge. A gap in `%` or `em`, a negative gap, a gap above 200
-points, and an empty list are errors (`PM0012`) with the file and the line.
+than the widest number of a level needs does not narrow the column below the widest number and one space of the entry
+text, so the titles of one level always line up, each one space after its number at the least, and `number-gap: 0` is
+the closest that the titles can stand (closer than the 0.6 times the size of the text of a contents without the key).
+A level whose entries have no numbers keeps the column that the gap states for it (there is no number to keep clear of).
+The page labels stay at the right edge. A gap in `%` or `em`, a negative gap, a gap above 200 points, and an empty list
+are errors (`PM0012`) with the file and the line.
 
 ```yaml
 navigation:
   toc: {number-gap: [30, 44, 58]}
 ```
 
-A connector draws one character, and a space, before the number of the entries of some levels, for example a corner
-that shows how an entry hangs below its parent. The `glyph` is required and is one printable character; the `color` is a
-color or a `$palette` name and is the text color of the entry when it is not written; `levels` is a list of levels from
-1 to 6, one level, or `all`, and is the levels 2 to 6 when it is not written. The wrapped lines of a long title start
-after the glyph. The connector is part of the link of the entry, and it applies to the table of contents only, not to
-the lists.
+A connector draws a mark before the number of the entries of some levels, for example a corner that shows how an entry
+hangs below its parent. Its `style` is `glyph` (the default) or `line`. The `color` is a color or a `$palette` name and
+is the text color of the entry when it is not written; `levels` is a list of levels from 1 to 6, one level, or `all`,
+and is the levels 2 to 6 when it is not written. The connector applies to the table of contents only, not to the lists.
+
+A connector of the style `glyph` draws one character, and a space, before the number. The `glyph` is required and is one
+printable character (see below); the wrapped lines of a long title start after it. The connector is part of the link of
+the entry.
 
 ```yaml
 navigation:
@@ -152,10 +157,54 @@ styles:
   toc-3: {indent: 48}
 ```
 
-The characters of the connector must be in the font of the entry (the font of the `toc-N` style, which is a bundled font
-unless the theme names its own), or PrintMark replaces the glyph and says so (`PM0035`, `PM0008`). A wrong value of any
-of these keys, such as a glyph of two characters, an empty list of `levels`, or an indent of 500, is an error (`PM0012`)
-with the file and the line; every wrong key of the connector is reported, and the connector stays off.
+A connector of the style `line` draws the corner as two hairlines instead, with no character, so it has no `glyph`. Its
+`width` is the thickness of the hairlines (0.1 to 5 points, 0.5 by default) and its `length` is the length of the
+horizontal one (1 to 100 points, the size of the text of the entry by default); both are absolute lengths. The number
+and the title start after the `length`, and the wrapped lines of a long title hang there. For the first line of each
+entry of a listed level, the horizontal hairline (the tick) starts at the left edge of the entry (the indent of its
+level) and stands 0.26 times the size of the text above the baseline, and the vertical hairline (the stem), of the same
+thickness and at the same left edge, runs from the bottom of the entry above (over the space between the two entries)
+down to the tick. When another entry of the same level follows, the stem runs on to the end of the entry and through the
+entries below it that are of a deeper level, so the entries of one level hang from one line, which ends at the tick of
+the last of them. At the top of a page the stem starts at the top of the entry. A wrapped line has no tick. They are
+drawn as decoration, so the entry stays one link and the text that a reader of the file finds has no mark in it.
+
+```yaml
+navigation:
+  toc:
+    connector: {style: line, color: $rule, width: 0.5pt, length: 8pt, levels: [2, 3]}
+```
+
+`width` and `length` belong to the style `line`, and `glyph` to the style `glyph`; the other is an error (`PM0012`),
+as is any style but `glyph` and `line`, a `width` or `length` outside its range, or one in `%` or `em`.
+
+The characters of a glyph connector must be in the font of the entry (the font of the `toc-N` style, which is a bundled
+font unless the theme names its own), or PrintMark replaces the glyph and says so (`PM0035`, `PM0008`). A wrong value of
+any of these keys, such as a glyph of two characters, an empty list of `levels`, or an indent of 500, is an error
+(`PM0012`) with the file and the line; every wrong key of the connector is reported, and the connector stays as it was
+before (off for the built-in theme).
+
+The leader is the character that fills the space between the title and the page label, and it ends at the same place on
+every entry (one page gap before the widest page label). Written as one character it is that character and a space, as
+many times as fit. Written as a map it can also state the distance from one character to the next:
+
+```yaml
+navigation:
+  toc:
+    leader: {glyph: ".", spacing: 0}
+```
+
+`glyph` is one printable character (the dot when it is not written; a space for none). "One printable character" is
+exactly one Unicode character, so a character outside the basic plane counts as one; it is not a control or format
+character (such as a tab, a zero-width space, or a soft hyphen), not white space (such as a no-break space, but the
+plain space that means no leader), and not an unassigned or private-use character. The same rule applies to the `glyph`
+of a connector. `spacing` is an absolute length from 0 to 50 points: the distance from the start of one glyph of the
+leader to the start of the next. It is never less than the width of the glyph, so the glyphs never overlap, and
+`spacing: 0` is the tightest leader, a solid row of glyphs that touch one another (dots for the dot); a larger value
+spaces them out. Without `spacing` the leader is the glyph and a space, as before. A glyph that the font of the entry
+lacks is replaced and reported like any other character. A `spacing` in `%` or `em`, a negative one, one above 50
+points, a `glyph` that is not one printable character, and any other key of the map are errors (`PM0012`, and `PM0013`
+for an unknown key) with the file and the line.
 
 The style of the entries and of the title can also say `text-transform: uppercase` or `lowercase`, see *Themes*. The
 change applies to the title of the entry (and of the part), not to its number or to its page label; an entry of a list

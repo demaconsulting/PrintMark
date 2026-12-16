@@ -592,7 +592,7 @@ public class TocLayoutTests
 
     /// <summary>
     ///     Proves, through the pages of a document, that a number gap that is smaller than the numbers need is raised to
-    ///     the widest number of the level and 0.6 em, for one, two, and three digit numbers, and that a gap above that
+    ///     the widest number of the level and one space, for one, two, and three digit numbers, and that a gap above that
     ///     minimum is kept: every title and every continuation line of a long title starts in that column, and every page
     ///     label ends at the right edge of the content.
     /// </summary>
@@ -600,8 +600,10 @@ public class TocLayoutTests
     /// <param name="gap">The number gap of the contents in points.</param>
     [Theory]
     [InlineData(5, 2)]
+    [InlineData(12, 0)]
     [InlineData(12, 2)]
     [InlineData(12, 40)]
+    [InlineData(105, 0)]
     [InlineData(105, 10)]
     [InlineData(105, 60)]
     public void NavigationSubsystem_Toc_NumberGap_BelowTheMinimum_StartsTitlesAfterTheWidestNumber(int chapters, double gap)
@@ -615,12 +617,12 @@ public class TocLayoutTests
         // Act
         var layout = TocTestSupport.Lay([TocTestSupport.Generated(depth: 1), body], theme);
 
-        // Assert: the title of each entry starts in the column of the widest number plus 0.6 em, or of the gap when it is wider
+        // Assert: the title of each entry starts in the column of the widest number plus one space, or of the gap when it is wider
         Assert.Empty(diagnostics);
         var lines = TocTestSupport.TocLines(layout).Select(entry => entry.Line).Skip(1).ToList();
         var numbered = lines.Where(line => line.Runs[0].Text.All(char.IsDigit)).ToList();
         Assert.Equal(chapters + 1, numbered.Count);
-        var minimum = numbered.Max(line => line.Runs[0].Width) + (0.6 * numbered[0].Runs[0].Size);
+        var minimum = numbered.Max(line => line.Runs[0].Width) + numbered[0].Runs[0].Face.Measure(" ", numbered[0].Runs[0].Size);
         var column = 72 + Math.Max(gap, minimum);
         Assert.All(numbered, line => Assert.Equal(column, line.Runs[2].X, 0.01));
 
@@ -631,5 +633,235 @@ public class TocLayoutTests
 
         // Assert: every page label is right aligned at the edge of the content
         Assert.All(lines.Where(line => line.Runs[^1].Text.All(char.IsDigit)), line => Assert.Equal(TocTestSupport.RightEdge, line.Runs[^1].X + line.Runs[^1].Width, 0.01));
+    }
+
+    /// <summary>
+    ///     Proves, through the pages of a contents that fills several pages, that a drawn connector gives every entry of a
+    ///     connected level a horizontal tick (the length of its entry font size, 0.26 em above the baseline) and a vertical
+    ///     stem of the stated width that runs from the end of the entry above it, over the space between the two, down to the
+    ///     tick (or on to the end of its row when another entry of its level follows, so that the entries hang from one line);
+    ///     that the stem starts at the top of the row where a page begins; that the entries of other levels have none;
+    ///     and that the title hangs after the length.
+    /// </summary>
+    [Fact]
+    public void NavigationSubsystem_TocLayout_ConnectorLine_DrawsStemAndTickAcrossPages()
+    {
+        // Arrange: one chapter with 90 sections, a connector of 1 point, and a space before the entries of the second level
+        var theme = TableTestSupport.BindTheme("navigation:\n  toc:\n    connector: {style: line, width: 1pt}\nstyles:\n  toc-2: {space-before: 4}\n", out var diagnostics);
+        var sections = string.Concat(Enumerable.Range(1, 90).Select(n => $"## Section {n}\n\ntext\n\n"));
+        var body = TocTestSupport.Body("# Top\n\n" + sections);
+
+        // Act
+        var layout = TocTestSupport.Lay([TocTestSupport.Generated(depth: 2), body], theme);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        var tocPages = layout.Pages.Where(page => page.Identity!.PartId.StartsWith("toc", StringComparison.Ordinal)).ToList();
+        Assert.True(tocPages.Count >= 2);
+        var connected = 0;
+        for (var p = 0; p < tocPages.Count; p++)
+        {
+            var content = LayoutTestSupport.ContentOf(tocPages[p]);
+            var rules = tocPages[p].Items.OfType<PlacedRule>().ToList();
+            for (var i = 0; i < content.Count; i++)
+            {
+                var line = content[i];
+                var title = line.Runs.FirstOrDefault(run => run.Text.StartsWith("Section", StringComparison.Ordinal));
+                if (title is null)
+                {
+                    // The title of the contents and the entry of the chapter have no connector of their own
+                    continue;
+                }
+
+                // The tick: the length of the font size, the width of the connector, 0.26 em above the baseline of the first line
+                connected++;
+                var size = title.Size;
+                var tick = Assert.Single(rules, rule => Math.Abs(rule.Bounds.Width - size) < 0.001 && Math.Abs(rule.Bounds.Height - 1) < 0.001 && Math.Abs(rule.Bounds.Y - (line.Baseline - (0.26 * size) - 0.5)) < 0.001);
+                Assert.Equal(72 + 14, tick.Bounds.X, 0.001);
+
+                // The title hangs after the tick
+                Assert.Equal(72 + 14 + size, title.X, 0.001);
+
+                // The stem: the same left edge and width, down to the end of the row (to the lower edge of the tick for the last
+                // entry), from the end of the row above it (the space of 4 points between the rows included), or from the
+                // top of the row at the top of a page
+                var stem = Assert.Single(rules, rule => Math.Abs(rule.Bounds.Width - 1) < 0.001 && Math.Abs(rule.Bounds.X - (72 + 14)) < 0.001 && rule.Bounds.Y < tick.Bounds.Y && rule.Bounds.Bottom > tick.Bounds.Y);
+                Assert.Equal(connected == 90 ? tick.Bounds.Bottom : line.Bounds.Bottom, stem.Bounds.Bottom, 0.001);
+                if (i == 0)
+                {
+                    Assert.True(p > 0);
+                    Assert.Equal(line.Bounds.Y, stem.Bounds.Y, 0.001);
+                }
+                else
+                {
+                    Assert.Equal(content[i - 1].Bounds.Bottom, stem.Bounds.Y, 0.001);
+                    Assert.Equal(4, line.Bounds.Y - stem.Bounds.Y, 0.001);
+                }
+            }
+
+            Assert.Equal(content.Count(line => line.Text.Contains("Section", StringComparison.Ordinal)) * 2, rules.Count);
+        }
+
+        Assert.Equal(90, connected);
+    }
+
+    /// <summary>
+    ///     Proves, through the pages of a contents that fills several pages and has entries of three levels, that the stem of a
+    ///     drawn connector crosses the rows of the level 3 entries between two level 2 siblings, that it continues at the top
+    ///     of the first row of the next page where a page break falls between two siblings, that every entry of a connected
+    ///     level has its tick, and that no stem is left below the last entry of its level.
+    /// </summary>
+    [Fact]
+    public void NavigationSubsystem_TocLayout_ConnectorLine_NestedEntriesAcrossPages_BridgeTheStemAndLeaveNoOrphan()
+    {
+        // Arrange: one chapter with 40 sections, every fourth with a subsection, connectors of 1 point on the levels 2 and 3
+        var theme = TableTestSupport.BindTheme("navigation:\n  toc:\n    connector: {style: line, width: 1pt, levels: [2, 3]}\n", out var diagnostics);
+        var text = new System.Text.StringBuilder("# Top\n\ntext\n\n");
+        foreach (var n in Enumerable.Range(1, 40))
+        {
+            text.Append(System.Globalization.CultureInfo.InvariantCulture, $"## Section {n}\n\ntext\n\n");
+            if (n % 4 == 0)
+            {
+                text.Append(System.Globalization.CultureInfo.InvariantCulture, $"### Sub {n}\n\ntext\n\n");
+            }
+        }
+
+        // Act
+        var layout = TocTestSupport.Lay([TocTestSupport.Generated(depth: 3), TocTestSupport.Body(text.ToString())], theme);
+
+        // Assert: the contents run over several pages, and every entry of the two levels has a tick (40 sections, 10 subsections)
+        Assert.Empty(diagnostics);
+        var pages = layout.Pages.Where(page => page.Identity!.PartId.StartsWith("toc", StringComparison.Ordinal)).ToList();
+        Assert.True(pages.Count >= 2);
+        const double Tolerance = 0.001;
+        bool IsStem(PlacedRule rule, double x) => Math.Abs(rule.Bounds.Width - 1) < Tolerance && Math.Abs(rule.Bounds.X - x) < Tolerance;
+        Assert.Equal(50, pages.Sum(page => page.Items.OfType<PlacedRule>().Count(rule => Math.Abs(rule.Bounds.Height - 1) < Tolerance && rule.Bounds.Width > 1)));
+
+        // Assert: the stems of level 2 are one line without a gap on each page, from the first to the last row of the page
+        foreach (var page in pages)
+        {
+            var rows = LayoutTestSupport.ContentOf(page);
+            var stems = page.Items.OfType<PlacedRule>().Where(rule => IsStem(rule, 72 + 14)).OrderBy(rule => rule.Bounds.Y).ToList();
+            Assert.NotEmpty(stems);
+            for (var i = 1; i < stems.Count; i++)
+            {
+                Assert.True(stems[i].Bounds.Y <= stems[i - 1].Bounds.Bottom + Tolerance, $"gap in the stem before {stems[i].Bounds}");
+            }
+
+            Assert.True(stems[0].Bounds.Y >= rows.Min(row => row.Bounds.Y) - Tolerance);
+            Assert.True(stems[^1].Bounds.Bottom <= rows.Max(row => row.Bounds.Bottom) + Tolerance);
+        }
+
+        // Assert: the row of a subsection between two sections is crossed by the stem of level 2 from its top to its bottom
+        foreach (var n in new[] { 4, 20 })
+        {
+            var page = pages.Single(candidate => LayoutTestSupport.ContentOf(candidate).Any(row => row.Text.Contains($"Sub {n} ", StringComparison.Ordinal)));
+            var row = LayoutTestSupport.ContentOf(page).Single(candidate => candidate.Text.Contains($"Sub {n} ", StringComparison.Ordinal));
+            Assert.Single(page.Items.OfType<PlacedRule>(), rule => IsStem(rule, 72 + 14) && rule.Bounds.Y <= row.Bounds.Y + Tolerance && rule.Bounds.Bottom >= row.Bounds.Bottom - Tolerance);
+            Assert.Single(page.Items.OfType<PlacedRule>(), rule => IsStem(rule, 72 + 28) && rule.Bounds.Bottom > row.Bounds.Y && rule.Bounds.Bottom < row.Bounds.Bottom);
+        }
+
+        // Assert: the page break falls between two sections; the stem runs to the end of the last row of the first page and begins
+        // at the top of the first row of the next one
+        var firstRows = LayoutTestSupport.ContentOf(pages[0]);
+        var firstStems = pages[0].Items.OfType<PlacedRule>().Where(rule => IsStem(rule, 72 + 14)).ToList();
+        Assert.Equal(firstRows.Max(row => row.Bounds.Bottom), firstStems.Max(stem => stem.Bounds.Bottom), 3);
+        var nextRows = LayoutTestSupport.ContentOf(pages[1]);
+        var nextStems = pages[1].Items.OfType<PlacedRule>().Where(rule => IsStem(rule, 72 + 14)).ToList();
+        Assert.Equal(nextRows.Min(row => row.Bounds.Y), nextStems.Min(stem => stem.Bounds.Y), 3);
+
+        // Assert: the stem of level 2 ends at the tick of the last section, above the row of the last subsection that follows it
+        var last = pages[^1];
+        var lastTick = last.Items.OfType<PlacedRule>().Where(rule => Math.Abs(rule.Bounds.Height - 1) < Tolerance && rule.Bounds.Width > 1 && Math.Abs(rule.Bounds.X - (72 + 14)) < Tolerance).MaxBy(tick => tick.Bounds.Y)!;
+        var lastStem = last.Items.OfType<PlacedRule>().Where(rule => IsStem(rule, 72 + 14)).MaxBy(stem => stem.Bounds.Bottom)!;
+        Assert.Equal(lastTick.Bounds.Bottom, lastStem.Bounds.Bottom, 3);
+        var lastSub = LayoutTestSupport.ContentOf(last).Single(row => row.Text.Contains("Sub 40", StringComparison.Ordinal));
+        Assert.True(lastStem.Bounds.Bottom <= lastSub.Bounds.Y + Tolerance);
+    }
+
+    /// <summary>
+    ///     Proves, through the pages of a contents that fills several pages, that a leader with a spacing is one run of dots at
+    ///     that distance apart (at least the advance of a dot) that ends one page gap before the widest page label on every
+    ///     line, and that the page labels still end at the right edge of the content.
+    /// </summary>
+    /// <param name="spacing">The spacing of the leader in points.</param>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(5)]
+    public void NavigationSubsystem_TocLayout_LeaderSpacing_EndsTogetherOnEveryPage(double spacing)
+    {
+        // Arrange: 120 entries, so that the page labels have one and two digits
+        var theme = TableTestSupport.BindTheme(
+            $"navigation:\n  toc:\n    leader: {{glyph: \".\", spacing: {spacing.ToString(System.Globalization.CultureInfo.InvariantCulture)}pt}}\n",
+            out var diagnostics);
+        var body = TocTestSupport.Body(TocTestSupport.Chapters(120));
+
+        // Act
+        var layout = TocTestSupport.Lay([TocTestSupport.Generated(depth: 1), body], theme);
+
+        // Assert: one run of dots on every entry, one pitch apart, whose letter spacing makes up the difference to the advance
+        Assert.Empty(diagnostics);
+        var lines = TocTestSupport.TocLines(layout).Select(entry => entry.Line).Skip(1).ToList();
+        Assert.Equal(120, lines.Count);
+        var widest = lines.Max(line => line.Runs[^1].Width);
+        var leaders = lines.Select(line => Assert.Single(line.Runs, run => run.Text.Length > 1 && run.Text.All(c => c == '.'))).ToList();
+        var advance = leaders[0].Face.Measure(".", leaders[0].Size);
+        var pitch = Math.Max(spacing, advance);
+        Assert.All(leaders, run => Assert.Equal(pitch - advance, run.LetterSpacing, 0.001));
+        Assert.All(leaders, run => Assert.Equal(run.Text.Length * pitch, run.Width, 0.001));
+
+        // Assert: every run of dots ends a page gap (6) before the widest label
+        Assert.All(leaders, run => Assert.Equal(TocTestSupport.RightEdge - widest - 6, run.X + run.Width, 0.001));
+
+        // Assert: the labels end at the right edge of the content
+        Assert.All(lines, line => Assert.Equal(TocTestSupport.RightEdge, line.Runs[^1].X + line.Runs[^1].Width, 0.001));
+    }
+
+    /// <summary>
+    ///     Proves, through the pages of a contents with entries that wrap, that the leader of a stated spacing (tight, and
+    ///     wider than a dot) and the page label stand on the last line of an entry only, that the lines before it have neither,
+    ///     that the lines of one entry start at the same x, and that the dots of every entry (wrapped or not) end at the same
+    ///     place before the widest label.
+    /// </summary>
+    /// <param name="spacing">The spacing of the leader in points.</param>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(5)]
+    public void NavigationSubsystem_TocLayout_LeaderSpacing_WrappedEntries_EndOnTheLastLine(double spacing)
+    {
+        // Arrange: entries of one short title and two titles of thirty words
+        var theme = TableTestSupport.BindTheme(
+            $"navigation:\n  toc:\n    leader: {{glyph: \".\", spacing: {spacing.ToString(System.Globalization.CultureInfo.InvariantCulture)}pt}}\n",
+            out var diagnostics);
+        var body = TocTestSupport.Body($"# Short\n\ntext\n\n# {LayoutTestSupport.Words(30)}\n\ntext\n\n# Last {LayoutTestSupport.Words(28)}\n\ntext\n");
+
+        // Act
+        var layout = TocTestSupport.Lay([TocTestSupport.Generated(depth: 1), body], theme);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        var entries = TocTestSupport.TocLines(layout).Select(entry => entry.Line).Skip(1).GroupBy(line => line.Node).Select(group => group.ToList()).ToList();
+        Assert.Equal(3, entries.Count);
+        Assert.Single(entries[0]);
+        Assert.All(entries.Skip(1), lines => Assert.True(lines.Count > 1));
+        bool IsLeader(PlacedRun run) => run.Text.Length > 0 && run.Text.All(c => c == '.');
+        var widest = entries.Max(lines => lines[^1].Runs[^1].Width);
+        var advance = entries[0][0].Runs[0].Face.Measure(".", entries[0][0].Runs[0].Size);
+        foreach (var lines in entries)
+        {
+            // The lines before the last have no leader and no page label, and the last line has both, one pitch apart
+            Assert.All(lines.SkipLast(1), line => Assert.DoesNotContain(line.Runs, IsLeader));
+            Assert.All(lines.SkipLast(1), line => Assert.False(char.IsDigit(line.Runs[^1].Text[^1])));
+            var last = lines[^1];
+            var leader = Assert.Single(last.Runs, IsLeader);
+            Assert.True(char.IsDigit(last.Runs[^1].Text[^1]));
+            Assert.Equal(Math.Max(spacing, advance) - advance, leader.LetterSpacing, 0.001);
+            Assert.Equal(leader.Text.Length * Math.Max(spacing, advance), leader.Width, 0.001);
+            Assert.Equal(TocTestSupport.RightEdge - widest - 6, leader.X + leader.Width, 0.001);
+            Assert.Equal(TocTestSupport.RightEdge, last.Runs[^1].X + last.Runs[^1].Width, 0.001);
+
+            // The lines of one entry start at the same x
+            Assert.All(lines, line => Assert.Equal(lines[0].Runs[0].X, line.Runs[0].X, 0.001));
+        }
     }
 }

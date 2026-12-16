@@ -399,3 +399,19 @@ sections:
                   not fall back to the styles of the theme or report a class that the template defines.
                 tests:
                   - PageLayerPainter_Paint_ScopedTemplateStyles_DecideHeaderFooterCellsAndReservedHeight
+
+              - id: PrintMark-PageLayerPainter-SmallCaps
+                title: >-
+                  The PageLayerPainter shall make a cell of a header or footer whose style has small capitals (the whole
+                  text or each piece of a span) several segments at their own sizes, so that every segment is as wide as
+                  it is drawn, fit and shorten such a cell across its segments (the ellipsis taking the style of the
+                  last segment kept), and hand the variant of the style of a text layer to the line breaker, so that the
+                  lines wrap by the drawn widths.
+                justification: |
+                  A cell or a layer must not run out of its box because it was measured with the width of text at the
+                  full size.
+                tests:
+                  - PageLayerPainter_Paint_HeaderCellsWithSmallCaps_PlaceSeveralRunsAtTheirOwnSizes
+                  - PageLayerPainter_Paint_FooterCellWithSmallCaps_SplitsAndPlainFooterStaysOneRun
+                  - PageLayerPainter_Paint_HeaderCellWithSmallCapsTooLong_IsCutAcrossItsSegmentsWithAnEllipsis
+                  - PageLayerPainter_Paint_TextLayerWithSmallCaps_WrapsByTheWidthOfThePieces

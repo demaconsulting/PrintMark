@@ -1363,8 +1363,8 @@ public class BlockLayouterTests
     /// <summary>
     ///     Proves that a number gap of the contents makes the column of the numbers of a level as wide as the gap (per level, the
     ///     last entry for deeper levels), so that the titles start there and their wrapped lines hang there, that a gap that is
-    ///     narrower than the widest number needs changes nothing, and that without the key the column is the widest number and
-    ///     0.6 em.
+    ///     narrower than the widest number needs gives the widest number and one space, and that without the key the column is
+    ///     the widest number and 0.6 em.
     /// </summary>
     [Fact]
     public void BlockLayouter_Toc_NumberGap_WidensTheNumberColumnAndNeverNarrowsIt()
@@ -1398,11 +1398,12 @@ public class BlockLayouterTests
         Assert.NotEmpty(wrapped);
         Assert.All(wrapped, line => Assert.Equal(14 + 60, line.X, 6));
 
-        // Assert: a gap that is smaller than the number needs, and no gap at all, give the column of the number and 0.6 em
-        Assert.Equal(normal.Select(TitleColumnOrZero), same.Select(TitleColumnOrZero));
+        // Assert: a gap that is smaller than the number needs gives the column of the number and one space (the title follows
+        // its number by one space), and no gap at all the column of the number and 0.6 em
+        Assert.Equal(Width("1") + Width(" "), TitleColumn(same[0]), 6);
+        Assert.Equal(Width("1.1") + Width(" "), TitleColumn(same[1]), 6);
         Assert.Equal(Width("1") + (11 * 0.6), TitleColumn(normal[0]), 6);
-
-        double TitleColumnOrZero(RowText line) => line.Line.Segments.Count > 1 && line.Line.Segments[1].Text == " " ? TitleColumn(line) : 0;
+        Assert.True(TitleColumn(same[0]) < TitleColumn(normal[0]));
     }
 
     /// <summary>
@@ -1644,5 +1645,631 @@ public class BlockLayouterTests
         Assert.All(spaced, line => Assert.Equal(theme.Page.ContentWidth, line.X + line.Line.Width, 3));
         Assert.All(plain, line => Assert.Equal(theme.Page.ContentWidth, line.X + line.Line.Width, 3));
         Assert.All(plain.SelectMany(line => line.Line.Segments), segment => Assert.Equal(0, segment.Style.LetterSpacing));
+    }
+
+    /// <summary>
+    ///     Lays out a table of contents (or a list) of given entries and returns the rows of the entries, without the title.
+    /// </summary>
+    /// <param name="theme">The theme.</param>
+    /// <param name="kind">The kind of the generated part.</param>
+    /// <param name="marks">The entries.</param>
+    /// <returns>The rows of the entries in order.</returns>
+    private static List<FlowRow> EntryRows(Theme theme, PartKind kind, params NavMark[] marks)
+    {
+        var labels = marks.ToDictionary(mark => mark.Dest, _ => "7");
+        return [.. new BlockLayouter(theme, FontLibrary.Default).LayoutGenerated(kind, null, 6, marks, labels, theme.Page.ContentWidth).Skip(1)];
+    }
+
+    /// <summary>
+    ///     Describes rows by everything that a row draws, so that two layouts compare as a whole.
+    /// </summary>
+    /// <param name="rows">The rows.</param>
+    /// <returns>The description.</returns>
+    private static string DescribeRows(IEnumerable<FlowRow> rows) => string.Join(
+        "|",
+        rows.Select(row => $"{row.GapBefore:F3},{row.TopSpace:F3},{row.Height:F3},{row.KeepWithNext},{row.GroupLine}/{row.GroupLineCount}," + string.Join(
+            ";",
+            row.Items.Select(item => item switch
+            {
+                RowText text => $"T{text.X:F3},{text.Top:F3},{text.Baseline:F3},{text.Line.Width:F3},{string.Join("+", text.Line.Segments.Select(segment => $"{segment.Text}@{segment.Style.Size:F3}/{segment.Style.LetterSpacing:F3}/{segment.Style.SmallCaps}/{segment.Width:F3}"))}",
+                RowBox box => $"B{box.X:F3},{box.Top:F3},{box.Width:F3},{box.Height:F3},{box.Color}",
+                RowStem stem => $"S{stem.X:F3},{stem.Width:F3},{stem.Bottom:F3},{stem.Color},{stem.JoinsPrevious}",
+                _ => item.GetType().Name
+            }))));
+
+    /// <summary>
+    ///     Proves that a drawn connector puts a stem and a tick before the first line of the entries of its levels only, at the
+    ///     hand-computed positions (the stem at the indent of the entry, from the top of its row to the bottom of the tick, or
+    ///     to the bottom of the row when an entry of its level follows, the tick 0.26 em above the baseline with the width of
+    ///     the line, as long as the stated length), reserves its length
+    ///     instead of a glyph so that the number and the title start that far to the right, hangs the wrapped lines there, and
+    ///     leaves the lines ending at the right edge.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Toc_ConnectorLine_DrawsStemAndTickAndReservesItsLength()
+    {
+        // Arrange
+        var green = Rgb.FromHex("#2F6B3A");
+        var theme = TableTestSupport.BindTheme("navigation:\n  toc:\n    connector: {style: line, color: \"#2F6B3A\", width: 0.75, length: 8, levels: [2]}\n", out var diagnostics);
+        var plain = TableTestSupport.BindTheme("name: Plain\n", out _);
+        NavMark[] marks =
+        [
+            new(NavKind.Heading, "a", "1", "Alpha", 1),
+            new(NavKind.Heading, "b", "1.1", "Beta", 2),
+            new(NavKind.Heading, "c", "1.2", Words(40), 2)
+        ];
+        var entry = theme.GetTocEntryStyle(2).Text;
+        var face = FontLibrary.Default.Resolve(entry.Family, entry.Bold, entry.Italic);
+        var baseline = face.BaselineOffset(entry.Size, entry.LineHeight * entry.Size);
+        var tickTop = baseline - (0.26 * entry.Size) - (0.75 / 2);
+
+        // Act
+        var rows = EntryRows(theme, PartKind.Toc, marks);
+        var without = EntryRows(plain, PartKind.Toc, marks);
+
+        // Assert: the top level has no connector, the entries of level 2 have the stem and the tick under their text
+        Assert.Empty(diagnostics);
+        Assert.IsType<RowText>(Assert.Single(rows[0].Items));
+        Assert.Equal(3, rows[1].Items.Count);
+        Assert.Equal(new RowStem(14, 0.75, rows[1].Height, green, true), rows[1].Items[0]);
+        Assert.Equal(new RowBox(14, tickTop, 8, 0.75, green), rows[1].Items[1]);
+        Assert.Equal(new RowStem(14, 0.75, tickTop + 0.75, green, true), rows[2].Items[0]);
+        Assert.Equal(baseline, Assert.IsType<RowText>(rows[1].Items[2]).Baseline, 9);
+
+        // Assert: no glyph, a space of the length of the connector stands before the number, and the title starts that far to the right
+        var segments = rows[1].Items.OfType<RowText>().Single().Line.Segments;
+        Assert.Equal((" ", 8d), (segments[0].Text, segments[0].Width));
+        Assert.Equal("1.1", segments[1].Text);
+        Assert.DoesNotContain(segments, segment => segment.Text.Contains('\u2514', StringComparison.Ordinal));
+        double TitleColumn(IReadOnlyList<LineSegment> line, int numberIndex) => line.Take(numberIndex + 2).Sum(segment => segment.Width);
+        var unconnected = without[1].Items.OfType<RowText>().Single().Line.Segments;
+        Assert.Equal(TitleColumn(unconnected, 0) + 8, TitleColumn(segments, 1), 6);
+
+        // Assert: the wrapped lines of the third entry hang that far to the right, with the text only (no stem on a later line)
+        var wrapped = rows.Skip(3).ToList();
+        Assert.True(wrapped.Count > 1);
+        Assert.All(wrapped, row => Assert.IsType<RowText>(Assert.Single(row.Items)));
+        Assert.Equal(without[3].Items.OfType<RowText>().Single().X + 8, wrapped[0].Items.OfType<RowText>().Single().X, 6);
+        Assert.Equal(3, rows[2].Items.Count);
+
+        // Assert: the last line of every entry still ends at the right edge
+        Assert.All(rows.Where(row => row.GroupLine == row.GroupLineCount - 1), row => Assert.Equal(theme.Page.ContentWidth, row.Items.OfType<RowText>().Single().X + row.Items.OfType<RowText>().Single().Line.Width, 3));
+    }
+
+    /// <summary>
+    ///     Proves that the stem of a drawn connector runs on to the bottom of its row, and through every row of the deeper
+    ///     entries (and the wrapped lines of its own entry) down to the next entry of its level, which ends at its tick, and that
+    ///     it stops at the tick when a shallower entry comes first.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Toc_ConnectorLine_RunsOnThroughDeeperEntriesToTheNextEntryOfItsLevel()
+    {
+        // Arrange
+        var theme = TableTestSupport.BindTheme("navigation:\n  toc:\n    connector: {style: line, width: 0.5, length: 8, levels: [2, 3]}\n", out var diagnostics);
+        NavMark[] marks =
+        [
+            new(NavKind.Heading, "a", "1", "Alpha", 1),
+            new(NavKind.Heading, "b", "1.1", Words(40), 2),
+            new(NavKind.Heading, "c", "1.1.1", "Gamma", 3),
+            new(NavKind.Heading, "d", "1.2", "Delta", 2),
+            new(NavKind.Heading, "e", "1.2.1", "Epsilon", 3),
+            new(NavKind.Heading, "f", "2", "Zeta", 1)
+        ];
+
+        // Act
+        var rows = EntryRows(theme, PartKind.Toc, marks);
+
+        // Assert: the long entry of level 2 runs on over its wrapped lines, and the child of level 3 has the stem of its parent too
+        Assert.Empty(diagnostics);
+        int RowOf(string text) => rows.ToList().FindIndex(row => row.Items.OfType<RowText>().Single().Line.Text.Contains(text, StringComparison.Ordinal));
+        List<(double X, bool Full)> Stems(int index) => rows[index].Items.OfType<RowStem>().Select(stem => (stem.X, Math.Abs(stem.Bottom - rows[index].Height) < 1e-9)).ToList();
+        var parent = RowOf("1.1 ");
+        var child = RowOf("1.1.1");
+        Assert.True(child > parent + 1);
+        Assert.Empty(Stems(RowOf("1 Alpha")));
+        Assert.Equal([(14d, true)], Stems(parent));
+        for (var wrapped = parent + 1; wrapped < child; wrapped++)
+        {
+            Assert.Equal([(14d, true)], Stems(wrapped));
+        }
+
+        Assert.Equal([(14d, true), (28d, false)], Stems(child).OrderBy(stem => stem.X).ToList());
+
+        // Assert: the entry of level 2 that follows ends that stem, and itself ends at its tick (an entry of level 1 comes
+        // next), as does its child, and the entry of level 1 has none
+        Assert.Equal([(14d, false)], Stems(RowOf("1.2 ")));
+        Assert.Equal([(28d, false)], Stems(RowOf("1.2.1")));
+        Assert.Empty(Stems(RowOf("2 Zeta")));
+    }
+    /// <summary>
+    ///     Proves that a drawn connector without a length reserves one em of the entry (its font size) and that without a color
+    ///     it is drawn in the color of the text of the entry, and that a theme that states glyph connectors keeps them.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Toc_ConnectorLine_DefaultLengthIsOneEmInTheColorOfTheEntry()
+    {
+        // Arrange
+        var theme = TableTestSupport.BindTheme("navigation:\n  toc:\n    connector: {style: line}\n", out var diagnostics);
+        var glyph = TableTestSupport.BindTheme("navigation:\n  toc:\n    connector: {glyph: \"\\u2514\", levels: [2]}\n", out _);
+        NavMark[] marks = [new(NavKind.Heading, "b", "1.1", "Beta", 2), new(NavKind.Heading, "c", "1", "Alpha", 1)];
+        var entry = theme.GetTocEntryStyle(2).Text;
+
+        // Act
+        var rows = EntryRows(theme, PartKind.Toc, marks);
+        var glyphRows = EntryRows(glyph, PartKind.Toc, marks);
+
+        // Assert: the box is one em long in the text color, and so is the space before the number
+        Assert.Empty(diagnostics);
+        var box = rows[0].Items.OfType<RowBox>().Single();
+        Assert.Equal((entry.Size, 0.5, entry.Color), (box.Width, box.Height, box.Color));
+        Assert.Equal(entry.Color, rows[0].Items.OfType<RowStem>().Single().Color);
+        Assert.Equal(entry.Size, rows[0].Items.OfType<RowText>().Single().Line.Segments[0].Width);
+
+        // Assert: the default levels are 2 to 6, so the entry of level 1 has none, and the glyph connector draws no hairline
+        Assert.Empty(rows[1].Items.OfType<RowStem>());
+        Assert.Empty(glyphRows.SelectMany(row => row.Items).OfType<RowStem>());
+        Assert.Equal("\u2514 ", glyphRows[0].Items.OfType<RowText>().Single().Line.Segments[0].Text);
+    }
+
+    /// <summary>
+    ///     Gets the segment of a line that is the leader of a stated spacing: the one that is made only of dots.
+    /// </summary>
+    /// <param name="line">The line.</param>
+    /// <returns>The index of the segment, or -1 when the line has no leader.</returns>
+    private static int LeaderIndex(RowText line) =>
+        line.Line.Segments.ToList().FindIndex(segment => segment.Text.Length > 0 && segment.Text.All(c => c == '.'));
+
+    /// <summary>
+    ///     Proves that a stated leader spacing sets the distance from one leader character to the next: with a spacing that
+    ///     is less than the character (or 0) the characters are set solid, one advance apart, with a spacing above it they are
+    ///     that far apart through the letter spacing of the segment, the number of characters is the most that fit before the
+    ///     widest label and the page gap, and the leader ends at the same x on every entry.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Toc_LeaderPitch_SetsTheDistanceAndEndsAtTheSameXOnEveryEntry()
+    {
+        // Arrange
+        var plain = DefaultTheme();
+        Theme With(double? spacing) => plain with { Navigation = plain.Navigation with { Toc = TocStyle.Default with { LeaderSpacing = spacing } } };
+        NavMark[] marks =
+        [
+            new(NavKind.Heading, "a", "1", "Alpha", 1),
+            new(NavKind.Heading, "b", "1.1", "Beta Row", 2),
+            new(NavKind.Heading, "c", "1.1.1", Words(9), 3)
+        ];
+        var advance = Width(".");
+        var leaderEnd = plain.Page.ContentWidth - Width("7") - 6;
+
+        // Act
+        var solid = EntryLines(With(0), PartKind.Toc, marks);
+        var narrow = EntryLines(With(1), PartKind.Toc, marks);
+        var wide = EntryLines(With(6), PartKind.Toc, marks);
+        var normal = EntryLines(With(null), PartKind.Toc, marks);
+
+        // Assert: spacing 0 and a spacing below the advance both set the characters solid, one advance apart
+        foreach (var lines in new[] { solid, narrow })
+        {
+            Assert.Equal(3, lines.Count(line => LeaderIndex(line) >= 0));
+            foreach (var line in lines)
+            {
+                var index = LeaderIndex(line);
+                var leader = line.Line.Segments[index];
+                Assert.Equal(0, leader.Style.LetterSpacing);
+                Assert.Equal(leader.Text.Length * advance, leader.Width, 6);
+
+                // The characters are the most that fit between the title and the end of the leader
+                var start = line.X + line.Line.Segments.Take(index).Sum(segment => segment.Width);
+                var titleEnd = line.X + line.Line.Segments.Take(index - 1).Sum(segment => segment.Width);
+                Assert.Equal(leaderEnd, start + leader.Width, 3);
+                Assert.True(start >= titleEnd - 0.001);
+                Assert.True(start - advance < titleEnd);
+            }
+        }
+
+        // Assert: a spacing above the advance is the pitch, made up by the letter spacing, and fewer characters fit
+        foreach (var line in wide)
+        {
+            var index = LeaderIndex(line);
+            var leader = line.Line.Segments[index];
+            Assert.Equal(6 - advance, leader.Style.LetterSpacing);
+            Assert.Equal(leader.Text.Length * 6, leader.Width, 6);
+            Assert.Equal(leader.Style.Measure(leader.Text), leader.Width, 6);
+            Assert.Equal(leaderEnd, line.X + line.Line.Segments.Take(index + 1).Sum(segment => segment.Width), 3);
+        }
+
+        for (var i = 0; i < marks.Length; i++)
+        {
+            var solidCount = solid[i].Line.Segments[LeaderIndex(solid[i])].Text.Length;
+            Assert.True(solidCount > wide[i].Line.Segments[LeaderIndex(wide[i])].Text.Length);
+            Assert.True(solidCount > normal[i].Line.Segments.Sum(segment => segment.Text.Count(c => c == '.')) - marks[i].Label.Count(c => c == '.'));
+        }
+
+        // Assert: the label still ends at the right edge, and the default leader is the dot and a space as before
+        Assert.All(solid.Concat(narrow).Concat(wide).Concat(normal), line => Assert.Equal(plain.Page.ContentWidth, line.X + line.Line.Width, 3));
+        Assert.All(normal, line => Assert.Contains(line.Line.Segments, segment => segment.Text.StartsWith(". . ", StringComparison.Ordinal)));
+        Assert.Equal(-1, LeaderIndex(normal[0]));
+    }
+
+    /// <summary>
+    ///     Proves that a leader that is a space draws no leader whatever the spacing says, and that the label still ends at the
+    ///     right edge.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Toc_LeaderPitch_SpaceLeaderDrawsNoLeader()
+    {
+        // Arrange
+        var plain = DefaultTheme();
+        var theme = plain with { Navigation = plain.Navigation with { Toc = TocStyle.Default with { Leader = " ", LeaderSpacing = 2 } } };
+        NavMark[] marks = [new(NavKind.Heading, "a", "1", "Alpha", 1)];
+
+        // Act
+        var line = EntryLines(theme, PartKind.Toc, marks).Single();
+
+        // Assert: the number, a space, the title, a space that reaches the label, and the label
+        Assert.Equal(-1, LeaderIndex(line));
+        Assert.DoesNotContain(line.Line.Segments, segment => segment.Text.Contains('.', StringComparison.Ordinal));
+        Assert.Equal("7", line.Line.Segments[^1].Text);
+        Assert.Equal(plain.Page.ContentWidth, line.X + line.Line.Width, 3);
+    }
+
+    /// <summary>
+    ///     Proves the floor of a stated number gap: the column of a level is as wide as the gap, but never narrower than the
+    ///     widest number of the level and one space of the entry font (a gap that already passes is kept as it is), and that
+    ///     an entry without a number starts its title in the column of the numbers.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Toc_NumberGap_FloorIsTheWidestNumberAndOneSpace()
+    {
+        // Arrange
+        var floor = Width("123") + Width(" ");
+        var zero = TableTestSupport.BindTheme("navigation:\n  toc:\n    number-gap: 0\n", out _);
+        var below = TableTestSupport.BindTheme($"navigation:\n  toc:\n    number-gap: {(Width("123") + 1).ToString("R", System.Globalization.CultureInfo.InvariantCulture)}\n", out _);
+        var exact = TableTestSupport.BindTheme($"navigation:\n  toc:\n    number-gap: {floor.ToString("R", System.Globalization.CultureInfo.InvariantCulture)}\n", out _);
+        var above = TableTestSupport.BindTheme("navigation:\n  toc:\n    number-gap: 90\n", out _);
+        var none = TableTestSupport.BindTheme("name: Plain\n", out _);
+        NavMark[] marks =
+        [
+            new(NavKind.Heading, "a", "1", "Alpha", 1),
+            new(NavKind.Heading, "b", "12", "Beta", 1),
+            new(NavKind.Heading, "c", "123", "Gamma", 1),
+            new(NavKind.Heading, "d", string.Empty, "Delta", 1)
+        ];
+        static double TitleColumn(FlowRow row) => row.Items.OfType<RowText>().Single().Line.Segments.Take(2).Sum(segment => segment.Width);
+
+        // Act / Assert: a gap below what the widest number needs gives the widest number and one space, for every entry of the
+        // level, and an entry without a number starts its title in that column
+        foreach (var theme in new[] { zero, below })
+        {
+            var rows = EntryRows(theme, PartKind.Toc, marks);
+            Assert.All(rows.Take(3), row => Assert.Equal(floor, TitleColumn(row), 6));
+            Assert.Equal(floor, rows[3].Items.OfType<RowText>().Single().X, 6);
+        }
+
+        // Assert: a gap that already passes is kept, not replaced by the floor
+        Assert.All(EntryRows(exact, PartKind.Toc, marks).Take(3), row => Assert.Equal(floor, TitleColumn(row), 6));
+        Assert.All(EntryRows(above, PartKind.Toc, marks).Take(3), row => Assert.Equal(90, TitleColumn(row), 6));
+
+        // Assert: without a number gap the column is the widest number and 0.6 em, as before
+        Assert.All(EntryRows(none, PartKind.Toc, marks).Take(3), row => Assert.Equal(Width("123") + (11 * 0.6), TitleColumn(row), 6));
+    }
+
+    /// <summary>
+    ///     Proves that a level whose entries have no number still has the column that the theme states for it (the title starts
+    ///     there, and a wrapped line hangs there), also when other levels have numbers, and that without a number gap such a
+    ///     level has no column.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Toc_NumberGap_LevelWithoutNumbers_KeepsItsStatedColumn()
+    {
+        // Arrange
+        var stated = TableTestSupport.BindTheme("navigation:\n  toc:\n    number-gap: [30, 50, 70]\n", out var diagnostics);
+        var none = TableTestSupport.BindTheme("name: Plain\n", out _);
+        NavMark[] marks =
+        [
+            new(NavKind.Heading, "a", string.Empty, "Preface", 1),
+            new(NavKind.Heading, "b", "1.1", "Beta", 2),
+            new(NavKind.Heading, "c", string.Empty, Words(40), 3),
+            new(NavKind.Heading, "d", string.Empty, "Epilogue", 1)
+        ];
+
+        // Act
+        var rows = EntryRows(stated, PartKind.Toc, marks);
+        var plain = EntryRows(none, PartKind.Toc, marks);
+
+        // Assert: the titles of the level without numbers start at its column, the level with numbers keeps its own
+        Assert.Empty(diagnostics);
+        Assert.Equal(30, rows[0].Items.OfType<RowText>().Single().X, 6);
+        Assert.Equal("Preface", rows[0].Items.OfType<RowText>().Single().Line.Segments[0].Text);
+        Assert.Equal(30, rows[^1].Items.OfType<RowText>().Single().X, 6);
+        var level2 = rows[1].Items.OfType<RowText>().Single();
+        Assert.Equal(14 + 50, level2.X + level2.Line.Segments[0].Width + level2.Line.Segments[1].Width, 6);
+
+        // Assert: the wrapped lines of the long entry of the third level hang at 28 + 70 on every line
+        var wrapped = rows.Skip(2).Take(rows.Count - 3).Select(row => row.Items.OfType<RowText>().Single()).ToList();
+        Assert.True(wrapped.Count > 1);
+        Assert.All(wrapped, line => Assert.Equal(28 + 70, line.X, 6));
+
+        // Assert: without a number gap nothing is reserved for a level without numbers
+        Assert.Equal(0, plain[0].Items.OfType<RowText>().Single().X, 6);
+        Assert.Equal(0, plain[^1].Items.OfType<RowText>().Single().X, 6);
+        Assert.Equal(28, plain[2].Items.OfType<RowText>().Single().X, 6);
+    }
+
+    /// <summary>
+    ///     Proves that the leader glyph of the contents is made showable with the face of the entry like any other text, in the
+    ///     dotted and in the pitched form: a glyph that the fonts cannot show is replaced by a question mark in every segment of
+    ///     the leader, measured and drawn alike, and reported once however many entries have a leader.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Toc_Leader_GlyphTheFontsCannotShow_IsReplacedAndReportedOnce()
+    {
+        // Arrange
+        NavMark[] marks = [new(NavKind.Heading, "a", "1", "Alpha", 1), new(NavKind.Heading, "b", "2", "Beta", 1)];
+        var labels = marks.ToDictionary(mark => mark.Dest, _ => "7");
+        var dotted = TableTestSupport.BindTheme("navigation:\n  toc:\n    leader: \"\\u4E2D\"\n", out var diagnostics);
+        var pitched = TableTestSupport.BindTheme("navigation:\n  toc:\n    leader: {glyph: \"\\u4E2D\", spacing: 6}\n", out _);
+        var reference = TableTestSupport.BindTheme("navigation:\n  toc:\n    leader: \"?\"\n", out _);
+        var referencePitched = TableTestSupport.BindTheme("navigation:\n  toc:\n    leader: {glyph: \"?\", spacing: 6}\n", out _);
+        List<RowText> Lines(Theme theme, out BlockLayouter layouter)
+        {
+            layouter = new BlockLayouter(theme, FontLibrary.Default);
+            return [.. layouter.LayoutGenerated(PartKind.Toc, null, 6, marks, labels, theme.Page.ContentWidth).Skip(1).Select(row => row.Items.OfType<RowText>().Single())];
+        }
+
+        // Act
+        var dottedLines = Lines(dotted, out var dottedLayouter);
+        var pitchedLines = Lines(pitched, out var pitchedLayouter);
+        var dottedReference = Lines(reference, out _);
+        var pitchedReference = Lines(referencePitched, out _);
+
+        // Assert: the leader is made of question marks, as wide as the leader of a theme that states them, and nothing is drawn as the glyph
+        Assert.Empty(diagnostics);
+        Assert.All(dottedLines.Concat(pitchedLines).SelectMany(line => line.Line.Segments), segment => Assert.DoesNotContain('\u4E2D', segment.Text));
+        Assert.All(dottedLines.Concat(pitchedLines), line => Assert.Contains(line.Line.Segments, segment => segment.Text.Contains('?', StringComparison.Ordinal)));
+        Assert.Equal(dottedReference.Select(line => line.Line.Text), dottedLines.Select(line => line.Line.Text));
+        Assert.Equal(pitchedReference.Select(line => line.Line.Text), pitchedLines.Select(line => line.Line.Text));
+        Assert.Equal(pitchedReference.Select(line => line.Line.Width), pitchedLines.Select(line => line.Line.Width));
+        Assert.All(dottedLines.Concat(pitchedLines), line => Assert.Equal(dotted.Page.ContentWidth, line.X + line.Line.Width, 3));
+
+        // Assert: one warning for the glyph in each layout, however many entries use it
+        foreach (var layouter in new[] { dottedLayouter, pitchedLayouter })
+        {
+            var warning = Assert.Single(layouter.Diagnostics);
+            Assert.Equal((DiagnosticSeverity.Warning, DiagnosticCodes.UnencodableCharacter), (warning.Severity, warning.Code));
+            Assert.Contains("U+4E2D", warning.Message, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that a theme that states every new key at its default lays out the contents with exactly the same rows as a
+    ///     theme that states none: the leader as a map with a glyph only, a glyph connector with its style stated, the variant
+    ///     normal at its default small capitals size, and (where the key is accepted) no kept space at the top.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Toc_FidelityPolishDefaultsRestated_IsIdenticalToNoKeys()
+    {
+        // Arrange
+        const string connector = "navigation:\n  toc:\n    connector: {glyph: \"\\u2514\", levels: [2]}\n";
+        var none = TableTestSupport.BindTheme(connector, out _);
+        var restated = TableTestSupport.BindTheme(
+            "navigation:\n  toc:\n    leader: {glyph: \".\"}\n    connector: {style: glyph, glyph: \"\\u2514\", levels: [2]}\n"
+            + "styles:\n  toc-title: {font-variant: normal, small-caps-size: 80%, keep-space-at-top: false}\n  toc-1: {font-variant: normal, small-caps-size: 0.8em, keep-space-at-top: false}\n  toc-2: {font-variant: normal, small-caps-size: 80%, keep-space-at-top: false}\n",
+            out var diagnostics);
+        var changed = TableTestSupport.BindTheme(connector + "styles:\n  toc-2: {font-variant: small-caps}\n", out _);
+        NavMark[] marks =
+        [
+            new(NavKind.Heading, "a", "1", "Alpha", 1),
+            new(NavKind.Heading, "b", "1.1", "Beta Row", 2),
+            new(NavKind.Heading, "c", "1.1.1", Words(30), 3)
+        ];
+
+        // Act
+        var before = new BlockLayouter(none, FontLibrary.Default).LayoutGenerated(PartKind.Toc, null, 6, marks, marks.ToDictionary(mark => mark.Dest, _ => "7"), none.Page.ContentWidth);
+        var after = new BlockLayouter(restated, FontLibrary.Default).LayoutGenerated(PartKind.Toc, null, 6, marks, marks.ToDictionary(mark => mark.Dest, _ => "7"), restated.Page.ContentWidth);
+        var different = EntryRows(changed, PartKind.Toc, marks);
+
+        // Assert: the rows are the same, no row has kept space or a connector line, and a changed variant differs
+        Assert.Empty(diagnostics);
+        Assert.Equal(DescribeRows(before), DescribeRows(after));
+        Assert.All(after, row => Assert.Equal(0, row.TopSpace));
+        Assert.DoesNotContain(after.SelectMany(row => row.Items), item => item is RowStem);
+        Assert.NotEqual(DescribeRows(before.Skip(1)), DescribeRows(different));
+    }
+
+    /// <summary>
+    ///     Proves that a theme that states the variant, the small capitals size, and the kept space of the text styles at their
+    ///     defaults lays out headings, paragraphs, lists, tables with their captions, and code with exactly the same rows as a
+    ///     theme that states none of them.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_FidelityPolishDefaultsRestated_IsIdenticalToNoKeys()
+    {
+        // Arrange
+        var none = TableTestSupport.BindTheme("heading-numbers: {enabled: true}\n", out _);
+        const string keys = "font-variant: normal, small-caps-size: 80%";
+        var restated = TableTestSupport.BindTheme(
+            $"heading-numbers: {{enabled: true}}\nstyles:\n  body: {{{keys}, keep-space-at-top: false}}\n  h1: {{{keys}, keep-space-at-top: false}}\n  h2: {{{keys}}}\n  table: {{{keys}}}\n  caption: {{{keys}}}\n  spans: {{unused: {{{keys}}}}}\n",
+            out var diagnostics);
+        var kept = TableTestSupport.BindTheme("heading-numbers: {enabled: true}\nstyles:\n  h1: {space-before: 20, keep-space-at-top: true}\n", out _);
+        const string markdown = "# Alpha Grove\n\nOrchard rows with trees.\n\n## Beta Row\n\n- First note.\n- Second note.\n\nTable: Pear sizes\n\n| Plant | Height |\n|---|---:|\n| Apple | 4 m |\n\n```text\nlet x = 1;\n```\n";
+
+        // Act
+        var before = Rows(TableTestSupport.Parse(markdown).Document, none);
+        var after = Rows(TableTestSupport.Parse(markdown).Document, restated);
+        var different = Rows(TableTestSupport.Parse(markdown).Document, kept);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.NotEmpty(before);
+        Assert.Equal(DescribeRows(before), DescribeRows(after));
+        Assert.All(after, row => Assert.Equal(0, row.TopSpace));
+        Assert.NotEqual(DescribeRows(before), DescribeRows(different));
+    }
+
+    /// <summary>
+    ///     Proves that a style that keeps its space at the top of a page gives the first row of its block, and only that row,
+    ///     the space before of its own style (not the larger space that the block above it leaves), that a style without the
+    ///     key gives no row any, that continuation lines and the rows of a caption have none, and that the title of a table of
+    ///     contents takes the key from the level 1 heading while its entries do not.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_KeepSpaceAtTop_SetsTopSpaceOnTheFirstRowOfTheBlockOnly()
+    {
+        // Arrange
+        var theme = TableTestSupport.BindTheme("styles:\n  body: {space-before: 9, space-after: 50, keep-space-at-top: true}\n  h1: {space-before: 36, keep-space-at-top: true}\n  h2: {space-before: 20}\n", out var diagnostics);
+        var plain = TableTestSupport.BindTheme("styles:\n  body: {space-before: 9, space-after: 50}\n  h1: {space-before: 36}\n", out _);
+        var document = Doc(Para(Words(60)), Head(1, Words(12)), Head(2, "Beta Row"), Para("Last line."));
+
+        // Act
+        var rows = Rows(document, theme).ToList();
+        var without = Rows(document, plain).ToList();
+
+        // Assert: a paragraph of several lines has the space of the body on its first line only
+        Assert.Empty(diagnostics);
+        var firstParagraph = rows.TakeWhile(row => row.GroupLineCount > 1 && row.Items.OfType<RowText>().Single().Node.Kind == StructureKind.Paragraph).ToList();
+        Assert.True(firstParagraph.Count > 2);
+        Assert.Equal([9d, .. Enumerable.Repeat(0d, firstParagraph.Count - 1)], firstParagraph.Select(row => row.TopSpace));
+
+        // Assert: the heading that follows has its own 36 points as the space at the top of a page, while the space above it
+        // is the 50 points that the paragraph leaves below it; a style that asks for nothing has none
+        var heading = rows.Where(row => row.Items.OfType<RowText>().Single().Node.Kind == StructureKind.Heading).ToList();
+        Assert.Equal([36d, 0d], [heading[0].TopSpace, heading[^1].TopSpace]);
+        Assert.Equal(50, heading[0].GapBefore);
+        Assert.All(heading.Skip(1), row => Assert.Equal(0, row.TopSpace));
+        Assert.Equal(9, rows[^1].TopSpace);
+        Assert.All(without, row => Assert.Equal(0, row.TopSpace));
+
+        // Assert: the title of the contents has the key of the level 1 heading, its entries and the rest of the list have none
+        var generated = new BlockLayouter(theme, FontLibrary.Default).LayoutGenerated(
+            PartKind.Toc,
+            null,
+            6,
+            [new NavMark(NavKind.Heading, "a", "1", "Alpha", 1), new NavMark(NavKind.Heading, "b", "1.1", "Beta", 2)],
+            new Dictionary<string, string>(),
+            theme.Page.ContentWidth);
+        Assert.True(theme.TocTitleStyle.KeepSpaceAtTop);
+        Assert.Equal(36, generated[0].TopSpace);
+        Assert.All(generated.Skip(1), row => Assert.Equal(0, row.TopSpace));
+        Assert.Equal(0, new BlockLayouter(plain, FontLibrary.Default).LayoutGenerated(PartKind.Toc, null, 6, [new NavMark(NavKind.Heading, "a", "1", "Alpha", 1)], new Dictionary<string, string>(), plain.Page.ContentWidth)[0].TopSpace);
+
+        // Assert: a caption does not take the flag of the body
+        var table = Rows(TableTestSupport.Parse("Table: Pear sizes\n\n| Fruit |\n|---|\n| pip |\n").Document, theme);
+        Assert.All(table, row => Assert.Equal(0, row.TopSpace));
+    }
+
+    /// <summary>
+    ///     Proves that a span with <c>font-variant: normal</c> draws its text as written inside text that is small capitals,
+    ///     that a span can turn the capitals on with a size of its own inside text that is not, and that the pieces of the text
+    ///     around the span stay what they are.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_Span_FontVariantNormalResetsAndSmallCapsTurnsOn()
+    {
+        // Arrange
+        var theme = TableTestSupport.BindTheme(
+            "styles:\n  body: {font-variant: small-caps}\n  spans:\n    plain: {font-variant: normal}\n    tiny: {font-variant: small-caps, small-caps-size: 60%}\n    bigger: {small-caps-size: 90%}\n",
+            out var diagnostics);
+        var off = TableTestSupport.BindTheme("styles:\n  spans:\n    tiny: {font-variant: small-caps, small-caps-size: 60%}\n", out _);
+
+        // Act
+        var inside = TextsOf(Rows(TableTestSupport.Parse("Pear [beta]{.plain} and [gamma]{.tiny} [delta]{.bigger}\n").Document, theme)).Single().Line.Segments;
+        var outside = TextsOf(Rows(TableTestSupport.Parse("Alpha [gamma]{.tiny} end\n").Document, off)).Single().Line.Segments;
+
+        // Assert: the span with the normal variant is lower case at the full size and merges with the plain spaces around it
+        Assert.Empty(diagnostics);
+        Assert.Equal(["P", "EAR", " beta ", "AND", " ", "GAMMA", " ", "DELTA"], inside.Select(segment => segment.Text));
+        Assert.Equal([11d, 11 * 0.8, 11, 11 * 0.8, 11, 11 * 0.6, 11, 11 * 0.9], inside.Select(segment => segment.Style.Size));
+        Assert.All(inside, segment => Assert.False(segment.Style.SmallCaps));
+
+        // Assert: a span that turns the variant on makes its text capitals at its own size, and the text around it stays as written
+        Assert.Equal(["Alpha ", "GAMMA", " end"], outside.Select(segment => segment.Text));
+        Assert.Equal([11d, 11 * 0.6, 11], outside.Select(segment => segment.Style.Size));
+    }
+
+    /// <summary>
+    ///     Proves that small capitals reach the text of headings, paragraphs, the cells and the header of a table, and its
+    ///     caption: each lower case letter is a capital at the small size of its style (80% for the default, the size of the
+    ///     style where it states one), everything else keeps the full size, every segment is as wide as it is measured, and a
+    ///     line is as wide as its segments.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_SmallCaps_HeadingsParagraphsTableCellsAndCaptions_SplitAtTheSmallSize()
+    {
+        // Arrange
+        var theme = TableTestSupport.BindTheme(
+            "styles:\n  h1: {font-variant: small-caps, small-caps-size: 75%}\n  body: {font-variant: small-caps}\n  table: {font-variant: small-caps}\n  caption: {font-variant: small-caps, small-caps-size: 0.5em}\n",
+            out var diagnostics);
+        const string markdown = "# Pear Grove\n\nTable: Pear sizes\n\n| Pear | Weight |\n|---|---|\n| pip | kin |\n\nPlain text 42.\n";
+
+        // Act
+        var texts = TextsOf(Rows(TableTestSupport.Parse(markdown).Document, theme));
+        RowText Line(string text) => texts.Single(item => item.Line.Text == text);
+
+        // Assert: the heading, the caption, the header, a cell, and a paragraph
+        Assert.Empty(diagnostics);
+        var cellSize = Line("PEAR").Line.Segments[0].Style.Size;
+        AssertPieces(Line("PEAR GROVE"), ["P", "EAR", " G", "ROVE"], 0.75, null);
+        AssertPieces(Line("TABLE 1: PEAR SIZES"), null, 0.5, null);
+        AssertPieces(Line("PEAR"), ["P", "EAR"], 0.8, null);
+        AssertPieces(Line("PIP"), ["PIP"], 0.8, cellSize);
+        AssertPieces(Line("PLAIN TEXT 42."), ["P", "LAIN", " ", "TEXT", " 42."], 0.8, null);
+
+        void AssertPieces(RowText line, string[]? expected, double scale, double? fullSize)
+        {
+            var segments = line.Line.Segments;
+            if (expected is not null)
+            {
+                Assert.Equal(expected, segments.Select(segment => segment.Text));
+            }
+
+            // Every piece is the full size or the scaled size, and some piece is scaled
+            var full = fullSize ?? segments.Max(segment => segment.Style.Size);
+            Assert.All(segments, segment => Assert.True(Math.Abs(segment.Style.Size - full) < 1e-9 || Math.Abs(segment.Style.Size - (full * scale)) < 1e-9, $"{segment.Text} {segment.Style.Size}"));
+            Assert.Contains(segments, segment => Math.Abs(segment.Style.Size - (full * scale)) < 1e-9);
+            Assert.All(segments, segment => Assert.Equal(segment.Style.Measure(segment.Text), segment.Width, 9));
+            Assert.Equal(segments.Sum(segment => segment.Width), line.Line.Width, 9);
+            Assert.All(segments, segment => Assert.False(segment.Style.SmallCaps));
+        }
+    }
+
+    /// <summary>
+    ///     Proves that small capitals of a contents level change the title of its entries only: the number, the leader, and
+    ///     the page label are drawn as they are made, the lines of a long title wrap by the width of the pieces, and every
+    ///     line still ends at the right edge.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Toc_SmallCaps_SplitsTitlesButNotNumbersLeadersOrLabels()
+    {
+        // Arrange
+        var theme = TableTestSupport.BindTheme("styles:\n  toc-2: {font-variant: small-caps}\n", out var diagnostics);
+        NavMark[] marks =
+        [
+            new(NavKind.Heading, "a", "1", "Alpha", 1),
+            new(NavKind.Heading, "b", "1.1", "Beta Row", 2),
+            new(NavKind.Heading, "c", "1.2", Words(40), 2)
+        ];
+
+        // Act
+        var lines = EntryLines(theme, PartKind.Toc, marks);
+        var size = theme.GetTocEntryStyle(2).Text.Size;
+        var beta = lines[1].Line.Segments;
+
+        // Assert: level 1 is as written, level 2 has its title in pieces after the number and the space that follows it
+        Assert.Empty(diagnostics);
+        Assert.Contains(lines[0].Line.Segments, segment => segment.Text == "Alpha");
+        Assert.Equal(["1.1", " ", "B", "ETA", " R", "OW"], beta.Take(6).Select(segment => segment.Text));
+        Assert.Equal([size, size, size, size * 0.8, size, size * 0.8], beta.Take(6).Select(segment => segment.Style.Size));
+        Assert.Equal(Width("1.1"), beta[0].Width, 6);
+
+        // Assert: the leader and the label are whole and unsplit, and every width is that of its text
+        Assert.Equal("7", beta[^1].Text);
+        Assert.Equal(Width("7"), beta[^1].Width, 6);
+        Assert.StartsWith(". ", beta.Single(segment => segment.Text.StartsWith('.')).Text, StringComparison.Ordinal);
+        Assert.All(lines, line => Assert.Equal(line.Line.Segments.Sum(segment => segment.Width), line.Line.Width, 6));
+        Assert.All(lines.Where(line => line.Line.Segments[^1].Text == "7"), line => Assert.Equal(theme.Page.ContentWidth, line.X + line.Line.Width, 3));
+
+        // Assert: the long title wraps over several lines that all fit
+        Assert.True(lines.Count > 3);
+        Assert.All(lines, line => Assert.True(line.X + line.Line.Width <= theme.Page.ContentWidth + 0.001));
     }
 }

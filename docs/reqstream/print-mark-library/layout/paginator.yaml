@@ -410,3 +410,30 @@ sections:
                   ones for the line to end where layout put its end.
                 tests:
                   - Paginator_Paginate_LetterSpacing_CarriesTheSpacingIntoRunsAndTheirWidths
+
+              - id: PrintMark-Paginator-RowStem
+                title: >-
+                  The Paginator shall place the stem of a row (a vertical hairline of a contents connector) at its x
+                  from the left edge of the content, from the top of its row to its bottom, and, when it joins the row
+                  above and is not the first row of a page, from the bottom of the row above over the space between the
+                  rows.
+                justification: |
+                  The hairlines of the siblings of a contents level must form one continuous line, and nothing may be
+                  drawn above the first row of a page.
+                tests:
+                  - Paginator_PlaceRows_RowStem_BridgesTheGapAboveExceptAtTheTopOfAPage
+
+              - id: PrintMark-Paginator-TopSpace
+                title: >-
+                  The Paginator shall put the top space of the first row of a page above it in place of the dropped
+                  space before (and count it when it fills a page and when it moves the content by the vertical
+                  alignment of its template), and shall give no other row any, so that rows without top space are
+                  placed at the top of the page as before.
+                justification: |
+                  A style that keeps its space at the top of a page must be honored on every page that begins with its
+                  block, while the continuation of a block and every other style keep the top of the page.
+                tests:
+                  - Paginator_PlaceRows_TopSpace_IsTheSpaceAboveTheFirstRowOnly
+                  - Paginator_Paginate_KeepSpaceAtTop_CountsTheKeptSpaceWhenFillingAPage
+                  - Paginator_Paginate_KeepSpaceAtTop_ContinuationOfAParagraphStartsAtTheTop
+                  - Paginator_Paginate_ContentValign_CountsTheKeptSpaceAtTop

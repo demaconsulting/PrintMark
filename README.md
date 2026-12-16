@@ -39,9 +39,10 @@ PrintMark provides:
 - 📚 **Projects**: A `printmark.yaml` joins files into one document with a cover, contents, lists of tables and
   figures, a revision history, and signatories
 - 🎨 **YAML Themes**: Page templates with headers and footers (rule offset, content gap, inset, cell alignment, and
-  furniture on covers), fields, theme constants, covers, background layers, margins, a contents without page numbers,
-  `text-transform`, `letter-spacing`, a column for heading and contents numbers, inline code and list typography,
-  character styles for spans of text in a line, and styles
+  furniture on covers), fields, theme constants, covers, background layers, margins, a contents without page numbers
+  (or with a drawn hairline connector and a solid dot leader), `text-transform`, small capitals, `letter-spacing`, a
+  column for heading and contents numbers, inline code and list typography, space kept above a heading at the top of a
+  page, character styles for spans of text in a line, and styles
 - 📊 **Tables, Figures, and Diagrams**: Pipe and grid tables with column lines, a frame color, vertical alignment, per
   side padding, striping, and percentage widths, captioned PNG and JPEG figures, and Mermaid, PlantUML, Vega-Lite, and
   SVG diagrams
@@ -97,7 +98,7 @@ printmark --validate --results validation.trx
 For a document with a cover, a contents page, and its own look, write a project file, and optionally a theme file. A
 project lists the parts of the document; a theme defines the page templates, headers, footers, and styles (name it in
 the project with `theme: [guide.theme.yaml]`, or on the command line with `--theme`). The folder
-[samples][link-samples] has seven complete projects with their themes, each with the command that builds it:
+[samples][link-samples] has eight complete projects with their themes, each with the command that builds it:
 
 ```yaml
 # printmark.yaml

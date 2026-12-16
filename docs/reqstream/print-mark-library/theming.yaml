@@ -671,6 +671,127 @@ sections:
             children:
               - PrintMark-ThemeBinder-LetterSpacing
 
+          - id: PrintMark-Theming-TocConnectorLine
+            title: >-
+              The Theming subsystem shall let a theme draw the connector of the table of contents as hairlines
+              (navigation.toc.connector with style: line, a width from 0.1 to 5 points, a length from 1 to 100 points, a
+              color, and the levels), keep the glyph connector for a connector that states no style or style: glyph,
+              keep no connector for a theme that states none, and report a style that is neither glyph nor line, a glyph
+              with the line style, a width or length with the glyph style, and a width or length that is out of its
+              range or in a relative unit, with its file and line, as an error (PM0012), keeping the connector of the
+              built-in look (none) in effect, whichever layer of the theme wrote the member that makes the connector
+              wrong.
+            justification: |
+              A drawn hairline needs no glyph of the font and keeps its thickness when the text changes; the connector
+              is one key that already exists, so that a theme states its look with the same checks and the same layering
+              as every other value, and a connector that mixes the two forms must be found where it was written.
+            tests:
+              - ThemingSubsystem_Navigation_TocConnectorLine_BindsFromThemeFilesAndLayers
+              - ThemingSubsystem_Navigation_TocConnectorLine_InvalidValuesReportFileAndLine
+              - ThemingSubsystem_FidelityKeys_RestatedDefaults_EqualTheThemeWithoutThem
+            children:
+              - PrintMark-ThemeBinder-TocConnectorLine
+              - PrintMark-ThemeBinder-TocConnectorLine-Size
+              - PrintMark-ThemeBinder-TocConnectorLine-Invalid
+              - PrintMark-ThemeBinder-TocConnectorLine-Fallback
+              - PrintMark-ThemeBinder-TocConnectorLine-Defaults
+              - PrintMark-Theme-TocConnectorLine
+
+          - id: PrintMark-Theming-TocLeaderSpacing
+            title: >-
+              The Theming subsystem shall let a theme write the leader of the table of contents as one printable
+              character (a space for none, as before) or as a map of a glyph (a dot when it is not written) and a
+              spacing between the starts of two glyphs (an absolute length from 0 to 50 points, the glyph plus one
+              space when it is not written), let a higher layer change one of the two, and report a wrong glyph, a
+              spacing out of its range or in a relative unit, and a value that is neither a character nor a map, with
+              its file and line, as an error (PM0012) that keeps the value in effect, and a key of the map that is not
+              known as a warning (PM0013).
+            justification: |
+              The density of a leader is part of the look of the contents; the single character that every existing
+              theme writes keeps its meaning, and a wrong value must be found where it was written.
+            tests:
+              - ThemingSubsystem_Navigation_TocLeader_ScalarAndMapForms_BindFromThemeFilesAndReportInvalid
+              - ThemingSubsystem_FidelityKeys_RestatedDefaults_EqualTheThemeWithoutThem
+            children:
+              - PrintMark-ThemeBinder-TocLeader
+              - PrintMark-ThemeBinder-TocLeader-Glyph
+              - PrintMark-ThemeBinder-TocLeader-Spacing
+              - PrintMark-ThemeBinder-TocLeader-Invalid
+              - PrintMark-ThemeBinder-TocLeader-UnknownKey
+              - PrintMark-ThemeBinder-TocLeader-Defaults
+              - PrintMark-Theme-TocLeaderSpacing
+
+          - id: PrintMark-Theming-StackedRowGap
+            title: >-
+              The Theming subsystem shall let a theme give the space between the row templates of one signer in a
+              stacked block (signatories.row-gap) as an absolute length from 0 to 200 points (none by default), let a
+              higher layer win, and report a relative unit, a value out of range, or text, with its file and line, as an
+              error (PM0012) after which no gap applies.
+            justification: |
+              The rows of a signer are spaced by the design of the form; a gap that is a percentage or an em has no
+              reference between two rows, and a typo must be found where it was written.
+            tests:
+              - ThemingSubsystem_RowGap_AbsoluteLengthWithRange_DefaultLayersAndInvalid
+              - ThemingSubsystem_FidelityKeys_RestatedDefaults_EqualTheThemeWithoutThem
+            children:
+              - PrintMark-ThemeBinder-SignatoryRowGap
+              - PrintMark-ThemeBinder-SignatoryRowGap-Invalid
+              - PrintMark-ThemeBinder-SignatoryRowGap-Defaults
+              - PrintMark-Theme-SignatoryRowGap
+
+          - id: PrintMark-Theming-SmallCaps
+            title: >-
+              The Theming subsystem shall let a theme give a body, heading, contents, furniture, custom, table, or
+              caption style, a style of a page template, and a character style a font-variant of normal or small-caps
+              and a small-caps-size from 50% to 100% (or 0.5em to 1em) of the size of the text (80% by default), carry
+              them with the text style (the contents title follows h1, a contents level, the table, and the caption
+              follow the body style when they do not state their own), keep no small capitals for every style that does
+              not state them, report any other value, and a small-caps-size in an absolute unit, with its file and line,
+              as an error (PM0012), and report both keys on the code, quote, list, rule, link, and inline-code styles as
+              unknown keys (PM0013).
+            justification: |
+              Small capitals are a property of the style that sets the text, like the transform; the styles that must
+              never change their text refuse the keys, and a size in points has no meaning for text of varying size.
+            tests:
+              - ThemingSubsystem_SmallCaps_BindsFromThemeFilesOnEveryAcceptingStyle
+              - ThemingSubsystem_SmallCaps_FontVariant_DefaultLayersAndInvalid
+              - ThemingSubsystem_SmallCaps_SmallCapsSize_PercentOrEmWithRange_DefaultLayersAndInvalid
+              - ThemingSubsystem_SmallCaps_OnCodeQuoteListRuleLinkAndInlineCode_IsAnUnknownKey
+              - ThemingSubsystem_SmallCaps_TableCaptionAndTemplateStyles_FollowTheBodyOrStateTheirOwn
+              - ThemingSubsystem_SmallCaps_CharacterStyles_BindFromThemeFilesAndReportInvalid
+              - ThemingSubsystem_FidelityKeys_RestatedDefaults_EqualTheThemeWithoutThem
+            children:
+              - PrintMark-ThemeBinder-SmallCaps
+              - PrintMark-ThemeBinder-SmallCaps-Inheritance
+              - PrintMark-ThemeBinder-SmallCaps-Spans
+              - PrintMark-ThemeBinder-SmallCaps-PageTemplates
+              - PrintMark-ThemeBinder-SmallCaps-Invalid
+              - PrintMark-ThemeBinder-SmallCaps-Placement
+              - PrintMark-ThemeBinder-SmallCaps-Defaults
+              - PrintMark-Theme-SmallCaps
+
+          - id: PrintMark-Theming-KeepSpaceAtTop
+            title: >-
+              The Theming subsystem shall let a theme say for a body, heading, contents, or custom style, and for a
+              style of a page template, that the space before a block is kept at the top of a page (keep-space-at-top,
+              off by default), carry it with the block style (the contents title follows h1), report a value that is not
+              a boolean, with its file and line, as an error (PM0012), and report the key on the caption style as an
+              unknown key (PM0013) whose value is not applied.
+            justification: |
+              Whether a heading keeps its space at the top of a page is a property of its style; a caption belongs to a
+              table or figure and never starts a page, so the key is refused there instead of silently doing nothing.
+            tests:
+              - ThemingSubsystem_KeepSpaceAtTop_BindsOnBlockStylesAndTemplates_CaptionRefusesIt
+              - ThemingSubsystem_KeepSpaceAtTop_DefaultLayersAndInvalid
+              - ThemingSubsystem_FidelityKeys_RestatedDefaults_EqualTheThemeWithoutThem
+            children:
+              - PrintMark-ThemeBinder-KeepSpaceAtTop
+              - PrintMark-ThemeBinder-KeepSpaceAtTop-PageTemplates
+              - PrintMark-ThemeBinder-KeepSpaceAtTop-Invalid
+              - PrintMark-ThemeBinder-KeepSpaceAtTop-Placement
+              - PrintMark-ThemeBinder-KeepSpaceAtTop-Defaults
+              - PrintMark-Theme-KeepSpaceAtTop
+
           - id: PrintMark-Theming-NumberGap
             title: >-
               The Theming subsystem shall let a theme give the numbers of headings (heading-numbers.gap) and of the

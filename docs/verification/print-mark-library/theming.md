@@ -26,15 +26,16 @@ No setup beyond the standard test runner.
 
 All scenarios below pass on every target framework. A missing style or running text, a size that is not positive, a page
 dimension or margin that is wrong, a text color without enough contrast against the background it is drawn on, a
-difference between the two paper sizes other than the page, a command-line page size that does not replace the page
-size of a theme, a family that is not bundled, a variant that changes the default, a layer that changes a value it does
-not name or that loses against a higher layer, a constant that a lower layer keeps against a higher one or that the
-metadata can change or read through `{theme.name}`, a problem in a theme that is not reported (with its source, line,
-hint, and severity) or that stops a usable theme from being produced, a wrong value of a letter spacing, rule gap,
-character style (PM0012, and PM0018 for a font family that does not exist), or signatory option that is not reported
-with its file and line, that is not discarded for the default, or an option whose default, accepted values, or layer
-precedence differ from the requirement, a character class that is named and not defined without one error for each
-text, or a field that does not expand is a failure.
+difference between the two paper sizes other than the page, a command-line page size that does not replace the page size
+of a theme, a family that is not bundled, a variant that changes the default, a layer that changes a value it does not
+name or that loses against a higher layer, a constant that a lower layer keeps against a higher one or that the metadata
+can change or read through `{theme.name}`, a problem in a theme that is not reported (with its source, line, hint, and
+severity) or that stops a usable theme from being produced, a wrong value of a letter spacing, rule gap, character style
+(PM0012, and PM0018 for a font family that does not exist), or signatory option that is not reported with its file and
+line, that is not discarded for the default, or an option whose default, accepted values, or layer precedence differ
+from the requirement, a connector, leader, row gap, small capitals, or kept-space key that does not bind in a theme
+file, a layer, or the styles of a page template, a restated default that changes a bound style, a character class that
+is named and not defined without one error for each text, or a field that does not expand is a failure.
 
 ### Test Scenarios
 
@@ -245,6 +246,64 @@ text, or a field that does not expand is a failure.
   `-ClassCheck`): two theme layers merge their classes by class and by key (the upper layer changes the color of one
   class and adds another), a header cell that names both is placed with the merged styles, and a class that no layer
   defines is one `PM0012` error at the line of the text in its file.
+
+#### Fidelity Keys
+
+Six keys are verified in the subsystem tests: the drawn connector and the leader spacing of the contents, the row gap of
+the stacked signatories, small capitals, and the kept space at the top of a page. Every one of them leaves a theme that
+does not write it unchanged, and a theme that restates the defaults binds like one that writes none.
+
+- `ThemingSubsystem_Navigation_TocConnectorLine_BindsFromThemeFilesAndLayers` (`PrintMark-Theming-TocConnectorLine`): a
+  theme file binds a connector with `style: line`, a color, a width of 0.75 points, a length of 10 points, and the
+  levels `[3, 2]` (kept as 2 and 3) and has an empty glyph; over a base layer that writes a line connector, a higher
+  layer that writes only a color changes only the color, one that writes only a width of 2 points changes only the
+  width, and one that writes `connector: none` removes it; a theme that says nothing has no connector.
+- `ThemingSubsystem_Navigation_TocConnectorLine_InvalidValuesReportFileAndLine` (`PrintMark-Theming-TocConnectorLine`):
+  a style of `dashed`, a glyph with the line style, a width with the glyph style, a width of 5.5, a length of 0.5
+  points, and a length of `20%` are each one `PM0012` error with the file and the line of the connector and no connector
+  is in effect; a glyph written in a higher layer over a line connector, and a line style over a glyph written in a
+  lower layer, are one error each at the file and line of the member that does not belong.
+- `ThemingSubsystem_Navigation_TocLeader_ScalarAndMapForms_BindFromThemeFilesAndReportInvalid`
+  (`PrintMark-Theming-TocLeaderSpacing`): a theme file binds a leader of one character, a map with a glyph and a spacing
+  of 1.5 points, and a map with a spacing of zero (the dot stays); a higher layer that writes a spacing changes only the
+  spacing; a theme that says nothing has the dot and no spacing; a glyph of two characters, a spacing of 51, `50%`,
+  `2em`, and text are each one `PM0012` error at line 4 and leave the dot without spacing; an unknown key of the map is
+  one `PM0013` warning and the known keys are read.
+- `ThemingSubsystem_RowGap_AbsoluteLengthWithRange_DefaultLayersAndInvalid` (`PrintMark-Theming-StackedRowGap`): no gap
+  by default; `6`, `0.5in`, `0`, and `200` are bound; `-1`, `201`, `12em`, `5%`, and text are wrong.
+- `ThemingSubsystem_SmallCaps_BindsFromThemeFilesOnEveryAcceptingStyle` (`PrintMark-Theming-SmallCaps`): a theme file
+  binds the variant and the size on the body, a heading, a contents title and level, the furniture, a custom style, the
+  table, and a character style; the contents levels and the caption that state none follow the body, and a heading that
+  states only a size keeps the variant off; a theme that says nothing has no small capitals on any style.
+- `ThemingSubsystem_SmallCaps_FontVariant_DefaultLayersAndInvalid` (`PrintMark-Theming-SmallCaps`): normal by default;
+  `small-caps` and `normal` are bound; `capitals`, `3`, a list, and `all-small-caps` are wrong.
+- `ThemingSubsystem_SmallCaps_SmallCapsSize_PercentOrEmWithRange_DefaultLayersAndInvalid`
+  (`PrintMark-Theming-SmallCaps`): 80 percent by default; `70%`, `0.9em`, `50%`, `100%`, `1em`, and `0.5em` are bound;
+  `49%`, `101%`, `0.4em`, `1.1em`, `12pt`, `0.8`, text, and a list are wrong.
+- `ThemingSubsystem_SmallCaps_OnCodeQuoteListRuleLinkAndInlineCode_IsAnUnknownKey` (`PrintMark-Theming-SmallCaps`): the
+  key on the six styles is one `PM0013` warning each at its line, with the code style and the inline code style
+  unchanged.
+- `ThemingSubsystem_SmallCaps_TableCaptionAndTemplateStyles_FollowTheBodyOrStateTheirOwn`
+  (`PrintMark-Theming-SmallCaps`): the table and the caption follow the body (the variant and the size), a table that
+  says `normal` keeps the caption on the body, a caption that states a size keeps the variant of the body, a page
+  template changes the variant of its own body, a heading, a custom style, and a class of its own copy of the theme
+  while the theme and the other templates are unchanged, and a wrong variant in a template is one `PM0012` error at its
+  line.
+- `ThemingSubsystem_SmallCaps_CharacterStyles_BindFromThemeFilesAndReportInvalid` (`PrintMark-Theming-SmallCaps`): a
+  class with the variant and a size of 85%, a class that says `normal` (reset), and a class with only a size are bound;
+  a size of 5em is one `PM0012` error at its line and the class keeps its other values.
+- `ThemingSubsystem_KeepSpaceAtTop_BindsOnBlockStylesAndTemplates_CaptionRefusesIt`
+  (`PrintMark-Theming-KeepSpaceAtTop`): a theme file binds the setting on the first heading (with its space before), a
+  custom style, and in a page template (which takes the setting of the theme for what it does not state), the contents
+  title follows the first heading, the caption key is one `PM0013` warning at its line and is not applied, and a value
+  of `perhaps` is one `PM0012` error at its line.
+- `ThemingSubsystem_KeepSpaceAtTop_DefaultLayersAndInvalid` (`PrintMark-Theming-KeepSpaceAtTop`): off by default; `true`
+  and `false` are bound; `maybe`, `2`, and a list are wrong.
+- `ThemingSubsystem_FidelityKeys_RestatedDefaults_EqualTheThemeWithoutThem` (all five): a theme that writes a leader map
+  with only the dot, a row gap of zero, the variant normal with the size 80% (also in ems), and no kept space, on the
+  body, a heading, the contents title, the table, the caption, and in a page template, binds to the navigation,
+  signatories, body, headings, table, caption, contents styles, and template styles of a theme that writes none of them,
+  without a diagnostic.
 
 #### Heading Numbers
 

@@ -93,7 +93,7 @@ signatories:
 | `repeat-headings` | Whether the heading and column header repeat on a continued page | `true` |
 | `anchors` | The e-signature anchors, see below | on |
 | `signature-fields` | The empty signature fields, see below | off |
-| `layout`, `rows`, `row-style`, `signer-gap` | The stacked layout, see *Stacked Signature Blocks* | table |
+| `layout`, `rows`, `row-style`, `signer-gap`, `row-gap` | The stacked layout, see *Stacked Signature Blocks* | table |
 | `empty-text` | Where the text of a group without signers is placed, see *Text Without Signers* | whole width |
 
 The `line` key also takes `style`, `length`, and `drop` for the stacked layout.
@@ -189,6 +189,7 @@ signatories:
     - "{company}"
   row-style: sign-row
   signer-gap: 18
+  row-gap: 4
   line: {style: underscore, color: "#333333", length: 150pt, drop: 1.5pt}
 ```
 
@@ -198,6 +199,7 @@ signatories:
 | `rows` | One to eight row templates for one signer, see below | the four rows of the example |
 | `row-style` | The block style of the rows: `body`, `h1` to `h6`, or a custom style | `body` |
 | `signer-gap` | The space between two signers, an absolute length from 0 to 200 points | 14 |
+| `row-gap` | The space between the rows of one signer, an absolute length from 0 to 200 points | 0 |
 | `line` | The look of the lines: `style`, `length`, and `drop` besides `color` and `width` | see below |
 
 A `row-style` that the theme does not define is reported once (`PM0032`) and the body style is used. The table keys
@@ -212,11 +214,18 @@ The space in a stacked block comes from a few places, and some settings of the t
 - The space above the first signer of a group is the `space-after` of the group heading style. The space between two
   signers of one group is `signer-gap`, and `signer-gap` is used for nothing else: it is not added between the last
   signer of a group and the heading of the next group.
-- The rows of one signer follow each other without space. The `space-before` and `space-after` of the `row-style` are
-  not used between the rows of a signer or between two signers (the default style `body` has a `space-after` of its own,
-  which is why this is not changed). Use `signer-gap`, and the line height of the style, to open up the block. The
-  `space-after` of the `row-style` is used once, below the last signer of a group, where it collapses with the
-  `space-before` of whatever follows (the larger of the two counts); its `space-before` is never used.
+- The rows of one signer follow each other without space unless the theme states a `row-gap`. The `space-before` and
+  `space-after` of the `row-style` are not used between the rows of a signer or between two signers (the default style
+  `body` has a `space-after` of its own, which is why this is not changed). Use `row-gap` for the space between the
+  rows, `signer-gap` between the signers, and the line height of the style, to open up the block. `row-gap` is added
+  above every row template after the first one that has rows, so with `row-gap: 4` the name, the role, and the company
+  of a signer are four points farther apart than the line height makes them; a row that is left out (all its fields are
+  empty) adds none, a row that wraps keeps the line height of its own lines, and the space between the last row of a
+  signer and the first row of the next one is still `signer-gap`. The default is 0, which is the block as it was, and
+  the table layout ignores the key. A value that is relative, negative, or above 200 points is an error (`PM0012`) with
+  the file and the line. The `space-after` of the `row-style` is used once, below the last signer of a group, where it
+  collapses with the `space-before` of whatever follows (the larger of the two counts); its `space-before` is never
+  used.
 - The title of a signatories part or layer is set in its `title-style` (the style of the group headings when none is
   named), and the `space-before` and `space-after` of that style are used for the title as for any block.
 - A group with `heading: ""` has no heading row, but the signer below it still has the `space-after` of the heading

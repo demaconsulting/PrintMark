@@ -56,6 +56,17 @@ internal sealed record RowRule(double X, double Width, Rgb Color) : IRowItem;
 internal sealed record RowBox(double X, double Top, double Width, double Height, Rgb Color) : IRowItem;
 
 /// <summary>
+///     A vertical hairline of a table of contents connector: it starts at the top of its row (and so also covers the
+///     space between the two rows unless a page break separates them) and ends inside the row.
+/// </summary>
+/// <param name="X">Distance of the left edge from the left edge of the content area.</param>
+/// <param name="Width">Thickness of the hairline.</param>
+/// <param name="Bottom">Distance of the lower end from the top of the row.</param>
+/// <param name="Color">Fill color.</param>
+/// <param name="JoinsPrevious">Whether the hairline also covers the space above the row, up to the row above it.</param>
+internal sealed record RowStem(double X, double Width, double Bottom, Rgb Color, bool JoinsPrevious) : IRowItem;
+
+/// <summary>
 ///     A picture at a position inside its row (the image of a figure).
 /// </summary>
 /// <param name="X">Distance of the left edge from the left edge of the content area.</param>
@@ -178,6 +189,12 @@ internal sealed record FlowRow(
     ///     Gets the cells of the table row this row is a slice of, or <see langword="null"/> for a row that is not part of a table row.
     /// </summary>
     public TableRowGroup? RowGroup { get; init; }
+
+    /// <summary>
+    ///     Gets the space in points that is kept above the row when it is the first row of a page (<c>keep-space-at-top</c>);
+    ///     0 by default, which drops the space of <see cref="GapBefore"/> there.
+    /// </summary>
+    public double TopSpace { get; init; }
 }
 
 /// <summary>

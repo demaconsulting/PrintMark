@@ -450,6 +450,69 @@ sections:
                 tests:
                   - Theme_TocStyle_NumberGap_DefaultsNullAndTakesPartInEquality
 
+              - id: PrintMark-Theme-TocConnectorLine
+                title: >-
+                  The Theme shall describe a table of contents connector as a glyph or as a drawn line (a style that is
+                  the glyph by default), with a width of 0.5 points and a length that is unset by default (the length of
+                  the entry), and count the style, the width, and the length in the equality and the hash code of the
+                  connector, comparing the width and a stated length by their value to the millionth of a point and an
+                  unset length equal to an unset length only (so that an unset length differs from every stated length,
+                  also from 0).
+                justification: |
+                  Callers compare themes to decide whether the output is the same; a connector that ignored its style or
+                  its size would make different themes equal.
+                tests:
+                  - Theme_TocConnector_LineStyle_DefaultsAndTakesPartInEqualityAndHash
+
+              - id: PrintMark-Theme-TocLeaderSpacing
+                title: >-
+                  The Theme shall let the table of contents style carry the spacing of its leader that is unset unless a
+                  theme gives it (a spacing of zero is a spacing), and compare it in the equality of the style.
+                justification: |
+                  Layout must be able to tell a leader of its own spacing, even a solid one, from the character plus one
+                  space.
+                tests:
+                  - Theme_TocStyle_LeaderSpacing_DefaultsNullAndTakesPartInEquality
+
+              - id: PrintMark-Theme-SignatoryRowGap
+                title: >-
+                  The Theme shall let a signatory style carry the gap between the row templates of a stacked block that
+                  is zero unless a theme gives it, and count it in the equality and the hash code of the style to the
+                  millionth of a point.
+                justification: |
+                  Two themes that differ in the gap draw different blocks, and a style without it must be drawn as
+                  before.
+                tests:
+                  - Theme_SignatoryStyle_RowGap_DefaultsToZeroAndTakesPartInEqualityAndHash
+                  - Theme_SignatoryStyle_EveryMember_TakesPartInEqualityAndHash
+
+              - id: PrintMark-Theme-SmallCaps
+                title: >-
+                  The Theme shall let a text style carry small capitals (off, at 80% of the size of the text, unless a
+                  theme gives them), count both values in the equality of styles (also in the scoped theme of a page
+                  template, so that two themes whose page templates differ only in the small capitals of a style are not
+                  equal), keep them when a style is derived from
+                  another (the default table, caption, and contents styles follow the whole body text style), and let a
+                  character style leave both unset so that they are inherited.
+                justification: |
+                  A theme that says nothing must draw as before, and a table that follows the body must look like it.
+                tests:
+                  - Theme_TextStyle_SmallCaps_DefaultsOffAt80PercentAndTablesFollowTheBody
+                  - Theme_TextStyle_SmallCaps_PageTemplateScopedTheme_TakesPartInEquality
+
+              - id: PrintMark-Theme-KeepSpaceAtTop
+                title: >-
+                  The Theme shall let a block style carry the setting that keeps its space before at the top of a page,
+                  off unless a theme gives it, count it in the equality of styles (also in the scoped theme of a page
+                  template), and let the title of a contents
+                  follow the setting of the first heading style while the entries of a contents do not.
+                justification: |
+                  A style that says nothing must drop its space as before, and the title of a contents is a heading
+                  whose space is wanted at the top of its page.
+                tests:
+                  - Theme_BlockStyle_KeepSpaceAtTop_DefaultsFalseAndTocTitleFollowsTheFirstHeading
+                  - Theme_BlockStyle_KeepSpaceAtTop_PageTemplateScopedTheme_TakesPartInEquality
+
               - id: PrintMark-Theme-InlineCodeSize
                 title: >-
                   The Theme shall let the inline code style carry an absolute size and a color that are unset unless a

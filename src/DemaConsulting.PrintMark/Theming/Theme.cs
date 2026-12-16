@@ -178,7 +178,18 @@ internal static class TextTransforms
 ///     Extra space in points added after every character of the text (<c>letter-spacing</c>; negative is tighter); 0 by
 ///     default, which draws and measures the text as the font says.
 /// </param>
-internal sealed record TextStyle(string Family, double Size, bool Bold, bool Italic, Rgb Color, double LineHeight, TextTransform Transform = TextTransform.None, double LetterSpacing = 0);
+/// <param name="SmallCaps">
+///     Whether every lower case letter of the text (after the transform) is drawn as a capital of <paramref name="SmallCapsSize"/>
+///     times the size (<c>font-variant: small-caps</c>); <see langword="false"/> by default.
+/// </param>
+/// <param name="SmallCapsSize">The size of the capitals that stand for lower case letters, as a multiple of <paramref name="Size"/>; 0.8 by default.</param>
+internal sealed record TextStyle(string Family, double Size, bool Bold, bool Italic, Rgb Color, double LineHeight, TextTransform Transform = TextTransform.None, double LetterSpacing = 0, bool SmallCaps = false, double SmallCapsSize = TextStyle.DefaultSmallCapsSize)
+{
+    /// <summary>
+    ///     The size of the capitals that stand for lower case letters when the theme gives none: 80 percent.
+    /// </summary>
+    public const double DefaultSmallCapsSize = 0.8;
+}
 
 /// <summary>
 ///     How a text block (a paragraph or heading) looks: its text style, the space around it, and its alignment.
@@ -200,6 +211,10 @@ internal sealed record TextStyle(string Family, double Size, bool Bold, bool Ita
 ///     The offset of the entries of a table of contents level from the left edge of the content, in points; only the
 ///     <c>toc-1</c> to <c>toc-6</c> styles carry it, and <see langword="null"/> means the step of the level.
 /// </param>
+/// <param name="KeepSpaceAtTop">
+///     Whether the <paramref name="SpaceBefore"/> of a block of this style is kept when its first line is the first line
+///     of a page (<c>keep-space-at-top</c>); by default the space is dropped there.
+/// </param>
 internal sealed record BlockStyle(
     TextStyle Text,
     double SpaceBefore,
@@ -208,7 +223,8 @@ internal sealed record BlockStyle(
     bool StartsPage = false,
     bool? KeepWithNext = null,
     PageSide? StartSide = null,
-    double? Indent = null);
+    double? Indent = null,
+    bool KeepSpaceAtTop = false);
 
 /// <summary>
 ///     How a code block looks.
@@ -398,6 +414,8 @@ internal readonly record struct SizeSpec(double Value, bool Relative)
 ///     the surrounding text has one. This is distinct from a <see langword="null"/> <paramref name="Background"/> that
 ///     only means the class says nothing about the panel; a color and a clear never hold at once.
 /// </param>
+/// <param name="SmallCaps"><see langword="true"/> or <see langword="false"/> to force small capitals; <see langword="null"/> keeps them.</param>
+/// <param name="SmallCapsSize">The size of the small capitals as a multiple of the size of the span, or <see langword="null"/> to keep it.</param>
 internal sealed record SpanStyle(
     string? Family = null,
     SizeSpec? Size = null,
@@ -407,7 +425,9 @@ internal sealed record SpanStyle(
     Rgb? Background = null,
     TextTransform? Transform = null,
     SizeSpec? LetterSpacing = null,
-    bool ClearBackground = false);
+    bool ClearBackground = false,
+    bool? SmallCaps = null,
+    double? SmallCapsSize = null);
 
 /// <summary>
 ///     How hyperlinks look.

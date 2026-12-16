@@ -322,6 +322,16 @@ internal static class LayerPainters
     }
 
     /// <summary>
+    ///     Makes the segments of a stretch of cell text: one segment, or with small capitals the pieces that
+    ///     <see cref="SmallCaps.Split"/> makes of it, so that the width of every piece is the width it is drawn at.
+    /// </summary>
+    /// <param name="text">The showable text.</param>
+    /// <param name="run">The style of the text.</param>
+    /// <returns>The segments in order.</returns>
+    private static IEnumerable<CellSegment> CellSegments(string text, RunStyle run) =>
+        SmallCaps.Split(text, run).Select(piece => new CellSegment(piece.Text, piece.Style.Face, piece.Style.Size, piece.Style.Color, piece.Style.Background, piece.Style.LetterSpacing));
+
+    /// <summary>
     ///     One line of a header or footer cell: its stretches in their styles, from left to right.
     /// </summary>
     /// <param name="Segments">The segments; one for a line without a span.</param>
@@ -352,10 +362,16 @@ internal static class LayerPainters
             // The fields come from the author, so the result is made showable and kept on one line
             var expanded = FieldTemplate.Expand(line, fields, context.Diagnostics, "page furniture");
             var text = context.MakeShowable(face, TextTransforms.Apply(CollapseWhitespace(expanded), style.Transform));
+            if (style.SmallCaps && text.Length > 0)
+            {
+                var whole = new RunStyle(face, style.Size, style.Color, false, false, null, null, style.Transform, style.LetterSpacing, true, style.SmallCapsSize);
+                return new CellLine([.. CellSegments(text, whole)]);
+            }
+
             return text.Length > 0 ? new CellLine([new CellSegment(text, face, style.Size, style.Color, null, style.LetterSpacing)]) : null;
         }
 
-        var baseRun = new RunStyle(face, style.Size, style.Color, false, false, null, null, style.Transform, style.LetterSpacing);
+        var baseRun = new RunStyle(face, style.Size, style.Color, false, false, null, null, style.Transform, style.LetterSpacing, style.SmallCaps, style.SmallCapsSize);
         var runs = new List<RunStyle>(pieces.Count);
         var raw = new List<string>(pieces.Count);
         foreach (var piece in pieces)
@@ -376,7 +392,7 @@ internal static class LayerPainters
             var shown = context.MakeShowable(runs[i].Face, TextTransforms.Apply(collapsed[i], runs[i].Transform));
             if (shown.Length > 0)
             {
-                segments.Add(new CellSegment(shown, runs[i].Face, runs[i].Size, runs[i].Color, runs[i].Background, runs[i].LetterSpacing));
+                segments.AddRange(CellSegments(shown, runs[i]));
             }
         }
 

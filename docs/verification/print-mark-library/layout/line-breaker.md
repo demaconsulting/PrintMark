@@ -18,7 +18,12 @@ No setup beyond the standard test runner.
 All scenarios below pass on every target framework. A line wider than the width (other than a single character), a lost,
 reordered, or duplicated character, a line that could have taken the next word, a wrong merge of styles, a justified
 line that does not fill the width, a justified line that should not be stretched, a lost break opportunity at a hyphen
-across styled pieces, or a lost blank line between trailing forced breaks is a failure.
+across styled pieces, or a lost blank line between trailing forced breaks is a failure. For small capitals a lower case
+letter that is not a capital at the small size, another character that is not at the full size, a piece that carries the
+flag, a surrogate pair that is cut, a word of pieces that a line breaks inside (other than the characters of a word
+wider than the line), a hyphen that is not a break opportunity after a letter of small capitals, a width that is not the
+sum of the widths of the pieces at their own sizes, two runs that differ in their small capitals that are merged, and a
+style without small capitals that is changed are failures too (`PrintMark-LineBreaker-SmallCaps`).
 
 #### Test Scenarios
 
@@ -84,3 +89,35 @@ across styled pieces, or a lost blank line between trailing forced breaks is a f
 - `LineBreaker_Break_LetterSpacing_JustifiesToTheWidthAndDoesNotMergeDifferentSpacing`: every line but the last of
   justified spaced text fills the width, two neighboring runs with the same spacing give one segment, and runs with
   0.8 points and none give two segments, each as wide as its own text.
+- `LineBreaker_SmallCapsSplit_LowerCaseOnly_BecomesSmallCapitalsAndTheRestKeepsItsSize`
+  (`PrintMark-LineBreaker-SmallCaps`): "Pear tree 42, ß!" in small capitals is the pieces "P", "EAR", " ", "TREE", and
+  " 42, ß!" (the capitals at 80% of 11 points, the rest at 11), no piece carries the flag, a size of 60% gives 6.6
+  points, and a text of capitals and digits is one piece at the full size.
+- `LineBreaker_SmallCapsSplit_FlagOffOrEmptyText_ReturnsTheInput` (`PrintMark-LineBreaker-SmallCaps`): a style without
+  the flag gives the text and the same style as one piece (whatever its small capitals size), an empty text gives no
+  piece, the defaults of a run style are no small capitals and 0.8, and a null text or style is rejected.
+- `LineBreaker_SmallCapsSplit_CapitalTheFaceCannotShowAndSurrogatePairs_StayWholeAndFullSize`
+  (`PrintMark-LineBreaker-SmallCaps`): a letter whose capital the bundled face lacks (U+0250) keeps its form and size
+  while the letter after it becomes a capital, and a cased letter and an emoji outside the basic plane (surrogate pairs)
+  stay whole at the full size between small capitals, with every character of the text kept.
+- `LineBreaker_SmallCapsSplit_TitleCaseLetter_StaysWholeAndFullSize` (`PrintMark-LineBreaker-SmallCaps`): the title case
+  letter U+01C5, whose invariant upper case U+01C4 differs and which the face can show but which is not a lower case
+  letter, stays whole at the full size between the lower case letters "a" and "b", which become the capitals "A" and "B"
+  at the small size.
+- `LineBreaker_Break_SmallCapsHyphenAndDashState_ArePerCharacterAcrossPieces` (`PrintMark-LineBreaker-SmallCaps`):
+  "well-known" in a width that holds "KNOWN" but not both parts breaks after the hyphen into "WELL-" (pieces "WELL" at
+  8.8 and "-" at 11 points) and "KNOWN" with the measured widths, a dash that starts the second of two items still
+  follows the letter that ended the first, the whole word fits on one line in a wide line, and a minus before a digit is
+  not a break.
+- `LineBreaker_Break_SmallCapsWord_IsOneChunkAndNeverExceedsTheWidth` (`PrintMark-LineBreaker-SmallCaps`): 30 words in
+  150 points break at spaces only, in order and in capitals, no line is wider than 150 and each is as wide as its
+  pieces, the first word of the next line would not have fitted, a line of two words is "ALPHA", a space at the full
+  size, and "BRAVO" with the measured width, and a word of 20 letters in 40 points is cut between characters into parts
+  that fit.
+- `LineBreaker_NaturalWidths_SmallCaps_EqualTheWidthsOfBreak` (`PrintMark-LineBreaker-SmallCaps`): the widest width of
+  three words is the width of the line that `Break` makes of them, the narrowest is the widest word, and for
+  "well-known" the widest is the whole word and the narrowest the longer part.
+- `LineBreaker_Break_RunsThatDifferInSmallCaps_DoNotMergeAndDefaultStyleIsUnchanged`
+  (`PrintMark-LineBreaker-SmallCaps`): a plain run and a run of capitals give two segments in their styles with the
+  measured width, capitals of two sizes give two segments and of one size one, and a run without small capitals is one
+  segment of its own style as wide as the font says.

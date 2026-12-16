@@ -420,6 +420,30 @@ public class PaginatorFlowTests
     }
 
     /// <summary>
+    ///     Proves that the space that a style keeps at the top of a page is part of the content that <c>valign</c> moves: the
+    ///     line sits 40 points lower at the top (the kept space), 20 points lower in the middle (half of the room it takes),
+    ///     and where it was at the bottom (the space is above the line, the bottom edge is the same).
+    /// </summary>
+    [Fact]
+    public void Paginator_Paginate_ContentValign_CountsTheKeptSpaceAtTop()
+    {
+        // Arrange
+        const string body = "\nstyles:\n  body: {space-before: 40, KEEP}\n";
+        PartInput[] parts = [Part("a", 0, "One line.")];
+        double Top(string valign, bool keep)
+        {
+            var template = BaseTemplate.Replace("header:", $"content: {{valign: {valign}}}\n    header:", StringComparison.Ordinal);
+            var theme = ThemeOf(template + body.Replace("KEEP", keep ? "keep-space-at-top: true" : "keep-space-at-top: false", StringComparison.Ordinal));
+            return ContentOf(Lay(parts, theme).Pages[0])[0].Bounds.Y;
+        }
+
+        // Act / Assert
+        Assert.Equal(40, Top("top", true) - Top("top", false), 6);
+        Assert.Equal(20, Top("middle", true) - Top("middle", false), 6);
+        Assert.Equal(0, Top("bottom", true) - Top("bottom", false), 6);
+    }
+
+    /// <summary>
     ///     Proves that an empty document whose part names a first-page template gets the one page it needs with that
     ///     template (here with a header of its own), not with the template of the rest of the part.
     /// </summary>

@@ -348,8 +348,9 @@ sections:
 
           - id: PrintMark-Layout-TocConnector
             title: >-
-              The Layout subsystem shall draw the connector glyph in its color before the number of the entries of its
-              levels in the table of contents, and start the title and the wrapped lines of the title after it.
+              The Layout subsystem shall draw the connector glyph (a connector of the style glyph) in its color before
+              the number of the entries of its levels in the table of contents, and start the title and the wrapped
+              lines of the title after it.
             justification: |
               The glyph shows how an entry hangs below its parent and must not disturb the column of the titles.
             tests:
@@ -357,6 +358,41 @@ sections:
               - LayoutSubsystem_TocPresentation_Connector_WrapsTheTitleAfterTheGlyph
             children:
               - PrintMark-BlockLayouter-TocConnector
+
+          - id: PrintMark-Layout-TocConnectorLine
+            title: >-
+              The Layout subsystem shall draw a connector of the style line in the table of contents as a stem and a
+              tick of hairlines in its color, from the bottom of the row above (so that the siblings of a level form one
+              continuous line, which runs on through the rows of their deeper entries) to the tick at the first line of
+              each entry of its levels, and start the number and the title after the length of the connector, with the
+              stem of a level bridging the rows of the deeper entries between two siblings and the page breaks between
+              them (at the top of the first row of a page, never above the content), and no stem left below the tick of
+              the last sibling.
+            justification: |
+              A drawn connector does not depend on a glyph of the font, and the hairline must run through the space
+              between the entries without disturbing the column of the titles.
+            tests:
+              - LayoutSubsystem_TocConnectorLineAndLeaderSpacing_DrawHairlinesAndSetTheLeaderSolid
+              - LayoutSubsystem_TocConnectorLine_NestedEntriesAcrossPages_BridgeTheStemAndLeaveNoOrphan
+            children:
+              - PrintMark-BlockLayouter-TocConnectorLine
+              - PrintMark-Paginator-RowStem
+
+          - id: PrintMark-Layout-TocLeaderSpacing
+            title: >-
+              The Layout subsystem shall set the leader of the table of contents as glyphs of the glyph that the theme
+              states (any printable character, not only the dot) that are the stated spacing apart from the start of one
+              glyph to the start of the next, but never closer than the advance of the glyph (so that a spacing below
+              the advance, or of 0, is solid and never overlaps), and end it at the same place on every entry, one page
+              gap before the widest page label.
+            justification: |
+              A tight or solid leader is a design choice; its glyphs must not overlap and its end must line up.
+            tests:
+              - LayoutSubsystem_TocConnectorLineAndLeaderSpacing_DrawHairlinesAndSetTheLeaderSolid
+              - LayoutSubsystem_TocLeaderSpacing_PositiveSpacingCustomGlyphAndClamp_SetThePitchAndTheCommonEnd
+            children:
+              - PrintMark-BlockLayouter-TocLeaderPitch
+              - PrintMark-BlockLayouter-TocLeaderGlyph
 
           - id: PrintMark-Layout-TocLevelIndent
             title: >-
@@ -1037,14 +1073,19 @@ sections:
           - id: PrintMark-Layout-NumberGapContents
             title: >-
               The Layout subsystem shall start the title of a contents entry at the gap of its level (past the indent of
-              the level, never closer than its number) and hang every wrapped line of the title at that column.
+              the level, never closer than the widest number of the level and one space) and hang every wrapped line of
+              the title at that column.
             justification: |
-              The titles of a level line up in the column that the theme states, also when a long title wraps.
+              The titles of a level line up in the column that the theme states, also when a long title wraps, and a
+              gap that is smaller than the numbers need must not run a title into its number.
             tests:
               - LayoutSubsystem_NumberGap_HangsHeadingsAndContents
               - LayoutSubsystem_NumberGap_LongContentsEntries_HangEveryLineAtTheTitleColumnOfItsLevel
+              - LayoutSubsystem_TextFidelity_NumberGapAtItsLeast_PlacesTitlesAndContentsWhereTheyWere
+              - LayoutSubsystem_NumberGapContents_WidestNumberOfSeveralDigits_SetsTheColumnOfTheTitles
             children:
               - PrintMark-BlockLayouter-TocNumberGap
+              - PrintMark-BlockLayouter-TocNumberGap-Unnumbered
 
           - id: PrintMark-Layout-InlineCodeAndListTypography
             title: >-
@@ -1170,14 +1211,34 @@ sections:
 
           - id: PrintMark-Layout-TextFidelityNumberGapDefaults
             title: >-
-              The Layout subsystem shall start the title of a heading and of a contents entry where it started without a
-              number gap when the theme states a gap of no more than the number and a space need, and shall lay out the
-              contents exactly as before for such a gap.
+              The Layout subsystem shall start the title of a heading where it started without a number gap when the
+              theme states a heading gap of no more than the number and a space need.
             justification: |
               A number gap is a design choice; a gap that asks for nothing more than the old layout must not move a
-              title or change the contents.
+              title.
             tests:
               - LayoutSubsystem_TextFidelity_NumberGapAtItsLeast_PlacesTitlesAndContentsWhereTheyWere
+
+          - id: PrintMark-Layout-TextFidelityContentsNumberGapDefaults
+            title: >-
+              The Layout subsystem shall lay out the table of contents exactly as before for a number gap that states,
+              for each level, the column that the level has without one (the widest number of the level and 0.6 em).
+            justification: |
+              A theme that restates the column that the contents have must not move a title, while a gap that is one
+              point wider does.
+            tests:
+              - LayoutSubsystem_TextFidelity_ContentsNumberGapAtItsOwnColumn_LaysOutAsBefore
+
+          - id: PrintMark-Layout-TextFidelityContentsDefaults
+            title: >-
+              The Layout subsystem shall lay out the table of contents and the pages after it exactly as before for a
+              theme that states the leader character, the indent of each level, the gap before the page label, and the
+              connector none at their default values.
+            justification: |
+              The settings of the contents share the code of the old behavior; stating a default must give the same
+              page as saying nothing.
+            tests:
+              - LayoutSubsystem_TextFidelity_ContentsDefaultsRestated_LaysOutAsBefore
 
           - id: PrintMark-Layout-TextFidelitySignatoryDefaults
             title: >-
@@ -1323,3 +1384,67 @@ sections:
               A misspelled column must be found, and must not flood the report with one message for each empty group.
             tests:
               - LayoutSubsystem_SignatoryEmptyText_Columns_ReportedOnceWhenNotDrawnAndIgnoredInTheStackedLayout
+
+          - id: PrintMark-Layout-StackedRowGap
+            title: >-
+              The Layout subsystem shall set the second and every later row template of a signer block of the stacked
+              layout the row gap of the theme below the row before it (a template that is left out adding none), keep
+              the signer gap above the first row of the next signer, lay out the page as before for a gap of 0, and
+              ignore the gap in the table layout.
+            justification: |
+              The rows of a signature block are set apart by a stated distance, while a theme without the key and the
+              table of signers keep the page they always had.
+            tests:
+              - LayoutSubsystem_StackedSignatories_RowGap_SpacesTheRowsOfASignerAndTheTableIgnoresIt
+            children:
+              - PrintMark-BlockLayouter-StackedRowGap
+
+          - id: PrintMark-Layout-SmallCaps
+            title: >-
+              The Layout subsystem shall draw the lower case letters of the text of a style with small capitals (a
+              heading, a paragraph, a table cell, a caption, a span, an entry of the contents, a stacked signer row with
+              lines, a cell of the header and footer, and a text layer) as capitals at the small size of the style, all
+              other characters at the full size, and break, justify, and align the lines by the drawn widths.
+            justification: |
+              Small capitals are a look of the text, not a different text; a line must neither leave its box nor leave
+              room unused for the width of the text at the full size.
+            tests:
+              - LayoutSubsystem_SmallCaps_HeadingsParagraphsTablesCaptionsSpansAndContents_DrawCapitalsAtTheSmallSize
+              - LayoutSubsystem_SmallCaps_LongParagraph_WrapsByTheDrawnWidthAndKeepsWordsWhole
+              - LayoutSubsystem_SmallCaps_HeaderFooterCellsAndTextLayers_DrawCapitalsAtTheSmallSize
+              - LayoutSubsystem_StackedSignatories_SmallCaps_SplitTheRowsWithLinesAndThoseWithout
+            children:
+              - PrintMark-LineBreaker-SmallCaps
+              - PrintMark-BlockLayouter-SmallCaps
+              - PrintMark-PageLayerPainter-SmallCaps
+
+          - id: PrintMark-Layout-KeepSpaceAtTop
+            title: >-
+              The Layout subsystem shall keep the space before a block whose style says so above its first row when that
+              row is the first of a page, however the page began (a heading that starts a page, a part that starts a new
+              page, or the flow of the text), count that space in the room of the page (so that the page breaks earlier
+              by the room that the space takes) and in the alignment of its content (centered or at the bottom of the
+              page), and not apply it to any row that is not the first of its block.
+            justification: |
+              The space above a heading is part of its design; dropping it at the top of a page would make the pages
+              that a heading begins look unlike the others.
+            tests:
+              - LayoutSubsystem_KeepSpaceAtTop_PagesThatABlockBegins_KeepTheSpaceBeforeIt
+              - LayoutSubsystem_KeepSpaceAtTop_AlignmentAndTightPage_CountTheKeptSpaceOnTheFirstRowOnly
+            children:
+              - PrintMark-BlockLayouter-TopSpace
+              - PrintMark-Paginator-TopSpace
+
+          - id: PrintMark-Layout-FidelityPolishDefaults
+            title: >-
+              The Layout subsystem shall lay out every page exactly as before for a theme that states the leader as a
+              map without a spacing, the glyph connector with its style, the variant normal at the default small
+              capitals size, no kept space at the top, and a row gap of 0 at their default values.
+            justification: |
+              The new settings share the code of the old behavior; this is the proof that stating a default is the same
+              as saying nothing. The effect of each setting when it is not at its default is the subject of the
+              requirement of that setting.
+            tests:
+              - LayoutSubsystem_FidelityPolish_DefaultsRestated_LaysOutAsBefore
+            children:
+              - PrintMark-BlockLayouter-FidelityPolishDefaults

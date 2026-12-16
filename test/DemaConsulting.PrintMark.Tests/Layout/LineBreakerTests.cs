@@ -636,4 +636,259 @@ public class LineBreakerTests
         Assert.Equal([0.8, 0], mixed[0].Segments.Select(segment => segment.Style.LetterSpacing));
         Assert.Equal(Width("beta"), mixed[0].Segments[1].Width, 6);
     }
+
+    /// <summary>
+    ///     Creates the style of small capitals in the plain test style.
+    /// </summary>
+    /// <param name="scale">The size of the small capitals as a multiple of the size of the text.</param>
+    /// <returns>The style.</returns>
+    private static RunStyle Caps(double scale = TextStyle.DefaultSmallCapsSize) => Style() with { SmallCaps = true, SmallCapsSize = scale };
+
+    /// <summary>
+    ///     Measures a text as small capitals draw it: the sum of the widths of its pieces, each at its own size.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="style">The style; small capitals of the default size when omitted.</param>
+    /// <returns>The width in points.</returns>
+    private static double CapsWidth(string text, RunStyle? style = null) =>
+        SmallCaps.Split(text, style ?? Caps()).Sum(piece => piece.Style.Measure(piece.Text));
+
+    /// <summary>
+    ///     Proves that small capitals are made of lower case letters only: they become capitals at the small size, while
+    ///     capitals, digits, spaces, punctuation, and the sharp s keep their text and the full size, neighbors of the same kind
+    ///     are one piece, and no piece carries the flag.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_SmallCapsSplit_LowerCaseOnly_BecomesSmallCapitalsAndTheRestKeepsItsSize()
+    {
+        // Arrange
+        var plain = Style();
+        var small = plain with { Size = 11 * 0.8 };
+
+        // Act
+        var pieces = SmallCaps.Split("Pear tree 42, \u00DF!", Caps());
+        var scaled = SmallCaps.Split("ab C", Caps(0.6));
+        var capitals = SmallCaps.Split("ABC 12", Caps());
+
+        // Assert: "P" and the punctuation are full size, the lower case letters are capitals at 80% of 11 points
+        Assert.Equal([("P", plain), ("EAR", small), (" ", plain), ("TREE", small), (" 42, \u00DF!", plain)], pieces);
+        Assert.All(pieces, piece => Assert.False(piece.Style.SmallCaps));
+        Assert.Equal(11 * 0.8, pieces[1].Style.Size);
+        Assert.Equal(TextStyle.DefaultSmallCapsSize, pieces[1].Style.SmallCapsSize);
+
+        // Assert: the size follows the small capitals size, and a text of capitals and digits is one full size piece
+        Assert.Equal([("AB", plain with { Size = 11 * 0.6 }), (" C", plain)], scaled);
+        Assert.Equal([("ABC 12", plain)], capitals);
+    }
+
+    /// <summary>
+    ///     Proves that the style without small capitals gives the text and the style back as they are (one piece, none for no
+    ///     text), whatever the small capitals size says, and that no text gives no pieces with small capitals either.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_SmallCapsSplit_FlagOffOrEmptyText_ReturnsTheInput()
+    {
+        // Arrange
+        var off = Style() with { SmallCapsSize = 0.6 };
+
+        // Act
+        var same = SmallCaps.Split("Pear tree", off);
+        var none = SmallCaps.Split(string.Empty, off);
+        var noneOn = SmallCaps.Split(string.Empty, Caps());
+
+        // Assert
+        var piece = Assert.Single(same);
+        Assert.Equal("Pear tree", piece.Text);
+        Assert.Same(off, piece.Style);
+        Assert.Empty(none);
+        Assert.Empty(noneOn);
+        Assert.False(new RunStyle(off.Face, 11, off.Color, false, false, null, null).SmallCaps);
+        Assert.Equal(TextStyle.DefaultSmallCapsSize, new RunStyle(off.Face, 11, off.Color, false, false, null, null).SmallCapsSize);
+        Assert.Throws<ArgumentNullException>(() => SmallCaps.Split(null!, off));
+        Assert.Throws<ArgumentNullException>(() => SmallCaps.Split("a", null!));
+    }
+
+    /// <summary>
+    ///     Proves that a lower case letter whose capital the face cannot show stays as it is at the full size, that a character
+    ///     outside the basic plane (a surrogate pair) is one character that is never cut in two, whether it has a capital
+    ///     or not, and that the pieces keep every character of the text.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_SmallCapsSplit_CapitalTheFaceCannotShowAndSurrogatePairs_StayWholeAndFullSize()
+    {
+        // Arrange: U+0250 has a capital (U+2C6F) that Liberation Sans lacks; U+10428 is a cased letter outside the basic plane whose capital it lacks
+        var plain = Style();
+        var small = plain with { Size = 11 * 0.8 };
+        const string astralLetter = "\U00010428";
+        Assert.True(plain.Face.CanShow(0x250));
+        Assert.False(plain.Face.CanShow(0x2C6F));
+
+        // Act
+        var turned = SmallCaps.Split("\u0250a", Caps());
+        var pair = SmallCaps.Split("a" + astralLetter + "b\U0001F600", Caps());
+
+        // Assert: the letter without a showable capital keeps its form and size, its neighbor becomes a capital
+        Assert.Equal([("\u0250", plain), ("A", small)], turned);
+
+        // Assert: the pair and the emoji are whole, at the full size, between the small capitals
+        Assert.Equal([("A", small), (astralLetter, plain), ("B", small), ("\U0001F600", plain)], pair);
+        Assert.Equal("A" + astralLetter + "B\U0001F600", string.Concat(pair.Select(piece => piece.Text)));
+    }
+
+    /// <summary>
+    ///     Proves that a title case letter (one whose invariant capital differs, like the Latin digraph Dz with a small z) is not a
+    ///     lower case letter: it stays as it is at the full size, while the lower case letters beside it become small capitals.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_SmallCapsSplit_TitleCaseLetter_StaysWholeAndFullSize()
+    {
+        // Arrange: U+01C5 is a title case letter whose invariant upper case, U+01C4, the face can show
+        var plain = Style();
+        var small = plain with { Size = 11 * 0.8 };
+        const string titleCased = "\u01C5";
+        Assert.False(System.Text.Rune.IsLower(new System.Text.Rune(0x1C5)));
+        Assert.NotEqual(new System.Text.Rune(0x1C5), System.Text.Rune.ToUpperInvariant(new System.Text.Rune(0x1C5)));
+        Assert.True(plain.Face.CanShow(0x1C4));
+
+        // Act
+        var pieces = SmallCaps.Split("a" + titleCased + "b", Caps());
+
+        // Assert: only the lower case letters become small capitals
+        Assert.Equal([("A", small), (titleCased, plain), ("B", small)], pieces);
+    }
+
+    /// <summary>
+    ///     Proves that a line breaks after a hyphen inside a word of small capitals and nowhere else in the word, even when the
+    ///     letters before it are small capitals and the dash begins another item, that the pieces of one word never
+    ///     separate, and that a minus sign does not become a break opportunity.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_Break_SmallCapsHyphenAndDashState_ArePerCharacterAcrossPieces()
+    {
+        // Arrange: a width that holds either part ("WELL-" and "KNOWN") but not both
+        var width = CapsWidth("known") + 1;
+
+        // Act
+        var hyphen = LineBreaker.Break([Run("well-known", Caps())], width, false);
+        var across = LineBreaker.Break([Run("ab", Caps()), Run("-cd", Caps())], CapsWidth("ab-") + 1, false);
+        var whole = LineBreaker.Break([Run("well-known", Caps())], 500, false);
+        var minus = LineBreaker.Break([Run("a -5", Caps())], CapsWidth("a -") + 0.5, false);
+
+        // Assert: the break is after the hyphen; the hyphen is a full size piece after the small capitals of its part
+        Assert.Equal(["WELL-", "KNOWN"], Texts(hyphen));
+        Assert.Equal(["WELL", "-"], hyphen[0].Segments.Select(segment => segment.Text));
+        Assert.Equal([11 * 0.8, 11], hyphen[0].Segments.Select(segment => segment.Style.Size));
+        Assert.Equal([CapsWidth("well-"), CapsWidth("known")], hyphen.Select(line => line.Width));
+
+        // Assert: the dash that starts the second item still follows the letter that ended the first
+        Assert.Equal(["AB-", "CD"], Texts(across));
+        Assert.Equal(["WELL-KNOWN"], Texts(whole));
+        Assert.Equal(CapsWidth("well-known"), whole[0].Width, 9);
+
+        // Assert: a minus before a digit is no break opportunity, the pair moves to its own line
+        Assert.Equal(["A", "-5"], Texts(minus));
+    }
+
+    /// <summary>
+    ///     Proves that a word of small capitals is one unbreakable chunk: the lines break between words only, no line is wider
+    ///     than the width, each line is as wide as its pieces at their own sizes, the spaces are full size, and a word that is
+    ///     wider than a line is cut between characters and still fits.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_Break_SmallCapsWord_IsOneChunkAndNeverExceedsTheWidth()
+    {
+        // Arrange
+        var text = Words(30);
+        const string longWord = "supercalifragilistic";
+
+        // Act
+        var lines = LineBreaker.Break([Run(text, Caps())], 150, false);
+        var split = LineBreaker.Break([Run(longWord, Caps())], 40, false);
+        var single = LineBreaker.Break([Run("alpha bravo", Caps())], 500, false).Single();
+
+        // Assert: whole words, in order, on lines that fit; each line is as wide as its pieces
+        Assert.True(lines.Count > 3);
+        Assert.Equal(text.ToUpperInvariant(), string.Join(' ', Texts(lines)));
+        Assert.All(lines, line => Assert.True(line.Width <= 150.001, line.Text));
+        Assert.All(lines, line => Assert.Equal(CapsWidth(line.Text.ToLowerInvariant()), line.Width, 6));
+
+        // Assert: greedy, so the first word of the next line would not have fitted on the line before it
+        for (var i = 0; i < lines.Count - 1; i++)
+        {
+            var next = lines[i + 1].Text.Split(' ')[0];
+            Assert.True(lines[i].Width + CapsWidth(" " + next.ToLowerInvariant()) > 150.001, $"line {i}");
+        }
+
+        // Assert: the segments of a line are capitals at the small size and spaces at the full size, none with the flag
+        Assert.Equal(["ALPHA", " ", "BRAVO"], single.Segments.Select(segment => segment.Text));
+        Assert.Equal([11 * 0.8, 11, 11 * 0.8], single.Segments.Select(segment => segment.Style.Size));
+        Assert.All(single.Segments, segment => Assert.False(segment.Style.SmallCaps));
+        Assert.Equal(Style().Face.Measure("ALPHA", 11 * 0.8) + Width(" ") + Style().Face.Measure("BRAVO", 11 * 0.8), single.Width, 9);
+
+        // Assert: a word wider than the width is cut between characters, and every part fits
+        Assert.True(split.Count > 1);
+        Assert.Equal(longWord.ToUpperInvariant(), string.Concat(Texts(split)));
+        Assert.All(split, part => Assert.True(part.Width <= 40.001, part.Text));
+    }
+
+    /// <summary>
+    ///     Proves that the narrowest and the widest width of small capitals are those of the line breaker: the widest is the
+    ///     width of the line that <c>Break</c> makes, the narrowest the widest chunk (a word, or the part of a word up to a
+    ///     hyphen), so that a table column fits exactly what is drawn.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_NaturalWidths_SmallCaps_EqualTheWidthsOfBreak()
+    {
+        // Arrange
+        IInlineItem[] words = [Run("alpha bravo charlie", Caps())];
+        IInlineItem[] compound = [Run("well-known", Caps())];
+
+        // Act
+        var (min, max) = LineBreaker.NaturalWidths(words);
+        var (compoundMin, compoundMax) = LineBreaker.NaturalWidths(compound);
+        var line = LineBreaker.Break(words, 1000, false).Single();
+
+        // Assert
+        Assert.Equal(line.Width, max, 9);
+        Assert.Equal(CapsWidth("alpha bravo charlie"), max, 9);
+        Assert.Equal(CapsWidth("charlie"), min, 9);
+        Assert.True(min > CapsWidth("bravo"));
+        Assert.Equal(CapsWidth("well-known"), compoundMax, 9);
+        Assert.Equal(CapsWidth("known"), compoundMin, 9);
+    }
+
+    /// <summary>
+    ///     Proves that runs that differ in their small capitals are not merged into one segment (the flag, the size of the
+    ///     capitals, or the text that they split into differ), that pieces of the same size and style do merge, and that the
+    ///     style of a text without the variant gives the lines and widths that it always did.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_Break_RunsThatDifferInSmallCaps_DoNotMergeAndDefaultStyleIsUnchanged()
+    {
+        // Arrange
+        var plain = Style();
+
+        // Act
+        var mixed = LineBreaker.Break([Run("alpha ", plain), Run("beta", Caps())], 500, false).Single();
+        var sizes = LineBreaker.Break([Run("ab", Caps()), Run("cd", Caps(0.6))], 500, false).Single();
+        var merged = LineBreaker.Break([Run("ab", Caps()), Run("cd", Caps())], 500, false).Single();
+        var unchanged = LineBreaker.Break([Run("alpha beta", plain)], 500, false).Single();
+
+        // Assert: the plain run and the capitals stay apart, and the capitals are at the small size
+        Assert.NotEqual(plain, Caps());
+        Assert.NotEqual(Caps(), Caps(0.6));
+        Assert.Equal(["alpha ", "BETA"], mixed.Segments.Select(segment => segment.Text));
+        Assert.Equal([plain, plain with { Size = 11 * 0.8 }], mixed.Segments.Select(segment => segment.Style));
+        Assert.Equal(Width("alpha ") + Style().Face.Measure("BETA", 11 * 0.8), mixed.Width, 9);
+
+        // Assert: capitals of two sizes are two segments, capitals of one size are one
+        Assert.Equal(["AB", "CD"], sizes.Segments.Select(segment => segment.Text));
+        Assert.Equal([11 * 0.8, 11 * 0.6], sizes.Segments.Select(segment => segment.Style.Size));
+        Assert.Equal(["ABCD"], merged.Segments.Select(segment => segment.Text));
+
+        // Assert: the default style is one segment of its own style, as wide as the font says
+        Assert.Equal(["alpha beta"], unchanged.Segments.Select(segment => segment.Text));
+        Assert.Same(plain, unchanged.Segments[0].Style);
+        Assert.Equal(Width("alpha beta"), unchanged.Width, 9);
+    }
 }
