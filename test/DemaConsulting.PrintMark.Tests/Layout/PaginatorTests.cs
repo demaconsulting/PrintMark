@@ -277,6 +277,79 @@ public class PaginatorTests
     }
 
     /// <summary>
+    ///     Lays out a signatories part in the stacked layout (a name, a role, and a signature line for each signer) on pages
+    ///     whose content area is short.
+    /// </summary>
+    /// <param name="signers">The number of signers.</param>
+    /// <param name="margin">The top and bottom margin in points; the content area of a letter page is 792 less twice this.</param>
+    /// <returns>The layout.</returns>
+    private static PageLayout LayStackedSigners(int signers, double margin)
+    {
+        var theme = TableTestSupport.BindTheme(
+            "signatories:\n  layout: stacked\n  signer-gap: 10\n  groups: [{id: g, key: g, heading: Signers}]\n  rows: [\"{name}\", \"{role}\", \"{signature-line:20ch}\"]\n"
+            + $"page-templates:\n  default:\n    size: letter\n    margins: {{top: {margin}, bottom: {margin}, left: 72, right: 72}}\n",
+            out var diagnostics);
+        Assert.Empty(diagnostics);
+        var people = Enumerable.Range(1, signers).Select(n => (MetaValue)new MetaMap([new KeyValuePair<string, MetaValue>("name", new MetaScalar($"Name {n}")), new KeyValuePair<string, MetaValue>("role", new MetaScalar($"Role {n}"))]));
+        var metadata = MetaMap.Empty.With("title", new MetaScalar("Test")).With("g", new MetaList(people));
+        return Paginator.Paginate([new PartInput("sign", 0, null, false, Doc(Head(1, "Signatures"))) { Kind = PartKind.Signatories }], theme, FontLibrary.Default, metadata);
+    }
+
+    /// <summary>
+    ///     Counts the signature lines (the rules that are not the running rules) of a page.
+    /// </summary>
+    private static int SignatureLines(Page page) =>
+        page.Items.OfType<PlacedRule>().Count(rule => rule.Bounds.Width is > 20 and < 200 && rule.Bounds.Height < 2);
+
+    /// <summary>
+    ///     Proves that the rows of one stacked signer are kept on one page: when the next block does not fit the rest of a
+    ///     page the whole block (its name, role, and line) moves to the next page, the heading of the part and the heading of
+    ///     the group stay with the first block, no signer is lost, and every page holds as many lines as it holds names.
+    /// </summary>
+    [Fact]
+    public void Paginator_Paginate_StackedSignerBlock_MovesWholeToTheNextPageWhenItDoesNotFit()
+    {
+        // Arrange: a content area of 192 points holds the headings and two or three blocks
+        const int signers = 8;
+
+        // Act
+        var layout = LayStackedSigners(signers, 300);
+
+        // Assert
+        Assert.True(layout.PageCount > 2);
+        var names = layout.Pages.Select(page => ContentOf(page).Select(text => text.Text).Where(text => text.StartsWith("Name", StringComparison.Ordinal)).ToList()).ToList();
+        var roles = layout.Pages.Select(page => ContentOf(page).Select(text => text.Text).Where(text => text.StartsWith("Role", StringComparison.Ordinal)).ToList()).ToList();
+        Assert.Equal(Enumerable.Range(1, signers).Select(n => $"Name {n}"), names.SelectMany(page => page));
+        Assert.Equal(names.Select(page => page.Select(name => "Role" + name[4..]).ToList()), roles);
+        Assert.Equal(names.Select(page => page.Count), layout.Pages.Select(SignatureLines));
+        Assert.All(layout.Pages, page => Assert.NotEmpty(ContentOf(page)));
+        Assert.Equal(["Signatures", "Signers", "Name 1"], ContentOf(layout.Pages[0]).Take(3).Select(text => text.Text));
+        Assert.DoesNotContain(layout.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+    }
+
+    /// <summary>
+    ///     Proves that a signer block (or the headings with the first block) that is taller than the whole content area cannot
+    ///     be kept whole: the paginator breaks where the content stops fitting, never drops a row, keeps the order of the rows,
+    ///     and reports nothing, like any other chain of rows that cannot be broken and is taller than a page.
+    /// </summary>
+    [Fact]
+    public void Paginator_Paginate_StackedSignerBlockTallerThanThePage_SplitsAtTheFitPointWithoutLosingRows()
+    {
+        // Arrange: a content area of 40 points is shorter than the headings with the first block (and than a block)
+        const int signers = 2;
+
+        // Act
+        var layout = LayStackedSigners(signers, 376);
+
+        // Assert
+        Assert.True(layout.PageCount > 2);
+        Assert.Equal(["Signatures", "Signers", "Name 1", "Role 1", "Name 2", "Role 2"], ContentLines(layout));
+        Assert.Equal(signers, layout.Pages.Sum(SignatureLines));
+        Assert.All(layout.Pages, page => Assert.True(ContentOf(page).Count > 0 || SignatureLines(page) > 0));
+        Assert.DoesNotContain(layout.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+    }
+
+    /// <summary>
     ///     Proves that the panel of a code block continues on every page the block spans: the panels of the rows of a
     ///     page form one connected stretch that starts at the top of the content area on every page after the first.
     /// </summary>

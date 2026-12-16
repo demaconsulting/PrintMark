@@ -373,11 +373,12 @@ baseline of its first line, and the space between items stays `item-spacing` and
 `inline-code` styles the code that is written inside a line of text, with backticks. Without it a code span is in the
 font of `code` at 0.9 times the size of the text around it, in the color of that text, with no panel. `font` is a family
 (the family of `code` when not written), `color` is the color of the code, and `background` is the color of the panel
-behind it (`none` for no panel). `size` sets the size in points (1 to 400) whatever the size of the text around it, so a
-code span in a heading or in a small note keeps one size; `scale` (0.3 to 3) keeps the code a multiple of the size of
-the text around it, as the default does. A style can state `size` or `scale`, not both (`PM0012`). The line height of
-the line is still that of the paragraph or heading, so a code span that is larger than the text around it needs a
-paragraph with room.
+behind it (`none` for no panel; the panel is painted behind the code spans of the Markdown text, and `none` leaves the
+text around the code with the panel it has). `size` sets the size in points (1 to 400) whatever the size of the text
+around it, so a code span in a heading or in a small note keeps one size; `scale` (0.3 to 3) keeps the code a multiple
+of the size of the text around it, as the default does. A style can state `size` or `scale`, not both (`PM0012`). The
+line height of the line is still that of the paragraph or heading, so a code span that is larger than the text around it
+needs a paragraph with room.
 
 ### Tables
 
@@ -515,9 +516,21 @@ changes, and everything it does not state comes from the text around the span:
 | `size` | Points (1 to 400), or a multiple of the size of the text around it: `85%` or `0.85em` (10% to 1000%) |
 | `bold`, `italic` | `true` or `false`; `false` makes the regular face, also inside bold or italic text |
 | `color` | `#RRGGBB` or `$name` |
-| `background` | The color of a panel behind the text, like that of inline code; `none` clears it |
+| `background` | A panel color behind the text, as for inline code; `none` clears the panel around the span |
 | `text-transform` | `none`, `uppercase`, or `lowercase` |
-| `letter-spacing` | Points or another absolute length, or `em` of the size of the span; -5 to 50 points |
+| `letter-spacing` | A length from -5 to 50 points (a number is points), or `em` of the span size, -0.5 to 5 |
+
+A span that is inside text with a panel (for example inside another span that has a `background`) shows that panel
+unless it states its own `background`. A color gives the span a panel of its own, and `background: none` clears the
+panel of the surrounding text for the text of the span, so a class with `none` that is used inside a span with a panel
+leaves a gap in the panel; a class that does not state a `background` keeps the panel around it. A later theme layer or
+a page template that states a color for a class that said `none` makes it a panel again, and one that states `none` for
+a class with a color clears it.
+
+The limits of `letter-spacing` apply to the value as it is written: a length from -5 to 50 points, or an `em` from -0.5
+to 5, and anything outside is an error (`PM0012`). An `em` is then multiplied by the size of the span, and the spacing
+that results is held to -5 to 50 points when the text is set, so `5em` on a span of 20 points (100 points) is set at 50
+points and `-0.5em` on a span of 40 points (-20 points) at -5 points.
 
 A span changes the face, the size, the color, the panel, the capitals, and the spacing of its text and nothing else: the
 height of a line stays that of its paragraph or cell, so a span that is much larger than the text around it needs room.
@@ -533,8 +546,8 @@ states again changes only the keys that it gives (`none` removes the class). A h
 of the theme (as it does the names of styles), and a layer the classes of its own template. A class that is named in the
 text of a theme (a header or footer cell, a text layer, or the title, headings, and empty texts of the signatories) and
 defined nowhere is an error (`PM0012`) with the file and the line of the text; one that Markdown names is a warning
-(`PM0036`). A wrong value of a key is an error (`PM0012`) with the file and the line, and the value stays as the text
-around it has it.
+(`PM0036`). A wrong value of a key is an error (`PM0012`) with the file and the line, except a `font` that is neither
+bundled nor defined, which is `PM0018` like every other font family, and the value stays as the text around it has it.
 
 ### Custom Styles
 

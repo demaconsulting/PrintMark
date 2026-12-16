@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using DemaConsulting.PrintMark.Project;
 using DemaConsulting.PrintMark.Theming;
+using static DemaConsulting.PrintMark.Tests.Theming.SignatoryOptionChecks;
 
 namespace DemaConsulting.PrintMark.Tests.Theming;
 
@@ -2073,7 +2074,7 @@ public class ThemeBinderTests
         Assert.Equal(new SpanStyle("Liberation Serif", new SizeSpec(0.85, true), Transform: TextTransform.Uppercase, LetterSpacing: new SizeSpec(0.08, true)), theme.Spans["caps"]);
         Assert.Equal(new SpanStyle(Size: new SizeSpec(9, false), LetterSpacing: new SizeSpec(-0.5, false)), theme.Spans["tight"]);
         Assert.Equal(new SpanStyle(Size: new SizeSpec(1.2, true), Bold: false, LetterSpacing: new SizeSpec(0.2 * 72 / 25.4, false)), theme.Spans["big"]);
-        Assert.Equal(new SpanStyle(Transform: TextTransform.None), theme.Spans["off"]);
+        Assert.Equal(new SpanStyle(Transform: TextTransform.None, ClearBackground: true), theme.Spans["off"]);
         Assert.DoesNotContain("spans", theme.Styles.Keys);
         Assert.Empty(Baseline.Spans);
     }
@@ -2270,5 +2271,257 @@ public class ThemeBinderTests
         Bind("page-templates:\n  default:\n    layers:\n      - {id: r, kind: rule, content-gap: 4pt, box: {left: 0, right: 0, top: 10}}\n", layer);
         Assert.Contains(cell, d => d.Code == DiagnosticCodes.UnknownKey && d.Message.Contains("content-gap", StringComparison.Ordinal));
         Assert.Contains(layer, d => d.Code == DiagnosticCodes.UnknownKey && d.Message.Contains("content-gap", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Proves how the gap between the rule of a header or footer and the body is recovered when the layers of a theme
+    ///     write it: a gap that a layer does not write stays as the lower layer wrote it, a gap of zero is a gap, and an
+    ///     invalid gap is one error (PM0012) with the file and line of the layer that wrote it and is not used, so that no
+    ///     gap is set and the layout default applies.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_RuleContentGap_LayeredThemes_AbsentZeroAndInvalid()
+    {
+        // Arrange: the lower layer writes a gap of 8 points on the header and nothing on the footer
+        const string lower = "page-templates:\n  default:\n    header:\n      rule: {content-gap: 8pt}\n      all: {left: A}\n    footer:\n      rule: {thickness: 1pt}\n      all: {left: B}\n";
+
+        // Act: a layer that does not write the gap, one that writes zero, and one that writes a wrong gap
+        var absentProblems = new List<Diagnostic>();
+        var absent = BindLayers([lower, "page-templates:\n  default:\n    header:\n      rule: {thickness: 2pt}\n"], absentProblems);
+        var zeroProblems = new List<Diagnostic>();
+        var zero = BindLayers([lower, "page-templates:\n  default:\n    header:\n      rule: {content-gap: 0}\n"], zeroProblems);
+        var invalidProblems = new List<Diagnostic>();
+        var invalid = BindLayers([lower, "page-templates:\n  default:\n    header:\n      rule: {content-gap: 4em}\n"], invalidProblems);
+
+        // Assert: absent keeps the gap of the lower layer, and the footer without a gap has none
+        Assert.Empty(absentProblems);
+        Assert.Equal(8, absent.Templates["default"].Header!.Rule!.ContentGap);
+        Assert.Null(absent.Templates["default"].Footer!.Rule!.ContentGap);
+
+        // Assert: zero is a gap
+        Assert.Empty(zeroProblems);
+        Assert.Equal(0, zero.Templates["default"].Header!.Rule!.ContentGap);
+
+        // Assert: the wrong gap is reported at the layer that wrote it and is not used
+        var error = Assert.Single(invalidProblems);
+        Assert.Equal((DiagnosticCodes.ProjectFileProblem, DiagnosticSeverity.Error, "layer2.yaml", 5), (error.Code, error.Severity, error.Source, error.Line ?? 0));
+        Assert.Contains("content-gap", error.Message, StringComparison.Ordinal);
+        Assert.Null(invalid.Templates["default"].Header!.Rule!.ContentGap);
+    }
+
+    /// <summary>
+    ///     Proves that a template that inherits a template with a gap on its header rule takes that gap when it writes none,
+    ///     that its own zero is a gap, and that its own wrong gap is one error with the line of the value and is not used.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_RuleContentGap_InheritedTemplate_AbsentZeroAndInvalid()
+    {
+        // Arrange
+        const string yaml = """
+            page-templates:
+              default:
+                header:
+                  rule: {content-gap: 8pt}
+                  all: {left: A}
+              plain:
+                inherits: default
+              flat:
+                inherits: default
+                header:
+                  rule: {content-gap: 0}
+              bad:
+                inherits: default
+                header:
+                  rule: {content-gap: wide}
+
+            """;
+
+        // Act
+        var diagnostics = new List<Diagnostic>();
+        var theme = Bind(yaml, diagnostics);
+
+        // Assert
+        var error = Assert.Single(diagnostics);
+        Assert.Equal((DiagnosticCodes.ProjectFileProblem, 16), (error.Code, error.Line ?? 0));
+        Assert.Equal(8, theme.Templates["default"].Header!.Rule!.ContentGap);
+        Assert.Equal(8, theme.Templates["plain"].Header!.Rule!.ContentGap);
+        Assert.Equal(0, theme.Templates["flat"].Header!.Rule!.ContentGap);
+        Assert.Null(theme.Templates["bad"].Header!.Rule!.ContentGap);
+    }
+
+    /// <summary>
+    ///     Proves that a class that a footer cell names is checked like the class of a header cell: an undefined class is
+    ///     an error (PM0012) with the file and the line of the cell text, a defined class and text without a span are not
+    ///     reported, and the cells of a list are each checked.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_SpanClasses_InFooterCells_UnknownIsErrorAndDefinedIsAccepted()
+    {
+        // Arrange
+        const string yaml = """
+            styles:
+              spans: {label: {bold: true}}
+            page-templates:
+              default:
+                footer:
+                  all:
+                    left: "[ok]{.label}"
+                    center: "[bad]{.gone_footer}"
+                    right: ["[x]{.label}", "[y]{.gone_cell}", "plain [z]"]
+
+            """;
+
+        // Act
+        var diagnostics = new List<Diagnostic>();
+        Bind(yaml, diagnostics);
+
+        // Assert: the two undefined classes only, each at the line of its text
+        Assert.Equal(2, diagnostics.Count);
+        Assert.All(diagnostics, d => Assert.Equal((DiagnosticSeverity.Error, DiagnosticCodes.ProjectFileProblem, Source), (d.Severity, d.Code, d.Source)));
+        Assert.Contains(diagnostics, d => d.Line == 9 && d.Message.Contains("'gone_footer'", StringComparison.Ordinal));
+        Assert.Contains(diagnostics, d => d.Line == 10 && d.Message.Contains("'gone_cell'", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Proves that a class that the title, the empty text, or a row template of the signatories names and that no style
+    ///     defines is an error (PM0012) with the file and the line of the text, that a defined class and text without a span
+    ///     are not reported.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_SpanClasses_SignatoryTitleAndEmptyText_UndefinedIsAnError()
+    {
+        // Arrange
+        const string yaml = """
+            signatories:
+              title: "[Sign]{.gone_title}"
+              groups:
+                - {id: a, heading: "[A]{.label}", empty: "[N/A]{.gone_empty}"}
+                - {id: b, heading: "plain [x]", empty: "none yet"}
+              rows: ["[R]{.gone_row} {name}"]
+            styles:
+              spans: {label: {bold: true}}
+
+            """;
+
+        // Act
+        var diagnostics = new List<Diagnostic>();
+        Bind(yaml, diagnostics);
+
+        // Assert
+        Assert.All(diagnostics, d => Assert.Equal((DiagnosticSeverity.Error, DiagnosticCodes.ProjectFileProblem, Source), (d.Severity, d.Code, d.Source)));
+        Assert.Equal([("gone_title", 3), ("gone_empty", 5), ("gone_row", 7)], diagnostics.Select(d => (Regex.Match(d.Message, "'([^']+)'", RegexOptions.None, TimeSpan.FromSeconds(5)).Groups[1].Value, d.Line ?? 0)).OrderBy(pair => pair.Item2).ToList());
+    }
+
+    /// <summary>
+    ///     Proves that the same undefined class named by two texts is reported for each text, also when the two texts are
+    ///     on one line of one file, that one text that names the class twice is one error, and that a page template that
+    ///     inherits the texts does not report them again.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_SpanClasses_SameUndefinedClassInTwoTexts_IsOneErrorForEachText()
+    {
+        // Arrange: two cells on line 5, a template that inherits them, and one text that names the class twice
+        const string yaml = """
+            page-templates:
+              default:
+                header:
+                  all: {left: "[a]{.nope}", right: "[b]{.nope}", center: "[c]{.nope} and [d]{.nope}"}
+              wide:
+                inherits: default
+
+            """;
+
+        // Act
+        var diagnostics = new List<Diagnostic>();
+        Bind(yaml, diagnostics);
+
+        // Assert: three texts, three errors at line 5, and none for the inheriting template
+        Assert.Equal(3, diagnostics.Count);
+        Assert.All(diagnostics, d => Assert.Equal((DiagnosticSeverity.Error, DiagnosticCodes.ProjectFileProblem, Source, 5), (d.Severity, d.Code, d.Source, d.Line ?? 0)));
+        Assert.All(diagnostics, d => Assert.Contains("'nope'", d.Message, StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Proves that a font family that a character style names and that neither is bundled nor defined is a font
+    ///     problem (PM0018) with the file and the line of the value, unlike every other wrong value of a style, which is
+    ///     PM0012, and that the style does not take the family.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_Spans_UnknownFont_IsPm0018WithFileAndLine()
+    {
+        // Arrange
+        const string yaml = "styles:\n  spans:\n    x:\n      bold: true\n      font: Comic Nowhere\n      size: 0.5\n";
+
+        // Act
+        var diagnostics = new List<Diagnostic>();
+        var theme = Bind(yaml, diagnostics);
+
+        // Assert: the font is PM0018 at its line, the size is PM0012 at its line, and the valid value is kept
+        var font = Assert.Single(diagnostics, d => d.Code == DiagnosticCodes.FontProblem);
+        Assert.Equal((DiagnosticSeverity.Error, Source, 6), (font.Severity, font.Source, font.Line ?? 0));
+        Assert.Contains("Comic Nowhere", font.Message, StringComparison.Ordinal);
+        var size = Assert.Single(diagnostics, d => d.Code == DiagnosticCodes.ProjectFileProblem);
+        Assert.Equal((Source, 7), (size.Source, size.Line ?? 0));
+        Assert.Equal(2, diagnostics.Count);
+        Assert.Null(theme.Spans["x"].Family);
+        Assert.True(theme.Spans["x"].Bold);
+    }
+
+    /// <summary>
+    ///     Proves the three states of <c>background</c> in a character style: <c>none</c> clears the panel of the
+    ///     surrounding text (and is not a color), a color is a panel (and ends a clear), and a class that says nothing about
+    ///     the background keeps what it started from, in the classes of a template over the classes of the theme and in
+    ///     the layers of a theme.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_Spans_BackgroundNone_IsAClearThatALaterColorResetsAndAnAbsentKeyKeeps()
+    {
+        // Arrange: one class of each state, and a template that restates them
+        const string yaml = """
+            styles:
+              spans:
+                clear: {background: none}
+                panel: {background: "#102030"}
+                silent: {bold: true}
+            page-templates:
+              default: {}
+              wide:
+                styles:
+                  spans:
+                    clear: {bold: true}
+                    panel: {background: none}
+                    silent: {background: "#405060"}
+
+            """;
+
+        // Act
+        var diagnostics = new List<Diagnostic>();
+        var theme = Bind(yaml, diagnostics);
+        var scoped = theme.Templates["wide"].ScopedTheme!;
+        var layerProblems = new List<Diagnostic>();
+        var restated = BindLayers(
+            [
+                "styles:\n  spans:\n    a: {background: none}\n    b: {background: \"#102030\"}\n",
+                "styles:\n  spans:\n    a: {background: \"#708090\"}\n    b: {background: none}\n"
+            ],
+            layerProblems);
+        var kept = BindLayers(["styles:\n  spans:\n    a: {background: none}\n", "styles:\n  spans:\n    a: {italic: true}\n"], layerProblems);
+
+        // Assert: the three states of the classes of the theme
+        Assert.Empty(diagnostics);
+        Assert.Equal((true, (Rgb?)null), (theme.Spans["clear"].ClearBackground, theme.Spans["clear"].Background));
+        Assert.Equal((false, (Rgb?)Rgb.FromHex("#102030")), (theme.Spans["panel"].ClearBackground, theme.Spans["panel"].Background));
+        Assert.Equal((false, (Rgb?)null), (theme.Spans["silent"].ClearBackground, theme.Spans["silent"].Background));
+
+        // Assert: a template that restates a class keeps a clear that it does not mention, clears a panel, and ends a clear with a color
+        Assert.Equal((true, (Rgb?)null, true), (scoped.Spans["clear"].ClearBackground, scoped.Spans["clear"].Background, scoped.Spans["clear"].Bold));
+        Assert.Equal((true, (Rgb?)null), (scoped.Spans["panel"].ClearBackground, scoped.Spans["panel"].Background));
+        Assert.Equal((false, (Rgb?)Rgb.FromHex("#405060"), true), (scoped.Spans["silent"].ClearBackground, scoped.Spans["silent"].Background, scoped.Spans["silent"].Bold));
+
+        // Assert: in the layers of a theme the upper layer wins, and a layer that says nothing keeps the clear
+        Assert.Empty(layerProblems);
+        Assert.Equal((false, (Rgb?)Rgb.FromHex("#708090")), (restated.Spans["a"].ClearBackground, restated.Spans["a"].Background));
+        Assert.Equal((true, (Rgb?)null), (restated.Spans["b"].ClearBackground, restated.Spans["b"].Background));
+        Assert.Equal((true, true), (kept.Spans["a"].ClearBackground, kept.Spans["a"].Italic));
     }
 }

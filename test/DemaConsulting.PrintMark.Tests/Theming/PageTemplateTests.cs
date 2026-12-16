@@ -660,6 +660,28 @@ public class PageTemplateTests
     }
 
     /// <summary>
+    ///     Proves that a list of level gaps holds one to six lengths: six are accepted (and the last serves a seventh level),
+    ///     seven are rejected, and an empty list is rejected.
+    /// </summary>
+    [Fact]
+    public void PageTemplate_LevelGaps_OneToSixLengths_AreAcceptedAndOtherCountsRejected()
+    {
+        // Act
+        var one = new LevelGaps([10]);
+        var six = new LevelGaps([1, 2, 3, 4, 5, 6]);
+
+        // Assert
+        Assert.Equal(6, LevelGaps.MaxLevels);
+        Assert.Equal([10d], one.Values);
+        Assert.Equal([1d, 2d, 3d, 4d, 5d, 6d], six.Values);
+        Assert.Equal(6, six.For(7));
+        var seven = Assert.Throws<ArgumentException>(() => new LevelGaps([1, 2, 3, 4, 5, 6, 7]));
+        Assert.Equal("values", seven.ParamName);
+        Assert.Throws<ArgumentException>(() => new LevelGaps(Enumerable.Repeat(1d, 20)));
+        Assert.Throws<ArgumentException>(() => new LevelGaps([]));
+    }
+
+    /// <summary>
     ///     Proves that a rule has no gap to the content unless one is given, so that the space of the rule that layout has
     ///     always left stays the default, and that a gap of zero is a gap.
     /// </summary>

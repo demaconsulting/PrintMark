@@ -69,7 +69,7 @@ The diagnostics that the unit reports:
 | `PM0012` (`ProjectFileProblem`) | Error | A wrong value: out of range, not a choice, wrong shape, bad name |
 | `PM0013` (`UnknownKey`) | Warning | A key that is not known, in the file that holds it, with its line and a hint |
 | `PM0017` (`LaterFeature`) | Warning | A key that a later release honors (only `content.columns`) |
-| `PM0018` (`FontProblem`) | Error | A font family that is neither bundled nor defined under `fonts` |
+| `PM0018` (`FontProblem`) | Error | A font family that is neither bundled nor defined under `fonts` (spans too) |
 | `PM0020` (`ThemeCycle`) | Error | Page templates that inherit each other |
 | `PM0023` (`UnknownTemplate`) | Error | A template that inherits a template that is not defined |
 
@@ -115,8 +115,11 @@ word that is left when the header or footer is read (the `default` template, a t
 parent that says `none` for the slot, or a parent that has no such slot) is a `PM0012` error at its own node and gives
 no header or footer. The `Theme` keeps its own read-only copies of the dictionaries and lists that it is given, so the
 binder adds the styles of the table of contents to its dictionary of styles before it hands that dictionary to the theme
-for the last time. Because a template that inherits a template binds the problems of its parent again, `Bind` removes
-duplicate diagnostics that it added, keeping the first of each.
+for the last time. Because a template that inherits a template binds the problems of its parent again, the binder
+reports a problem once for each node of the tree (`YamlBinder.OncePerNode`): the same message at the same node is not
+reported again, so a template that inherits the header of its parent does not repeat the problem of the parent, while
+two problems at two nodes of one line (two texts that name the same undefined class) are both reported. A value-based
+removal of duplicates would merge those two and is not used.
 
 The table of contents keys are read with the navigation section and the styles. `ReadNavigation` reads `page-numbers`
 (true or false), `indent` (the step between levels, a number from 0 to 200), and the `connector` (`ReadTocConnector`:
@@ -155,24 +158,53 @@ keys. `size` (points, from 1 to 400) and `scale` (from 0.3 to 3) exclude each ot
 `scale` and both are ignored; a `scale` alone clears an absolute size that an earlier layer wrote. `color` is read like
 every color, and `background` may be `none`, which removes the panel. `ReadList` reads `line-height` (0.5 to 5), unset
 when it is not written. `ReadSlotRule` takes a flag that allows `content-gap` (0 to 200 points, absolute): only the
-rule of a header or footer passes it, so the rule of a cell and the rule layer report the key as unknown.
+rule of a header or footer passes it, so the rule of a cell and the rule layer report the key as unknown. A gap that is
+not written, or that is wrong, is bound as unset (null), so that the layout default of 3 points applies, and a gap of
+zero is bound as zero. Because the layers of a theme and a template with the template it inherits are merged key by
+key before the binder reads one tree, a wrong value of a higher layer replaces the gap of the lower layer in that tree:
+the wrong value is reported at the file and line of the layer that wrote it, and the gap is unset (the default), not
+the gap of the lower layer.
 
 `ReadStyles` binds `spans` as a style of its own (`ReadSpans`): one map for each class, applied over the classes that
 the theme has so far (so a page template changes a class value by value, and `none` removes it); a class name that is
 not a letter followed by letters, digits, underscores, and hyphens is `PM0012` at its value and left out, and so is a
-class that is not a map. `ReadSpan` reads the keys `font` (through `CheckFamily`, so an unknown family is `PM0018`),
-`size`, `bold`, `italic`, `color`, `background` (`none` clears the panel), `text-transform` (through `ReadTransform`; a
-wrong value leaves the transform of the class unset), and `letter-spacing`, and reports an unknown key as `PM0013`.
+class that is not a map. `ReadSpan` reads the keys `font` (through `CheckFamily`, so an unknown family is `PM0018`, not
+`PM0012`, like every other font family), `size`, `bold`, `italic`, `color`, `background`, `text-transform` (through
+`ReadTransform`; a wrong value leaves the transform of the class unset), and `letter-spacing`, and reports an unknown
+key as `PM0013`. `background` is read in three states over the baseline of the class (the class it replaces, or the
+lower layer): `none` sets `SpanStyle.ClearBackground` and no color, a color sets the color and ends a clear, and a
+background that is not written keeps both of the baseline, so that a later layer can end a clear with a color and a
+class that says nothing keeps it.
 `ReadSpanLength` reads a `size` as points from 1 to 400, an absolute length converted to points, or `em` or a percentage
 (a multiple from 0.1 to 10), and a `letter-spacing` as an absolute length from -5 to 50 points or an `em` (a multiple of
 the size of the span, from -0.5 to 5; a percentage is refused), keeping the value as a `SizeSpec` because the reference
-is not known when the theme is read; any other value is `PM0012` at the node and the value stays unset. The classes that
+is not known when the theme is read; any other value is `PM0012` at the node and the value stays unset. The range
+applies to the value as written; the layout holds the spacing that an `em` resolves to to -5 to 50 points when the text
+is set (`BlockLayouter.ApplySpan`). The classes that
 a text names are checked by `CheckSpanClasses`: the text of every header and footer cell (`ReadCell`, against the theme
 that `ReadSlotSet` was given, which is the theme without the styles of the template), every entry of a text layer and
 the title of a signatories layer (against the theme of the template, which includes its own classes), and the title,
-group headings, and empty texts of the theme-level signatories (collected while the signatories are read and checked
-once the styles are known, because they are read first) are split with `FieldTemplate.SplitSpans`, and each class that
-the theme does not define is `PM0012` at the node of the text, once for each text.
+group headings, empty texts, and row templates of the theme-level signatories (collected while the signatories are
+read and checked once the styles are known, because they are read first) are split with `FieldTemplate.SplitSpans`, and
+each class that the theme does not define is `PM0012` at the node of the text, once for each text (a text that names the
+class twice is one error; the check does not look at text without a span).
+
+The signatories keys are read by `ReadSignatories` over `SignatoryStyle.Default`: the baseline of every key that is not
+written, or whose value is wrong, is the default, because the layers are merged before the binder reads. `layout` is
+`table` or `stacked` (`ReadSignatoryLayout`). `rows` (`ReadSignatoryRows`) is a list of one to eight texts; each is
+checked for a line token (`SignatoryLineToken.TryParse`: `signature-line` or `date-line`, with `:44ch`, 1 to 200
+characters, or an absolute length of 1 to 2000 points; a percentage, an `em`, zero, a fraction of characters, or text is
+a problem that is reported at the node of the row), and the list is discarded when any row is wrong (the built-in four
+rows apply). An undefined span class in a row is reported by the class check and does not discard the list. `row-style`
+is read as text and is not looked up in the binder (the layout resolves `body`, `h1` to `h6`, and the styles of the
+theme, and warns `PM0032` for a name it cannot resolve). `signer-gap` (0 to 200 points), `line.length` (1 to 2000
+points), `line.drop` (0 to 20 points), and the insets of `empty-text` (0 to 400 points) go through `AbsolutePoints`,
+which refuses `%` and `em` (`PM0012`), and each wrong value leaves the default of its key. `line.style` is `rule` or
+`underscore` (`ReadSignatoryLineStyle`). `empty-text` (`ReadEmptyText`) reads `align` (`left`, `center`, or `right`),
+`inset` (one length for both sides, or a map whose `left` and `right` default to zero when one is not written), and
+`columns` (exactly two non-empty field names). A `signatories` layer reads `layout` and `rows` with the same readers
+(`ReadSignatoriesLayer`) and checks the classes of its rows against the theme of its template at once. A key under
+`line` or `empty-text` that is not known is `PM0013`.
 
 The table options are read by `ReadTable`, which keeps the value of the baseline style for every key that is not written
 or is wrong. `borders` accepts `horizontal` (the default), `grid`, `box`, `vertical`, and `none` (the message names all

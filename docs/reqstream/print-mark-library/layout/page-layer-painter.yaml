@@ -131,7 +131,8 @@ sections:
                 title: >-
                   The PageLayerPainter shall draw the signatory blocks of the document in the box of a signatories layer
                   as content of the document, with the groups, columns, anchors, and title that the layer selects and an
-                  optional border, and shall leave out and report the rows that do not fit a box that has a height.
+                  optional border, and shall leave out and report what does not fit a box that has a height (the rows
+                  that do not fit of the table layout, whole signer blocks of the stacked layout).
                 justification: |
                   A cover or approval page carries the signature lines in a designed place; a box that is too small must
                   be reported instead of silently hiding signers.
@@ -359,6 +360,7 @@ sections:
                   lose a class; the text must still be drawn and the loss must be said.
                 tests:
                   - PageLayerPainter_Paint_SpanClassNotDefined_IsReportedAndDrawnPlain
+                  - PageLayerPainter_Paint_TextLayerUndefinedClass_IsReportedOnceAndDrawnPlain
 
               - id: PrintMark-PageLayerPainter-StackedSignatoryLayer
                 title: >-
@@ -369,3 +371,28 @@ sections:
                   A cover shows a shorter block than the signatories part; the layer must not depend on the part.
                 tests:
                   - PageLayerPainter_SignatoriesLayer_StackedOverride_LaysOutRowsWhilePartStaysATable
+
+              - id: PrintMark-PageLayerPainter-StackedSignatoryLayerOverflow
+                title: >-
+                  The PageLayerPainter shall, when the box of a stacked signatories layer has a height that cannot hold
+                  every signer, keep only the signer blocks that fit completely (with their rows, and the group heading
+                  with the first block), leave out every other block and every row of it, draw nothing of the layer when
+                  not even the first block fits, and report that the blocks do not fit (a warning, PM0022).
+                justification: |
+                  A signer block that is drawn in part cannot be signed and hides who is still to sign; the report tells
+                  the author to make the box taller or to use a part, which continues on the next page.
+                tests:
+                  - PageLayerPainter_SignatoriesLayer_StackedBoxTooShort_KeepsWholeSignerBlocksOnly
+                  - PageLayerPainter_SignatoriesLayer_StackedBoxTooShortForOneBlock_DrawsNothingAndReports
+
+              - id: PrintMark-PageLayerPainter-ScopedTemplateStyles
+                title: >-
+                  The PageLayerPainter shall set the cells of the header and footer of a page template that has styles
+                  of its own with those styles (the cell style, its size and letter spacing, and the character styles of
+                  its classes) over the styles of the theme, and reserve at the page edge the height that the text in
+                  those styles needs.
+                justification: |
+                  The look of a page that has a template of its own is described by that template; its running text must
+                  not fall back to the styles of the theme or report a class that the template defines.
+                tests:
+                  - PageLayerPainter_Paint_ScopedTemplateStyles_DecideHeaderFooterCellsAndReservedHeight

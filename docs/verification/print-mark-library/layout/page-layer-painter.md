@@ -153,6 +153,14 @@ that is not identical to a row aligned at the top is a failure.
   (`PrintMark-PageLayerPainter-SpanClassUnknown`): a theme that lost its classes after binding gives one warning
   (`PM0036`) for each class used in the header, whatever the number of pages, and the text is drawn in the style of its
   cell.
+- `PageLayerPainter_Paint_TextLayerUndefinedClass_IsReportedOnceAndDrawnPlain`
+  (`PrintMark-PageLayerPainter-SpanClassUnknown`): a text layer with the class `ghost` in two entries, bound with the
+  class and then without it, gives one warning (`PM0036`) naming the class and draws the words of both entries plain.
+- `PageLayerPainter_Paint_ScopedTemplateStyles_DecideHeaderFooterCellsAndReservedHeight`
+  (`PrintMark-PageLayerPainter-ScopedTemplateStyles`): a template with a cell style of 50 points and 2 points of spacing
+  and its own color for a class gives header and footer cells of that size, spacing, and color with no report, the same
+  template without its own styles gives the style and color of the theme, and the larger header height pushes the first
+  body line lower.
 - `PageLayerPainter_Paint_ThemeConstants_ExpandInImageSourceConditionAndText`: a theme with constants lays out a page
   whose image layer reads its source as `{theme.logo}.png` (the constant names the tall picture, which is drawn 50 by
   100 points contained in a square box), whose layer with the condition `{theme.show}` is drawn, whose layer with the
@@ -171,3 +179,12 @@ that is not identical to a row aligned at the top is a failure.
   signature anchors of the signers numbered over the document (no date anchor, since its rows have no date line), no
   table cell for the layer, while the signatories part of the same document is the table with its header and the same
   number for the approver, with no diagnostic and no accessibility finding.
+- `PageLayerPainter_SignatoriesLayer_StackedBoxTooShort_KeepsWholeSignerBlocksOnly`
+  (`PrintMark-PageLayerPainter-StackedSignatoryLayerOverflow`): of three stacked signers a box that holds the names and
+  roles of two but not the line of the second draws the heading and the first signer (name and role) and nothing of the
+  second (not its name or role), and reports one text overflow warning that says that signer blocks that do not fit
+  completely are left out; the same layer without a height draws all three and reports nothing.
+- `PageLayerPainter_SignatoriesLayer_StackedBoxTooShortForOneBlock_DrawsNothingAndReports`
+  (`PrintMark-PageLayerPainter-StackedSignatoryLayerOverflow`): a box that holds only the heading and the name of the
+  first signer draws nothing of the layer (the body text of the page is untouched) and reports one text overflow
+  warning.

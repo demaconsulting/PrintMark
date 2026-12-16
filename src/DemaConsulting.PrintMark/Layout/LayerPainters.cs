@@ -205,6 +205,8 @@ internal static class LayerPainters
             return 0;
         }
 
+        // The styles of the template (its own 'styles') decide the text of its header and footer
+        context = Scoped(template, context);
         var rows = new[] { slots.Odd, slots.Even, slots.First }.Where(row => row is not null).Cast<SlotRow>().ToList();
         double height = 0;
         foreach (var row in rows)
@@ -543,6 +545,16 @@ internal static class LayerPainters
     }
 
     /// <summary>
+    ///     Gives the context the theme of a template: the theme with the <c>styles</c> of the template applied, or the theme
+    ///     of the document for a template that has none.
+    /// </summary>
+    /// <param name="template">The template.</param>
+    /// <param name="context">The shared context.</param>
+    /// <returns>The context whose theme resolves the styles and span classes of the template.</returns>
+    private static FurnitureContext Scoped(PageTemplate template, FurnitureContext context) =>
+        template.ScopedTheme is { } scoped && !ReferenceEquals(scoped, context.Theme) ? context with { Theme = scoped } : context;
+
+    /// <summary>
     ///     Finds the text style of a name, or the furniture style when the theme has no style of that name.
     /// </summary>
     /// <param name="name">The style name.</param>
@@ -597,6 +609,7 @@ internal static class LayerPainters
         List<PlacedItem> items)
     {
         var role = layer.IsFooter ? ItemRole.Footer : ItemRole.Header;
+        context = Scoped(template, context);
         var theme = context.Theme;
         var cells = new List<(SlotCell Cell, int Position, TextStyle Style, FontFace Face, List<CellLine> Lines)>();
         var position = 0;

@@ -233,9 +233,12 @@ Replace [the lamp model]{.placeholder} before you start, and read the [note]{.ca
 The class is a letter followed by letters, digits, underscores, and hyphens, and it names a character style under
 `styles.spans` of the theme, see *Themes*. The text of a span may hold emphasis, code spans, links, and other spans. A
 span works in paragraphs, headings, list items, table cells, and captions, and the same notation works in the text of
-headers, footers, and layers of a theme, see *Page Templates*. The words of the document are not changed: the markers
-are not part of the text that a reader, a search, the outline, or the anchor of a heading finds, so the heading
-`# Notes [on]{.caps} spans` has the anchor `#notes-on-spans`.
+headers, footers, and layers of a theme, see *Page Templates*. The markers are not part of the text: a reader, a search,
+the outline, and the anchor of a heading find the words without the brackets and braces, so the heading
+`# Notes [on]{.caps} spans` has the anchor `#notes-on-spans`. The look of a span may change the letters that are drawn,
+though: when the class sets a `text-transform` (for example capitals), the PDF file holds the transformed letters and a
+reader or a search that extracts the text from the file gets them, while the words that the anchor and the document
+model hold stay as written, see *Themes*.
 
 Text that only looks like a span stays text. A bracket without its braces, braces without a bracket, an empty pair of
 brackets, a space between the bracket and the braces, a class that is not valid, and a bracket that is written with a

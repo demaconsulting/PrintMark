@@ -20,7 +20,7 @@ internal static class GeneratedParts
     /// <param name="theme">The theme that gives the default title.</param>
     /// <returns>The document.</returns>
     public static Document Signatories(PartSpec part, Theme theme) =>
-        new([], [TitleHeading(part, part.Title ?? theme.Signatories.Title)]);
+        new([], [TitleHeading(part, part.Title ?? theme.Signatories.Title, true)]);
 
     /// <summary>
     ///     Builds the document of a revision history part: its heading and the table of revisions.
@@ -69,8 +69,25 @@ internal static class GeneratedParts
     ///     Makes the level-1 heading of a part, which is a destination like any heading (so the table of contents and the
     ///     outline list it).
     /// </summary>
-    private static Heading TitleHeading(PartSpec part, string title) =>
-        new(1, [new TextRun(title)], string.Empty, $"part:{part.Id}", 0);
+    /// <param name="part">The part.</param>
+    /// <param name="title">The title as written.</param>
+    /// <param name="spans">
+    ///     Whether the title may hold character styles <c>[text]{.class}</c>, which become <see cref="Span"/> inlines that
+    ///     layout styles with the theme; a title without one is a single text run, as before.
+    /// </param>
+    private static Heading TitleHeading(PartSpec part, string title, bool spans = false)
+    {
+        List<IInline> content = [];
+        foreach (var piece in spans ? FieldTemplate.SplitSpans(title) : [])
+        {
+            if (piece.Text.Length > 0)
+            {
+                content.Add(piece.Class is null ? new TextRun(piece.Text) : new Span(piece.Class, [new TextRun(piece.Text)]));
+            }
+        }
+
+        return new Heading(1, content.Count > 0 ? content : [new TextRun(title)], string.Empty, $"part:{part.Id}", 0);
+    }
 
     /// <summary>
     ///     Reads one revision: a map of values, or a plain text that is the description.

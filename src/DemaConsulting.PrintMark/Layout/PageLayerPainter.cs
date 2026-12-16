@@ -409,10 +409,19 @@ internal static class PageLayerPainter
                 cursor = next;
             }
 
+            // A signer block is whole or not at all: rows that stay with the next row (the rows of one stacked signer, a
+            // group heading) are not kept when the row they stay with is left out
+            while (kept.Count > 0 && kept[^1].KeepWithNext)
+            {
+                kept.RemoveAt(kept.Count - 1);
+            }
+
+            cursor = kept.Select((row, i) => row.Height + (i == 0 ? 0 : row.GapBefore)).Sum();
+
             context.Diagnostics.Add(new Diagnostic(
                 DiagnosticSeverity.Warning,
                 DiagnosticCodes.TextOverflow,
-                $"The signatory blocks of the layer '{layer.Id ?? "(unnamed)"}' of the page template '{template.Name}' do not fit its box ({area.Width.ToString("0.#", CultureInfo.InvariantCulture)} x {area.Height.ToString("0.#", CultureInfo.InvariantCulture)} pt); the rows that do not fit are left out. Make the box taller, or use a part of kind 'signatories', which continues on the next page.",
+                $"The signatory blocks of the layer '{layer.Id ?? "(unnamed)"}' of the page template '{template.Name}' do not fit its box ({area.Width.ToString("0.#", CultureInfo.InvariantCulture)} x {area.Height.ToString("0.#", CultureInfo.InvariantCulture)} pt); the signer blocks that do not fit completely are left out. Make the box taller, or use a part of kind 'signatories', which continues on the next page.",
                 null,
                 null));
             rows = kept;

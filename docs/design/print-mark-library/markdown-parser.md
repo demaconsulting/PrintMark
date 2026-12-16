@@ -142,7 +142,9 @@ Converts blocks recursively and inlines by a flat switch on the Markdig type. No
   inert when Markdig says it was escaped, and every other inline as one atom; an open bracket is written back as its
   characters, so the text inside takes part and the bracket is kept), `FindSpans` matches each `]` followed by a valid
   `{.class}` marker with the closest open `[` (an empty span and a bracket without a partner stay text, and spans may
-  nest), and `BuildSpans` converts the atoms, converting each other inline once and merging text as everywhere else.
+  nest; the `]` and every character of the marker, the braces, the dot, and the name, must be written without an escape,
+  so `[x]\{.c}`, `[x]{\.c}`, and `[x]{.c\}` are text, which the reader sees as `[x]{.c}`), and `BuildSpans` converts the
+  atoms, converting each other inline once and merging text as everywhere else.
   When no span is found nothing has been converted and the plain path runs. The pass works on the siblings of one
   container, so a span does not reach across the boundary of emphasis or a link, and the attributes after an image are
   still dropped. The anchor of a heading is made from the words without the markers (`AppendPlainText` skips them), so

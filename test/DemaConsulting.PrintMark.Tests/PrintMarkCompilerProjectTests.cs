@@ -1,6 +1,8 @@
 using System.Text.RegularExpressions;
 using DemaConsulting.FileScope;
 using DemaConsulting.PdfKit;
+using DemaConsulting.PrintMark.Project;
+using DemaConsulting.PrintMark.Theming;
 
 namespace DemaConsulting.PrintMark.Tests;
 
@@ -239,6 +241,70 @@ public class PrintMarkCompilerProjectTests
         Assert.Contains("Signatures", text, StringComparison.Ordinal);
         Assert.Contains(pdf.Elements, e => e.Type == "TD" && e.Text == "Carol Approver");
         Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves that the heading of a signatories part splits <c>[text]{.class}</c> in its title into span inlines (a title
+    ///     without a class stays one text run), and that a class the theme does not define is one warning (PM0036) that names
+    ///     the part and no line, because the generated heading has no line in a file, while a defined class is not reported.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_GeneratedParts_SignatoriesTitle_SplitsSpansAndReportsUnknownClass()
+    {
+        // Arrange
+        var theme = BuiltInTheme.Create(PageSize.Letter);
+        static PartSpec Part(string? title) =>
+            new("sign", PartKind.Signatories, null, null, PartStart.Next, "main", false, [], Title: title);
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "# Intro\n\nBody.\n");
+        Write(scratch, "theme.yaml", "printmark-theme: 1\nstyles:\n  spans:\n    label: {italic: true}\n");
+        const string project = "printmark: 1\ntheme: [theme.yaml]\nmetadata:\n  title: Guide\nparts:\n  - {id: a, files: [a.md]}\n  - {id: sign, kind: signatories, start: next, title: \"TITLE\"}\n";
+
+        // Act
+        var plain = GeneratedParts.Signatories(Part("Sign off"), theme);
+        var styled = GeneratedParts.Signatories(Part("[Sign]{.label} off"), theme);
+        var fallback = GeneratedParts.Signatories(Part(null), theme);
+        Write(scratch, "printmark.yaml", project.Replace("TITLE", "[Sign]{.label} off", StringComparison.Ordinal));
+        using var defined = Compile(scratch, out var definedResult);
+        Write(scratch, "printmark.yaml", project.Replace("TITLE", "[Oops]{.ghost} off", StringComparison.Ordinal));
+        using var unknown = Compile(scratch, out var unknownResult);
+
+        // Assert: the heading of the document
+        var plainHeading = Assert.IsType<Heading>(Assert.Single(plain.Blocks));
+        Assert.Equal("Sign off", Assert.IsType<TextRun>(Assert.Single(plainHeading.Content)).Text);
+        var styledHeading = Assert.IsType<Heading>(Assert.Single(styled.Blocks));
+        Assert.Collection(
+            styledHeading.Content,
+            first =>
+            {
+                var span = Assert.IsType<Span>(first);
+                Assert.Equal("label", span.ClassName);
+                Assert.Equal("Sign", Assert.IsType<TextRun>(Assert.Single(span.Content)).Text);
+            },
+            second => Assert.Equal(" off", Assert.IsType<TextRun>(second).Text));
+        Assert.Equal(theme.Signatories.Title, Assert.IsType<TextRun>(Assert.Single(Assert.IsType<Heading>(Assert.Single(fallback.Blocks)).Content)).Text);
+
+        // Assert: a defined class is not reported, an undefined class is one warning that names the part and no line
+        Assert.DoesNotContain(definedResult.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.Contains(defined.Elements, e => e.Type == "H1" && PdfReadback.Fold(e.Text) == "Sign off");
+        var report = Assert.Single(unknownResult.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.Equal((DiagnosticSeverity.Warning, DiagnosticCodes.SpanClassUnknown, "part:sign", null), (report.Severity, report.Code, report.Source, report.Line));
+        Assert.Contains("ghost", report.Message, StringComparison.Ordinal);
+        Assert.Contains(unknown.Elements, e => e.Type == "H1" && PdfReadback.Fold(e.Text) == "Oops off");
+        Assert.DoesNotContain("{.", unknown.AllText, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Compiles the project file of a scratch folder without compressing the streams.
+    /// </summary>
+    /// <param name="scratch">The scratch folder with <c>printmark.yaml</c>.</param>
+    /// <param name="result">Receives the compile result.</param>
+    /// <returns>The opened PDF file.</returns>
+    private static PdfReadback Compile(ScratchDirectory scratch, out CompileResult result)
+    {
+        var project = Load(scratch, "printmark.yaml");
+        Assert.False(project.HasErrors, string.Join("; ", project.Diagnostics.Select(d => d.Message)));
+        return PdfReadback.Open(new PrintMarkCompiler(new CompileOptions { CompressStreams = false }).Compile(project, out result));
     }
 
     /// <summary>

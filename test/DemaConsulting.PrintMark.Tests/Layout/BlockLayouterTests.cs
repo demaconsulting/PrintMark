@@ -621,6 +621,31 @@ public class BlockLayouterTests
     }
 
     /// <summary>
+    ///     Proves that a reused layouter reports a span class that the theme does not define again after Reset (the set of
+    ///     classes already reported belongs to the run), and not twice within one run.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Reset_AfterRun_ReportsAnUndefinedSpanClassAgain()
+    {
+        // Arrange
+        var layouter = new BlockLayouter(DefaultTheme(), FontLibrary.Default);
+        var document = Doc(ParaOf(new Span("ghost", [new TextRun("one")])), ParaOf(new Span("ghost", [new TextRun("two")])));
+
+        // Act
+        layouter.Layout(document);
+        var first = layouter.Diagnostics.Count(d => d.Code == DiagnosticCodes.SpanClassUnknown);
+        layouter.Reset();
+        var cleared = layouter.Diagnostics.Count;
+        layouter.Layout(document);
+        var second = layouter.Diagnostics.Count(d => d.Code == DiagnosticCodes.SpanClassUnknown);
+
+        // Assert
+        Assert.Equal(1, first);
+        Assert.Equal(0, cleared);
+        Assert.Equal(1, second);
+    }
+
+    /// <summary>
     ///     Proves that admonitions nested far deeper than the page is wide stay inside their enclosing box and the
     ///     content area: the minimum width of nested content never pushes it past the right edge of the box it is in.
     /// </summary>
@@ -1267,6 +1292,72 @@ public class BlockLayouterTests
         Assert.All(rows.Skip(1).SelectMany(row => row.Items.OfType<RowText>()), text => Assert.Equal(size * 1.6, text.Height, 6));
         Assert.Equal(4, rows.Count);
         Assert.All(plain, row => Assert.Equal(size * theme.Body.Text.LineHeight, row.Height, 6));
+    }
+
+    /// <summary>
+    ///     Proves that the background of the inline code style is drawn as a panel behind a code span in a paragraph, a
+    ///     heading, a list item, and a table cell, and in no other text, that a code span keeps the panel of the text around it
+    ///     (here a span with a panel) when the theme states none, that the panel color of the theme wins when it does, and that
+    ///     a code block is not given it.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_InlineCodeBackground_IsDrawnBehindCodeSpansOnlyAndFallsBackToTheSurroundingPanel()
+    {
+        // Arrange
+        var panel = Rgb.FromHex("#E8F0E0");
+        var themed = TableTestSupport.BindTheme("styles:\n  inline-code: {background: \"#E8F0E0\"}\n  spans:\n    ph: {background: \"#EEF3FB\"}\n", out var diagnostics);
+        var plain = TableTestSupport.BindTheme("styles:\n  spans:\n    ph: {background: \"#EEF3FB\"}\n", out _);
+        var markdown = "# Use `lane`\n\nKeep `pear` low and [`fig` here]{.ph} now.\n\n- Item `plum`\n\n| Fruit |\n|---|\n| `kiwi` |\n\n```text\nlet code = 1\n```\n";
+        var document = MarkdownParser.Parse([new MarkdownSource("t.md", markdown)]).Document;
+
+        // Act
+        var segments = TextsOf(Rows(document, themed)).SelectMany(text => text.Line.Segments).ToList();
+        var reference = TextsOf(Rows(document, plain)).SelectMany(text => text.Line.Segments).ToList();
+
+        // Assert: every code span has the panel, and nothing else has a panel but the span with its own
+        Assert.Empty(diagnostics);
+        var codeSpans = new[] { "lane", "pear", "plum", "kiwi" };
+        Assert.All(segments.Where(segment => codeSpans.Contains(segment.Text)), segment => Assert.Equal(panel, segment.Style.Background));
+        Assert.Equal(5, segments.Count(segment => segment.Style.Background == panel));
+        Assert.Equal(panel, segments.Single(segment => segment.Text == "fig").Style.Background);
+        Assert.Equal(Rgb.FromHex("#EEF3FB"), segments.Single(segment => segment.Text == " here").Style.Background);
+        Assert.Null(segments.Single(segment => segment.Text == "let code = 1").Style.Background);
+
+        // Assert: without a panel in the theme a code span has none, and inside a span with a panel it keeps that one
+        Assert.All(reference.Where(segment => codeSpans.Contains(segment.Text)), segment => Assert.Null(segment.Style.Background));
+        Assert.Equal(Rgb.FromHex("#EEF3FB"), reference.Single(segment => segment.Text == "fig").Style.Background);
+    }
+
+    /// <summary>
+    ///     Proves that an empty list item gets a row of its own whose height is the line height of the list style times the
+    ///     size of the item text (the line height of the body without one), that its marker is placed on the baseline of that
+    ///     row at the top of it, and that the row has no text but the marker.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_EmptyListItem_RowFollowsTheListLineHeightAndShowsItsMarker()
+    {
+        // Arrange
+        var themed = TableTestSupport.BindTheme("styles:\n  list: {line-height: 1.8}\n", out _);
+        var plain = DefaultTheme();
+        var list = new ListBlock(true, 1, true, [Item(), Item(Para("filled"))], Source, 1);
+
+        // Act
+        var tall = Rows(Doc(list), themed);
+        var normal = Rows(Doc(list), plain);
+
+        // Assert: one row for the empty item, with its marker, then the row of the next item
+        var size = plain.Body.Text.Size;
+        foreach (var (rows, lineHeight) in new[] { (tall, 1.8), (normal, plain.Body.Text.LineHeight) })
+        {
+            Assert.Equal(2, rows.Count);
+            Assert.Equal(size * lineHeight, rows[0].Height, 6);
+            var marker = Assert.Single(rows[0].Items.OfType<RowText>());
+            Assert.Equal("1.", marker.Line.Text);
+            Assert.Equal(StructureKind.Label, marker.Node.Kind);
+            Assert.Equal(0, marker.Top);
+            Assert.Equal(size * lineHeight, marker.Height, 6);
+            Assert.Equal(marker.Line.Segments[0].Style.Face.BaselineOffset(size, size * lineHeight), marker.Baseline, 6);
+        }
     }
 
     /// <summary>

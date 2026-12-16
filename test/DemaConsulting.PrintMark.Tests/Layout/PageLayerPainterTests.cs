@@ -1304,6 +1304,158 @@ public class PageLayerPainterTests
     }
 
     /// <summary>
+    ///     Proves that a text layer entry whose class is not defined when the page is painted is drawn as its plain text (the
+    ///     markers are not shown) and reported once (PM0036, a warning) with the name of the class, however often it is
+    ///     used, and that the entries are laid out as before.
+    /// </summary>
+    [Fact]
+    public void PageLayerPainter_Paint_TextLayerUndefinedClass_IsReportedOnceAndDrawnPlain()
+    {
+        // Arrange: a theme that was bound with the class and then lost it
+        const string layer = """
+            styles:
+              spans:
+                ghost: {bold: true}
+            page-templates:
+              default:
+                size: letter
+                margins: {top: 72, bottom: 72, left: 72, right: 72}
+                layers:
+                  - id: note
+                    kind: text
+                    box: {left: 72, width: 300, top: 72, height: 300}
+                    text:
+                      - "Alpha [beta]{.ghost} gamma"
+                      - "Again [delta]{.ghost}"
+            """;
+        var theme = TableTestSupport.BindTheme(layer, out var diagnostics);
+        var broken = theme with { Spans = new Dictionary<string, SpanStyle>() };
+
+        // Act
+        var layout = Lay(broken);
+        var lines = layout.Pages[0].Items.OfType<PlacedTextBlock>().Single().Lines;
+
+        // Assert
+        Assert.Empty(diagnostics);
+        var report = Assert.Single(layout.Diagnostics, d => d.Code == DiagnosticCodes.SpanClassUnknown);
+        Assert.Equal(DiagnosticSeverity.Warning, report.Severity);
+        Assert.Contains("'ghost'", report.Message, StringComparison.Ordinal);
+        Assert.Equal(["Alpha beta gamma", "Again delta"], lines.Select(line => line.Text));
+        Assert.All(lines.SelectMany(line => line.Runs), run => Assert.False(run.Face.Bold));
+    }
+
+    /// <summary>
+    ///     Proves that the header and footer of a page template that has styles of its own are set with those styles: the
+    ///     size and letter spacing of the cell style and the character style of a class that the template changes decide the
+    ///     cells, with no report, and the larger text reserves more room at the top, while the same template without them
+    ///     gives the cells of the theme and a higher body.
+    /// </summary>
+    [Fact]
+    public void PageLayerPainter_Paint_ScopedTemplateStyles_DecideHeaderFooterCellsAndReservedHeight()
+    {
+        // Arrange
+        const string slots = "    header: {all: {left: \"Orchard [Row]{.tint}\"}}\n    footer: {all: {left: \"Rev [A]{.tint}\"}}\n";
+        const string head = "page-templates:\n  default:\n    size: letter\n    margins: {top: 72, bottom: 72, left: 72, right: 72}\n";
+        const string global = "styles:\n  spans: {tint: {italic: true}}\n";
+        var scoped = TableTestSupport.BindTheme(global + head + "    styles:\n      furn: {size: 50, letter-spacing: 2}\n      spans: {tint: {color: \"#1F5FBF\"}}\n" + slots, out var diagnostics);
+        var plain = TableTestSupport.BindTheme(global + head + slots, out _);
+
+        // Act
+        var layout = Lay(scoped);
+        var reference = Lay(plain);
+
+        // Assert: the cells use the size and spacing of the template, and the class has the color of the template
+        Assert.Empty(diagnostics);
+        Assert.DoesNotContain(layout.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        var header = HeaderLines(layout.Pages[0])[0];
+        var footer = layout.Pages[0].Items.OfType<PlacedText>().Where(item => item.Role == ItemRole.Footer).OrderBy(item => item.Bounds.X).First();
+        Assert.Equal("Orchard Row", header.Text);
+        Assert.All(header.Runs.Concat(footer.Runs), run => Assert.Equal((50d, 2d), (run.Size, run.LetterSpacing)));
+        Assert.Equal([false, true], header.Runs.Select(run => run.Face.Italic));
+        Assert.Equal(Rgb.FromHex("#1F5FBF"), header.Runs[1].Color);
+        Assert.Equal(Rgb.FromHex("#1F5FBF"), footer.Runs[1].Color);
+
+        // Assert: the template without styles of its own sets the cells in the style of the theme, and the larger text of
+        // the template reserves more room, so that the body starts lower
+        var small = HeaderLines(reference.Pages[0])[0];
+        Assert.NotEqual(Rgb.FromHex("#1F5FBF"), small.Runs[1].Color);
+        Assert.True(header.Bounds.Height > small.Bounds.Height);
+        Assert.True(ContentOf(layout.Pages[0])[0].Bounds.Y > ContentOf(reference.Pages[0])[0].Bounds.Y);
+        Assert.DoesNotContain(reference.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+    }
+
+    /// <summary>
+    ///     Lays out a short part with a stacked signatories layer of three rows for each of three signers in a box of a stated
+    ///     height at the top of the page.
+    /// </summary>
+    /// <param name="height">The height of the box in points, or <see langword="null"/> for a box that grows with its content.</param>
+    /// <returns>The layout.</returns>
+    private static PageLayout LayStackedLayer(double? height)
+    {
+        var box = height is { } h ? $"box: {{left: 72, width: 300, top: 100, height: {h.ToString(System.Globalization.CultureInfo.InvariantCulture)}}}" : "box: {left: 72, width: 300, top: 100}";
+        var theme = TableTestSupport.BindTheme(
+            "signatories:\n  layout: stacked\n  signer-gap: 10\n  groups: [{id: g, key: g, heading: Signers}]\n  rows: [\"{name}\", \"{role}\", \"{signature-line:20ch}\"]\n"
+            + "page-templates:\n  default:\n    size: letter\n    " + Margins + "\n    layers:\n      - {id: sign, kind: signatories, " + box + "}\n",
+            out var diagnostics);
+        Assert.Empty(diagnostics);
+        var people = Enumerable.Range(1, 3).Select(n => (MetaValue)new MetaMap([new KeyValuePair<string, MetaValue>("name", new MetaScalar($"Name {n}")), new KeyValuePair<string, MetaValue>("role", new MetaScalar($"Role {n}"))]));
+        var metadata = MetaMap.Empty.With("title", new MetaScalar("Layers")).With("g", new MetaList(people));
+        return Paginator.Paginate([new PartInput("a", 0, null, false, Doc(Para("Body text.")))], theme, FontLibrary.Default, metadata);
+    }
+
+    /// <summary>
+    ///     Gets the text of the content lines of the first page that belong to the signatories layer (the lines in its box).
+    /// </summary>
+    private static List<string> LayerLines(PageLayout layout) =>
+        [.. layout.Pages[0].Items.OfType<PlacedText>().Where(item => item.Role == ItemRole.Content && item.Bounds.Y >= 99 && item.Bounds.X >= 71).Select(item => item.Text)];
+
+    /// <summary>
+    ///     Proves that a stacked signatories layer whose fixed-height box cannot hold every signer keeps the signers that fit
+    ///     completely, with every row of each, leaves out the next signer entirely (not even its first rows, which would
+    ///     fit), and reports that the blocks do not fit (PM0022, a warning), and that a box that grows with its content
+    ///     keeps every signer and reports nothing.
+    /// </summary>
+    [Fact]
+    public void PageLayerPainter_SignatoriesLayer_StackedBoxTooShort_KeepsWholeSignerBlocksOnly()
+    {
+        // Arrange: the second signer's name and role fit the box, the line below them does not
+        var full = LayStackedLayer(null);
+        var role2 = full.Pages[0].Items.OfType<PlacedText>().Single(item => item.Text == "Role 2");
+        var height = role2.Bounds.Bottom - 100 + 0.5;
+
+        // Act
+        var layout = LayStackedLayer(height);
+
+        // Assert: the whole box holds the heading and the first signer, and nothing of the second
+        Assert.Equal(["Signers", "Name 1", "Role 1", "Name 2", "Role 2", "Name 3", "Role 3"], LayerLines(full));
+        Assert.Equal(["Signers", "Name 1", "Role 1"], LayerLines(layout));
+        var report = Assert.Single(layout.Diagnostics, d => d.Code == DiagnosticCodes.TextOverflow);
+        Assert.Equal(DiagnosticSeverity.Warning, report.Severity);
+        Assert.Contains("signatory blocks", report.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(full.Diagnostics, d => d.Code == DiagnosticCodes.TextOverflow);
+    }
+
+    /// <summary>
+    ///     Proves that a stacked signatories layer whose fixed-height box cannot hold even the first signer draws nothing of
+    ///     the layer (no heading, no part of a block) and reports that the blocks do not fit.
+    /// </summary>
+    [Fact]
+    public void PageLayerPainter_SignatoriesLayer_StackedBoxTooShortForOneBlock_DrawsNothingAndReports()
+    {
+        // Arrange: room for the heading and the name of the first signer only
+        var full = LayStackedLayer(null);
+        var name1 = full.Pages[0].Items.OfType<PlacedText>().Single(item => item.Text == "Name 1");
+
+        // Act
+        var layout = LayStackedLayer(name1.Bounds.Bottom - 100 + 0.5);
+
+        // Assert
+        Assert.Empty(LayerLines(layout));
+        Assert.Contains(layout.Pages[0].Items.OfType<PlacedText>(), item => item.Text == "Body text.");
+        Assert.Single(layout.Diagnostics, d => d.Code == DiagnosticCodes.TextOverflow);
+    }
+
+    /// <summary>
     ///     Proves that a header with no span is placed exactly as before when the theme defines character styles that it does
     ///     not use: the same items, one run for each line, and no report.
     /// </summary>

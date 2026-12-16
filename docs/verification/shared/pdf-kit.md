@@ -149,7 +149,7 @@ across a space in the way PrintMark draws text. Tested by
 the CFF outline format and that it can be subset, kerns (`GPOS` pairs), and is saved as a `CIDFontType0C` subset, so
 that the whole file is far smaller than the font. Tested by
 `PdfKit_FontSubsets_OpenTypeFontWithCffOutlines_IsKernedAndEmbeddedAsSubset`,
-`PdfRenderer_Render_CffFont_KernedAndSubsettable`, and `ThemedProject_CustomCffFont_IsSubsetWithoutDiagnostic`.
+`PdfRenderer_Render_CffFont_KernedAndSubsettable`, and `PrintMarkLibrary_CustomCffFont_IsSubsetWithoutDiagnostic`.
 
 **PNG Images** (`PrintMark-Shared-PdfKit-PngImages`): a plain PNG file is accepted with its size; a file with an alpha
 channel, an interlaced file, and a palette file with a partly transparent entry are refused with the error code of

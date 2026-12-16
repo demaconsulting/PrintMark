@@ -153,7 +153,7 @@ bytes and as text (a byte order mark honored), a path outside the root is answer
 fault `OutsideRoots`, and a missing file is answered, for the bytes and for the text, with `false`, no content, and a
 decision that is not allowed with the fault `NotFound` and a message. Tested by
 `FileScope_TryReadAllBytesAndText_FileMissingAndRefused_ReturnContentOrDecision`,
-`ProjectLoader_Load_WithinScope_RefusesFilesOutsideRoots`, `ThemedProject_CustomFont_OutsideScope_IsRefused`, and
+`ProjectLoader_Load_WithinScope_RefusesFilesOutsideRoots`, `PrintMarkLibrary_CustomFont_OutsideScope_IsRefused`, and
 `ImageLibrary_TryGetPicture_OutsideRoot_Refused`.
 
 **Glob Matching** (`PrintMark-Shared-FileScope-Glob`): files that are created out of order are listed in a fixed order,

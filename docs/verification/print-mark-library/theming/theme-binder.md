@@ -7,7 +7,9 @@ This document describes the unit-level verification strategy for the `ThemeBinde
 The unit is verified by unit tests in `Theming/ThemeBinderTests.cs` and `Theming/SignatoryThemeTests.cs` (the
 signatories and revisions sections). Each test writes a small theme as YAML text, builds the tree with `ThemeLayers`
 (read and layered over the built-in tree, as a project theme file is), binds it, and asserts on the typed values and on
-the diagnostics: their severity, code, message, source, and line. `ThemeLayers`, `BuiltInTheme`, `Theme`,
+the diagnostics: their severity, code, message, source, and line. The tests of the options of the signatories share one
+check (`Theming/SignatoryOptionChecks.cs`) that proves, for one option, the default, the accepted values, the precedence
+of theme layers, and the recovery from each wrong value with its file and line. `ThemeLayers`, `BuiltInTheme`, `Theme`,
 `PageTemplate`, `FontLibrary`, and the typed binder of `YamlReader` are documented dependencies and are used for real.
 Nothing is mocked. A value that the tree does not mention is compared with the built-in theme, so that a key that
 changes more than it names is caught.
@@ -23,7 +25,11 @@ nothing, a value that is not bound or that changes a value that was not named, a
 is reported without its source and line or that does not keep the built-in value, an unknown key that is not reported
 with the closest key, a free-form key that is reported, a key of a later release that is an error or that is not
 ignored, a known key that is lost because another key is unknown, an inheritance cycle or an unknown parent that is not
-reported, or a problem of an inherited template that is reported once for each template that inherits it, a constant
+reported, or a problem of an inherited template that is reported once for each template that inherits it, a class that
+a text names and that is not defined that is not reported once for each text (also for two texts on one line), a
+signatory option or a rule gap whose default, accepted values, layer precedence, or recovery from a wrong value (one
+error with its file and line, and the default in effect) differ from the requirement, a character style whose
+background does not tell a color, `none`, and nothing apart or whose unknown font is not `PM0018`, a constant
 that is bound wrongly (not flattened, not kept as text), a bad constant name or a constants section that is not a map
 and is not reported with its file and line, or an alignment that does not follow the precedence of cell, row, `all`,
 and header or footer, or a bad alignment that is not reported, is a failure.
@@ -204,46 +210,120 @@ and header or footer, or a bad alignment that is not reported, is a failure.
 - `ThemeBinder_Bind_ListLineHeight_RangeAndInvalid` (`PrintMark-ThemeBinder-ListLineHeight`): 1.15 binds, the key stays
   unset when it is not written, and 0.4, 5.5, text, and a list are each one `PM0012` error at the line of the value
   with the line height unset.
-- `ThemeBinder_Bind_RuleContentGap_HeaderFooterOnlyAndRange` (`PrintMark-ThemeBinder-RuleContentGap`): 0 and `0.25in`
-  bind on the rules of a header and a footer, a rule without the key has none, `-1pt`, `201pt`, `5%`, `1em`, and text
-  are each one `PM0012` error at the line of the value, and the key on a cell rule and on a rule layer is an unknown
-  key.
-- `ThemeBinder_Bind_Spans_ReadKeysSizeAndSpacing` (`PrintMark-ThemeBinder-SpanStyles`): six classes bind with their
-  keys: a bold label, a tinted italic class with a panel (written as a map), capitals with `0.08em` of spacing, `85%` of
-  the size and a family, a class with `9pt` and `-0.5pt`, one with `1.2em`, `0.2mm` (converted to points), and a regular
-  weight, and one that clears a panel and states no transform; the keys that a class does not state are unset, `spans`
-  is not a custom style, and the built-in theme has none.
-- `ThemeBinder_Bind_Spans_InvalidValues_ReportPm0012WithFileAndLine` (`PrintMark-ThemeBinder-SpanStyles`): fifteen wrong
-  values (sizes of 0.5, `20x`, `2000%`, `0.05em`, and a list; spacings of `50%`, 60, text, `6em`, and a list; a weight
-  of `maybe`, a slant of 1, a color that is not one, a background that is a list, and `small-caps`) are each one
-  `PM0012` error on the line of the value with the other values of the class kept and the wrong one unset; a class name
-  that starts with a digit or holds a space and a class that is a number are `PM0012` errors that leave no class; a
-  family that does not exist is a font problem (`PM0018`); and an unknown key is one `PM0013`.
-- `ThemeBinder_Bind_Spans_InTemplateStyles_MergeWithTheRootClasses` (`PrintMark-ThemeBinder-SpanStyles`): a template
-  that changes the color of one class, adds a class, and removes a class with `none` has its own set of classes with the
-  changed class keeping its other values, while the theme and a template without styles keep the root classes.
-- `ThemeBinder_Bind_SpanClasses_InCellsLayersAndSignatoryText_UnknownIsError` (`PrintMark-ThemeBinder-SpanClassCheck`):
-  an undefined class in a signatory group heading, a header cell (in a list of lines), two text layer entries (a plain
-  one and one written as a map), and a header cell of a template with a class of its own are five `PM0012` errors, each
-  at the line of its text and naming the classes of `styles.spans`; a class that the theme defines, the title and empty
-  text that use one, a layer of a template that uses its own class, and text with a bracket and no marker report
-  nothing.
-- `ThemeBinder_Bind_StackedSignatories_ReadsLayoutRowsLineAndEmptyText` (`PrintMark-ThemeBinder-SignatoryLayout`,
-  `PrintMark-ThemeBinder-SignatoryLineAndEmptyText`): a theme with the stacked layout, two row templates (one with a
-  defined span class and a line token in centimeters), a row style, a signer gap of half an inch, an underscore line of
-  5 centimeters with a drop of 2 millimeters, and an empty text aligned right with one inset and two columns binds
-  without a diagnostic with those values in points, and a theme that restates the defaults binds to the default style.
-- `ThemeBinder_Bind_StackedSignatories_InvalidValues_ReportPm0012WithFileAndLine`
-  (`PrintMark-ThemeBinder-SignatoryLayout`, `PrintMark-ThemeBinder-SignatoryLineAndEmptyText`): a layout of `columns`,
-  an empty list of rows, a row style that is a list, a signer gap in `em`, a line with an unknown style, a length in
-  percent, a drop of 30, an alignment of `middle`, a negative inset, and one column are ten `PM0012` errors, each at the
-  line of its key in the theme file, the unknown keys `weight` and `gap` are warnings, and the default style stays; rows
-  that are empty or have a line token of 0 characters or of `wide` are errors at their own lines, nine rows are an
-  error, and the built-in rows stay.
-- `ThemeBinder_Bind_StackedSignatories_RowSpanClassNotDefined_IsAnError` (`PrintMark-ThemeBinder-SignatoryLayout`): a
-  row with a class that `styles.spans` does not define, written before the styles in the file, is one `PM0012` error at
-  the line of the row, and the row with a defined class is not reported.
+- `ThemeBinder_Bind_RuleContentGap_HeaderFooterOnlyAndRange` (`PrintMark-ThemeBinder-RuleContentGap`, `-Invalid`,
+  `-Placement`): 0 and `0.25in` bind on the rules of a header and a footer, a rule without the key has none, `-1pt`,
+  `201pt`, `5%`, `1em`, and text are each one `PM0012` error at the line of the value, and the key on a cell rule and on
+  a rule layer is an unknown key.
+- `ThemeBinder_Bind_RuleContentGap_LayeredThemes_AbsentZeroAndInvalid` (`PrintMark-ThemeBinder-RuleContentGap`,
+  `-Invalid`): over a lower layer with a gap of 8 points, a layer that writes no gap keeps the 8 points, a layer that
+  writes 0 has a gap of zero, and a layer that writes `4em` is one `PM0012` error at the file and line of that layer and
+  leaves the gap unset (the layout default of 3 points applies, the 8 points of the lower layer are not kept), while a
+  footer rule with no gap in any layer has none.
+- `ThemeBinder_Bind_RuleContentGap_InheritedTemplate_AbsentZeroAndInvalid` (`PrintMark-ThemeBinder-RuleContentGap`,
+  `-Invalid`): a template that inherits a header rule with a gap of 8 and writes none has 8, one that writes 0 has zero,
+  and one that writes `wide` is one `PM0012` error at its own line and has no gap, while the parent keeps its 8.
+- `ThemeBinder_Bind_Spans_ReadKeysSizeAndSpacing` (`PrintMark-ThemeBinder-SpanStyles`,
+  `PrintMark-ThemeBinder-SpanStyles-Background`): six classes bind with their keys: a bold label, a tinted italic class
+  with a panel (written as a map), capitals with `0.08em` of spacing, `85%` of the size and a family, a class with `9pt`
+  and `-0.5pt`, one with `1.2em`, `0.2mm` (converted to points), and a regular weight, and one that clears a panel
+  (`background: none` is a clear and no color) and states no transform; the keys that a class does not state are unset,
+  `spans` is not a custom style, and the built-in theme has none.
+- `ThemeBinder_Bind_Spans_InvalidValues_ReportPm0012WithFileAndLine` (`PrintMark-ThemeBinder-SpanStyles-Invalid`,
+  `PrintMark-ThemeBinder-SpanStyles-UnknownKey`): fifteen wrong values (sizes of 0.5, `20x`, `2000%`, `0.05em`, and a
+  list; spacings of `50%`, 60, text, `6em`, and a list; a weight of `maybe`, a slant of 1, a color that is not one, a
+  background that is a list, and `small-caps`) are each one `PM0012` error on the line of the value with the other
+  values of the class kept and the wrong one unset; a class name that starts with a digit or holds a space and a class
+  that is a number are `PM0012` errors that leave no class; a family that does not exist is a font problem (`PM0018`);
+  and an unknown key is one `PM0013`.
+- `ThemeBinder_Bind_Spans_UnknownFont_IsPm0018WithFileAndLine` (`PrintMark-ThemeBinder-SpanStyles-Font`): a class with a
+  family that is neither bundled nor defined gives one `PM0018` error at the line of the family (not `PM0012`) and a
+  size of 0.5 on the next line gives one `PM0012` error; the class keeps no family and keeps its bold.
+- `ThemeBinder_Bind_Spans_BackgroundNone_IsAClearThatALaterColorResetsAndAnAbsentKeyKeeps`
+  (`PrintMark-ThemeBinder-SpanStyles-Background`): a class with `none` is a clear and has no color, a class with a color
+  is a panel and no clear, and a class that says nothing has neither; a template that restates the classes keeps a clear
+  it does not mention (and its other key), clears a panel with `none`, and ends a clear with a color; in two theme
+  layers a color over a `none` is a panel, a `none` over a color is a clear, and a layer that states another key keeps
+  the clear.
+- `ThemeBinder_Bind_Spans_InTemplateStyles_MergeWithTheRootClasses` (`PrintMark-ThemeBinder-SpanStyles-Templates`): a
+  template that changes the color of one class, adds a class, and removes a class with `none` has its own set of classes
+  with the changed class keeping its other values, while the theme and a template without styles keep the root classes.
+- `ThemeBinder_Bind_SpanClasses_InCellsLayersAndSignatoryText_UnknownIsError` (`PrintMark-ThemeBinder-SpanClassCheck`,
+  `-Layers`, `-Signatories`, `-PerText`): an undefined class in a signatory group heading, a header cell (in a list of
+  lines), two text layer entries (a plain one and one written as a map), and a header cell of a template with a class of
+  its own are five `PM0012` errors, each at the line of its text and naming the classes of `styles.spans`; a class that
+  the theme defines, the title and empty text that use one, a layer of a template that uses its own class, and text with
+  a bracket and no marker report nothing.
+- `ThemeBinder_Bind_SpanClasses_InFooterCells_UnknownIsErrorAndDefinedIsAccepted`
+  (`PrintMark-ThemeBinder-SpanClassCheck`): a footer with a defined class in a left cell, an undefined class in the
+  center cell, and a list in the right cell that holds a defined class, an undefined class, and a text with a bracket
+  and no marker, gives two `PM0012` errors of severity error, with the source of the theme file, at the lines of the
+  center cell and of the undefined list entry, each naming its class, and nothing for the defined class and the plain
+  text.
+- `ThemeBinder_Bind_SpanClasses_SignatoryTitleAndEmptyText_UndefinedIsAnError`
+  (`PrintMark-ThemeBinder-SpanClassCheck-Signatories`): an undefined class in the title, in the empty text of one group,
+  and in a row template are three `PM0012` errors at their own lines, and a defined class in a heading and text without
+  a span in the other group report nothing.
+- `ThemeBinder_Bind_SpanClasses_SameUndefinedClassInTwoTexts_IsOneErrorForEachText`
+  (`PrintMark-ThemeBinder-SpanClassCheck-PerText`): two cells on one line that name the same undefined class, and one
+  cell that names it twice, are three errors at that line (one for each text), and a template that inherits the header
+  adds none; `ThemeBinder_Bind_ProblemInInheritedTemplate_IsReportedOnce` links the same rule for a margin that every
+  inheriting template binds again.
+- `ThemeBinder_Bind_SignatoryLayout_TableOrStacked_DefaultLayersAndInvalid` (`PrintMark-ThemeBinder-SignatoryLayout`):
+  the table layout by default, `stacked` and `table` bound, a higher layer winning, and `columns`, `stack`, `5`, and a
+  list each one `PM0012` error at its file and line (also over a lower layer that says `stacked`) with the table layout
+  in effect.
+- `ThemeBinder_Bind_SignatoryRows_TemplatesAndTokens_DefaultLayersAndInvalid` (`PrintMark-ThemeBinder-SignatoryRows`):
+  the four built-in rows by default; a row, rows with tokens of `44ch`, `2cm`, `1ch`, `200ch`, `1pt`, `2000pt`, `30mm`,
+  `1in`, and `90`, and eight rows are bound; a higher layer wins; an empty list, nine rows, an empty text, a row of
+  `none`, a scalar instead of a list, and tokens of `0ch`, `201ch`, `1.5ch`, `0pt`, `2001pt`, `50%`, `2em`, and `wide`
+  are each one `PM0012` error at its file and line with the built-in rows in effect.
+- `ThemeBinder_Bind_SignatoryRowStyle_StyleName_DefaultLayersAndInvalid` (`PrintMark-ThemeBinder-SignatoryRowStyle`):
+  `body` by default, `h3`, `furn`, and a name that no style defines are bound (the binder does not look the name up),
+  and a list and a map are each one `PM0012` error at their file and line with `body` in effect.
+- `ThemeBinder_Bind_SignerGap_AbsoluteLengthWithRange_DefaultLayersAndInvalid` (`PrintMark-ThemeBinder-SignerGap`): 14
+  points by default; `10`, `0.5in`, `0`, `200`, `1cm`, and `5mm` bind in points; a higher layer wins; `-1`, `201`,
+  `12em`, `5%`, text, and a list are each one `PM0012` error at their file and line with 14 points in effect.
+- `ThemeBinder_Bind_SignatoryLineStyle_RuleOrUnderscore_DefaultLayersAndInvalid`
+  (`PrintMark-ThemeBinder-SignatoryLineStyle`): `rule` by default, `underscore` and `rule` bound, `dashed`, `5`, and a
+  list each one `PM0012` error with `rule` in effect.
+- `ThemeBinder_Bind_SignatoryLineLength_AbsoluteLengthWithRange_DefaultLayersAndInvalid`
+  (`PrintMark-ThemeBinder-SignatoryLineLength`): 160 points by default; `120`, `5cm`, `1pt`, `2000pt`, `2in`, and `30mm`
+  bind in points; `0`, `0.5pt`, `2001pt`, `50%`, `2em`, text, and a list are each one `PM0012` error with 160 points in
+  effect.
+- `ThemeBinder_Bind_SignatoryLineDrop_AbsoluteLengthWithRange_DefaultLayersAndInvalid`
+  (`PrintMark-ThemeBinder-SignatoryLineDrop`): 1.5 points by default; `2mm`, `0`, `20`, and `0.1in` bind in points;
+  `-1`, `21`, `50%`, `1em`, text, and a list are each one `PM0012` error with 1.5 points in effect.
+- `ThemeBinder_Bind_SignatoryEmptyTextAlign_LeftCenterRight_DefaultLayersAndInvalid`
+  (`PrintMark-ThemeBinder-SignatoryEmptyTextAlign`): no alignment by default, `center`, `right`, and `left` bound,
+  `middle`, `justify`, `5`, and a list each one `PM0012` error with no alignment in effect.
+- `ThemeBinder_Bind_SignatoryEmptyTextInset_OneLengthOrBothSides_DefaultLayersAndInvalid`
+  (`PrintMark-ThemeBinder-SignatoryEmptyTextInset`): zero on both sides by default; one length (`8`, `400`, `0.5in`) is
+  both sides, a map gives its sides (`{left: 4, right: 2}`, `{left: 4}` with a right side of zero, `{right: 6}`, and
+  units); `-4`, `401`, `5%`, `2em`, text, a left side of `5%`, a right side of 401, and a list are each one `PM0012`
+  error with zero on both sides in effect.
+- `ThemeBinder_Bind_SignatoryEmptyTextColumns_FirstAndLastColumn_DefaultLayersAndInvalid`
+  (`PrintMark-ThemeBinder-SignatoryEmptyTextColumns`): no columns by default, `[name, role]` and `[role, company]`
+  bound, one name, three names, an empty list, and a list with an empty name each one `PM0012` error with no columns in
+  effect.
+- `ThemeBinder_Bind_SignatoryLineAndEmptyText_UnknownKey_IsWarningPm0013WithFileAndLine`
+  (`PrintMark-ThemeBinder-SignatoryLineAndEmptyText`): a `weight` under `line` and a `gap` under `empty-text` are two
+  `PM0013` warnings with the file and line, no error, and the length and the alignment next to them are bound.
+- `ThemeBinder_Bind_StackedSignatories_ReadsLayoutRowsLineAndEmptyText` (`PrintMark-ThemeBinder-SignatoryRows`): a theme
+  with the stacked layout, two row templates (one with a defined span class and a line token in centimeters), a row
+  style, a signer gap of half an inch, an underscore line of 5 centimeters with a drop of 2 millimeters, and an empty
+  text aligned right with one inset and two columns binds without a diagnostic with those values in points, and a theme
+  that restates the defaults binds to the default style.
+- `ThemeBinder_Bind_StackedSignatories_InvalidValues_ReportPm0012WithFileAndLine`: the wrong values of all options in
+  one theme (a layout of `columns`, an empty list of rows, a row style that is a list, a signer gap in `em`, a line with
+  an unknown style, a length in percent, a drop of 30, an alignment of `middle`, a negative inset, and one column) are
+  ten `PM0012` errors at their own lines with the unknown keys `weight` and `gap` as warnings and the default style in
+  effect; rows that are empty or have a token of 0 characters or of `wide` are errors at their own lines, and nine rows
+  are an error.
+- `ThemeBinder_Bind_StackedSignatories_RowSpanClassNotDefined_IsAnError`
+  (`PrintMark-ThemeBinder-SpanClassCheck-Signatories`): a row with a class that `styles.spans` does not define, written
+  before the styles in the file, is one `PM0012` error at the line of the row, and the row with a defined class is not
+  reported.
 - `ThemeBinder_Bind_SignatoriesLayer_LayoutAndRows_AreReadAndInvalidOnesReported`
-  (`PrintMark-ThemeBinder-SignatoryLayout`): a signatories layer reads its layout and its rows (checked against the
-  classes of its template) and a layer without them has none; a layout of `rows`, a line token of 0 characters, an
+  (`PrintMark-ThemeBinder-SignatoriesLayerLayout`): a signatories layer reads its layout and its rows (checked against
+  the classes of its template) and a layer without them has none; a layout of `rows`, a line token of 0 characters, an
   undefined class, and an empty row in a layer are errors at their lines.

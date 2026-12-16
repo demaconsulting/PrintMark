@@ -8,7 +8,8 @@ package PrintMarkLibrary_ThemeBinder {
             sourceFiles = ("src/DemaConsulting.PrintMark/Theming/ThemeBinder.cs");
             testFiles = (
                 "test/DemaConsulting.PrintMark.Tests/Theming/ThemeBinderTests.cs",
-                "test/DemaConsulting.PrintMark.Tests/Theming/SignatoryThemeTests.cs");
+                "test/DemaConsulting.PrintMark.Tests/Theming/SignatoryThemeTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Theming/SignatoryOptionChecks.cs");
             designFiles = ("docs/design/print-mark-library/theming/theme-binder.md");
             verificationFiles = ("docs/verification/print-mark-library/theming/theme-binder.md");
             requirementFiles = ("docs/reqstream/print-mark-library/theming/theme-binder.yaml");

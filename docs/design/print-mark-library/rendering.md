@@ -58,6 +58,14 @@ The result of the order of operations is the reading order of the file: the chil
 elements and the marked-content sequences in the order they were created, which is why elements are created lazily, when
 their first content is about to be drawn, and never in advance.
 
+Two properties of drawn text are part of the subsystem contract. A run with letter spacing places every glyph the
+spacing further from the start of the run for each glyph before it (closer together when the spacing is negative), so
+that the run ends where layout measured it; the spacing belongs to that run alone, so every other run, also next to it,
+is drawn where its text measures, and the words that a reader extracts are those as written. The panel of a run that
+states a background is drawn as a layout artifact the left edge and width of the run and the top and height of its line,
+before the text of that run, in content, header, footer, and layer text alike; a run without a background has none. How
+the units write the spacing and the panels is described in the *PdfRenderer Design*.
+
 The two units depend on each other in one direction: `PdfRenderer` uses `StructureTagger`. The subsystem has no state
 beyond one rendering, needs no initialization, and needs no disposal; the PDF document is disposed by the renderer when
 the bytes have been produced.

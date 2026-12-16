@@ -39,6 +39,9 @@ constant that does not reach the text of the furniture, a layer, a watermark, or
   with its spacing.
 - `Paginator_Paginate_HeadingAtPageEnd_MovesToNextPageWithFollowingText`: a heading that fits at the bottom moves to the
   next page with its text.
+- `Paginator_Paginate_StackedSignerBlock_MovesWholeToTheNextPageWhenItDoesNotFit`: eight stacked signers on pages of 192
+  points of content have every name with its role and its signature line on one page, none is lost, the headings of the
+  part and the group stand with the first block, and nothing is reported.
 - `Paginator_Paginate_ParagraphSplit_LeavesAtLeastTwoLinesOnEachPage`: room for three of four lines gives two and two.
 - `Paginator_Paginate_RoomForOneLine_MovesWholeParagraphToNextPage`: room for one line moves the paragraph.
 - `Paginator_Paginate_ThreeLineParagraph_IsNeverSplit`: a three-line paragraph moves as a whole although two lines fit.
@@ -46,6 +49,9 @@ constant that does not reach the text of the furniture, a layer, a watermark, or
   alone at the top of its page and extending beyond the content area.
 - `Paginator_Paginate_NoAllowedBreakOnPage_BreaksWhereContentStopsFitting`: a chain of headings with no allowed break is
   placed completely.
+- `Paginator_Paginate_StackedSignerBlockTallerThanThePage_SplitsAtTheFitPointWithoutLosingRows`: with 40 points of
+  content, a part of two stacked signers has its headings, names, roles, and both lines placed in order over more than
+  two pages, no page without content, and nothing is reported.
 - `Paginator_Paginate_CodeBlockAcrossPages_PanelContinuesOnEachPage`: the panel is connected on each page and starts at
   the top of the content area on later pages.
 - `Paginator_Paginate_BlockQuote_BarCoversSpaceBetweenParagraphsAndIsDrawnBeforeText`: bars join over the space between

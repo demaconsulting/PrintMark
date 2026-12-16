@@ -71,12 +71,15 @@ sections:
 
               - id: PrintMark-Paginator-KeepWithNext
                 title: >-
-                  The Paginator shall not break a page between a row that asks to stay with the next one (a heading) and
-                  that next row, moving the heading to the next page instead.
+                  The Paginator shall not break a page between a row that asks to stay with the next one (a heading, or
+                  a row of a signer block) and that next row, moving the heading, or the whole chain of rows that stay
+                  together, to the next page instead.
                 justification: |
-                  A heading at the bottom of a page, separated from the text it introduces, is a layout defect.
+                  A heading at the bottom of a page, separated from the text it introduces, or a signer block that is
+                  split over two pages, is a layout defect.
                 tests:
                   - Paginator_Paginate_HeadingAtPageEnd_MovesToNextPageWithFollowingText
+                  - Paginator_Paginate_StackedSignerBlock_MovesWholeToTheNextPageWhenItDoesNotFit
 
               - id: PrintMark-Paginator-WidowOrphan
                 title: >-
@@ -95,14 +98,16 @@ sections:
                 title: >-
                   The Paginator shall place every row even when no allowed break exists on a page or a row is taller
                   than the content area, breaking where the content stops fitting and placing a row that is taller
-                  than the content area alone at the top of a page, so that layout always ends and no content is
-                  dropped.
+                  than the content area alone at the top of a page (also for a chain of rows that stay together and are
+                  taller than the content area, such as a signer block), so that layout always ends and no content is
+                  dropped and nothing is reported.
                 justification: |
                   The typographic rules are preferences; breaking them is better than failing, looping, or losing
                   content.
                 tests:
                   - Paginator_Paginate_RowsTallerThanPage_AreAllPlacedOnePerPage
                   - Paginator_Paginate_NoAllowedBreakOnPage_BreaksWhereContentStopsFitting
+                  - Paginator_Paginate_StackedSignerBlockTallerThanThePage_SplitsAtTheFitPointWithoutLosingRows
 
               - id: PrintMark-Paginator-Decorations
                 title: >-

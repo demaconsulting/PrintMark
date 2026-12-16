@@ -64,23 +64,26 @@ frame, whether headings are numbered in this part, and the height of the content
 figure). `UseTheme` switches to the theme of a page template that has its own styles for the parts that follow, and
 `Reset` forgets everything that belongs to the run: the rows, the diagnostics, the set of reported characters, the
 section counters, the table, figure, and listing numbers, the destination counters, the pending space, the outline, the
-number of headings without an anchor, and the style names already reported as unknown, so that an instance that is used
-again numbers and reports like a new one. Postcondition: rows in reading order; the diagnostics are available from
-`Diagnostics`. Between two blocks the space is the larger of the space below the first and above the second (`GapBefore`
-of the first row of the second block); lines within a block have no space between them. Nested content (lists and
-quotations) is laid out in a frame moved in from the left by the indent and keeping the right edge of the enclosing
-frame; when the indent would leave less than 36 points of width, the indent is reduced to what leaves 36 points (to
-nothing when the enclosing frame is already narrower), so that however deep the nesting, no marker, text, bar, or panel
-lies outside the content area. A list marker that would then start left of its frame is placed at the left edge of the
-frame.
+number of headings without an anchor, and the style names and span classes already reported as unknown, so that an
+instance that is used again numbers and reports like a new one. Postcondition: rows in reading order; the diagnostics
+are available from `Diagnostics`. Between two blocks the space is the larger of the space below the first and above the
+second (`GapBefore` of the first row of the second block); lines within a block have no space between them. Nested
+content (lists and quotations) is laid out in a frame moved in from the left by the indent and keeping the right edge of
+the enclosing frame; when the indent would leave less than 36 points of width, the indent is reduced to what leaves 36
+points (to nothing when the enclosing frame is already narrower), so that however deep the nesting, no marker, text,
+bar, or panel lies outside the content area. A list marker that would then start left of its frame is placed at the left
+edge of the frame.
 
 ##### Text blocks (paragraph, heading)
 
 Inline content is flattened into text items: emphasis toggles the italic face, strong selects the bold face,
 strikethrough sets the decoration, a code span selects the code family at the absolute size of the theme
-(`InlineCode.Size`) or else at the scaled size of the surrounding text, in the color of the theme when it states one, a
-link creates one structure element for all its pieces (carrying the address or the destination it points to) and applies
-the link color and underline, a soft break is a space, and a hard break is a forced break. The items go to
+(`InlineCode.Size`) or else at the scaled size of the surrounding text, in the color of the theme when it states one,
+and on the background panel of the theme (`InlineCode.Background`) when it states one, else on the panel of the text
+around it (inline code occurs only in Markdown content: paragraphs, headings, list items, table cells, and captions, not
+in the page furniture or the layers, which take no Markdown; the lines of a code block never take the panel), a link
+creates one structure element for all its pieces (carrying the address or the destination it points to) and applies the
+link color and underline, a soft break is a space, and a hard break is a forced break. The items go to
 `LineBreaker.Break` with the content width. One row per line is created; the baseline lies half the leading below the
 top of the line box plus the ascent of the base face. Alignment of the block places the line (center and right use the
 line width). Headings set `KeepWithNext` on every row unless the style says otherwise. In a tight list item a paragraph
@@ -111,14 +114,15 @@ without a gap.
 ##### Letter spacing
 
 The letter spacing of a style travels in `TextStyle.LetterSpacing`, which `CreateRunStyle` copies into
-`RunStyle.LetterSpacing`; the code spans and links inside a styled text keep it, and the run style of a code block
-(built from the code style) has none. Every place that measures text that is drawn with a run style measures it through
-`RunStyle.Measure` (or `TextMeasure.Width` for a text style without a run), which adds the spacing of every character to
-the width of the face: the words, spaces, and pieces of the line breaker, the marker of a list item (spaced like the
-body), the number, the connector, the leader, and the page label of the contents, the cells of a table through the line
-breaker, and the header, footer, and layer text. The anchor text of a signatory line and the text of code are measured
-by the face alone, because they are not drawn spaced. The placed run carries the same spacing, so a drawn run is as wide
-as it was measured.
+`RunStyle.LetterSpacing`. Fenced and indented code blocks are never letter-spaced: the run style of a code block is
+built from the code style, which has no spacing. An inline code span inherits the letter spacing of the text around it
+(the code never changes it), as links do. Every place that measures text that is drawn with a run style measures it
+through `RunStyle.Measure` (or `TextMeasure.Width` for a text style without a run), which adds the spacing of every
+character to the width of the face: the words, spaces, and pieces of the line breaker, the marker of a list item (spaced
+like the body), the number, the connector, the leader, and the page label of the contents, the cells of a table through
+the line breaker, and the header, footer, and layer text. The anchor text of a signatory line and the text of code are
+measured by the face alone, because they are not drawn spaced. The placed run carries the same spacing, so a drawn run
+is as wide as it was measured.
 
 ##### Spans (character styles)
 
@@ -147,7 +151,7 @@ Markers are prepared first (bullets by nesting depth, cycling through the bullet
 the start number, followed by a dot). The indent is the larger of the list indent and the widest marker plus 4 points.
 Each item is laid out in a frame moved in by the indent (see `Layout` for the limit at extreme nesting); its marker is
 right-aligned in the indent (ending 4 points before the content) on the baseline of the first line of the item and added
-as the first item of the item's first row, so it is read before the content. An item without content gets a row of its
+''s first row, so it is read before the content. An item without content gets a row of its
 own for its marker. Items are separated by the tight or loose item spacing. The structure is a list element, with an
 item element per item holding a label element (the marker) and a body element (the content).
 
@@ -280,22 +284,32 @@ each signer and one `Paragraph` child for each row of text. The rows of a signer
 not), the space above the first row is the space after the group heading (first signer) or the signer gap, and the space
 after the last block is that of the row style.
 
+The chain of rows that keep with the next one (the heading of the group with the first block, and the rows of each
+signer) is what keeps a signer block whole: the paginator moves the whole block, and the heading of the group with the
+first block, to the next page when it does not fit the rest of a page. This is the only mechanism; a block (or the
+headings with the first block) that is taller than the whole content area cannot be kept whole, and the paginator then
+breaks where the content stops fitting, never drops a row, and reports nothing, as for any other chain of rows that
+cannot be broken and is taller than a page (see *Paginator Design*). A layer, whose box has a fixed height, handles the
+overflow differently (see *PageLayerPainter Design*).
+
 `ReadRowAtoms` expands a template: `FieldTemplate.SplitSpans` cuts it into character styles first, and each piece is
 then scanned for braces. `{{` and `}}` are literal braces, a field is expanded alone with a `SignerFieldContext` (the
 fields of the signer over the metadata of the document, the late fields of the surface; `MissingField` notes are left
-out), and the name of a line token (`SignatoryLineToken.TryParse`) becomes a line atom. A row whose fields are all empty
-and that has no line token is dropped, and so is a row of white space. A row without a line token is broken by
-`LineBreaker` like a paragraph (alignment of the row style). A row with line tokens is `BuildLineRow`: `CutRow` makes
-the pieces (texts without the white space at their ends, which becomes gaps, and lines of the length of their token, of
-`line.length` when it has none, `n` underscore widths for `ch`, whole underscore characters in the underscore style),
-the lines are shortened in proportion when the row is wider than the block, a row still too wide is reported (`PM0032`),
-and the pieces are placed from the left edge (or as the row style aligns them). A letter spacing can make an underscore
-narrower than 0.5 point (or as wide as nothing): then a length in points gives one underscore, a length in characters
-keeps its count, and no line has a negative width. A rule is a `RowBox` of the thickness of
-the line below the baseline by `line.drop`; underscores are a `RowText` marked as decoration (an artifact) in the color
-of the line. The first signature line and the first date line of a signer carry the anchor (a decoration `RowText`, as
-in the table) and the signature line the signature field (a `RowSignatureField` under the division of the signer, whose
-height the row makes room for); texts belong to the paragraph of their row.
+out), and the name of a line token (`SignatoryLineToken.TryParse`) becomes a line atom. A row without a line token is
+dropped when it has fields and none of them has a value (an empty value, a field that neither the signer nor the
+document has, or both; literal text in the same row does not keep it), and when its text is white space only; it stays
+when it is literal text only, has a field with a value, or is `{{x}}`. A row with a line token is never dropped. A row
+without a line token is broken by `LineBreaker` like a paragraph (alignment of the row style). A row with line tokens is
+`BuildLineRow`: `CutRow` makes the pieces (texts without the white space at their ends, which becomes gaps, and lines of
+the length of their token, of `line.length` when it has none, `n` underscore widths for `ch`, whole underscore
+characters in the underscore style), the lines are shortened in proportion when the row is wider than the block, a row
+still too wide is reported (`PM0032`), and the pieces are placed from the left edge (or as the row style aligns them). A
+letter spacing can make an underscore narrower than 0.5 point (or as wide as nothing): then a length in points gives one
+underscore, a length in characters keeps its count, and no line has a negative width. A rule is a `RowBox` of the
+thickness of the line below the baseline by `line.drop`; underscores are a `RowText` marked as decoration (an artifact)
+in the color of the line. The first signature line and the first date line of a signer carry the anchor (a decoration
+`RowText`, as in the table) and the signature line the signature field (a `RowSignatureField` under the division of the
+signer, whose height the row makes room for); texts belong to the paragraph of their row.
 
 ###### Empty text of a group
 

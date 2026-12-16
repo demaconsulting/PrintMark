@@ -88,8 +88,10 @@ Other values of a theme file kept in this unit: `Typography` (kerning, justify, 
 the file of each face of a custom family), and `ThemeDefaults` (the masters for content, cover, table of contents, and
 back cover parts, and an optional master for inserted blank pages).
 
-`LevelGaps` holds one to six distances in points, one for each level in order; a level beyond the list takes the last
-distance (`For(level)`). It keeps a private read-only copy of the lengths it was made with and compares and hashes by
+`LevelGaps` holds one to six distances in points (`LevelGaps.MaxLevels` is six: a document has six heading levels), one
+for each level in order; a level beyond the list takes the last distance (`For(level)`). The constructor rejects an
+empty list and a list of more than six distances with `ArgumentException`, so a seventh gap can never exist in the
+model, whatever created it. It keeps a private read-only copy of the lengths it was made with and compares and hashes by
 content, so two themes read from the same text are equal and `HeadingNumbering` and `TocStyle` (which carry it as an
 optional member, null by default) keep their value equality. The heading numbering gap is the distance from the start of
 the number to the start of the title; it does not change the number that `FormatNumber` returns.

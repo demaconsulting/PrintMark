@@ -85,7 +85,7 @@ bracket without a partner, an empty `[]{.class}`, a marker without an opener, a 
 class. The closest opener wins, so spans do not nest in a template (`[a [b]{.x}` is the text `[a ` and a span `b`), and
 a marker is never found inside a doubled brace (`]{{.x}}` is text). The callers expand each piece with `Expand` and make
 it showable in its own style; the pieces of one line are measured, folded, and placed as one line (see *PageLayerPainter
-Design*).
+Design*). A missing (null) template is rejected with `ArgumentNullException`, as for `Expand`.
 
 #### Error Handling
 

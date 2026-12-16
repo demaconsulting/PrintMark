@@ -222,7 +222,7 @@ sections:
             tests:
               - PdfKit_FontSubsets_OpenTypeFontWithCffOutlines_IsKernedAndEmbeddedAsSubset
               - PdfRenderer_Render_CffFont_KernedAndSubsettable
-              - ThemedProject_CustomCffFont_IsSubsetWithoutDiagnostic
+              - PrintMarkLibrary_CustomCffFont_IsSubsetWithoutDiagnostic
 
           - id: PrintMark-Shared-PdfKit-PngImages
             title: >-

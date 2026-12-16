@@ -219,10 +219,15 @@ the findings (no identification, no output intent, no schema) would only repeat 
 #### Generated parts
 
 `GeneratedParts.Signatories(part, theme)` gives a document with the heading of the part (its title, else the title of
-the theme); the paginator adds the signatory blocks. `GeneratedParts.Revisions(part, theme, metadata)` reads the
-list at the metadata path of the revision style (default `revisions`; each entry a map or a text), reverses it when the
-style says newest first, and gives the heading and a table with the columns of the style (weights become relative
-widths), or a paragraph with the empty text when there is no revision.
+the theme); the paginator adds the signatory blocks. The title is split with `FieldTemplate.SplitSpans`: each
+`[text]{.class}` becomes a `Span` inline of that class holding a text run, text outside a marker is a plain text run,
+and a title without a marker (or one that gives no piece) is a single text run, as before. The theme has not been
+consulted at this point: the heading is generated, so no line of a file stands for it, and layout reports a class that
+the theme does not define as one warning `PM0036` that names the part (`part:<id>`) and has no line, and draws the text
+plain (see the Layout subsystem). `GeneratedParts.Revisions(part, theme, metadata)` reads the list at the metadata path
+of the revision style (default `revisions`; each entry a map or a text), reverses it when the style says newest first,
+and gives the heading and a table with the columns of the style (weights become relative widths), or a paragraph with
+the empty text when there is no revision.
 
 #### PrintMarkCompiler.CheckAccessibility(pdf)
 

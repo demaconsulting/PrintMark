@@ -333,4 +333,205 @@ public class SignatoryThemeTests
         Assert.Contains(problems, d => d.Severity == DiagnosticSeverity.Error && d.Line == 7 && d.Message.Contains("ghost", StringComparison.Ordinal));
         Assert.Contains(problems, d => d.Severity == DiagnosticSeverity.Error && d.Line == 7 && d.Message.Contains("Every row", StringComparison.Ordinal));
     }
+
+    /// <summary>
+    ///     Proves the <c>layout</c> option of the signatories: <c>table</c> is the default, <c>stacked</c> is read, a higher
+    ///     layer wins, and any other value is one error (PM0012) with its file and line after which the table layout applies.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_SignatoryLayout_TableOrStacked_DefaultLayersAndInvalid()
+    {
+        // Act / Assert
+        SignatoryOptionChecks.Check(
+            "signatories:\n  layout: {VALUE}\n",
+            theme => theme.Signatories.Layout,
+            SignatoryLayout.Table,
+            [("stacked", SignatoryLayout.Stacked), ("table", SignatoryLayout.Table)],
+            ["columns", "stack", "5", "[table]"]);
+    }
+
+    /// <summary>
+    ///     Proves the <c>rows</c> option of the signatories: the default rows, one to eight texts, line tokens with a length
+    ///     in characters (1 to 200) or in an absolute unit (1 to 2000 points), a higher layer that wins, and every wrong
+    ///     list, row, or token length as one error (PM0012) with its file and line after which the default rows apply.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_SignatoryRows_TemplatesAndTokens_DefaultLayersAndInvalid()
+    {
+        // Act / Assert
+        SignatoryOptionChecks.Check(
+            "signatories:\n  rows: {VALUE}\n",
+            theme => theme.Signatories.Rows,
+            new[] { "{signature-line} {date-line}", "{name}", "{role}", "{company}" },
+            [
+                ("[\"{name}\"]", new[] { "{name}" }),
+                ("[\"{signature-line:44ch} {date-line:2cm}\", \"{name}\", \"{role}\"]", new[] { "{signature-line:44ch} {date-line:2cm}", "{name}", "{role}" }),
+                ("[\"{signature-line:1ch}\", \"{date-line:200ch}\"]", new[] { "{signature-line:1ch}", "{date-line:200ch}" }),
+                ("[\"{signature-line:1pt}\", \"{date-line:2000pt}\", \"{date-line:30mm}\", \"{date-line:1in}\", \"{date-line:90}\"]", new[] { "{signature-line:1pt}", "{date-line:2000pt}", "{date-line:30mm}", "{date-line:1in}", "{date-line:90}" }),
+                ("[a, b, c, d, e, f, g, h]", new[] { "a", "b", "c", "d", "e", "f", "g", "h" })
+            ],
+            [
+                "[]", "[a, b, c, d, e, f, g, h, i]", "[\"\"]", "[\"{name}\", \"\"]", "[none]", "name",
+                "[\"{signature-line:0ch}\"]", "[\"{signature-line:201ch}\"]", "[\"{signature-line:1.5ch}\"]",
+                "[\"{date-line:0pt}\"]", "[\"{date-line:2001pt}\"]", "[\"{date-line:50%}\"]", "[\"{date-line:2em}\"]", "[\"{date-line:wide}\"]"
+            ]);
+    }
+
+    /// <summary>
+    ///     Proves the <c>row-style</c> option of the signatories: <c>body</c> is the default, the name of a style is read
+    ///     (the binder does not look for the style), a higher layer wins, and a value that is not a name is one error
+    ///     (PM0012) with its file and line after which the body style applies.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_SignatoryRowStyle_StyleName_DefaultLayersAndInvalid()
+    {
+        // Act / Assert
+        SignatoryOptionChecks.Check(
+            "signatories:\n  row-style: {VALUE}\n",
+            theme => theme.Signatories.RowStyle,
+            "body",
+            [("h3", "h3"), ("furn", "furn"), ("custom-label", "custom-label")],
+            ["[a]", "{a: b}"]);
+    }
+
+    /// <summary>
+    ///     Proves the <c>signer-gap</c> option of the signatories: 14 points is the default, an absolute length from 0 to 200
+    ///     points is read in every unit, a higher layer wins, and a relative unit, a value out of range, or text is one
+    ///     error (PM0012) with its file and line after which the default applies.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_SignerGap_AbsoluteLengthWithRange_DefaultLayersAndInvalid()
+    {
+        // Act / Assert
+        SignatoryOptionChecks.Check(
+            "signatories:\n  signer-gap: {VALUE}\n",
+            theme => theme.Signatories.SignerGap,
+            14d,
+            [("10", 10d), ("0.5in", 36d), ("0", 0d), ("200", 200d), ("1cm", 72 / 2.54), ("5mm", 5 * 72 / 25.4)],
+            ["-1", "201", "12em", "\"5%\"", "wide", "[1]"]);
+    }
+
+    /// <summary>
+    ///     Proves the <c>style</c> of the lines of the signatories: <c>rule</c> is the default, <c>underscore</c> is read, a
+    ///     higher layer wins, and any other value is one error (PM0012) with its file and line after which the rule applies.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_SignatoryLineStyle_RuleOrUnderscore_DefaultLayersAndInvalid()
+    {
+        // Act / Assert
+        SignatoryOptionChecks.Check(
+            "signatories:\n  line: {style: {VALUE}}\n",
+            theme => theme.Signatories.Line.Style,
+            SignatoryLineStyle.Rule,
+            [("underscore", SignatoryLineStyle.Underscore), ("rule", SignatoryLineStyle.Rule)],
+            ["dashed", "5", "[rule]"]);
+    }
+
+    /// <summary>
+    ///     Proves the <c>length</c> of the lines of the signatories: 160 points is the default, an absolute length from 1 to
+    ///     2000 points is read in every unit, a higher layer wins, and a relative unit, a value out of range, or text is one
+    ///     error (PM0012) with its file and line after which the default applies.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_SignatoryLineLength_AbsoluteLengthWithRange_DefaultLayersAndInvalid()
+    {
+        // Act / Assert
+        SignatoryOptionChecks.Check(
+            "signatories:\n  line: {length: {VALUE}}\n",
+            theme => theme.Signatories.Line.Length,
+            160d,
+            [("120", 120d), ("5cm", 5 * 72 / 2.54), ("1pt", 1d), ("2000pt", 2000d), ("2in", 144d), ("30mm", 30 * 72 / 25.4)],
+            ["0", "0.5pt", "2001pt", "\"50%\"", "2em", "long", "[1]"]);
+    }
+
+    /// <summary>
+    ///     Proves the <c>drop</c> of the lines of the signatories: 1.5 points is the default, an absolute length from 0 to 20
+    ///     points is read in every unit, a higher layer wins, and a relative unit, a value out of range, or text is one
+    ///     error (PM0012) with its file and line after which the default applies.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_SignatoryLineDrop_AbsoluteLengthWithRange_DefaultLayersAndInvalid()
+    {
+        // Act / Assert
+        SignatoryOptionChecks.Check(
+            "signatories:\n  line: {drop: {VALUE}}\n",
+            theme => theme.Signatories.Line.Drop,
+            1.5,
+            [("2mm", 2 * 72 / 25.4), ("0", 0d), ("20", 20d), ("0.1in", 7.2)],
+            ["-1", "21", "\"50%\"", "1em", "far", "[1]"]);
+    }
+
+    /// <summary>
+    ///     Proves the <c>align</c> of the empty text of the signatories: none is the default (the alignment of the empty
+    ///     style), <c>left</c>, <c>center</c>, and <c>right</c> are read, a higher layer wins, and any other value is one
+    ///     error (PM0012) with its file and line after which the default applies.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_SignatoryEmptyTextAlign_LeftCenterRight_DefaultLayersAndInvalid()
+    {
+        // Act / Assert
+        SignatoryOptionChecks.Check(
+            "signatories:\n  empty-text: {align: {VALUE}}\n",
+            theme => theme.Signatories.EmptyText.Align,
+            null,
+            [("center", TextAlignment.Center), ("right", TextAlignment.Right), ("left", TextAlignment.Left)],
+            ["middle", "justify", "5", "[left]"]);
+    }
+
+    /// <summary>
+    ///     Proves the <c>inset</c> of the empty text of the signatories: zero on both sides is the default, one absolute
+    ///     length from 0 to 400 points is both sides, a map gives a side (a side that is not written is zero), a higher
+    ///     layer wins, and a relative unit, a value out of range, or text is one error (PM0012) with its file and line
+    ///     after which the default applies.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_SignatoryEmptyTextInset_OneLengthOrBothSides_DefaultLayersAndInvalid()
+    {
+        // Act / Assert
+        SignatoryOptionChecks.Check(
+            "signatories:\n  empty-text: {inset: {VALUE}}\n",
+            theme => (theme.Signatories.EmptyText.InsetLeft, theme.Signatories.EmptyText.InsetRight),
+            (0d, 0d),
+            [("8", (8d, 8d)), ("{left: 4, right: 2}", (4d, 2d)), ("{left: 4}", (4d, 0d)), ("{right: 6}", (0d, 6d)), ("400", (400d, 400d)), ("0.5in", (36d, 36d)), ("{left: 1cm, right: 2mm}", (72 / 2.54, 2 * 72 / 25.4))],
+            ["-4", "401", "\"5%\"", "2em", "wide", "{left: \"5%\"}", "{right: 401}", "[1]"]);
+    }
+
+    /// <summary>
+    ///     Proves the <c>columns</c> of the empty text of the signatories: none is the default (the whole width), two field
+    ///     names are the first and the last column of the area, a higher layer wins, and any other list is one error
+    ///     (PM0012) with its file and line after which the default applies.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_SignatoryEmptyTextColumns_FirstAndLastColumn_DefaultLayersAndInvalid()
+    {
+        // Act / Assert
+        SignatoryOptionChecks.Check(
+            "signatories:\n  empty-text: {columns: {VALUE}}\n",
+            theme => theme.Signatories.EmptyText.Columns,
+            null,
+            [("[name, role]", new[] { "name", "role" }), ("[role, company]", new[] { "role", "company" })],
+            ["[name]", "[a, b, c]", "[]", "[a, \"\"]"]);
+    }
+
+    /// <summary>
+    ///     Proves that a key that the <c>line</c> or the <c>empty-text</c> of the signatories does not know is a warning
+    ///     (PM0013) with its file and line, that the known values next to it are still read, and that the key is not an error.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_SignatoryLineAndEmptyText_UnknownKey_IsWarningPm0013WithFileAndLine()
+    {
+        // Arrange
+        const string yaml = "signatories:\n  line: {length: 100, weight: 3}\n  empty-text: {align: right, gap: 2}\n";
+
+        // Act
+        var diagnostics = new List<Diagnostic>();
+        var theme = Bind(yaml, diagnostics);
+
+        // Assert
+        Assert.Equal([3, 4], diagnostics.Select(d => d.Line ?? 0).Order());
+        Assert.All(diagnostics, d => Assert.Equal((DiagnosticSeverity.Warning, DiagnosticCodes.UnknownKey, "test.yaml"), (d.Severity, d.Code, d.Source)));
+        Assert.Contains(diagnostics, d => d.Message.Contains("'weight'", StringComparison.Ordinal));
+        Assert.Contains(diagnostics, d => d.Message.Contains("'gap'", StringComparison.Ordinal));
+        Assert.Equal((100d, TextAlignment.Right), (theme.Signatories.Line.Length, theme.Signatories.EmptyText.Align));
+    }
 }

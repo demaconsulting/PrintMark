@@ -1,14 +1,15 @@
 using DemaConsulting.FileScope;
 using DemaConsulting.PrintMark.Layout;
 
-namespace DemaConsulting.PrintMark.Tests.Layout;
+namespace DemaConsulting.PrintMark.Tests;
 
 /// <summary>
-///     System tests for themed projects: mirrored margins with a gutter, header and footer rows with fields and rules,
-///     page identity and the two-pass layout, per-part templates, heading numbers, kerning, justification, and custom fonts,
-///     all read back from the finished PDF file.
+///     System-level tests of the layout features of themed projects: mirrored margins with a gutter, header and footer rows
+///     with fields and rules, page identity and the two-pass layout, per-part templates, heading numbers, kerning,
+///     justification, and custom fonts. Like the tests of <see cref="PrintMarkLibraryTests"/> they load a project from a
+///     scratch folder, compile it, and read the finished PDF file back, without knowing the stages in between.
 /// </summary>
-public class ThemedProjectTests
+public class PrintMarkLibraryLayoutTests
 {
     private const string Heading = "# Alpha\n\nAlpha text.\n\n# Beta\n\nBeta text.\n\n# Gamma\n\nGamma text.\n";
 
@@ -35,7 +36,7 @@ public class ThemedProjectTests
     ///     single rule above the footer, header text swapped on verso pages, and a frame that moves with the gutter.
     /// </summary>
     [Fact]
-    public void ThemedProject_SampleTheme_DrawsFurnitureRulesAndMirroredFrame()
+    public void PrintMarkLibrary_SampleTheme_DrawsFurnitureRulesAndMirroredFrame()
     {
         // Arrange
         using var scratch = ScratchDirectory.Create("printmark_test_");
@@ -77,7 +78,7 @@ public class ThemedProjectTests
     ///     Proves that <c>{section}</c> follows the headings and that a heading style with <c>start: next</c> starts pages.
     /// </summary>
     [Fact]
-    public void ThemedProject_SectionField_FollowsLevelOneHeadings()
+    public void PrintMarkLibrary_SectionField_FollowsLevelOneHeadings()
     {
         // Arrange
         using var scratch = ScratchDirectory.Create("printmark_test_");
@@ -105,7 +106,7 @@ public class ThemedProjectTests
     ///     and the page count of <c>Page X of Y</c> covers all parts.
     /// </summary>
     [Fact]
-    public void ThemedProject_Parts_UseTheirTemplatesAndCountTogether()
+    public void PrintMarkLibrary_Parts_UseTheirTemplatesAndCountTogether()
     {
         // Arrange
         using var scratch = ScratchDirectory.Create("printmark_test_");
@@ -139,7 +140,7 @@ public class ThemedProjectTests
     ///     Proves that parts that continue with the same template share a page.
     /// </summary>
     [Fact]
-    public void ThemedProject_Parts_SameTemplateAndStartAny_ShareAPage()
+    public void PrintMarkLibrary_Parts_SameTemplateAndStartAny_ShareAPage()
     {
         // Arrange
         using var scratch = ScratchDirectory.Create("printmark_test_");
@@ -158,7 +159,7 @@ public class ThemedProjectTests
     ///     Proves PM0023 for an unknown template and PM0021 for templates of different page sizes.
     /// </summary>
     [Fact]
-    public void ThemedProject_BadTemplates_ReportPm0023AndWidthMismatch()
+    public void PrintMarkLibrary_BadTemplates_ReportPm0023AndWidthMismatch()
     {
         // Arrange
         using var scratch = ScratchDirectory.Create("printmark_test_");
@@ -188,7 +189,7 @@ public class ThemedProjectTests
     ///     Proves heading numbers with the project depth and the theme format.
     /// </summary>
     [Fact]
-    public void ThemedProject_HeadingNumbers_UseFormatAndDepth()
+    public void PrintMarkLibrary_HeadingNumbers_UseFormatAndDepth()
     {
         // Arrange
         using var scratch = ScratchDirectory.Create("printmark_test_");
@@ -216,7 +217,7 @@ public class ThemedProjectTests
     ///     justified line still ends at the right edge of the frame.
     /// </summary>
     [Fact]
-    public void ThemedProject_Kerning_DrawnWidthEqualsMeasuredWidth()
+    public void PrintMarkLibrary_Kerning_DrawnWidthEqualsMeasuredWidth()
     {
         // Arrange
         const string text = "AVATAR To Wa Typography";
@@ -243,7 +244,7 @@ public class ThemedProjectTests
     ///     Proves that justified, kerned lines end at the right edge of the frame.
     /// </summary>
     [Fact]
-    public void ThemedProject_Justified_KernedLines_FillTheFrame()
+    public void PrintMarkLibrary_Justified_KernedLines_FillTheFrame()
     {
         // Arrange
         using var scratch = ScratchDirectory.Create("printmark_test_");
@@ -264,7 +265,7 @@ public class ThemedProjectTests
     ///     said such a face is embedded whole is gone), the font is embedded with a subset tag, and the file stays small.
     /// </summary>
     [Fact]
-    public void ThemedProject_CustomCffFont_IsSubsetWithoutDiagnostic()
+    public void PrintMarkLibrary_CustomCffFont_IsSubsetWithoutDiagnostic()
     {
         // Arrange
         using var scratch = ScratchDirectory.Create("printmark_test_");
@@ -297,7 +298,7 @@ public class ThemedProjectTests
     ///     is not a font is PM0018.
     /// </summary>
     [Fact]
-    public void ThemedProject_CustomFont_IsLoadedAndUsed_AndBadFontIsPm0018()
+    public void PrintMarkLibrary_CustomFont_IsLoadedAndUsed_AndBadFontIsPm0018()
     {
         // Arrange: a copy of a bundled TrueType font under another name stands for a custom font
         using var scratch = ScratchDirectory.Create("printmark_test_");
@@ -331,7 +332,7 @@ public class ThemedProjectTests
     ///     Proves that a custom font outside the allowed roots is refused by the file scope.
     /// </summary>
     [Fact]
-    public void ThemedProject_CustomFont_OutsideScope_IsRefused()
+    public void PrintMarkLibrary_CustomFont_OutsideScope_IsRefused()
     {
         // Arrange
         using var scratch = ScratchDirectory.Create("printmark_test_");

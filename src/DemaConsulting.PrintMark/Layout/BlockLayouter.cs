@@ -162,7 +162,7 @@ internal sealed partial class BlockLayouter
 
     /// <summary>
     ///     Forgets everything that was laid out: the rows, diagnostics, section, table, figure, and listing numbers, the
-    ///     destination counters, the reported unknown styles, and the outline.
+    ///     destination counters, the reported unknown styles and span classes, and the outline.
     /// </summary>
     public void Reset()
     {
@@ -176,6 +176,7 @@ internal sealed partial class BlockLayouter
         _figureDestinations = 0;
         _listingNumber = 0;
         _reportedStyles.Clear();
+        _reportedSpans.Clear();
         _emptyColumnsReported = false;
         _pending = 0;
         _outline.Clear();
@@ -798,7 +799,7 @@ internal sealed partial class BlockLayouter
             Face = face,
             Size = size,
             Color = span.Color ?? style.Color,
-            Background = span.Background ?? style.Background,
+            Background = span.ClearBackground ? null : span.Background ?? style.Background,
             Transform = span.Transform ?? style.Transform,
             LetterSpacing = spacing
         };
@@ -816,12 +817,13 @@ internal sealed partial class BlockLayouter
     {
         if (_reportedSpans.Add(className))
         {
+            // A block that no file line stands for (the generated heading of a part) names no line
             _diagnostics.Add(new Diagnostic(
                 DiagnosticSeverity.Warning,
                 DiagnosticCodes.SpanClassUnknown,
                 $"The span class '{className}' is not defined under 'styles.spans' of the theme; the text was drawn without it.",
                 source,
-                line));
+                line is > 0 ? line : null));
         }
 
         return style;

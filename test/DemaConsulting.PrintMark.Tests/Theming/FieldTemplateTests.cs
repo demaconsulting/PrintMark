@@ -345,6 +345,15 @@ public class FieldTemplateTests
         // Assert
         Assert.Equal([new TemplateSpan("Page {page} of {pages} [draft] {{x}}", null)], plain);
         Assert.Equal([new TemplateSpan(string.Empty, null)], empty);
+    }
+
+    /// <summary>
+    ///     Proves that a missing template is rejected.
+    /// </summary>
+    [Fact]
+    public void FieldTemplate_SplitSpans_NullTemplate_ThrowsArgumentNullException()
+    {
+        // Act / Assert
         Assert.Throws<ArgumentNullException>(() => FieldTemplate.SplitSpans(null!));
     }
 
@@ -378,35 +387,69 @@ public class FieldTemplateTests
     }
 
     /// <summary>
-    ///     Proves that a bracket without its partner, an empty span, an invalid class, a bracket inside a field, and a marker
-    ///     inside a doubled brace stay literal text, that the closest opener wins, and that the text of a value never makes a span.
+    ///     Proves that the text of a value never makes a span, because only the template is split: a value that holds a
+    ///     marker is plain text after the expansion.
     /// </summary>
     [Fact]
-    public void FieldTemplate_SplitSpans_UnmatchedEmptyAndInvalid_StayLiteral()
+    public void FieldTemplate_SplitSpans_ValueThatHoldsAMarker_StaysPlainText()
     {
-        // Act / Assert: the marker without an opener, the opener without a marker, and an empty span
+        // Arrange
+        var context = new FieldContext(Load("title: \"[x]{.c}\"\n"));
+
+        // Act
+        var value = FieldTemplate.Expand("{title}", context, []);
+        var pieces = FieldTemplate.SplitSpans("{title}");
+
+        // Assert
+        Assert.Equal("[x]{.c}", value);
+        Assert.Equal([new TemplateSpan("{title}", null)], pieces);
+    }
+
+    /// <summary>
+    ///     Proves that a closing bracket without an opener, an opener without a marker, and an empty span stay literal text.
+    /// </summary>
+    [Fact]
+    public void FieldTemplate_SplitSpans_UnmatchedBracketsAndEmptySpan_StayLiteral()
+    {
+        // Act / Assert
         Assert.Equal([new TemplateSpan("a]{.x} b", null)], FieldTemplate.SplitSpans("a]{.x} b"));
         Assert.Equal([new TemplateSpan("[a {.x}", null)], FieldTemplate.SplitSpans("[a {.x}"));
         Assert.Equal([new TemplateSpan("[]{.x}", null)], FieldTemplate.SplitSpans("[]{.x}"));
+    }
 
-        // Act / Assert: classes that are not a letter followed by letters, digits, underscores, and hyphens
+    /// <summary>
+    ///     Proves that a marker with a class that is not a letter followed by letters, digits, underscores, and hyphens stays
+    ///     literal text, and that a valid class makes a span.
+    /// </summary>
+    [Fact]
+    public void FieldTemplate_SplitSpans_InvalidClass_StaysLiteral()
+    {
+        // Act / Assert
         Assert.Equal([new TemplateSpan("[a]{.1x}", null)], FieldTemplate.SplitSpans("[a]{.1x}"));
         Assert.Equal([new TemplateSpan("[a]{.}", null)], FieldTemplate.SplitSpans("[a]{.}"));
         Assert.Equal([new TemplateSpan("[a]{.x y}", null)], FieldTemplate.SplitSpans("[a]{.x y}"));
         Assert.Equal([new TemplateSpan("a", "Two_part-3")], FieldTemplate.SplitSpans("[a]{.Two_part-3}"));
+    }
 
-        // Act / Assert: a bracket in the default of a field is not an opener, and doubled braces hide a marker
+    /// <summary>
+    ///     Proves that a bracket in the default of a field is not an opener and that doubled braces hide a marker.
+    /// </summary>
+    [Fact]
+    public void FieldTemplate_SplitSpans_BracketInAFieldAndDoubledBraces_StayText()
+    {
+        // Act / Assert
         Assert.Equal([new TemplateSpan("{x|[}t]{.c}", null)], FieldTemplate.SplitSpans("{x|[}t]{.c}"));
         Assert.Equal([new TemplateSpan("[a]{{.c}}", null)], FieldTemplate.SplitSpans("[a]{{.c}}"));
+    }
 
-        // Act / Assert: the closest opener takes the marker, so spans do not nest in a template
+    /// <summary>
+    ///     Proves that the closest open bracket takes the marker, so that spans do not nest in a template.
+    /// </summary>
+    [Fact]
+    public void FieldTemplate_SplitSpans_ClosestOpenBracket_TakesTheMarker()
+    {
+        // Act / Assert
         Assert.Equal([new TemplateSpan("[a ", null), new TemplateSpan("b", "x"), new TemplateSpan(" c", null)], FieldTemplate.SplitSpans("[a [b]{.x} c"));
-
-        // Assert: a value that holds a marker stays plain text, because only the template is split
-        var context = new FieldContext(Load("title: \"[x]{.c}\"\n"));
-        var value = FieldTemplate.Expand("{title}", context, []);
-        Assert.Equal("[x]{.c}", value);
-        Assert.Equal([new TemplateSpan("{title}", null)], FieldTemplate.SplitSpans("{title}"));
     }
 
     /// <summary>

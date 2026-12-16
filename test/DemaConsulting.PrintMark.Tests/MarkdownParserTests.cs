@@ -186,14 +186,14 @@ public class MarkdownParserTests
     }
 
     /// <summary>
-    ///     Proves that a span <c>[text]{.class}</c> becomes a span inline with its class in a paragraph, a heading (whose
-    ///     identifier is made of the plain text), and a list item, with the text around it kept in order and no diagnostic.
+    ///     Proves that a span <c>[text]{.class}</c> becomes a span inline with its class in a paragraph, a heading, and a
+    ///     list item, with the text around it kept in order and no diagnostic.
     /// </summary>
     [Fact]
     public void MarkdownParser_Parse_Span_InParagraphHeadingAndList()
     {
         // Act
-        var result = Parse("Fill [the field]{.placeholder} now.\n\n# Notes [on]{.caps} spans\n\n- an item with [a span]{.label}\n\nSee [the notes](#notes-on-spans).\n");
+        var result = Parse("Fill [the field]{.placeholder} now.\n\n# Notes [on]{.caps} spans\n\n- an item with [a span]{.label}\n");
 
         // Assert: the paragraph
         Assert.Empty(result.Diagnostics);
@@ -209,19 +209,41 @@ public class MarkdownParserTests
             },
             inline => Assert.Equal(" now.", Assert.IsType<TextRun>(inline).Text));
 
-        // Assert: the heading keeps the span and its identifier follows the words
+        // Assert: the heading keeps the span and the text around it
         var heading = Assert.IsType<Heading>(result.Document.Blocks[1]);
-        Assert.Contains(heading.Content, inline => inline is Span { ClassName: "caps" });
-        Assert.Equal("Notes on spans", InlineText.ToPlainText(heading.Content));
-        Assert.Equal("notes-on-spans", heading.Anchor);
+        Assert.Collection(
+            heading.Content,
+            inline => Assert.Equal("Notes ", Assert.IsType<TextRun>(inline).Text),
+            inline => Assert.Equal("caps", Assert.IsType<Span>(inline).ClassName),
+            inline => Assert.Equal(" spans", Assert.IsType<TextRun>(inline).Text));
 
         // Assert: the list item
         var item = Assert.IsType<ListBlock>(result.Document.Blocks[2]).Items[0];
         var itemParagraph = Assert.IsType<Paragraph>(Assert.Single(item.Blocks));
-        Assert.Contains(itemParagraph.Content, inline => inline is Span { ClassName: "label" });
+        Assert.Collection(
+            itemParagraph.Content,
+            inline => Assert.Equal("an item with ", Assert.IsType<TextRun>(inline).Text),
+            inline => Assert.Equal("label", Assert.IsType<Span>(inline).ClassName));
+    }
+
+    /// <summary>
+    ///     Proves that the identifier and the anchor of a heading with a span are made from the words without the markers, so
+    ///     that a link written with that anchor finds the heading.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_Span_InHeading_IdentifierAndAnchorFollowTheWords()
+    {
+        // Act
+        var result = Parse("# Notes [on]{.caps} spans\n\nSee [the notes](#notes-on-spans).\n");
+
+        // Assert: the heading reads as the words and has the anchor of the words
+        Assert.Empty(result.Diagnostics);
+        var heading = Assert.IsType<Heading>(result.Document.Blocks[0]);
+        Assert.Equal("Notes on spans", InlineText.ToPlainText(heading.Content));
+        Assert.Equal("notes-on-spans", heading.Anchor);
 
         // Assert: a link to the heading by the words that a reader sees finds it
-        var link = Assert.IsType<Link>(Assert.Single(Assert.IsType<Paragraph>(result.Document.Blocks[3]).Content.OfType<Link>()));
+        var link = Assert.Single(Assert.IsType<Paragraph>(result.Document.Blocks[1]).Content.OfType<Link>());
         Assert.Equal(heading.Destination, link.Destination);
     }
 
@@ -274,8 +296,9 @@ public class MarkdownParserTests
     }
 
     /// <summary>
-    ///     Proves that escaped brackets, a marker without an opener, a gap before the marker, an invalid class, and an empty
-    ///     span all stay text, and that nothing is reported for them.
+    ///     Proves that escaped brackets, a marker without an opener, a gap before the marker, an invalid class, an empty
+    ///     span, and a marker with an escaped brace, dot, or name character all stay text (with the escaped characters as the
+    ///     reader sees them), and that nothing is reported for them.
     /// </summary>
     [Theory]
     [InlineData("\\[a\\]{.x} stays", "[a]{.x} stays")]
@@ -283,6 +306,11 @@ public class MarkdownParserTests
     [InlineData("see x]{.c} here", "see x]{.c} here")]
     [InlineData("[a]{.1x} and [b]{.} and [c]{.x y}", "[a]{.1x} and [b]{.} and [c]{.x y}")]
     [InlineData("an empty []{.x} span", "an empty []{.x} span")]
+    [InlineData("[x]\\{.c}", "[x]{.c}")]
+    [InlineData("[x]{\\.c}", "[x]{.c}")]
+    [InlineData("[x]{.c\\}", "[x]{.c}")]
+    [InlineData("[x]{.\\c}", "[x]{.\\c}")]
+    [InlineData("[x]{.a\\-b}", "[x]{.a-b}")]
     public void MarkdownParser_Parse_Span_UnmatchedOrEscaped_StaysText(string markdown, string expected)
     {
         // Act
@@ -291,6 +319,53 @@ public class MarkdownParserTests
         // Assert
         Assert.Empty(result.Diagnostics);
         Assert.Equal(expected, Assert.IsType<TextRun>(Assert.Single(ParagraphContent(result))).Text);
+    }
+
+    /// <summary>
+    ///     Proves that escaped brackets in the same paragraph as a span stay text while the span still forms, with the
+    ///     escaped characters as the reader sees them.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_Span_EscapedBracketsNextToASpan_StayTextAndTheSpanForms()
+    {
+        // Act
+        var result = Parse("\\[a\\]{.c} and [b]{.c} and [x]\\{.c}.");
+
+        // Assert: the escaped markers are text, the unescaped one is a span
+        Assert.Empty(result.Diagnostics);
+        Assert.Collection(
+            ParagraphContent(result),
+            inline => Assert.Equal("[a]{.c} and ", Assert.IsType<TextRun>(inline).Text),
+            inline =>
+            {
+                var span = Assert.IsType<Span>(inline);
+                Assert.Equal("c", span.ClassName);
+                Assert.Equal("b", Assert.IsType<TextRun>(Assert.Single(span.Content)).Text);
+            },
+            inline => Assert.Equal(" and [x]{.c}.", Assert.IsType<TextRun>(inline).Text));
+    }
+
+    /// <summary>
+    ///     Proves that text without a span marker is converted as it always was: brackets and braces that are only
+    ///     characters, a link, and a code span that holds a marker all stay what they are, and no span is made.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_NoSpanMarker_ConvertsAsBefore()
+    {
+        // Act
+        var result = Parse("Plain [bracket] text with {braces} and {.dot}, a [link](https://example.com/) and `code [x]{.c}`.");
+
+        // Assert: text, one link, and one code span with its text as written
+        Assert.Empty(result.Diagnostics);
+        var content = ParagraphContent(result);
+        Assert.DoesNotContain(content, inline => inline is Span);
+        Assert.Collection(
+            content,
+            inline => Assert.Equal("Plain [bracket] text with {braces} and {.dot}, a ", Assert.IsType<TextRun>(inline).Text),
+            inline => Assert.Equal("https://example.com/", Assert.IsType<Link>(inline).Uri),
+            inline => Assert.Equal(" and ", Assert.IsType<TextRun>(inline).Text),
+            inline => Assert.Equal("code [x]{.c}", Assert.IsType<CodeSpan>(inline).Text),
+            inline => Assert.Equal(".", Assert.IsType<TextRun>(inline).Text));
     }
 
     /// <summary>

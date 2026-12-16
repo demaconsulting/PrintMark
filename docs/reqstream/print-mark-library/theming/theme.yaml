@@ -296,11 +296,26 @@ sections:
 
               - id: PrintMark-Theme-SignatoryEquality
                 title: >-
-                  The Theme shall compare two signatory style descriptions by the content of their lists.
+                  The Theme shall compare two signatory style descriptions by every member, the lists (groups, columns,
+                  rows, and the columns of the empty text) by content, and lengths that agree to a millionth of a point
+                  as equal.
                 justification: |
-                  Two themes that describe the same signers must be equal however their lists were built.
+                  Two themes that describe the same signers must be equal however their lists were built, and two that
+                  differ in any member must not be.
                 tests:
                   - Theme_SignatoryStyle_Equals_ComparesListsByContent
+                  - Theme_SignatoryStyle_EveryMember_TakesPartInEqualityAndHash
+                  - Theme_SignatoryStyle_LengthsToTheMillionthOfAPoint_AreEqualAndHashAlike
+
+              - id: PrintMark-Theme-SignatoryHash
+                title: >-
+                  The Theme shall give two signatory style descriptions that are equal the same hash code, covering
+                  every member, the content of the lists, and the lengths to the millionth of a point.
+                justification: |
+                  A style that is used as a key must find an equal style however it was built.
+                tests:
+                  - Theme_SignatoryStyle_EveryMember_TakesPartInEqualityAndHash
+                  - Theme_SignatoryStyle_LengthsToTheMillionthOfAPoint_AreEqualAndHashAlike
 
               - id: PrintMark-Theme-RevisionStyle
                 title: >-
@@ -322,6 +337,18 @@ sections:
                   equality by content makes that decision independent of how a theme was assembled.
                 tests:
                   - Theme_Equality_SameValuesInSeparateLists_IsEqual
+                  - Theme_Equality_AnyStyleSectionDiffers_IsNotEqual
+                  - Theme_GetHashCode_NamedCollections_EqualContentHashesAlikeAndDifferentContentIsNotEqual
+
+              - id: PrintMark-Theme-ValueEquality-Hash
+                title: >-
+                  The Theme shall give two themes that are equal (equal values in every section, and equal entries in
+                  every named collection: templates, admonitions, character styles, constants, fonts, and styles) the
+                  same hash code.
+                justification: |
+                  A theme that is used as a key of a cache must find an equal theme however it was assembled.
+                tests:
+                  - Theme_GetHashCode_NamedCollections_EqualContentHashesAlikeAndDifferentContentIsNotEqual
                   - Theme_Equality_AnyStyleSectionDiffers_IsNotEqual
 
               - id: PrintMark-Theme-Constants
@@ -400,6 +427,18 @@ sections:
                 tests:
                   - Theme_Spans_DefaultEmptyAndSnapshotAndEquality
                   - Theme_SizeSpec_Resolve_AbsoluteIgnoresTheReferenceAndRelativeScalesIt
+
+              - id: PrintMark-Theme-SpanStyles-Background
+                title: >-
+                  The Theme shall let a character style tell a background color (a panel), a clear of the panel of the
+                  surrounding text (none), and no statement (the panel stays) as three different values, and compare
+                  them in the equality of the style and of the theme.
+                justification: |
+                  A phrase inside a highlighted span must be able to say that it has no panel, which is not the same
+                  as saying nothing.
+                tests:
+                  - Theme_SpanStyle_BackgroundStates_ReplaceClearOrKeepTheEnclosingPanel
+                  - Theme_GetHashCode_NamedCollections_EqualContentHashesAlikeAndDifferentContentIsNotEqual
 
               - id: PrintMark-Theme-TocNumberGap
                 title: >-

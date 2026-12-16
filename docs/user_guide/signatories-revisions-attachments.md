@@ -116,11 +116,15 @@ a warning says that words are broken between characters (`PM0027`).
 A name of a style under `group-heading-style` or `empty-style` that the theme does not define is reported once as a
 warning (`PM0032`), and the body style is used.
 
-The `title` of the signatories, the `heading` of a group, and its `empty` text may hold character styles, written
-`[text]` with a class in braces after it (see *Character Styles* in *Themes*):
-`empty: "[N/A]{.dim} - {justification|none}"` prints a dimmed "N/A" and the justification in the style of the text. The
-pieces are cut apart before the fields of the empty text are filled in, a class that the theme does not define is an
-error (`PM0012`) at the line of the text, and the text without a span is set as before.
+Character styles, written `[text]` with a class in braces after it (see *Character Styles* in *Themes*), work in these
+texts of the signatories: the title of a `kind: signatories` part (the `title` of the part in the project, or
+`signatories.title` of the theme when the part states none), the `title` of a layer, the `heading` of a group, and its
+`empty` text. A title `[Approval]{.label} sheet` is the heading "Approval sheet" with its first word in the style
+`label`, and `empty: "[N/A]{.dim} - {justification|none}"` prints a dimmed "N/A" and the justification in the style of
+the text; the markers are never part of the text that a reader, the outline, or a search finds. The pieces are cut apart
+before the fields of a text are filled in. A class that the theme does not define is an error (`PM0012`) at the line of
+the text in the theme (`signatories.title`, a `heading`, an `empty` text, a layer `title`), and a warning (`PM0036`) for
+the title of a part in the project; the text is then drawn without the style. A text without a span is set as before.
 
 ### Signature Blocks on a Cover or Another Page
 
@@ -151,7 +155,9 @@ page-templates:
 | `padding` | The space inside the border: one length, two, or four |
 | `border` | `{color, width}` of a frame around the block; `none` for no frame |
 
-A layer does not continue on a next page: rows that do not fit a box with a `height` are left out, so give the box room.
+A layer does not continue on a next page: rows that do not fit a box with a `height` are left out, and in the stacked
+layout only whole signer blocks are kept (a block that does not fit completely is left out, never shown in part), with a
+warning (`PM0022`), so give the box room.
 The text of a layer is tagged like the text of a part. Signature lines on a layer have no PDF signature fields.
 
 A layer may also choose how its signers are arranged: `layout: stacked` (or `table`) and its own `rows`, see *Stacked
@@ -254,7 +260,9 @@ the row (`drop` points below it, default 1.5), or `underscore`, which writes und
 row. A length in characters is exact in both styles (the rule is as wide as that many underscores); a length in points
 is rounded to whole characters for underscores. `color` colors both. The lines are artifacts of the PDF file, so
 assistive technology never reads "underscore underscore": only the texts of the rows are read, in order, with each
-signer in a group of its own. A signer's rows stay on one page, and the heading of a group stays with its first signer.
+signer in a group of its own. A signer's rows stay on one page (a block that does not fit below the one before moves to
+the next page as a whole; a block that is taller than a page continues on the next page where it stops fitting, without
+losing a row), and the heading of a group stays with its first signer.
 
 | `line` key | Meaning | Default |
 | ---------- | ------------------------------------------------------------------------ | --------- |

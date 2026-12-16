@@ -154,36 +154,75 @@ number to the start of its title as one absolute length or a list of one to six 
 the deeper levels), each from 0 to 200 points; without them a heading has its number and one space, and a contents entry
 the widest number of its level and 0.6 em. `styles.inline-code` has its own key list (`font`, `size`, `scale`, `color`,
 `background`): `size` (1 to 400 points) sets code spans at that size whatever the text around them, `scale` (0.3 to 3)
-keeps the multiple of the surrounding size, the two exclude each other, and the name is no longer a custom style.
+keeps the multiple of the surrounding size, the two exclude each other, and the name is no longer a custom style. The
+`background` is a color or `none`: the content layout paints a color as a panel behind inline code in Markdown content,
+and `none` (the default) gives the code no panel of its own, so the text around it keeps its panel.
 `styles.list.line-height` (0.5 to 5) is the line height of the paragraphs of list items. `rule.content-gap` on the rule
-of a header or footer is the space between the rule and the body, from 0 to 200 points (3 points when it is not written;
-the rule of a cell and a rule layer do not take it); the space that the header or footer reserves is computed with it,
-so the body never meets the rule. Each is a `PM0012` error with the file and line of the value when it is wrong.
+of a header or footer is the space between the rule and the body, from 0 to 200 points; the space that the header or
+footer reserves is computed with it, so the body never meets the rule. When it is not written the layout default of 3
+points applies; a value of zero is a gap of zero; a value that is a relative unit, out of range, or text is a `PM0012`
+error with the file and line of the value and is discarded, so the default applies. The layers of a theme and a template
+and the template it inherits are merged before the values are read, so a wrong value replaces the value of the lower
+layer in the merged tree and the gap it had there is not kept. The rule of a cell and a rule layer do not take the key
+(`PM0013`). Every other setting above is a `PM0012` error with the file and line of the value when it is wrong.
 
 `styles.spans` holds the character styles: one map for each class, the class being a letter followed by letters, digits,
 underscores, and hyphens, and a value of `none` removing a class. A character style states any of `font` (a bundled or
-declared family; an unknown one is `PM0018`), `size` (points from 1 to 400, or a multiple of the size of the text around
-it written as `em` or a percentage, from 10 to 1000 percent), `bold` and `italic` (`false` forces the regular face),
-`color`, `background` (a panel behind the text, `none` clears it), `text-transform`, and `letter-spacing` (a number or
-length from -5 to 50 points, or `em` of the size of the span), and every value it does not state is inherited from the
-text around it. A relative size and a relative spacing are kept as multiples (`SizeSpec`) because the size around the
-text is only known when the text is laid out. The name `spans` is reserved under `styles` (also in the `styles` of a
-page template, where the classes add to and change those of the theme for the layers of that template, value by value).
-Text names a class with `[text]{.class}`; the binder reads the text of every header and footer cell, text layer, and
-signatory title, group heading, and empty text, splits it with `FieldTemplate.SplitSpans`, and reports a class that no
-style defines as a `PM0012` error at the line of the text. A header or footer cell reads the classes of the theme (as it
-reads the style names of the theme), a layer those of its own template.
+declared family), `size` (points from 1 to 400, or a multiple of the size of the text around it written as `em` or a
+percentage, from 10 to 1000 percent), `bold` and `italic` (`false` forces the regular face), `color`, `background`,
+`text-transform`, and `letter-spacing`, and every value it does not state is inherited from the text around it.
+`background` has three states: a color is a panel behind the text of the span, `none` clears the panel of the text
+around it (a span inside a panel that states `background: none` has no panel), and a class that does not state it keeps
+the panel of the text around it. They are three different values of the style (`SpanStyle.Background` and
+`SpanStyle.ClearBackground`; a color and a clear never hold together); a later layer or a template that states a color
+ends a clear, one that states `none` ends a color, and one that says nothing about the background keeps what the class
+had. `letter-spacing` accepts a number or a length from -5 to 50 points, or `em` of the size of the span from -0.5 to 5;
+the range is checked on the value as written, and the spacing that an `em` resolves to against the size of the span (5
+em of a 20 point span is 100 points) is held to -5 to 50 points when it is applied to text. A relative size and a
+relative spacing are kept as multiples (`SizeSpec`) because the size around the text is only known when the text is laid
+out. A wrong value, a class name that is not valid, and a class that is not a map are `PM0012` errors with the file and
+line of the value and the value is left unset; the one exception is a `font` that is neither bundled nor declared under
+`fonts`, which is `PM0018` at its line like every other font family. The name `spans` is reserved under `styles` (also
+in the `styles` of a page template, where the classes add to and change those of the theme for the layers of that
+template, value by value). Text names a class with `[text]{.class}`; the binder reads the text of every header and
+footer cell, text layer, and signatories layer title, and the signatory title, group heading, empty text, and row
+template, splits it with `FieldTemplate.SplitSpans`, and reports a class that no style defines as a `PM0012` error at
+the line of the text, once for each text (two texts on one line that name the same class are two errors, and a template
+that inherits a text does not report it again). A header or footer cell reads the classes of the theme (as it reads the
+style names of the theme), a layer those of its own template.
 
-The signatory blocks have a second layout. `signatories.layout` is `table` (the default) or `stacked`; for the stacked
-layout `rows` lists one to eight row templates (a text with `{field}` of the signer or the document, `[text]{.class}`
-spans, and line tokens `{signature-line}` and `{date-line}` with an optional length such as `:44ch`, `:120pt`, or
-`:5cm`), `row-style` names the block style of the rows, `signer-gap` is the space between signers, and `line` gains
-`style` (`rule` or `underscore`), `length` (the length of a token without its own), and `drop` (the distance of a rule
-below the baseline). A `signatories` layer of a page template can state `layout` and `rows` of its own. `empty-text`
-places the text of a group with no signer: `align`, `inset` (one length or `left` and `right`), and `columns` (the first
-and the last column of the area, table layout). Every length is absolute and in its range, a row that is empty or has a
-bad token is an error, and a class that no style defines is an error at the line of the row; all of them are `PM0012`
-with the file and line.
+The signatory blocks have a second layout. `signatories.layout` is `table` (the default) or `stacked`. For the stacked
+layout the grammar of the keys is:
+
+- `layout`: `table` (the default) or `stacked`; any other value is `PM0012` and the table applies.
+- `rows`: one to eight texts, each with `{field}` of the signer or the document, `[text]{.class}` spans, and the tokens
+  `{signature-line}` and `{date-line}`, which take a length after a colon: `:44ch` (1 to 200 characters) or `:120pt`
+  (1 to 2000 points; `pt`, `mm`, `cm`, `in`, or no unit). The default is the four rows `{signature-line} {date-line}`,
+  `{name}`, `{role}`, and `{company}`. An empty list, more than eight rows, an empty row, and a token with a wrong
+  length are `PM0012`, and the built-in rows apply.
+- `row-style`: the name of a style (`body`, `h1` to `h6`, or a style under `styles`); `body` is the default. A value
+  that is not a name is `PM0012`; a name that no style defines is a `PM0032` warning when the signers are laid out and
+  the body style applies.
+- `signer-gap`: an absolute length from 0 to 200 points; 14 points by default. A wrong value is `PM0012` and 14 points
+  apply.
+- `line.style`: `rule` (a drawn rule, the default) or `underscore`. A wrong value is `PM0012` and the rule applies.
+- `line.length`: an absolute length from 1 to 2000 points for a token without a length of its own; 160 points by
+  default. A wrong value is `PM0012` and 160 points apply.
+- `line.drop`: an absolute length from 0 to 20 points, the distance of a drawn rule below the baseline; 1.5 points by
+  default. A wrong value is `PM0012` and 1.5 points apply.
+- `empty-text.align`: `left`, `center`, or `right`; by default the alignment of the empty style. A wrong value is
+  `PM0012` and the default applies.
+- `empty-text.inset`: one absolute length from 0 to 400 points for both sides, or a map of `left` and `right` (a side
+  that is not written is zero); zero on both sides by default. A wrong value is `PM0012` and zero applies.
+- `empty-text.columns`: two non-empty field names, the first and the last column of the area (table layout); the whole
+  width by default. Any other list is `PM0012` and the whole width applies.
+
+Every length is absolute (points, millimeters, centimeters, or inches; a percentage or an `em` is a `PM0012` error), the
+layers of a theme merge key by key before the values are read (a higher layer wins, a layer that says nothing keeps the
+value, and a wrong value replaces the value of the lower layer so that the default applies), and a key that `line` or
+`empty-text` does not know is a `PM0013` warning. A `signatories` layer of a page template can state `layout` and `rows`
+of its own, with the same rules; a class that a row names is checked against the classes of its template, and a layer
+that states none takes the layout and the rows of the theme.
 
 The table style has six more options, all of which leave a table exactly as before when they are not written.
 `borders: vertical` is a mode that draws the frame, the lines between the columns, the line under the header, and the

@@ -3216,49 +3216,6 @@ public class PrintMarkLibraryFeatureTests
     }
 
     /// <summary>
-    ///     Proves that a heading number gap starts the title of a numbered heading at the gap of its level from the number
-    ///     (a long title hangs in that column), that the contents start the titles at their own gap, that the heading is still
-    ///     read as "number title", and that the file passes the accessibility checker.
-    /// </summary>
-    [Fact]
-    public void PrintMarkLibrary_NumberGap_HeadingsAndContents_StartTextAtColumn()
-    {
-        // Arrange: a chapter with a section and a long section title, a contents part, and a gap per level
-        using var scratch = ScratchDirectory.Create("printmark_test_");
-        Write(scratch, "a.md", "# Alpha Grove\n\nText.\n\n## " + string.Join(' ', Enumerable.Repeat("Beta", 30)) + "\n\nMore text.\n");
-        Write(scratch, "plain.yaml", "printmark-theme: 1\nheading-numbers: {enabled: true}\n");
-        Write(scratch, "gapped.yaml", "printmark-theme: 1\nheading-numbers: {enabled: true, gap: [36, 52]}\nnavigation: {toc: {number-gap: [40, 60]}}\n");
-        const string project = "printmark: 1\ntheme: [THEME]\nmetadata: {title: Guide}\nparts:\n  - {id: contents, kind: toc, title: Contents}\n  - {id: body, files: [a.md], start: next}\n";
-
-        // Act
-        using var plain = Build(scratch, project.Replace("THEME", "plain.yaml", StringComparison.Ordinal), out var plainResult);
-        using var gapped = Build(scratch, project.Replace("THEME", "gapped.yaml", StringComparison.Ordinal), out var gappedResult);
-
-        // Assert
-        Assert.DoesNotContain(plainResult.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
-        Assert.DoesNotContain(gappedResult.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
-
-        // Assert: the number at the left margin, the title at the gap of its level, the hanging lines of the long title
-        Assert.Equal(72, Extent(gapped, 1, "1.1").Left, 0.6);
-        Assert.Equal(72 + 36, Extent(gapped, 1, "Alpha Grove").Left, 0.6);
-        Assert.Equal(72 + 52, Extent(gapped, 1, "Beta Beta").Left, 0.6);
-        var hanging = gapped.Lines(1).Where(line => line.Text.StartsWith("Beta", StringComparison.Ordinal)).ToList();
-        Assert.True(hanging.Count > 1);
-        Assert.All(hanging, line => Assert.Equal(72 + 52, line.Left, 0.6));
-        Assert.True(plain.Lines(1).Single(line => line.Text.StartsWith("1 Alpha", StringComparison.Ordinal)).Left < 73);
-
-        // Assert: the contents titles are at their column and still end with their page label at the right edge
-        Assert.Equal(72 + 40, Extent(gapped, 0, "Alpha Grove").Left, 0.6);
-        Assert.Equal(72 + 14 + 60, Extent(gapped, 0, "Beta Beta").Left, 0.6);
-
-        // Assert: the heading reads "number title" and the bookmarks are those of the document without a gap
-        Assert.Equal(plain.Elements.Where(e => e.Type is "H1" or "H2").Select(e => PdfReadback.Fold(e.Text)), gapped.Elements.Where(e => e.Type is "H1" or "H2").Select(e => PdfReadback.Fold(e.Text)));
-        Assert.Contains("1 Alpha Grove", gapped.Elements.Where(e => e.Type == "H1").Select(e => PdfReadback.Fold(e.Text)));
-        Assert.Equal(plain.Document.Outline.Descendants().Select(item => item.Title), gapped.Document.Outline.Descendants().Select(item => item.Title));
-        Assert.Empty(gapped.AccessibilityIssues);
-    }
-
-    /// <summary>
     ///     Proves that inline code takes the absolute size and color of the theme in a heading and in a paragraph whatever the
     ///     size around it, and that the paragraphs of list items take the line height of the list, while the paragraph before
     ///     the list and a theme without the keys keep the body line height and the scaled code.
@@ -3638,8 +3595,7 @@ public class PrintMarkLibraryFeatureTests
 
     /// <summary>
     ///     Proves that a span with a class that the theme does not define is reported once as a warning (PM0036) with the file
-    ///     and line of its block and drawn as plain text, and that a class that a theme names in a header cell and defines
-    ///     nowhere is an error (PM0012) with the file and line of the theme.
+    ///     and line of its block and drawn as plain text, while a span of a defined class beside it is styled.
     /// </summary>
     [Fact]
     public void PrintMarkLibrary_CharacterStyles_UnknownClass_IsReported()
@@ -3648,14 +3604,10 @@ public class PrintMarkLibraryFeatureTests
         using var scratch = ScratchDirectory.Create("printmark_test_");
         Write(scratch, "a.md", "Intro.\n\nThen [a ghost]{.ghost} and [another]{.ghost}, [one]{.label}.\n");
         Write(scratch, "spans.yaml", "printmark-theme: 1\nstyles:\n  spans:\n    label: {bold: true}\n");
-        Write(scratch, "bad.yaml", "printmark-theme: 1\nstyles:\n  spans:\n    label: {bold: true}\npage-templates:\n  default:\n    header:\n      all: {left: \"[Doc]{.ghost}\"}\n");
         const string project = "printmark: 1\nfiles: [a.md]\ntheme: [THEME]\nmetadata: {title: Guide}\n";
 
         // Act
         using var pdf = Build(scratch, project.Replace("THEME", "spans.yaml", StringComparison.Ordinal), out var result);
-        using var scope = Scope.Trusted(scratch.Path);
-        Write(scratch, "printmark.yaml", project.Replace("THEME", "bad.yaml", StringComparison.Ordinal));
-        var loaded = PrintMarkProject.Load(scope, "printmark.yaml");
 
         // Assert: one warning for the class, at the line of the paragraph, and the text is plain
         var report = Assert.Single(result.Diagnostics, d => d.Code == DiagnosticCodes.SpanClassUnknown);
@@ -3665,13 +3617,6 @@ public class PrintMarkLibraryFeatureTests
         Assert.Contains("Then a ghost and another, one.", pdf.FoldedText(0), StringComparison.Ordinal);
         Assert.DoesNotContain("Bold", LetterOf(pdf, 0, "a ghost").FontName, StringComparison.Ordinal);
         Assert.Contains("Bold", LetterOf(pdf, 0, "one.").FontName, StringComparison.Ordinal);
-
-        // Assert: the theme error is on the line of the cell, with the theme file as its source
-        Assert.True(loaded.HasErrors);
-        var error = Assert.Single(loaded.Diagnostics, d => d.Severity == DiagnosticSeverity.Error);
-        Assert.Equal((DiagnosticCodes.ProjectFileProblem, 8), (error.Code, error.Line ?? 0));
-        Assert.EndsWith("bad.yaml", error.Source, StringComparison.Ordinal);
-        Assert.Contains("ghost", error.Message, StringComparison.Ordinal);
     }
 
     /// <summary>

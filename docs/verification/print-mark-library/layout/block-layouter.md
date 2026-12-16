@@ -92,6 +92,9 @@ or a width that cannot be satisfied is a failure.
   runs give the same rows without accumulating diagnostics.
 - `BlockLayouter_Reset_AfterRun_ClearsListingNumbersAndReportedStyles`: after a run with a captioned listing and an
   unknown signatory style, a reset makes the listing number 1 again and the unknown style is reported again.
+- `BlockLayouter_Reset_AfterRun_ReportsAnUndefinedSpanClassAgain`: a span class that the theme does not define is
+  reported once for two uses in one run, the diagnostics are empty after a reset, and the class is reported once again
+  in the next run.
 - `BlockLayouter_Constructor_NullArguments_ThrowArgumentNullException`: null arguments are rejected.
 - `BlockLayouter_Layout_SubstitutedSymbols_AreReportedAsWarningOncePerSymbol`: a symbol replaced by a look-alike is
   reported once as a warning, like a character replaced by a question mark, and the emoji selector after it is not
@@ -256,10 +259,19 @@ or a width that cannot be satisfied is a failure.
   (`PrintMark-BlockLayouter-InlineCodeSize`): with a size of 9 and a color the code spans of a heading of 30 points and
   of a paragraph are 9 points in that color and the text around them is not; without a size they are 0.9 times the size
   around them.
+- `BlockLayouter_Layout_InlineCodeBackground_IsDrawnBehindCodeSpansOnlyAndFallsBackToTheSurroundingPanel`
+  (`PrintMark-BlockLayouter-InlineCodeBackground`): with a background for inline code the code spans of a heading, a
+  paragraph (also in a span that has a panel), a list item, and a table cell carry that panel, no other run has one but
+  the span with its own, the code block line has none, and without the key a code span has no panel or the one of the
+  span around it.
 - `BlockLayouter_Layout_ListLineHeight_AppliesToItemParagraphsOnly` (`PrintMark-BlockLayouter-ListLineHeight`): with a
   line height of 1.6 the paragraphs of a list item, of a nested list, and the row of an empty item are 1.6 times the
   size high, the marker follows, the paragraph before the list keeps the body line height, and a theme without the key
   keeps it everywhere.
+- `BlockLayouter_Layout_EmptyListItem_RowFollowsTheListLineHeightAndShowsItsMarker`
+  (`PrintMark-BlockLayouter-ListLineHeight`): an empty list item is a row 1.8 times the text size high with a list style
+  of 1.8 and as high as the body line without one, holds only its marker (`1.`) in the element of the label, at the top
+  of the row and on the baseline of that height.
 - `BlockLayouter_Layout_TextFidelityDefaultsRestated_IsIdenticalToNoKeys`
   (`PrintMark-BlockLayouter-TextFidelityDefaults`): a theme that writes a letter spacing of 0, the scale and family of
   inline code, the body line height for lists, and a character style that the text never names lays out a heading,
@@ -299,9 +311,14 @@ or a width that cannot be satisfied is a failure.
   each signer, the space after the group heading above the first signer and the signer gap above the second, and no line
   outside the width.
 - `BlockLayouter_BuildSignatoryRows_Stacked_RowTemplate_ExpandsFieldsAndDropsEmptyRows`
-  (`PrintMark-BlockLayouter-StackedSignerRows`): fields of the signer win over those of the document and a field only
-  the document has is read from it, a row whose fields all lack a value is left out (no `MissingField` note, no
-  diagnostic), a row of literal text and `{{x}}` stay, and a span makes its piece bold.
+  (`PrintMark-BlockLayouter-StackedSignerRows` and `-StackedRowOmission`): fields of the signer win over those of the
+  document and a field only the document has is read from it, a row whose fields all lack a value is left out (no
+  `MissingField` note, no diagnostic), a row of literal text and `{{x}}` stay, and a span makes its piece bold.
+- `BlockLayouter_BuildSignatoryRows_Stacked_RowEmptiness_LeavesOutOnlyRowsWithoutValueOrText`
+  (`PrintMark-BlockLayouter-StackedRowOmission`): of eight row templates, a signer without a role keeps the literal row,
+  the row of a name and an empty role, the two rows with a line (one of them with an empty field), and `{{x}}`, and
+  loses the row of literal text and an empty role, the row of a missing and an empty field, and the row whose only field
+  is white space; the signer with a role keeps all the rows with a value; no diagnostic is made.
 - `BlockLayouter_BuildSignatoryRows_Stacked_RuleVsUnderscore_Artifact` (`PrintMark-BlockLayouter-StackedLines`): a rule
   is a box of the thickness and color of the line, 20 underscore widths or 50 points wide, at the baseline plus the drop
   of the row, after the text; with the underscore style the same row has no box but two decoration texts in the color of

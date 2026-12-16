@@ -135,15 +135,29 @@ internal sealed record SignatoryEmptyText(TextAlignment? Align = null, double In
     public bool Equals(SignatoryEmptyText? other) =>
         other is not null
         && Align == other.Align
-        && Math.Abs(InsetLeft - other.InsetLeft) < 1e-9
-        && Math.Abs(InsetRight - other.InsetRight) < 1e-9
+        && ThemeCollections.Normalize(InsetLeft) == ThemeCollections.Normalize(other.InsetLeft)
+        && ThemeCollections.Normalize(InsetRight) == ThemeCollections.Normalize(other.InsetRight)
         && (Columns is null ? other.Columns is null : other.Columns is not null && Columns.SequenceEqual(other.Columns));
 
     /// <summary>
-    ///     Gets a hash code that is consistent with <see cref="Equals(SignatoryEmptyText?)"/>.
+    ///     Gets a hash code that is consistent with <see cref="Equals(SignatoryEmptyText?)"/>: it covers the same values,
+    ///     normalized the same way, and the content of the columns.
     /// </summary>
     /// <returns>The hash code.</returns>
-    public override int GetHashCode() => HashCode.Combine(Align, InsetLeft, InsetRight, Columns?.Count ?? -1);
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(Align);
+        hash.Add(ThemeCollections.Normalize(InsetLeft));
+        hash.Add(ThemeCollections.Normalize(InsetRight));
+        hash.Add(Columns is null);
+        foreach (var column in Columns ?? [])
+        {
+            hash.Add(column);
+        }
+
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
@@ -416,7 +430,7 @@ internal sealed record SignatoryStyle
         && Groups.SequenceEqual(other.Groups)
         && Columns.SequenceEqual(other.Columns)
         && ColumnHeaders == other.ColumnHeaders
-        && Math.Abs(RowHeight - other.RowHeight) < 1e-9
+        && ThemeCollections.Normalize(RowHeight) == ThemeCollections.Normalize(other.RowHeight)
         && GroupHeadingStyle == other.GroupHeadingStyle
         && EmptyStyle == other.EmptyStyle
         && Line == other.Line
@@ -426,24 +440,45 @@ internal sealed record SignatoryStyle
         && Layout == other.Layout
         && Rows.SequenceEqual(other.Rows)
         && RowStyle == other.RowStyle
-        && Math.Abs(SignerGap - other.SignerGap) < 1e-9
+        && ThemeCollections.Normalize(SignerGap) == ThemeCollections.Normalize(other.SignerGap)
         && EmptyText.Equals(other.EmptyText);
 
     /// <summary>
-    ///     Gets a hash code that is consistent with <see cref="Equals(SignatoryStyle?)"/>.
+    ///     Gets a hash code that is consistent with <see cref="Equals(SignatoryStyle?)"/>: it covers every value that
+    ///     the comparison covers, normalized the same way, and the content of the lists.
     /// </summary>
     /// <returns>The hash code.</returns>
     public override int GetHashCode()
     {
         var hash = new HashCode();
         hash.Add(Title);
-        hash.Add(Groups.Count);
-        hash.Add(Columns.Count);
-        hash.Add(RowHeight);
-        hash.Add(Anchors);
+        foreach (var group in Groups)
+        {
+            hash.Add(group);
+        }
+
+        foreach (var column in Columns)
+        {
+            hash.Add(column);
+        }
+
+        hash.Add(ColumnHeaders);
+        hash.Add(ThemeCollections.Normalize(RowHeight));
+        hash.Add(GroupHeadingStyle);
+        hash.Add(EmptyStyle);
         hash.Add(Line);
+        hash.Add(RepeatHeadings);
+        hash.Add(Anchors);
+        hash.Add(Fields);
         hash.Add(Layout);
-        hash.Add(Rows.Count);
+        foreach (var row in Rows)
+        {
+            hash.Add(row);
+        }
+
+        hash.Add(RowStyle);
+        hash.Add(ThemeCollections.Normalize(SignerGap));
+        hash.Add(EmptyText);
         return hash.ToHashCode();
     }
 }

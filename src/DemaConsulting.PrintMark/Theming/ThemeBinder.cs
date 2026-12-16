@@ -126,7 +126,7 @@ internal sealed class ThemeBinder
     private ThemeBinder(List<Diagnostic> diagnostics)
     {
         _diagnostics = diagnostics;
-        _binder = new YamlBinder(diagnostics);
+        _binder = new YamlBinder(diagnostics) { OncePerNode = true };
     }
 
     /// <summary>
@@ -137,13 +137,10 @@ internal sealed class ThemeBinder
     /// <returns>The theme.</returns>
     public static Theme Bind(YamlMap tree, List<Diagnostic> diagnostics)
     {
-        // A template that inherits another one binds the layers of its parent again, so a problem is found once per child
-        var start = diagnostics.Count;
-        var theme = new ThemeBinder(diagnostics).BindRoot(tree);
-        var added = diagnostics.Skip(start).Distinct().ToList();
-        diagnostics.RemoveRange(start, diagnostics.Count - start);
-        diagnostics.AddRange(added);
-        return theme;
+        // A template that inherits another one binds the layers of its parent again; the binder reports a problem of one
+        // node of the tree once, so the repeat is dropped while two problems that merely look alike (two texts on one line
+        // that use the same undefined class) are both reported, each at its own node.
+        return new ThemeBinder(diagnostics).BindRoot(tree);
     }
 
     /// <summary>
@@ -1627,12 +1624,11 @@ internal sealed class ThemeBinder
             return bundled;
         }
 
-        _diagnostics.Add(new Diagnostic(
+        _binder.Report(
             DiagnosticSeverity.Error,
             DiagnosticCodes.FontProblem,
-            $"The font family '{name}' is not bundled and not defined under 'fonts'; the bundled families are {string.Join(", ", FontLibrary.BundledFamilies)}.",
-            node.Source,
-            node.Line));
+            node,
+            $"The font family '{name}' is not bundled and not defined under 'fonts'; the bundled families are {string.Join(", ", FontLibrary.BundledFamilies)}.");
         return fallback;
     }
 
@@ -1990,10 +1986,20 @@ internal sealed class ThemeBinder
         }
 
         var background = baseline.Background;
+        var clearBackground = baseline.ClearBackground;
         if (map.Find("background") is { } backgroundEntry)
         {
-            // 'none' switches the panel off
-            background = backgroundEntry.Value is YamlScalar { IsNone: true } ? null : Color(backgroundEntry.Value, "'background'") ?? baseline.Background;
+            // 'none' clears the panel of the surrounding text; a color states a panel of the span
+            if (backgroundEntry.Value is YamlScalar { IsNone: true })
+            {
+                background = null;
+                clearBackground = true;
+            }
+            else if (Color(backgroundEntry.Value, "'background'") is { } panel)
+            {
+                background = panel;
+                clearBackground = false;
+            }
         }
 
         var transform = baseline.Transform;
@@ -2012,7 +2018,8 @@ internal sealed class ThemeBinder
             map.Find("color") is { } color ? Color(color.Value, "'color'") ?? baseline.Color : baseline.Color,
             background,
             transform,
-            map.Find("letter-spacing") is { } spacing ? ReadSpanLength(spacing.Value, "letter-spacing", name, true) ?? baseline.LetterSpacing : baseline.LetterSpacing);
+            map.Find("letter-spacing") is { } spacing ? ReadSpanLength(spacing.Value, "letter-spacing", name, true) ?? baseline.LetterSpacing : baseline.LetterSpacing,
+            clearBackground);
     }
 
     /// <summary>
@@ -2208,12 +2215,11 @@ internal sealed class ThemeBinder
         var own = trees[name];
         if (chain.Contains(name, StringComparer.Ordinal))
         {
-            _diagnostics.Add(new Diagnostic(
+            _binder.Report(
                 DiagnosticSeverity.Error,
                 DiagnosticCodes.ThemeCycle,
-                $"The page template '{name}' inherits itself: {string.Join(" -> ", chain)} -> {name}.",
-                own.Source,
-                own.Line));
+                own,
+                $"The page template '{name}' inherits itself: {string.Join(" -> ", chain)} -> {name}.");
             return null;
         }
 
@@ -2232,12 +2238,11 @@ internal sealed class ThemeBinder
 
         if (!trees.ContainsKey(parent))
         {
-            _diagnostics.Add(new Diagnostic(
+            _binder.Report(
                 DiagnosticSeverity.Error,
                 DiagnosticCodes.UnknownTemplate,
-                $"The page template '{name}' inherits '{parent}', which is not defined; the templates are {string.Join(", ", trees.Keys.OrderBy(k => k, StringComparer.Ordinal))}.",
-                own.Source,
-                own.Line));
+                own,
+                $"The page template '{name}' inherits '{parent}', which is not defined; the templates are {string.Join(", ", trees.Keys.OrderBy(k => k, StringComparer.Ordinal))}.");
             return own;
         }
 

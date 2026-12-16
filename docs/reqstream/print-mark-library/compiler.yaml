@@ -594,6 +594,18 @@ sections:
             tests:
               - PrintMarkCompiler_CompileProject_RevisionsAndSignatoriesParts_PrintTheMetadata
 
+          - id: PrintMark-Compiler-GeneratedSignatoryTitleSpans
+            title: >-
+              The Compiler shall build the heading of a signatories part from its title with each character style
+              `[text]{.class}` as a span of that class (a title without a style stays one text run) and report a
+              class that the theme does not define as one warning (PM0036) that names the part and has no line.
+            justification: |
+              The title of an approval page may carry labels in a character style like any other text; the heading is
+              generated, so no file line stands for it, and a mistyped class must be visible without stopping the
+              build.
+            tests:
+              - PrintMarkCompiler_GeneratedParts_SignatoriesTitle_SplitsSpansAndReportsUnknownClass
+
           - id: PrintMark-Compiler-Diagnostics
             title: >-
               The Compiler shall report problems as diagnostics with a severity, a code of the form PM and four digits,

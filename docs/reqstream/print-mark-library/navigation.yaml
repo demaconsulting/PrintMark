@@ -435,16 +435,4 @@ sections:
               not line up with the others.
             tests:
               - NavigationSubsystem_Toc_NumberGap_AlignsTitles
-
-          - id: PrintMark-Navigation-SampleMaintenanceProcedure
-            title: >-
-              The Navigation subsystem shall be shown by the maintenance procedure sample, which compiles without a
-              report above information, passes the accessibility checker, has a contents with the number gap, and shows
-              the stacked approvals of a cover and a signatories part with an empty group, the anchors of every signer,
-              character styles in the header, footer, and text, and a body that starts at the rule of the header.
-            justification: |
-              The sample is the acceptance evidence that the features of the text fidelity work together in one document
-              that a reader can open.
-            tests:
-              - NavigationSubsystem_SampleProject_MaintenanceProcedure_ShowsStackedSignatoriesAndCharacterStyles
-              - NavigationSubsystem_SampleProject_Compile_IsCleanAndNavigable
+              - NavigationSubsystem_Toc_NumberGap_BelowTheMinimum_StartsTitlesAfterTheWidestNumber

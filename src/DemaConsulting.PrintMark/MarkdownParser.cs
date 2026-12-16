@@ -1509,8 +1509,9 @@ internal static class MarkdownParser
             var name = new StringBuilder();
             for (var i = start + 2; i < atoms.Count; i++)
             {
-                if (atoms[i].Node is not null)
+                if (atoms[i].Node is not null || atoms[i].Inert)
                 {
+                    // An inline or an escaped character is text, so the marker is not one
                     return false;
                 }
 
@@ -1528,12 +1529,12 @@ internal static class MarkdownParser
         }
 
         /// <summary>
-        ///     Tells whether an atom is a given character that is not an inline.
+        ///     Tells whether an atom is a given character that is neither an inline nor escaped.
         /// </summary>
         /// <param name="atom">The atom.</param>
         /// <param name="value">The character.</param>
-        /// <returns><see langword="true"/> when the atom is that character.</returns>
-        private static bool IsPlain(SpanAtom atom, char value) => atom.Node is null && atom.Char == value;
+        /// <returns><see langword="true"/> when the atom is that character, written without an escape.</returns>
+        private static bool IsPlain(SpanAtom atom, char value) => atom.Node is null && !atom.Inert && atom.Char == value;
 
         /// <summary>
         ///     Converts a range of atoms into model inlines, turning the spans that were found into <see cref="Span"/> inlines.

@@ -95,7 +95,9 @@ Defaults. A theme that says nothing has the style that every theme starts from:
   A `SpanStyle` that states nothing changes nothing: every value is unset and is inherited from the text around the
   span. A `SizeSpec` is an absolute number of points or a multiple of a reference that layout knows only when the text
   is laid out (the size of the text around the span for a size, the size of the span for a letter spacing); `Resolve`
-  gives the points.
+  gives the points. The background has three states: a color (`Background`), a clear of the panel of the text around
+  (`ClearBackground` is true and `Background` is null), and nothing stated (both unset, so the panel stays); a color and
+  a clear never hold at once, and the three are different values of the record.
 - **Revisions**: columns for revision, date, description, and author; oldest first.
 - **Admonitions**: note, tip, important, warning, and caution, with aliases such as info, hint, danger, error, and
   attention for the names that they stand for.
@@ -116,9 +118,16 @@ cannot reach the theme, a consumer that casts the list it reads cannot change it
 `NotSupportedException`), and a variant never shares a list with the theme it came from, so one theme can serve any
 number of compilations. A null collection is rejected with `ArgumentNullException`. A theme compares equal to another
 theme when every section is equal, with the lists and the named collections compared by content (the generated record
-equality would compare references; the constants take part, so two themes that differ in one constant are unequal);
-`SignatoryStyle` and `RevisionStyle` do the same for their columns and groups; `SignatoryStyle` also copies its row
-templates and `SignatoryEmptyText` copies the two columns that bound its area (compared by content).
+equality would compare references; the constants take part, so two themes that differ in one constant are unequal), and
+the hash code agrees with the equality: it hashes the entries of every named collection (`Templates`, `Admonitions`,
+`Spans`, `Constants`, `Fonts`, and `Styles`) without regard to their order, not only their number, so that two themes
+with the same content hash alike (unequal themes may hash alike; only equal themes must). `SignatoryStyle` and
+`RevisionStyle` do the same for their columns and groups; `SignatoryStyle` also copies its row templates and
+`SignatoryEmptyText` copies the two columns that bound its area (compared by content). Every member of
+`SignatoryStyle` and `SignatoryEmptyText` takes part in both the equality and the hash code, with the list members by
+content, and the lengths (row height, signer gap, and the insets) are rounded to millionths of a point before they are
+compared and hashed (`ThemeCollections.Normalize`), so that values that differ by floating-point noise are equal and
+hash alike.
 
 #### Key Methods
 

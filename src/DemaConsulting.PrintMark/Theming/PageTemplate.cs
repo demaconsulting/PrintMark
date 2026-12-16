@@ -726,16 +726,23 @@ internal sealed record LevelGaps
     /// </summary>
     /// <param name="values">The lengths in points, one to six, for the levels in order. Must not be null.</param>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="values"/> is null.</exception>
-    /// <exception cref="ArgumentException">Thrown when <paramref name="values"/> is empty.</exception>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="values"/> is empty or has more than six lengths.</exception>
     public LevelGaps(IEnumerable<double> values)
     {
         ArgumentNullException.ThrowIfNull(values);
-        Values = Array.AsReadOnly(values.ToArray());
-        if (Values.Count == 0)
+        var copy = values.ToArray();
+        if (copy.Length is < 1 or > MaxLevels)
         {
-            throw new ArgumentException("At least one length is needed.", nameof(values));
+            throw new ArgumentException($"One to {MaxLevels} lengths are needed but {copy.Length} were given.", nameof(values));
         }
+
+        Values = Array.AsReadOnly(copy);
     }
+
+    /// <summary>
+    ///     The most levels that a list of distances may name.
+    /// </summary>
+    public const int MaxLevels = 6;
 
     /// <summary>
     ///     Gets the lengths in points for the levels in order: a read-only copy of what the record was made with.

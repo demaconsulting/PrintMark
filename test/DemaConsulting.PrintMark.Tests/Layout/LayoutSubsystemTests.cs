@@ -10,7 +10,7 @@ namespace DemaConsulting.PrintMark.Tests.Layout;
 ///     subsystem, from fonts and line breaking to pages, with the built-in theme, and the tests assert on the boxes
 ///     that come out, the way the renderer consumes them.
 /// </summary>
-public class LayoutSubsystemTests
+public partial class LayoutSubsystemTests
 {
     /// <summary>
     ///     A block kind that layout does not know, to prove that the subsystem survives it.

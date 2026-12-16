@@ -126,24 +126,36 @@ strict mode, or a missing or extra diagnostic is a failure.
 - `MarkdownParser_Parse_EscapesAndEntities_AreResolvedIntoOneTextRun`: escapes and entities merge into one text run.
 - `MarkdownParser_Parse_Span_InParagraphHeadingAndList` (`PrintMark-MarkdownParser-Spans`): `[text]{.class}` in a
   paragraph, a heading, and a list item is a span with its class and the text around it kept in order, with no
-  diagnostic; the heading reads "Notes on spans" with the anchor `notes-on-spans`, and a link to that anchor goes to the
-  destination of the heading.
-- `MarkdownParser_Parse_Span_WithEmphasisCodeAndLink` (`PrintMark-MarkdownParser-Spans`): a span holds text, emphasis, a
-  code span, and a link in order, and a span inside strong text stays inside it.
-- `MarkdownParser_Parse_Span_NestedAndAdjacent` (`PrintMark-MarkdownParser-Spans`): a span in a span and two spans
-  that follow each other directly have their own classes and the plain text of all of them is the words as written.
-- `MarkdownParser_Parse_Span_UnmatchedOrEscaped_StaysText` (`PrintMark-MarkdownParser-Spans`): escaped brackets, a gap
-  between the bracket and the braces, a marker without an opener, classes that start with a digit, are empty, or have a
-  space, and an empty span each stay one text run with no diagnostic.
-- `MarkdownParser_Parse_Span_FieldBracesInText_AreUntouched` (`PrintMark-MarkdownParser-Spans`): `{title}`, `{version}`,
-  and `{x}` around a span stay text.
-- `MarkdownParser_Parse_Span_AfterAnUnclosedBracket_IsFoundAndKeepsTheBracket` (`PrintMark-MarkdownParser-Spans`): a
-  span after a bracket that was never closed is found, the bracket stays in the text, and nothing is reported.
-- `MarkdownParser_Parse_Span_NextToAnInlineImage_StillDropsTheImageAttributes` (`PrintMark-MarkdownParser-Spans`): the
-  attributes after an inline image are still dropped with the image (which is reported as before) in a paragraph that
-  holds a span.
-- `MarkdownParser_Table_Span_InCellHeaderAndCaption` (`PrintMark-MarkdownParser-Spans`): a span in a body cell, a header
-  cell, and the caption of a table is kept and the caption reads without the markers.
+  diagnostic.
+- `MarkdownParser_Parse_Span_InHeading_IdentifierAndAnchorFollowTheWords`
+  (`PrintMark-MarkdownParser-Spans-HeadingAnchor`): the heading reads "Notes on spans" with the anchor `notes-on-spans`,
+  and a link to that anchor goes to the destination of the heading.
+- `MarkdownParser_Parse_Span_WithEmphasisCodeAndLink` (`PrintMark-MarkdownParser-Spans-Nesting`): a span holds text,
+  emphasis, a code span, and a link in order, and a span inside strong text stays inside it.
+- `MarkdownParser_Parse_Span_NestedAndAdjacent` (`PrintMark-MarkdownParser-Spans-Nesting`): a span in a span and two
+  spans that follow each other directly have their own classes and the plain text of all of them is the words as
+  written.
+- `MarkdownParser_Parse_Span_AfterAnUnclosedBracket_IsFoundAndKeepsTheBracket`
+  (`PrintMark-MarkdownParser-Spans-Nesting`): a span after a bracket that was never closed is found, the bracket stays
+  in the text, and nothing is reported.
+- `MarkdownParser_Parse_Span_UnmatchedOrEscaped_StaysText` (`PrintMark-MarkdownParser-Spans-Preservation`): escaped
+  brackets, a gap between the bracket and the braces, a marker without an opener, classes that start with a digit, are
+  empty, or have a space, an empty span, and a marker with an escaped brace (`[x]\{.c}` and `[x]{.c\}`), dot
+  (`[x]{\.c}`), or name character (`[x]{.a\-b}`, `[x]{.\c}`) each stay one text run, with the escaped characters as the
+  reader sees them (`[x]{.c}`, `[x]{.a-b}`) and a backslash that escapes nothing kept, and with no diagnostic.
+- `MarkdownParser_Parse_Span_EscapedBracketsNextToASpan_StayTextAndTheSpanForms`
+  (`PrintMark-MarkdownParser-Spans-Preservation`): in one paragraph, escaped brackets and an escaped brace stay text
+  (`[a]{.c}` and `[x]{.c}`) while the unescaped `[b]{.c}` between them is a span.
+- `MarkdownParser_Parse_Span_FieldBracesInText_AreUntouched` (`PrintMark-MarkdownParser-Spans-Preservation`): `{title}`,
+  `{version}`, and `{x}` around a span stay text.
+- `MarkdownParser_Parse_Span_NextToAnInlineImage_StillDropsTheImageAttributes`
+  (`PrintMark-MarkdownParser-Spans-ImageAttributes`): the attributes after an inline image are still dropped with the
+  image (which is reported as before) in a paragraph that holds a span.
+- `MarkdownParser_Parse_NoSpanMarker_ConvertsAsBefore` (`PrintMark-MarkdownParser-Spans-Compatibility`): a paragraph
+  with a bracket, braces, a dot in braces, a link, and a code span that holds a marker gives text, one link, and one
+  code span with its text as written, no span, and no diagnostic.
+- `MarkdownParser_Table_Span_InCellHeaderAndCaption` (`PrintMark-MarkdownParser-Spans-Tables`): a span in a body cell, a
+  header cell, and the caption of a table is kept and the caption reads without the markers.
 - `MarkdownParser_Parse_AbsoluteLinks_BecomeLinksWithNormalizedAddresses`,
   `MarkdownParser_Parse_LinkWithoutText_ShowsAddress`, and
   `MarkdownParser_Parse_ReferenceLink_ResolvesDefinitionAndHidesIt`: links, autolinks, bare addresses, mail addresses,

@@ -190,16 +190,64 @@ sections:
               - id: PrintMark-FieldTemplate-SplitSpans
                 title: >-
                   The FieldTemplate shall split a template into pieces at the markers of a span (bracketed text followed
-                  by a class in braces, a class being a letter followed by letters, digits, underscores, and hyphens)
-                  before any field is expanded, so that the text of a span may hold fields and the value of a field can
-                  never write a span, keep brackets without a partner, an empty span, an invalid class, brackets inside
-                  a field, and doubled braces as text, let the closest open bracket take a marker, return a template
-                  without a marker as one piece of the whole text, and reject a missing template.
+                  by a class in braces) before any field is expanded, so that the text of a span may hold fields and
+                  the value of a field can never write a span.
                 justification: |
                   Header and footer text is written once for every page and filled with metadata; splitting the template
                   and not the result keeps a document title that holds brackets from changing the style of a header.
                 tests:
-                  - FieldTemplate_SplitSpans_NoMarker_IsOnePieceOfTheWholeTemplate
                   - FieldTemplate_SplitSpans_SpansAndFields_AreSplitBeforeExpansion
-                  - FieldTemplate_SplitSpans_UnmatchedEmptyAndInvalid_StayLiteral
+                  - FieldTemplate_SplitSpans_ValueThatHoldsAMarker_StaysPlainText
+
+              - id: PrintMark-FieldTemplate-SplitSpans-Whole
+                title: >-
+                  The FieldTemplate shall return a template without a span marker as one piece that holds the whole
+                  template unchanged, with its fields, doubled braces, and lone brackets.
+                justification: |
+                  Text without spans must be expanded exactly as it was before spans existed.
+                tests:
+                  - FieldTemplate_SplitSpans_NoMarker_IsOnePieceOfTheWholeTemplate
+
+              - id: PrintMark-FieldTemplate-SplitSpans-Unmatched
+                title: >-
+                  The FieldTemplate shall keep a closing bracket without an opening bracket, an opening bracket without
+                  a marker, and an empty span as literal text.
+                justification: |
+                  Brackets are ordinary characters in a title; only a complete span may change the style.
+                tests:
+                  - FieldTemplate_SplitSpans_UnmatchedBracketsAndEmptySpan_StayLiteral
+
+              - id: PrintMark-FieldTemplate-SplitSpans-Escapes
+                title: >-
+                  The FieldTemplate shall keep a bracket inside a field and a marker inside doubled braces as text.
+                justification: |
+                  A field default may hold a bracket and doubled braces are the way to write a brace, so neither may
+                  start or hide a span.
+                tests:
+                  - FieldTemplate_SplitSpans_BracketInAFieldAndDoubledBraces_StayText
+
+              - id: PrintMark-FieldTemplate-SplitSpans-Nesting
+                title: >-
+                  The FieldTemplate shall let the closest open bracket take a marker, so that spans do not nest.
+                justification: |
+                  One rule that is the same for every template tells the author which text a class applies to.
+                tests:
+                  - FieldTemplate_SplitSpans_ClosestOpenBracket_TakesTheMarker
+
+              - id: PrintMark-FieldTemplate-SplitSpans-ClassGrammar
+                title: >-
+                  The FieldTemplate shall accept a class that is a letter followed by letters, digits, underscores, and
+                  hyphens, and keep a marker with any other class as literal text.
+                justification: |
+                  A class that cannot be defined in a theme must not be mistaken for one that is missing.
+                tests:
                   - FieldTemplate_SplitSpans_ClassNames_FollowTheGrammar
+                  - FieldTemplate_SplitSpans_InvalidClass_StaysLiteral
+
+              - id: PrintMark-FieldTemplate-SplitSpans-NullTemplate
+                title: >-
+                  The FieldTemplate shall reject a missing template when it splits spans.
+                justification: |
+                  A caller that passes nothing has a defect that must be found at once.
+                tests:
+                  - FieldTemplate_SplitSpans_NullTemplate_ThrowsArgumentNullException

@@ -264,6 +264,15 @@ sections:
                 tests:
                   - PageTemplate_HeadingNumbering_Gap_DefaultsToNullAndComparesByContent
 
+              - id: PrintMark-PageTemplate-HeadingNumberGap-Levels
+                title: >-
+                  The PageTemplate shall accept a list of level gaps of one to six lengths and reject an empty list and
+                  a list of more than six lengths.
+                justification: |
+                  A document has six heading levels; a seventh gap could never be used and would hide a mistake.
+                tests:
+                  - PageTemplate_LevelGaps_OneToSixLengths_AreAcceptedAndOtherCountsRejected
+
               - id: PrintMark-PageTemplate-RuleContentGap
                 title: >-
                   The PageTemplate shall let a rule carry the gap to the content, which is unset unless a theme gives

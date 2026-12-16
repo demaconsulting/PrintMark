@@ -86,8 +86,9 @@ later, while the pages are laid out, stay warnings. See *Command-Line Reference*
 - `PM0036` names a class of a span, written as bracketed text followed by a class in braces, that no `styles.spans` of
   the theme defines. It is reported once for each class, with the file and the line of the first place, and the text is
   written without a style. Define the class in the theme or fix its name, see *Character Styles* in *Writing Markdown*.
-  A class that is named in the text of a theme (a header or footer cell, a text layer, a signatory text) and defined
-  nowhere is not this note but an error (`PM0012`) at the line of the text.
+  This includes the title of a signatories part that the project states. A class that is named in the text of a theme
+  (a header or footer cell, a text layer, a signatory text) and defined nowhere is not this note but an error
+  (`PM0012`) at the line of the text.
 
 ### Characters and Fonts
 
@@ -151,7 +152,8 @@ later, while the pages are laid out, stay warnings. See *Command-Line Reference*
 - `PM0019` means that the image of a layer or a background is missing, cannot be read, is not a PNG or a JPEG, or cannot
   be decoded or embedded. A PNG with an alpha channel or interlacing is fine. The layer is left out.
 - `PM0022` means that the text of a layer is longer than its box. PrintMark does not shrink text: make the box larger,
-  or the text shorter.
+  or the text shorter. In a signatories layer with a fixed height the signer blocks that do not fit completely are left
+  out, never shown in part.
 
 ### Layout and Navigation
 

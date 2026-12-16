@@ -189,7 +189,11 @@ above the rule of a footer. It is 3 points when it is not written; `rule: {conte
 rule and `rule: {content-gap: 12pt}` leaves 12 points. The room that the header or footer takes grows or shrinks with
 it, the rule itself does not move, and the key has no effect when the header or footer has no rule. It takes an absolute
 unit from 0 to 200 points (`PM0012` otherwise) and belongs to the rule of a header or footer: the rule of a cell and the
-rule of a `kind: rule` layer do not have it (an unknown key, `PM0013`).
+rule of a `kind: rule` layer do not have it (an unknown key, `PM0013`). A key that is not written leaves the 3 points
+(the gap that a lower theme layer or the template it inherits wrote stays when the key is not written again), a value of
+`0` is a gap of zero, and a wrong value is reported with its file and line and is not used: the 3 points apply, also
+over a gap of a lower layer or of the inherited template, because the layers are merged key by key before the values are
+read.
 
 ```yaml
 footer:

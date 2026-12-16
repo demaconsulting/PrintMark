@@ -1,7 +1,7 @@
 # Test font fixtures
 
 `PrintMarkTestCff-Regular.otf` is a CFF-flavored OpenType font that stands for a custom theme font in the tests
-(`ThemedProject_CustomCffFont_*`). It is a derived work of Liberation Sans Regular 2.1.5, reduced to printable ASCII
+(`PrintMarkLibrary_CustomCffFont_*`). It is a derived work of Liberation Sans Regular 2.1.5, reduced to printable ASCII
 (96 glyphs, with its `GPOS` kerning), its TrueType outlines converted to CFF outlines, and renamed
 "PrintMark Test CFF" because the original name is reserved. `make_cff.py` (fontTools) regenerates it from
 `src/DemaConsulting.PrintMark/Layout/Fonts/thirdparty/liberation-fonts-2.1.5/LiberationSans-Regular.ttf`.

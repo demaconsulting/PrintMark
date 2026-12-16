@@ -96,6 +96,10 @@ documented one is a failure.
   the numbering has no gap by default, the number format is the same with and without a gap, a gap gives a distance for
   each level (the last for the deeper levels) from a private copy of its lengths, two gaps with the same lengths are
   equal with the same hash code, and an empty list and a null list are rejected.
+- `PageTemplate_LevelGaps_OneToSixLengths_AreAcceptedAndOtherCountsRejected`
+  (`PrintMark-PageTemplate-HeadingNumberGap-Levels`): a list of one length and a list of six lengths are accepted (the
+  sixth also serves a seventh level), a list of seven lengths and one of twenty are rejected with `ArgumentException`
+  that names the argument, and so is an empty list.
 - `PageTemplate_RuleSpec_ContentGap_DefaultsToNull` (`PrintMark-PageTemplate-RuleContentGap`): a rule has no content gap
   unless given, a gap of zero is a gap and makes the rule unequal to one without, and a rule built with the original
   members equals one with a null gap.

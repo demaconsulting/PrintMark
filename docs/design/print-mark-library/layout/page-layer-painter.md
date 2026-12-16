@@ -80,10 +80,15 @@ its own styles). Per kind:
 - **Signatories**: the signatory blocks (the groups, columns, anchors, and title that the layer selects, otherwise those
   of the theme) are laid out as rows by the block layouter at the inner width of the box and placed with the row
   placement of the paginator, as content of the document. When the layer has a height and the rows are taller, the rows
-  that fit are kept, the others are left out, and `PM0022` (Warning) is reported. An optional border is drawn around the
-  blocks. The layer hands its own layout (table or stacked) and row templates, when it has them, to the block layouter
-  in the request, so that a cover can stack its signers while the part stays a table (or the reverse); the signer
-  numbers, the anchors, and the signature fields are those of the part.
+  that fit are kept and the others are left out, except that a signer block is whole or not at all: a row that stays
+  with the next row (the rows of one stacked signer, the heading of a group, the header of a table group) is not kept
+  when the row it stays with is left out. A stacked layer therefore keeps the signer blocks that fit completely (with
+  the heading of its group before the first block), leaves out every other block with all of its rows, and draws nothing
+  when not even the first block fits; `PM0022` (Warning, "signer blocks that do not fit completely are left out") is
+  reported in every case of overflow. An optional border is drawn around the blocks. The layer hands its own layout
+  (table or stacked) and row templates, when it has them, to the block layouter in the request, so that a cover can
+  stack its signers while the part stays a table (or the reverse); the signer numbers, the anchors, and the signature
+  fields are those of the part.
 
 ##### LayerPainters.Lower(template, side, role) and LayerPainters.Paint(layers, template, frame, fields, context)
 
@@ -128,6 +133,10 @@ that is too wide is cut from its end across the segments (`FitCellLine`) and the
 segment that is kept; a line of one segment is shortened by `FitToWidth` as before. The height and the baseline of the
 line stay those of the style of the cell, whatever the size of a span. A class that the theme does not define (the
 binder rejects one, but a theme built in code can lose it) is reported as `PM0036` and drawn as the text around it. The
+styles of the cells, their span classes, and `ReservedHeight` come from the theme of the page template
+(`PageTemplate.ScopedTheme`, the theme with the `styles` of the template applied) when the template has styles of its
+own, else from the theme of the document, so that the size, letter spacing, and classes that a template states are those
+of its header and footer (`LayerPainters.Scoped` gives both `PaintRow` and `ReservedHeight` that theme). The
 cells share *one width budget*, the content width less a gap of 12 points between neighboring cells (`AllocateWidths`):
 when the natural widths of the cells (the width its text needs, and for a box the padding around the text, with a
 minimum or a fixed width) fit the budget each cell keeps its own; when they do not, the widest cells give way first

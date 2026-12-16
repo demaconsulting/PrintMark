@@ -152,27 +152,76 @@ sections:
           - id: PrintMark-MarkdownParser-Spans
             title: >-
               The MarkdownParser shall read bracketed text followed by a class in braces as a span with that class (a
-              letter followed by letters, digits, underscores, and hyphens) in paragraphs, headings, list items, table
-              cells, and captions, with emphasis, code spans, links, and other spans allowed inside it, also after a
-              bracket that was never closed, shall keep escaped brackets, brackets without a partner, an empty span, a
-              gap before the braces, an invalid class, and braces that name a field as text, shall leave the attributes
-              after an image as they were, shall make the identifier and anchor of a heading from the words without the
-              markers, and shall convert a text without a marker exactly as before.
+              letter followed by letters, digits, underscores, and hyphens) in paragraphs, headings, and list items,
+              with the text around it kept in order.
             justification: |
               Markdig's own attribute syntax would swallow every field-like brace in a document, so the notation is read
-              from the siblings of one container; a document that never uses it, and braces that are only braces, must
-              be read as they always were.
+              from the siblings of one container.
             tests:
               - MarkdownParser_Parse_Span_InParagraphHeadingAndList
-              - MarkdownParser_Parse_Span_WithEmphasisCodeAndLink
-              - MarkdownParser_Parse_Span_NestedAndAdjacent
-              - MarkdownParser_Parse_Span_UnmatchedOrEscaped_StaysText
-              - MarkdownParser_Parse_Span_FieldBracesInText_AreUntouched
-              - MarkdownParser_Parse_Span_AfterAnUnclosedBracket_IsFoundAndKeepsTheBracket
-              - MarkdownParser_Parse_Span_NextToAnInlineImage_StillDropsTheImageAttributes
-              - MarkdownParser_Table_Span_InCellHeaderAndCaption
             children:
               - PrintMark-OTS-Markdig-Inlines
+
+          - id: PrintMark-MarkdownParser-Spans-Tables
+            title: >-
+              The MarkdownParser shall read bracketed text followed by a class in braces as a span in the cells of a
+              table, its header cells, and its caption, and keep the caption readable without the markers.
+            justification: |
+              Character styles must work wherever text is written, tables included.
+            tests:
+              - MarkdownParser_Table_Span_InCellHeaderAndCaption
+
+          - id: PrintMark-MarkdownParser-Spans-Nesting
+            title: >-
+              The MarkdownParser shall allow emphasis, code spans, links, and other spans inside a span, let spans
+              follow each other directly, and find a span after a bracket that was never closed while keeping that
+              bracket.
+            justification: |
+              Authors combine character styles with the other inline formatting; the plain words must stay as written.
+            tests:
+              - MarkdownParser_Parse_Span_WithEmphasisCodeAndLink
+              - MarkdownParser_Parse_Span_NestedAndAdjacent
+              - MarkdownParser_Parse_Span_AfterAnUnclosedBracket_IsFoundAndKeepsTheBracket
+
+          - id: PrintMark-MarkdownParser-Spans-Preservation
+            title: >-
+              The MarkdownParser shall keep as text, with every character the reader is meant to see, escaped brackets,
+              brackets without a partner, an empty span, a gap before the braces, an invalid class, a marker with an
+              escaped brace, dot, or name character, and braces that name a field.
+            justification: |
+              Text that only looks like the notation must be printed as the author wrote it, and a field-like brace in
+              running text must reach the field expansion unchanged.
+            tests:
+              - MarkdownParser_Parse_Span_UnmatchedOrEscaped_StaysText
+              - MarkdownParser_Parse_Span_EscapedBracketsNextToASpan_StayTextAndTheSpanForms
+              - MarkdownParser_Parse_Span_FieldBracesInText_AreUntouched
+
+          - id: PrintMark-MarkdownParser-Spans-HeadingAnchor
+            title: >-
+              The MarkdownParser shall make the identifier and the anchor of a heading that holds a span from its words
+              without the markers, so that a link written with that anchor finds the heading.
+            justification: |
+              A reader and an author see and write the words; the notation must not change where a link goes.
+            tests:
+              - MarkdownParser_Parse_Span_InHeading_IdentifierAndAnchorFollowTheWords
+
+          - id: PrintMark-MarkdownParser-Spans-ImageAttributes
+            title: >-
+              The MarkdownParser shall keep dropping the attributes written after an inline image together with the
+              image in a paragraph that also holds a span.
+            justification: |
+              Reading the span notation must not change what happens to an image in the same paragraph.
+            tests:
+              - MarkdownParser_Parse_Span_NextToAnInlineImage_StillDropsTheImageAttributes
+
+          - id: PrintMark-MarkdownParser-Spans-Compatibility
+            title: >-
+              The MarkdownParser shall convert text without a span marker exactly as before the notation existed:
+              brackets and braces that are only characters, links, and code spans that hold a marker.
+            justification: |
+              A document that never uses the notation must be read as it always was.
+            tests:
+              - MarkdownParser_Parse_NoSpanMarker_ConvertsAsBefore
 
           - id: PrintMark-MarkdownParser-Lists
             title: >-

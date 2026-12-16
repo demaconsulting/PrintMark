@@ -500,11 +500,19 @@ public class BlockLayouterSignatoryTests
     ///     the width of a line and of its underscores is never negative, a line that has no width is not drawn, and a rule in
     ///     points keeps its length.
     /// </summary>
+    [Fact]
+    public void BlockLayouter_BuildSignatoryRows_Stacked_LettersSpacedBeyondTheUnderscore_KeepNonNegativeLines()
+    {
+        // Arrange, Act, Assert: both line styles, one after the other
+        AssertLinesStayNonNegativeUnderSpacing("rule");
+        AssertLinesStayNonNegativeUnderSpacing("underscore");
+    }
+
+    /// <summary>
+    ///     Checks that a spacing that cancels or exceeds the underscore keeps the lines of one style finite and not negative.
+    /// </summary>
     /// <param name="style">The line style.</param>
-    [Theory]
-    [InlineData("rule")]
-    [InlineData("underscore")]
-    public void BlockLayouter_BuildSignatoryRows_Stacked_LettersSpacedBeyondTheUnderscore_KeepNonNegativeLines(string style)
+    private static void AssertLinesStayNonNegativeUnderSpacing(string style)
     {
         // Arrange: a spacing that cancels the underscore exactly, and one that is wider than it
         var invariant = System.Globalization.CultureInfo.InvariantCulture;
@@ -537,6 +545,34 @@ public class BlockLayouterSignatoryTests
                 Assert.All(row.Items.OfType<RowText>().Where(text => text.Decoration), mark => Assert.InRange(mark.Line.Text.Length, 1, 3));
             }
         }
+    }
+
+    /// <summary>
+    ///     Proves when a row of the stacked layout is left out: a row with fields of which none has a value (an empty value, a
+    ///     field that neither the signer nor the document has, or both) is left out even when it also has literal text, a row of
+    ///     white space only is left out, and a row stays when it holds literal text only, a field with a value, two braces, or a
+    ///     signature or date line (whatever its fields hold); no note is made about a missing field.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_BuildSignatoryRows_Stacked_RowEmptiness_LeavesOutOnlyRowsWithoutValueOrText()
+    {
+        // Arrange
+        var theme = StackedTheme(
+            "  rows:\n    - \"Fixed text\"\n    - \"Role: {role}\"\n    - \"{ghost}{role}\"\n    - \"{blank}\"\n    - \"{name}{role}\"\n"
+            + "    - \"{signature-line:10ch}\"\n    - \"{role}{signature-line:10ch}\"\n    - \"{{x}}\"\n");
+        var metadata = Signers(["name=Ann Author", "blank= "], ["name=Bob Boss", "role=Writer"]);
+        var layouter = new BlockLayouter(theme, FontLibrary.Default);
+
+        // Act
+        var rows = layouter.BuildSignatoryRows(Request(theme, metadata), 0).ToList();
+
+        // Assert: the signer without a role keeps its literal rows, the row with a value, and the rows with lines
+        Assert.Equal(
+            ["Signers", "Fixed text", "Ann Author", "{x}", "Fixed text", "Role: Writer", "Writer", "Bob BossWriter", "Writer", "{x}"],
+            TextOf(rows));
+        Assert.Equal([2, 2], new[] { rows.Skip(1).Take(5), rows.Skip(6) }.Select(block => block.Count(row => row.Items.OfType<RowBox>().Any())));
+        Assert.Equal(1 + 5 + 7, rows.Count);
+        Assert.Empty(layouter.Diagnostics);
     }
 
     /// <summary>

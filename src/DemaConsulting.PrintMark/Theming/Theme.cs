@@ -390,9 +390,14 @@ internal readonly record struct SizeSpec(double Value, bool Relative)
 /// <param name="Bold"><see langword="true"/> or <see langword="false"/> to force the weight; <see langword="null"/> keeps it.</param>
 /// <param name="Italic"><see langword="true"/> or <see langword="false"/> to force the slant; <see langword="null"/> keeps it.</param>
 /// <param name="Color">Text color, or <see langword="null"/> to keep it.</param>
-/// <param name="Background">Color of a panel behind the text, or <see langword="null"/> for none.</param>
+/// <param name="Background">Color of a panel behind the text, or <see langword="null"/> to keep the panel of the surrounding text.</param>
 /// <param name="Transform">How the letters are changed, or <see langword="null"/> to keep the transform of the surrounding text.</param>
 /// <param name="LetterSpacing">The extra space after every character, absolute or a multiple of the size of the span, or <see langword="null"/> to keep it.</param>
+/// <param name="ClearBackground">
+///     <see langword="true"/> when the class states <c>background: none</c>: the text of the span has no panel even when
+///     the surrounding text has one. This is distinct from a <see langword="null"/> <paramref name="Background"/> that
+///     only means the class says nothing about the panel; a color and a clear never hold at once.
+/// </param>
 internal sealed record SpanStyle(
     string? Family = null,
     SizeSpec? Size = null,
@@ -401,7 +406,8 @@ internal sealed record SpanStyle(
     Rgb? Color = null,
     Rgb? Background = null,
     TextTransform? Transform = null,
-    SizeSpec? LetterSpacing = null);
+    SizeSpec? LetterSpacing = null,
+    bool ClearBackground = false);
 
 /// <summary>
 ///     How hyperlinks look.
@@ -584,6 +590,31 @@ internal static class ThemeCollections
             _ => StringComparer.Ordinal
         };
         return source.ToFrozenDictionary(comparer);
+    }
+
+    /// <summary>
+    ///     Normalizes a length in points so that two values that differ only by floating-point noise compare equal and hash
+    ///     alike: the value in millionths of a point, rounded to a whole number.
+    /// </summary>
+    /// <param name="value">The length in points.</param>
+    /// <returns>The normalized length.</returns>
+    public static long Normalize(double value) => (long)Math.Round(value * 1_000_000, MidpointRounding.AwayFromZero);
+
+    /// <summary>
+    ///     Gets a hash code of the entries of a dictionary that does not depend on the order of the entries.
+    /// </summary>
+    /// <typeparam name="TValue">The value type.</typeparam>
+    /// <param name="entries">The dictionary.</param>
+    /// <returns>The hash code of the keys and values.</returns>
+    public static int HashEntries<TValue>(IReadOnlyDictionary<string, TValue> entries)
+    {
+        var sum = 0;
+        foreach (var pair in entries)
+        {
+            sum = unchecked(sum + HashCode.Combine(pair.Key, pair.Value));
+        }
+
+        return HashCode.Combine(entries.Count, sum);
     }
 }
 
@@ -1001,10 +1032,12 @@ internal sealed record Theme(
         hash.Add(Navigation);
         hash.Add(Signatories);
         hash.Add(Revisions);
-        hash.Add(Templates.Count);
-        hash.Add(Admonitions.Count);
-        hash.Add(Spans.Count);
-        hash.Add(Constants.Count);
+        hash.Add(ThemeCollections.HashEntries(Templates));
+        hash.Add(ThemeCollections.HashEntries(Admonitions));
+        hash.Add(ThemeCollections.HashEntries(Spans));
+        hash.Add(ThemeCollections.HashEntries(Constants));
+        hash.Add(ThemeCollections.HashEntries(Fonts));
+        hash.Add(ThemeCollections.HashEntries(Styles));
         return hash.ToHashCode();
     }
 }
