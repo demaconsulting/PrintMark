@@ -29,11 +29,12 @@ the `HeaderDistance` and `FooterDistance` from the page edges in points, the `La
 first), and an optional `ScopedTheme`, the theme with the styles that the template defines for itself.
 
 The records are immutable all the way down: every collection that one of them is given (the `Lines` of a `SlotCell`, the
-`Entries` of a `TextLayer`, the `Groups` and `Columns` of a `SignatoriesLayer`, and the `Layers` of a `PageTemplate`) is
-copied into a private read-only snapshot, in the constructor and in the `init` accessor that a `with` expression uses,
-so that a caller that changes its list afterwards, or a consumer that casts the list it reads, cannot change a master
-that pages were already laid out with. An absent group or column list of a signatories layer stays absent, a missing
-(null) list is rejected with `ArgumentNullException`, and an element that is null is rejected with `ArgumentException`.
+`Entries` of a `TextLayer`, the `Groups`, `Columns`, and `Rows` of a `SignatoriesLayer`, and the `Layers` of a
+`PageTemplate`) is copied into a private read-only snapshot, in the constructor and in the `init` accessor that a `with`
+expression uses, so that a caller that changes its list afterwards, or a consumer that casts the list it reads, cannot
+change a master that pages were already laid out with. An absent group, column, or row list of a signatories layer stays
+absent, a missing (null) list is rejected with `ArgumentNullException`, and an element that is null is rejected with
+`ArgumentException`.
 
 Margins and content:
 
@@ -54,7 +55,7 @@ Header and footer:
 | `SlotCell` | `Lines` (field templates), `Style`, `Box` (a badge), `Rule` (a line under the text), `Valign`, `Align` |
 | `SlotInset` | `Left`, `Right` (points; positive moves the edge of the row inward, negative outward) |
 | `CellBox` | `Background`, `Padding`, `MinWidth`, `Width`, `Height`, `Radius` |
-| `RuleSpec` | `Style` (single or double), `Color`, `Thickness`, `Gap`, `Offset` (points from the row, or null) |
+| `RuleSpec` | `Style` (single or double), `Color`, `Thickness`, `Gap`, `Offset` and `ContentGap` (points, or null) |
 
 The vertical alignment of a cell (`ContentValign`, the same enumeration as the content placement) is the `Valign` of the
 cell when it has one, else the `Valign` of its row, else top. The binder fills the row `Valign` from the nearest of the
@@ -63,7 +64,9 @@ precedence for a cell is: cell, row (`first`, `odd`, or `even` over `all`), `all
 `Align` of a cell, the `Offset` of a rule, and the `Inset` of a header or footer are null when nothing was written, and
 the painter then keeps the position alignment of the cell (left, centered, right, a boxed cell centered), the default
 distance of the rule (3 points for the rule of the header or footer, 2 points under a cell), and the width of the
-content frame, so a template without these values is painted as before.
+content frame, so a template without these values is painted as before. The `ContentGap` of the rule of a header or
+footer is the space between the rule and the body; it is null when nothing was written, and the painter then leaves the
+3 points that it always left (zero is a gap). Cell rules and rule layers have none.
 
 Layers: `Layer` is an abstract record whose cases are added to and never changed. Every layer has an `Id` (for
 overriding it in a derived template), `Z` (under or over the content), `On` (recto or verso only, or both), `When` (a
@@ -77,13 +80,21 @@ the page or in the content frame (`BoxReference`). The cases are:
 | `LineLayer` | a horizontal or vertical line through the middle of its box |
 | `ImageLayer` | a PNG or JPEG file (a logo, a background picture) with fit, focus point, and rotation |
 | `TextLayer` | styled paragraphs in a box, with alignment, background, rotation, and an artifact flag (a watermark) |
-| `SignatoriesLayer` | the signatory blocks of the document, with groups, columns, title, anchors, padding, border |
+| `SignatoriesLayer` | the signatory blocks (groups, columns, title, anchors, padding, border, layout, rows) |
 | `RowLayer`, `RuleLayer` | the lowered form of a header or footer row and of its rule |
 
 Other values of a theme file kept in this unit: `Typography` (kerning, justify, widows, orphans), `HeadingNumbering`
-(`Enabled`, `Format`, `Depth`), `FontSpec` (family and the file of each face of a custom family), and `ThemeDefaults`
-(the masters for content, cover, table of contents, and back cover parts, and an optional master for inserted blank
-pages).
+(`Enabled`, `Format`, `Depth`, and `Gap`), `LevelGaps` (a distance for each level, see below), `FontSpec` (family and
+the file of each face of a custom family), and `ThemeDefaults` (the masters for content, cover, table of contents, and
+back cover parts, and an optional master for inserted blank pages).
+
+`LevelGaps` holds one to six distances in points (`LevelGaps.MaxLevels` is six: a document has six heading levels), one
+for each level in order; a level beyond the list takes the last distance (`For(level)`). The constructor rejects an
+empty list and a list of more than six distances with `ArgumentException`, so a seventh gap can never exist in the
+model, whatever created it. It keeps a private read-only copy of the lengths it was made with and compares and hashes by
+content, so two themes read from the same text are equal and `HeadingNumbering` and `TocStyle` (which carry it as an
+optional member, null by default) keep their value equality. The heading numbering gap is the distance from the start of
+the number to the start of the title; it does not change the number that `FormatNumber` returns.
 
 Invariants: opacity is from 0 to 1 and a margin or distance is not negative. The unit does not check them; theme data is
 validated when the binder reads it. The page label style (roman or arabic page numbers) and the policy for blank pages

@@ -83,19 +83,22 @@ of its own geometry when it has one and the size of the layout otherwise.
   drawing them first changes nothing that can be seen.
 - **Rules** are rectangles filled in their color, in the same kind of artifact, drawn in list order.
 - **Content lines** (`PlacedText` with the role content) are drawn as follows. First the background panels of the runs
-  that have one (as artifacts). Then the text, in stretches: consecutive runs that share a link form a stretch tagged
-  with the element of the link, the other runs are tagged with the element of the line. Each run sets its color, begins
-  a text object, sets the font that layout measured with, moves to the run position at the baseline, shows the text, and
-  ends the text object. Then underline and strike-through lines of the runs, as artifacts.
+  that have one (as artifacts; `DrawPanels`). Then the text, in stretches: consecutive runs that share a link form a
+  stretch tagged with the element of the link, the other runs are tagged with the element of the line. Each run sets its
+  color, begins a text object, sets the font that layout measured with, sets the character spacing of the run when it
+  has one, moves to the run position at the baseline, shows the text, sets the character spacing back to zero when it
+  was set, and ends the text object. Then underline and strike-through lines of the runs, as artifacts.
 - **Header and footer lines** are drawn as pagination artifacts with the subtype header or footer, outside the
-  structure.
+  structure. The panels of the runs that have one (a span with a background) are drawn first, as layout artifacts the
+  size of the run and the height of the line, in the same way as for a content line (`DrawPanels`); a run without a
+  background writes nothing more than before.
 - **Decoration of layers** (`PlacedShape`, `PlacedPicture`, `PlacedTextBlock`) is drawn with its own graphics state,
   saved before and restored after it, so that nothing else on the page is affected: opacity (only when below 1) as the
   fill and stroke alpha, rotation about the center of its box, and a clip to its box for pictures and text. `DrawShape`
-  and `DrawDecorationText` draw a shape and one line of decoration text. A shape is a filled rounded rectangle and an
-  outline that lies inside the box, so that a box of the size of the page keeps its edge; a picture is drawn in its fit
-  rectangle; text lines are drawn as artifacts (a watermark with the pagination type and the watermark subtype), except
-  lines that carry content, which are drawn like content lines.
+  and `DrawDecorationText` draw a shape and one line of decoration text (the panels of its runs first). A shape is a
+  filled rounded rectangle and an outline that lies inside the box, so that a box of the size of the page keeps its
+  edge; a picture is drawn in its fit rectangle; text lines are drawn as artifacts (a watermark with the pagination type
+  and the watermark subtype), except lines that carry content, which are drawn like content lines.
 - **Pictures of figures** (`PlacedImage`) are drawn inside the figure element they belong to, with the bounding box of
   the figure set, or as a layout artifact when they have no element (decoration). The alternative text is set by the
   tagger.
@@ -115,6 +118,16 @@ A run is shown as one text, except that a face that kerns and a text with spaces
 the spaces of `FontFace.Pieces`), each word by PdfKit with the kerning that `FontFace.Measure` measured with, so the
 distance a drawn word advances equals its measured width and no adjustment reaches across a space. A justified line
 widens each space by a position adjustment.
+
+##### Letter spacing
+
+A run with a letter spacing other than zero sets the character spacing operator (`Tc`) to the spacing right after the
+font is set, and sets it back to zero before the text object ends. The spacing is graphics state that outlives the text
+object, so the reset keeps the next run from being spaced; a run without spacing writes neither operator, so the file of
+text without letter spacing is exactly the file as before. The operator adds the spacing after every glyph that is
+shown, the blank space glyph that ends a line of running text included (it is not counted in any width); the position
+adjustments of a justified line are not changed by it. Layout measured the run as the face plus the spacing of each
+character, so a spaced run ends where layout said it would.
 
 ##### Destinations, bookmarks, and page labels
 

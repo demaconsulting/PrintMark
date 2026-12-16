@@ -39,6 +39,7 @@ Constructs and their treatment:
 | Heading (number signs or underlines) | `Heading` with identifier, anchor, destination | none |
 | Trailing `{#id}` of a heading | the anchor of the heading, not its text | none |
 | Paragraph and inline formatting | `Paragraph` with inlines | none |
+| `[text]{.class}` | `Span` with the class and the content | none (`PM0036` at layout if undefined) |
 | Lists, items, nested lists | `ListBlock` and `ListItem` | none |
 | Quotation, indented code, rule | `BlockQuote`, `CodeBlock`, `ThematicBreak` | none |
 | Fenced code, with attributes | `CodeBlock` with language and `CodeOptions` | none |
@@ -132,6 +133,23 @@ Converts blocks recursively and inlines by a flat switch on the Markdig type. No
   are removed (`StripTags`, each tag replaced by a space); the scan is aware of quotes, so a `>` inside a quoted
   attribute value (`title="a > b"`) does not end the tag, while a `>` in the text between tags is kept.
 - Emphasis: one delimiter is emphasis, two are strong, more are strong around emphasis, and a tilde is strikethrough.
+- Spans: `[text]{.class}` is a `Span` with the class and the converted content. Markdig's generic attributes cannot be
+  used (they would read `{title}` in running text as an attribute and drop it, and do not attach to bracketed text), so
+  the converter reads the notation itself. `ConvertInlines` first asks `MayHoldSpan` whether the literal text of a
+  container, including the text that follows a bracket that Markdig left open (a `LinkDelimiterInline`), contains `]{.`;
+  a container that does not (nearly all of them) is converted by the plain path and the output of a document without
+  spans is unchanged. Otherwise `TryConvertSpans` turns the container into atoms (each character of a literal, marked
+  inert when Markdig says it was escaped, and every other inline as one atom; an open bracket is written back as its
+  characters, so the text inside takes part and the bracket is kept), `FindSpans` matches each `]` followed by a valid
+  `{.class}` marker with the closest open `[` (an empty span and a bracket without a partner stay text, and spans may
+  nest; the `]` and every character of the marker, the braces, the dot, and the name, must be written without an escape,
+  so `[x]\{.c}`, `[x]{\.c}`, and `[x]{.c\}` are text, which the reader sees as `[x]{.c}`), and `BuildSpans` converts the
+  atoms, converting each other inline once and merging text as everywhere else.
+  When no span is found nothing has been converted and the plain path runs. The pass works on the siblings of one
+  container, so a span does not reach across the boundary of emphasis or a link, and the attributes after an image are
+  still dropped. The anchor of a heading is made from the words without the markers (`AppendPlainText` skips them), so
+  links to `#heading-text` keep working. No diagnostic is made here: a class that the theme does not define is found
+  where the theme is known (layout, `PM0036`).
 - Nesting limit: blocks nested deeper than 64 levels are cut off with a diagnostic so that hostile input cannot exhaust
   the stack.
 

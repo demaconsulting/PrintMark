@@ -381,3 +381,89 @@ sections:
               - RenderingSubsystem_Render_TableOfContents_IsTaggedWithItemsAndLinks
             children:
               - PrintMark-StructureTagger-TableOfContentsElements
+
+          - id: PrintMark-Rendering-SpanPanels
+            title: >-
+              The Rendering subsystem shall draw the panel of every run that states a background behind its text, in
+              content, in the header and footer, and in the text of layers (of the document and of decoration), each
+              the left edge and width of its run and the top and height of its line.
+            justification: |
+              A span with a background must look the same wherever it is written, so the panel must cover exactly the
+              run and its line in every context.
+            tests:
+              - RenderingSubsystem_SpanPanels_AreDrawnWithTheSizeOfTheirRunAndLine
+            children:
+              - PrintMark-PdfRenderer-DecorationPanels
+
+          - id: PrintMark-Rendering-SpanPanels-Ordering
+            title: >-
+              The Rendering subsystem shall paint the panel of a run that states a background before the text of that
+              run, in content, in the header and footer, and in the text of layers, so that the panel never covers its
+              text.
+            justification: |
+              A panel painted after its text would hide the words that it is meant to highlight.
+            tests:
+              - RenderingSubsystem_SpanPanels_ArePaintedBeforeTheirText
+            children:
+              - PrintMark-PdfRenderer-DecorationPanels
+
+          - id: PrintMark-Rendering-SpanPanels-Artifact
+            title: >-
+              The Rendering subsystem shall draw each panel of a run that states a background as a layout artifact and
+              none for a run without one, so that the structure and the words that a reader extracts are those of text
+              without panels.
+            justification: |
+              A panel is decoration that assistive technology must skip, and it must not change what readers and
+              searches find.
+            tests:
+              - RenderingSubsystem_SpanPanels_AreArtifactsAndLeaveTheStructureAndWordsUnchanged
+            children:
+              - PrintMark-PdfRenderer-DecorationPanels
+
+          - id: PrintMark-Rendering-CharacterSpacing
+            title: >-
+              The Rendering subsystem shall draw every glyph of a run with letter spacing, positive or negative, where
+              layout measured it: the measured width of the text before it plus the spacing of every glyph before it
+              from the start of the run, in headings, paragraphs, and the footer.
+            justification: |
+              Layout broke the lines with the width that includes the spacing; a glyph drawn anywhere else would leave
+              gaps or run into its neighbors.
+            tests:
+              - RenderingSubsystem_CharacterSpacing_PlacesEveryGlyphWhereLayoutMeasured
+            children:
+              - PrintMark-PdfRenderer-CharacterSpacing
+
+          - id: PrintMark-Rendering-CharacterSpacing-Isolation
+            title: >-
+              The Rendering subsystem shall draw every run without letter spacing, also between and after spaced runs,
+              exactly where its text measures, so that the spacing of a run reaches no other run.
+            justification: |
+              Letter spacing belongs to the run that asks for it; a run that picked up the spacing of its neighbor
+              would no longer fit its line, and code must stay exactly as written.
+            tests:
+              - RenderingSubsystem_CharacterSpacing_DoesNotSpacePlainRuns
+            children:
+              - PrintMark-PdfRenderer-CharacterSpacing-Isolation
+
+          - id: PrintMark-Rendering-CharacterSpacing-Justification
+            title: >-
+              The Rendering subsystem shall draw a justified paragraph with letter spacing so that every line but the
+              last ends at the right margin and every word starts where its measured text, the spacing, and the extra
+              space of the earlier spaces put it.
+            justification: |
+              Justified text must still reach the right margin when the body text is spaced.
+            tests:
+              - RenderingSubsystem_CharacterSpacing_JustifiedParagraphStillFillsTheLines
+            children:
+              - PrintMark-PdfRenderer-CharacterSpacing-Justification
+
+          - id: PrintMark-Rendering-CharacterSpacing-Extraction
+            title: >-
+              The Rendering subsystem shall keep the words of text with letter spacing, positive or negative, as
+              written in the structure and in the footer, and the file free of accessibility findings.
+            justification: |
+              Letter spacing is a visual effect; readers, searches, and assistive technology must still get the words.
+            tests:
+              - RenderingSubsystem_CharacterSpacing_KeepsTheWordsAsWritten
+            children:
+              - PrintMark-PdfRenderer-CharacterSpacing-Extraction

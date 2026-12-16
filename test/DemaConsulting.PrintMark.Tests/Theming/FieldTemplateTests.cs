@@ -332,6 +332,145 @@ public class FieldTemplateTests
     }
 
     /// <summary>
+    ///     Proves that a template without a span marker is one piece that holds the whole template unchanged (fields,
+    ///     doubled braces, and lone brackets included), so that text without spans is expanded exactly as before.
+    /// </summary>
+    [Fact]
+    public void FieldTemplate_SplitSpans_NoMarker_IsOnePieceOfTheWholeTemplate()
+    {
+        // Act
+        var plain = FieldTemplate.SplitSpans("Page {page} of {pages} [draft] {{x}}");
+        var empty = FieldTemplate.SplitSpans(string.Empty);
+
+        // Assert
+        Assert.Equal([new TemplateSpan("Page {page} of {pages} [draft] {{x}}", null)], plain);
+        Assert.Equal([new TemplateSpan(string.Empty, null)], empty);
+    }
+
+    /// <summary>
+    ///     Proves that a missing template is rejected.
+    /// </summary>
+    [Fact]
+    public void FieldTemplate_SplitSpans_NullTemplate_ThrowsArgumentNullException()
+    {
+        // Act / Assert
+        Assert.Throws<ArgumentNullException>(() => FieldTemplate.SplitSpans(null!));
+    }
+
+    /// <summary>
+    ///     Proves that a span is split off before any field is expanded: its text may hold fields, adjacent spans and the text
+    ///     between them are separate pieces in order, and the text of a piece is kept unexpanded for the caller.
+    /// </summary>
+    [Fact]
+    public void FieldTemplate_SplitSpans_SpansAndFields_AreSplitBeforeExpansion()
+    {
+        // Act
+        var pieces = FieldTemplate.SplitSpans("[Document: ]{.label}{docnumber} [{page}]{.num}[/]{.dim}{{done}}");
+
+        // Assert
+        Assert.Equal(
+            [
+                new TemplateSpan("Document: ", "label"),
+                new TemplateSpan("{docnumber} ", null),
+                new TemplateSpan("{page}", "num"),
+                new TemplateSpan("/", "dim"),
+                new TemplateSpan("{{done}}", null)
+            ],
+            pieces);
+
+        // Assert: expanding each piece gives the text with the fields filled in
+        var context = new FieldContext(Meta);
+        var diagnostics = new List<Diagnostic>();
+        var text = string.Concat(FieldTemplate.SplitSpans("[v]{.label}{version}").Select(piece => FieldTemplate.Expand(piece.Text, context, diagnostics)));
+        Assert.Equal("v1.0", text);
+        Assert.Empty(diagnostics);
+    }
+
+    /// <summary>
+    ///     Proves that the text of a value never makes a span, because only the template is split: a value that holds a
+    ///     marker is plain text after the expansion.
+    /// </summary>
+    [Fact]
+    public void FieldTemplate_SplitSpans_ValueThatHoldsAMarker_StaysPlainText()
+    {
+        // Arrange
+        var context = new FieldContext(Load("title: \"[x]{.c}\"\n"));
+
+        // Act
+        var value = FieldTemplate.Expand("{title}", context, []);
+        var pieces = FieldTemplate.SplitSpans("{title}");
+
+        // Assert
+        Assert.Equal("[x]{.c}", value);
+        Assert.Equal([new TemplateSpan("{title}", null)], pieces);
+    }
+
+    /// <summary>
+    ///     Proves that a closing bracket without an opener, an opener without a marker, and an empty span stay literal text.
+    /// </summary>
+    [Fact]
+    public void FieldTemplate_SplitSpans_UnmatchedBracketsAndEmptySpan_StayLiteral()
+    {
+        // Act / Assert
+        Assert.Equal([new TemplateSpan("a]{.x} b", null)], FieldTemplate.SplitSpans("a]{.x} b"));
+        Assert.Equal([new TemplateSpan("[a {.x}", null)], FieldTemplate.SplitSpans("[a {.x}"));
+        Assert.Equal([new TemplateSpan("[]{.x}", null)], FieldTemplate.SplitSpans("[]{.x}"));
+    }
+
+    /// <summary>
+    ///     Proves that a marker with a class that is not a letter followed by letters, digits, underscores, and hyphens stays
+    ///     literal text, and that a valid class makes a span.
+    /// </summary>
+    [Fact]
+    public void FieldTemplate_SplitSpans_InvalidClass_StaysLiteral()
+    {
+        // Act / Assert
+        Assert.Equal([new TemplateSpan("[a]{.1x}", null)], FieldTemplate.SplitSpans("[a]{.1x}"));
+        Assert.Equal([new TemplateSpan("[a]{.}", null)], FieldTemplate.SplitSpans("[a]{.}"));
+        Assert.Equal([new TemplateSpan("[a]{.x y}", null)], FieldTemplate.SplitSpans("[a]{.x y}"));
+        Assert.Equal([new TemplateSpan("a", "Two_part-3")], FieldTemplate.SplitSpans("[a]{.Two_part-3}"));
+    }
+
+    /// <summary>
+    ///     Proves that a bracket in the default of a field is not an opener and that doubled braces hide a marker.
+    /// </summary>
+    [Fact]
+    public void FieldTemplate_SplitSpans_BracketInAFieldAndDoubledBraces_StayText()
+    {
+        // Act / Assert
+        Assert.Equal([new TemplateSpan("{x|[}t]{.c}", null)], FieldTemplate.SplitSpans("{x|[}t]{.c}"));
+        Assert.Equal([new TemplateSpan("[a]{{.c}}", null)], FieldTemplate.SplitSpans("[a]{{.c}}"));
+    }
+
+    /// <summary>
+    ///     Proves that the closest open bracket takes the marker, so that spans do not nest in a template.
+    /// </summary>
+    [Fact]
+    public void FieldTemplate_SplitSpans_ClosestOpenBracket_TakesTheMarker()
+    {
+        // Act / Assert
+        Assert.Equal([new TemplateSpan("[a ", null), new TemplateSpan("b", "x"), new TemplateSpan(" c", null)], FieldTemplate.SplitSpans("[a [b]{.x} c"));
+    }
+
+    /// <summary>
+    ///     Proves the grammar of a class name: a letter followed by letters, digits, underscores, and hyphens.
+    /// </summary>
+    [Theory]
+    [InlineData("label", true)]
+    [InlineData("A", true)]
+    [InlineData("a_b-9", true)]
+    [InlineData("", false)]
+    [InlineData("9a", false)]
+    [InlineData("-a", false)]
+    [InlineData("a b", false)]
+    [InlineData("a.b", false)]
+    public void FieldTemplate_SplitSpans_ClassNames_FollowTheGrammar(string name, bool valid)
+    {
+        // Act / Assert
+        Assert.Equal(valid, FieldTemplate.IsClassName(name));
+    }
+
+    /// <summary>
     ///     Proves that a missing template, context, or list of diagnostics is rejected.
     /// </summary>
     [Fact]

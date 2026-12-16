@@ -179,6 +179,7 @@ sections:
             children:
               - PrintMark-Theme-SignatoryStyle
               - PrintMark-Theme-SignatoryEquality
+              - PrintMark-Theme-SignatoryHash
               - PrintMark-ThemeBinder-Signatories
 
           - id: PrintMark-Theming-RevisionStyles
@@ -229,6 +230,7 @@ sections:
               - PrintMark-Theme-VariantIsolation
               - PrintMark-PageTemplate-Immutability
               - PrintMark-Theme-ValueEquality
+              - PrintMark-Theme-ValueEquality-Hash
 
           - id: PrintMark-Theming-YamlThemes
             title: >-
@@ -615,3 +617,398 @@ sections:
               - ThemingSubsystem_Layers_HeadingNumbersOption_SwitchesNumbersOn
             children:
               - PrintMark-ThemeLayers-HeadingNumbers
+
+          - id: PrintMark-Theming-LetterSpacing
+            title: >-
+              The Theming subsystem shall let a theme give a body, heading, contents, furniture, custom, table, or
+              caption style a letter-spacing in points, millimeters, centimeters, inches, or ems of the font size of the
+              style (from -5 to 50 points, both ends included), carry it with the text style, and keep none for every
+              style that does not state it.
+            justification: |
+              Tracking is a general property of a text style that a theme may already write; it must work where text is
+              set.
+            tests:
+              - ThemingSubsystem_LetterSpacing_BindsFromThemeFilesAndReportsInvalid
+              - ThemingSubsystem_LetterSpacing_UnitsBoundariesAndCustomStyle_BindFromThemeFiles
+            children:
+              - PrintMark-ThemeBinder-LetterSpacing
+              - PrintMark-Theme-LetterSpacing
+
+          - id: PrintMark-Theming-LetterSpacing-Inheritance
+            title: >-
+              The Theming subsystem shall let the contents levels, the table, and the caption follow the letter spacing
+              of the body style when they do not state their own, and let a table or a caption that states its own
+              keep it without changing the other.
+            justification: |
+              A table and a caption that follow the body must look like it, while one that is set apart states its own.
+            tests:
+              - ThemingSubsystem_LetterSpacing_BindsFromThemeFilesAndReportsInvalid
+              - ThemingSubsystem_LetterSpacing_TableAndCaption_FollowTheBodyOrStateTheirOwn
+            children:
+              - PrintMark-ThemeBinder-LetterSpacing
+              - PrintMark-Theme-LetterSpacing
+
+          - id: PrintMark-Theming-LetterSpacing-Invalid
+            title: >-
+              The Theming subsystem shall report a letter-spacing that is a percentage, text, a list, or outside -5 to
+              50 points (also as ems of the size of the style) as an error (PM0012) with its file and line, and keep the
+              spacing that the style started from.
+            justification: |
+              A typo in a distance must be found where it was written.
+            tests:
+              - ThemingSubsystem_LetterSpacing_InvalidValues_AreOneErrorWithFileAndLine
+            children:
+              - PrintMark-ThemeBinder-LetterSpacing
+
+          - id: PrintMark-Theming-LetterSpacing-Placement
+            title: >-
+              The Theming subsystem shall report letter-spacing on the code, quote, list, rule, link, and inline-code
+              styles as an unknown key, and shall not report it as a key of a later release.
+            justification: |
+              The text of code must keep its grid, and a key that is honored must not be called unsupported.
+            tests:
+              - ThemingSubsystem_LetterSpacing_OnCodeQuoteListRuleLinkAndInlineCode_IsAnUnknownKey
+            children:
+              - PrintMark-ThemeBinder-LetterSpacing
+
+          - id: PrintMark-Theming-NumberGap
+            title: >-
+              The Theming subsystem shall let a theme give the numbers of headings (heading-numbers.gap) and of the
+              entries of the table of contents (navigation.toc.number-gap) a distance from the start of the number to
+              the start of the title, as one absolute length or a list of one to six (one for each level, the last
+              serving the deeper levels), from 0 to 200 points, keep none for a theme that states none, and report any
+              other value, with its file and line, as an error (PM0012).
+            justification: |
+              The column of the titles is part of the design of a numbered document and differs for each level; a wrong
+              value must be found where it was written.
+            tests:
+              - ThemingSubsystem_NumberGap_BindsFromThemeFilesAndReportsInvalid
+            children:
+              - PrintMark-ThemeBinder-HeadingNumberGap
+              - PrintMark-ThemeBinder-TocNumberGap
+              - PrintMark-PageTemplate-HeadingNumberGap
+              - PrintMark-PageTemplate-HeadingNumberGap-Levels
+              - PrintMark-Theme-TocNumberGap
+
+          - id: PrintMark-Theming-InlineCodeAndListStyle
+            title: >-
+              The Theming subsystem shall let a theme give inline code a family, an absolute size from 1 to 400 points
+              or a scale from 0.3 to 3 (never both), a color, and a background (styles.inline-code) that the content
+              layout applies as a panel behind inline code in Markdown content (none, the default, gives the code no
+              panel of its own and the text around it keeps its panel), and give lists a line height from 0.5 to 5
+              (styles.list.line-height), keep the built-in look for every key that is not stated, and report any other
+              value, with its file and line, as an error (PM0012).
+            justification: |
+              Code spans and lists are set apart from the body in many corporate templates; the values need the same
+              checks as every other style value.
+            tests:
+              - ThemingSubsystem_InlineCodeAndList_BindFromThemeFilesAndReportInvalid
+              - ThemingSubsystem_InlineCode_Background_ColorNoneAndAbsent_BindOverLayers
+            children:
+              - PrintMark-ThemeBinder-InlineCodeStyle
+              - PrintMark-ThemeBinder-ListLineHeight
+              - PrintMark-Theme-InlineCodeSize
+              - PrintMark-Theme-ListLineHeight
+
+          - id: PrintMark-Theming-RuleContentGap
+            title: >-
+              The Theming subsystem shall let the rule of a header or footer give the space between the rule and the
+              body (content-gap) as an absolute length from 0 to 200 points, where a gap of zero is a gap and a rule
+              that states none keeps the layout default of 3 points, also in a theme layered over another and in a
+              template that inherits another.
+            justification: |
+              Only the rule of a header or footer separates a running row from the body; zero must not be mistaken for
+              a gap that was not written.
+            tests:
+              - ThemingSubsystem_RuleContentGap_BindsFromThemeFilesAndReportsInvalid
+              - ThemingSubsystem_RuleContentGap_LayeredThemes_AbsentZeroAndInvalidRecover
+            children:
+              - PrintMark-ThemeBinder-RuleContentGap
+              - PrintMark-PageTemplate-RuleContentGap
+
+          - id: PrintMark-Theming-RuleContentGap-Invalid
+            title: >-
+              The Theming subsystem shall report a content-gap that is a relative unit, outside 0 to 200 points, or text
+              as an error (PM0012) with its file and line, discard it, and keep the layout default of 3 points (the
+              gap of a lower layer or of an inherited template is not kept, because the layers are merged before the
+              values are read).
+            justification: |
+              A mistake in a distance must be found where it was written and must not leave a gap that was never
+              written.
+            tests:
+              - ThemingSubsystem_RuleContentGap_BindsFromThemeFilesAndReportsInvalid
+              - ThemingSubsystem_RuleContentGap_LayeredThemes_AbsentZeroAndInvalidRecover
+            children:
+              - PrintMark-ThemeBinder-RuleContentGap-Invalid
+
+          - id: PrintMark-Theming-RuleContentGap-Placement
+            title: >-
+              The Theming subsystem shall report content-gap on the rule of a cell and on a rule layer as an unknown
+              key.
+            justification: |
+              The gap has no meaning for any rule that does not separate a running row from the body.
+            tests:
+              - ThemingSubsystem_RuleContentGap_OnCellAndRuleLayer_IsAnUnknownKey
+            children:
+              - PrintMark-ThemeBinder-RuleContentGap-Placement
+
+          - id: PrintMark-Theming-CharacterStyles
+            title: >-
+              The Theming subsystem shall let a theme define character styles by class under styles.spans (a font
+              family, a size in points or relative to the surrounding text, bold, italic, a color, a background, a text
+              transform, and a letter spacing in absolute units or relative to the size of the span), and keep none for
+              a theme that states none.
+            justification: |
+              The look of a label or a placeholder is a design decision that belongs to the theme, while the words
+              belong to the text.
+            tests:
+              - ThemingSubsystem_CharacterStyles_BindFromThemeFile_ReadEveryKey
+            children:
+              - PrintMark-ThemeBinder-SpanStyles
+              - PrintMark-ThemeBinder-SpanStyles-UnknownKey
+              - PrintMark-Theme-SpanStyles
+
+          - id: PrintMark-Theming-CharacterStyles-Templates
+            title: >-
+              The Theming subsystem shall let the styles of a page template add to and change the character classes of
+              the theme for its layers only.
+            justification: |
+              A cover may need a class that no other part uses, without changing the classes of the theme.
+            tests:
+              - ThemingSubsystem_CharacterStyles_BindInTemplates_AddToAndChangeTheClassesOfTheTheme
+              - ThemeFile_Spans_MergeAcrossLayersAndStyleAHeaderCell
+            children:
+              - PrintMark-ThemeBinder-SpanStyles-Templates
+
+          - id: PrintMark-Theming-CharacterStyles-SplitText
+            title: >-
+              The Theming subsystem shall split the text of a header or footer cell into spans of a class before its
+              fields are expanded, so that a span may hold a field and a field value never writes a span.
+            justification: |
+              A document title that holds brackets must not change the style of a header.
+            tests:
+              - ThemingSubsystem_CharacterStyles_HeaderText_IsSplitIntoSpansBeforeFieldsAreExpanded
+            children:
+              - PrintMark-FieldTemplate-SplitSpans
+              - PrintMark-FieldTemplate-SplitSpans-Whole
+              - PrintMark-FieldTemplate-SplitSpans-Unmatched
+              - PrintMark-FieldTemplate-SplitSpans-Escapes
+              - PrintMark-FieldTemplate-SplitSpans-Nesting
+              - PrintMark-FieldTemplate-SplitSpans-ClassGrammar
+              - PrintMark-FieldTemplate-SplitSpans-NullTemplate
+
+          - id: PrintMark-Theming-CharacterStyles-ClassCheck
+            title: >-
+              The Theming subsystem shall check every class that a header cell, a footer cell, a text layer, the title
+              of a signatories layer, or a signatory text (the title, a group heading, an empty text, or a row
+              template) names against the classes of the theme that reads it, and report each class that is not
+              defined, once for each text, as an error (PM0012) with the file and line of the text.
+            justification: |
+              A class that is mistyped in a theme must be found where it was written and not lose its style silently
+              on every page.
+            tests:
+              - ThemingSubsystem_CharacterStyles_ClassCheck_CellsLayersAndSignatoryTexts_ReportUndefinedWithFileAndLine
+              - ThemeFile_Spans_MergeAcrossLayersAndStyleAHeaderCell
+            children:
+              - PrintMark-ThemeBinder-SpanClassCheck
+              - PrintMark-ThemeBinder-SpanClassCheck-Layers
+              - PrintMark-ThemeBinder-SpanClassCheck-Signatories
+              - PrintMark-ThemeBinder-SpanClassCheck-PerText
+
+          - id: PrintMark-Theming-CharacterStyles-WrongValues
+            title: >-
+              The Theming subsystem shall report a wrong value of a character style, a class name that is not valid, and
+              a class that is not a map, with the file and line of the value, as an error (PM0012), except a font
+              family that is neither bundled nor defined, which is a font problem (PM0018) as for every other style,
+              and shall not use the value that is wrong.
+            justification: |
+              Every mistake in a theme must be found where it was written; a missing font is found by the same code
+              wherever it is named.
+            tests:
+              - ThemingSubsystem_CharacterStyles_WrongValues_ArePm0012AndAnUnknownFontIsPm0018
+            children:
+              - PrintMark-ThemeBinder-SpanStyles-Invalid
+              - PrintMark-ThemeBinder-SpanStyles-Font
+
+          - id: PrintMark-Theming-CharacterStyles-Background
+            title: >-
+              The Theming subsystem shall let a character class give a background color (a panel behind its text), none
+              (no panel, even inside text that has one), or nothing (the panel of the surrounding text stays), and let a
+              later layer or class that states a color end the none.
+            justification: |
+              A phrase inside a highlighted passage must be able to say that it has no panel, which is not the same as
+              saying nothing.
+            tests:
+              - ThemingSubsystem_CharacterStyles_Background_ColorNoneAndAbsent_ReplaceClearOrKeepThePanel
+            children:
+              - PrintMark-ThemeBinder-SpanStyles-Background
+              - PrintMark-Theme-SpanStyles-Background
+
+          - id: PrintMark-Theming-CharacterStyles-LetterSpacing
+            title: >-
+              The Theming subsystem shall accept the letter spacing of a character class as points or another absolute
+              length from -5 to 50 points or as ems of the size of the span from -0.5 to 5 ems (the range applies to the
+              value as written), report any other value with its file and line, and hold the spacing that an em value
+              resolves to against the size of the span to the range of -5 to 50 points when it is applied to text.
+            justification: |
+              Tracking relative to the size of a span is natural for a theme author, while the spacing that results must
+              never become so large that a line is unreadable.
+            tests:
+              - ThemingSubsystem_CharacterStyles_LetterSpacing_RangeOfTheStatedValueAndClampOfTheResolvedValue
+            children:
+              - PrintMark-ThemeBinder-SpanStyles
+              - PrintMark-ThemeBinder-SpanStyles-Invalid
+
+          - id: PrintMark-Theming-SignatoryLayout
+            title: >-
+              The Theming subsystem shall let a theme choose the layout of the signatory blocks (layout: table, the
+              default, or stacked blocks of rows), report any other value with its file and line as an error (PM0012),
+              and use the table layout then.
+            justification: |
+              The arrangement of an approval block is a design decision that belongs to the theme; a misspelled word
+              must not change it silently.
+            tests:
+              - ThemingSubsystem_SignatoryLayout_TableOrStacked_DefaultLayersAndInvalid
+              - ThemingSubsystem_SignatoryLayout_Binds
+            children:
+              - PrintMark-ThemeBinder-SignatoryLayout
+              - PrintMark-Theme-SignatoryLayoutStyle
+
+          - id: PrintMark-Theming-SignatoryLayout-Rows
+            title: >-
+              The Theming subsystem shall let a theme write the row templates of a stacked block (rows: one to eight
+              non-empty texts with fields, character styles, and signature-line and date-line tokens with a length of
+              1 to 200 characters or of 1 to 2000 points in an absolute unit), use four built-in rows when it writes
+              none, and report an empty list, more than eight rows, an empty row, and a token with a wrong length with
+              the file and line of the value as an error (PM0012), using the built-in rows then.
+            justification: |
+              The row templates are text that the layout expands for every signer; a wrong token must be found when the
+              theme is read, not on every page.
+            tests:
+              - ThemingSubsystem_SignatoryRows_TemplatesAndLineTokens_DefaultLayersAndInvalid
+              - ThemingSubsystem_SignatoryLayout_RowStyleDateLineDropAndTokenLengths_BindTogether
+            children:
+              - PrintMark-ThemeBinder-SignatoryRows
+              - PrintMark-Theme-SignatoryLineToken
+
+          - id: PrintMark-Theming-SignatoryLayout-RowStyle
+            title: >-
+              The Theming subsystem shall let a theme name the style of the rows of a stacked block (row-style: body,
+              the default, a heading style, or a style of the theme) and report a value that is not a name with its file
+              and line as an error (PM0012), using body then.
+            justification: |
+              The rows are set in a style of the theme, so that the text of a block follows the look of the document.
+            tests:
+              - ThemingSubsystem_SignatoryRowStyle_StyleName_DefaultLayersAndInvalid
+            children:
+              - PrintMark-ThemeBinder-SignatoryRowStyle
+
+          - id: PrintMark-Theming-SignatoryLayout-SignerGap
+            title: >-
+              The Theming subsystem shall let a theme give the gap between the signers of a stacked block (signer-gap)
+              as an absolute length from 0 to 200 points (14 points by default) and report a relative unit, a value out
+              of range, or text with its file and line as an error (PM0012), using 14 points then.
+            justification: |
+              The space between two approvals is part of the design of the block.
+            tests:
+              - ThemingSubsystem_SignerGap_AbsoluteLengthWithRange_DefaultLayersAndInvalid
+            children:
+              - PrintMark-ThemeBinder-SignerGap
+
+          - id: PrintMark-Theming-SignatoryLayout-LineStyle
+            title: >-
+              The Theming subsystem shall let a theme draw the signature and date lines of a stacked block as a rule
+              (the default) or as underscores (line.style) and report any other value with its file and line as an error
+              (PM0012), using the rule then.
+            justification: |
+              A drawn rule and a row of underscores look different and suit different forms.
+            tests:
+              - ThemingSubsystem_SignatoryLineStyle_RuleOrUnderscore_DefaultLayersAndInvalid
+            children:
+              - PrintMark-ThemeBinder-SignatoryLineStyle
+
+          - id: PrintMark-Theming-SignatoryLayout-LineLength
+            title: >-
+              The Theming subsystem shall let a theme give the length of a line token that states none (line.length) as
+              an absolute length from 1 to 2000 points (160 points by default) and report a relative unit, a value out
+              of range, or text with its file and line as an error (PM0012), using 160 points then.
+            justification: |
+              A line that is a percentage or an em has no reference in a block of signatures.
+            tests:
+              - ThemingSubsystem_SignatoryLineLength_AbsoluteLengthWithRange_DefaultLayersAndInvalid
+            children:
+              - PrintMark-ThemeBinder-SignatoryLineLength
+
+          - id: PrintMark-Theming-SignatoryLayout-LineDrop
+            title: >-
+              The Theming subsystem shall let a theme give the distance of a drawn rule below the baseline of its row
+              (line.drop) as an absolute length from 0 to 20 points (1.5 points by default) and report a relative unit,
+              a value out of range, or text with its file and line as an error (PM0012), using 1.5 points then.
+            justification: |
+              The place of the line against the text of its row is part of the look of the form.
+            tests:
+              - ThemingSubsystem_SignatoryLineDrop_AbsoluteLengthWithRange_DefaultLayersAndInvalid
+            children:
+              - PrintMark-ThemeBinder-SignatoryLineDrop
+
+          - id: PrintMark-Theming-SignatoryLayout-EmptyTextAlign
+            title: >-
+              The Theming subsystem shall let a theme align the empty text of a group without signers (empty-text.align:
+              left, center, or right; the alignment of the empty style by default) and report any other value with its
+              file and line as an error (PM0012), using the default then.
+            justification: |
+              Where the text for an empty group stands is a design decision.
+            tests:
+              - ThemingSubsystem_SignatoryEmptyTextAlign_LeftCenterRight_DefaultLayersAndInvalid
+            children:
+              - PrintMark-ThemeBinder-SignatoryEmptyTextAlign
+
+          - id: PrintMark-Theming-SignatoryLayout-EmptyTextInset
+            title: >-
+              The Theming subsystem shall let a theme inset the area of the empty text of a group (empty-text.inset: one
+              absolute length for both sides, or a left and a right where a side that is not written is zero), each from
+              0 to 400 points, zero by default, and report a relative unit, a value out of range, or text with its file
+              and line as an error (PM0012), using zero then.
+            justification: |
+              The area of the text must be able to keep clear of the columns around it.
+            tests:
+              - ThemingSubsystem_SignatoryEmptyTextInset_OneLengthOrBothSides_DefaultLayersAndInvalid
+            children:
+              - PrintMark-ThemeBinder-SignatoryEmptyTextInset
+
+          - id: PrintMark-Theming-SignatoryLayout-EmptyTextColumns
+            title: >-
+              The Theming subsystem shall let a theme bound the area of the empty text of a group by the first and the
+              last column (empty-text.columns: two field names; the whole width by default) and report a list of another
+              length or with an empty name with its file and line as an error (PM0012), using the whole width then.
+            justification: |
+              The text of an empty group may belong under some columns only.
+            tests:
+              - ThemingSubsystem_SignatoryEmptyTextColumns_FirstAndLastColumn_DefaultLayersAndInvalid
+            children:
+              - PrintMark-ThemeBinder-SignatoryEmptyTextColumns
+
+          - id: PrintMark-Theming-SignatoryLayout-UnknownKey
+            title: >-
+              The Theming subsystem shall report a key that line or empty-text of the signatories does not know as a
+              warning (PM0013) with its file and line and read the known keys next to it.
+            justification: |
+              A misspelled key must never silently do nothing, and it must not stop the theme from loading.
+            tests:
+              - ThemingSubsystem_SignatoryLayout_UnknownKeyUnderLineOrEmptyText_IsAWarning
+            children:
+              - PrintMark-ThemeBinder-SignatoryLineAndEmptyText
+
+          - id: PrintMark-Theming-SignatoryLayout-Layer
+            title: >-
+              The Theming subsystem shall let a signatories layer of a page template choose its own layout and row
+              templates over those of the theme (and take the theme's when it states none), check the span classes of
+              its rows against the classes of its template, and report a wrong value with its file and line as an error
+              (PM0012).
+            justification: |
+              A cover may stack its approvals while the signatories part of the same document stays a table.
+            tests:
+              - ThemingSubsystem_SignatoryLayer_LayoutAndRows_OverrideTheThemeAndReportInvalid
+            children:
+              - PrintMark-ThemeBinder-SignatoriesLayerLayout
+              - PrintMark-PageTemplate-SignatoriesLayerLayout

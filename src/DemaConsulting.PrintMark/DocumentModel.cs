@@ -631,6 +631,35 @@ internal sealed record Strikethrough(IReadOnlyList<IInline> Content) : IInline
 }
 
 /// <summary>
+///     Content marked with a named character style, written <c>[text]{.class}</c> in Markdown.
+/// </summary>
+/// <remarks>
+///     The class names a style under <c>styles.spans</c> of the theme; the document model does not know whether the theme
+///     defines it (layout reports an undefined class and draws the text as it is).
+/// </remarks>
+/// <param name="ClassName">The class name, without the dot (a letter followed by letters, digits, underscores, and hyphens).</param>
+/// <param name="Content">The inline content the style applies to.</param>
+internal sealed record Span(string ClassName, IReadOnlyList<IInline> Content) : IInline
+{
+    /// <summary>
+    ///     The copied inline content.
+    /// </summary>
+    private readonly IReadOnlyList<IInline> _content = ReadOnlyCopy.Of(Content);
+
+    /// <summary>
+    ///     Gets the inline content the style applies to.
+    /// </summary>
+    public IReadOnlyList<IInline> Content
+    {
+        get => _content;
+        init => _content = ReadOnlyCopy.Of(value);
+    }
+
+    /// <inheritdoc/>
+    public string PlainText => InlineText.ToPlainText(Content);
+}
+
+/// <summary>
 ///     A short piece of code inside running text.
 /// </summary>
 /// <param name="Text">The code text exactly as written between the backticks.</param>

@@ -13,9 +13,12 @@ and the page geometry, text of lines, sizes, faces, structure elements, link rec
 and labels, decoration, destinations, outline entries, and diagnostics. Nothing is mocked; the subsystem has no
 dependencies beyond the document model, the theme, the bundled fonts, the file scope for custom fonts and pictures, and
 PdfKit, all of which are used for real. The helpers in `Layout/LayoutTestSupport.cs` build documents and read layouts
-for the subsystem and the unit tests. The tests of themed projects in `Layout/ThemedProjectTests.cs` compile whole
-projects and read the finished PDF files back; they are system-level evidence for the features that the subsystem tests
-check on the layout.
+for the subsystem and the unit tests. The subsystem tests are in `Layout/LayoutSubsystemTests.cs` and its parts
+`Layout/LayoutSubsystemTests.Text.cs` (text fidelity: letter spacing, number gaps, inline code, lists, and character
+styles) and `Layout/LayoutSubsystemTests.Signatories.cs` (stacked signatories and the empty text of a group). The tests
+that compile whole projects and read the finished PDF files back (`PrintMarkLibraryLayoutTests.cs`, with the prefix
+`PrintMarkLibrary_`) cross the Project, Compiler, and Rendering boundaries, so they are system-level evidence for the
+features that the subsystem tests check on the layout, and are not evidence of any requirement of this subsystem.
 
 ### Test Environment
 
@@ -53,6 +56,22 @@ the wrong color, or a line across a spanning cell (`PrintMark-Layout-TableVertic
 a table whose cell text, padding of any side, first shaded row, or width differs from its style on any page, for the
 tables of the text and of the signatories (`PrintMark-Layout-TableCell*`, `-TableStripeStart`, `-TableWidth`, and
 `-TableDefaults`).
+
+The criteria of the text fidelity requirements are also measurable failures: a run whose width is not its text with the
+letter spacing of its place, a code block line that is spaced, a line of spaced text that leaves its box or a justified
+line that does not fill its width (`PrintMark-Layout-LetterSpacing*`); a title (of a heading or a contents entry) whose
+first or wrapped line is not at the column of its level, or a gap that moves the title closer than its number needs
+(`PrintMark-Layout-NumberGap*`); a code span that is not at the size, color, or panel that the theme states, a panel
+behind other text, or a list row that is not at the line height of the list style (`PrintMark-Layout-InlineCode*` and
+`-ListLineHeight`); a span that does not take its style in its place (Markdown, header and footer, text layers, and
+signatory texts), a value that forms a span, an unknown class that is reported more than once, without its source and
+line, or not at all (`PrintMark-Layout-CharacterStyles*`); a default that is stated and changes a page
+(`PrintMark-Layout-TextFidelity*`); a signer block that is split over pages when a page can hold it, a row that is lost
+when no page can hold the block, a row left out or kept against the rule of the row omission, a line of the wrong
+length, an anchor or line in the structure, a field in the wrong place, a part of a block drawn in a layer, or a table
+that changes when the stacked keys are stated (`PrintMark-Layout-StackedSignatories*` and `-StackedSignatory*`); and an
+empty text outside its area or a report of its columns that is missing or repeated
+(`PrintMark-Layout-SignatoryEmptyText*`).
 
 ### Test Scenarios
 
@@ -233,6 +252,93 @@ tables of the text and of the signatories (`PrintMark-Layout-TableCell*`, `-Tabl
 - `LayoutSubsystem_Table_CellPadding_ReachesTheSignatoryTables` (`PrintMark-Layout-TableCellPadding`): the header text
   of the signatories table stands 5 points from the edge by default and 12 points for a padding of `[2, 6, 2, 12]`, and
   the padding that restates the default lays the part out as no padding does.
+- `LayoutSubsystem_LetterSpacing_WidensLinesTablesAndFurniture` (`PrintMark-Layout-LetterSpacing`): with a letter
+  spacing on the body, the first-level heading, and the footer style, every placed run (paragraph, heading, table cell,
+  list item, footer) is as wide as its text in its face plus the spacing of each of its characters, carries the spacing
+  of its place (0.5, 1, and 0.25 points) and the code block carries none, and the words of the document are the words of
+  the document without spacing.
+- `LayoutSubsystem_LetterSpacing_ListMarkersContentsCaptionsAndTextLayers_CarryTheSpacing`
+  (`PrintMark-Layout-LetterSpacing`): with a body spacing of 0.5 and a furniture spacing of 0.25, every run of a page of
+  contents, the list markers, the caption of a table, and the lines of a text layer is as wide as its characters and
+  the spacing say, the markers, the entries, and the caption carry 0.5, the layer carries 0.25, and nothing is reported.
+- `LayoutSubsystem_LetterSpacing_BreaksJustifiesAndAlignsByTheSpacedWidth` (`PrintMark-Layout-LetterSpacingBreaking`):
+  the same paragraph needs more lines with a spacing of 0.8 points than without, no line leaves the content area, every
+  line of a justified paragraph but the last fills 468 points, right aligned lines end at the right edge and centered
+  lines are centered, and a footer text of 60 characters that fits without spacing is shortened to its cell with a
+  spacing of 3 points and ends inside the content area.
+- `LayoutSubsystem_LetterSpacing_CodeBlocksAreNeverSpacedAndCodeSpansFollowTheirLine`
+  (`PrintMark-Layout-LetterSpacingCode`): with a body spacing of 0.5 and a heading spacing of 1 point, every run of the
+  code block has no spacing and is as wide as its characters, and the code span of the heading is set in the code face
+  at 1 point and the code span of a paragraph at 0.5 points, each as wide as its characters and the spacing say.
+- `LayoutSubsystem_NumberGap_HangsHeadingsAndContents` (`PrintMark-Layout-NumberGap` and `-NumberGapContents`): with the
+  gaps 30 and 44 points for the headings and 34 and 50 for the contents, the number of each heading is a line of its own
+  at the left margin in the element of the heading and its title starts 30 or 44 points from the margin, the entries of
+  the contents start their titles at 34 and 14 plus 50 points, and the outline entries and destinations equal those of
+  the document without gaps.
+- `LayoutSubsystem_NumberGap_LongHeadings_HangEveryLineAtTheTitleColumnOfItsLevel` (`PrintMark-Layout-NumberGap`): a
+  level 1 and a level 2 heading whose titles take several lines have their numbers at the left margin and every line of
+  each title at 30 and 44 points from it, inside the content area.
+- `LayoutSubsystem_NumberGap_LongContentsEntries_HangEveryLineAtTheTitleColumnOfItsLevel`
+  (`PrintMark-Layout-NumberGapContents`): the entries of a table of contents for two long titles take several lines, the
+  first line of each title and every wrapped line start at 34 points (level 1) and at 14 plus 50 points (level 2) from
+  the margin, and every line stays inside the content area.
+- `LayoutSubsystem_InlineCodeAndLists_SizeColorAndLinePitch` (`PrintMark-Layout-InlineCodeAndListTypography` and
+  `-ListLineHeight`): with an inline code size of 8 points and a color, the code spans of a heading and a paragraph are
+  8 points and green and nothing else is 8 points; the lines of a wrapped list item are 1.8 times the size apart,
+  against 1.45 without the key.
+- `LayoutSubsystem_InlineCode_WithoutSize_ScalesWithTheSurroundingText`
+  (`PrintMark-Layout-InlineCodeAndListTypography`): with a scale of 0.8 and no size, a code span in a 30-point heading
+  is 24 points, in a paragraph and a list item 8.8 points, the text around them keeps its size, and the code has the
+  color of the text around it and no panel.
+- `LayoutSubsystem_InlineCodeBackground_IsDrawnBehindCodeSpansAndFallsBackToTheSurroundingPanel`
+  (`PrintMark-Layout-InlineCodeBackground`): with an inline code background, the code spans of a heading, a paragraph
+  (also inside a span with a panel), a list item, and a table cell have that panel and nothing else does, the lines of a
+  code block have none, and without the key a code span has no panel, or the panel of the span around it.
+- `LayoutSubsystem_ListLineHeight_EmptyItemRowAndDefault_FollowTheListStyle` (`PrintMark-Layout-ListLineHeight`): an
+  empty list item takes a row of its own, 1.8 times the size of the text high with a list style of 1.8 and as high as
+  the line of the body without one, with its marker in that row, and the next item follows below it.
+- `LayoutSubsystem_ContentGap_MovesTheBodyAwayFromTheRule` (`PrintMark-Layout-ContentGap`): a header and footer rule
+  with a content gap of 0 and of 15 points leave the rules where they were, put the first body line 3 points nearer and
+  12 points farther from the header rule than the default, and stop every body line above the footer rule by at least
+  the gap.
+- `LayoutSubsystem_TemplateStyles_ReachHeaderFooterCellsAndTheSpaceTheyReserve` (`PrintMark-Layout-TemplateStyles`): a
+  page template with its own cell style (50 points, 2 points of spacing) and its own color for a class gives header and
+  footer cells of that size, spacing, and color, the same template without its own styles gives the style and color of
+  the theme, the first body line of the template with its own styles lies lower, and nothing is reported.
+- `LayoutSubsystem_TextFidelity_DefaultsRestated_LaysOutAsBefore` (`PrintMark-Layout-TextFidelityDefaults`): a theme
+  that writes a letter spacing of 0, the scale and family of inline code, the line height of the body for the lists, a
+  content gap of 3 points, and a character style that nothing names lays out every item of every page (the text, the
+  fills, the rules, and the links, each with its box) as the theme that writes none, and a theme with a letter spacing
+  does not.
+- `LayoutSubsystem_TextFidelity_NumberGapAtItsLeast_PlacesTitlesAndContentsWhereTheyWere`
+  (`PrintMark-Layout-TextFidelityNumberGapDefaults`): a heading number gap and a contents number gap of 0 put the title
+  of each heading where the rest of its line stood without the gap (after the number and a space), give the same
+  outline, and lay out the page of contents with the same items as without the keys.
+- `LayoutSubsystem_TextFidelity_SignatoryDefaultsRestated_LaysOutAsBefore`
+  (`PrintMark-Layout-TextFidelitySignatoryDefaults`): a theme that writes the table layout, the default rows, the body
+  row style, a signer gap of 14, a rule line of 160 points with a drop of 1.5, and an empty text with an inset of 0 lays
+  out a signatories part (with an empty group) with the same items as a theme that writes none, so does the same
+  restatement in the stacked layout, and a signer gap of 20 does not.
+- `LayoutSubsystem_CharacterStyles_MixInCellsLayersAndText` (`PrintMark-Layout-CharacterStyles` and
+  `-CharacterStylesFurniture`): with three classes, a document with a span in a heading, a paragraph (also in strong
+  text), and a table cell, a header with a label and a tinted page number, a footer with capitals, and a text layer with
+  a tinted word is laid out with the runs of each line in the styles of their classes (the paragraph in six runs under
+  one structure element with the panel on the tinted one, the heading in capitals, the footer spaced by a tenth of its
+  size), the outline entry is plain text, and a class that is not defined is reported once (`PM0036`) with the source of
+  the Markdown file, the only warning.
+- `LayoutSubsystem_CharacterStyles_NestedStylesAndLiteralSyntax_InnermostWinsAndNonSpansStayText`
+  (`PrintMark-Layout-CharacterStyles`): a span in strong text is bold and in its own color, a span in a link has the
+  color of the span, a link in a span has the color of links at the size of the span, and a paragraph with a bracket
+  without braces, braces without a bracket, a class written without its dot, and an escaped marker has the words as
+  written and no report.
+- `LayoutSubsystem_CharacterStyles_SignatoryTitleHeadingAndEmptyText_CarryTheirStyles`
+  (`PrintMark-Layout-CharacterStylesSignatories`): the title of a signatories part is in capitals for its span, the
+  group heading is bold, the empty text has the color and slant of its span with the field of the document filled in (a
+  value that looks like a span stays text), and the rows of a stacked block take the weight of their span.
+- `LayoutSubsystem_CharacterStyles_UnknownClass_IsReportedOncePerClassWithSourceAndLine`
+  (`PrintMark-Layout-CharacterStylesUnknownClass`): with a theme that has lost its classes, a class used twice in
+  Markdown is reported once as `PM0036` (a warning) with the file and the line of its first use, a class in a header
+  cell is reported once without a place, and the words are drawn as the text around them.
 - `LayoutSubsystem_Table_StripeStartAndWidth_ContinueOnEveryPageOfALongTable` (`PrintMark-Layout-TableStripeStart` and
   `-TableWidth`): in a table of sixty rows with `stripe-start: odd` and a width of 50%, every page has fills 234 points
   wide and exactly the odd rows (by their number in the table) shaded, also the first row of a continuation page.
@@ -261,4 +367,58 @@ tables of the text and of the signatories (`PrintMark-Layout-TableCell*`, `-Tabl
 
 The evidence for the figure, table, code, and signatory requirements of the subsystem is held in
 `Layout/LayoutSubsystemContentTests.cs`, `Layout/FigureLayoutTests.cs`, and `Layout/TablePaginationTests.cs`, which are
-listed with `Layout/LayoutSubsystemTests.cs` in the SysML model of the subsystem.
+listed with `Layout/LayoutSubsystemTests.cs` and its parts in the SysML model of the subsystem.
+
+- `LayoutSubsystem_SignatoryPart_ManySigners_RollOverWithRepeatedHeading` (`PrintMark-Layout-Signatories`): a
+  signatories part with 40 signers in the table layout needs at least three pages, every signer is content exactly once,
+  and every later page that holds signers carries the heading of the group again as decoration (not as content).
+- `LayoutSubsystem_StackedSignatories_ManySigners_KeepEachBlockOnOnePage` (`PrintMark-Layout-StackedSignatories`): a
+  signatories part of sixteen signers in the stacked layout (rows of a line of 40 underscores, the name, and the role)
+  needs more than one page, every name stands with its role on one page, the names and roles are content in order, the
+  16 underscore lines are decoration and no content text holds an underscore or an anchor, the heading of the part is
+  the first content, there is no table text and no cell anchor, and there is no diagnostic above information.
+- `LayoutSubsystem_StackedSignatories_BlockTallerThanAPage_SplitsWithoutLosingRows`
+  (`PrintMark-Layout-StackedSignatoriesOverflow`): on a page whose content area (40 points) holds neither the headings
+  with the first block nor a block, the names, roles, and both signature lines are all placed in order over more than
+  two pages and nothing is reported, while pages with room hold both blocks whole on one page with the same content.
+- `LayoutSubsystem_StackedSignatories_RowTemplates_ExpandFieldsInOrderAndWrapLikeParagraphs`
+  (`PrintMark-Layout-StackedSignatoryRows`): rows with the name, role, and company show the company of the signer for
+  the signer that has one and the company of the document for the other, a long row wraps into several lines of one
+  paragraph inside the content area, and each signer's rows are in a division of their own.
+- `LayoutSubsystem_StackedSignatories_RowOmission_LeavesOutRowsWithoutAValueOrText`
+  (`PrintMark-Layout-StackedSignatoryRowOmission`): of seven row templates (literal text, literal text with a role, a
+  missing field with a role, a field with a white space value, a name and a role, a line, and two braces) the signer
+  without a role keeps the literal row, the name row, the line row, and the braces, the signer with a role also keeps
+  the two rows with the role, and nothing is reported.
+- `LayoutSubsystem_StackedSignatories_Lines_AreDrawnAtTheirLengthAndShortenedToFit`
+  (`PrintMark-Layout-StackedSignatoryLines`): a signature line of 20 characters and a date line of 50 points are rules
+  of 20 underscore widths and of 50 points below the text of their row, as underscores they are decoration and not
+  content, lines of 400 and 200 points in a block that is too narrow are shortened by one factor to end inside the
+  content area with no report, and a row too wide without its line is reported once as a warning.
+- `LayoutSubsystem_StackedSignatories_AnchorsAndSignatureFields_SitOnTheFirstLinesAndStayOutOfTheStructure`
+  (`PrintMark-Layout-StackedSignatoryAnchors`): two signers with a row of three lines have the anchors `\s1\`, `\d1\`,
+  `\s2\`, and `\d2\` as decoration, no content text holds an anchor, one signature field for each signer (`Signature1`
+  and `Signature2`, 100 by 30 points) stands with its bottom on the first signature line only when fields are asked for,
+  and no anchor is written when the theme switches them off.
+- `LayoutSubsystem_StackedSignatories_RowStyleAndSpans_StyleAndAlignTheRows`
+  (`PrintMark-Layout-StackedSignatoryRowStyle`): with a centered, bold 14-point row style the rows are centered in the
+  content area at that size, the piece of a row in a span is italic, and a value that looks like a span is text in the
+  style of the row.
+- `LayoutSubsystem_StackedSignatories_Layer_StacksInItsBoxKeepsWholeBlocksAndReportsOverflow`
+  (`PrintMark-Layout-StackedSignatoryLayer`): a layer on the cover page stacks three signers (heading, name, and role of
+  each) while the part on the next page is the table, a box that is tall enough for the names and
+  roles of two signers but not for the line of the second draws the heading and the first signer only (nothing of the
+  second), and reports one text overflow warning (`PM0022`).
+- `LayoutSubsystem_StackedSignatories_TableLayout_StaysATableWhateverTheStackedKeysSay`
+  (`PrintMark-Layout-StackedSignatoryTableFallback`): a theme that states a signer gap, rows, and an underscore line but
+  not the stacked layout gives the column header, the cell texts, and the cell anchors of the table, with the same items
+  as the theme without those keys.
+- `LayoutSubsystem_SignatoryEmptyText_Area_PlacesTheTextOnThePage` (`PrintMark-Layout-SignatoryEmptyText`): the empty
+  text of a group stands at the left edge of the content area without a setting and with an inset of 0, ends 12 points
+  from the right edge when aligned right with that inset, is centered in the page, starts 30 points in with a left
+  inset, and starts well to the right of the left edge when it is bounded by two columns.
+- `LayoutSubsystem_SignatoryEmptyText_Columns_ReportedOnceWhenNotDrawnAndIgnoredInTheStackedLayout`
+  (`PrintMark-Layout-SignatoryEmptyTextColumns`): with two empty groups, a pair of columns that are drawn in order moves
+  the text of both between them and gives no report, a pair with a column that is not drawn and a pair in the wrong
+  order each give exactly one warning (`PM0032`, without a source or line) with the text at the left edge, and the
+  stacked layout ignores the pair with no report and the text at the left edge.

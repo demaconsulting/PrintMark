@@ -1091,7 +1091,8 @@ internal static class Paginator
                 style.Underline,
                 style.Strikethrough,
                 style.Background,
-                style.Link));
+                style.Link,
+                style.LetterSpacing));
             x += width;
         }
 

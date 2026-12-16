@@ -277,6 +277,79 @@ public class PaginatorTests
     }
 
     /// <summary>
+    ///     Lays out a signatories part in the stacked layout (a name, a role, and a signature line for each signer) on pages
+    ///     whose content area is short.
+    /// </summary>
+    /// <param name="signers">The number of signers.</param>
+    /// <param name="margin">The top and bottom margin in points; the content area of a letter page is 792 less twice this.</param>
+    /// <returns>The layout.</returns>
+    private static PageLayout LayStackedSigners(int signers, double margin)
+    {
+        var theme = TableTestSupport.BindTheme(
+            "signatories:\n  layout: stacked\n  signer-gap: 10\n  groups: [{id: g, key: g, heading: Signers}]\n  rows: [\"{name}\", \"{role}\", \"{signature-line:20ch}\"]\n"
+            + $"page-templates:\n  default:\n    size: letter\n    margins: {{top: {margin}, bottom: {margin}, left: 72, right: 72}}\n",
+            out var diagnostics);
+        Assert.Empty(diagnostics);
+        var people = Enumerable.Range(1, signers).Select(n => (MetaValue)new MetaMap([new KeyValuePair<string, MetaValue>("name", new MetaScalar($"Name {n}")), new KeyValuePair<string, MetaValue>("role", new MetaScalar($"Role {n}"))]));
+        var metadata = MetaMap.Empty.With("title", new MetaScalar("Test")).With("g", new MetaList(people));
+        return Paginator.Paginate([new PartInput("sign", 0, null, false, Doc(Head(1, "Signatures"))) { Kind = PartKind.Signatories }], theme, FontLibrary.Default, metadata);
+    }
+
+    /// <summary>
+    ///     Counts the signature lines (the rules that are not the running rules) of a page.
+    /// </summary>
+    private static int SignatureLines(Page page) =>
+        page.Items.OfType<PlacedRule>().Count(rule => rule.Bounds.Width is > 20 and < 200 && rule.Bounds.Height < 2);
+
+    /// <summary>
+    ///     Proves that the rows of one stacked signer are kept on one page: when the next block does not fit the rest of a
+    ///     page the whole block (its name, role, and line) moves to the next page, the heading of the part and the heading of
+    ///     the group stay with the first block, no signer is lost, and every page holds as many lines as it holds names.
+    /// </summary>
+    [Fact]
+    public void Paginator_Paginate_StackedSignerBlock_MovesWholeToTheNextPageWhenItDoesNotFit()
+    {
+        // Arrange: a content area of 192 points holds the headings and two or three blocks
+        const int signers = 8;
+
+        // Act
+        var layout = LayStackedSigners(signers, 300);
+
+        // Assert
+        Assert.True(layout.PageCount > 2);
+        var names = layout.Pages.Select(page => ContentOf(page).Select(text => text.Text).Where(text => text.StartsWith("Name", StringComparison.Ordinal)).ToList()).ToList();
+        var roles = layout.Pages.Select(page => ContentOf(page).Select(text => text.Text).Where(text => text.StartsWith("Role", StringComparison.Ordinal)).ToList()).ToList();
+        Assert.Equal(Enumerable.Range(1, signers).Select(n => $"Name {n}"), names.SelectMany(page => page));
+        Assert.Equal(names.Select(page => page.Select(name => "Role" + name[4..]).ToList()), roles);
+        Assert.Equal(names.Select(page => page.Count), layout.Pages.Select(SignatureLines));
+        Assert.All(layout.Pages, page => Assert.NotEmpty(ContentOf(page)));
+        Assert.Equal(["Signatures", "Signers", "Name 1"], ContentOf(layout.Pages[0]).Take(3).Select(text => text.Text));
+        Assert.DoesNotContain(layout.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+    }
+
+    /// <summary>
+    ///     Proves that a signer block (or the headings with the first block) that is taller than the whole content area cannot
+    ///     be kept whole: the paginator breaks where the content stops fitting, never drops a row, keeps the order of the rows,
+    ///     and reports nothing, like any other chain of rows that cannot be broken and is taller than a page.
+    /// </summary>
+    [Fact]
+    public void Paginator_Paginate_StackedSignerBlockTallerThanThePage_SplitsAtTheFitPointWithoutLosingRows()
+    {
+        // Arrange: a content area of 40 points is shorter than the headings with the first block (and than a block)
+        const int signers = 2;
+
+        // Act
+        var layout = LayStackedSigners(signers, 376);
+
+        // Assert
+        Assert.True(layout.PageCount > 2);
+        Assert.Equal(["Signatures", "Signers", "Name 1", "Role 1", "Name 2", "Role 2"], ContentLines(layout));
+        Assert.Equal(signers, layout.Pages.Sum(SignatureLines));
+        Assert.All(layout.Pages, page => Assert.True(ContentOf(page).Count > 0 || SignatureLines(page) > 0));
+        Assert.DoesNotContain(layout.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+    }
+
+    /// <summary>
     ///     Proves that the panel of a code block continues on every page the block spans: the panels of the rows of a
     ///     page form one connected stretch that starts at the top of the content area on every page after the first.
     /// </summary>
@@ -388,6 +461,53 @@ public class PaginatorTests
         }
 
         Assert.Equal(0, lines[^1].ExtraSpace);
+    }
+
+    /// <summary>
+    ///     Proves that the letter spacing of a style reaches every placed run, so that a run is as wide as its text in the face
+    ///     plus the spacing of each character, that the runs of a line follow each other without a gap, and that a justified
+    ///     line of spaced text still spans the content width with the extra space on its spaces; text without spacing places
+    ///     runs without it.
+    /// </summary>
+    [Fact]
+    public void Paginator_Paginate_LetterSpacing_CarriesTheSpacingIntoRunsAndTheirWidths()
+    {
+        // Arrange: justified body text with spacing, a strong run inside, and the same text without any spacing
+        var spaced = TableTestSupport.BindTheme("styles:\n  body: {letter-spacing: 0.5, align: justify}\n", out var diagnostics);
+        var plain = DefaultTheme();
+        var document = Doc(ParaOf(new TextRun(Words(30) + " "), new Strong([new TextRun(Words(20))]), new TextRun(" " + Words(30))));
+
+        // Act
+        var lines = ContentOf(Layout(document, spaced).Pages[0]);
+        var plainRuns = ContentOf(Layout(document, plain).Pages[0]);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.True(lines.Count > 3);
+        foreach (var line in lines)
+        {
+            Assert.All(line.Runs, run => Assert.Equal(0.5, run.LetterSpacing));
+            for (var i = 0; i < line.Runs.Count; i++)
+            {
+                var run = line.Runs[i];
+                var natural = run.Face.Measure(run.Text, run.Size) + (run.Text.Length * 0.5);
+                Assert.Equal(natural + (line.ExtraSpace * run.Text.Count(c => c == ' ')), run.Width, 3);
+                if (i > 0)
+                {
+                    Assert.Equal(line.Runs[i - 1].X + line.Runs[i - 1].Width, run.X, 6);
+                }
+            }
+        }
+
+        // Assert: every line but the last spans the content width with the extra space recorded
+        var left = spaced.Page.Margins.Left;
+        foreach (var line in lines.Take(lines.Count - 1))
+        {
+            Assert.True(line.ExtraSpace > 0);
+            Assert.Equal(left + spaced.Page.ContentWidth, line.Runs[^1].X + line.Runs[^1].Width, 3);
+        }
+
+        Assert.All(plainRuns.SelectMany(line => line.Runs), run => Assert.Equal(0, run.LetterSpacing));
     }
 
     /// <summary>

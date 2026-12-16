@@ -559,4 +559,77 @@ public class TocLayoutTests
         Assert.True(link.IsResolved);
         Assert.Contains("Appendix Note", pdf.FoldedText(link.PageIndex.GetValueOrDefault()), StringComparison.Ordinal);
     }
+
+    /// <summary>
+    ///     Proves, through the pages of a document, that the number gap of the contents starts the titles of each level that
+    ///     far from their numbers, in a column that the lines of a wrapped title share, and that the page labels still end at
+    ///     the right edge of the content.
+    /// </summary>
+    [Fact]
+    public void NavigationSubsystem_Toc_NumberGap_AlignsTitles()
+    {
+        // Arrange: chapters with one section each, a heading numbering, and a gap of 40 points for level 1 and 60 for level 2
+        var theme = TableTestSupport.BindTheme("heading-numbers: {enabled: true}\nnavigation:\n  toc:\n    number-gap: [40, 60]\n", out var diagnostics);
+        var body = TocTestSupport.Body(TocTestSupport.Chapters(2, sections: true) + "## A section with a title that is long enough to wrap over more than one line of the contents of this document\n\ntext\n", 1);
+
+        // Act
+        var layout = TocTestSupport.Lay([TocTestSupport.Generated(depth: 2), body], theme);
+
+        // Assert: the title run of an entry starts the gap after the number (the left margin is 72 points)
+        Assert.Empty(diagnostics);
+        var lines = TocTestSupport.TocLines(layout).Select(entry => entry.Line).Skip(1).ToList();
+        double TitleX(string title) => lines.SelectMany(line => line.Runs).First(run => run.Text.StartsWith(title, StringComparison.Ordinal)).X;
+        Assert.Equal(72 + 40, TitleX("Chapter 1"), 3);
+        Assert.Equal(72 + 14 + 60, TitleX("Section 1.1"), 3);
+
+        // Assert: the continuation line of the long title hangs in the same column, and every label ends at the right edge
+        var continuation = lines.Where(line => !char.IsDigit(line.Runs[0].Text[0])).ToList();
+        Assert.NotEmpty(continuation);
+        Assert.All(continuation, line => Assert.Equal(72 + 14 + 60, line.Runs[0].X, 3));
+        Assert.All(lines.Where(line => line.Runs[^1].Text.All(char.IsDigit)), line => Assert.Equal(TocTestSupport.RightEdge, line.Runs[^1].X + line.Runs[^1].Width, 0.5));
+        Assert.True(lines.Count >= 5);
+    }
+
+    /// <summary>
+    ///     Proves, through the pages of a document, that a number gap that is smaller than the numbers need is raised to
+    ///     the widest number of the level and 0.6 em, for one, two, and three digit numbers, and that a gap above that
+    ///     minimum is kept: every title and every continuation line of a long title starts in that column, and every page
+    ///     label ends at the right edge of the content.
+    /// </summary>
+    /// <param name="chapters">The number of chapters before the chapter with the long title.</param>
+    /// <param name="gap">The number gap of the contents in points.</param>
+    [Theory]
+    [InlineData(5, 2)]
+    [InlineData(12, 2)]
+    [InlineData(12, 40)]
+    [InlineData(105, 10)]
+    [InlineData(105, 60)]
+    public void NavigationSubsystem_Toc_NumberGap_BelowTheMinimum_StartsTitlesAfterTheWidestNumber(int chapters, double gap)
+    {
+        // Arrange: chapters with one-, two-, or three-digit numbers and a last chapter whose long title wraps
+        var theme = TableTestSupport.BindTheme(
+            $"heading-numbers: {{enabled: true}}\nnavigation:\n  toc:\n    number-gap: {gap.ToString(System.Globalization.CultureInfo.InvariantCulture)}\n",
+            out var diagnostics);
+        var body = TocTestSupport.Body(TocTestSupport.Chapters(chapters) + "# " + LayoutTestSupport.Words(30) + "\n\ntext\n");
+
+        // Act
+        var layout = TocTestSupport.Lay([TocTestSupport.Generated(depth: 1), body], theme);
+
+        // Assert: the title of each entry starts in the column of the widest number plus 0.6 em, or of the gap when it is wider
+        Assert.Empty(diagnostics);
+        var lines = TocTestSupport.TocLines(layout).Select(entry => entry.Line).Skip(1).ToList();
+        var numbered = lines.Where(line => line.Runs[0].Text.All(char.IsDigit)).ToList();
+        Assert.Equal(chapters + 1, numbered.Count);
+        var minimum = numbered.Max(line => line.Runs[0].Width) + (0.6 * numbered[0].Runs[0].Size);
+        var column = 72 + Math.Max(gap, minimum);
+        Assert.All(numbered, line => Assert.Equal(column, line.Runs[2].X, 0.01));
+
+        // Assert: the continuation lines of the long title hang in the same column
+        var continuation = lines.Except(numbered).Where(line => !line.Runs[0].Text.All(char.IsDigit)).ToList();
+        Assert.NotEmpty(continuation);
+        Assert.All(continuation, line => Assert.Equal(column, line.Runs[0].X, 0.01));
+
+        // Assert: every page label is right aligned at the edge of the content
+        Assert.All(lines.Where(line => line.Runs[^1].Text.All(char.IsDigit)), line => Assert.Equal(TocTestSupport.RightEdge, line.Runs[^1].X + line.Runs[^1].Width, 0.01));
+    }
 }

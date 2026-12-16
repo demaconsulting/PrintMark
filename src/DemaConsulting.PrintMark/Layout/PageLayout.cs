@@ -265,6 +265,10 @@ internal abstract record PlacedItem(Area Bounds);
 /// <param name="Strikethrough">Whether the run is struck through.</param>
 /// <param name="Background">Color of a panel behind the run, or <see langword="null"/> for none.</param>
 /// <param name="Link">The link element the run is part of, or <see langword="null"/> when it is not a link.</param>
+/// <param name="LetterSpacing">
+///     Extra space in points that the renderer adds after every character of the run (it is part of
+///     <paramref name="Width"/>); 0 for none.
+/// </param>
 internal sealed record PlacedRun(
     string Text,
     FontFace Face,
@@ -275,7 +279,8 @@ internal sealed record PlacedRun(
     bool Underline,
     bool Strikethrough,
     Rgb? Background,
-    StructureNode? Link);
+    StructureNode? Link,
+    double LetterSpacing = 0);
 
 /// <summary>
 ///     One line of text placed on a page.

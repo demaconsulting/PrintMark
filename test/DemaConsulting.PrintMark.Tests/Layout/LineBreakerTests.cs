@@ -537,4 +537,103 @@ public class LineBreakerTests
         Assert.Equal(2, mixed[0].Segments.Count);
         Assert.Equal([TextTransform.Uppercase, TextTransform.None], mixed[0].Segments.Select(segment => segment.Style.Transform));
     }
+
+    /// <summary>
+    ///     Proves that the letter spacing of a style is added to the width of every character of words and spaces, so that a
+    ///     line of spaced text is as wide as the text in the face plus the spacing of each of its characters, wraps earlier
+    ///     than the same text without spacing, and never exceeds the width.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_Break_LetterSpacing_AddsToWordsSpacesAndWrapsEarlier()
+    {
+        // Arrange
+        var spaced = Style() with { LetterSpacing = 0.8 };
+        const string text = "alpha bravo charlie";
+
+        // Act
+        var line = LineBreaker.Break([Run(text, spaced)], 500, false).Single();
+        var plainLines = LineBreaker.Break([Run(Words(40))], 200, false);
+        var spacedLines = LineBreaker.Break([Run(Words(40), spaced)], 200, false);
+
+        // Assert: every character of the line, spaces included, is wider by the spacing
+        Assert.Equal(Width(text) + (text.Length * 0.8), line.Width, 6);
+        Assert.Equal(Width(text) + (text.Length * 0.8), spaced.Measure(text), 6);
+        Assert.Equal(Width(text), Style().Measure(text), 6);
+        Assert.Equal(Width(text) + (text.Length * 0.8), line.Segments.Sum(segment => segment.Width), 6);
+
+        // Assert: the same words need more lines, and no line is wider than the width
+        Assert.True(spacedLines.Count > plainLines.Count);
+        Assert.All(spacedLines, wrapped => Assert.True(wrapped.Width <= 200.001, wrapped.Text));
+        Assert.Equal(string.Join(' ', Texts(plainLines)), string.Join(' ', Texts(spacedLines)));
+    }
+
+    /// <summary>
+    ///     Proves that a word wider than a whole line is split between characters with the spacing of each character, that
+    ///     negative spacing narrows the text, and that a character counts once however many UTF-16 units it has.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_Break_LetterSpacing_LongWordSplitAndNegativeSpacing_UseTheSameWidths()
+    {
+        // Arrange
+        var spaced = Style() with { LetterSpacing = 1.5 };
+        var tight = Style() with { LetterSpacing = -0.5 };
+        const string word = "abcdefghijklmnopqrstuvwxyz";
+        var width = spaced.Measure("abcdefghij");
+
+        // Act
+        var split = LineBreaker.Break([Run(word, spaced)], width, false);
+        var narrow = LineBreaker.Break([Run("alpha bravo", tight)], 500, false).Single();
+
+        // Assert
+        Assert.True(split.Count > 1);
+        Assert.Equal(word, string.Concat(Texts(split)));
+        Assert.All(split, part => Assert.True(part.Width <= width + 0.001, part.Text));
+        Assert.All(split, part => Assert.Equal(spaced.Measure(part.Text), part.Width, 6));
+        Assert.Equal(Width("alpha bravo") - (11 * 0.5), narrow.Width, 6);
+        Assert.Equal(2, TextMeasure.CountCharacters("a\U0001F600"));
+        Assert.Equal(0, TextMeasure.CountCharacters(string.Empty));
+        Assert.Equal(Width("abc"), TextMeasure.Width(Style().Face, "abc", 11, 0), 6);
+    }
+
+    /// <summary>
+    ///     Proves that the natural widths used for table columns include the letter spacing: the narrowest width is the
+    ///     widest word with its spacing, the widest is the longest line with its spacing.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_NaturalWidths_LetterSpacing_IncludesTheSpacing()
+    {
+        // Arrange
+        var spaced = Style() with { LetterSpacing = 0.8 };
+
+        // Act
+        var (min, max) = LineBreaker.NaturalWidths([Run("alpha bravo charlie", spaced)]);
+        var (plainMin, plainMax) = LineBreaker.NaturalWidths([Run("alpha bravo charlie")]);
+
+        // Assert
+        Assert.Equal(plainMin + (7 * 0.8), min, 6);
+        Assert.Equal(plainMax + (19 * 0.8), max, 6);
+    }
+
+    /// <summary>
+    ///     Proves that justification works on the width that includes the spacing: a full line still reaches the width, and
+    ///     that runs that differ only in their letter spacing are not merged, because they are not drawn alike.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_Break_LetterSpacing_JustifiesToTheWidthAndDoesNotMergeDifferentSpacing()
+    {
+        // Arrange
+        var spaced = Style() with { LetterSpacing = 0.8 };
+
+        // Act
+        var justified = LineBreaker.Break([Run(Words(40), spaced)], 200, true);
+        var same = LineBreaker.Break([Run("alpha ", spaced), Run("beta", spaced)], 500, false);
+        var mixed = LineBreaker.Break([Run("alpha ", spaced), Run("beta", Style())], 500, false);
+
+        // Assert: every line but the last fills the width with the extra space on its spaces
+        Assert.All(justified.SkipLast(1), line => Assert.Equal(200, line.JustifiedWidth, 3));
+        Assert.Single(same[0].Segments);
+        Assert.Equal(2, mixed[0].Segments.Count);
+        Assert.Equal([0.8, 0], mixed[0].Segments.Select(segment => segment.Style.LetterSpacing));
+        Assert.Equal(Width("beta"), mixed[0].Segments[1].Width, 6);
+    }
 }

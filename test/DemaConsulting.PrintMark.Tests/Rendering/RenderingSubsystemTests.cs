@@ -1207,4 +1207,314 @@ public class RenderingSubsystemTests
         Assert.Equal("Front", string.Concat(letters.Where(RenderingReadback.IsArtifact).Select(letter => letter.Text)));
         Assert.Empty(pdf.AccessibilityIssues);
     }
+
+    /// <summary>
+    ///     Lays a heading, a paragraph with a strong run and a run that sets its spacing back to zero, a code block, and a
+    ///     footer out, with letter spacing on the body text, the heading, and the footer.
+    /// </summary>
+    /// <param name="body">The letter spacing of the body text as the theme writes it.</param>
+    /// <param name="heading">The letter spacing of the level 1 heading as the theme writes it.</param>
+    /// <param name="footer">The letter spacing of the footer as the theme writes it.</param>
+    /// <returns>The layout.</returns>
+    private static PageLayout SpacedLayout(string body, string heading, string footer)
+    {
+        var theme = TemplateTheme(
+            "styles:\n  body: {letter-spacing: " + body + "}\n  h1: {letter-spacing: " + heading + "}\n  furn: {letter-spacing: " + footer + "}\n"
+            + "  spans:\n    tight: {letter-spacing: 0}\n"
+            + "page-templates:\n  default:\n    footer: {all: {left: \"Rev {page}\", center: none, right: none}}\n");
+        var document = Doc(
+            Head(1, "Alpha Grove"),
+            ParaOf(new TextRun("Orchard rows run "), new Strong([new TextRun("north")]), new TextRun(" and "), new Span("tight", [new TextRun("south")]), new TextRun(" fields.")),
+            Code("let x = 1"));
+        return LayOut(document, theme);
+    }
+
+    /// <summary>
+    ///     Proves through the whole subsystem that a document with letter spacing is drawn the way layout measured it, for
+    ///     a positive and a negative spacing: every glyph of a spaced run in the heading, the paragraph, and the footer
+    ///     stands the measured width of the text before it plus the spacing of each glyph before it from the run start.
+    /// </summary>
+    /// <param name="body">The letter spacing of the body text as the theme writes it.</param>
+    /// <param name="heading">The letter spacing of the level 1 heading as the theme writes it.</param>
+    /// <param name="footer">The letter spacing of the footer as the theme writes it.</param>
+    [Theory]
+    [InlineData("0.6", "2pt", "0.3")]
+    [InlineData("-0.3", "-1pt", "-0.2")]
+    public void RenderingSubsystem_CharacterSpacing_PlacesEveryGlyphWhereLayoutMeasured(string body, string heading, string footer)
+    {
+        // Arrange
+        var layout = SpacedLayout(body, heading, footer);
+
+        // Act
+        using var pdf = Open(layout);
+
+        // Assert: glyph by glyph, the measured width of the text before it plus the spacing of every glyph before it
+        var spaced = DrawnRuns(layout, pdf).Where(drawn => drawn.Run.LetterSpacing != 0 && drawn.Run.Text.Length > 3).ToList();
+        Assert.True(spaced.Count >= 4);
+        Assert.Contains(spaced, drawn => drawn.Line.Role == ItemRole.Footer);
+        Assert.Contains(spaced, drawn => drawn.Line.Node?.Kind == StructureKind.Heading);
+        Assert.All(spaced, drawn => Assert.Equal(body[0] == '-' ? -1 : 1, Math.Sign(drawn.Run.LetterSpacing)));
+        foreach (var drawn in spaced)
+        {
+            var run = drawn.Run;
+            for (var i = 0; i < run.Text.Length; i++)
+            {
+                Assert.Equal(run.X + run.Face.Measure(run.Text[..i], run.Size) + (i * run.LetterSpacing), drawn.Letters[i].Origin.X, 0.02);
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Proves through the whole subsystem that the letter spacing of a run does not reach other runs: every glyph of a
+    ///     run without spacing (the run in the paragraph between spaced runs and the code block) stands where its text
+    ///     measures, and the spacing is set and put back to zero once for each spaced run, in the order of the runs on the
+    ///     page.
+    /// </summary>
+    [Fact]
+    public void RenderingSubsystem_CharacterSpacing_DoesNotSpacePlainRuns()
+    {
+        // Arrange
+        var layout = SpacedLayout("0.6", "2pt", "0.3");
+
+        // Act
+        using var pdf = Open(layout);
+
+        // Assert: runs without spacing, among them the run in the paragraph between spaced runs, are not spaced
+        var runs = DrawnRuns(layout, pdf);
+        var plain = runs.Where(drawn => drawn.Run.LetterSpacing == 0).ToList();
+        Assert.Contains(plain, drawn => drawn.Line.Node?.Kind == StructureKind.CodeBlock);
+        Assert.Contains(plain, drawn => drawn.Run.Text == "south");
+        foreach (var drawn in plain)
+        {
+            for (var i = 0; i < drawn.Run.Text.Length; i++)
+            {
+                Assert.Equal(drawn.Run.X + drawn.Run.Face.Measure(drawn.Run.Text[..i], drawn.Run.Size), drawn.Letters[i].Origin.X, 0.02);
+            }
+        }
+
+        // Assert: as a supplement, set to the value of the run and back to zero, per spaced run, in page order
+        var expected = runs.Where(drawn => drawn.Run.LetterSpacing != 0).SelectMany(drawn => new[] { drawn.Run.LetterSpacing, 0.0 }).ToList();
+        var actual = pdf.Document.Pages[0].GetContentOperations().Where(operation => operation.Operator == "Tc")
+            .Select(operation => ((DemaConsulting.PdfKit.Objects.PdfNumber)Assert.Single(operation.Operands)).ToDouble()).ToList();
+        Assert.Equal(expected.Count, actual.Count);
+        for (var i = 0; i < expected.Count; i++)
+        {
+            Assert.Equal(expected[i], actual[i], 0.0005);
+        }
+    }
+
+    /// <summary>
+    ///     Proves through the whole subsystem that the words of text with letter spacing read as written, in the
+    ///     structure, for a positive and a negative spacing, and that the file passes the accessibility checker.
+    /// </summary>
+    /// <param name="body">The letter spacing of the body text as the theme writes it.</param>
+    /// <param name="heading">The letter spacing of the level 1 heading as the theme writes it.</param>
+    /// <param name="footer">The letter spacing of the footer as the theme writes it.</param>
+    [Theory]
+    [InlineData("0.6", "2pt", "0.3")]
+    [InlineData("-0.3", "-1pt", "-0.2")]
+    public void RenderingSubsystem_CharacterSpacing_KeepsTheWordsAsWritten(string body, string heading, string footer)
+    {
+        // Arrange
+        var layout = SpacedLayout(body, heading, footer);
+
+        // Act
+        using var pdf = Open(layout);
+
+        // Assert: the words read as written, in the structure, and the file is accessible
+        var structure = RenderingReadback.Structure(pdf);
+        Assert.Equal("Orchard rows run north and south fields.", RenderingReadback.FoldedText(Assert.Single(structure, e => RenderingReadback.TypeOf(e) == "P")));
+        Assert.Contains("Alpha Grove", RenderingReadback.FoldedText(Assert.Single(structure, e => RenderingReadback.TypeOf(e) == "H1")), StringComparison.Ordinal);
+        Assert.Equal("Rev 1", PdfReadback.Fold(TextOf(pdf.Letters(0).Where(RenderingReadback.IsArtifact), "Footer")));
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves through the whole subsystem that a justified paragraph with letter spacing still fills its lines: every
+    ///     line but the last ends at the right margin, every word starts where the run position, the text before it, the
+    ///     spacing of the glyphs before it, and the extra space of each earlier space put it, and the words are unchanged.
+    /// </summary>
+    [Fact]
+    public void RenderingSubsystem_CharacterSpacing_JustifiedParagraphStillFillsTheLines()
+    {
+        // Arrange: a justified body with letter spacing and a paragraph of many lines
+        var theme = TemplateTheme("styles:\n  body: {letter-spacing: 0.5}\n");
+        theme = theme with { Body = theme.Body with { Alignment = TextAlignment.Justify } };
+        var text = Words(120);
+        var layout = LayOut(Doc(Para(text)), theme);
+
+        // Act
+        using var pdf = Open(layout);
+
+        // Assert: full lines except the last, with the words as written
+        var lines = pdf.Lines(0).Where(l => l.Top > 71 && l.Bottom < 721).ToList();
+        Assert.True(lines.Count > 4);
+        Assert.All(lines.Take(lines.Count - 1), l => Assert.Equal(theme.Page.Width - theme.Page.Margins.Right, l.Right, 1.5));
+        Assert.Equal(text, string.Join(' ', lines.Select(l => l.Text)));
+
+        // Assert: every word of a justified spaced line starts at its measured place plus the spacing and the extra space
+        var justified = DrawnRuns(layout, pdf).Where(r => r.Line.ExtraSpace > 0 && r.Run.LetterSpacing != 0 && r.Run.Text.Contains(' ', StringComparison.Ordinal)).ToList();
+        Assert.True(justified.Count > 4);
+        foreach (var drawn in justified)
+        {
+            var spaces = 0;
+            for (var j = 1; j < drawn.Run.Text.Length; j++)
+            {
+                if (drawn.Run.Text[j - 1] == ' ')
+                {
+                    spaces++;
+                }
+
+                var expected = drawn.Run.X + drawn.Run.Face.Measure(drawn.Run.Text[..j], drawn.Run.Size) + (j * drawn.Run.LetterSpacing) + (spaces * drawn.Line.ExtraSpace);
+                Assert.Equal(expected, drawn.Letters[j].Origin.X, 0.05);
+            }
+        }
+
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Lays out a page with a tinted span in a paragraph, the header, the footer, and the text of a layer; the
+    ///     paragraph is built directly from the document model, the other three come from the page template of the theme.
+    /// </summary>
+    /// <returns>The layout.</returns>
+    private static PageLayout PanelLayout()
+    {
+        var theme = TemplateTheme("""
+            styles:
+              spans:
+                ph: {color: "#1F5FBF", background: "#EEF3FB"}
+            page-templates:
+              default:
+                header: {all: {left: "Head [tint]{.ph}", center: none, right: none}}
+                footer: {all: {left: "Foot [tint]{.ph}", center: none, right: none}}
+                layers:
+                  - {kind: text, box: {left: 72, top: 600, width: 200}, text: "Layer [tint]{.ph}"}
+                  - {kind: text, artifact: true, box: {left: 72, top: 650, width: 200}, text: "Mark [tint]{.ph}"}
+            """);
+        var document = Doc(ParaOf(new TextRun("Body "), new Span("ph", [new TextRun("tint")]), new TextRun(" text.")));
+        return LayOut(document, theme);
+    }
+
+    /// <summary>
+    ///     Finds the line and the run with a background in one context of the first page.
+    /// </summary>
+    /// <param name="layout">The layout of <see cref="PanelLayout"/>.</param>
+    /// <param name="context">
+    ///     <c>content</c>, <c>header</c>, <c>footer</c>, <c>layer</c> (text of a layer that is part of the document), or
+    ///     <c>artifact-layer</c> (text of a layer that is decoration).
+    /// </param>
+    /// <returns>The only run with a background in that context and its line.</returns>
+    private static (PlacedText Line, PlacedRun Run) TintedRun(PageLayout layout, string context)
+    {
+        var items = layout.Pages[0].Items;
+        var role = context switch
+        {
+            "content" or "layer" => ItemRole.Content,
+            "header" => ItemRole.Header,
+            "footer" => ItemRole.Footer,
+            _ => ItemRole.Decoration,
+        };
+        var lines = context is "layer" or "artifact-layer"
+            ? items.OfType<PlacedTextBlock>().SelectMany(block => block.Lines)
+            : items.OfType<PlacedText>();
+        return lines.Where(line => line.Role == role)
+            .SelectMany(line => line.Runs.Where(run => run.Background is not null).Select(run => (Line: line, Run: run)))
+            .Single();
+    }
+
+    /// <summary>
+    ///     Proves through the whole subsystem that the panel of a span with a background is drawn in the paragraph, the
+    ///     header, the footer, and the text of a layer (of the document and of decoration), each the left edge and width of
+    ///     its run and the top and height of its line, and that it is the only panel at that place.
+    /// </summary>
+    /// <param name="context">The context of the span, see <see cref="TintedRun"/>.</param>
+    [Theory]
+    [InlineData("content")]
+    [InlineData("header")]
+    [InlineData("footer")]
+    [InlineData("layer")]
+    [InlineData("artifact-layer")]
+    public void RenderingSubsystem_SpanPanels_AreDrawnWithTheSizeOfTheirRunAndLine(string context)
+    {
+        // Arrange
+        var layout = PanelLayout();
+        var (line, run) = TintedRun(layout, context);
+
+        // Act
+        using var pdf = Open(layout);
+
+        // Assert: exactly one panel at the run, as wide as the run and as high as its line
+        var panel = Assert.Single(RenderingReadback.Rectangles(pdf, 0), rectangle =>
+            rectangle.ArtifactType is not null && Math.Abs(rectangle.Left - run.X) < 0.01 && Math.Abs(rectangle.Top - line.Bounds.Y) < 0.01);
+        Assert.Equal(run.Width, panel.Width, 0.01);
+        Assert.Equal(line.Bounds.Height, panel.Height, 0.01);
+    }
+
+    /// <summary>
+    ///     Proves through the whole subsystem that the panel of a span is painted before the text of its run, in the
+    ///     paragraph, the header, the footer, and the text of a layer, so that the panel never covers its text.
+    /// </summary>
+    /// <param name="context">The context of the span, see <see cref="TintedRun"/>.</param>
+    [Theory]
+    [InlineData("content")]
+    [InlineData("header")]
+    [InlineData("footer")]
+    [InlineData("layer")]
+    [InlineData("artifact-layer")]
+    public void RenderingSubsystem_SpanPanels_ArePaintedBeforeTheirText(string context)
+    {
+        // Arrange
+        var layout = PanelLayout();
+        var (line, run) = TintedRun(layout, context);
+
+        // Act
+        using var pdf = Open(layout);
+
+        // Assert: the rectangle of the panel comes before the move to the start of the text of the run
+        var page = pdf.Document.Pages[0];
+        var operations = page.GetContentOperations().ToList();
+        double[] Numbers(PdfContentOperation operation) => operation.Operands.Select(operand => ((DemaConsulting.PdfKit.Objects.PdfNumber)operand).ToDouble()).ToArray();
+        var panelIndex = operations.FindIndex(operation => operation.Operator == "re"
+            && Math.Abs(Numbers(operation)[0] - run.X) < 0.01
+            && Math.Abs(page.MediaBox.Height - Numbers(operation)[1] - Numbers(operation)[3] - line.Bounds.Y) < 0.01);
+        var textIndex = operations.FindIndex(operation => operation.Operator == "Td"
+            && Math.Abs(Numbers(operation)[0] - run.X) < 0.01
+            && Math.Abs(Numbers(operation)[1] - (page.MediaBox.Height - line.Baseline)) < 0.01);
+        Assert.True(panelIndex >= 0, "panel not found");
+        Assert.True(textIndex >= 0, "text not found");
+        Assert.True(panelIndex < textIndex);
+    }
+
+    /// <summary>
+    ///     Proves through the whole subsystem that the panels of spans are layout artifacts, one for each run with a
+    ///     background and none for the other runs, and that the structure and the words that a reader extracts are those
+    ///     of text without panels.
+    /// </summary>
+    [Fact]
+    public void RenderingSubsystem_SpanPanels_AreArtifactsAndLeaveTheStructureAndWordsUnchanged()
+    {
+        // Arrange
+        var layout = PanelLayout();
+
+        // Act
+        using var pdf = Open(layout);
+
+        // Assert: five panels for the five tinted runs, all layout artifacts, none for the plain runs
+        var panels = RenderingReadback.Rectangles(pdf, 0).Where(rectangle => rectangle.ArtifactType is not null).ToList();
+        Assert.Equal(5, panels.Count);
+        Assert.All(panels, panel => Assert.Equal("Layout", panel.ArtifactType));
+
+        // Assert: the words read as written, the document text holds its words, and the decoration text is outside the structure
+        var artifacts = pdf.Letters(0).Where(RenderingReadback.IsArtifact).ToList();
+        Assert.Equal("Head tint", PdfReadback.Fold(TextOf(artifacts, "Header")));
+        Assert.Equal("Foot tint", PdfReadback.Fold(TextOf(artifacts, "Footer")));
+        Assert.Contains("Mark tint", PdfReadback.Fold(string.Concat(artifacts.Select(l => l.Text))), StringComparison.Ordinal);
+        var paragraphs = RenderingReadback.Structure(pdf).Where(e => RenderingReadback.TypeOf(e) == "P").Select(RenderingReadback.FoldedText).ToList();
+        Assert.Contains("Body tint text.", paragraphs);
+        Assert.Contains("Layer tint", paragraphs);
+        Assert.DoesNotContain(paragraphs, text => text.Contains("Mark", StringComparison.Ordinal));
+        Assert.Equal(0, RenderingReadback.UntaggedLetterCount(pdf));
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
 }

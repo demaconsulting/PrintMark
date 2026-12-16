@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using DemaConsulting.PrintMark.Layout;
 using DemaConsulting.PrintMark.Project;
 using DemaConsulting.PrintMark.Theming;
@@ -620,6 +621,31 @@ public class BlockLayouterTests
     }
 
     /// <summary>
+    ///     Proves that a reused layouter reports a span class that the theme does not define again after Reset (the set of
+    ///     classes already reported belongs to the run), and not twice within one run.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Reset_AfterRun_ReportsAnUndefinedSpanClassAgain()
+    {
+        // Arrange
+        var layouter = new BlockLayouter(DefaultTheme(), FontLibrary.Default);
+        var document = Doc(ParaOf(new Span("ghost", [new TextRun("one")])), ParaOf(new Span("ghost", [new TextRun("two")])));
+
+        // Act
+        layouter.Layout(document);
+        var first = layouter.Diagnostics.Count(d => d.Code == DiagnosticCodes.SpanClassUnknown);
+        layouter.Reset();
+        var cleared = layouter.Diagnostics.Count;
+        layouter.Layout(document);
+        var second = layouter.Diagnostics.Count(d => d.Code == DiagnosticCodes.SpanClassUnknown);
+
+        // Assert
+        Assert.Equal(1, first);
+        Assert.Equal(0, cleared);
+        Assert.Equal(1, second);
+    }
+
+    /// <summary>
     ///     Proves that admonitions nested far deeper than the page is wide stay inside their enclosing box and the
     ///     content area: the minimum width of nested content never pushes it past the right edge of the box it is in.
     /// </summary>
@@ -1078,5 +1104,545 @@ public class BlockLayouterTests
         Assert.Equal(["FRUIT", "WEIGHT", "PIP", "KIN"], changed.Where(text => text.Length <= 6));
         Assert.Contains("Table 1: Pear sizes", plain);
         Assert.Equal(["Fruit", "Weight", "pip", "kin"], plain.Where(text => text.Length <= 6));
+    }
+
+    /// <summary>
+    ///     Proves that the letter spacing of a style is part of every run that the style makes (paragraph text, a heading in
+    ///     its own size, the marker of a list item), that the width of each line includes the spacing of every character, and
+    ///     that a paragraph without spacing keeps the width the font gives.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_LetterSpacing_WidensParagraphHeadingAndListMarkers()
+    {
+        // Arrange
+        var theme = TableTestSupport.BindTheme("styles:\n  body: {letter-spacing: 0.5}\n  h1: {size: 20, letter-spacing: 0.1em}\n", out var diagnostics);
+        var heading = theme.Headings[0].Text;
+        var headingFace = FontLibrary.Default.Resolve(heading.Family, heading.Bold, heading.Italic);
+
+        // Act
+        var texts = TextsOf(Rows(Doc(Head(1, "Alpha Grove"), Para("alpha bravo"), ListOf(false, true, "first")), theme));
+        var plain = TextsOf(Rows(Doc(Para("alpha bravo"))));
+
+        // Assert
+        Assert.Empty(diagnostics);
+        var title = texts[0];
+        Assert.Equal(headingFace.Measure("Alpha Grove", 20) + (11 * 2), title.Line.Width, 6);
+        Assert.Equal(2, title.Line.Segments[0].Style.LetterSpacing, 6);
+        var body = texts[1];
+        Assert.Equal(Width("alpha bravo") + (11 * 0.5), body.Line.Width, 6);
+        Assert.Equal(0.5, body.Line.Segments[0].Style.LetterSpacing);
+        var marker = texts.Single(text => text.Node.Kind == StructureKind.Label);
+        Assert.Equal(Width("\u2022") + 0.5, marker.Line.Width, 6);
+        Assert.Equal(0.5, marker.Line.Segments[0].Style.LetterSpacing);
+        Assert.Equal(Width("alpha bravo"), Assert.Single(plain).Line.Width, 6);
+        Assert.Equal(0, plain[0].Line.Segments[0].Style.LetterSpacing);
+    }
+
+    /// <summary>
+    ///     Proves that spaced text wraps by the width that includes the spacing, so that a paragraph needs more lines than
+    ///     the same words without spacing and every line stays inside the content width.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_LetterSpacing_Paragraph_WrapsByTheSpacedWidth()
+    {
+        // Arrange
+        var theme = TableTestSupport.BindTheme("styles:\n  body: {letter-spacing: 1pt}\n", out var diagnostics);
+        var document = Doc(Para(Words(120)));
+
+        // Act
+        var spaced = TextsOf(Rows(document, theme));
+        var plain = TextsOf(Rows(document));
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.True(spaced.Count > plain.Count);
+        Assert.All(spaced, text => Assert.True(text.Line.Width <= theme.Page.ContentWidth + 0.001));
+        Assert.Equal(string.Join(' ', plain.Select(text => text.Line.Text)), string.Join(' ', spaced.Select(text => text.Line.Text)));
+    }
+
+    /// <summary>
+    ///     Proves that a heading number gap puts the number in a row item of its own at the left edge and the title in a column
+    ///     that starts the gap of its level from it (the first heading is depth 1 whatever its level), that the heading is one
+    ///     structure element, and that the lines of a long title hang in that column.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_HeadingNumberGap_PutsTheTitleInAColumnAndHangsItsLines()
+    {
+        // Arrange
+        var theme = TableTestSupport.BindTheme("heading-numbers: {enabled: true, gap: [28, 40]}\n", out var diagnostics);
+        var document = Doc(Head(1, "Alpha"), Head(2, "Beta"), Head(1, Words(40)));
+
+        // Act
+        var rows = Rows(document, theme);
+        var texts = TextsOf(rows);
+
+        // Assert: number then title on the first row, in one heading element, at the gap of the depth
+        Assert.Empty(diagnostics);
+        Assert.Equal(["1", "Alpha", "1.1", "Beta", "2"], texts.Take(5).Select(text => text.Line.Text));
+        Assert.Equal([0d, 28d, 0d, 40d, 0d], texts.Take(5).Select(text => text.X));
+        Assert.Same(texts[0].Node, texts[1].Node);
+        Assert.Equal(StructureKind.Heading, texts[0].Node.Kind);
+        Assert.Equal(2, rows[0].Items.OfType<RowText>().Count());
+        Assert.Equal(texts[1].Baseline, texts[0].Baseline);
+        Assert.Equal(texts[1].Height, texts[0].Height);
+
+        // Assert: a long title hangs: every line starts in the column and fits the width that is left
+        var longTitle = texts.Skip(4).Where(text => text.Line.Text != "2").ToList();
+        Assert.True(longTitle.Count > 1);
+        Assert.All(longTitle, text => Assert.Equal(28, text.X));
+        Assert.All(longTitle, text => Assert.True(text.Line.Width <= theme.Page.ContentWidth - 28 + 0.001));
+        Assert.Equal(1, rows.Count(row => row.Items.OfType<RowText>().Count() == 2 && row.Items.OfType<RowText>().First().Line.Text == "2"));
+    }
+
+    /// <summary>
+    ///     Proves that a gap never brings the title closer than the number and one space need, that a heading without a title
+    ///     still shows its number, that a narrow frame keeps the minimum width for the title, and that without a gap the number
+    ///     is the first word of the title as before.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_HeadingNumberGap_NeverOverlapsAndKeepsEmptyTitlesAndNumbersWithoutGap()
+    {
+        // Arrange
+        var theme = TableTestSupport.BindTheme("heading-numbers: {enabled: true, gap: 3}\n", out var diagnostics);
+        var plain = TableTestSupport.BindTheme("heading-numbers: {enabled: true}\n", out _);
+        var huge = TableTestSupport.BindTheme("heading-numbers: {enabled: true, gap: 200}\n", out _);
+        var face = FontLibrary.Default.Resolve(theme.Headings[0].Text.Family, theme.Headings[0].Text.Bold, theme.Headings[0].Text.Italic);
+        var size = theme.Headings[0].Text.Size;
+
+        // Act
+        var texts = TextsOf(Rows(Doc(Head(1, "Alpha"), Head(1, string.Empty)), theme));
+        var without = TextsOf(Rows(Doc(Head(1, "Alpha")), plain));
+        var narrow = TextsOf(new BlockLayouter(huge, FontLibrary.Default).Continue(Doc(Head(1, "Hi")), 100));
+
+        // Assert: the title starts after the number and one space, however small the gap
+        Assert.Empty(diagnostics);
+        Assert.Equal(face.Measure("1 ", size), texts[1].X, 6);
+        Assert.True(texts[1].X > 3);
+
+        // Assert: an empty title leaves the number alone on its row
+        Assert.Equal(["1", "Alpha", "2"], texts.Select(text => text.Line.Text));
+
+        // Assert: without a gap the number is part of the title text, as before
+        Assert.Equal("1 Alpha", Assert.Single(without).Line.Text);
+
+        // Assert: a gap that is wider than the frame leaves the minimum width to the title
+        Assert.Equal("Hi", narrow[1].Line.Text);
+        Assert.Equal(100 - 36, narrow[1].X, 6);
+    }
+
+    /// <summary>
+    ///     Proves that inline code with an absolute size is set at that size whatever the size of the text around it, in
+    ///     running text and in a heading, in its own color, and that without the key it still scales with the surrounding text.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_InlineCodeAbsoluteSize_IgnoresTheSurroundingSizeAndUsesTheColor()
+    {
+        // Arrange
+        var theme = TableTestSupport.BindTheme("styles:\n  inline-code: {size: 9, color: \"#1F4D2B\"}\n  h1: {size: 30}\n", out var diagnostics);
+        var plain = TableTestSupport.BindTheme("styles:\n  h1: {size: 30}\n", out _);
+        var document = Doc(
+            new Heading(1, [new TextRun("Use "), new CodeSpan("lane")], string.Empty, Source, 1),
+            ParaOf(new TextRun("Keep "), new CodeSpan("pear"), new TextRun(" low")));
+
+        // Act
+        var texts = TextsOf(Rows(document, theme));
+        var scaled = TextsOf(Rows(document, plain));
+
+        // Assert: both code spans are 9 points and green; the text around them keeps its size and color
+        Assert.Empty(diagnostics);
+        foreach (var text in texts)
+        {
+            var code = Assert.Single(text.Line.Segments, segment => segment.Style.Face.Family == theme.InlineCode.Family);
+            Assert.Equal(9, code.Style.Size);
+            Assert.Equal(Rgb.FromHex("#1F4D2B"), code.Style.Color);
+            Assert.All(text.Line.Segments.Where(segment => segment != code), segment => Assert.NotEqual(Rgb.FromHex("#1F4D2B"), segment.Style.Color));
+        }
+
+        Assert.Equal(30, texts[0].Line.Segments[0].Style.Size);
+        Assert.Equal(11, texts[1].Line.Segments[0].Style.Size);
+
+        // Assert: without a size the code follows the text around it
+        Assert.Equal(27, scaled[0].Line.Segments[1].Style.Size, 6);
+        Assert.Equal(9.9, scaled[1].Line.Segments[1].Style.Size, 6);
+        Assert.Equal(plain.Body.Text.Color, scaled[1].Line.Segments[1].Style.Color);
+    }
+
+    /// <summary>
+    ///     Proves that the paragraphs of list items (also in nested lists) and the row of an empty item take the line height of
+    ///     the list style, that a paragraph outside a list keeps the one of the body, and that the marker follows the line.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_ListLineHeight_AppliesToItemParagraphsOnly()
+    {
+        // Arrange
+        var theme = TableTestSupport.BindTheme("styles:\n  list: {line-height: 1.6}\n", out var diagnostics);
+        var nested = new ListBlock(false, 1, true, [Item(Para("outer"), ListOf(false, true, "inner")), Item()], Source, 1);
+
+        // Act
+        var rows = Rows(Doc(Para("outside"), nested), theme);
+        var plain = Rows(Doc(Para("outside"), nested));
+
+        // Assert
+        Assert.Empty(diagnostics);
+        var size = theme.Body.Text.Size;
+        Assert.Equal(size * theme.Body.Text.LineHeight, rows[0].Height, 6);
+        Assert.Equal(size * 1.6, rows[1].Height, 6);
+        Assert.Equal(size * 1.6, rows[2].Height, 6);
+        Assert.Equal(size * 1.6, rows[3].Height, 6);
+        Assert.All(rows.Skip(1).SelectMany(row => row.Items.OfType<RowText>()), text => Assert.Equal(size * 1.6, text.Height, 6));
+        Assert.Equal(4, rows.Count);
+        Assert.All(plain, row => Assert.Equal(size * theme.Body.Text.LineHeight, row.Height, 6));
+    }
+
+    /// <summary>
+    ///     Proves that the background of the inline code style is drawn as a panel behind a code span in a paragraph, a
+    ///     heading, a list item, and a table cell, and in no other text, that a code span keeps the panel of the text around it
+    ///     (here a span with a panel) when the theme states none, that the panel color of the theme wins when it does, and that
+    ///     a code block is not given it.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_InlineCodeBackground_IsDrawnBehindCodeSpansOnlyAndFallsBackToTheSurroundingPanel()
+    {
+        // Arrange
+        var panel = Rgb.FromHex("#E8F0E0");
+        var themed = TableTestSupport.BindTheme("styles:\n  inline-code: {background: \"#E8F0E0\"}\n  spans:\n    ph: {background: \"#EEF3FB\"}\n", out var diagnostics);
+        var plain = TableTestSupport.BindTheme("styles:\n  spans:\n    ph: {background: \"#EEF3FB\"}\n", out _);
+        var markdown = "# Use `lane`\n\nKeep `pear` low and [`fig` here]{.ph} now.\n\n- Item `plum`\n\n| Fruit |\n|---|\n| `kiwi` |\n\n```text\nlet code = 1\n```\n";
+        var document = MarkdownParser.Parse([new MarkdownSource("t.md", markdown)]).Document;
+
+        // Act
+        var segments = TextsOf(Rows(document, themed)).SelectMany(text => text.Line.Segments).ToList();
+        var reference = TextsOf(Rows(document, plain)).SelectMany(text => text.Line.Segments).ToList();
+
+        // Assert: every code span has the panel, and nothing else has a panel but the span with its own
+        Assert.Empty(diagnostics);
+        var codeSpans = new[] { "lane", "pear", "plum", "kiwi" };
+        Assert.All(segments.Where(segment => codeSpans.Contains(segment.Text)), segment => Assert.Equal(panel, segment.Style.Background));
+        Assert.Equal(5, segments.Count(segment => segment.Style.Background == panel));
+        Assert.Equal(panel, segments.Single(segment => segment.Text == "fig").Style.Background);
+        Assert.Equal(Rgb.FromHex("#EEF3FB"), segments.Single(segment => segment.Text == " here").Style.Background);
+        Assert.Null(segments.Single(segment => segment.Text == "let code = 1").Style.Background);
+
+        // Assert: without a panel in the theme a code span has none, and inside a span with a panel it keeps that one
+        Assert.All(reference.Where(segment => codeSpans.Contains(segment.Text)), segment => Assert.Null(segment.Style.Background));
+        Assert.Equal(Rgb.FromHex("#EEF3FB"), reference.Single(segment => segment.Text == "fig").Style.Background);
+    }
+
+    /// <summary>
+    ///     Proves that an empty list item gets a row of its own whose height is the line height of the list style times the
+    ///     size of the item text (the line height of the body without one), that its marker is placed on the baseline of that
+    ///     row at the top of it, and that the row has no text but the marker.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_EmptyListItem_RowFollowsTheListLineHeightAndShowsItsMarker()
+    {
+        // Arrange
+        var themed = TableTestSupport.BindTheme("styles:\n  list: {line-height: 1.8}\n", out _);
+        var plain = DefaultTheme();
+        var list = new ListBlock(true, 1, true, [Item(), Item(Para("filled"))], Source, 1);
+
+        // Act
+        var tall = Rows(Doc(list), themed);
+        var normal = Rows(Doc(list), plain);
+
+        // Assert: one row for the empty item, with its marker, then the row of the next item
+        var size = plain.Body.Text.Size;
+        foreach (var (rows, lineHeight) in new[] { (tall, 1.8), (normal, plain.Body.Text.LineHeight) })
+        {
+            Assert.Equal(2, rows.Count);
+            Assert.Equal(size * lineHeight, rows[0].Height, 6);
+            var marker = Assert.Single(rows[0].Items.OfType<RowText>());
+            Assert.Equal("1.", marker.Line.Text);
+            Assert.Equal(StructureKind.Label, marker.Node.Kind);
+            Assert.Equal(0, marker.Top);
+            Assert.Equal(size * lineHeight, marker.Height, 6);
+            Assert.Equal(marker.Line.Segments[0].Style.Face.BaselineOffset(size, size * lineHeight), marker.Baseline, 6);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that a number gap of the contents makes the column of the numbers of a level as wide as the gap (per level, the
+    ///     last entry for deeper levels), so that the titles start there and their wrapped lines hang there, that a gap that is
+    ///     narrower than the widest number needs changes nothing, and that without the key the column is the widest number and
+    ///     0.6 em.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Toc_NumberGap_WidensTheNumberColumnAndNeverNarrowsIt()
+    {
+        // Arrange
+        var plain = DefaultTheme();
+        var wide = TableTestSupport.BindTheme("navigation:\n  toc:\n    number-gap: [40, 60]\n", out var diagnostics);
+        var narrow = TableTestSupport.BindTheme("navigation:\n  toc:\n    number-gap: 2\n", out _);
+        NavMark[] marks =
+        [
+            new(NavKind.Heading, "a", "1", "Alpha", 1),
+            new(NavKind.Heading, "b", "1.1", Words(40), 2),
+            new(NavKind.Heading, "c", "1.1.1", "Gamma", 3)
+        ];
+        static double TitleColumn(RowText line) => line.Line.Segments[0].Width + line.Line.Segments[1].Width;
+
+        // Act
+        var normal = EntryLines(plain, PartKind.Toc, marks);
+        var stated = EntryLines(wide, PartKind.Toc, marks);
+        var same = EntryLines(narrow, PartKind.Toc, marks);
+
+        // Assert: the column of each level is as wide as its gap, the last gap serves level 3
+        Assert.Empty(diagnostics);
+        Assert.Equal(40, TitleColumn(stated[0]), 6);
+        Assert.Equal(60, TitleColumn(stated[1]), 6);
+        Assert.Equal(60, TitleColumn(stated[^1]), 6);
+        Assert.Equal("Alpha", stated[0].Line.Segments[2].Text);
+
+        // Assert: the lines of a wrapped title start where the first title started
+        var wrapped = stated.Where(line => line.Line.Segments[0].Text != "1" && line.Line.Segments[0].Text != "1.1" && line.Line.Segments[0].Text != "1.1.1").ToList();
+        Assert.NotEmpty(wrapped);
+        Assert.All(wrapped, line => Assert.Equal(14 + 60, line.X, 6));
+
+        // Assert: a gap that is smaller than the number needs, and no gap at all, give the column of the number and 0.6 em
+        Assert.Equal(normal.Select(TitleColumnOrZero), same.Select(TitleColumnOrZero));
+        Assert.Equal(Width("1") + (11 * 0.6), TitleColumn(normal[0]), 6);
+
+        double TitleColumnOrZero(RowText line) => line.Line.Segments.Count > 1 && line.Line.Segments[1].Text == " " ? TitleColumn(line) : 0;
+    }
+
+    /// <summary>
+    ///     Proves that a theme that states the values that the new keys have by default (no letter spacing, the scale and family
+    ///     of inline code, the line height of the body for the lists) lays out headings, paragraphs, lists, tables, and code with
+    ///     exactly the same rows as a theme that states none of them, and that a theme that does state one differs.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_TextFidelityDefaultsRestated_IsIdenticalToNoKeys()
+    {
+        // Arrange
+        var none = TableTestSupport.BindTheme("heading-numbers: {enabled: true}\n", out _);
+        var restated = TableTestSupport.BindTheme(
+            "heading-numbers: {enabled: true}\nstyles:\n  body: {letter-spacing: 0}\n  h1: {letter-spacing: 0}\n  table: {letter-spacing: 0}\n  inline-code: {scale: 0.9, font: Liberation Mono}\n  list: {line-height: 1.45}\n  spans: {unused: {bold: true, color: \"#1F5FBF\", letter-spacing: 1pt}}\n",
+            out var diagnostics);
+        var spaced = TableTestSupport.BindTheme("heading-numbers: {enabled: true}\nstyles:\n  list: {line-height: 1.5}\n", out _);
+        const string markdown = "# Alpha `lane`\n\nOrchard rows with `pear` trees, [brackets], {braces}, and a lone ] mark.\n\n- First note.\n- Second note that is long enough to wrap over more than one line of the page when it is set.\n\n| Plant | Height |\n|---|---:|\n| Apple | 4 m |\n\n```text\nlet x = 1;\n```\n";
+        static string Describe(IEnumerable<FlowRow> rows) => string.Join(
+            "|",
+            rows.Select(row => $"{row.GapBefore:F3},{row.Height:F3}," + string.Join(";", row.Items.OfType<RowText>().Select(text => $"{text.X:F3},{text.Top:F3},{text.Height:F3},{text.Baseline:F3},{text.Line.Width:F3},{string.Join("+", text.Line.Segments.Select(segment => $"{segment.Text}@{segment.Style.Size:F3}/{segment.Style.LetterSpacing:F3}"))}"))));
+
+        // Act
+        var before = Rows(TableTestSupport.Parse(markdown).Document, none);
+        var after = Rows(TableTestSupport.Parse(markdown).Document, restated);
+        var different = Rows(TableTestSupport.Parse(markdown).Document, spaced);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.NotEmpty(before);
+        Assert.Equal(Describe(before), Describe(after));
+        Assert.NotEqual(Describe(before), Describe(different));
+    }
+
+    /// <summary>
+    ///     Proves that a span changes exactly what its character style states (weight, slant, color, panel, size, transform, and
+    ///     letter spacing), for the text of the span only, in a paragraph, a heading, and a table cell, and that the words and
+    ///     lines of the text stay those of the document.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_Span_AppliesItsStyleToItsTextOnly()
+    {
+        // Arrange
+        var theme = TableTestSupport.BindTheme(
+            "styles:\n  spans:\n    label: {bold: true}\n    ph: {color: \"#1F5FBF\", italic: true, background: \"#EEF3FB\"}\n    caps: {text-transform: uppercase, size: 50%, letter-spacing: 0.1em}\n",
+            out var diagnostics);
+        const string markdown = "Fill [the field]{.ph} and [note]{.caps} then [Label]{.label} end.\n\n# Title [Tinted]{.ph}\n\n| Name |\n|---|\n| [cell]{.label} |\n";
+
+        // Act
+        var rows = Rows(TableTestSupport.Parse(markdown).Document, theme);
+        var texts = TextsOf(rows);
+        var paragraph = texts[0].Line.Segments;
+
+        // Assert: the paragraph is cut into the segments of the styles, in order, and says the same words
+        Assert.Empty(diagnostics);
+        Assert.Equal("Fill the field and NOTE then Label end.", texts[0].Line.Text);
+        Assert.Equal(["Fill ", "the field", " and ", "NOTE", " then ", "Label", " end."], paragraph.Select(segment => segment.Text));
+        var body = theme.Body.Text;
+        Assert.Equal((body.Size, false, false, (Rgb?)null, 0d), (paragraph[0].Style.Size, paragraph[0].Style.Face.Bold, paragraph[0].Style.Face.Italic, paragraph[0].Style.Background, paragraph[0].Style.LetterSpacing));
+        Assert.Equal((true, Rgb.FromHex("#1F5FBF"), (Rgb?)Rgb.FromHex("#EEF3FB")), (paragraph[1].Style.Face.Italic, paragraph[1].Style.Color, paragraph[1].Style.Background));
+        Assert.Equal((body.Size * 0.5, body.Size * 0.5 * 0.1, body.Color), (paragraph[3].Style.Size, paragraph[3].Style.LetterSpacing, paragraph[3].Style.Color));
+        Assert.True(paragraph[5].Style.Face.Bold);
+        Assert.Equal(body.Color, paragraph[5].Style.Color);
+        Assert.Equal(paragraph[0].Style, paragraph[6].Style);
+
+        // Assert: the width of the line is the sum of the widths of its segments, with the spacing of the small capitals
+        Assert.Equal(paragraph.Sum(segment => segment.Style.Measure(segment.Text)), texts[0].Line.Width, 6);
+
+        // Assert: the heading and the table cell take the span over their own style
+        var heading = texts.Single(text => text.Line.Text == "Title Tinted").Line.Segments;
+        Assert.Equal((true, Rgb.FromHex("#1F5FBF")), (heading[1].Style.Face.Italic, heading[1].Style.Color));
+        Assert.Equal(heading[0].Style.Size, heading[1].Style.Size);
+        var cell = texts.Single(text => text.Line.Text == "cell").Line.Segments;
+        Assert.True(cell[0].Style.Face.Bold);
+    }
+
+    /// <summary>
+    ///     Proves that the innermost style wins: a span can force the weight and slant that emphasis or strong text set, a link
+    ///     inside a span has the color of links, a span inside a link has the color of the span, and the properties that a span
+    ///     does not state come from the text around it.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_Span_InnerStyleWins()
+    {
+        // Arrange
+        var theme = TableTestSupport.BindTheme(
+            "styles:\n  spans:\n    plain: {bold: false, italic: false}\n    red: {color: \"#C00000\"}\n    serif: {font: Liberation Serif}\n",
+            out var diagnostics);
+        var link = new Link("https://example.com/", [new TextRun("site")]);
+        var document = Doc(ParaOf(
+            new Strong([new Span("plain", [new TextRun("regular")]), new TextRun(" bold")]),
+            new Emphasis([new Span("plain", [new TextRun("upright")]), new TextRun(" slanted")]),
+            new Span("red", [link, new TextRun(" tail")]),
+            new Link("https://example.com/", [new Span("red", [new TextRun("inner")])]),
+            new Strong([new Span("serif", [new TextRun("serif bold")])])));
+
+        // Act
+        var segments = TextsOf(Rows(document, theme)).SelectMany(text => text.Line.Segments).ToList();
+        RunStyle Of(string text) => segments.Single(segment => segment.Text == text).Style;
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.False(Of("regular").Face.Bold);
+        Assert.True(Of(" bold").Face.Bold);
+        Assert.False(Of("upright").Face.Italic);
+        Assert.True(Of(" slanted").Face.Italic);
+        Assert.Equal(theme.Link.Color, Of("site").Color);
+        Assert.NotNull(Of("site").Link);
+        Assert.Equal(Rgb.FromHex("#C00000"), Of(" tail").Color);
+        Assert.Equal(Rgb.FromHex("#C00000"), Of("inner").Color);
+        Assert.NotNull(Of("inner").Link);
+        Assert.Equal(("Liberation Serif", true), (Of("serif bold").Face.Family, Of("serif bold").Face.Bold));
+    }
+
+    /// <summary>
+    ///     Proves that a span with a class that the theme does not define draws its text as it is and is reported once for each
+    ///     class (PM0036, a warning) with the source and line of the block, and that a defined class is not reported.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_Span_UnknownClass_IsReportedOncePerClass()
+    {
+        // Arrange
+        var theme = TableTestSupport.BindTheme("styles:\n  spans:\n    known: {bold: true}\n", out _);
+        var document = Doc(
+            ParaOf(new Span("ghost", [new TextRun("one")]), new TextRun(" "), new Span("known", [new TextRun("two")])),
+            new Paragraph([new Span("ghost", [new TextRun("three")]), new Span("other", [new TextRun("four")])], Source, 5));
+        var layouter = new BlockLayouter(theme, FontLibrary.Default);
+
+        // Act
+        var rows = layouter.Layout(document);
+
+        // Assert
+        var reports = layouter.Diagnostics.Where(d => d.Code == DiagnosticCodes.SpanClassUnknown).ToList();
+        Assert.Equal(["ghost", "other"], reports.Select(d => Regex.Match(d.Message, "'([^']+)'", RegexOptions.None, TimeSpan.FromSeconds(5)).Groups[1].Value));
+        Assert.All(reports, d => Assert.Equal(DiagnosticSeverity.Warning, d.Severity));
+        Assert.Equal((Source, 1), (reports[0].Source, reports[0].Line));
+        Assert.Equal((Source, 5), (reports[1].Source, reports[1].Line));
+        var segments = TextsOf(rows).SelectMany(text => text.Line.Segments).ToList();
+        Assert.False(segments[0].Style.Face.Bold);
+        Assert.Equal("one ", segments[0].Text);
+        Assert.True(segments.Single(segment => segment.Text == "two").Style.Face.Bold);
+    }
+
+    /// <summary>
+    ///     Proves that <c>ApplySpan</c> replaces exactly the values that the character style states, resolves a size and a
+    ///     letter spacing that are multiples against the surrounding size and the size of the span, holds the spacing to the
+    ///     range of the theme key, and gives back the style of the text around it for a style that states nothing.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_ApplySpan_StatedValuesReplaceAndOthersAreKept()
+    {
+        // Arrange
+        var fonts = FontLibrary.Default;
+        var surrounding = new RunStyle(fonts.Resolve("Liberation Sans", false, false), 10, new Rgb(1, 2, 3), true, false, null, null, TextTransform.Lowercase, 0.5);
+
+        // Act
+        var same = BlockLayouter.ApplySpan(fonts, surrounding, new SpanStyle());
+        var sized = BlockLayouter.ApplySpan(fonts, surrounding, new SpanStyle(Size: new SizeSpec(1.5, true), LetterSpacing: new SizeSpec(0.2, true)));
+        var absolute = BlockLayouter.ApplySpan(fonts, surrounding, new SpanStyle(Size: new SizeSpec(8, false), LetterSpacing: new SizeSpec(100, true), Transform: TextTransform.Uppercase, Color: new Rgb(9, 9, 9), Background: new Rgb(8, 8, 8), Bold: true, Italic: true));
+        var tight = BlockLayouter.ApplySpan(fonts, surrounding, new SpanStyle(LetterSpacing: new SizeSpec(-9, false)));
+
+        // Assert
+        Assert.Equal(surrounding, same);
+        Assert.Equal((15d, 3d), (sized.Size, sized.LetterSpacing));
+        Assert.Equal(surrounding.Face, sized.Face);
+        Assert.Equal((8d, 50d, TextTransform.Uppercase, new Rgb(9, 9, 9), (Rgb?)new Rgb(8, 8, 8)), (absolute.Size, absolute.LetterSpacing, absolute.Transform, absolute.Color, absolute.Background));
+        Assert.True(absolute.Face.Bold);
+        Assert.True(absolute.Face.Italic);
+        Assert.True(absolute.Underline);
+        Assert.Equal(-5, tight.LetterSpacing);
+        Assert.Equal(TextTransform.Lowercase, tight.Transform);
+    }
+
+    /// <summary>
+    ///     Proves that a theme that defines character styles and a document that never uses one lay out exactly the same rows,
+    ///     with no report, and that a document with a span differs.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_UnusedSpans_LayOutAsBefore()
+    {
+        // Arrange
+        var none = TableTestSupport.BindTheme("name: Plain\n", out _);
+        var defined = TableTestSupport.BindTheme("styles:\n  spans: {label: {bold: true, size: 14, letter-spacing: 1pt}}\n", out var diagnostics);
+        const string plainText = "Text with [brackets] and {braces} and a link [site](https://example.com/) and ]{ odd marks.\n";
+        static string Describe(IEnumerable<FlowRow> rows) => string.Join("|", rows.Select(row => $"{row.GapBefore:F3},{row.Height:F3}," + string.Join(";", row.Items.OfType<RowText>().Select(text => $"{text.X:F3},{text.Baseline:F3},{text.Line.Width:F3},{string.Join("+", text.Line.Segments.Select(segment => $"{segment.Text}@{segment.Style.Size:F3}/{segment.Style.Face.Bold}"))}"))));
+
+        // Act
+        var before = Rows(TableTestSupport.Parse(plainText).Document, none);
+        var after = Rows(TableTestSupport.Parse(plainText).Document, defined);
+        var used = Rows(TableTestSupport.Parse("Text with [a label]{.label} here.\n").Document, defined);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.Equal(Describe(before), Describe(after));
+        Assert.NotEqual(Describe(Rows(TableTestSupport.Parse("Text with a label here.\n").Document, defined)), Describe(used));
+    }
+
+    /// <summary>
+    ///     Proves that a document with a span is read, laid out, and measured in a way that does not depend on the text around
+    ///     the markers: field-like braces next to a span stay text.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_Span_NextToFieldLikeBraces_KeepsTheBraces()
+    {
+        // Arrange
+        var theme = TableTestSupport.BindTheme("styles:\n  spans: {label: {bold: true}}\n", out _);
+
+        // Act
+        var texts = TextsOf(Rows(TableTestSupport.Parse("Use {title} then [{version}]{.label} now.\n").Document, theme));
+
+        // Assert
+        Assert.Equal("Use {title} then {version} now.", texts[0].Line.Text);
+        Assert.True(texts[0].Line.Segments.Single(segment => segment.Text == "{version}").Style.Face.Bold);
+    }
+
+    /// <summary>
+    ///     Proves that the letter spacing of a style is part of the width of every text of a contents entry (number,
+    ///     title, leader, and page label), so that the page labels still end at the right edge and the leader still ends before
+    ///     the widest label.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Toc_LetterSpacing_IsPartOfEveryWidthAndLabelsStillEndAtTheEdge()
+    {
+        // Arrange
+        var theme = TableTestSupport.BindTheme("styles:\n  body: {letter-spacing: 0.5}\n", out var diagnostics);
+        NavMark[] marks = [new(NavKind.Heading, "a", "1", "Alpha", 1), new(NavKind.Heading, "b", "1.1", "Beta", 2)];
+
+        // Act
+        var spaced = EntryLines(theme, PartKind.Toc, marks);
+        var plain = EntryLines(DefaultTheme(), PartKind.Toc, marks);
+
+        // Assert: the run style carries the spacing and the label is as wide as its characters with spacing
+        Assert.Empty(diagnostics);
+        Assert.All(spaced.SelectMany(line => line.Line.Segments), segment => Assert.Equal(0.5, segment.Style.LetterSpacing));
+        var label = spaced[0].Line.Segments[^1];
+        Assert.Equal("7", label.Text);
+        Assert.Equal(Width("7") + 0.5, label.Width, 6);
+
+        // Assert: every line ends exactly at the right edge, with and without spacing
+        Assert.All(spaced, line => Assert.Equal(theme.Page.ContentWidth, line.X + line.Line.Width, 3));
+        Assert.All(plain, line => Assert.Equal(theme.Page.ContentWidth, line.X + line.Line.Width, 3));
+        Assert.All(plain.SelectMany(line => line.Line.Segments), segment => Assert.Equal(0, segment.Style.LetterSpacing));
     }
 }

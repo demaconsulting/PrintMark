@@ -33,7 +33,12 @@ not well-formed, two different files for one document on one runtime, a page wit
 or link that does not go to the page of its heading, a PDF/A claim that is missing, that fails the checker, or that is
 written next to empty signature fields, an attachment that is missing or has a wrong checksum, description, or date, an
 unresolved link that is not reported, decoration that is in the structure, a table, figure, or table of contents without
-its structure, or a kerned word that is drawn with another width than it was measured is a failure.
+its structure, a kerned word that is drawn with another width than it was measured, a glyph of a spaced run (positive or
+negative spacing) that is not where its measured text plus the spacing of the glyphs before it puts it, a run without
+spacing that is moved by the spacing of another run, a justified spaced line that does not end at the right margin,
+words of spaced text that differ from the text written, a span panel that is missing, of another size than its run and
+line, painted after the text of its run, not a layout artifact, or drawn for a run without a background, or a panel or
+decoration text that is in the structure is a failure.
 
 ### Test Scenarios
 
@@ -100,6 +105,36 @@ its structure, or a kerned word that is drawn with another width than it was mea
 - `RenderingSubsystem_Render_PageLayerVariants_AreArtifactsWithOpacityRotationAndOrder`: a picture and a text block are
   clipped and drawn as artifacts, opacity sets a graphics state for each translucent layer, the rotation is in the
   content, and the layer behind is drawn before the body and the layer in front after it.
+- `RenderingSubsystem_CharacterSpacing_PlacesEveryGlyphWhereLayoutMeasured` (`PrintMark-Rendering-CharacterSpacing`, a
+  positive and a negative spacing): a document with a spaced heading, paragraph (with a strong run), and footer is drawn
+  with every glyph of every spaced run at the start of the run plus the measured width of the text before it plus the
+  spacing of each glyph before it (within 0.02 point); the spacing is negative for every spaced run of the negative
+  case.
+- `RenderingSubsystem_CharacterSpacing_DoesNotSpacePlainRuns` (`PrintMark-Rendering-CharacterSpacing-Isolation`): in
+  the same document the run of the paragraph that sets its spacing back to zero (between spaced runs) and the code run
+  stand at the start of the run plus the measured width of the text before each glyph (within 0.02 point); as a
+  supplement, the sequence of spacing values on the page is, for each spaced run in page order, its spacing and then
+  zero.
+- `RenderingSubsystem_CharacterSpacing_JustifiedParagraphStillFillsTheLines`
+  (`PrintMark-Rendering-CharacterSpacing-Justification`): a justified paragraph with spacing has every line but the last
+  ending at the right margin (within 1.5 points), every word at its measured place plus the spacing of the glyphs before
+  it plus the extra space of the earlier spaces (within 0.05 point), and the words unchanged.
+- `RenderingSubsystem_CharacterSpacing_KeepsTheWordsAsWritten` (`PrintMark-Rendering-CharacterSpacing-Extraction`, a
+  positive and a negative spacing): the paragraph element reads `Orchard rows run north and south fields.`, the heading
+  holds `Alpha Grove`, the footer artifact reads `Rev 1`, and the checker finds nothing.
+- `RenderingSubsystem_SpanPanels_AreDrawnWithTheSizeOfTheirRunAndLine` (`PrintMark-Rendering-SpanPanels`, for a
+  paragraph, the header, the footer, the text of a layer that is part of the document, and the text of a decoration
+  layer): exactly one panel stands at the left edge and top of the run, as wide as the run and as high as its line
+  (within 0.01 point).
+- `RenderingSubsystem_SpanPanels_ArePaintedBeforeTheirText` (`PrintMark-Rendering-SpanPanels-Ordering`, for the same
+  five contexts): in the content stream of the page the rectangle of the panel comes before the move to the start of the
+  text of its run.
+- `RenderingSubsystem_SpanPanels_AreArtifactsAndLeaveTheStructureAndWordsUnchanged`
+  (`PrintMark-Rendering-SpanPanels-Artifact`): the page has exactly five panels for the five tinted runs, each a layout
+  artifact, the header and footer artifacts read `Head tint` and `Foot tint`, the decoration layer text is an artifact
+  and in no structure element, the paragraph elements read `Body tint text.` and `Layer tint`, no letter is untagged,
+  and the checker finds nothing. The paragraph and the layer text of the document are built from the document model; the
+  header, footer, and layer text come from the page template of a theme.
 - `RenderingSubsystem_Render_KernedLayout_DrawsTheMeasuredWidths`: a kerned word occupies in the file the width that
   layout measured, which is less than the plain width of the word.
 - `RenderingSubsystem_Render_KernedLayout_PlacesEveryGlyphWhereLayoutMeasured`: every glyph of a kerned word starts

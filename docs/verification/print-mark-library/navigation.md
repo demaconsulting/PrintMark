@@ -40,7 +40,9 @@ They never pass silently without the samples.
 All scenarios below pass on every target framework. A link that goes to the wrong heading or file, a broken link that is
 not reported, a warning that is not an error in strict mode, a heading or caption without a destination, a bookmark with
 the wrong title, nesting, or page, a list that misses a caption, a page label in a table of contents that differs from
-the real label of the page, a table that cannot settle without a report, a file that fails the accessibility check, or
+the real label of the page, a title of the contents (or a continuation line of it) that does not start at the larger of
+the number gap and the widest number plus 0.6 em, a page label that does not end at the right edge of the content, a
+table that cannot settle without a report, a file that fails the accessibility check, or
 output that differs between two compilations of the same input is a failure.
 
 ### Test Scenarios
@@ -101,8 +103,23 @@ output that differs between two compilations of the same input is a failure.
   links still work.
 - `NavigationSubsystem_TocRendering_Outline_HasNoTocEntry`: the table of contents is not an entry of the outline.
 - `NavigationSubsystem_SampleProject_Compile_IsCleanAndNavigable`: the sample projects compile without warnings,
-  pass the accessibility check, have an outline, and those with contents have links on the contents page and in the
-  text.
+  pass the accessibility check, have an outline, and those with contents have a link on the contents page for every
+  outline entry that the project does not leave out of the contents (the maintenance procedure leaves out two), and the
+  number of links in the text that the sample is known to have.
+- `NavigationSubsystem_SampleProject_MaintenanceProcedure_ShowsStackedSignatoriesAndCharacterStyles`: a regression test
+  of the maintenance procedure sample (no requirement of this subsystem names it; the system-level scenario of the
+  sample cites it). The sample compiles with no diagnostic above information and no accessibility finding; its cover has
+  the approvals with the role of its approver; its signatories part shows "Prepared by:", a signer without a role
+  without a gap, and the placeholder of the empty group, has no underscore in the structure and the anchors of all five
+  signers; its headings show "1 Overview" (the number apart from the title). On the contents page the titles of the
+  three levels start 30, 40, and 50 points from their numbers (numbers at 72, 86, and 100 points), thirteen entries each
+  end at the right edge (540 points). The header rule is a 0.75 point rule across the content, the header text ends
+  above it, and the body of the page starts at the top margin (72 to 75 points) below the rule. The header labels are
+  bold and their values regular at 8.5 points; on every page the footer span reads in capitals, in bold, at 85% of the
+  footer size, every glyph advancing its own width plus 0.08 em (within 0.02 point), after text that is regular, 8.5
+  points, and not spaced; in the body a placeholder span is italic, in the color of the mark, on a panel that covers it,
+  and a unit span is in the mono face at 90% of the body size. The wrapped-title behavior of the contents is not in this
+  sample (no entry wraps) and is shown by the number gap scenarios above.
 - `NavigationSubsystem_SampleProject_TechnicalBuildNotes_FooterShowsTemplateIdentity`: the technical build notes sample
   compiles with no diagnostic above information, and on every page that has the footer the template number and revision
   from the constants of its theme are on a line below the confidentiality line, in the cell that is on the other side
@@ -190,3 +207,12 @@ output that differs between two compilations of the same input is a failure.
   its own heading or caption (the outline entry or `pm:table-1`), and in the rendered file the entries are as many link
   annotations as entries that go to resolved destinations on the pages of "Alpha" and of the table caption, with no
   entry that ends with a digit.
+- `NavigationSubsystem_Toc_NumberGap_AlignsTitles` (`PrintMark-Navigation-TocNumberGap`): with the contents gaps 40 and
+  60 points, the title of a first-level entry starts 40 points and that of a second-level entry 14 plus 60 points from
+  the left margin, the continuation line of a long title starts in the same column, and every page label ends at the
+  right edge of the content.
+- `NavigationSubsystem_Toc_NumberGap_BelowTheMinimum_StartsTitlesAfterTheWidestNumber`
+  (`PrintMark-Navigation-TocNumberGap`): for gaps of 2, 10, 40, and 60 points with one-, two-, and three-digit numbers,
+  every title starts at the left margin plus the larger of the gap and the widest number of the level plus 0.6 em
+  (within 0.01 point), the continuation lines of a long title start in that column, and every page label ends at the
+  right edge of the content (within 0.01 point).

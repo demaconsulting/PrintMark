@@ -296,11 +296,26 @@ sections:
 
               - id: PrintMark-Theme-SignatoryEquality
                 title: >-
-                  The Theme shall compare two signatory style descriptions by the content of their lists.
+                  The Theme shall compare two signatory style descriptions by every member, the lists (groups, columns,
+                  rows, and the columns of the empty text) by content, and lengths that agree to a millionth of a point
+                  as equal.
                 justification: |
-                  Two themes that describe the same signers must be equal however their lists were built.
+                  Two themes that describe the same signers must be equal however their lists were built, and two that
+                  differ in any member must not be.
                 tests:
                   - Theme_SignatoryStyle_Equals_ComparesListsByContent
+                  - Theme_SignatoryStyle_EveryMember_TakesPartInEqualityAndHash
+                  - Theme_SignatoryStyle_LengthsToTheMillionthOfAPoint_AreEqualAndHashAlike
+
+              - id: PrintMark-Theme-SignatoryHash
+                title: >-
+                  The Theme shall give two signatory style descriptions that are equal the same hash code, covering
+                  every member, the content of the lists, and the lengths to the millionth of a point.
+                justification: |
+                  A style that is used as a key must find an equal style however it was built.
+                tests:
+                  - Theme_SignatoryStyle_EveryMember_TakesPartInEqualityAndHash
+                  - Theme_SignatoryStyle_LengthsToTheMillionthOfAPoint_AreEqualAndHashAlike
 
               - id: PrintMark-Theme-RevisionStyle
                 title: >-
@@ -322,6 +337,18 @@ sections:
                   equality by content makes that decision independent of how a theme was assembled.
                 tests:
                   - Theme_Equality_SameValuesInSeparateLists_IsEqual
+                  - Theme_Equality_AnyStyleSectionDiffers_IsNotEqual
+                  - Theme_GetHashCode_NamedCollections_EqualContentHashesAlikeAndDifferentContentIsNotEqual
+
+              - id: PrintMark-Theme-ValueEquality-Hash
+                title: >-
+                  The Theme shall give two themes that are equal (equal values in every section, and equal entries in
+                  every named collection: templates, admonitions, character styles, constants, fonts, and styles) the
+                  same hash code.
+                justification: |
+                  A theme that is used as a key of a cache must find an equal theme however it was assembled.
+                tests:
+                  - Theme_GetHashCode_NamedCollections_EqualContentHashesAlikeAndDifferentContentIsNotEqual
                   - Theme_Equality_AnyStyleSectionDiffers_IsNotEqual
 
               - id: PrintMark-Theme-Constants
@@ -377,3 +404,91 @@ sections:
                   the defaults must be what a table always did, so that existing themes draw the same.
                 tests:
                   - Theme_TableStyle_NewOptions_DefaultToCurrentBehavior
+
+              - id: PrintMark-Theme-LetterSpacing
+                title: >-
+                  The Theme shall let a text style carry a letter spacing in points that is zero unless a theme gives
+                  one, and let the default table and caption styles follow the letter spacing of the body style.
+                justification: |
+                  The spacing is part of the value of a style; a style without it must be drawn as before.
+                tests:
+                  - Theme_TextStyle_LetterSpacing_DefaultsToZeroAndTablesFollowTheBody
+
+              - id: PrintMark-Theme-SpanStyles
+                title: >-
+                  The Theme shall hold the character styles of its classes (styles.spans) as an immutable copy that is
+                  empty unless a theme gives some, compare them by content in its equality and hash code, and let a
+                  character style state each value (family, size, weight, slant, color, background, transform, and
+                  letter spacing) or leave it unset so that it is inherited, with a size or spacing that is absolute or
+                  a multiple of its reference.
+                justification: |
+                  A theme must never change after it is built and a style that states nothing must change nothing, so
+                  that a theme with classes that a document never uses leaves the document as it was.
+                tests:
+                  - Theme_Spans_DefaultEmptyAndSnapshotAndEquality
+                  - Theme_SizeSpec_Resolve_AbsoluteIgnoresTheReferenceAndRelativeScalesIt
+
+              - id: PrintMark-Theme-SpanStyles-Background
+                title: >-
+                  The Theme shall let a character style tell a background color (a panel), a clear of the panel of the
+                  surrounding text (none), and no statement (the panel stays) as three different values, and compare
+                  them in the equality of the style and of the theme.
+                justification: |
+                  A phrase inside a highlighted span must be able to say that it has no panel, which is not the same
+                  as saying nothing.
+                tests:
+                  - Theme_SpanStyle_BackgroundStates_ReplaceClearOrKeepTheEnclosingPanel
+                  - Theme_GetHashCode_NamedCollections_EqualContentHashesAlikeAndDifferentContentIsNotEqual
+
+              - id: PrintMark-Theme-TocNumberGap
+                title: >-
+                  The Theme shall let the table of contents style carry a number gap per level that is unset unless a
+                  theme gives it, and compare it by content.
+                justification: |
+                  Layout must be able to tell a contents style that states a column from one that keeps the width of its
+                  numbers.
+                tests:
+                  - Theme_TocStyle_NumberGap_DefaultsNullAndTakesPartInEquality
+
+              - id: PrintMark-Theme-InlineCodeSize
+                title: >-
+                  The Theme shall let the inline code style carry an absolute size and a color that are unset unless a
+                  theme gives them, next to the scale of the surrounding size.
+                justification: |
+                  Layout must be able to tell inline code with a size of its own from inline code that scales.
+                tests:
+                  - Theme_InlineCodeStyle_SizeAndColor_DefaultToNull
+
+              - id: PrintMark-Theme-ListLineHeight
+                title: >-
+                  The Theme shall let the list style carry a line height that is unset unless a theme gives it, and
+                  include it, with the bullets compared by content, in the equality and the hash code of the style.
+                justification: |
+                  Two themes that differ in the line height of their lists are different themes.
+                tests:
+                  - Theme_ListStyle_LineHeight_DefaultsToNullAndTakesPartInEquality
+
+              - id: PrintMark-Theme-SignatoryLayoutStyle
+                title: >-
+                  The Theme shall let the signatory style carry the layout (a table unless stated), the row templates
+                  (the built-in four rows unless stated), the row style, the signer gap, the placement of the empty
+                  text, and the style, length, and drop of the lines, keep its own copy of the rows and of the columns
+                  of the empty text, and include every one of them in equality and in the hash code.
+                justification: |
+                  Two themes that differ in how their signers are arranged are different themes, and a theme that states
+                  nothing must keep the table of the built-in style.
+                tests:
+                  - Theme_SignatoryStyle_StackedMembers_DefaultAndTakePartInEquality
+
+              - id: PrintMark-Theme-SignatoryLineToken
+                title: >-
+                  The Theme shall read the token of a signature or date line of a row template (the name, with an
+                  optional length of 1 to 200 characters, or of 1 to 2000 points in points, millimeters, centimeters, or
+                  inches), tell a name that is not a line from a line, and describe a wrong length as a problem instead
+                  of returning a token.
+                justification: |
+                  The binder and the layout must read a token the same way, so one reader serves both.
+                tests:
+                  - Theme_SignatoryLineToken_TryParse_ReadsNameAndLength
+                  - Theme_SignatoryLineToken_TryParse_OtherNames_AreNotLines
+                  - Theme_SignatoryLineToken_TryParse_WrongLength_IsAProblem

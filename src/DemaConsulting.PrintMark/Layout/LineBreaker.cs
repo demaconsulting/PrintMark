@@ -23,6 +23,11 @@ namespace DemaConsulting.PrintMark.Layout;
 ///     How the letters of the text are changed (<c>text-transform</c>); layout applies it to the text before it is made
 ///     showable and measured, so the style only carries the choice to the places that add text.
 /// </param>
+/// <param name="LetterSpacing">
+///     Extra space in points added after every character of the text (<c>letter-spacing</c>); 0 for none. The widths
+///     the line breaker measures include it (see <see cref="Measure"/>), and the renderer draws the run with the same
+///     value, so a drawn run is as wide as it was measured.
+/// </param>
 internal sealed record RunStyle(
     FontFace Face,
     double Size,
@@ -31,7 +36,55 @@ internal sealed record RunStyle(
     bool Strikethrough,
     Rgb? Background,
     StructureNode? Link,
-    TextTransform Transform = TextTransform.None);
+    TextTransform Transform = TextTransform.None,
+    double LetterSpacing = 0)
+{
+    /// <summary>
+    ///     Measures a text as it is drawn in this style: the width of the text in the face plus the letter spacing of every
+    ///     character.
+    /// </summary>
+    /// <param name="text">The text; every character must be showable by the face. Must not be null.</param>
+    /// <returns>The width in points.</returns>
+    public double Measure(string text) => TextMeasure.Width(Face, text, Size, LetterSpacing);
+}
+
+/// <summary>
+///     Measures text with letter spacing: the one place that adds the extra space of every character to a width, so that
+///     every measure site agrees with the renderer, which draws the same extra space after every character.
+/// </summary>
+internal static class TextMeasure
+{
+    /// <summary>
+    ///     Measures a text drawn with a face, a size, and letter spacing.
+    /// </summary>
+    /// <param name="face">The face. Must not be null.</param>
+    /// <param name="text">The text. Must not be null.</param>
+    /// <param name="size">The font size in points.</param>
+    /// <param name="letterSpacing">The extra space after every character in points; 0 for none.</param>
+    /// <returns>The width of the text in the face, plus the letter spacing of each of its characters.</returns>
+    public static double Width(FontFace face, string text, double size, double letterSpacing)
+    {
+        var width = face.Measure(text, size);
+        return letterSpacing == 0 ? width : width + (letterSpacing * CountCharacters(text));
+    }
+
+    /// <summary>
+    ///     Counts the characters (Unicode scalar values) of a text, which is the number of glyphs that the renderer draws
+    ///     and so the number of times that the letter spacing is added.
+    /// </summary>
+    /// <param name="text">The text. Must not be null.</param>
+    /// <returns>The number of characters.</returns>
+    public static int CountCharacters(string text)
+    {
+        var count = 0;
+        foreach (var _ in text.EnumerateRunes())
+        {
+            count++;
+        }
+
+        return count;
+    }
+}
 
 /// <summary>
 ///     An element of the flat input of the line breaker: either text in a style or a forced line break.
@@ -315,7 +368,7 @@ internal static class LineBreaker
         while (elements.MoveNext())
         {
             var element = (string)elements.Current;
-            var elementWidth = style.Face.Measure(element, style.Size);
+            var elementWidth = style.Measure(element);
             if (current.Length > 0 && currentWidth + elementWidth > width + Tolerance)
             {
                 lines.Add(CreateCodeLine(current.ToString(), style, currentWidth));
@@ -372,7 +425,7 @@ internal static class LineBreaker
             while (elements.MoveNext())
             {
                 var element = (string)elements.Current;
-                var elementWidth = style.Face.Measure(element, style.Size);
+                var elementWidth = style.Measure(element);
                 var available = lines.Count == 0 ? width : width - continuationIndent;
                 if (wrap && entries.Count > 0 && lineWidth + elementWidth > available + Tolerance)
                 {
@@ -481,7 +534,7 @@ internal static class LineBreaker
                 FlushWord(word, style, pieces, breakAfter: true);
                 if (!afterSpace)
                 {
-                    pieces.Add(new Piece(PieceKind.Space, " ", style, style.Face.Measure(" ", style.Size), true));
+                    pieces.Add(new Piece(PieceKind.Space, " ", style, style.Measure(" "), true));
                     afterSpace = true;
                 }
 
@@ -544,7 +597,7 @@ internal static class LineBreaker
 
         var text = word.ToString();
         word.Clear();
-        pieces.Add(new Piece(PieceKind.Word, text, style, style.Face.Measure(text, style.Size), breakAfter));
+        pieces.Add(new Piece(PieceKind.Word, text, style, style.Measure(text), breakAfter));
     }
 
     /// <summary>
@@ -669,7 +722,7 @@ internal static class LineBreaker
                 while (elements.MoveNext())
                 {
                     var element = (string)elements.Current;
-                    var elementWidth = style.Face.Measure(element, style.Size);
+                    var elementWidth = style.Measure(element);
 
                     // Start a new line when the element does not fit; an empty line takes it regardless
                     if (_current.Count > 0 && _currentWidth + elementWidth > _width + Tolerance)

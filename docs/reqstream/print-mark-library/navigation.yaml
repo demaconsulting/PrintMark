@@ -423,3 +423,16 @@ sections:
             tests:
               - NavigationSubsystem_Toc_PartTocFalse_ExcludesHeadingsButKeepsLinks
               - NavigationSubsystem_Toc_ProjectTocFalse_IsParsedAndKeepsLinksDestinationsAndOutline
+
+          - id: PrintMark-Navigation-TocNumberGap
+            title: >-
+              The Navigation subsystem shall start the title of each entry of the table of contents at the number gap of
+              its level from its number (the column is never narrower than the widest number of the level and 0.6 em),
+              hang the wrapped lines of the title in that column, and keep the page labels at the right edge of the
+              content.
+            justification: |
+              The titles of a level line up in the column that the theme states; a label that leaves its edge would
+              not line up with the others.
+            tests:
+              - NavigationSubsystem_Toc_NumberGap_AlignsTitles
+              - NavigationSubsystem_Toc_NumberGap_BelowTheMinimum_StartsTitlesAfterTheWidestNumber

@@ -74,10 +74,13 @@ theme, the document model, and the compiler's diagnostics, which are left out of
 `Paginator.Paginate` works in two passes. In pass 1 it creates a `BlockLayouter`, chooses the page template of each
 part, asks for the rows of the part at the content width of that template, and splits the rows over pages: a page takes
 rows until the next one does not fit, and the break is then moved back to the latest position that the rules allow (a
-row that asks to stay with the next one, such as a heading line, is never separated from it, and a paragraph is only
-split where the widow and orphan settings leave enough lines on each side). If no allowed position exists the page
-breaks where the content stops fitting, so that layout always ends and no row is dropped. A row that is taller than the
-whole content area is placed alone at the top of a page and extends beyond the bottom of the content area; it is the
+row that asks to stay with the next one, such as a heading line or a row of a stacked signer block, is never separated
+from it, so that the whole chain of rows moves to the next page, and a paragraph is only split where the widow and
+orphan settings leave enough lines on each side). If no allowed position exists the page breaks where the content stops
+fitting, so that layout always ends and no row is dropped: this is the overflow policy for every chain of rows that stay
+together and are taller than a page, such as a signer block (or the headings with the first block) taller than the whole
+content area, which is split at the point where the content stops fitting, without a report. A row that is taller than
+the whole content area is placed alone at the top of a page and extends beyond the bottom of the content area; it is the
 only content that may leave the area. A part that must start on a given side of an open book gets a blank page in front
 of it when the flow would not reach that side; the blank page has the furniture that the blank template of the theme
 defines (none when the theme names no blank template) and no content. In pass 2 it gives every page its identity and
@@ -85,11 +88,23 @@ number, places the rows of each page, adds the link rectangles and destinations,
 layers, header, and footer with the fields of the page filled in (the rule of a header or footer at its offset, the row
 and rule inside its inset, and the cells aligned as the template says). A document with a generated table of contents or
 list is laid out again with the page numbers that the last pass printed until they are the real ones. The generated
-table of contents lists the headings of every part that is in the contents (a part with `toc: false` is left out of
-the list only), and may print without page labels, with a connector glyph, and with an offset of its own for each level.
-A table can be a percentage of the content width, have the vertical border mode with a frame color of its own, pad each
+table of contents lists the headings of every part that is in the contents (a part with `toc: false` is left out of the
+list only), and may print without page labels, with a connector glyph, and with an offset of its own for each level. A
+table can be a percentage of the content width, have the vertical border mode with a frame color of its own, pad each
 side separately, start its stripes at the first body row, and align the text of its cells at the top, middle, or bottom
-of the row; none of this changes a table whose style does not say it.
+of the row; none of this changes a table whose style does not say it. Text can carry a letter spacing, which every width
+of the layer includes (see *BlockLayouter Design* and *LineBreaker Design*); the lines of a code block are never spaced,
+while a code span in running text follows the spacing of the line that holds it; headings may hang their titles in a
+column after their numbers; code spans (which can have a size, a color, and a background panel; inline code occurs only
+in Markdown content, not in the page furniture or the layers, which take no Markdown), lists (whose paragraphs and empty
+item rows have a line height of their own), and the space between a header or footer rule and the body have settings of
+their own; the header and footer of a page template with styles of its own are set with those styles; text can carry
+character styles written as spans (a line of runs in several styles in a paragraph, a header or footer cell, a text
+layer, or a signatory text, see *BlockLayouter Design* and *PageLayerPainter Design*); the signers of a part or a layer
+can be laid out as stacked blocks of rows with signature and date lines instead of a table (a layer whose box has a
+height keeps only whole signer blocks, see *PageLayerPainter Design*), and the empty text of a group has an area and an
+alignment (see *BlockLayouter Design*); and a theme that states none of them, or states them at their defaults, lays out
+every page as before.
 
 Nested content (lists, quotations, and admonitions) is moved in from the left by an indent that is reduced when the
 nesting has used up the width, so that content stays between the margins however deeply it is nested and never extends

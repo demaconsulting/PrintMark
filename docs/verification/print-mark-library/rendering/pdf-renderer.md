@@ -28,7 +28,10 @@ size or label, a missing or wrong bookmark or destination, a missing or wrong PD
 empty signature fields, an attachment that is missing or altered or without its description, date, or checksum, an
 opacity, rotation, clip, or order of a layer that is wrong, a signature field at the wrong place or outside the
 structure, decoration or watermark text in the structure, a picture without its element or alternative text, a drawn
-word that is not as wide as it was measured, or a finding of the accessibility checker is a failure.
+word that is not as wide as it was measured, a glyph of a spaced run that is not the spacing times the number of glyphs
+before it from where it stands without spacing, a plain run, line, or file that is moved by the spacing of another run,
+extracted text of a spaced run that differs from the text written, or a finding of the accessibility checker is a
+failure.
 
 #### Test Scenarios
 
@@ -125,10 +128,35 @@ word that is not as wide as it was measured, or a finding of the accessibility c
   second page is one clickable area with a resolved named destination on that page and its text as description, and no
   diagnostic.
 - `PdfRenderer_Render_UnknownDestination_ReportsAndWritesNoLink` (in `Navigation/NavigationRenderingTests.cs`): a link
-  to a destination that no page defines gives a warning and no annotation.-
-  `PdfRenderer_Render_KernedWord_DrawnAdvanceEqualsMeasuredWidth`,
+  to a destination that no page defines gives a warning and no annotation.
+- `PdfRenderer_Render_KernedWord_DrawnAdvanceEqualsMeasuredWidth`,
   `PdfRenderer_Render_KernedText_NoKerningAcrossSpaces`,
   `PdfRenderer_Render_TextWithoutKerning_DrawnAdvanceEqualsPlainWidth`, and
   `PdfRenderer_Render_CffFont_KernedAndSubsettable` (in `Rendering/PdfRendererKerningTests.cs`): a drawn word advances
   by the measured width for bundled and CFF fonts, also with justification and never across a space, text without
   kerning advances by the plain width, and the CFF font is embedded as a subset.
+- `PdfRenderer_Render_LetterSpacing_PlacesEveryGlyphBySpacingAndMovesLineEnd`
+  (`PrintMark-PdfRenderer-CharacterSpacing`): for a spacing of 1.5 points and for a spacing of -0.5 points every glyph
+  of an eleven-character run stands as many times the spacing from where it stands without spacing as there are glyphs
+  before it (within 0.05 point), the line starts where the run does, ends ten spacings further right (or left when
+  negative; within 0.1 point), and keeps its top and bottom; the spaced line is wider than the plain one for the
+  positive and narrower for the negative spacing.
+- `PdfRenderer_Render_LetterSpacing_DoesNotSpaceTheRunsAroundIt`
+  (`PrintMark-PdfRenderer-CharacterSpacing-Isolation`): on a line with a plain run, a spaced run, and a plain run, and a
+  plain line below it, the glyphs of every plain run are where they are with no spacing at all (within 0.01 point), the
+  glyphs of the spaced run are the spacing further for each glyph before them; as a supplement the spacing is set to the
+  value and back to zero once.
+- `PdfRenderer_Render_ZeroLetterSpacing_FileEqualsFileWithoutSpacing`
+  (`PrintMark-PdfRenderer-CharacterSpacing-Isolation`): a run with a spacing of zero gives a file byte for byte equal to
+  that of a run without spacing, and no spacing operator is written.
+- `PdfRenderer_Render_JustifiedSpacedLine_ExtraSpaceAddsToTheSpacing`
+  (`PrintMark-PdfRenderer-CharacterSpacing-Justification`): the words of a justified spaced line start the extra space
+  (6 and 12 points) farther right than in the unjustified spaced line, the line ends 12 points farther right, and the
+  text is as written.
+- `PdfRenderer_Render_LetterSpacing_ExtractedTextIsUnchanged` (`PrintMark-PdfRenderer-CharacterSpacing-Extraction`): for
+  a positive and a negative spacing the extracted lines are exactly the text as written and the checker finds nothing.
+- `PdfRenderer_Render_FurnitureAndLayerRunsWithBackground_DrawTheirPanelsAsArtifactsBeforeTheText`
+  (`PrintMark-PdfRenderer-DecorationPanels`): a header line with a tinted and a plain run and a layer line with a tinted
+  run give exactly two panels, each a layout artifact at the left edge, the width of its run, and the top and height of
+  its line, painted before the first text of the page, and the text of the header and the layer is still an artifact in
+  no structure element.

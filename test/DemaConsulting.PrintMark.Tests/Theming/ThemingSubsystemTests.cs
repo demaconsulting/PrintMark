@@ -1,3 +1,4 @@
+using DemaConsulting.PrintMark.Layout;
 using DemaConsulting.PrintMark.Project;
 using DemaConsulting.PrintMark.Theming;
 
@@ -523,11 +524,12 @@ public class ThemingSubsystemTests
         const string yaml = """
             typographic: {kerning: false}
             styles:
-              h1: {letter-spacing: 1pt}
+              h1: {size: 20}
               body: {size: huge}
             page-templates:
               default:
                 margins: {top: wide}
+                content: {columns: 2}
               a: {}
               b: {}
 
@@ -544,7 +546,7 @@ public class ThemingSubsystemTests
 
         // Assert: the key of a later release is a warning of its own code
         var later = Assert.Single(diagnostics, d => d.Code == DiagnosticCodes.LaterFeature);
-        Assert.Equal((DiagnosticSeverity.Warning, "project.theme.yaml", 4), (later.Severity, later.Source, later.Line));
+        Assert.Equal((DiagnosticSeverity.Warning, "project.theme.yaml", 9), (later.Severity, later.Source, later.Line));
 
         // Assert: each wrong value is one error with its place, also the margin that two templates inherit
         var errors = diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).ToList();
@@ -1565,6 +1567,692 @@ public class ThemingSubsystemTests
     }
 
     /// <summary>
+    ///     Proves that <c>letter-spacing</c> binds from a theme file on every kind of style that carries text (body, headings,
+    ///     contents, table, caption, furniture, and custom styles), flows into the styles that follow the body, is refused
+    ///     (as an unknown key) on code, and that a wrong value is an error with its file and line that keeps the built-in
+    ///     look; the key is no longer a key of a later release.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_LetterSpacing_BindsFromThemeFilesAndReportsInvalid()
+    {
+        // Arrange
+        const string yaml = """
+            styles:
+              body: {size: 10, letter-spacing: 0.02em}
+              h1: {letter-spacing: 1pt}
+              toc-1: {letter-spacing: 0.3pt}
+              furn: {letter-spacing: 0.1pt}
+              caption: {letter-spacing: 0.2pt}
+              code: {letter-spacing: 2pt}
+
+            """;
+        var diagnostics = new List<Diagnostic>();
+        var invalid = new List<Diagnostic>();
+
+        // Act
+        var theme = BindOverBuiltIn(yaml, diagnostics);
+        var broken = BindOverBuiltIn("styles:\n  h2: {letter-spacing: 90}\n", invalid);
+
+        // Assert
+        Assert.Equal(0.2, theme.Body.Text.LetterSpacing, 6);
+        Assert.Equal(1, theme.Headings[0].Text.LetterSpacing);
+        Assert.Equal(0, theme.Headings[1].Text.LetterSpacing);
+        Assert.Equal(0.3, theme.GetTocEntryStyle(1).Text.LetterSpacing);
+        Assert.Equal(0.2, theme.GetTocEntryStyle(2).Text.LetterSpacing, 6);
+        Assert.Equal(0.1, theme.Furniture.Text.LetterSpacing);
+        Assert.Equal(0.2, theme.EffectiveCaption.Block.Text.LetterSpacing);
+        Assert.Equal(0.2, theme.EffectiveTable.Text.LetterSpacing, 6);
+        Assert.Equal(0, theme.Code.Text.LetterSpacing);
+        var unknown = Assert.Single(diagnostics);
+        Assert.Equal((DiagnosticCodes.UnknownKey, "project.theme.yaml", 8), (unknown.Code, unknown.Source, unknown.Line ?? 0));
+        Assert.DoesNotContain(diagnostics, d => d.Code == DiagnosticCodes.LaterFeature);
+
+        // Assert: a wrong value is an error with its line and keeps the built-in look
+        var error = Assert.Single(invalid);
+        Assert.Equal((DiagnosticCodes.ProjectFileProblem, DiagnosticSeverity.Error, "project.theme.yaml", 3), (error.Code, error.Severity, error.Source, error.Line ?? 0));
+        Assert.Equal(0, broken.Headings[1].Text.LetterSpacing);
+    }
+
+    /// <summary>
+    ///     Proves that <c>letter-spacing</c> is read in points, millimeters, centimeters, inches, and ems of the font size of
+    ///     the style that states it (whatever the order of its keys), at both ends of the range from -5 to 50 points, and
+    ///     on a custom style as well as on a heading and on the furniture.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_LetterSpacing_UnitsBoundariesAndCustomStyle_BindFromThemeFiles()
+    {
+        // Arrange
+        const string yaml = """
+            styles:
+              body: {size: 10, letter-spacing: 1pt}
+              h1: {letter-spacing: 0.05em, size: 20}
+              h2: {letter-spacing: 0.5mm}
+              h3: {letter-spacing: 0.1cm}
+              h4: {letter-spacing: 0.01in}
+              h5: {letter-spacing: -5}
+              h6: {letter-spacing: 50pt}
+              furn: {letter-spacing: -0.5pt}
+              label: {size: 8, letter-spacing: 0.25em}
+              boundary: {size: 10, letter-spacing: 5em}
+
+            """;
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var theme = BindOverBuiltIn(yaml, diagnostics);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.Equal(1, theme.Body.Text.LetterSpacing);
+        Assert.Equal(1, theme.Headings[0].Text.LetterSpacing, 6);
+        Assert.Equal(0.5 * 72 / 25.4, theme.Headings[1].Text.LetterSpacing, 6);
+        Assert.Equal(0.1 * 72 / 2.54, theme.Headings[2].Text.LetterSpacing, 6);
+        Assert.Equal(0.72, theme.Headings[3].Text.LetterSpacing, 6);
+        Assert.Equal(-5, theme.Headings[4].Text.LetterSpacing);
+        Assert.Equal(50, theme.Headings[5].Text.LetterSpacing);
+        Assert.Equal(-0.5, theme.Furniture.Text.LetterSpacing);
+        Assert.Equal(2, theme.Styles["label"].Text.LetterSpacing, 6);
+        Assert.Equal(50, theme.Styles["boundary"].Text.LetterSpacing, 6);
+    }
+
+    /// <summary>
+    ///     Proves that the table and the caption follow the letter spacing of the body style unless they state their own,
+    ///     that a table that states its own does not change the caption (nor the other way round), and that a theme that
+    ///     states no spacing has none.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_LetterSpacing_TableAndCaption_FollowTheBodyOrStateTheirOwn()
+    {
+        // Arrange
+        var plain = BindOverBuiltIn("name: Plain\n", []);
+        var followed = BindOverBuiltIn("styles:\n  body: {letter-spacing: 0.4pt}\n", []);
+        var tableOwn = BindOverBuiltIn("styles:\n  body: {letter-spacing: 0.4pt}\n  table: {letter-spacing: 0.1pt}\n", []);
+        var captionOwn = BindOverBuiltIn("styles:\n  body: {letter-spacing: 0.4pt}\n  caption: {letter-spacing: 0.2pt}\n", []);
+        var tableSized = BindOverBuiltIn("styles:\n  body: {letter-spacing: 0.4pt}\n  table: {size: 9}\n  caption: {size: 9}\n", []);
+
+        // Assert
+        Assert.Equal((0d, 0d), (plain.EffectiveTable.Text.LetterSpacing, plain.EffectiveCaption.Block.Text.LetterSpacing));
+        Assert.Equal((0.4, 0.4), (followed.EffectiveTable.Text.LetterSpacing, followed.EffectiveCaption.Block.Text.LetterSpacing));
+        Assert.Equal((0.1, 0.4), (tableOwn.EffectiveTable.Text.LetterSpacing, tableOwn.EffectiveCaption.Block.Text.LetterSpacing));
+        Assert.Equal((0.4, 0.2), (captionOwn.EffectiveTable.Text.LetterSpacing, captionOwn.EffectiveCaption.Block.Text.LetterSpacing));
+        Assert.Equal((0.4, 0.4), (tableSized.EffectiveTable.Text.LetterSpacing, tableSized.EffectiveCaption.Block.Text.LetterSpacing));
+    }
+
+    /// <summary>
+    ///     Proves that a letter spacing outside -5 to 50 points (also as ems of the size of the style), in percent, or that
+    ///     is not a number is one error (PM0012) with its file and line, and that the style keeps the spacing it starts from.
+    /// </summary>
+    [Theory]
+    [InlineData("-5.01pt")]
+    [InlineData("50.01pt")]
+    [InlineData("6em")]
+    [InlineData("-0.6em")]
+    [InlineData("\"5%\"")]
+    [InlineData("wide")]
+    public void ThemingSubsystem_LetterSpacing_InvalidValues_AreOneErrorWithFileAndLine(string value)
+    {
+        // Arrange
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var theme = BindOverBuiltIn($"styles:\n  body: {{letter-spacing: 0.5pt}}\n  label: {{size: 10, letter-spacing: {value}}}\n", diagnostics);
+
+        // Assert
+        var error = Assert.Single(diagnostics);
+        Assert.Equal((DiagnosticCodes.ProjectFileProblem, DiagnosticSeverity.Error, "project.theme.yaml", 4), (error.Code, error.Severity, error.Source, error.Line ?? 0));
+        Assert.Equal(0, theme.Styles["label"].Text.LetterSpacing);
+    }
+
+    /// <summary>
+    ///     Proves that the styles whose text must keep its grid or that have no text of their own (code, quote, list, rule,
+    ///     link, and inline code) report <c>letter-spacing</c> as an unknown key at its line, and that no theme key is
+    ///     reported as a key of a later release.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_LetterSpacing_OnCodeQuoteListRuleLinkAndInlineCode_IsAnUnknownKey()
+    {
+        // Arrange
+        const string yaml = """
+            styles:
+              code: {letter-spacing: 1pt}
+              quote: {letter-spacing: 1pt}
+              list: {letter-spacing: 1pt}
+              rule: {letter-spacing: 1pt}
+              link: {letter-spacing: 1pt}
+              inline-code: {letter-spacing: 1pt}
+
+            """;
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var theme = BindOverBuiltIn(yaml, diagnostics);
+
+        // Assert
+        Assert.Equal([3, 4, 5, 6, 7, 8], diagnostics.Select(d => d.Line ?? 0).Order());
+        Assert.All(diagnostics, d => Assert.Equal((DiagnosticCodes.UnknownKey, "project.theme.yaml"), (d.Code, d.Source)));
+        Assert.Equal(0, theme.Code.Text.LetterSpacing);
+    }
+
+    /// <summary>
+    ///     Proves that character styles bind from a theme file: a class states any of the family, the size (points, or
+    ///     relative to the surrounding text), the weight, the slant, the color, a background, the text transform, and the
+    ///     letter spacing (absolute, or relative to the size of the span), and that a theme that states none has none.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_CharacterStyles_BindFromThemeFile_ReadEveryKey()
+    {
+        // Arrange
+        const string yaml = """
+            styles:
+              spans:
+                full:
+                  font: Liberation Serif
+                  size: 85%
+                  bold: true
+                  italic: false
+                  color: "#102030"
+                  background: "#EEF3FB"
+                  text-transform: uppercase
+                  letter-spacing: 0.08em
+                points: {size: 9pt, letter-spacing: -0.5pt}
+
+            """;
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var theme = BindOverBuiltIn(yaml, diagnostics);
+        var plain = BindOverBuiltIn("name: Plain\n", []);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.Equal(
+            new SpanStyle("Liberation Serif", new SizeSpec(0.85, true), true, false, Rgb.FromHex("#102030"), Rgb.FromHex("#EEF3FB"), TextTransform.Uppercase, new SizeSpec(0.08, true)),
+            theme.Spans["full"]);
+        Assert.Equal(new SpanStyle(Size: new SizeSpec(9, false), LetterSpacing: new SizeSpec(-0.5, false)), theme.Spans["points"]);
+        Assert.Empty(plain.Spans);
+    }
+
+    /// <summary>
+    ///     Proves that the letter spacing of a character style is accepted from -5 to 50 points or from -0.5 to 5 times the
+    ///     size of the span, reported outside that range with its file and line, and that the spacing that an em value
+    ///     resolves to is held to -5 to 50 points when it is applied to text.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_CharacterStyles_LetterSpacing_RangeOfTheStatedValueAndClampOfTheResolvedValue()
+    {
+        // Arrange
+        const string yaml = """
+            styles:
+              spans:
+                low: {letter-spacing: -5pt}
+                high: {letter-spacing: 50pt}
+                relative-low: {letter-spacing: -0.5em}
+                relative-high: {letter-spacing: 5em}
+
+            """;
+        var diagnostics = new List<Diagnostic>();
+        var invalid = new List<Diagnostic>();
+        var fonts = FontLibrary.Default;
+        var surrounding = new RunStyle(fonts.Resolve("Liberation Sans", false, false), 20, new Rgb(0, 0, 0), false, false, null, null);
+
+        // Act
+        var theme = BindOverBuiltIn(yaml, diagnostics);
+        BindOverBuiltIn("styles:\n  spans:\n    a: {letter-spacing: -5.1pt}\n    b: {letter-spacing: 50.1pt}\n    c: {letter-spacing: 5.1em}\n    d: {letter-spacing: -0.6em}\n", invalid);
+        var edge = BlockLayouter.ApplySpan(fonts, surrounding, theme.Spans["relative-high"]);
+        var clamped = BlockLayouter.ApplySpan(fonts, surrounding, new SpanStyle(Size: new SizeSpec(2, true), LetterSpacing: new SizeSpec(5, true)));
+        var low = BlockLayouter.ApplySpan(fonts, surrounding, new SpanStyle(Size: new SizeSpec(2, true), LetterSpacing: new SizeSpec(-0.5, true)));
+
+        // Assert: the stated values at both ends of both ranges are accepted
+        Assert.Empty(diagnostics);
+        Assert.Equal([-5d, 50d], new[] { theme.Spans["low"], theme.Spans["high"] }.Select(span => span.LetterSpacing!.Value.Value));
+        Assert.Equal([-0.5, 5d], new[] { theme.Spans["relative-low"], theme.Spans["relative-high"] }.Select(span => span.LetterSpacing!.Value.Value));
+
+        // Assert: a stated value outside either range is an error at its line
+        Assert.Equal([4, 5, 6, 7], invalid.Select(d => d.Line ?? 0));
+        Assert.All(invalid, d => Assert.Equal((DiagnosticCodes.ProjectFileProblem, "project.theme.yaml"), (d.Code, d.Source)));
+
+        // Assert: 5em of a 20 point span is 100 points and is held to 50; a larger or smaller span is held the same way
+        Assert.Equal(50, edge.LetterSpacing, 6);
+        Assert.Equal(50, clamped.LetterSpacing, 6);
+        Assert.Equal(-5, low.LetterSpacing, 6);
+    }
+
+    /// <summary>
+    ///     Proves that a theme file that defines the background of a character class as a color gives a panel, that
+    ///     <c>none</c> is a clear of the panel of the text around, that a later layer that states a color ends the clear, and
+    ///     that a class that does not state a background keeps the one it had; applied to text with a panel around it, the
+    ///     color replaces the panel, <c>none</c> clears it, and the absent key keeps it.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_CharacterStyles_Background_ColorNoneAndAbsent_ReplaceClearOrKeepThePanel()
+    {
+        // Arrange
+        var diagnostics = new List<Diagnostic>();
+        var theme = SignatoryOptionChecks.BindLayers(
+            [
+                "styles:\n  spans:\n    clear: {background: none}\n    panel: {background: \"#102030\"}\n    silent: {bold: true}\n    later: {background: none}\n",
+                "styles:\n  spans:\n    later: {background: \"#708090\"}\n    clear: {italic: true}\n"
+            ],
+            diagnostics);
+        var fonts = FontLibrary.Default;
+        var around = new Rgb(1, 2, 3);
+        var surrounding = new RunStyle(fonts.Resolve("Liberation Sans", false, false), 10, new Rgb(0, 0, 0), false, false, around, null);
+
+        // Act
+        Rgb? Applied(string name) => BlockLayouter.ApplySpan(fonts, surrounding, theme.Spans[name]).Background;
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.Equal(Rgb.FromHex("#102030"), Applied("panel"));
+        Assert.Null(Applied("clear"));
+        Assert.True(theme.Spans["clear"].ClearBackground);
+        Assert.Equal(around, Applied("silent"));
+        Assert.Equal(Rgb.FromHex("#708090"), Applied("later"));
+        Assert.False(theme.Spans["later"].ClearBackground);
+    }
+
+    /// <summary>
+    ///     Proves that character styles bind in a page template, which adds to the classes of the theme for its own layers
+    ///     only and changes a class of the theme for them, and that a theme without character styles has none.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_CharacterStyles_BindInTemplates_AddToAndChangeTheClassesOfTheTheme()
+    {
+        // Arrange
+        const string yaml = """
+            styles:
+              spans:
+                label: {bold: true}
+                caps: {text-transform: uppercase, letter-spacing: 0.08em, size: 85%}
+            page-templates:
+              wide:
+                styles:
+                  spans: {local: {italic: true}, label: {color: "#102030"}}
+
+            """;
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var theme = BindOverBuiltIn(yaml, diagnostics);
+        var plain = BindOverBuiltIn("name: Plain\n", []);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.Equal(["caps", "label"], theme.Spans.Keys.Order());
+        Assert.Equal(["caps", "label", "local"], theme.Templates["wide"].ScopedTheme!.Spans.Keys.Order());
+        Assert.Equal(new SpanStyle(Bold: true, Color: Rgb.FromHex("#102030")), theme.Templates["wide"].ScopedTheme!.Spans["label"]);
+        Assert.Equal(new SpanStyle(Bold: true), theme.Spans["label"]);
+        Assert.Null(theme.Templates["default"].ScopedTheme);
+        Assert.Empty(plain.Spans);
+    }
+
+    /// <summary>
+    ///     Proves that the text of a header cell is split into spans of a class before its fields are expanded: the text of a
+    ///     span may hold a field, the pieces keep their classes, and a field value that holds a span marker stays plain text.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_CharacterStyles_HeaderText_IsSplitIntoSpansBeforeFieldsAreExpanded()
+    {
+        // Arrange
+        const string yaml = """
+            styles:
+              spans: {label: {bold: true}, num: {italic: true}}
+            page-templates:
+              default:
+                header:
+                  all: {left: "[Doc: ]{.label}{docnumber} [{version}]{.num}"}
+
+            """;
+        var diagnostics = new List<Diagnostic>();
+        var theme = BindOverBuiltIn(yaml, diagnostics);
+        var template = theme.Templates["default"].Header!.Odd!.Left!.Lines[0];
+        var context = new FieldContext(MetaMap.Empty.With("docnumber", new MetaScalar("[x]{.label}")).With("version", new MetaScalar("2.1")));
+
+        // Act
+        var pieces = FieldTemplate.SplitSpans(template);
+        var expanded = pieces.Select(piece => (FieldTemplate.Expand(piece.Text, context, []), piece.Class)).ToList();
+
+        // Assert: the pieces are cut from the template, and the value of the field is plain text in its piece
+        Assert.Empty(diagnostics);
+        Assert.Equal(
+            new List<(string, string?)> { ("Doc: ", "label"), ("[x]{.label} ", null), ("2.1", "num") },
+            expanded);
+    }
+
+    /// <summary>
+    ///     Proves that a class named in a header cell, a footer cell, a text layer, the title of a signatories layer, the
+    ///     title of the signatories, a group heading, an empty text, or a row template and defined by no style is one
+    ///     error (PM0012) with its file and the line of the text, that a defined class gives none, and that the classes
+    ///     of a page template are those of its own layers.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_CharacterStyles_ClassCheck_CellsLayersAndSignatoryTexts_ReportUndefinedWithFileAndLine()
+    {
+        // Arrange: the same texts with a defined class and with an undefined one
+        const string template = """
+            styles:
+              spans: {label: {bold: true}}
+            signatories:
+              title: "[T]{.CLASS}"
+              groups:
+                - {id: a, heading: "[H]{.CLASS}", empty: "[E]{.CLASS}"}
+              rows: ["[R]{.CLASS} {name}"]
+            page-templates:
+              default:
+                header:
+                  all: {left: "[h]{.CLASS}"}
+                footer:
+                  all: {left: "[f]{.CLASS}"}
+                layers:
+                  - {kind: text, box: {width: 100pt}, text: "[l]{.CLASS}"}
+                  - {kind: signatories, title: "[S]{.CLASS}", box: {of: content, left: 0, right: 0, top: 10}}
+
+            """;
+        var defined = new List<Diagnostic>();
+        var undefined = new List<Diagnostic>();
+
+        // Act
+        BindOverBuiltIn(template.Replace("CLASS", "label", StringComparison.Ordinal), defined);
+        BindOverBuiltIn(template.Replace("CLASS", "ghost", StringComparison.Ordinal), undefined);
+
+        // Assert: a defined class is not reported
+        Assert.Empty(defined);
+
+        // Assert: each of the eight texts is one error at its own line
+        var lines = template.Split('\n');
+        int LineOf(string text) => Array.FindIndex(lines, line => line.Contains(text, StringComparison.Ordinal)) + 2;
+        Assert.Equal(8, undefined.Count);
+        Assert.All(undefined, d => Assert.Equal((DiagnosticSeverity.Error, DiagnosticCodes.ProjectFileProblem, "project.theme.yaml"), (d.Severity, d.Code, d.Source)));
+        Assert.All(undefined, d => Assert.Contains("'ghost'", d.Message, StringComparison.Ordinal));
+        foreach (var text in new[] { "title: \"[T]", "heading: \"[H]", "empty: \"[E]", "rows: [", "left: \"[h]", "left: \"[f]", "text: \"[l]", "title: \"[S]" })
+        {
+            Assert.Contains(undefined, d => d.Line == LineOf(text));
+        }
+    }
+
+    /// <summary>
+    ///     Proves that a font family that a character style names and that is neither bundled nor defined is a font problem
+    ///     (PM0018) with its file and line, that every other wrong value is PM0012 with its file and line, and that the
+    ///     value that is wrong is not used.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_CharacterStyles_WrongValues_ArePm0012AndAnUnknownFontIsPm0018()
+    {
+        // Arrange
+        const string yaml = """
+            styles:
+              spans:
+                x:
+                  bold: true
+                  font: Comic Nowhere
+                  size: 0.5
+                  color: reddish
+                  text-transform: small-caps
+                  letter-spacing: 60
+
+            """;
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var theme = BindOverBuiltIn(yaml, diagnostics);
+
+        // Assert: the font is PM0018 and the others PM0012, each at its line
+        Assert.All(diagnostics, d => Assert.Equal((DiagnosticSeverity.Error, "project.theme.yaml"), (d.Severity, d.Source)));
+        Assert.Equal([(6, DiagnosticCodes.FontProblem)], diagnostics.Where(d => d.Code == DiagnosticCodes.FontProblem).Select(d => (d.Line ?? 0, d.Code)));
+        Assert.Equal([7, 8, 9, 10], diagnostics.Where(d => d.Code == DiagnosticCodes.ProjectFileProblem).Select(d => d.Line ?? 0).Order());
+        Assert.Equal(5, diagnostics.Count);
+        Assert.Equal(new SpanStyle(Bold: true), theme.Spans["x"]);
+    }
+
+    /// <summary>
+    ///     Proves that a theme file binds a stacked layout and a stacked signatories layer with the signatory options of
+    ///     one theme at once: the row style, the date line, the drop of the lines, an absolute length of a line token, and
+    ///     the rows of a layer.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_SignatoryLayout_RowStyleDateLineDropAndTokenLengths_BindTogether()
+    {
+        // Arrange
+        const string yaml = """
+            signatories:
+              layout: stacked
+              rows: ["{signature-line:90pt} {date-line:2cm}", "{name}"]
+              row-style: h3
+              line: {drop: 2mm, length: 3cm}
+            page-templates:
+              cover:
+                layers:
+                  - {kind: signatories, layout: stacked, rows: ["{signature-line:30mm}", "{role}"], box: {of: content, left: 0, right: 0, top: 10}}
+
+            """;
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var theme = BindOverBuiltIn(yaml, diagnostics);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.Equal(["{signature-line:90pt} {date-line:2cm}", "{name}"], theme.Signatories.Rows);
+        Assert.Equal(("h3", SignatoryLayout.Stacked), (theme.Signatories.RowStyle, theme.Signatories.Layout));
+        Assert.Equal(2 * 72 / 25.4, theme.Signatories.Line.Drop, 6);
+        Assert.Equal(3 * 72 / 2.54, theme.Signatories.Line.Length, 6);
+        var layer = theme.Templates["cover"].Layers.OfType<SignatoriesLayer>().Single();
+        Assert.Equal(SignatoryLayout.Stacked, layer.Layout);
+        Assert.Equal(["{signature-line:30mm}", "{role}"], layer.Rows);
+    }
+
+    /// <summary>
+    ///     Proves that the number gaps of the headings and of the contents bind from a theme file as one length or a list per
+    ///     level, that a wrong value is an error with its file and line, and that a theme that states none has none.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_NumberGap_BindsFromThemeFilesAndReportsInvalid()
+    {
+        // Arrange
+        const string yaml = """
+            heading-numbers: {enabled: true, gap: [28, 36]}
+            navigation:
+              toc: {number-gap: 30pt}
+
+            """;
+        var diagnostics = new List<Diagnostic>();
+        var invalid = new List<Diagnostic>();
+
+        // Act
+        var theme = BindOverBuiltIn(yaml, diagnostics);
+        var plain = BindOverBuiltIn("name: Plain\n", []);
+        BindOverBuiltIn("heading-numbers:\n  gap: 10%\nnavigation:\n  toc:\n    number-gap: [1, 2em]\n", invalid);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.Equal([28d, 36d], theme.HeadingNumbers.Gap!.Values);
+        Assert.Equal([30d], theme.Navigation.Toc.NumberGap!.Values);
+        Assert.Null(plain.HeadingNumbers.Gap);
+        Assert.Null(plain.Navigation.Toc.NumberGap);
+        Assert.Equal(["project.theme.yaml", "project.theme.yaml"], invalid.Select(d => d.Source));
+        Assert.Equal([3, 6], invalid.Select(d => d.Line ?? 0));
+        Assert.All(invalid, d => Assert.Equal((DiagnosticCodes.ProjectFileProblem, DiagnosticSeverity.Error), (d.Code, d.Severity)));
+    }
+
+    /// <summary>
+    ///     Proves that inline code (family, size or scale, color, and background) and the line height of lists bind from a
+    ///     theme file, that a size together with a scale and a line height out of range are errors with their file and line,
+    ///     and that a theme that states none keeps the built-in look.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_InlineCodeAndList_BindFromThemeFilesAndReportInvalid()
+    {
+        // Arrange
+        const string yaml = """
+            palette: {chip: "#EDF3EE"}
+            styles:
+              inline-code: {size: 9, color: "#1F4D2B", background: $chip}
+              list: {line-height: 1.15}
+
+            """;
+        var diagnostics = new List<Diagnostic>();
+        var invalid = new List<Diagnostic>();
+
+        // Act
+        var theme = BindOverBuiltIn(yaml, diagnostics);
+        var plain = BindOverBuiltIn("name: Plain\n", []);
+        BindOverBuiltIn("styles:\n  inline-code: {size: 9, scale: 1}\n  list: {line-height: 9}\n", invalid);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.Equal((9.0, Rgb.FromHex("#1F4D2B"), (Rgb?)Rgb.FromHex("#EDF3EE")), (theme.InlineCode.Size, theme.InlineCode.Color, theme.InlineCode.Background));
+        Assert.Equal(1.15, theme.List.LineHeight);
+        Assert.Equal(((double?)null, (Rgb?)null, 0.9), (plain.InlineCode.Size, plain.InlineCode.Color, plain.InlineCode.SizeScale));
+        Assert.Null(plain.List.LineHeight);
+        Assert.Equal([3, 4], invalid.Select(d => d.Line ?? 0).Order());
+        Assert.All(invalid, d => Assert.Equal((DiagnosticCodes.ProjectFileProblem, "project.theme.yaml"), (d.Code, d.Source)));
+    }
+
+    /// <summary>
+    ///     Proves that the space between the rule of a header or footer and the body binds from a theme file for a template
+    ///     and for a template that inherits it, that a wrong value is an error with its file and line, and that a rule that
+    ///     states none has none.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_RuleContentGap_BindsFromThemeFilesAndReportsInvalid()
+    {
+        // Arrange
+        const string yaml = """
+            page-templates:
+              default:
+                header:
+                  rule: {content-gap: 0}
+                  all: {left: A}
+                footer:
+                  rule: {thickness: 1pt}
+                  all: {left: B}
+              wide:
+                inherits: default
+
+            """;
+        var diagnostics = new List<Diagnostic>();
+        var invalid = new List<Diagnostic>();
+
+        // Act
+        var theme = BindOverBuiltIn(yaml, diagnostics);
+        BindOverBuiltIn("page-templates:\n  default:\n    footer:\n      rule: {content-gap: 4em}\n      all: {left: B}\n", invalid);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.Equal(0, theme.Templates["default"].Header!.Rule!.ContentGap);
+        Assert.Null(theme.Templates["default"].Footer!.Rule!.ContentGap);
+        Assert.Equal(0, theme.Templates["wide"].Header!.Rule!.ContentGap);
+        var error = Assert.Single(invalid);
+        Assert.Equal((DiagnosticCodes.ProjectFileProblem, "project.theme.yaml", 5), (error.Code, error.Source, error.Line ?? 0));
+    }
+
+    /// <summary>
+    ///     Proves that <c>content-gap</c> is an unknown key (PM0013) at its line on the rule of a cell and on a rule layer,
+    ///     while the rule of a header takes it.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_RuleContentGap_OnCellAndRuleLayer_IsAnUnknownKey()
+    {
+        // Arrange
+        const string yaml = """
+            page-templates:
+              default:
+                header:
+                  rule: {content-gap: 4pt}
+                  all: {left: {text: L, rule: {content-gap: 4pt}}}
+                layers:
+                  - {id: r, kind: rule, content-gap: 4pt, box: {left: 0, right: 0, top: 10}}
+
+            """;
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var theme = BindOverBuiltIn(yaml, diagnostics);
+
+        // Assert
+        Assert.Equal([(6, DiagnosticCodes.UnknownKey), (8, DiagnosticCodes.UnknownKey)], diagnostics.Select(d => (d.Line ?? 0, d.Code)).Order());
+        Assert.All(diagnostics, d => Assert.Equal(("project.theme.yaml", DiagnosticSeverity.Warning), (d.Source, d.Severity)));
+        Assert.Equal(4, theme.Templates["default"].Header!.Rule!.ContentGap);
+    }
+
+    /// <summary>
+    ///     Proves that a key that the <c>line</c> or the <c>empty-text</c> of the signatories does not know is a warning
+    ///     (PM0013) at its line, and that the known values next to it are still read.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_SignatoryLayout_UnknownKeyUnderLineOrEmptyText_IsAWarning()
+    {
+        // Arrange
+        const string yaml = "signatories:\n  line: {length: 100, weight: 3}\n  empty-text: {align: right, gap: 2}\n";
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var theme = BindOverBuiltIn(yaml, diagnostics);
+
+        // Assert
+        Assert.Equal([3, 4], diagnostics.Select(d => d.Line ?? 0).Order());
+        Assert.All(diagnostics, d => Assert.Equal((DiagnosticSeverity.Warning, DiagnosticCodes.UnknownKey, "project.theme.yaml"), (d.Severity, d.Code, d.Source)));
+        Assert.Equal((100d, TextAlignment.Right), (theme.Signatories.Line.Length, theme.Signatories.EmptyText.Align));
+    }
+
+    /// <summary>
+    ///     Proves the recovery of the space between the rule of a header or footer and the body in layered themes: a layer
+    ///     that does not write it keeps the value of the lower layer (and a rule that no layer gives a space has none, so
+    ///     that layout uses its own space), a space of zero is a space, and a wrong space is one error with the file and
+    ///     the line of the layer that wrote it and is not used.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_RuleContentGap_LayeredThemes_AbsentZeroAndInvalidRecover()
+    {
+        // Arrange
+        const string lower = "page-templates:\n  default:\n    header:\n      rule: {content-gap: 8pt}\n      all: {left: A}\n    footer:\n      rule: {thickness: 1pt}\n      all: {left: B}\n";
+        var absentProblems = new List<Diagnostic>();
+        var zeroProblems = new List<Diagnostic>();
+        var invalidProblems = new List<Diagnostic>();
+
+        // Act
+        var absent = SignatoryOptionChecks.BindLayers([lower, "page-templates:\n  default:\n    header:\n      rule: {thickness: 2pt}\n"], absentProblems);
+        var zero = SignatoryOptionChecks.BindLayers([lower, "page-templates:\n  default:\n    header:\n      rule: {content-gap: 0}\n"], zeroProblems);
+        var invalid = SignatoryOptionChecks.BindLayers([lower, "page-templates:\n  default:\n    header:\n      rule: {content-gap: -2pt}\n"], invalidProblems);
+
+        // Assert
+        Assert.Empty(absentProblems);
+        Assert.Equal(8, absent.Templates["default"].Header!.Rule!.ContentGap);
+        Assert.Null(absent.Templates["default"].Footer!.Rule!.ContentGap);
+        Assert.Empty(zeroProblems);
+        Assert.Equal(0, zero.Templates["default"].Header!.Rule!.ContentGap);
+        var error = Assert.Single(invalidProblems);
+        Assert.Equal((DiagnosticCodes.ProjectFileProblem, "layer2.yaml", 5), (error.Code, error.Source, error.Line ?? 0));
+        Assert.Null(invalid.Templates["default"].Header!.Rule!.ContentGap);
+    }
+
+    /// <summary>
+    ///     Proves that the background of inline code binds from a theme file as a color or as <c>none</c>, that <c>none</c>
+    ///     of a higher layer ends the color of a lower layer, that a layer that does not write it keeps it, and that a theme
+    ///     that states none has no background for inline code.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_InlineCode_Background_ColorNoneAndAbsent_BindOverLayers()
+    {
+        // Arrange
+        const string panel = "styles:\n  inline-code: {background: \"#EDF3EE\"}\n";
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var colored = SignatoryOptionChecks.BindLayers([panel], diagnostics);
+        var cleared = SignatoryOptionChecks.BindLayers([panel, "styles:\n  inline-code: {background: none}\n"], diagnostics);
+        var kept = SignatoryOptionChecks.BindLayers([panel, "styles:\n  inline-code: {color: \"#1F4D2B\"}\n"], diagnostics);
+        var plain = SignatoryOptionChecks.BindLayers(["name: Plain\n"], diagnostics);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.Equal(Rgb.FromHex("#EDF3EE"), colored.InlineCode.Background);
+        Assert.Null(cleared.InlineCode.Background);
+        Assert.Equal(Rgb.FromHex("#EDF3EE"), kept.InlineCode.Background);
+        Assert.Null(plain.InlineCode.Background);
+    }
+
+    /// <summary>
     ///     A field context that supplies the page fields of a test, as the page painter does for real pages.
     /// </summary>
     private sealed class PageFields(MetaMap metadata) : FieldContext(metadata)
@@ -1581,5 +2269,272 @@ public class ThemingSubsystemTests
             };
             return value.Length > 0;
         }
+    }
+
+    /// <summary>
+    ///     Proves that the stacked signatory keys work through the whole binder together with the character styles and the
+    ///     page templates: the theme and a layer of a template read their own layout and rows, a row may name a class that the
+    ///     theme defines, and every wrong value is an error (PM0012) with the file and the line that wrote it.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_SignatoryLayout_Binds()
+    {
+        // Arrange
+        const string yaml = """
+            styles:
+              spans:
+                label: {bold: true}
+            signatories:
+              layout: stacked
+              rows: ["[Signed]{.label} {signature-line:40ch}", "{name}"]
+              signer-gap: 10
+              line: {style: underscore, length: 120}
+              empty-text: {align: center, columns: [name, role]}
+            page-templates:
+              cover:
+                layers:
+                  - {kind: signatories, layout: table, box: {of: content, left: 0, right: 0, top: 100}}
+
+            """;
+        const string wrong = "signatories:\n  layout: wide\n  signer-gap: -3\n  line: {length: 0}\n";
+        var diagnostics = new List<Diagnostic>();
+        var invalid = new List<Diagnostic>();
+
+        // Act
+        var theme = BindOverBuiltIn(yaml, diagnostics);
+        BindOverBuiltIn(wrong, invalid);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.Equal((SignatoryLayout.Stacked, 10d, SignatoryLineStyle.Underscore, 120d), (theme.Signatories.Layout, theme.Signatories.SignerGap, theme.Signatories.Line.Style, theme.Signatories.Line.Length));
+        Assert.Equal(["[Signed]{.label} {signature-line:40ch}", "{name}"], theme.Signatories.Rows);
+        Assert.Equal(new SignatoryEmptyText(TextAlignment.Center, 0, 0, ["name", "role"]), theme.Signatories.EmptyText);
+        Assert.Equal(SignatoryLayout.Table, theme.Templates["cover"].Layers.OfType<SignatoriesLayer>().Single().Layout);
+        Assert.Equal([(3, "project.theme.yaml"), (4, "project.theme.yaml"), (5, "project.theme.yaml")], invalid.Where(d => d.Code == DiagnosticCodes.ProjectFileProblem).Select(d => (d.Line ?? 0, d.Source ?? string.Empty)).Order());
+    }
+
+    /// <summary>
+    ///     Proves the layout of the signatory blocks in a theme file: a table unless the theme says stacked, the stacked layout
+    ///     is read, a higher layer wins, and any other value is one error with its file and line after which the table applies.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_SignatoryLayout_TableOrStacked_DefaultLayersAndInvalid()
+    {
+        // Act / Assert
+        SignatoryOptionChecks.Check(
+            "signatories:\n  layout: {VALUE}\n",
+            theme => theme.Signatories.Layout,
+            SignatoryLayout.Table,
+            [("stacked", SignatoryLayout.Stacked), ("table", SignatoryLayout.Table)],
+            ["columns", "5"]);
+    }
+
+    /// <summary>
+    ///     Proves the row templates of a stacked block in a theme file: the default rows, one to eight texts with line tokens
+    ///     in characters and in absolute units, a higher layer that wins, and a row that is empty, too many rows, and a token
+    ///     with a wrong length as one error each with file and line.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_SignatoryRows_TemplatesAndLineTokens_DefaultLayersAndInvalid()
+    {
+        // Act / Assert
+        SignatoryOptionChecks.Check(
+            "signatories:\n  rows: {VALUE}\n",
+            theme => theme.Signatories.Rows,
+            new[] { "{signature-line} {date-line}", "{name}", "{role}", "{company}" },
+            [
+                ("[\"{signature-line:44ch} {date-line:2cm}\", \"{name}\"]", new[] { "{signature-line:44ch} {date-line:2cm}", "{name}" }),
+                ("[\"{signature-line:90pt}\", \"{date-line:1in}\"]", new[] { "{signature-line:90pt}", "{date-line:1in}" })
+            ],
+            ["[]", "[a, b, c, d, e, f, g, h, i]", "[\"{name}\", \"\"]", "[\"{signature-line:0ch}\"]", "[\"{date-line:50%}\"]", "[\"{date-line:3000pt}\"]"]);
+    }
+
+    /// <summary>
+    ///     Proves the row style of a stacked block in a theme file: the body style unless the theme names another, a name is
+    ///     read, a higher layer wins, and a value that is not a name is one error with its file and line.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_SignatoryRowStyle_StyleName_DefaultLayersAndInvalid()
+    {
+        // Act / Assert
+        SignatoryOptionChecks.Check(
+            "signatories:\n  row-style: {VALUE}\n",
+            theme => theme.Signatories.RowStyle,
+            "body",
+            [("h3", "h3"), ("furn", "furn")],
+            ["[a]", "{a: b}"]);
+    }
+
+    /// <summary>
+    ///     Proves the gap between the signers of a stacked block in a theme file: 14 points by default, an absolute length
+    ///     from 0 to 200 points, a higher layer that wins, and a relative unit, a value out of range, or text as one error
+    ///     with its file and line.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_SignerGap_AbsoluteLengthWithRange_DefaultLayersAndInvalid()
+    {
+        // Act / Assert
+        SignatoryOptionChecks.Check(
+            "signatories:\n  signer-gap: {VALUE}\n",
+            theme => theme.Signatories.SignerGap,
+            14d,
+            [("0.5in", 36d), ("0", 0d), ("200", 200d)],
+            ["-1", "201", "12em", "\"5%\""]);
+    }
+
+    /// <summary>
+    ///     Proves the style of the signature and date lines in a theme file: a drawn rule by default, underscores when the
+    ///     theme says so, a higher layer that wins, and any other value as one error with its file and line.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_SignatoryLineStyle_RuleOrUnderscore_DefaultLayersAndInvalid()
+    {
+        // Act / Assert
+        SignatoryOptionChecks.Check(
+            "signatories:\n  line: {style: {VALUE}}\n",
+            theme => theme.Signatories.Line.Style,
+            SignatoryLineStyle.Rule,
+            [("underscore", SignatoryLineStyle.Underscore), ("rule", SignatoryLineStyle.Rule)],
+            ["dashed", "5"]);
+    }
+
+    /// <summary>
+    ///     Proves the length of a line that gives none of its own in a theme file: 160 points by default, an absolute length
+    ///     from 1 to 2000 points, a higher layer that wins, and a relative unit, a value out of range, or text as one error
+    ///     with its file and line.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_SignatoryLineLength_AbsoluteLengthWithRange_DefaultLayersAndInvalid()
+    {
+        // Act / Assert
+        SignatoryOptionChecks.Check(
+            "signatories:\n  line: {length: {VALUE}}\n",
+            theme => theme.Signatories.Line.Length,
+            160d,
+            [("5cm", 5 * 72 / 2.54), ("120", 120d), ("2000pt", 2000d)],
+            ["0", "2001pt", "\"50%\"", "2em"]);
+    }
+
+    /// <summary>
+    ///     Proves how far a drawn rule of a line stands below the baseline in a theme file: 1.5 points by default, an
+    ///     absolute length from 0 to 20 points, a higher layer that wins, and a relative unit, a value out of range, or text
+    ///     as one error with its file and line.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_SignatoryLineDrop_AbsoluteLengthWithRange_DefaultLayersAndInvalid()
+    {
+        // Act / Assert
+        SignatoryOptionChecks.Check(
+            "signatories:\n  line: {drop: {VALUE}}\n",
+            theme => theme.Signatories.Line.Drop,
+            1.5,
+            [("2mm", 2 * 72 / 25.4), ("0", 0d), ("20", 20d)],
+            ["-1", "21", "\"50%\"", "1em"]);
+    }
+
+    /// <summary>
+    ///     Proves the alignment of the empty text of a group in a theme file: that of the empty style by default, left,
+    ///     center, or right, a higher layer that wins, and any other value as one error with its file and line.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_SignatoryEmptyTextAlign_LeftCenterRight_DefaultLayersAndInvalid()
+    {
+        // Act / Assert
+        SignatoryOptionChecks.Check(
+            "signatories:\n  empty-text: {align: {VALUE}}\n",
+            theme => theme.Signatories.EmptyText.Align,
+            null,
+            [("center", TextAlignment.Center), ("right", TextAlignment.Right)],
+            ["middle", "5"]);
+    }
+
+    /// <summary>
+    ///     Proves the inset of the empty text of a group in a theme file: none by default, one absolute length for both sides
+    ///     or a left and a right (a side not written is zero), from 0 to 400 points, a higher layer that wins, and a relative
+    ///     unit, a value out of range, or text as one error with its file and line.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_SignatoryEmptyTextInset_OneLengthOrBothSides_DefaultLayersAndInvalid()
+    {
+        // Act / Assert
+        SignatoryOptionChecks.Check(
+            "signatories:\n  empty-text: {inset: {VALUE}}\n",
+            theme => (theme.Signatories.EmptyText.InsetLeft, theme.Signatories.EmptyText.InsetRight),
+            (0d, 0d),
+            [("8", (8d, 8d)), ("{left: 4, right: 2}", (4d, 2d)), ("{left: 4}", (4d, 0d))],
+            ["-4", "401", "\"5%\"", "2em", "{left: \"5%\"}"]);
+    }
+
+    /// <summary>
+    ///     Proves the first and the last column of the area of the empty text of a group in a theme file: the whole width by
+    ///     default, two field names, a higher layer that wins, and any other list as one error with its file and line.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_SignatoryEmptyTextColumns_FirstAndLastColumn_DefaultLayersAndInvalid()
+    {
+        // Act / Assert
+        SignatoryOptionChecks.Check(
+            "signatories:\n  empty-text: {columns: {VALUE}}\n",
+            theme => theme.Signatories.EmptyText.Columns,
+            null,
+            [("[name, role]", new[] { "name", "role" }), ("[role, company]", new[] { "role", "company" })],
+            ["[name]", "[a, b, c]", "[]"]);
+    }
+
+    /// <summary>
+    ///     Proves that a signatories layer of a page template chooses its own layout and rows over those of the theme (and
+    ///     inherits the theme when it says nothing), that a row of a layer is checked against the classes of its own
+    ///     template, and that a wrong layout, row, or token is an error with its file and line.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_SignatoryLayer_LayoutAndRows_OverrideTheThemeAndReportInvalid()
+    {
+        // Arrange
+        const string good = """
+            signatories:
+              layout: stacked
+              rows: ["{name}"]
+            page-templates:
+              cover:
+                styles:
+                  spans: {label: {bold: true}}
+                layers:
+                  - {id: own, kind: signatories, layout: table, rows: ["[Signed]{.label} {signature-line:30ch}"], box: {of: content, left: 0, right: 0, top: 10}}
+                  - {id: silent, kind: signatories, box: {of: content, left: 0, right: 0, top: 200}}
+
+            """;
+        const string bad = """
+            page-templates:
+              cover:
+                layers:
+                  - kind: signatories
+                    layout: rows
+                    rows: ["[Signed]{.ghost} {signature-line:0ch}", ""]
+                    box: {of: content, left: 0, right: 0, top: 10}
+
+            """;
+        var diagnostics = new List<Diagnostic>();
+        var problems = new List<Diagnostic>();
+
+        // Act
+        var theme = BindOverBuiltIn(good, diagnostics);
+        BindOverBuiltIn(bad, problems);
+
+        // Assert: the layer says its own, and the silent layer says nothing so that the theme applies at layout
+        Assert.Empty(diagnostics);
+        var layers = theme.Templates["cover"].Layers.OfType<SignatoriesLayer>().ToList();
+        Assert.Equal(SignatoryLayout.Table, layers[0].Layout);
+        Assert.Equal(["[Signed]{.label} {signature-line:30ch}"], layers[0].Rows);
+        Assert.Null(layers[1].Layout);
+        Assert.Null(layers[1].Rows);
+        Assert.Equal(SignatoryLayout.Stacked, theme.Signatories.Layout);
+        Assert.Equal(["{name}"], theme.Signatories.Rows);
+
+        // Assert: each wrong value is an error at its line of the project theme file
+        Assert.All(problems, d => Assert.Equal((DiagnosticSeverity.Error, "project.theme.yaml"), (d.Severity, d.Source)));
+        Assert.Contains(problems, d => d.Line == 6 && d.Message.Contains("must be table or stacked", StringComparison.Ordinal));
+        Assert.Contains(problems, d => d.Line == 7 && d.Message.Contains("'0ch'", StringComparison.Ordinal));
+        Assert.Contains(problems, d => d.Line == 7 && d.Message.Contains("ghost", StringComparison.Ordinal));
+        Assert.Contains(problems, d => d.Line == 7 && d.Message.Contains("Every row", StringComparison.Ordinal));
     }
 }

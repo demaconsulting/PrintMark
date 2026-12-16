@@ -104,6 +104,7 @@ sets the rest:
 | `title` | The title when neither the part nor the project names one |
 | `page-numbers` | `true` (default) prints the leader and the page label; `false` prints neither (also in the lists) |
 | `connector` | `none` (the default), or a map with `glyph`, `color`, and `levels`, see below |
+| `number-gap` | The width of the column that holds the numbers, so where the titles start, see below |
 
 ```yaml
 navigation:
@@ -118,6 +119,20 @@ still one link to its heading. The `indent` of a style `toc-1` to `toc-6` is a d
 the entries of that level from the left edge of the text, in points from 0 to 400, and it replaces the step of the level
 (the `indent` of `navigation.toc` times the level less one) for that level. A level whose style has none keeps the step.
 The title style `toc-title` has no offset.
+
+`number-gap` is the distance from the start of the number of an entry to the start of its title. Without it the numbers
+of one level have a column as wide as the widest number of the level and 0.6 times the size of the text, and the titles
+of the level start after it. With `number-gap: 40` the titles of every level start 40 points from their numbers, and a
+title that wraps hangs there. It is one length, or a list of one to six lengths, one for each level (the last serving
+the deeper levels), each from 0 to 200 points in an absolute unit (`pt`, `mm`, `cm`, or `in`). A gap that is narrower
+than the widest number of a level needs does not narrow the column, so the titles of one level always line up and never
+touch their numbers. The page labels stay at the right edge. A gap in `%` or `em`, a negative gap, a gap above 200
+points, and an empty list are errors (`PM0012`) with the file and the line.
+
+```yaml
+navigation:
+  toc: {number-gap: [30, 44, 58]}
+```
 
 A connector draws one character, and a space, before the number of the entries of some levels, for example a corner
 that shows how an entry hangs below its parent. The `glyph` is required and is one printable character; the `color` is a

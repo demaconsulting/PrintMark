@@ -61,6 +61,7 @@ later, while the pages are laid out, stay warnings. See *Command-Line Reference*
 | `PM0033` | Info | PDF/A or an attachment needs a date and none was given |
 | `PM0034` | Warning (Error, strict) | The PDF/A checker found something in the finished file |
 | `PM0035` | Warning | A symbol that the fonts lack was replaced by a look-alike |
+| `PM0036` | Warning | A span names a class that the theme does not define; the text has no style |
 
 ## What to Do
 
@@ -82,6 +83,12 @@ later, while the pages are laid out, stay warnings. See *Command-Line Reference*
   its address is not valid. The text stays.
 - `PM0028` names a link whose heading or file has no such heading. Fix the anchor, see *Anchors* in *Links, Contents,
   and Bookmarks*. It is an error in a strict build, so a broken link stops the build.
+- `PM0036` names a class of a span, written as bracketed text followed by a class in braces, that no `styles.spans` of
+  the theme defines. It is reported once for each class, with the file and the line of the first place, and the text is
+  written without a style. Define the class in the theme or fix its name, see *Character Styles* in *Writing Markdown*.
+  This includes the title of a signatories part that the project states. A class that is named in the text of a theme
+  (a header or footer cell, a text layer, a signatory text) and defined nowhere is not this note but an error
+  (`PM0012`) at the line of the text.
 
 ### Characters and Fonts
 
@@ -100,10 +107,19 @@ later, while the pages are laid out, stay warnings. See *Command-Line Reference*
   missing file, a part id that is used twice, a part with no files, an input file that is listed twice, a duplicate
   attachment name, and a part that joins an undefined page run. A bad name in the `constants` of a theme, a `constants`
   that is not a map, a `valign` other than `top`, `middle`, or `bottom`, an `align` of a header or footer cell other
-  than `left`, `center`, or `right`, an `offset` or `inset` of a header or footer in a relative unit (`%` or `em`) or
-  out of its range, and a `header: inherit` or `footer: inherit` on a template that has no parent that supplies it are
-  reported here too. Read the message: it names the file and the line. A file pattern that matches no file (reported
-  once for each pattern), and a problem in a front matter block, are warnings.
+  than `left`, `center`, or `right`, an `offset`, `inset`, `content-gap`, `heading-numbers.gap`, or
+  `navigation.toc.number-gap` in a relative unit (`%` or `em`) or out of its range, a `letter-spacing` that is a
+  percentage, not a length, or outside -5 to 50 points, an `inline-code` that states both `size` and `scale`, a
+  `styles.list.line-height` outside 0.5 to 5, a value of a character style (`styles.spans`) that is out of range or of
+  the wrong kind, a class name that is not valid, a class that a header or footer cell, a text layer, or a signatory
+  text (also a row template) names and that no style defines, a `signatories` key that is wrong (a `layout` other than
+  `table` or `stacked`, a list of `rows` that is empty, longer than eight, or holds an empty text, a line token with a
+  length that is not a whole number of characters from 1 to 200 or an absolute length from 1 to 2000 points, a
+  `signer-gap`, `line.length`, `line.drop`, or `empty-text.inset` that is relative or out of its range, a `line.style`
+  other than `rule` or `underscore`, an `empty-text.align` other than `left`, `center`, or `right`, or
+  `empty-text.columns` that is not two names), and a `header: inherit` or `footer: inherit` on a template that has no
+  parent that supplies it are reported here too. Read the message: it names the file and the line. A file pattern that
+  matches no file (reported once for each pattern), and a problem in a front matter block, are warnings.
 - `PM0013` names a key that is not known in the place where it is written, with the closest known key when there is one.
   Most often it is a typo. Keys that start with `x-` are never reported.
 - `PM0014` is reported for the keys of a Pandoc defaults file: a note for a key that only steers Pandoc, and a warning
@@ -116,9 +132,9 @@ later, while the pages are laid out, stay warnings. See *Command-Line Reference*
   `output` of a project. Write `{{` and `}}` for literal braces. It is a warning when a field such as
   `{theme.template-pn}` reads a theme constant and the metadata also has a key at that path: the constant wins and the
   metadata key is ignored there. Rename or remove one of them.
-- `PM0017` is reported for a key that a later release will honor, such as `letter-spacing` and `content.columns`.
-  Remove the key. (`text-transform` is supported; a word other than `none`, `uppercase`, or `lowercase` is a `PM0012`
-  error, and the key on the code, quote, list, rule, and link styles is an unknown key, `PM0013`.)
+- `PM0017` is reported for a key that a later release will honor, such as `content.columns`. Remove the key.
+  (`text-transform` and `letter-spacing` are supported; a wrong value is a `PM0012` error, and either key on the code,
+  quote, list, rule, and link styles is an unknown key, `PM0013`.)
 - `PM0020` is a circular or too deep chain of `extends` of themes, or of `inherits` of page templates.
 - `PM0021` means that a part has a `first-template` whose content width differs from the template of the rest of the
   part. Give both the same width, for example the same left and right margins.
@@ -136,7 +152,8 @@ later, while the pages are laid out, stay warnings. See *Command-Line Reference*
 - `PM0019` means that the image of a layer or a background is missing, cannot be read, is not a PNG or a JPEG, or cannot
   be decoded or embedded. A PNG with an alpha channel or interlacing is fine. The layer is left out.
 - `PM0022` means that the text of a layer is longer than its box. PrintMark does not shrink text: make the box larger,
-  or the text shorter.
+  or the text shorter. In a signatories layer with a fixed height the signer blocks that do not fit completely are left
+  out, never shown in part.
 
 ### Layout and Navigation
 
@@ -153,9 +170,10 @@ later, while the pages are laid out, stay warnings. See *Command-Line Reference*
 ### Signatories, PDF/A, and Accessibility
 
 - `PM0032` covers the signature blocks and the attachments: a signer entry that is neither a name nor a map, a style
-  name that the theme does not define, a signature field name that is used twice, and an attachment whose name another
-  attachment already has. Empty signature fields in a PDF/A file are an error, because the fields cannot conform: turn
-  off `pdfa` or the fields.
+  name that the theme does not define (also the `row-style` of the stacked layout), a signature field name that is used
+  twice, a row of the stacked layout whose texts are wider than the block, columns of `empty-text` that are not two of
+  the columns drawn, and an attachment whose name another attachment already has. Empty signature fields in a PDF/A file
+  are an error, because the fields cannot conform: turn off `pdfa` or the fields.
 - `PM0033` is a note that the file records 1970-01-01 as its date, because PDF/A or an attachment needs one and none was
   given. Set `SOURCE_DATE_EPOCH` or a `date` in the metadata.
 - `PM0034` reports a finding of the PDF/A checker, which finds common problems but is not a full validator.

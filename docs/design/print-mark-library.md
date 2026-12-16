@@ -189,6 +189,37 @@ destination inside the document.
   stripes at the first body row (`stripe-start: odd`), and make a table a percentage of the content width
   (`width: 80%`). A theme that states none of these, or states them at their defaults, produces the same file byte for
   byte, which the tests prove for the tables of the text, the signatories, and the revision history.
+- **Text fidelity**: a theme can add extra space after every character of a style (`letter-spacing`, in points or ems;
+  every width of the layout includes it and the file sets the character spacing around the spaced run only, so the
+  lines of a code block are never spaced, a code span in running text follows the spacing of the line that holds it,
+  and the text a reader extracts is unchanged), start the title of a numbered heading and of a contents
+  entry at a stated distance from its number (`heading-numbers.gap`, `navigation.toc.number-gap`, a list gives one
+  distance for each level; a heading title never comes closer than the number and one space, a contents title never
+  closer than the widest number of its level plus 0.6 em, and a long title hangs in that column), set code spans at an
+  absolute size or a scale, in a color, and on a panel in Markdown content (`styles.inline-code`; a code span keeps the
+  panel of the character style around it when the theme states none), give the paragraphs of list items their
+  own line height (`styles.list.line-height`), and state the space between the rule of a header or footer and the body
+  (`rule.content-gap`). A theme that states none of these, or states them at their defaults, produces the same file byte
+  for byte, which the tests prove (a heading gap that states no more than the number needs places the title where it is
+  without a gap; the number of such a heading is drawn as a column of its own, so that case is proved by position).
+- **Character styles**: a theme names character styles under `styles.spans` (a font, a size in points or relative to the
+  text around it, bold, italic, a color, a background panel, a text transform, and a letter spacing), and text names one
+  with a span, `[text]{.class}`, in Markdown (paragraphs, headings, list items, table cells, and captions) and in the
+  text of header and footer cells, text layers, and the titles (also the title of a signatories part, which is made of
+  text and span pieces when the part is generated), group headings, and empty texts of the signatories, so
+  that a label, a placeholder, and a value can stand in one line in three styles. The notation is read by PrintMark
+  itself (Markdig's own attribute syntax would swallow every `{field}` that a document writes), the markers never reach
+  the words that a reader extracts, brackets and braces that do not form a span stay text, an undefined class is an
+  error with file and line in a theme and a warning (`PM0036`) in Markdown, and a document that does not use the
+  notation, or a theme that defines classes that nothing names, produces the same file byte for byte.
+- **Stacked signatories**: a theme (or a signatories layer of a cover) can set the signers as one block of rows for each
+  signer instead of a table (`signatories.layout: stacked`): the rows come from row templates with fields of the signer
+  and of the document, character styles, and signature and date lines of a stated length (`{signature-line:44ch}`, as a
+  drawn rule or as underscores). The lines and the invisible e-signature anchors are artifacts, the signature field is a
+  form element, the texts are tagged in reading order, a block stays on one page (a block that does not fit moves as a
+  whole, and one that is taller than a page continues where it stops fitting without losing a row), and the empty text
+  of a group can be aligned and inset in the block or between two columns. A theme that states none of this lays out
+  the signers as the table it always had, byte for byte.
 - **Accessibility**: everything drawn is tagged content or an artifact, headings follow the outline, and the title and
   language are always set; the result is checked with the accessibility checker of PdfKit (the PDF/UA checks that
   PdfKit implements, with the pass condition "no finding"), which finds common problems and is not a conformance

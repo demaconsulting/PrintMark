@@ -1,4 +1,5 @@
 using DemaConsulting.PrintMark.Highlighting;
+using DemaConsulting.PrintMark.Layout;
 using DemaConsulting.PrintMark.Theming;
 
 namespace DemaConsulting.PrintMark.Tests.Theming;
@@ -792,6 +793,159 @@ public class ThemeTests
     }
 
     /// <summary>
+    ///     Proves that every named collection of a theme (templates, admonitions, spans, constants, fonts, and styles)
+    ///     takes part in equality by content, that themes with equal content in separate instances are equal and hash
+    ///     alike, and that themes whose collections have the same number of entries but different keys or values are not
+    ///     equal. Unequal themes are not required to hash differently.
+    /// </summary>
+    [Fact]
+    public void Theme_GetHashCode_NamedCollections_EqualContentHashesAlikeAndDifferentContentIsNotEqual()
+    {
+        // Arrange: for every collection, two themes with equal content in separate instances and one with other content
+        var theme = MakeTheme();
+        var body = theme.Body;
+        var changed = body with { Text = body.Text with { Size = 11 } };
+        PageTemplate Template(double width) =>
+            new("late", new PageGeometry(width, 1), new Margins(Length.Zero, Length.Zero, Length.Zero, Length.Zero, Length.Zero, false), new ContentSpec(ContentValign.Top), null, null, "furn", 0, 0, []);
+        (string Name, Func<Theme> Make, Theme Other)[] cases =
+        [
+            ("spans", () => theme with { Spans = new Dictionary<string, SpanStyle> { ["label"] = new(Bold: true) } }, theme with { Spans = new Dictionary<string, SpanStyle> { ["label"] = new(Bold: false) } }),
+            ("spans key", () => theme with { Spans = new Dictionary<string, SpanStyle> { ["label"] = new(Bold: true) } }, theme with { Spans = new Dictionary<string, SpanStyle> { ["other"] = new(Bold: true) } }),
+            ("spans clear", () => theme with { Spans = new Dictionary<string, SpanStyle> { ["label"] = new(ClearBackground: true) } }, theme with { Spans = new Dictionary<string, SpanStyle> { ["label"] = new() } }),
+            ("styles", () => theme with { Styles = new Dictionary<string, BlockStyle> { ["note"] = body } }, theme with { Styles = new Dictionary<string, BlockStyle> { ["note"] = changed } }),
+            ("constants", () => theme with { Constants = new Dictionary<string, string> { ["pn"] = "X" } }, theme with { Constants = new Dictionary<string, string> { ["pn"] = "Y" } }),
+            ("fonts", () => theme with { Fonts = new Dictionary<string, FontSpec> { ["Custom"] = new("Custom", "custom.ttf", null, null, null) } }, theme with { Fonts = new Dictionary<string, FontSpec> { ["Custom"] = new("Custom", "other.ttf", null, null, null) } }),
+            ("admonitions", () => theme with { Admonitions = new Dictionary<string, AdmonitionStyle> { ["note"] = AdmonitionStyle.Defaults["note"] } }, theme with { Admonitions = new Dictionary<string, AdmonitionStyle> { ["note"] = AdmonitionStyle.Defaults["tip"] } }),
+            ("templates", () => theme with { Templates = new Dictionary<string, PageTemplate> { ["late"] = Template(1) } }, theme with { Templates = new Dictionary<string, PageTemplate> { ["late"] = Template(2) } })
+        ];
+
+        // Act / Assert
+        foreach (var (name, make, other) in cases)
+        {
+            var first = make();
+            var second = make();
+            Assert.True(first.Equals(second), name);
+            Assert.Equal(first.GetHashCode(), second.GetHashCode());
+            Assert.False(first.Equals(other), name);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that every member of a signatory style takes part in equality and in the hash code: two styles that
+    ///     differ in one member (also in the content of a list that keeps its length) are not equal, and two styles
+    ///     with the same content in separate instances are equal and hash alike.
+    /// </summary>
+    [Fact]
+    public void Theme_SignatoryStyle_EveryMember_TakesPartInEqualityAndHash()
+    {
+        // Arrange
+        var plain = SignatoryStyle.Default;
+        var group = plain.Groups[0];
+        var column = plain.Columns[0];
+        (string Name, Func<SignatoryStyle> Make)[] variants =
+        [
+            ("title", () => plain with { Title = "Sign-off" }),
+            ("groups content", () => plain with { Groups = [group with { Heading = "Other" }, .. plain.Groups.Skip(1)] }),
+            ("groups count", () => plain with { Groups = [group] }),
+            ("columns content", () => plain with { Columns = [column with { Header = "Other" }, .. plain.Columns.Skip(1)] }),
+            ("column headers", () => plain with { ColumnHeaders = !plain.ColumnHeaders }),
+            ("row height", () => plain with { RowHeight = 50 }),
+            ("group heading style", () => plain with { GroupHeadingStyle = "h2" }),
+            ("empty style", () => plain with { EmptyStyle = "furn" }),
+            ("line", () => plain with { Line = plain.Line with { Width = 2 } }),
+            ("repeat headings", () => plain with { RepeatHeadings = !plain.RepeatHeadings }),
+            ("anchors", () => plain with { Anchors = plain.Anchors with { Size = 5 } }),
+            ("fields", () => plain with { Fields = plain.Fields with { Height = 40 } }),
+            ("layout", () => plain with { Layout = SignatoryLayout.Stacked }),
+            ("rows content", () => plain with { Rows = ["{name}", .. plain.Rows.Skip(1)] }),
+            ("row style", () => plain with { RowStyle = "furn" }),
+            ("signer gap", () => plain with { SignerGap = 20 }),
+            ("empty text align", () => plain with { EmptyText = new SignatoryEmptyText(TextAlignment.Center) }),
+            ("empty text columns", () => plain with { EmptyText = new SignatoryEmptyText(Columns: ["name", "role"]) })
+        ];
+
+        // Act / Assert
+        foreach (var (name, make) in variants)
+        {
+            var first = make();
+            var second = make();
+            Assert.True(first.Equals(second), name);
+            Assert.Equal(first.GetHashCode(), second.GetHashCode());
+            Assert.False(first.Equals(plain), name);
+        }
+
+        // Assert: a list of the same length with other content is another style
+        Assert.False((plain with { Rows = ["{name}", "{a}", "{b}", "{c}"] }).Equals(plain with { Rows = ["{name}", "{a}", "{b}", "{d}"] }));
+        Assert.False(new SignatoryEmptyText(Columns: ["name", "role"]).Equals(new SignatoryEmptyText(Columns: ["name", "date"])));
+    }
+
+    /// <summary>
+    ///     Proves the tolerance of the lengths of a signatory style and of its empty text: values that are equal after they
+    ///     are rounded to millionths of a point are equal and hash alike, and values that differ by more are not equal.
+    /// </summary>
+    [Fact]
+    public void Theme_SignatoryStyle_LengthsToTheMillionthOfAPoint_AreEqualAndHashAlike()
+    {
+        // Arrange
+        var plain = SignatoryStyle.Default;
+        var near = new SignatoryEmptyText(TextAlignment.Left, 4.0000001, 2, ["name", "role"]);
+        var exact = new SignatoryEmptyText(TextAlignment.Left, 4, 2, ["name", "role"]);
+        var far = new SignatoryEmptyText(TextAlignment.Left, 4.000002, 2, ["name", "role"]);
+
+        // Act / Assert: the left and right inset of the empty text
+        Assert.Equal(exact, near);
+        Assert.Equal(exact.GetHashCode(), near.GetHashCode());
+        Assert.NotEqual(exact, far);
+        Assert.Equal(exact, new SignatoryEmptyText(TextAlignment.Left, 4, 2.0000002, ["name", "role"]));
+        Assert.Equal(exact.GetHashCode(), new SignatoryEmptyText(TextAlignment.Left, 4, 2.0000002, ["name", "role"]).GetHashCode());
+
+        // Act / Assert: the row height, the signer gap, and the empty text of a style
+        Assert.Equal(plain, plain with { RowHeight = plain.RowHeight + 1e-7 });
+        Assert.Equal(plain.GetHashCode(), (plain with { RowHeight = plain.RowHeight + 1e-7 }).GetHashCode());
+        Assert.NotEqual(plain, plain with { RowHeight = plain.RowHeight + 2e-6 });
+        Assert.Equal(plain, plain with { SignerGap = plain.SignerGap + 1e-7 });
+        Assert.Equal(plain.GetHashCode(), (plain with { SignerGap = plain.SignerGap + 1e-7 }).GetHashCode());
+        Assert.NotEqual(plain, plain with { SignerGap = plain.SignerGap + 2e-6 });
+        Assert.Equal(plain with { EmptyText = exact }, plain with { EmptyText = near });
+        Assert.Equal((plain with { EmptyText = exact }).GetHashCode(), (plain with { EmptyText = near }).GetHashCode());
+        Assert.NotEqual(plain with { EmptyText = exact }, plain with { EmptyText = far });
+    }
+
+    /// <summary>
+    ///     Proves the three states of the background of a character style: a color (a panel), <c>none</c> (a clear of the
+    ///     panel of the surrounding text), and nothing stated (the panel of the surrounding text stays), that they are
+    ///     different values of the style, and that applying the style replaces, clears, or keeps the panel of the text
+    ///     around it.
+    /// </summary>
+    [Fact]
+    public void Theme_SpanStyle_BackgroundStates_ReplaceClearOrKeepTheEnclosingPanel()
+    {
+        // Arrange: text with a panel, and the three kinds of class
+        var fonts = FontLibrary.Default;
+        var panel = new Rgb(1, 2, 3);
+        var surrounding = new RunStyle(fonts.Resolve("Liberation Sans", false, false), 10, new Rgb(0, 0, 0), false, false, panel, null);
+        var colored = new SpanStyle(Background: new Rgb(9, 9, 9));
+        var cleared = new SpanStyle(ClearBackground: true);
+        var absent = new SpanStyle(Bold: true);
+
+        // Act
+        var replaced = BlockLayouter.ApplySpan(fonts, surrounding, colored);
+        var cleaned = BlockLayouter.ApplySpan(fonts, surrounding, cleared);
+        var kept = BlockLayouter.ApplySpan(fonts, surrounding, absent);
+
+        // Assert: the three states are different styles
+        Assert.NotEqual(cleared, new SpanStyle());
+        Assert.NotEqual(cleared, colored);
+        Assert.NotEqual(colored, new SpanStyle());
+        Assert.False(new SpanStyle().ClearBackground);
+
+        // Assert: the panel of the enclosing text is replaced, cleared, or kept
+        Assert.Equal(new Rgb(9, 9, 9), replaced.Background);
+        Assert.Null(cleaned.Background);
+        Assert.Equal(panel, kept.Background);
+    }
+
+    /// <summary>
     ///     Proves that a block style asks for no page start and no keep-with-next by default, and carries them when they
     ///     are given.
     /// </summary>
@@ -1064,7 +1218,6 @@ public class ThemeTests
         Assert.NotEqual(theme, variant);
         Assert.NotEqual(variant, other);
         Assert.Equal(variant.GetHashCode(), same.GetHashCode());
-        Assert.NotEqual(theme.GetHashCode(), variant.GetHashCode());
     }
 
     /// <summary>
@@ -1161,6 +1314,271 @@ public class ThemeTests
         Assert.Equal(TableStyle.For(theme.Body.Text).Text, upper.EffectiveTable.Text with { Transform = TextTransform.None });
         Assert.Equal(TextTransform.None, theme.EffectiveTable.Text.Transform);
         Assert.Equal(TextTransform.None, theme.EffectiveCaption.Block.Text.Transform);
+    }
+
+    /// <summary>
+    ///     Proves that a text style has no letter spacing unless one is given, that the spacing is a member of its value, and
+    ///     that the default table and caption styles follow the letter spacing of the body style as they follow its transform.
+    /// </summary>
+    [Fact]
+    public void Theme_TextStyle_LetterSpacing_DefaultsToZeroAndTablesFollowTheBody()
+    {
+        // Arrange
+        var theme = MakeTheme();
+        var spaced = theme with { Body = theme.Body with { Text = theme.Body.Text with { LetterSpacing = 0.5 } } };
+
+        // Act / Assert: nothing is added unless the style says so
+        Assert.Equal(0, theme.Body.Text.LetterSpacing);
+        Assert.Equal(0, new TextStyle("Family", 10, false, false, new Rgb(0, 0, 0), 1.2).LetterSpacing);
+        Assert.NotEqual(theme.Body.Text, spaced.Body.Text);
+        Assert.Equal(0, theme.EffectiveTable.Text.LetterSpacing);
+        Assert.Equal(0, theme.EffectiveCaption.Block.Text.LetterSpacing);
+
+        // Assert: the derived styles follow the body, and nothing else of them changes
+        Assert.Equal(0.5, spaced.EffectiveTable.Text.LetterSpacing);
+        Assert.Equal(0.5, spaced.EffectiveCaption.Block.Text.LetterSpacing);
+        Assert.Equal(theme.EffectiveTable.Text, spaced.EffectiveTable.Text with { LetterSpacing = 0 });
+        Assert.Equal(0.5, spaced.DefaultTocStyle("toc-1").Text.LetterSpacing);
+    }
+
+    /// <summary>
+    ///     Proves that the table of contents style has no number gap unless the theme gives one, that a gap is a distance per
+    ///     level, and that it takes part in the equality of the style.
+    /// </summary>
+    [Fact]
+    public void Theme_TocStyle_NumberGap_DefaultsNullAndTakesPartInEquality()
+    {
+        // Arrange
+        var plain = TocStyle.Default;
+        var gapped = plain with { NumberGap = new LevelGaps([30, 40]) };
+
+        // Assert
+        Assert.Null(plain.NumberGap);
+        Assert.Equal(30, gapped.NumberGap.For(1));
+        Assert.Equal(40, gapped.NumberGap.For(3));
+        Assert.NotEqual(plain, gapped);
+        Assert.Equal(gapped, plain with { NumberGap = new LevelGaps([30, 40]) });
+        Assert.Null(NavigationStyle.Default.Toc.NumberGap);
+    }
+
+    /// <summary>
+    ///     Proves that inline code has no absolute size and no color unless the theme gives them, so that it scales with the
+    ///     surrounding text as before.
+    /// </summary>
+    [Fact]
+    public void Theme_InlineCodeStyle_SizeAndColor_DefaultToNull()
+    {
+        // Arrange
+        var theme = MakeTheme();
+        var absolute = theme.InlineCode with { Size = 9.5, Color = new Rgb(1, 2, 3) };
+
+        // Assert
+        Assert.Null(theme.InlineCode.Size);
+        Assert.Null(theme.InlineCode.Color);
+        Assert.Equal(0.9, theme.InlineCode.SizeScale);
+        Assert.Equal((9.5, new Rgb(1, 2, 3)), (absolute.Size, absolute.Color));
+        Assert.NotEqual(theme.InlineCode, absolute);
+        Assert.Equal(new InlineCodeStyle("Mono", 0.9, null), theme.InlineCode);
+    }
+
+    /// <summary>
+    ///     Proves that a list style has no line height of its own unless one is given, and that the line height takes part in
+    ///     the equality and the hash code of the style, which compare the bullets by content.
+    /// </summary>
+    [Fact]
+    public void Theme_ListStyle_LineHeight_DefaultsToNullAndTakesPartInEquality()
+    {
+        // Arrange
+        var plain = new ListStyle(20, ["*"], 2, 8, 0, 8);
+        var same = new ListStyle(20, ["*"], 2, 8, 0, 8);
+        var tall = plain with { LineHeight = 1.15 };
+
+        // Assert
+        Assert.Null(plain.LineHeight);
+        Assert.Equal(plain, same);
+        Assert.Equal(plain.GetHashCode(), same.GetHashCode());
+        Assert.NotEqual(plain, tall);
+        Assert.Equal(tall, plain with { LineHeight = 1.15 });
+        Assert.Equal(tall.GetHashCode(), (plain with { LineHeight = 1.15 }).GetHashCode());
+    }
+
+    /// <summary>
+    ///     Proves that a signatory style is a table of the built-in rows unless it is told otherwise, that the stacked members
+    ///     (layout, rows, row style, signer gap, empty text, and the line style, length, and drop) take part in equality and
+    ///     in the hash code, that the rows are copied, and that the empty text compares its columns by content.
+    /// </summary>
+    [Fact]
+    public void Theme_SignatoryStyle_StackedMembers_DefaultAndTakePartInEquality()
+    {
+        // Arrange
+        var plain = SignatoryStyle.Default;
+        var rows = new List<string> { "{name}", "{signature-line}" };
+        var stacked = plain with { Layout = SignatoryLayout.Stacked, Rows = rows };
+        rows.Add("changed after the copy");
+
+        // Assert: the defaults
+        Assert.Equal(SignatoryLayout.Table, plain.Layout);
+        Assert.Equal(["{signature-line} {date-line}", "{name}", "{role}", "{company}"], plain.Rows);
+        Assert.Equal(("body", 14d), (plain.RowStyle, plain.SignerGap));
+        Assert.Equal(SignatoryEmptyText.Default, plain.EmptyText);
+        Assert.Equal((SignatoryLineStyle.Rule, 160d, 1.5), (plain.Line.Style, plain.Line.Length, plain.Line.Drop));
+
+        // Assert: the rows were copied, and every member takes part in equality
+        Assert.Equal(["{name}", "{signature-line}"], stacked.Rows);
+        Assert.Equal(stacked, plain with { Layout = SignatoryLayout.Stacked, Rows = ["{name}", "{signature-line}"] });
+        Assert.NotEqual(plain, stacked);
+        Assert.Equal(stacked.GetHashCode(), (plain with { Layout = SignatoryLayout.Stacked, Rows = ["{name}", "{signature-line}"] }).GetHashCode());
+        Assert.NotEqual(plain, plain with { Rows = ["{name}"] });
+        Assert.NotEqual(plain, plain with { RowStyle = "furn" });
+        Assert.NotEqual(plain, plain with { SignerGap = 20 });
+        Assert.NotEqual(plain, plain with { EmptyText = new SignatoryEmptyText(TextAlignment.Right) });
+        Assert.NotEqual(plain, plain with { Line = plain.Line with { Style = SignatoryLineStyle.Underscore } });
+        Assert.NotEqual(plain, plain with { Line = plain.Line with { Length = 100 } });
+        Assert.NotEqual(plain, plain with { Line = plain.Line with { Drop = 3 } });
+        Assert.Throws<ArgumentNullException>(() => plain with { Rows = null! });
+
+        // Assert: the columns of the empty text are copied and compared by content
+        var names = new List<string> { "name", "role" };
+        var first = new SignatoryEmptyText(TextAlignment.Left, 4, 2, names);
+        names[0] = "changed";
+        Assert.Equal(["name", "role"], first.Columns);
+        Assert.Equal(first, new SignatoryEmptyText(TextAlignment.Left, 4, 2, ["name", "role"]));
+        Assert.Equal(first.GetHashCode(), new SignatoryEmptyText(TextAlignment.Left, 4, 2, ["name", "role"]).GetHashCode());
+        Assert.NotEqual(first, new SignatoryEmptyText(TextAlignment.Left, 4, 2, ["name", "date"]));
+        Assert.NotEqual(first, new SignatoryEmptyText(TextAlignment.Left, 4, 2));
+        Assert.NotEqual(first, new SignatoryEmptyText(TextAlignment.Left, 5, 2, ["name", "role"]));
+    }
+
+    /// <summary>
+    ///     Proves how a line token of a row template is read: both names, no length, a length in characters, and a length in
+    ///     points, millimeters, centimeters, or inches; that a name that is not a line is not a token; and that a wrong length
+    ///     gives a problem instead of a token.
+    /// </summary>
+    [Theory]
+    [InlineData("signature-line", "Signature", null, null)]
+    [InlineData("date-line", "Date", null, null)]
+    [InlineData("signature-line:44ch", "Signature", 44, null)]
+    [InlineData("date-line: 16 ch", "Date", 16, null)]
+    [InlineData("signature-line:120pt", "Signature", null, 120d)]
+    [InlineData("signature-line:90", "Signature", null, 90d)]
+    [InlineData("date-line:2.54cm", "Date", null, 72d)]
+    [InlineData("date-line:1in", "Date", null, 72d)]
+    public void Theme_SignatoryLineToken_TryParse_ReadsNameAndLength(string expression, string kind, int? characters, double? points)
+    {
+        // Act
+        var recognized = SignatoryLineToken.TryParse(expression, out var token, out var problem);
+
+        // Assert
+        Assert.True(recognized);
+        Assert.Null(problem);
+        Assert.Equal(kind, token!.Kind.ToString());
+        Assert.Equal(characters, token.Characters);
+        if (points is { } expected)
+        {
+            Assert.Equal(expected, token.Points!.Value, 6);
+        }
+        else
+        {
+            Assert.Null(token.Points);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that other field names are not line tokens, also with a colon and a length behind them.
+    /// </summary>
+    [Theory]
+    [InlineData("name")]
+    [InlineData("signature")]
+    [InlineData("name:44ch")]
+    public void Theme_SignatoryLineToken_TryParse_OtherNames_AreNotLines(string expression)
+    {
+        // Act
+        var recognized = SignatoryLineToken.TryParse(expression, out var token, out var problem);
+
+        // Assert
+        Assert.False(recognized);
+        Assert.Null(token);
+        Assert.Null(problem);
+    }
+
+    /// <summary>
+    ///     Proves that a recognized name with a wrong length is reported as a problem with the text of the length: zero, too
+    ///     long, a percentage, an <c>em</c>, a fraction of characters, a word, and nothing.
+    /// </summary>
+    [Theory]
+    [InlineData("signature-line:0ch")]
+    [InlineData("signature-line:201ch")]
+    [InlineData("signature-line:1.5ch")]
+    [InlineData("date-line:0pt")]
+    [InlineData("date-line:3000pt")]
+    [InlineData("date-line:50%")]
+    [InlineData("date-line:2em")]
+    [InlineData("date-line:long")]
+    [InlineData("date-line:")]
+    public void Theme_SignatoryLineToken_TryParse_WrongLength_IsAProblem(string expression)
+    {
+        // Act
+        var recognized = SignatoryLineToken.TryParse(expression, out var token, out var problem);
+
+        // Assert
+        Assert.True(recognized);
+        Assert.Null(token);
+        Assert.Contains(expression[(expression.IndexOf(':', StringComparison.Ordinal) + 1)..], problem!, StringComparison.Ordinal);
+        Assert.Throws<ArgumentNullException>(() => SignatoryLineToken.TryParse(null!, out _, out _));
+    }
+
+    /// <summary>
+    ///     Proves that a theme has no character styles unless it is given some, that it holds its own copy of the dictionary
+    ///     that was supplied, that the styles take part in equality, and that a character style inherits every value it does
+    ///     not state.
+    /// </summary>
+    [Fact]
+    public void Theme_Spans_DefaultEmptyAndSnapshotAndEquality()
+    {
+        // Arrange
+        var theme = MakeTheme();
+        var source = new Dictionary<string, SpanStyle> { ["label"] = new(Bold: true) };
+
+        // Act
+        var withSpans = theme with { Spans = source };
+        source["extra"] = new SpanStyle(Italic: true);
+
+        // Assert: the default is empty and the supplied dictionary was copied
+        Assert.Empty(theme.Spans);
+        Assert.Single(withSpans.Spans);
+        Assert.True(withSpans.Spans["label"].Bold);
+
+        // Assert: equality and hash follow the classes and their values
+        Assert.NotEqual(theme, withSpans);
+        Assert.Equal(withSpans, theme with { Spans = new Dictionary<string, SpanStyle> { ["label"] = new(Bold: true) } });
+        Assert.NotEqual(withSpans, theme with { Spans = new Dictionary<string, SpanStyle> { ["label"] = new(Bold: false) } });
+        Assert.Equal(
+            withSpans.GetHashCode(),
+            (theme with { Spans = new Dictionary<string, SpanStyle> { ["label"] = new(Bold: true) } }).GetHashCode());
+        Assert.Throws<ArgumentNullException>(() => theme with { Spans = null! });
+
+        // Assert: a style states nothing unless it is told to
+        var empty = new SpanStyle();
+        Assert.Null(empty.Family);
+        Assert.Null(empty.Size);
+        Assert.Null(empty.Bold);
+        Assert.Null(empty.Italic);
+        Assert.Null(empty.Color);
+        Assert.Null(empty.Background);
+        Assert.Null(empty.Transform);
+        Assert.Null(empty.LetterSpacing);
+    }
+
+    /// <summary>
+    ///     Proves that an absolute length is the same whatever its reference and that a relative one is a multiple of it.
+    /// </summary>
+    [Fact]
+    public void Theme_SizeSpec_Resolve_AbsoluteIgnoresTheReferenceAndRelativeScalesIt()
+    {
+        // Act / Assert
+        Assert.Equal(9, new SizeSpec(9, false).Resolve(20));
+        Assert.Equal(17, new SizeSpec(0.85, true).Resolve(20));
+        Assert.Equal(-0.8, new SizeSpec(-0.08, true).Resolve(10), 12);
     }
 
     /// <summary>

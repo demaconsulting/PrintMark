@@ -138,13 +138,14 @@ sections:
                 title: >-
                   The BlockLayouter shall forget everything that belongs to one layout run when it is reset (the rows,
                   the diagnostics, the section, table, figure, and listing numbers, the destination counters, the
-                  reported unknown styles, and the outline), so that an instance that is used again numbers and reports
-                  like a new one.
+                  reported unknown styles and span classes, and the outline), so that an instance that is used again
+                  numbers and reports like a new one.
                 justification: |
                   Numbers and the once-only reports are state of one run; a reused instance that kept some of it would
                   continue the numbering of the earlier document and hide warnings that the new document deserves.
                 tests:
                   - BlockLayouter_Reset_AfterRun_ClearsListingNumbersAndReportedStyles
+                  - BlockLayouter_Reset_AfterRun_ReportsAnUndefinedSpanClassAgain
                   - BlockLayouter_Layout_EmptyDocumentAndRepeatedRuns_StartFromCleanState
 
               - id: PrintMark-BlockLayouter-CodeBlocks
@@ -634,3 +635,197 @@ sections:
                   as saying nothing.
                 tests:
                   - BlockLayouter_Layout_TableDefaultsRestated_IsIdentical
+
+              - id: PrintMark-BlockLayouter-LetterSpacingRuns
+                title: >-
+                  The BlockLayouter shall make every run of a paragraph, heading, list marker, table cell, and caption
+                  carry the letter spacing of its style (inherited by the code spans and links inside it), so that the
+                  lines are broken and measured with the spacing, and shall lay out the lines of a code block without
+                  spacing.
+                justification: |
+                  The runs are the only place where the style reaches the line breaker, and the spacing must be the
+                  same for everything that is measured with that style; a listing keeps its columns.
+                tests:
+                  - BlockLayouter_Layout_LetterSpacing_WidensParagraphHeadingAndListMarkers
+                  - BlockLayouter_Layout_LetterSpacing_Paragraph_WrapsByTheSpacedWidth
+
+              - id: PrintMark-BlockLayouter-TocLetterSpacing
+                title: >-
+                  The BlockLayouter shall include the letter spacing of the entry style in the width of the number, the
+                  title, the connector, the leader, and the page label of every entry of the table of contents and the
+                  lists, so that the labels still end at the right edge of the content.
+                justification: |
+                  The columns of the contents are computed from widths; a width without the spacing would misplace them.
+                tests:
+                  - BlockLayouter_Toc_LetterSpacing_IsPartOfEveryWidthAndLabelsStillEndAtTheEdge
+
+              - id: PrintMark-BlockLayouter-HeadingNumberGap
+                title: >-
+                  The BlockLayouter shall, for a theme with a heading number gap, place the number of a heading as a row
+                  item of its own at the left edge of the first row of the heading element and the title in the column
+                  that starts the gap of the outline depth from it (never closer than the number and one space), break
+                  and hang the lines of the title there (leaving the minimum width to the title in a narrow frame), keep
+                  a heading without a title with its number, and keep the number as the first word of the title when the
+                  theme has no gap.
+                justification: |
+                  Titles that line up in a column are a mark of numbered documents; the title must never run under its
+                  number.
+                tests:
+                  - BlockLayouter_Layout_HeadingNumberGap_PutsTheTitleInAColumnAndHangsItsLines
+                  - BlockLayouter_Layout_HeadingNumberGap_NeverOverlapsAndKeepsEmptyTitlesAndNumbersWithoutGap
+
+              - id: PrintMark-BlockLayouter-TocNumberGap
+                title: >-
+                  The BlockLayouter shall make the column of the numbers of the entries of a level of the table of
+                  contents as wide as the number gap of that level, never narrower than the widest number of the level
+                  and 0.6 em, and hang the wrapped lines of a title in that column.
+                justification: |
+                  The titles of a level line up in the column that the theme states, and a number must never touch its
+                  title.
+                tests:
+                  - BlockLayouter_Toc_NumberGap_WidensTheNumberColumnAndNeverNarrowsIt
+
+              - id: PrintMark-BlockLayouter-InlineCodeSize
+                title: >-
+                  The BlockLayouter shall set a code span at the absolute size of the theme when it states one,
+                  otherwise at the scale of the size of the surrounding text, in the color of the theme when it states
+                  one, and keep the weight and slant of the text around it.
+                justification: |
+                  Code spans in a heading or in small text must not grow or shrink with their surroundings when the
+                  theme fixes their size.
+                tests:
+                  - BlockLayouter_Layout_InlineCodeAbsoluteSize_IgnoresTheSurroundingSizeAndUsesTheColor
+
+              - id: PrintMark-BlockLayouter-InlineCodeBackground
+                title: >-
+                  The BlockLayouter shall draw a code span of the Markdown content of a paragraph, heading, list item,
+                  table cell, or caption on the background that the theme states for inline code as a panel behind the
+                  run, keep the panel of the surrounding text (none when it has none) when the theme states no
+                  background, and give no panel to the lines of a code block.
+                justification: |
+                  The theme offers a background for inline code; the layout must carry it to the code run so that the
+                  renderer can draw it, and must leave the surrounding panel alone when the theme says nothing.
+                tests:
+                  - BlockLayouter_Layout_InlineCodeBackground_IsDrawnBehindCodeSpansOnlyAndFallsBackToTheSurroundingPanel
+
+              - id: PrintMark-BlockLayouter-ListLineHeight
+                title: >-
+                  The BlockLayouter shall give the paragraphs of list items, at every depth, the line height of the list
+                  style when it states one, give the row of an empty item (which holds only its marker, placed on the
+                  baseline of that row) the line height of the list style times the size of the text of the item, and
+                  keep the line height of the body for every other paragraph and when the style states none.
+                justification: |
+                  A list is often set tighter or looser than the text around it; the marker follows the line it belongs
+                  to, also when the item has no text.
+                tests:
+                  - BlockLayouter_Layout_ListLineHeight_AppliesToItemParagraphsOnly
+                  - BlockLayouter_Layout_EmptyListItem_RowFollowsTheListLineHeightAndShowsItsMarker
+
+              - id: PrintMark-BlockLayouter-TextFidelityDefaults
+                title: >-
+                  The BlockLayouter shall produce, for a theme that states letter spacing, the inline code scale and
+                  family, and the list line height at their default values, and for a theme that defines character
+                  styles that the document never names, rows with the same heights, positions, widths, and text as for
+                  a theme that states none of them, also for text that holds brackets and braces that are not spans.
+                justification: |
+                  The settings share the code of the old behavior; this is the proof that stating a default is the
+                  same as saying nothing.
+                tests:
+                  - BlockLayouter_Layout_TextFidelityDefaultsRestated_IsIdenticalToNoKeys
+                  - BlockLayouter_Layout_UnusedSpans_LayOutAsBefore
+
+              - id: PrintMark-BlockLayouter-SpanRuns
+                title: >-
+                  The BlockLayouter shall lay out the content of a span with the face, size, color, panel, transform,
+                  and letter spacing that its class states over the style of the text around it (a size that is a
+                  multiple being a multiple of the surrounding size, a letter spacing that is a multiple being a
+                  multiple of the size of the span, and a spacing held to the range of the theme key), in paragraphs,
+                  headings, and table cells, with the innermost style winning where a span meets emphasis, strong text,
+                  or a link, with the width of every line the width of its runs, and with the words unchanged.
+                justification: |
+                  A span is only useful if the heading, the table cell, and the paragraph all honor it in the same way,
+                  and if a line with spans is measured as it is drawn.
+                tests:
+                  - BlockLayouter_Layout_Span_AppliesItsStyleToItsTextOnly
+                  - BlockLayouter_Layout_Span_InnerStyleWins
+                  - BlockLayouter_ApplySpan_StatedValuesReplaceAndOthersAreKept
+                  - BlockLayouter_Layout_Span_NextToFieldLikeBraces_KeepsTheBraces
+
+              - id: PrintMark-BlockLayouter-SpanUnknownClass
+                title: >-
+                  The BlockLayouter shall lay out the content of a span whose class the theme does not define as the
+                  text around it and report the class once, as a warning (PM0036), with the source and line of its
+                  block.
+                justification: |
+                  A mistyped class must be found, and must not lose the text or fill the report with one message for
+                  every use.
+                tests:
+                  - BlockLayouter_Layout_Span_UnknownClass_IsReportedOncePerClass
+
+              - id: PrintMark-BlockLayouter-SignatorySpans
+                title: >-
+                  The BlockLayouter shall lay out the title of the signatories, the heading of a group, and the empty
+                  text of a group (with the fields of each piece expanded after the markers are split off) in the styles
+                  of the spans they hold, as one run when they hold none, and report a class that the theme does not
+                  define once for each class (PM0036).
+                justification: |
+                  The signatory blocks are set with the same text styles as every other text of the document.
+                tests:
+                  - BlockLayouter_BuildSignatoryRows_Spans_StyleTitleHeadingAndEmptyText
+
+              - id: PrintMark-BlockLayouter-StackedSignerRows
+                title: >-
+                  The BlockLayouter shall lay out each signer of the stacked layout as the rows of the row templates,
+                  with the fields of the signer in front of those of the document, the character styles of each piece,
+                  and a paragraph for each row of text in a division for the signer, wrap a row without a line like a
+                  paragraph, keep the rows of a signer together, and put the signer gap above every block but the first
+                  of a group.
+                justification: |
+                  A block must not be split over pages, and the signers of a document must be told apart by one
+                  structure element each.
+                tests:
+                  - BlockLayouter_BuildSignatoryRows_Stacked_RowsLinesAnchorsAndKeepTogether
+                  - BlockLayouter_BuildSignatoryRows_Stacked_RowTemplate_ExpandsFieldsAndDropsEmptyRows
+
+              - id: PrintMark-BlockLayouter-StackedRowOmission
+                title: >-
+                  The BlockLayouter shall leave out of a stacked signer block, without a note about a missing field, a
+                  row without a signature or date line that has fields of which none has a value (an empty value, a
+                  field that neither the signer nor the document has, or both, also when the row has literal text) or
+                  whose text is white space only, and keep a row of literal text only, a row with at least one field
+                  with a value, a row of two braces, and every row with a signature or date line.
+                justification: |
+                  A signer without a role must not leave a hole or a note, while a row that was written without fields
+                  is always wanted; one rule decides, for every row, whether it stays.
+                tests:
+                  - BlockLayouter_BuildSignatoryRows_Stacked_RowEmptiness_LeavesOutOnlyRowsWithoutValueOrText
+                  - BlockLayouter_BuildSignatoryRows_Stacked_RowTemplate_ExpandsFieldsAndDropsEmptyRows
+
+              - id: PrintMark-BlockLayouter-StackedLines
+                title: >-
+                  The BlockLayouter shall lay out a row with signature or date lines as one line (the texts at their
+                  natural width, the lines at the length of their token or the theme), draw a line as a rule below the
+                  baseline or as underscores that are decoration, make a length in characters that many underscores
+                  wide, shorten the lines in proportion when the row is wider than the block and report a row that still
+                  does not fit, write the anchors and the signature field on the first line of their kind, make the row
+                  high enough for the field, and align the row as its style says.
+                justification: |
+                  The lines are what the signer writes on: they must fit, be the stated length, and carry the
+                  anchors and
+                  the field that electronic signing needs.
+                tests:
+                  - BlockLayouter_BuildSignatoryRows_Stacked_RuleVsUnderscore_Artifact
+                  - BlockLayouter_BuildSignatoryRows_Stacked_LettersSpacedBeyondTheUnderscore_KeepNonNegativeLines
+                  - BlockLayouter_BuildSignatoryRows_Stacked_WideRows_ShortenLinesWrapTextAndReport
+                  - BlockLayouter_BuildSignatoryRows_Stacked_SignatureField_ParentedToTheSignerDivision
+
+              - id: PrintMark-BlockLayouter-SignatoryEmptyTextArea
+                title: >-
+                  The BlockLayouter shall place the empty text of a group in the area of the theme: the width of the
+                  block (the stacked layout) or from the text of the first named column to the text of the last (the
+                  table), narrowed by the inset, aligned as the theme states or as the empty style, report columns that
+                  are not both drawn in that order once, and place the text as before when the theme states nothing.
+                justification: |
+                  Without an area the text could only be aligned in the whole width.
+                tests:
+                  - BlockLayouter_BuildSignatoryRows_EmptyText_AlignInsetAndColumns_PlaceTheText

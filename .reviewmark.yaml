@@ -70,6 +70,8 @@ reviews:
       - "docs/verification/print-mark-library.md"                               # system verification
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryTests.cs"          # integration tests
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryFeatureTests.cs"   # integration tests (projects)
+      - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryTextFidelityTests.cs"  # integration tests (text fidelity)
+      - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryLayoutTests.cs"    # integration tests (themed projects)
       - "test/DemaConsulting.PrintMark.Tests/PdfReadback.cs"                    # test helper: reads PDF files back
       - "test/DemaConsulting.PrintMark.Tests/Layout/SignatoryTests.cs"          # integration tests (signing)
       - "test/DemaConsulting.PrintMark.Tests/Layout/SignatureFieldTests.cs"     # integration tests (signature fields)
@@ -405,6 +407,7 @@ reviews:
       - "src/DemaConsulting.PrintMark/Theming/ThemeBinder.cs"                         # unit source
       - "test/DemaConsulting.PrintMark.Tests/Theming/ThemeBinderTests.cs"             # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Theming/SignatoryThemeTests.cs"          # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Theming/SignatoryOptionChecks.cs"        # unit test support
       - "test/DemaConsulting.PrintMark.Tests/Navigation/ThemeNavigationTests.cs"      # unit tests
 
   # PrintMarkLibrary-Theming-PageTemplate Review (one per unit)
@@ -448,11 +451,12 @@ reviews:
       - "docs/design/print-mark-library/layout.md"                                    # subsystem design
       - "docs/verification/print-mark-library/layout.md"                              # subsystem verification
       - "test/DemaConsulting.PrintMark.Tests/Layout/LayoutSubsystemTests.cs"          # subsystem tests
+      - "test/DemaConsulting.PrintMark.Tests/Layout/LayoutSubsystemTests.Text.cs"     # subsystem tests
+      - "test/DemaConsulting.PrintMark.Tests/Layout/LayoutSubsystemTests.Signatories.cs"  # subsystem tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/LayoutSubsystemContentTests.cs"   # subsystem tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/LayoutTestSupport.cs"             # test support
       - "test/DemaConsulting.PrintMark.Tests/Layout/TablePaginationTests.cs"          # subsystem tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/FigureLayoutTests.cs"             # subsystem tests
-      - "test/DemaConsulting.PrintMark.Tests/Layout/ThemedProjectTests.cs"            # subsystem tests
 
   # PrintMarkLibrary-Layout-FontLibrary Review (one per unit)
   - id: PrintMarkLibrary-Layout-FontLibrary

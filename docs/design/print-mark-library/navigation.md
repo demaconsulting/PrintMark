@@ -33,7 +33,10 @@ and verified as a whole:
   labels that the table prints are the labels the pages really have.
 - **What the contents list.** A part whose project says `toc: false` leaves its headings out of the table of contents;
   its destinations, links, and outline entries are unchanged. A theme may print the contents without page labels, with a
-  glyph before chosen levels, and with an offset of its own for each level; an entry is a link in every case.
+  glyph before chosen levels, and with an offset of its own for each level; an entry is a link in every case. The column
+  of the numbers of each level may be as wide as a stated gap (`navigation.toc.number-gap`), so that the titles of a
+  level start at that distance from the numbers and their wrapped lines hang there; the page labels stay at the right
+  edge. The input and its contract are in *Interfaces*.
 
 ### Interfaces
 
@@ -43,6 +46,27 @@ factories (`ForScope`, `ForNames`, `None`), `TryFindSource`, `MakeUrl`, and `IsV
 Consumed: the sources and the file scope of the Compiler and Shared packages (`MarkdownSource` for the names of the
 inputs and `FileScope` for real paths). The destinations and navigation marks that the other stages produce are
 described in their own designs.
+
+The theme gives the contents one input of this subsystem, `navigation.toc.number-gap` (the bookmark and contents keys of
+the `navigation` theme key are described in the *ThemeBinder Design*, and the stored value, `LevelGaps`, in the *Theme
+Design*). Its contract, which the laid-out contents must satisfy and the tests of this subsystem check:
+
+- **Form.** One length, or a list of one to six lengths, one for each level of the contents; the last one serves the
+  deeper levels. Each length is an absolute unit (`pt`, `mm`, `cm`, or `in`) from 0 to 200 points. A percentage or an
+  `em`, a negative length or one above 200 points, an empty list, a list of more than six, and a wrong member are errors
+  (`PM0012`) with the file and the line, and the gap that was in effect before the key (none for the built-in theme)
+  stays.
+- **Meaning.** The gap is the distance from the start of the number of an entry to the start of its title in points, so
+  the titles of one level start in one column and the lines of a wrapped title hang in that column.
+- **Minimum.** The column is never narrower than the widest number of the level plus 0.6 em of the entry text, so a gap
+  below that minimum (also for numbers of two or three digits) gives the minimum and a gap above it is kept; the titles
+  never touch their numbers.
+- **Without the key.** The column is the minimum alone: the widest number of the level and 0.6 em.
+- **Page labels.** The gap does not move them; they end at the right edge of the content.
+
+The layout of the entries that applies the contract is in the *BlockLayouter Design* (the table of contents, number
+columns and hanging lines), the binding in the *ThemeBinder Design*, and the contents style that carries the value in
+the *Theme Design*.
 
 The destination name of a heading is the prefix of its file (`s1`, `s2`, and so on, the position of the file in the
 document) joined with its anchor by a number sign, so that names are unique in the document and the output does not

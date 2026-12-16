@@ -88,13 +88,18 @@ tables are still listed, and its rows, destinations, and entries of the outline 
 The rows are then split over pages. A page starts with its first row (always placed, even if it is taller than the
 content area, so that layout progresses) and takes the following rows while `used + gap + height` fits and no row forces
 a break. A page that continues a table starts with the repeated header rows of the table (decoration copies), which take
-their room first; the row that continues the table then stands below them with its own space above (the space above
-the first row of a page is dropped only when no header is carried), and `used` counts that space. If rows remain, the
-break is chosen as the latest position, not after the first row that does not fit,
-at which a break is allowed: the row before the break must not ask to stay with the next row (headings do), and when the
-break lies inside a group of lines (a paragraph or a code block) at least as many lines as the orphan setting must stay
-above it and as many as the widow setting must move below it (two each by default). When no position is allowed the
-break is placed where the content stops fitting, so that layout always ends and no row is dropped. A row taller than the
+their room first; the row that continues the table then stands below them with its own space above (the space above the
+first row of a page is dropped only when no header is carried), and `used` counts that space. If rows remain, the break
+is chosen as the latest position, not after the first row that does not fit, at which a break is allowed: the row before
+the break must not ask to stay with the next row (headings do, and so do all rows but the last of a stacked signer
+block, which the block layouter writes as a chain), and when the break lies inside a group of lines (a paragraph or a
+code block) at least as many lines as the orphan setting must stay above it and as many as the widow setting must move
+below it (two each by default). When no position is allowed the break is placed where the content stops fitting, so that
+layout always ends and no row is dropped. A chain of rows that stay together is therefore moved whole to the next page
+when it does not fit the rest of the page (a signer block, with the group heading before the first block), and is split
+where the content stops fitting only when no page can hold it: a signer block, or the headings with the first block,
+taller than the whole content area is placed row by row, in order, and nothing is reported, like every other chain that
+is taller than a page (this is the documented overflow policy; there is no separate atomic group). A row taller than the
 whole content area is placed alone at the top of a page and extends beyond the bottom of the content area; it is the
 only content that may leave the area. An empty document gets one empty page, which is the first page of its first part
 and so has the first-page template of that part when the part names one.
@@ -150,9 +155,11 @@ its top. For each row the panels, rules, boxes, and pictures are added first and
 panels are drawn behind text. A panel that joins the row above also covers the space between them, unless the row is the
 first of its page. The text of a table row is placed cell by cell so that each cell is one element of the structure.
 Each text line becomes a `PlacedText`: its runs are laid out from the line origin and every space of a justified line is
-widened by `ExtraSpace`, so that the widths of the runs include the added space and the runs are contiguous. For every
-stretch of runs that belong to one link a `PlacedLink` with the rectangle of that stretch is added after the text (a
-repeated table header, which is decoration, gets none).
+widened by `ExtraSpace`, so that the widths of the runs include the added space and the runs are contiguous. The run
+takes the letter spacing of the style of its segment (`PlacedRun.LetterSpacing`); the width of the segment already
+includes the spacing of every character, so the positions need no change. For every stretch of runs that belong to one
+link a `PlacedLink` with the rectangle of that stretch is added after the text (a repeated table header, which is
+decoration, gets none).
 
 ##### Running header and footer
 
@@ -162,9 +169,10 @@ The painter turns the header and footer of the template into rows of up to three
 and a text wider than its cell is shortened with an ellipsis. A line that is empty after this is omitted, and a template
 without header or footer produces none. The header and footer of a template reach the painter as the template gives
 them, including the offset of the rule, the inset of the row, and the alignment of a cell;
-`LayerPainters.ReservedHeight` takes the offset into account, so the content of the page starts below a rule that was
-moved. A template that says `header: inherit` or `footer: inherit` has been resolved by the theme binder, so a cover or
-contents page that opts in carries the header and footer of its parent like any other template.
+`LayerPainters.ReservedHeight` takes the offset and the content gap of the rule into account, so the content of the page
+starts below a rule that was moved and keeps the stated space from it. A template that says `header: inherit` or
+`footer: inherit` has been resolved by the theme binder, so a cover or contents page that opts in carries the header and
+footer of its parent like any other template.
 
 #### Error Handling
 

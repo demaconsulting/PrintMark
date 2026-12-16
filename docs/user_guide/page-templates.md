@@ -124,6 +124,29 @@ with an ellipsis. A cell with a `box` is how a page number gets a badge:
 right: {text: "{page}", style: badge, box: {background: "#16294D", padding: [4pt, 8pt], min-width: 30pt}}
 ```
 
+### Character Styles in Cells
+
+A piece of a line can have a character style of its own: write the piece in square brackets and follow it directly
+with a class in braces, and define the class under `styles.spans`, see *Themes*:
+
+```yaml
+header:
+  all:
+    left: "[Document: ]{.label}{docnumber}"
+    right: "[Page ]{.label}[{page}]{.number}"
+```
+
+The fields of every piece are filled in after the pieces are cut apart, so a piece may hold fields (`[{page}]` above),
+and the value of a field can never write a span. The line is still one line: the pieces follow each other, the width of
+the line is the sum of their widths, the cell aligns, shortens, and shares the width of the row by that width, white
+space is folded across the pieces (a leading or trailing space of the line is dropped, a run of spaces is one space),
+and a line that is too wide is cut from its end with an ellipsis that takes the style of the last piece that is kept. A
+piece with a panel (`background`) draws it behind its text. The height of the line and the baseline are those of the
+style of the cell, so a class that sets a much larger size needs a taller cell. Brackets without braces after them are
+written as they are, and a class that the theme does not define is an error (`PM0012`) at the line of the text, because
+a header or footer cell reads the classes of its page template (the classes of the theme and those that the template
+adds under its own `styles`).
+
 The `rule` has these keys:
 
 | Key | Meaning |
@@ -133,19 +156,20 @@ The `rule` has these keys:
 | `thickness` | The thickness, 0.1 to 50 points; the default is 0.75 for a single line and 3 for a double one |
 | `gap` | The gap between the two lines of a double rule; it is at most 80% of the thickness |
 | `offset` | The distance from the row to the rule, 0 to 200 points; the default is 3 (a cell rule: 2) |
+| `content-gap` | The space between the rule of a header or footer and the body, 0 to 200 points; the default is 3 |
 
 ### Rule Distance and Row Width
 
 By default the rule stands 3 points from its row (the bottom of a header row, the top of a footer row) and, like the
 row, is as wide as the content. Two keys change that. `rule: {offset: 10pt}` moves the rule to 10 points from the row;
-the room that the header or footer takes grows or shrinks with it, so the content never meets the rule. The 3 points
-on the content side of the rule stay. On the rule of a cell, `offset` replaces the 2 points between the cell and its
-rule. `inset` on the `header` or `footer` sets the row and its rule in from the content width by one length for both
-sides, or `{left: 6pt, right: 6pt}` for each side; a negative value reaches beyond the body text, for example
-`left: -6pt` lets a banner start 6 points left of the text. The cells share the width that is left, and the content
-does not move. The header and the footer have an inset each. An `offset` and an `inset` take absolute units (`pt`,
-`mm`, `cm`, `in`), an offset is from 0 to 200 points and an inset from -200 to 200 points; a percentage, `em`, or a
-value out of range is an error (`PM0012`).
+the room that the header or footer takes grows or shrinks with it, so the content never meets the rule. The 3 points on
+the content side of the rule stay unless `content-gap` changes them. On the rule of a cell, `offset` replaces the 2
+points between the cell and its rule. `inset` on the `header` or `footer` sets the row and its rule in from the content
+width by one length for both sides, or `{left: 6pt, right: 6pt}` for each side; a negative value reaches beyond the body
+text, for example `left: -6pt` lets a banner start 6 points left of the text. The cells share the width that is left,
+and the content does not move. The header and the footer have an inset each. An `offset` and an `inset` take absolute
+units (`pt`, `mm`, `cm`, `in`), an offset is from 0 to 200 points and an inset from -200 to 200 points; a percentage,
+`em`, or a value out of range is an error (`PM0012`).
 
 ```yaml
 header:
@@ -160,6 +184,24 @@ header:
 (or its `box` width), so `align: right` on a two-line cell makes the short line end where the long one does. A cell that
 says nothing lines up by its position (the left cell on the left, the center cell centered, the right cell on the
 right, a cell with a `box` centered in its padding). `justify` is not allowed.
+
+`content-gap` is the space between the rule and the body on the content side of the rule: below the rule of a header and
+above the rule of a footer. It is 3 points when it is not written; `rule: {content-gap: 0}` lets the body start at the
+rule and `rule: {content-gap: 12pt}` leaves 12 points. The room that the header or footer takes grows or shrinks with
+it, the rule itself does not move, and the key has no effect when the header or footer has no rule. It takes an absolute
+unit from 0 to 200 points (`PM0012` otherwise) and belongs to the rule of a header or footer: the rule of a cell and the
+rule of a `kind: rule` layer do not have it (an unknown key, `PM0013`). A key that is not written leaves the 3 points
+(the gap that a lower theme layer or the template it inherits wrote stays when the key is not written again), a value of
+`0` is a gap of zero, and a wrong value is reported with its file and line and is not used: the 3 points apply, also
+over a gap of a lower layer or of the inherited template, because the layers are merged key by key before the values are
+read.
+
+```yaml
+footer:
+  rule: {color: "#2F6B3A", thickness: 1pt, content-gap: 10pt}
+  all:
+    right: "Page {page}"
+```
 
 ### Vertical Alignment of Cells
 
@@ -227,7 +269,7 @@ A layer without an `id` cannot be changed by another theme. The keys of each kin
 | `text` | `text`, `style`, `align`, `valign`, `gap`, `background`, `padding`, `rotate`, `artifact`, `radius` |
 | `rule` | `style`, `color`, `thickness`, `gap` (as a header rule, but no `offset`: the `box` places the layer) |
 | `watermark` | The keys of `image` or of `text`; a text watermark is turned 45 degrees and is an artifact |
-| `signatories` | `groups`, `columns`, `title`, `title-style`, `anchors`, `padding`, `border` |
+| `signatories` | `groups`, `columns`, `title`, `title-style`, `anchors`, `padding`, `border`, `layout`, `rows` |
 
 ### Boxes
 
@@ -259,7 +301,11 @@ Fields are filled in. The entries are stacked, with `gap` points between them, i
 width of the box less its `padding` (one length, two, or four), and placed at the top, the middle, or the bottom
 (`valign`). Text that does not fit the box is cut, and a warning says so (`PM0022`): there is no automatic shrinking.
 The text of a layer is part of the document and is tagged as paragraphs, unless `artifact: true` marks it as decoration
-that assistive technology skips.
+that assistive technology skips. An entry may hold character styles, written `[text]` with a class in braces after it,
+as in a header cell (see *Character Styles in Cells*): the pieces are wrapped together as one paragraph, a line may hold
+several styles, and the layer reads the classes of its own template, which may add to those of the theme (see
+*Content Placement and Scoped Styles*). A list of maps in `text` is still a list of paragraphs; spans are how styles are
+mixed inside one.
 
 ```yaml
 - id: title

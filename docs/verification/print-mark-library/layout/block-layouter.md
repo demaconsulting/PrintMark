@@ -92,6 +92,9 @@ or a width that cannot be satisfied is a failure.
   runs give the same rows without accumulating diagnostics.
 - `BlockLayouter_Reset_AfterRun_ClearsListingNumbersAndReportedStyles`: after a run with a captioned listing and an
   unknown signatory style, a reset makes the listing number 1 again and the unknown style is reported again.
+- `BlockLayouter_Reset_AfterRun_ReportsAnUndefinedSpanClassAgain`: a span class that the theme does not define is
+  reported once for two uses in one run, the diagnostics are empty after a reset, and the class is reported once again
+  in the next run.
 - `BlockLayouter_Constructor_NullArguments_ThrowArgumentNullException`: null arguments are rejected.
 - `BlockLayouter_Layout_SubstitutedSymbols_AreReportedAsWarningOncePerSymbol`: a symbol replaced by a look-alike is
   reported once as a warning, like a character replaced by a question mark, and the emoji selector after it is not
@@ -232,3 +235,112 @@ or a width that cannot be satisfied is a failure.
   of the padding and the frame color of the table style: equal sides give the same rows, and a padding of 1, 2, 9, and
   12 points makes the header row 4 points higher and puts its text 1 point from the top and 12 from the left, and a
   frame color is on the lines of the table.
+- `BlockLayouter_Layout_LetterSpacing_WidensParagraphHeadingAndListMarkers`
+  (`PrintMark-BlockLayouter-LetterSpacingRuns`): a paragraph with 0.5 points, a heading of 20 points with `0.1em`, and
+  the marker of a list item with the body spacing are as wide as their text in the face plus the spacing of each
+  character, their runs carry the spacing, and the paragraph without the key has none.
+- `BlockLayouter_Layout_LetterSpacing_Paragraph_WrapsByTheSpacedWidth`: a paragraph of 120 words with 1 point of spacing
+  has more lines than without, every line is inside the content width, and the words are the same.
+- `BlockLayouter_Toc_LetterSpacing_IsPartOfEveryWidthAndLabelsStillEndAtTheEdge`
+  (`PrintMark-BlockLayouter-TocLetterSpacing`): with 0.5 points on the body every segment of every entry carries it, the
+  page label is as wide as its digit and the spacing, and every line ends exactly at the content width with and without
+  spacing.
+- `BlockLayouter_Layout_HeadingNumberGap_PutsTheTitleInAColumnAndHangsItsLines`
+  (`PrintMark-BlockLayouter-HeadingNumberGap`): with the gaps 28 and 40 the number is a row item at the left edge in
+  front of the title in the same element and on the same baseline, the title is at 28 or 40 points for depth 1 and 2,
+  and every line of a long title starts at 28 and fits the width that is left.
+- `BlockLayouter_Layout_HeadingNumberGap_NeverOverlapsAndKeepsEmptyTitlesAndNumbersWithoutGap`: a gap of 3 starts the
+  title after the number and one space, a heading without a title has only its number, without a gap the number is the
+  first word of the title, and a gap wider than the frame leaves the minimum width to the title.
+- `BlockLayouter_Toc_NumberGap_WidensTheNumberColumnAndNeverNarrowsIt` (`PrintMark-BlockLayouter-TocNumberGap`): with
+  the gaps 40 and 60 the title of level 1 starts 40 points and those of levels 2 and 3 60 points after the number, the
+  wrapped lines hang there, a gap of 2 changes nothing, and without the key the column is the widest number and 0.6 em.
+- `BlockLayouter_Layout_InlineCodeAbsoluteSize_IgnoresTheSurroundingSizeAndUsesTheColor`
+  (`PrintMark-BlockLayouter-InlineCodeSize`): with a size of 9 and a color the code spans of a heading of 30 points and
+  of a paragraph are 9 points in that color and the text around them is not; without a size they are 0.9 times the size
+  around them.
+- `BlockLayouter_Layout_InlineCodeBackground_IsDrawnBehindCodeSpansOnlyAndFallsBackToTheSurroundingPanel`
+  (`PrintMark-BlockLayouter-InlineCodeBackground`): with a background for inline code the code spans of a heading, a
+  paragraph (also in a span that has a panel), a list item, and a table cell carry that panel, no other run has one but
+  the span with its own, the code block line has none, and without the key a code span has no panel or the one of the
+  span around it.
+- `BlockLayouter_Layout_ListLineHeight_AppliesToItemParagraphsOnly` (`PrintMark-BlockLayouter-ListLineHeight`): with a
+  line height of 1.6 the paragraphs of a list item, of a nested list, and the row of an empty item are 1.6 times the
+  size high, the marker follows, the paragraph before the list keeps the body line height, and a theme without the key
+  keeps it everywhere.
+- `BlockLayouter_Layout_EmptyListItem_RowFollowsTheListLineHeightAndShowsItsMarker`
+  (`PrintMark-BlockLayouter-ListLineHeight`): an empty list item is a row 1.8 times the text size high with a list style
+  of 1.8 and as high as the body line without one, holds only its marker (`1.`) in the element of the label, at the top
+  of the row and on the baseline of that height.
+- `BlockLayouter_Layout_TextFidelityDefaultsRestated_IsIdenticalToNoKeys`
+  (`PrintMark-BlockLayouter-TextFidelityDefaults`): a theme that writes a letter spacing of 0, the scale and family of
+  inline code, the body line height for lists, and a character style that the text never names lays out a heading,
+  paragraph (with brackets and braces that are not spans), list, table, and code block with the
+  same rows (gaps, heights, positions, widths, sizes, and spacings) as the theme that writes none, and a theme with
+  another list line height does not.
+- `BlockLayouter_Layout_UnusedSpans_LayOutAsBefore` (`PrintMark-BlockLayouter-TextFidelityDefaults`): a document with
+  brackets, braces, a link, and odd marks lays out with the same rows with and without a theme that defines a character
+  style, and a document that uses the style differs.
+- `BlockLayouter_Layout_Span_AppliesItsStyleToItsTextOnly` (`PrintMark-BlockLayouter-SpanRuns`): a paragraph with a
+  tinted italic span, capitals at 50 percent of the size with a tenth of that size as spacing, and a bold span is cut
+  into segments of those styles in order with the words unchanged, the capitals uppercase, the segments before and after
+  the spans in the style of the body, and a line width that is the sum of the widths of its segments; a heading and a
+  table cell take the styles of their spans over their own.
+- `BlockLayouter_Layout_Span_InnerStyleWins` (`PrintMark-BlockLayouter-SpanRuns`): a span that sets regular weight and
+  upright slant inside strong and emphasized text is regular and upright while the rest of the text stays bold and
+  slanted, a link inside a span has the link color and its element, a span inside a link has the color of the span and
+  the link element, and a span with another family inside strong text has that family in bold.
+- `BlockLayouter_ApplySpan_StatedValuesReplaceAndOthersAreKept` (`PrintMark-BlockLayouter-SpanRuns`): a style that
+  states nothing gives the style around it, a relative size of 1.5 and a relative spacing of 0.2 give 15 and 3 points
+  for text of 10 points, an absolute size, a transform, colors, weight, and slant replace the ones around the text and
+  underline is kept, and spacings of 100 times the size and of -9 points are held to 50 and -5 points.
+- `BlockLayouter_Layout_Span_NextToFieldLikeBraces_KeepsTheBraces` (`PrintMark-BlockLayouter-SpanRuns`): `{title}` and a
+  span that holds `{version}` in one paragraph give the text with both braces and a bold segment for the span.
+- `BlockLayouter_Layout_Span_UnknownClass_IsReportedOncePerClass` (`PrintMark-BlockLayouter-SpanUnknownClass`): two uses
+  of an undefined class and one of another give one warning (`PM0036`) for each class, at the source and line of the
+  block that uses it, with the text drawn in the style around it and a defined class unreported.
+- `BlockLayouter_BuildSignatoryRows_Spans_StyleTitleHeadingAndEmptyText` (`PrintMark-BlockLayouter-SignatorySpans`): the
+  title, a group heading, and the empty text of a group (with a field of the metadata) are laid out in the styles of
+  their spans, a text without a span is one run, and a theme that lost its classes reports each class once and lays the
+  text out plain.
+- `BlockLayouter_BuildSignatoryRows_Stacked_RowsLinesAnchorsAndKeepTogether`
+  (`PrintMark-BlockLayouter-StackedSignerRows`): two signers (one without a role) give the heading and three rows for
+  the first (the signature and date lines, the name, the role) and two for the second, no table flow, two rules of 160
+  by 0.75 points in the line row with the anchors of the signer on their left ends, no signature field, one division of
+  the structure for each signer holding a paragraph for each row of text, rows that keep with the next but the last of
+  each signer, the space after the group heading above the first signer and the signer gap above the second, and no line
+  outside the width.
+- `BlockLayouter_BuildSignatoryRows_Stacked_RowTemplate_ExpandsFieldsAndDropsEmptyRows`
+  (`PrintMark-BlockLayouter-StackedSignerRows` and `-StackedRowOmission`): fields of the signer win over those of the
+  document and a field only the document has is read from it, a row whose fields all lack a value is left out (no
+  `MissingField` note, no diagnostic), a row of literal text and `{{x}}` stay, and a span makes its piece bold.
+- `BlockLayouter_BuildSignatoryRows_Stacked_RowEmptiness_LeavesOutOnlyRowsWithoutValueOrText`
+  (`PrintMark-BlockLayouter-StackedRowOmission`): of eight row templates, a signer without a role keeps the literal row,
+  the row of a name and an empty role, the two rows with a line (one of them with an empty field), and `{{x}}`, and
+  loses the row of literal text and an empty role, the row of a missing and an empty field, and the row whose only field
+  is white space; the signer with a role keeps all the rows with a value; no diagnostic is made.
+- `BlockLayouter_BuildSignatoryRows_Stacked_RuleVsUnderscore_Artifact` (`PrintMark-BlockLayouter-StackedLines`): a rule
+  is a box of the thickness and color of the line, 20 underscore widths or 50 points wide, at the baseline plus the drop
+  of the row, after the text; with the underscore style the same row has no box but two decoration texts in the color of
+  the line, of 20 underscores and of 50 points rounded to whole characters, as wide as they are measured, and the texts
+  of the row are not decoration.
+- `BlockLayouter_BuildSignatoryRows_Stacked_LettersSpacedBeyondTheUnderscore_KeepNonNegativeLines`
+  (`PrintMark-BlockLayouter-StackedLines`): with a letter spacing that cancels the underscore exactly and one that is
+  wider than the underscore, both line styles give lines whose widths are finite and not negative, a line without width
+  is not drawn, a rule in points keeps its length, and the underscore style writes at most the characters a line
+  names.
+- `BlockLayouter_BuildSignatoryRows_Stacked_WideRows_ShortenLinesWrapTextAndReport`
+  (`PrintMark-BlockLayouter-StackedLines`): lines of 400 and 200 points in a block of 300 shrink by the same factor and
+  end at the edge without a report; a row of text that is too wide by itself is reported once (`PM0032`); a row without
+  a line wraps into several lines of one group inside the width; a malformed field is a field error; and the alignment
+  of the row style centers a row with a line.
+- `BlockLayouter_BuildSignatoryRows_Stacked_SignatureField_ParentedToTheSignerDivision`
+  (`PrintMark-BlockLayouter-StackedLines`): with signature fields on there is one field for each signer, named by the
+  pattern, as wide as its line and as high as the theme, whose bottom is the top of the rule, parented to the division
+  of the signer, only on the first signature line; the row is higher than without fields, and the anchors are written
+  for the first line of each kind only.
+- `BlockLayouter_BuildSignatoryRows_EmptyText_AlignInsetAndColumns_PlaceTheText`
+  (`PrintMark-BlockLayouter-SignatoryEmptyTextArea`): the empty text is at the left edge without a setting, ends at the
+  right inset when aligned right, is centered, starts after the cell padding of the first column plus the inset when it
+  names two columns and ends before the cell padding of the last, columns that are not drawn give one warning (`PM0032`)
+  and the whole width, and the stacked layout ignores the columns.

@@ -52,18 +52,211 @@ internal sealed record AnchorStyle(bool Enabled, string Signature, string? Date,
 }
 
 /// <summary>
+///     How the signer blocks of a theme are arranged.
+/// </summary>
+internal enum SignatoryLayout
+{
+    /// <summary>One table row per signer, with a column for each field (the default).</summary>
+    Table,
+
+    /// <summary>One block of text rows per signer, written from row templates with signature and date lines in them.</summary>
+    Stacked
+}
+
+/// <summary>
+///     How a signature or date line of the stacked layout is drawn.
+/// </summary>
+internal enum SignatoryLineStyle
+{
+    /// <summary>A drawn rule (a filled thin rectangle, an artifact of the PDF file) just below the baseline of the row (the default).</summary>
+    Rule,
+
+    /// <summary>Underscore characters in the font of the row, drawn as an artifact so that assistive technology does not read them.</summary>
+    Underscore
+}
+
+/// <summary>
 ///     The line that a signature or a date is written on.
 /// </summary>
 /// <param name="Color">The color of the line.</param>
 /// <param name="Width">The thickness of the line in points.</param>
-/// <param name="Inset">The space between the edge of the cell and the end of the line, in points.</param>
-/// <param name="BottomGap">The space between the line and the bottom of the row, in points.</param>
-internal sealed record SignatoryLine(Rgb Color, double Width, double Inset, double BottomGap)
+/// <param name="Inset">The space between the edge of the cell and the end of the line, in points (table layout).</param>
+/// <param name="BottomGap">The space between the line and the bottom of the row, in points (table layout).</param>
+/// <param name="Style">How the line of the stacked layout is drawn.</param>
+/// <param name="Length">The length in points of a line token of a row template that gives no length of its own.</param>
+/// <param name="Drop">The distance in points of a drawn rule below the baseline of its row (stacked layout, rule style).</param>
+internal sealed record SignatoryLine(
+    Rgb Color,
+    double Width,
+    double Inset,
+    double BottomGap,
+    SignatoryLineStyle Style = SignatoryLineStyle.Rule,
+    double Length = 160,
+    double Drop = 1.5)
 {
     /// <summary>
     ///     Gets the default: a dark 0.75 pt line.
     /// </summary>
     public static SignatoryLine Default { get; } = new(new Rgb(0x33, 0x33, 0x33), 0.75, 4, 7);
+}
+
+/// <summary>
+///     Where and how the empty text of a group (printed when nobody is listed) is placed.
+/// </summary>
+/// <param name="Align">The alignment inside the area, or <see langword="null"/> for the alignment of the empty style.</param>
+/// <param name="InsetLeft">How far in points the area starts right of the left edge of the block (or of the first column).</param>
+/// <param name="InsetRight">How far in points the area ends left of the right edge of the block (or of the last column).</param>
+/// <param name="Columns">
+///     The fields of the first and the last column of the area (table layout), or <see langword="null"/> for the whole
+///     width; the stacked layout has no columns and ignores it.
+/// </param>
+internal sealed record SignatoryEmptyText(TextAlignment? Align = null, double InsetLeft = 0, double InsetRight = 0, IReadOnlyList<string>? Columns = null)
+{
+    /// <summary>
+    ///     Gets the fields of the first and the last column of the area: a private, read-only copy of the collection that
+    ///     was supplied, or <see langword="null"/> for the whole width.
+    /// </summary>
+    public IReadOnlyList<string>? Columns
+    {
+        get;
+        init => field = ThemeCollections.SnapshotOrNull(value, nameof(Columns));
+    } = ThemeCollections.SnapshotOrNull(Columns, nameof(Columns));
+
+    /// <summary>
+    ///     Gets the default: the alignment of the empty style across the whole width.
+    /// </summary>
+    public static SignatoryEmptyText Default { get; } = new();
+
+    /// <summary>
+    ///     Determines whether another value is the same, comparing the columns by content.
+    /// </summary>
+    /// <param name="other">The value to compare with.</param>
+    /// <returns><see langword="true"/> when every value is equal.</returns>
+    public bool Equals(SignatoryEmptyText? other) =>
+        other is not null
+        && Align == other.Align
+        && ThemeCollections.Normalize(InsetLeft) == ThemeCollections.Normalize(other.InsetLeft)
+        && ThemeCollections.Normalize(InsetRight) == ThemeCollections.Normalize(other.InsetRight)
+        && (Columns is null ? other.Columns is null : other.Columns is not null && Columns.SequenceEqual(other.Columns));
+
+    /// <summary>
+    ///     Gets a hash code that is consistent with <see cref="Equals(SignatoryEmptyText?)"/>: it covers the same values,
+    ///     normalized the same way, and the content of the columns.
+    /// </summary>
+    /// <returns>The hash code.</returns>
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(Align);
+        hash.Add(ThemeCollections.Normalize(InsetLeft));
+        hash.Add(ThemeCollections.Normalize(InsetRight));
+        hash.Add(Columns is null);
+        foreach (var column in Columns ?? [])
+        {
+            hash.Add(column);
+        }
+
+        return hash.ToHashCode();
+    }
+}
+
+/// <summary>
+///     Which line a token of a row template of the stacked layout asks for.
+/// </summary>
+internal enum SignatoryLineKind
+{
+    /// <summary>The line to sign on (<c>{signature-line}</c>).</summary>
+    Signature,
+
+    /// <summary>The line to date on (<c>{date-line}</c>).</summary>
+    Date
+}
+
+/// <summary>
+///     A line token of a row template: <c>{signature-line}</c>, <c>{date-line:44ch}</c>, or <c>{signature-line:120pt}</c>.
+/// </summary>
+/// <param name="Kind">Which line.</param>
+/// <param name="Characters">
+///     The length in characters (<c>ch</c>: that many underscores), or <see langword="null"/> when the length is in points.
+/// </param>
+/// <param name="Points">The length in points, or <see langword="null"/> when the token has no length of its own or it is in characters.</param>
+internal sealed record SignatoryLineToken(SignatoryLineKind Kind, int? Characters, double? Points)
+{
+    /// <summary>
+    ///     The most characters that a line may have.
+    /// </summary>
+    public const int MaxCharacters = 200;
+
+    /// <summary>
+    ///     The longest line in points that a token may ask for.
+    /// </summary>
+    public const double MaxPoints = 2000;
+
+    /// <summary>
+    ///     Tries to read the text between the braces of a token as a line token.
+    /// </summary>
+    /// <remarks>
+    ///     The name is <c>signature-line</c> or <c>date-line</c>, optionally followed by a colon and a length: a number with
+    ///     <c>ch</c> (characters, 1 to 200), or a number with <c>pt</c>, <c>mm</c>, <c>cm</c>, <c>in</c>, or no unit
+    ///     (points, 1 to 2000). Any other text is not a line token.
+    /// </remarks>
+    /// <param name="expression">The text between the braces. Must not be null.</param>
+    /// <param name="token">Receives the token when <paramref name="expression"/> is one.</param>
+    /// <param name="problem">Receives what is wrong with the length of a token whose name is right; <see langword="null"/> otherwise.</param>
+    /// <returns><see langword="true"/> when the name is a line name (the token is valid when <paramref name="problem"/> is null).</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="expression"/> is null.</exception>
+    public static bool TryParse(string expression, out SignatoryLineToken? token, out string? problem)
+    {
+        ArgumentNullException.ThrowIfNull(expression);
+
+        token = null;
+        problem = null;
+        var colon = expression.IndexOf(':', StringComparison.Ordinal);
+        var name = (colon < 0 ? expression : expression[..colon]).Trim();
+        var kind = name switch
+        {
+            "signature-line" => SignatoryLineKind.Signature,
+            "date-line" => SignatoryLineKind.Date,
+            _ => (SignatoryLineKind?)null
+        };
+        if (kind is null)
+        {
+            return false;
+        }
+
+        if (colon < 0)
+        {
+            token = new SignatoryLineToken(kind.Value, null, null);
+            return true;
+        }
+
+        var length = expression[(colon + 1)..].Trim();
+        if (length.EndsWith("ch", StringComparison.Ordinal))
+        {
+            if (int.TryParse(length[..^2].Trim(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var characters)
+                && characters is >= 1 and <= MaxCharacters)
+            {
+                token = new SignatoryLineToken(kind.Value, characters, null);
+                return true;
+            }
+
+            problem = $"The length '{length}' of '{{{name}}}' must be a whole number of characters from 1 to {MaxCharacters} followed by ch (for example 44ch).";
+            return true;
+        }
+
+        if (Length.TryParse(length, out var parsed) && parsed.Unit is not (LengthUnit.Percent or LengthUnit.Em))
+        {
+            var points = parsed.ToPoints(0);
+            if (points is >= 1 and <= MaxPoints)
+            {
+                token = new SignatoryLineToken(kind.Value, null, points);
+                return true;
+            }
+        }
+
+        problem = $"The length '{length}' of '{{{name}}}' must be from 1pt to {MaxPoints.ToString(System.Globalization.CultureInfo.InvariantCulture)}pt in points, millimeters, centimeters, or inches (such as 120pt or 5cm), or a number of characters such as 44ch.";
+        return true;
+    }
 }
 
 /// <summary>
@@ -155,6 +348,45 @@ internal sealed record SignatoryStyle
     /// </summary>
     public SignatureFieldStyle Fields { get; init; } = SignatureFieldStyle.Default;
 
+    /// <summary>
+    ///     Gets how the signers are arranged: as a table (the default) or as stacked blocks of rows.
+    /// </summary>
+    public SignatoryLayout Layout { get; init; } = SignatoryLayout.Table;
+
+    /// <summary>
+    ///     Gets the row templates of one signer block of the stacked layout (see <see cref="SignatoryLineToken"/> for the line
+    ///     tokens). The style keeps its own read-only copy of the collection that was supplied.
+    /// </summary>
+    /// <exception cref="ArgumentNullException">Thrown when the value that is set is null.</exception>
+    public IReadOnlyList<string> Rows
+    {
+        get;
+        init => field = ThemeCollections.Snapshot(value, nameof(Rows), 0);
+    } = DefaultRows;
+
+    /// <summary>
+    ///     Gets the name of the block style of the rows of the stacked layout.
+    /// </summary>
+    public string RowStyle { get; init; } = "body";
+
+    /// <summary>
+    ///     Gets the space in points between two signer blocks of the stacked layout.
+    /// </summary>
+    public double SignerGap { get; init; } = 14;
+
+    /// <summary>
+    ///     Gets where and how the empty text of a group is placed.
+    /// </summary>
+    public SignatoryEmptyText EmptyText { get; init; } = SignatoryEmptyText.Default;
+
+    /// <summary>
+    ///     The row templates of a theme that says nothing about them: an immutable list that every default style shares.
+    /// </summary>
+    private static readonly IReadOnlyList<string> DefaultRows = ThemeCollections.Snapshot<string>(
+        ["{signature-line} {date-line}", "{name}", "{role}", "{company}"],
+        nameof(DefaultRows),
+        0);
+
 
     /// <summary>
     ///     The groups of a theme that says nothing about them: an immutable list that every default style shares.
@@ -198,27 +430,55 @@ internal sealed record SignatoryStyle
         && Groups.SequenceEqual(other.Groups)
         && Columns.SequenceEqual(other.Columns)
         && ColumnHeaders == other.ColumnHeaders
-        && Math.Abs(RowHeight - other.RowHeight) < 1e-9
+        && ThemeCollections.Normalize(RowHeight) == ThemeCollections.Normalize(other.RowHeight)
         && GroupHeadingStyle == other.GroupHeadingStyle
         && EmptyStyle == other.EmptyStyle
         && Line == other.Line
         && RepeatHeadings == other.RepeatHeadings
         && Anchors == other.Anchors
-        && Fields == other.Fields;
+        && Fields == other.Fields
+        && Layout == other.Layout
+        && Rows.SequenceEqual(other.Rows)
+        && RowStyle == other.RowStyle
+        && ThemeCollections.Normalize(SignerGap) == ThemeCollections.Normalize(other.SignerGap)
+        && EmptyText.Equals(other.EmptyText);
 
     /// <summary>
-    ///     Gets a hash code that is consistent with <see cref="Equals(SignatoryStyle?)"/>.
+    ///     Gets a hash code that is consistent with <see cref="Equals(SignatoryStyle?)"/>: it covers every value that
+    ///     the comparison covers, normalized the same way, and the content of the lists.
     /// </summary>
     /// <returns>The hash code.</returns>
     public override int GetHashCode()
     {
         var hash = new HashCode();
         hash.Add(Title);
-        hash.Add(Groups.Count);
-        hash.Add(Columns.Count);
-        hash.Add(RowHeight);
-        hash.Add(Anchors);
+        foreach (var group in Groups)
+        {
+            hash.Add(group);
+        }
+
+        foreach (var column in Columns)
+        {
+            hash.Add(column);
+        }
+
+        hash.Add(ColumnHeaders);
+        hash.Add(ThemeCollections.Normalize(RowHeight));
+        hash.Add(GroupHeadingStyle);
+        hash.Add(EmptyStyle);
         hash.Add(Line);
+        hash.Add(RepeatHeadings);
+        hash.Add(Anchors);
+        hash.Add(Fields);
+        hash.Add(Layout);
+        foreach (var row in Rows)
+        {
+            hash.Add(row);
+        }
+
+        hash.Add(RowStyle);
+        hash.Add(ThemeCollections.Normalize(SignerGap));
+        hash.Add(EmptyText);
         return hash.ToHashCode();
     }
 }

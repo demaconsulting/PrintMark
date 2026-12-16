@@ -27,8 +27,14 @@ links, signatories, the revision history, attachments, PDF/A, and custom fonts) 
 that compile a project that is written to a scratch folder (or Markdown text) and read the PDF file back. The scenarios
 are in `PrintMarkLibraryFeatureTests.cs`; the scenarios of signatories, signature fields, and the revision history are
 in the classes `SignatoryTests.cs` and `SignatureFieldTests.cs` of the Layout folder, whose tests carry the system
-prefix `PrintMarkLibrary_` and use only the public API. A system requirement cites only tests with the prefix
-`PrintMarkLibrary_`; the tests of a subsystem or a unit (for example the page-flow, themed-project, and
+prefix `PrintMarkLibrary_` and use only the public API. The scenarios of the text fidelity features (letter spacing, the
+gap between a number and its title, inline code and list typography, the content gap of the rules, character styles,
+the stacked layout of the signatories, their restated defaults, and the maintenance procedure sample) are in
+`PrintMarkLibraryTextFidelityTests.cs`, with those of `PrintMarkLibraryFeatureTests.cs` that belong to the same
+requirements. The scenarios of the themed-project features (the furniture, rules, and mirrored frame of a sample theme,
+the section field, page templates of parts, heading numbers, kerning, and custom fonts) are in
+`PrintMarkLibraryLayoutTests.cs`. A system requirement cites only tests with the
+prefix `PrintMarkLibrary_`; the tests of a subsystem or a unit (for example the page-flow and the
 PDF/A-and-attachment scenarios of the Layout and Rendering areas) are never cited from here, and they are named in the
 verification documents of the subsystem and the unit.
 
@@ -452,6 +458,255 @@ reads the PDF file back.
   A theme that writes every table option at its default (borders `horizontal`, padding `[3, 5, 3, 5]`, `valign: top`,
   `stripe-start: even`, `width: 100%`, the frame color of the lines, and no transform) produces for a document with a
   table, a signatories part, and a revision history a file whose bytes equal those of the theme that writes none.
+- `PrintMarkLibrary_LetterSpacing_Style_WidensLinesAndKeepsText` (`PrintMark-Lib-LetterSpacing`): A theme with a letter
+  spacing of 0.5 points on the body (which the table follows), 0.1 em on the first-level heading, and 1 point on the
+  footer text gives a paragraph, a table cell, a heading, and a footer text whose extent from the first glyph to the
+  last is wider by the spacing of every character but the last (0.5 points, 0.1 times the heading size, 1 point), the
+  same words on every page as for the same document without spacing, a line that stays inside the margins, and no
+  finding of the accessibility checker.
+- `PrintMarkLibrary_LetterSpacing_TableCells_AreWidened` (`PrintMark-Lib-LetterSpacing-TableCells`): A table style with
+  1 point of letter spacing widens the cell "Pippin" and the header cell "Weight" by 5 points each (the spacing of every
+  character but the last), leaves the words of the table as they are, and leaves nothing for the accessibility checker.
+- `PrintMarkLibrary_LetterSpacing_Captions_AreWidened` (`PrintMark-Lib-LetterSpacing-Captions`): A caption style with 1
+  point of letter spacing widens the caption of a table ("Apple sizes", 10 points) and of a figure ("The red square", 13
+  points), leaves the words of the document as they are, and leaves nothing for the accessibility checker.
+- `PrintMarkLibrary_LetterSpacing_ContentsEntries_AreWidened` (`PrintMark-Lib-LetterSpacing-Contents`): A contents part
+  whose entry style has 1 point of letter spacing and whose title style has 2 points widens the entry "Alpha Grove" by
+  10 points and the title "Contents" by 14 points, ends the entry inside the right margin (540 points), and leaves the
+  words of the contents (without their leader dots) and the accessibility result as they are.
+- `PrintMarkLibrary_LetterSpacing_HeaderAndFooter_AreWidened` (`PrintMark-Lib-LetterSpacing-HeaderFooter`): A furniture
+  style with 1 point of letter spacing widens the header cell "Orchard Lane" by 11 points and the footer cell "Plot
+  Notes" by 9 points, and leaves the body text exactly as wide as without the key.
+- `PrintMarkLibrary_LetterSpacing_TextLayer_IsWidened` (`PrintMark-Lib-LetterSpacing-PageLayers`): A text layer of a
+  page template whose style has 2 points of letter spacing is wider by 30 points (15 characters) than the same layer
+  without it, with the same words in the file.
+- `PrintMarkLibrary_LetterSpacing_Negative_TightensTheText` (`PrintMark-Lib-LetterSpacing-Negative`): A body style with
+  -0.5 points of letter spacing makes a sentence of 23 characters 11 points narrower, puts more words of a long
+  paragraph on a line (fewer lines than without the key), and leaves the words and the accessibility result as they are.
+- `PrintMarkLibrary_LetterSpacing_WrappedLines_StayInsideTheMargins` (`PrintMark-Lib-LetterSpacing-Wrapping`): A long
+  paragraph set with 2 points of letter spacing has more lines than the same paragraph without it, every line starts at
+  or right of the left margin and ends at or left of the right margin (72 and 540 points), and the words are the same in
+  the same order.
+- `PrintMarkLibrary_LetterSpacing_JustifiedLines_ReachTheRightMargin` (`PrintMark-Lib-LetterSpacing-Justification`): A
+  justified paragraph with 1.5 points of letter spacing has every line but the last ending at the right margin less the
+  spacing after its last character (538.5 points, within 0.6 points), no line beyond 540 points, and a short last line.
+- `PrintMarkLibrary_LetterSpacing_ExtractedText_IsUnchanged` (`PrintMark-Lib-LetterSpacing-Extraction`): A theme with
+  letter spacing on the body, the first-level heading, and the furniture gives the same extracted text of the whole
+  document, the same structure elements with their text, and the same outline titles as the theme without it, the
+  sentence "Pear trees bloom early." can be found in the text, and the accessibility checker reports nothing.
+- `PrintMarkLibrary_LetterSpacing_Code_KeepsItsGrid` (`PrintMark-Lib-LetterSpacing-Code`): With 1 point of letter
+  spacing on the body, a code block has the same extent as without the key and the paragraph before it is 20 points
+  wider.
+- `PrintMarkLibrary_LetterSpacing_InlineCode_FollowsTheSurroundingText` (`PrintMark-Lib-LetterSpacing-InlineCode`): With
+  1 point of letter spacing on the body, the code span "pear" in a sentence is 3 points wider (four characters) than
+  without the key, and the words are the same.
+- `PrintMarkLibrary_NumberGap_Headings_StartTextAtColumn` (`PrintMark-Lib-NumberGap`): With the gaps 36 and 52 points
+  for the headings, the number of a first-level heading stands at the left margin (72 points) and its title 36 points
+  from it, and the title of every second-level heading (numbers 1.1 to 1.10) starts 52 points from the margin.
+- `PrintMarkLibrary_NumberGap_LongTitle_HangsAtTheColumn` (`PrintMark-Lib-NumberGap-Hanging`): A second-level title of
+  thirty words with a gap of 52 points has more than two lines, and every line of it, the first and the hanging ones,
+  starts 52 points from the left margin.
+- `PrintMarkLibrary_NumberGap_ContentsEntries_StartTextAtColumn` (`PrintMark-Lib-NumberGap-Contents`): With the contents
+  gaps 40 and 60 points, the title of a first-level entry starts 40 points from the margin and the titles of the
+  second-level entries (also "1.10") start 14 plus 60 points from it.
+- `PrintMarkLibrary_NumberGap_HeadingsAndOutline_AreReadAsBefore` (`PrintMark-Lib-NumberGap-ReadingOrder`): With gaps
+  for the headings and the contents, the heading elements read "1 Alpha Grove" and the same texts as for the document
+  without gaps, the bookmarks of the outline are those of the document without gaps, the text of the file is the same
+  (apart from the leader dots of the contents), and the accessibility checker reports nothing.
+- `PrintMarkLibrary_NumberGap_HeadingGapBelowMinimum_KeepsTheTitleClearOfTheNumber`
+  (`PrintMark-Lib-NumberGap-HeadingMinimum`): With a heading gap of 1 point, the titles of the headings numbered 1.1,
+  1.2, and 1.10 (one and two digits) start to the right of their numbers by more than a point and exactly where they
+  start in the document without a gap, and the words of the file are the same.
+- `PrintMarkLibrary_NumberGap_ContentsGapBelowMinimum_KeepsTheTitlesClearOfTheWidestNumber`
+  (`PrintMark-Lib-NumberGap-ContentsMinimum`): With a contents gap of 1 point, the titles of the entries numbered 1.1,
+  1.2, and 1.10 start in one column, which is 0.6 times the font size right of the widest number (1.10) and where the
+  titles start in the document without a gap, and the words of the file are the same.
+- `PrintMarkLibrary_InlineCode_AbsoluteSize_IsKeptWhateverTheSurroundingSize`
+  (`PrintMark-Lib-InlineCodeAndListTypography`): A theme with an inline code size of 8 points sets the code span of a
+  heading and of a paragraph at 8 points while the text around them keeps its size (the heading is larger than 8
+  points), and the words are as they are.
+- `PrintMarkLibrary_InlineCodeAndLists_SizeAndLineHeight_AreApplied` (`PrintMark-Lib-InlineCodeAndListTypography`,
+  `PrintMark-Lib-InlineCodeAndListTypography-ListLineHeight`): A theme with an inline code size of 8 points and a list
+  line height of 1.8 sets the code span of a heading and of a paragraph at 8 points while the text around them keeps its
+  size (without the keys the code spans are 0.9 times the size around them), gives the wrapped lines of a list item a
+  pitch of 11 times 1.8 points (11 times 1.45 without the key, which is also the line height of the paragraph above the
+  list), and leaves the words of the document and the accessibility result as they are.
+- `PrintMarkLibrary_InlineCode_Scale_FollowsTheSurroundingSize` (`PrintMark-Lib-InlineCodeAndListTypography-Scale`): A
+  scale of 0.7 sets the code span of the heading and of the paragraph at 0.7 times the size of the text around it (two
+  different sizes), the text around it keeps its size, and a document without the key sets them at 0.9 times.
+- `PrintMarkLibrary_InlineCode_Color_IsTheColorOfTheCodeSpans` (`PrintMark-Lib-InlineCodeAndListTypography-Color`): An
+  inline code color of `#1F4D2B` is the fill color of the glyphs of both code spans and of no glyph around them, and a
+  document without the key draws a code span in the color of the text around it.
+- `PrintMarkLibrary_InlineCode_Background_IsAPanelBehindTheCodeSpan`
+  (`PrintMark-Lib-InlineCodeAndListTypography-Background`): An inline code background of `#E8EEF4` puts a panel of that
+  color behind the code span "pear" (from its left edge to its right edge) and behind a code span inside a character
+  style, and the same document without the key has no panel of that color, while the code span inside the character
+  style stays on the panel of that style (`#EEF3FB`).
+- `PrintMarkLibrary_ContentGap_RuleContentGap_MovesBodyUp` (`PrintMark-Lib-ContentGap`): Over three pages, a header and
+  a footer rule with a content gap of 0 and of 14 points leave both rules where they were and put the first body line 3
+  points nearer and 11 points farther from the header rule than the default of 3 points, and every body line stops above
+  the footer rule by at least the gap.
+- `PrintMarkLibrary_ContentGap_FooterRule_KeepsTheBodyAbove` (`PrintMark-Lib-ContentGap-Footer`): Over three pages, a
+  footer rule with a content gap of 14 points keeps every body line above the footer rule by at least 14 points, leaves
+  the footer rule where it was, and leaves the first body line of every page where it is without the key.
+- `PrintMarkLibrary_TextFidelity_DefaultsRestated_IsByteIdenticalToNoKeys` (`PrintMark-Lib-TextFidelityDefaults`): A
+  theme that writes a letter spacing of 0 on every style that takes it, the scale and family of inline code, the body
+  line height for the lists, a content gap of 3 points on the rules, the table layout with the built-in rows, row style,
+  signer gap, rule line, and an empty text without placement for the signatories, and a character style that the
+  document never names produces, for a document with a contents part, numbered headings, code spans, brackets and braces
+  that are not spans, a list, a table, a code block, a header and footer with rules, and a signatories part, a file
+  whose bytes equal those of the theme that writes none, and neither file has a character spacing operator.
+- `PrintMarkLibrary_TextFidelity_ContentsNumberGapRestated_IsByteIdenticalToNoKeys`
+  (`PrintMark-Lib-TextFidelityDefaults-NumberGaps`): A theme with numbered headings and a contents gap of 0 produces,
+  for a document with a contents part and sections up to the number 1.10, a file whose bytes equal those of the theme
+  without the contents gap. (A heading gap that states no more than the number needs puts the title where it is without
+  a gap, which `PrintMarkLibrary_NumberGap_HeadingGapBelowMinimum_KeepsTheTitleClearOfTheNumber` proves by position; the
+  number of such a heading is drawn as a column of its own, so that file is not asserted byte for byte.)
+- `PrintMarkLibrary_TextFidelity_StackedDefaultsRestated_IsByteIdenticalToNoKeys`
+  (`PrintMark-Lib-TextFidelityDefaults-StackedSignatories`): A theme with the stacked layout and every stacked key at
+  its default (the four built-in row templates, row style `body`, signer gap 14, a rule line of 160 points with a drop
+  of 1.5, color `#333333`, and width 0.75, and an empty text without placement) produces, for a signatories part with
+  two signers (one without a role or a company) and an empty group, a file whose bytes equal those of the theme that
+  states the layout only.
+- `PrintMarkLibrary_TextFidelity_WithoutLetterSpacing_WritesNoCharacterSpacing`
+  (`PrintMark-Lib-TextFidelityDefaults-NoCharacterSpacing`): A document with a heading, a span, a code span, and a code
+  block has no character spacing operator on its page with no letter spacing and with a letter spacing of 0 (and the two
+  files are equal byte for byte), and has one when a character style states 1 point.
+- `PrintMarkLibrary_StackedSignatories_PartAndCoverLayer_HaveRowsLinesAnchorsAndNoAccessibilityIssues`
+  (`PrintMark-Lib-StackedSignatories`, `PrintMark-Lib-StackedSignatories-Anchors`): A theme with the stacked layout,
+  underscore lines, a bold blue label class, row templates with a span, two line tokens, `{name}, {role}`, and the
+  company of the document, and a cover layer with rows of its own reads, in the part, "Authors Signed: Date: Ann Author,
+  Writer Orchard Lane Cooperative ..." with the signer who has no role showing "Sam Second," with the comma of the
+  template, has the anchors `\s1\` to `\s3\` and `\d1\` to `\d3\`, a division and a form element (the signature field)
+  in the structure, no table, no underscore in any element, and a bold blue "Signed:"; the cover has the two signers of
+  its approvers group with an underscore line of about 150 points each and the signature anchors only (its rows have no
+  date line); the file has no diagnostic and no accessibility finding.
+- `PrintMarkLibrary_StackedSignatories_RowTemplates_ExpandFieldsOfSignerAndDocument`
+  (`PrintMark-Lib-StackedSignatories-RowTemplates`): Rows `[Name:]{.label} {name}, {role}` and `{company}`, a document
+  company, and two signers (one with a role and a company, one with a name only) read "Approvers Name: Ann, Writer
+  Signer Co Name: Bob, Document Co": the company of the signer wins over that of the document, a signer without it gets
+  the company of the document, the label is bold and the name is not, and the accessibility checker reports nothing.
+- `PrintMarkLibrary_StackedSignatories_Lines_AreRulesOrUnderscoresOfTheStatedLength`
+  (`PrintMark-Lib-StackedSignatories-Lines`): For the rows `{signature-line:120pt} {date-line:5cm}`, `{signature-line}`,
+  and `{signature-line:20ch}` the rule style draws four rules of 120, 141.7, and 160 points and one of 20 underscore
+  widths of the row font, and the underscore style draws no rule and rows of underscores whose counts are those lengths
+  divided by the width of an underscore to the nearest character, and exactly 20 for `20ch`.
+- `PrintMarkLibrary_StackedSignatories_RowsWithoutValues_AreLeftOut` (`PrintMark-Lib-StackedSignatories-OmittedRows`):
+  With the rows `{name}`, `{role}`, and `{company}` and a signer gap of 20 points, three signers (all fields, a name
+  only, a name and a role) give the lines "Ann Writer Acme Bob Cy Chair" after the headings, the three rows of the first
+  signer a pitch apart, the next signer one pitch plus 20 points below the last row of the one before, and no space for
+  a row that is left out.
+- `PrintMarkLibrary_StackedSignatories_BlockThatDoesNotFit_MovesWholeToTheNextPage`
+  (`PrintMark-Lib-StackedSignatories-PageBlocks`): Thirty signers with four rows each need three or more pages, and for
+  every signer the name, the role, the company, and both anchors are on one page (a block that does not fit below the
+  previous one is on the next page as a whole), and the accessibility checker reports nothing.
+- `PrintMarkLibrary_StackedSignatories_BlockTallerThanAPage_SplitsWithoutLosingText`
+  (`PrintMark-Lib-StackedSignatories-TallBlocks`): A signer with a note of 1500 words (more than two pages of lines) has
+  the note continued over three pages where it stops fitting, with the words w1 to w1500 in order in the text of the
+  pages (page footers aside), the row after the note ("Writer") on the last page, and no diagnostic.
+- `PrintMarkLibrary_StackedSignatories_Anchors_AreOnTheLinesOfEachSigner` (`PrintMark-Lib-StackedSignatories-Anchors`):
+  With the anchors `\sig{n}\` and `\dat{n}\`, three signers have each of the six anchors exactly once, in signer order,
+  the first signature anchor starts at the left end of the first rule, no anchor is in the structure, and the same
+  document with `enabled: false` has no anchor of either pattern.
+- `PrintMarkLibrary_SignatureFields_StackedLayout_AreAboveTheLinesAndAccessible`
+  (`PrintMark-Lib-StackedSignatories-SignatureFields`): With a rule line and with an underscore line a stacked part with
+  signature fields writes three fields of the height of the theme named `Signature1` to `Signature3`, reads "Person 1
+  Role Person 2 Role Person 3 Role" in the structure without the lines or anchors (six drawn rules in the rule style),
+  has the anchors, and has no diagnostic and no accessibility finding.
+- `PrintMarkLibrary_StackedSignatories_WideRow_ShortensItsLines` (`PrintMark-Lib-StackedSignatories-LineShortening`): A
+  row with lines of 400 and 200 points in a block 468 points wide draws two rules that are shorter than asked, in the
+  proportion 2 to 1, with the last ending at the right margin (540 points), and no diagnostic.
+- `PrintMarkLibrary_StackedSignatories_RowWiderThanTheBlock_IsReported`
+  (`PrintMark-Lib-StackedSignatories-RowOverflow`): A row whose text is wider than the block without its line gives
+  exactly one diagnostic above information, a warning `PM0032` that names the row and says it is wider than the block,
+  and the text of the row is on the page.
+- `PrintMarkLibrary_StackedSignatories_Structure_HasTheRowsInReadingOrderAndNoLines`
+  (`PrintMark-Lib-StackedSignatories-Structure`): Two signers (a name and a role, and a name only) with an underscore
+  line row, a name row, and a role row have two division elements and paragraphs "Ann", "Writer", and "Bob" in that
+  order, no element with an underscore or an anchor, no table, and no accessibility finding.
+- `PrintMarkLibrary_StackedSignatories_WrongValues_AreReportedWithFileAndLine`
+  (`PrintMark-Lib-StackedSignatories-WrongValues`): A theme with a layout that is neither table nor stacked, a row with
+  a line length of 0 characters, an empty row, a row with an undefined class, a negative signer gap, a line style that
+  is neither rule nor underscore, a line length of 0, a drop of 99, an empty-text alignment that is not an alignment, a
+  negative inset, and one empty-text column gives eleven errors `PM0012`, each with the theme file and the line of its
+  value (lines 3, 5, 6, 7, 8, 10, 11, 12, 14, 15, and 16), and an empty list of rows is one error at line 3 of its file.
+- `PrintMarkLibrary_StackedSignatories_TableLayout_IsUnchangedByTheStackedKeys`
+  (`PrintMark-Lib-StackedSignatories-TableLayout`): A theme with `layout: table` and non-default rows, row style, signer
+  gap, and line style, length, and drop produces, for a signatories part, a table in the structure and a file whose
+  bytes equal those of the theme that states none of them.
+- `PrintMarkLibrary_SignatoryEmptyText_AlignAndColumns_PlaceTheText` (`PrintMark-Lib-SignatoryEmptyText`): An empty
+  group with `"[None]{.ph} needed"` is at the left edge of the block without a setting, ends 20 points from the right
+  edge when it is aligned right with that inset, lies between the text of the role and signature columns when it names
+  them, and is centered in the block less an inset of 40 points in the stacked layout, with the span kept and no
+  accessibility finding.
+- `PrintMarkLibrary_SignatoryEmptyText_TableLayoutCenter_IsCenteredInsideTheInsets`
+  (`PrintMark-Lib-SignatoryEmptyText`): In the table layout an empty group aligned to the center with an inset of 20
+  points on the left and 60 on the right has the middle of its text in the middle of the block less those insets, its
+  text starts right of the left inset and ends left of the right inset (within the 468 points of the block), the same
+  group without a setting starts at the left edge of the block, and the accessibility checker reports nothing.
+- `PrintMarkLibrary_CharacterStyles_HeadingsParagraphsAndListItems_ApplyTheirClass` (`PrintMark-Lib-CharacterStyles`): A
+  heading, a paragraph (also inside strong text), and a list item with spans of an italic blue class, a bold class, and
+  a capitals class at 85 percent of the size read "Notes ON spans", "Fill the field in bold nested now.", and "A list
+  item here" without a marker, draw "ON" at 85 percent of the heading size, the italic class in blue italic glyphs (bold
+  italic inside strong text), the bold class in bold glyphs, the text around them unchanged, give a heading and a
+  paragraph element with those words in the structure, and leave nothing for the accessibility checker.
+- `PrintMarkLibrary_CharacterStyles_TableCells_ApplyTheirClass` (`PrintMark-Lib-CharacterStyles-TableCells`): A table
+  with the cells `[Pippin]{.label}` and `[120]{.ph} g` draws "Pippin" bold, "120" in blue and not the "g" after it,
+  reads the cells "Pippin" and "120 g" in the structure without a marker, and leaves nothing for the accessibility
+  checker.
+- `PrintMarkLibrary_CharacterStyles_Captions_ApplyTheirClass` (`PrintMark-Lib-CharacterStyles-Captions`): The caption of
+  a table `Apple [sizes]{.label}` and of a figure `Red [square]{.label} here` read "Table 1: Apple sizes" and "Figure 1:
+  Red square here" without a marker, with "sizes" and "square" in bold glyphs and the other words of the captions not,
+  and the file has no accessibility finding.
+- `PrintMarkLibrary_CharacterStyles_HeaderAndFooterCells_ApplyTheirClass`
+  (`PrintMark-Lib-CharacterStyles-HeaderFooterCells`): A header cell `[Document: ]{.label}{docnumber}` and a footer cell
+  `{company} - [draft]{.caps}` on a furniture style of 9 points read "Document: HL-100" and "Acme - DRAFT" with no
+  marker, draw the label in bold glyphs and the number not, draw all of the header text at 9 points and the capitals at
+  85 percent of it (7.65 points), draw "Acme" and "DRAFT" in the same color, keep the furniture out of the structure
+  elements, and leave nothing for the accessibility checker.
+- `PrintMarkLibrary_CharacterStyles_TextLayers_ApplyTheirClass` (`PrintMark-Lib-CharacterStyles-TextLayers`): A text
+  layer `Layer [text]{.ph} and [more]{.label}` reads "Layer text and more" with no marker, draws "text" in blue and
+  "more" in bold glyphs and "Layer" in neither, and leaves nothing for the accessibility checker.
+- `PrintMarkLibrary_CharacterStyles_SignatoryTexts_ApplyTheirClass` (`PrintMark-Lib-CharacterStyles-SignatoryTexts`): A
+  theme title `[Approval]{.label} sheet`, a group heading `[Authors]{.label} here`, and an empty text `[None]{.dim} yet`
+  give a level-1 heading element that reads "Approval sheet", "Approval" and "Authors" in italic blue glyphs and "sheet"
+  and "here" not, and "None" in italic glyphs, with no marker in the text of the file; a part that states the title
+  `[Sign]{.label} off` gives a heading that reads "Sign off" with "Sign" styled and "off" not; a part title with a class
+  that the theme does not define (`[Oops]{.ghost} off`) gives exactly one diagnostic above information, a warning
+  `PM0036` that names the class, and a heading that reads "Oops off" without the style.
+- `PrintMarkLibrary_CharacterStyles_MarkdownFurnitureAndLayers_MixStylesInLine`
+  (`PrintMark-Lib-CharacterStyles-MixedStyles`, `PrintMark-Lib-CharacterStyles-Panels`): A theme with a bold label
+  class, a tinted italic class on a panel, and a capitals class at 85 percent of the size with a spacing sets spans in a
+  heading, a paragraph (also inside strong text), a table cell, the cells of the header, and a text layer in the font,
+  color, size, and spacing of their classes (the glyphs of the file say so), draws the three panels (paragraph, header,
+  and layer) behind their text, reads in the structure as "Fill the field in bold nested now and keep {title} braces."
+  with no marker, and leaves nothing for the accessibility checker.
+- `PrintMarkLibrary_CharacterStyles_Panels_AreDrawnBehindTheText` (`PrintMark-Lib-CharacterStyles-Panels`): A span with
+  a panel and, inside it, a span of a class with `background: none` draw a panel behind the text before and after the
+  inner span, none behind the inner text, and none behind the plain words after the span.
+- `PrintMarkLibrary_CharacterStyles_Spans_PdfUa_ReadingOrder` (`PrintMark-Lib-CharacterStyles-ReadingOrder`): A
+  justified document with spans in a paragraph, a list item, and a table cell reads, in the extracted text and in the
+  structure elements, exactly as the same document without markers, draws bold glyphs and writes character spacing for
+  the spans, and leaves nothing for the accessibility checker.
+- `PrintMarkLibrary_CharacterStyles_LookAlikes_StayText` (`PrintMark-Lib-CharacterStyles-LookAlikes`): A paragraph with
+  a bracket, braces, and `{title}`, and one with an empty pair of brackets, a space before the braces, a class `.1x`,
+  and an escaped bracket read exactly as written (with the backslashes of the escapes gone), no glyph of the page is
+  bold, no diagnostic above information is reported, and the accessibility checker reports nothing.
+- `PrintMarkLibrary_CharacterStyles_UnknownClass_IsReported` (`PrintMark-Lib-CharacterStyles-UnknownClass`): Two spans
+  of a class that the theme does not define in a paragraph are one warning (`PM0036`) with the file and line of the
+  paragraph and are drawn as plain text beside a span of a defined class, which is bold.
+- `PrintMarkLibrary_CharacterStyles_UnknownClassInTheme_IsAnErrorWithFileAndLine`
+  (`PrintMark-Lib-CharacterStyles-UnknownClassInTheme`): A theme that names an undefined class in a group heading of the
+  signatories (line 7), in a header cell (line 11), and in a footer cell (line 13) gives three errors `PM0012`, each
+  with the theme file and the line of its text.
+- `PrintMarkLibrary_MaintenanceProcedureSample_Compile_ShowsTheTextFidelityFeatures`
+  (`PrintMark-Lib-MaintenanceProcedureSample`): The project `samples/maintenance-procedure` of the repository, compiled
+  as the command line tool compiles it, gives no diagnostic above information and no accessibility finding, seven
+  division elements for the signer blocks (two on the cover, five on the last page) with the anchors `\s1\` to `\s5\`
+  and no underscore in any element, a bold label "Document:" in the header, the capitals "UNCONTROLLED WHEN PRINTED" in
+  the footer of each of the seven pages, a first heading 18 to 21 points under the rule of the header (the space before
+  the heading, with a content gap of 0), and the titles of the contents entries 30, 14 plus 40, and 28 plus 50 points
+  from the left margin for the levels 1, 2, and 3.
 - `PrintMarkLibrary_PageNumbering_PageRuns_WriteLabelsAndCountPerRun` (`PrintMark-Lib-PageNumbering`): A cover and a
   preface in lower Roman numerals and a body in Arabic numerals give the labels `i,ii,1,2` in the file and "Page X of Y"
   counted per run.

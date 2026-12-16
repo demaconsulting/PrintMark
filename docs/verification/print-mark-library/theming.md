@@ -30,7 +30,11 @@ difference between the two paper sizes other than the page, a command-line page 
 size of a theme, a family that is not bundled, a variant that changes the default, a layer that changes a value it does
 not name or that loses against a higher layer, a constant that a lower layer keeps against a higher one or that the
 metadata can change or read through `{theme.name}`, a problem in a theme that is not reported (with its source, line,
-hint, and severity) or that stops a usable theme from being produced, or a field that does not expand is a failure.
+hint, and severity) or that stops a usable theme from being produced, a wrong value of a letter spacing, rule gap,
+character style (PM0012, and PM0018 for a font family that does not exist), or signatory option that is not reported
+with its file and line, that is not discarded for the default, or an option whose default, accepted values, or layer
+precedence differ from the requirement, a character class that is named and not defined without one error for each
+text, or a field that does not expand is a failure.
 
 ### Test Scenarios
 
@@ -169,6 +173,78 @@ hint, and severity) or that stops a usable theme from being produced, or a field
 - `ThemingSubsystem_Table_NewKeys_InvalidValuesReportFileAndLine`: a border mode `dotted`, a `valign` of `center`, a
   `stripe-start` of `third`, a padding of three numbers, a width of 120%, and a frame color `red` are six `PM0012`
   errors, each with the file and the line of its value, and the built-in table style stays.
+- `ThemingSubsystem_LetterSpacing_BindsFromThemeFilesAndReportsInvalid` (`PrintMark-Theming-LetterSpacing`,
+  `-Inheritance`): a theme file binds a letter spacing in ems on the body, in points on a heading, on a contents level,
+  on the furniture, and on the caption (the caption states its own spacing here); the contents levels and the table that
+  state none follow the body; the key on `code` is one unknown key at its line; there is no later-feature note; and a
+  value of 90 on a heading is one `PM0012` error at its line that keeps the built-in look.
+- `ThemingSubsystem_LetterSpacing_UnitsBoundariesAndCustomStyle_BindFromThemeFiles` (`PrintMark-Theming-LetterSpacing`):
+  points, millimeters, centimeters, inches, and ems of the style (also when the size is written after the spacing) on
+  the headings, the furniture, and a custom style, and both ends of the range, -5 and 50 points, are bound without a
+  diagnostic.
+- `ThemingSubsystem_LetterSpacing_TableAndCaption_FollowTheBodyOrStateTheirOwn`
+  (`PrintMark-Theming-LetterSpacing-Inheritance`): a theme without spacing has none on the table and the caption; with a
+  body spacing and no key of their own both follow it (also when the table and the caption state only a size); a table
+  that states its own spacing keeps it and the caption still follows the body, and a caption that states its own does
+  the same for the table.
+- `ThemingSubsystem_LetterSpacing_InvalidValues_AreOneErrorWithFileAndLine` (`PrintMark-Theming-LetterSpacing-Invalid`):
+  `-5.01pt`, `50.01pt`, `6em` and `-0.6em` of a 10 point style (outside the range once resolved), `5%`, and text are
+  each one `PM0012` error with the file and the line of the value, and the style keeps its spacing.
+- `ThemingSubsystem_LetterSpacing_OnCodeQuoteListRuleLinkAndInlineCode_IsAnUnknownKey`
+  (`PrintMark-Theming-LetterSpacing-Placement`): the key on the six styles is one `PM0013` warning each at its line,
+  and no key is a key of a later release.
+- `ThemingSubsystem_NumberGap_BindsFromThemeFilesAndReportsInvalid` (`PrintMark-Theming-NumberGap`): a theme file binds
+  a list of two gaps for the headings and one for the contents; a theme that states none has none; a gap of `10%` and a
+  list with `2em` are `PM0012` errors at their lines.
+- `ThemingSubsystem_InlineCodeAndList_BindFromThemeFilesAndReportInvalid` (`PrintMark-Theming-InlineCodeAndListStyle`):
+  a theme file binds an inline code size, color, and background (a palette name) and a list line height, a theme that
+  states none has the built-in look, and an inline code size together with a scale and a line height of 9 are `PM0012`
+  errors at their lines.
+- `ThemingSubsystem_InlineCode_Background_ColorNoneAndAbsent_BindOverLayers`
+  (`PrintMark-Theming-InlineCodeAndListStyle`): an inline code background that is a color is bound, `none` in a higher
+  layer ends it, a layer that writes other keys keeps it, and a theme that states none has no background (the panel that
+  the layout paints behind inline code in Markdown content is verified by the layout tests).
+- `ThemingSubsystem_RuleContentGap_BindsFromThemeFilesAndReportsInvalid` (`PrintMark-Theming-RuleContentGap`,
+  `-Invalid`): a header rule with a gap of zero is bound for its template and for a template that inherits it, a footer
+  rule without a gap has none, and a gap of `4em` is a `PM0012` error at its line.
+- `ThemingSubsystem_RuleContentGap_LayeredThemes_AbsentZeroAndInvalidRecover` (`PrintMark-Theming-RuleContentGap`,
+  `-Invalid`): over a lower layer that writes a gap of 8 points, a layer that writes no gap keeps the 8 points, one that
+  writes zero has a gap of zero, and one that writes `-2pt` is one `PM0012` error with the file and line of that layer
+  and leaves no gap (the layout default of 3 points applies, not the 8 points of the lower layer, because the layers
+  are merged before the values are read); a footer rule that no layer gives a gap has none.
+- `ThemingSubsystem_RuleContentGap_OnCellAndRuleLayer_IsAnUnknownKey` (`PrintMark-Theming-RuleContentGap-Placement`):
+  the key on the rule of a cell and on a rule layer is one `PM0013` warning each at its line, and the rule of a header
+  takes it.
+- `ThemingSubsystem_CharacterStyles_BindFromThemeFile_ReadEveryKey` (`PrintMark-Theming-CharacterStyles`): a class that
+  states the family, a relative size, bold, italic, the color, the background, the text transform, and the spacing in
+  ems, and a class with a size and a spacing in points, are bound with those values; a theme without spans has none.
+- `ThemingSubsystem_CharacterStyles_BindInTemplates_AddToAndChangeTheClassesOfTheTheme`
+  (`PrintMark-Theming-CharacterStyles-Templates`): a page template adds a class to its own copy of the theme and changes
+  one value of a class of the theme (the other values stay), while the theme and the other templates are unchanged.
+- `ThemingSubsystem_CharacterStyles_HeaderText_IsSplitIntoSpansBeforeFieldsAreExpanded`
+  (`PrintMark-Theming-CharacterStyles-SplitText`): the text of a header cell is cut into a span with its class, the text
+  between spans, and a span that holds a field; the field value that holds a span marker stays plain text.
+- `ThemingSubsystem_CharacterStyles_ClassCheck_CellsLayersAndSignatoryTexts_ReportUndefinedWithFileAndLine`
+  (`PrintMark-Theming-CharacterStyles-ClassCheck`): a defined class in a header cell, a footer cell, a text layer, the
+  title of a signatories layer, and the signatory title, group heading, empty text, and row template gives no
+  diagnostic; the same eight texts with an undefined class give eight `PM0012` errors, each with the file and the line
+  of its text.
+- `ThemingSubsystem_CharacterStyles_WrongValues_ArePm0012AndAnUnknownFontIsPm0018`
+  (`PrintMark-Theming-CharacterStyles-WrongValues`): a size of 0.5, a color that is not one, a transform that is not
+  known, and a spacing of 60 are four `PM0012` errors at their lines, an undefined font family is a `PM0018` error at
+  its line, and the class keeps only the valid bold.
+- `ThemingSubsystem_CharacterStyles_Background_ColorNoneAndAbsent_ReplaceClearOrKeepThePanel`
+  (`PrintMark-Theming-CharacterStyles-Background`): over text with a panel, a class with a color replaces the panel,
+  `none` clears it, a class that says nothing keeps it, and a later layer that states a color ends the `none` of a lower
+  layer while a later layer that states another key keeps it.
+- `ThemingSubsystem_CharacterStyles_LetterSpacing_RangeOfTheStatedValueAndClampOfTheResolvedValue`
+  (`PrintMark-Theming-CharacterStyles-LetterSpacing`): -5 and 50 points and -0.5 and 5 em are accepted; -5.1 and 50.1
+  points and 5.1 and -0.6 em are four `PM0012` errors at their lines; 5 em of a 20 point span (100 points) is held to 50
+  points when applied to text, and -0.5 em of a 40 point span (-20 points) to -5 points.
+- `ThemeFile_Spans_MergeAcrossLayersAndStyleAHeaderCell` (`PrintMark-Theming-CharacterStyles-Templates`,
+  `-ClassCheck`): two theme layers merge their classes by class and by key (the upper layer changes the color of one
+  class and adds another), a header cell that names both is placed with the merged styles, and a class that no layer
+  defines is one `PM0012` error at the line of the text in its file.
 
 #### Heading Numbers
 
@@ -176,3 +252,59 @@ hint, and severity) or that stops a usable theme from being produced, or a field
   format and a depth numbers headings to that depth in that format.
 - `ThemingSubsystem_Layers_HeadingNumbersOption_SwitchesNumbersOn`: the command-line option switches numbers on over a
   theme that leaves them off.
+
+#### Signatory Layout
+
+- `ThemingSubsystem_SignatoryLayout_Binds` (`PrintMark-Theming-SignatoryLayout`): a theme with the stacked layout, two
+  row templates (one with a span class that the theme defines and a line token of 40 characters), a signer gap, an
+  underscore line with a length, an empty text with an alignment and two columns, and a cover layer that asks for the
+  table binds without a diagnostic and has those values; a theme with a layout of `wide`, a signer gap of -3, and a line
+  length of 0 gives three `PM0012` errors at lines 3, 4, and 5 of the theme file.
+- `ThemingSubsystem_SignatoryLayout_RowStyleDateLineDropAndTokenLengths_BindTogether`
+  (`PrintMark-Theming-SignatoryLayout-Rows`): a stacked theme with a row style of `h3`, a date line of 2 centimeters, a
+  signature line of 90 points, a drop of 2 millimeters, a length of 3 centimeters, and a signatories layer with a line
+  of 30 millimeters binds without a diagnostic and has those values.
+
+Every option of the signatories is verified in the same four ways, in one scenario for each option: a theme that says
+nothing has the default, each accepted value is bound without a diagnostic, a higher theme layer wins over a lower one
+and a layer that does not write the option keeps the lower value, and each wrong value is one `PM0012` error with the
+file and the line of the layer that wrote it, after which the default applies (also over a lower layer that wrote a
+valid value, because the layers are merged before the values are read).
+
+- `ThemingSubsystem_SignatoryLayout_TableOrStacked_DefaultLayersAndInvalid` (`PrintMark-Theming-SignatoryLayout`):
+  `layout` is a table by default, `stacked` and `table` are bound; `columns` and `5` are wrong.
+- `ThemingSubsystem_SignatoryRows_TemplatesAndLineTokens_DefaultLayersAndInvalid`
+  (`PrintMark-Theming-SignatoryLayout-Rows`): the four built-in rows by default; lists of two rows with a token of 44
+  characters, 2 centimeters, 90 points, or 1 inch are bound; an empty list, nine rows, an empty row, a token of `0ch`,
+  `50%`, and `3000pt` are wrong.
+- `ThemingSubsystem_SignatoryRowStyle_StyleName_DefaultLayersAndInvalid` (`PrintMark-Theming-SignatoryLayout-RowStyle`):
+  `body` by default, `h3` and `furn` are bound; a list and a map are wrong.
+- `ThemingSubsystem_SignerGap_AbsoluteLengthWithRange_DefaultLayersAndInvalid`
+  (`PrintMark-Theming-SignatoryLayout-SignerGap`): 14 points by default; `0.5in`, `0`, and `200` are bound; `-1`, `201`,
+  `12em`, and `5%` are wrong.
+- `ThemingSubsystem_SignatoryLineStyle_RuleOrUnderscore_DefaultLayersAndInvalid`
+  (`PrintMark-Theming-SignatoryLayout-LineStyle`): `rule` by default; `underscore` and `rule` are bound; `dashed` and
+  `5` are wrong.
+- `ThemingSubsystem_SignatoryLineLength_AbsoluteLengthWithRange_DefaultLayersAndInvalid`
+  (`PrintMark-Theming-SignatoryLayout-LineLength`): 160 points by default; `5cm`, `120`, and `2000pt` are bound; `0`,
+  `2001pt`, `50%`, and `2em` are wrong.
+- `ThemingSubsystem_SignatoryLineDrop_AbsoluteLengthWithRange_DefaultLayersAndInvalid`
+  (`PrintMark-Theming-SignatoryLayout-LineDrop`): 1.5 points by default; `2mm`, `0`, and `20` are bound; `-1`, `21`,
+  `50%`, and `1em` are wrong.
+- `ThemingSubsystem_SignatoryEmptyTextAlign_LeftCenterRight_DefaultLayersAndInvalid`
+  (`PrintMark-Theming-SignatoryLayout-EmptyTextAlign`): no alignment of its own by default; `center` and `right` are
+  bound; `middle` and `5` are wrong.
+- `ThemingSubsystem_SignatoryEmptyTextInset_OneLengthOrBothSides_DefaultLayersAndInvalid`
+  (`PrintMark-Theming-SignatoryLayout-EmptyTextInset`): zero on both sides by default; `8`, `{left: 4, right: 2}`, and
+  `{left: 4}` (the right side is zero) are bound; `-4`, `401`, `5%`, `2em`, and a left side of `5%` are wrong.
+- `ThemingSubsystem_SignatoryEmptyTextColumns_FirstAndLastColumn_DefaultLayersAndInvalid`
+  (`PrintMark-Theming-SignatoryLayout-EmptyTextColumns`): the whole width by default; `[name, role]` and
+  `[role, company]` are bound; one name, three names, and an empty list are wrong.
+- `ThemingSubsystem_SignatoryLayout_UnknownKeyUnderLineOrEmptyText_IsAWarning`
+  (`PrintMark-Theming-SignatoryLayout-UnknownKey`): a `weight` under `line` and a `gap` under `empty-text` are two
+  `PM0013` warnings at their lines, and the length and the alignment next to them are bound.
+- `ThemingSubsystem_SignatoryLayer_LayoutAndRows_OverrideTheThemeAndReportInvalid`
+  (`PrintMark-Theming-SignatoryLayout-Layer`): a signatories layer of a cover that states a table layout and a row with
+  a class that its template defines binds those values over a stacked theme, and a layer that says nothing has none (the
+  theme applies); a layer with a layout of `rows`, a token of `0ch`, an empty row, and an undefined class gives four
+  errors at the lines of the layer.

@@ -209,4 +209,10 @@ internal static class DiagnosticCodes
     ///     each distinct character; the message names the character and its replacement.
     /// </summary>
     public const string SymbolSubstituted = "PM0035";
+
+    /// <summary>
+    ///     A Markdown span <c>[text]{.class}</c> names a class that the theme does not define under <c>styles.spans</c>
+    ///     (Warning), once for each distinct class; the text is drawn without the style.
+    /// </summary>
+    public const string SpanClassUnknown = "PM0036";
 }

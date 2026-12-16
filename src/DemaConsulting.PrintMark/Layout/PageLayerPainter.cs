@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using DemaConsulting.PrintMark.Project;
 using DemaConsulting.PrintMark.Theming;
 
@@ -287,7 +288,7 @@ internal static class PageLayerPainter
                 var runX = x;
                 foreach (var segment in line.Segments)
                 {
-                    runs.Add(new PlacedRun(segment.Text, segment.Style.Face, segment.Style.Size, segment.Style.Color, runX, segment.Width, false, false, null, null));
+                    runs.Add(new PlacedRun(segment.Text, segment.Style.Face, segment.Style.Size, segment.Style.Color, runX, segment.Width, false, false, segment.Style.Background, null, segment.Style.LetterSpacing));
                     runX += segment.Width;
                 }
 
@@ -377,7 +378,11 @@ internal static class PageLayerPainter
         var known = layouter.Diagnostics.Count;
         layouter.UseTheme(theme);
         var groups = SignatoryModel.Select(SignatoryModel.Resolve(style, fields.Metadata, context.Diagnostics), layer.Groups);
-        var request = new SignatoryRequest(groups, columns, innerWidth, layer.Anchors ?? style.Anchors.Enabled, layer.Groups is not null, fields, layer.Title, layer.TitleStyle);
+        var request = new SignatoryRequest(groups, columns, innerWidth, layer.Anchors ?? style.Anchors.Enabled, layer.Groups is not null, fields, layer.Title, layer.TitleStyle)
+        {
+            Layout = layer.Layout,
+            Rows = layer.Rows
+        };
         var rows = layouter.BuildSignatoryRows(request, 0).ToList();
         context.Diagnostics.AddRange(layouter.Diagnostics.Skip(known));
         if (rows.Count == 0)
@@ -404,10 +409,19 @@ internal static class PageLayerPainter
                 cursor = next;
             }
 
+            // A signer block is whole or not at all: rows that stay with the next row (the rows of one stacked signer, a
+            // group heading) are not kept when the row they stay with is left out
+            while (kept.Count > 0 && kept[^1].KeepWithNext)
+            {
+                kept.RemoveAt(kept.Count - 1);
+            }
+
+            cursor = kept.Select((row, i) => row.Height + (i == 0 ? 0 : row.GapBefore)).Sum();
+
             context.Diagnostics.Add(new Diagnostic(
                 DiagnosticSeverity.Warning,
                 DiagnosticCodes.TextOverflow,
-                $"The signatory blocks of the layer '{layer.Id ?? "(unnamed)"}' of the page template '{template.Name}' do not fit its box ({area.Width.ToString("0.#", CultureInfo.InvariantCulture)} x {area.Height.ToString("0.#", CultureInfo.InvariantCulture)} pt); the rows that do not fit are left out. Make the box taller, or use a part of kind 'signatories', which continues on the next page.",
+                $"The signatory blocks of the layer '{layer.Id ?? "(unnamed)"}' of the page template '{template.Name}' do not fit its box ({area.Width.ToString("0.#", CultureInfo.InvariantCulture)} x {area.Height.ToString("0.#", CultureInfo.InvariantCulture)} pt); the signer blocks that do not fit completely are left out. Make the box taller, or use a part of kind 'signatories', which continues on the next page.",
                 null,
                 null));
             rows = kept;
@@ -457,24 +471,60 @@ internal static class PageLayerPainter
             var styleName = entry.Style ?? template.Style;
             var style = theme.FindText(styleName) ?? theme.Furniture.Text;
             var face = context.Fonts.Resolve(style.Family, style.Bold, style.Italic);
-            var expanded = FieldTemplate.Expand(entry.Text, fields, context.Diagnostics, "page layer");
-            var text = context.MakeShowable(face, TextTransforms.Apply(expanded.Replace("\r\n", "\n", StringComparison.Ordinal), style.Transform));
-            if (text.Trim().Length == 0)
-            {
-                continue;
-            }
-
-            var run = new RunStyle(face, style.Size, style.Color, false, false, null, null);
+            var run = new RunStyle(face, style.Size, style.Color, false, false, null, null, TextTransform.None, style.LetterSpacing);
             var items = new List<IInlineItem>();
-            var parts = text.Split('\n');
-            for (var i = 0; i < parts.Length; i++)
+            var pieces = FieldTemplate.SplitSpans(entry.Text);
+            if (pieces is [{ Class: null }])
             {
-                if (i > 0)
+                var expanded = FieldTemplate.Expand(entry.Text, fields, context.Diagnostics, "page layer");
+                var text = context.MakeShowable(face, TextTransforms.Apply(expanded.Replace("\r\n", "\n", StringComparison.Ordinal), style.Transform));
+                if (text.Trim().Length == 0)
                 {
-                    items.Add(new ForcedBreak());
+                    continue;
                 }
 
-                items.Add(new TextItem(parts[i], run));
+                var parts = text.Split('\n');
+                for (var i = 0; i < parts.Length; i++)
+                {
+                    if (i > 0)
+                    {
+                        items.Add(new ForcedBreak());
+                    }
+
+                    items.Add(new TextItem(parts[i], run));
+                }
+            }
+            else
+            {
+                // The pieces are made one by one, each in the style of its span: the fields are expanded per piece, so that a
+                // field value can never write a span, and the entry transform is the one of the entry style
+                var plain = new StringBuilder();
+                var baseRun = run with { Transform = style.Transform };
+                foreach (var piece in pieces)
+                {
+                    var pieceRun = LayerPainters.SpanRun(baseRun, piece.Class, theme, context);
+                    var expanded = FieldTemplate.Expand(piece.Text, fields, context.Diagnostics, "page layer");
+                    var text = context.MakeShowable(pieceRun.Face, TextTransforms.Apply(expanded.Replace("\r\n", "\n", StringComparison.Ordinal), pieceRun.Transform));
+                    plain.Append(text);
+                    var parts = text.Split('\n');
+                    for (var i = 0; i < parts.Length; i++)
+                    {
+                        if (i > 0)
+                        {
+                            items.Add(new ForcedBreak());
+                        }
+
+                        if (parts[i].Length > 0)
+                        {
+                            items.Add(new TextItem(parts[i], pieceRun with { Transform = TextTransform.None }));
+                        }
+                    }
+                }
+
+                if (plain.ToString().Trim().Length == 0)
+                {
+                    continue;
+                }
             }
 
             var lines = LineBreaker.Break(items, Math.Max(width, 1), false);

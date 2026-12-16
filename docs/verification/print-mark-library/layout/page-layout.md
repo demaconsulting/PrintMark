@@ -45,3 +45,6 @@ it was built from changes is a failure.
   outline entries with their depth, destination, and open state) when given.
 - `PageLayout_PlacedDecoration_Records_KeepDrawingOrderOpacityAndRotation`: a shape, a text block (marked as a
   watermark), and a destination keep their drawing position, opacity, rotation, lines, name, and area.
+- `PageLayout_PlacedRun_LetterSpacing_DefaultsToZeroAndIsKept` (`PrintMark-PageLayout-RunLetterSpacing`): a run has no
+  letter spacing unless given, keeps the one it is given, and is equal to a run of the same values only when the spacing
+  is equal.

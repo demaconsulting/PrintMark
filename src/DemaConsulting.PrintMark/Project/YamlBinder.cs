@@ -19,12 +19,49 @@ internal sealed class YamlBinder(List<Diagnostic> diagnostics)
     private const string FreeFormPrefix = "x-";
 
     /// <summary>
+    ///     Gets a value indicating whether a problem is reported once for each node of the tree: the same message at the
+    ///     same node (not merely the same file and line) is not reported again. A binder that binds shared nodes more than
+    ///     once (the theme binder, whose page templates bind the nodes they inherit) turns this on; two problems at two
+    ///     nodes on one line are always both reported.
+    /// </summary>
+    public bool OncePerNode { get; init; }
+
+    /// <summary>
+    ///     The problems that were reported, by node (compared by reference) and then by code and message.
+    /// </summary>
+    private readonly Dictionary<YamlNode, HashSet<(string Code, string Message)>> _reported = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>
+    ///     Adds a problem to the diagnostics, unless it repeats one at the same node and the binder reports once per node.
+    /// </summary>
+    /// <param name="node">The node the problem belongs to.</param>
+    /// <param name="diagnostic">The problem.</param>
+    private void Add(YamlNode node, Diagnostic diagnostic)
+    {
+        if (OncePerNode)
+        {
+            if (!_reported.TryGetValue(node, out var known))
+            {
+                known = [];
+                _reported[node] = known;
+            }
+
+            if (!known.Add((diagnostic.Code, diagnostic.Message)))
+            {
+                return;
+            }
+        }
+
+        diagnostics.Add(diagnostic);
+    }
+
+    /// <summary>
     ///     Reports an error at a node.
     /// </summary>
     /// <param name="node">The node with the problem.</param>
     /// <param name="message">The message.</param>
     public void Error(YamlNode node, string message) =>
-        diagnostics.Add(new Diagnostic(DiagnosticSeverity.Error, DiagnosticCodes.ProjectFileProblem, message, node.Source, node.Line));
+        Add(node, new Diagnostic(DiagnosticSeverity.Error, DiagnosticCodes.ProjectFileProblem, message, node.Source, node.Line));
 
     /// <summary>
     ///     Reports a warning or note with a code at a node.
@@ -34,7 +71,7 @@ internal sealed class YamlBinder(List<Diagnostic> diagnostics)
     /// <param name="node">The node the problem belongs to.</param>
     /// <param name="message">The message.</param>
     public void Report(DiagnosticSeverity severity, string code, YamlNode node, string message) =>
-        diagnostics.Add(new Diagnostic(severity, code, message, node.Source, node.Line));
+        Add(node, new Diagnostic(severity, code, message, node.Source, node.Line));
 
     /// <summary>
     ///     Reports a warning about a key or value that a later release of PrintMark will honor.
@@ -187,7 +224,7 @@ internal sealed class YamlBinder(List<Diagnostic> diagnostics)
             var text = hint is null
                 ? $"Unknown key '{entry.Key}' in {place}; it is ignored."
                 : $"Unknown key '{entry.Key}' in {place}; it is ignored. Did you mean '{hint}'?";
-            diagnostics.Add(new Diagnostic(DiagnosticSeverity.Warning, DiagnosticCodes.UnknownKey, text, entry.Value.Source, entry.Line));
+            Add(entry.Value, new Diagnostic(DiagnosticSeverity.Warning, DiagnosticCodes.UnknownKey, text, entry.Value.Source, entry.Line));
         }
     }
 

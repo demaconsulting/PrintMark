@@ -134,3 +134,13 @@ sections:
                 tests:
                   - PageLayout_PageIdentityLabelsAndOutline_DefaultToNoneAndAreKeptWhenGiven
                   - PageLayout_PlacedDecoration_Records_KeepDrawingOrderOpacityAndRotation
+
+              - id: PrintMark-PageLayout-RunLetterSpacing
+                title: >-
+                  The PageLayout shall let a placed run carry the letter spacing that it is drawn with, which is zero
+                  unless layout gives one, so that the renderer draws a run with the spacing that was measured.
+                justification: |
+                  The width of a run already includes its spacing; the renderer must know the value to draw the same
+                  width.
+                tests:
+                  - PageLayout_PlacedRun_LetterSpacing_DefaultsToZeroAndIsKept

@@ -56,6 +56,12 @@ failure.
 - `Theme_Equality_AnyStyleSectionDiffers_IsNotEqual`: a variant that differs in typography, heading numbers, defaults,
   table, caption, figure, navigation, custom styles, fonts, or admonitions is unequal to the theme and to the other
   variants, and two themes with equal custom styles in separate collections are equal with equal hash codes.
+- `Theme_GetHashCode_NamedCollections_EqualContentHashesAlikeAndDifferentContentIsNotEqual`
+  (`PrintMark-Theme-ValueEquality`, `PrintMark-Theme-ValueEquality-Hash`): for each named collection (character styles
+  with a changed value, with another key, and with a clear of the background; styles; constants; fonts; admonitions;
+  templates) two themes made from equal content in separate instances are equal and have the same hash code, and a theme
+  whose collection has the same number of entries but another value is not equal; unequal themes are not required to
+  have different hash codes.
 - `Theme_WithExpression_ProducesVariantAndLeavesOriginalUnchanged`: a variant with justified body and numbered headings
   carries the changes and the original keeps its values.
 - `Theme_Rgb_FromHex_ValidText_ReturnsComponents`: black, white, and a lower-case color parse to their components.
@@ -128,3 +134,46 @@ failure.
   color of the lines), text at the top, stripes from the second row, no padding of its own sides and no share of the
   width, and its four sides read the vertical and horizontal padding (3 and 5 points); a style with a padding of four
   sides and a frame color answers with those values and keeps the color of the lines.
+- `Theme_TextStyle_LetterSpacing_DefaultsToZeroAndTablesFollowTheBody` (`PrintMark-Theme-LetterSpacing`): a text style
+  has no letter spacing unless given, a style with one is not equal to one without, and the default table and caption
+  styles and the default contents style follow the spacing of the body style with every other member unchanged.
+- `Theme_TocStyle_NumberGap_DefaultsNullAndTakesPartInEquality` (`PrintMark-Theme-TocNumberGap`): the contents style has
+  no number gap by default, a gap gives a distance for each level (the last for the deeper levels), and two styles with
+  the same gaps are equal while one with another gap is not.
+- `Theme_InlineCodeStyle_SizeAndColor_DefaultToNull` (`PrintMark-Theme-InlineCodeSize`): the inline code style has no
+  size and no color by default and a scale of 0.9, a style with a size and a color answers with them and is not equal to
+  one without, and a style built with the three original members equals the default.
+- `Theme_ListStyle_LineHeight_DefaultsToNullAndTakesPartInEquality` (`PrintMark-Theme-ListLineHeight`): a list style has
+  no line height by default, two styles with equal bullets and values are equal with the same hash code, and a line
+  height makes them unequal.
+- `Theme_Spans_DefaultEmptyAndSnapshotAndEquality` (`PrintMark-Theme-SpanStyles`): a theme has no character styles by
+  default, copies the dictionary it is given (a class added afterwards is not in the theme), is equal (with the same
+  hash code) to a theme with the same classes and not equal to one with another class value, rejects a null dictionary,
+  and a character style that states nothing has every value unset.
+- `Theme_SpanStyle_BackgroundStates_ReplaceClearOrKeepTheEnclosingPanel` (`PrintMark-Theme-SpanStyles-Background`): a
+  class with a color, one with a clear, and one that states nothing are three different styles, and applied to text with
+  a panel they replace the panel, clear it, and keep it.
+- `Theme_SizeSpec_Resolve_AbsoluteIgnoresTheReferenceAndRelativeScalesIt` (`PrintMark-Theme-SpanStyles`): an absolute
+  length of 9 points is 9 whatever the reference, and a multiple of 0.85 and of -0.08 are those multiples of 20 and 10.
+- `Theme_SignatoryStyle_StackedMembers_DefaultAndTakePartInEquality` (`PrintMark-Theme-SignatoryLayoutStyle`): a
+  signatory style is a table with the four built-in rows, the body row style, 14 points between signers, no placement of
+  the empty text, and a rule line of 160 points with a drop of 1.5 by default; the rows are copied (a row added later is
+  not in the style), a style with the same values is equal with the same hash code, each of the layout, the rows, the
+  row style, the signer gap, the empty text, and the line style, length, and drop makes two styles unequal, a null list
+  of rows is rejected, and the columns of an empty text are copied and compared by content.
+- `Theme_SignatoryStyle_EveryMember_TakesPartInEqualityAndHash` (`PrintMark-Theme-SignatoryEquality`,
+  `PrintMark-Theme-SignatoryHash`): for each of the sixteen members (title, groups, columns, column headers, row height,
+  group heading style, empty style, line, repeat of headings, anchors, signature fields, layout, rows, row style, signer
+  gap, and empty text with its alignment and columns), a style that changes only that member (also a list of the same
+  length with other content) is not equal to the default, and two styles built the same way in separate instances are
+  equal with the same hash code.
+- `Theme_SignatoryStyle_LengthsToTheMillionthOfAPoint_AreEqualAndHashAlike` (`PrintMark-Theme-SignatoryEquality`,
+  `PrintMark-Theme-SignatoryHash`): the row height, the signer gap, and the two insets of the empty text that differ by
+  a tenth of a millionth of a point are equal with the same hash code, and ones that differ by two millionths are not
+  equal.
+- `Theme_SignatoryLineToken_TryParse_ReadsNameAndLength`, `Theme_SignatoryLineToken_TryParse_OtherNames_AreNotLines`,
+  and `Theme_SignatoryLineToken_TryParse_WrongLength_IsAProblem` (`PrintMark-Theme-SignatoryLineToken`): both line names
+  are read with no length, with a length in characters (also with spaces around the number), and with a length in
+  points, centimeters, and inches converted to points; `name`, `signature`, and `name:44ch` are not line tokens; and
+  lengths of 0 or 201 characters, 1.5 characters, 0 or 3000 points, a percentage, an `em`, a word, and nothing are
+  problems that quote the length and give no token; a null expression is rejected.

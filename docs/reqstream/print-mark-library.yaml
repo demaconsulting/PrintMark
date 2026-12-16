@@ -1435,3 +1435,712 @@ sections:
           - PrintMarkLibrary_CustomFonts_TrueTypeFont_IsLoadedUsedAndBadFontIsReported
           - PrintMarkLibrary_CustomFonts_CffFont_IsSubsetWithoutDiagnostic
           - PrintMarkLibrary_CustomFonts_FontOutsideTheScope_IsRefused
+
+      - id: PrintMark-Lib-LetterSpacing
+        title: >-
+          The library shall draw and measure the text of paragraphs and headings with the extra space after every
+          character that a style states (letter-spacing, in points or in ems, negative for tighter), so that a line is
+          wider by that space for every character and still fits its box.
+        tags: [system]
+        justification: |
+          Corporate templates set titles and labels with tracking; text that is drawn with extra space but measured
+          without it overflows its line.
+        children:
+          - PrintMark-Theming-LetterSpacing
+          - PrintMark-Theming-LetterSpacing-Inheritance
+          - PrintMark-Theming-LetterSpacing-Invalid
+          - PrintMark-Theming-LetterSpacing-Placement
+          - PrintMark-Layout-LetterSpacing
+          - PrintMark-Rendering-CharacterSpacing
+          - PrintMark-Rendering-CharacterSpacing-Isolation
+        tests:
+          - PrintMarkLibrary_LetterSpacing_Style_WidensLinesAndKeepsText
+
+      - id: PrintMark-Lib-LetterSpacing-TableCells
+        title: >-
+          The library shall draw and measure the text of table cells with the letter spacing of the table style.
+        tags: [system]
+        justification: |
+          Tables carry labels and values that are set with the same tracking as the text around them, so a cell must
+          widen with its style like any other text.
+        tests:
+          - PrintMarkLibrary_LetterSpacing_TableCells_AreWidened
+
+      - id: PrintMark-Lib-LetterSpacing-Captions
+        title: >-
+          The library shall draw and measure the captions of tables and figures with the letter spacing of the caption
+          style.
+        tags: [system]
+        justification: |
+          A caption is part of the look of a figure or table; a theme that tracks its labels expects the captions to
+          follow.
+        tests:
+          - PrintMarkLibrary_LetterSpacing_Captions_AreWidened
+
+      - id: PrintMark-Lib-LetterSpacing-Contents
+        title: >-
+          The library shall draw and measure the title and the entries of the table of contents with the letter spacing
+          of their styles, keeping each entry inside the margins with its page label at the right edge.
+        tags: [system]
+        justification: |
+          Contents entries are headings in a list; with extra space in the entry the title must not push the page label
+          out of the line.
+        tests:
+          - PrintMarkLibrary_LetterSpacing_ContentsEntries_AreWidened
+
+      - id: PrintMark-Lib-LetterSpacing-HeaderFooter
+        title: >-
+          The library shall draw and measure the text of the cells of a header and a footer with the letter spacing of
+          the furniture style.
+        tags: [system]
+        justification: |
+          Running headers and footers are where templates use tracking most; their width must include it.
+        tests:
+          - PrintMarkLibrary_LetterSpacing_HeaderAndFooter_AreWidened
+
+      - id: PrintMark-Lib-LetterSpacing-PageLayers
+        title: >-
+          The library shall draw and measure the text of the text layers of a page template with the letter spacing of
+          the style of the text.
+        tags: [system]
+        justification: |
+          Covers and labels are built from text layers; their titles are the usual place for wide tracking.
+        tests:
+          - PrintMarkLibrary_LetterSpacing_TextLayer_IsWidened
+
+      - id: PrintMark-Lib-LetterSpacing-Negative
+        title: >-
+          The library shall draw text with a negative letter spacing narrower by the space of every character but the
+          last, and fit more of a paragraph on each line.
+        tags: [system]
+        justification: |
+          Tight setting is as common as wide setting; a negative value must shorten the measured line as well as the
+          drawn one.
+        tests:
+          - PrintMarkLibrary_LetterSpacing_Negative_TightensTheText
+
+      - id: PrintMark-Lib-LetterSpacing-Wrapping
+        title: >-
+          The library shall break text with letter spacing into lines whose width, including the spacing, never leaves
+          the margins.
+        tags: [system]
+        justification: |
+          A line is broken where it stops fitting; measuring the words without their spacing would let lines run into
+          the margin.
+        children:
+          - PrintMark-Layout-LetterSpacingBreaking
+        tests:
+          - PrintMarkLibrary_LetterSpacing_WrappedLines_StayInsideTheMargins
+
+      - id: PrintMark-Lib-LetterSpacing-Justification
+        title: >-
+          The library shall justify text with letter spacing so that every line but the last of a paragraph ends at the
+          right margin, with the spacing counted in the width of the line.
+        tags: [system]
+        justification: |
+          Justified text that is spaced must still make an even right edge, which needs the spacing in the width that is
+          distributed.
+        children:
+          - PrintMark-Rendering-CharacterSpacing-Justification
+        tests:
+          - PrintMarkLibrary_LetterSpacing_JustifiedLines_ReachTheRightMargin
+
+      - id: PrintMark-Lib-LetterSpacing-Extraction
+        title: >-
+          The library shall leave the text that a reader extracts, the structure, and the outline of a document with
+          letter spacing as they are without it.
+        tags: [system]
+        justification: |
+          Tracking is a look; a search, a screen reader, or a copy of the text must find the words as written and not
+          letters with spaces between them.
+        children:
+          - PrintMark-Rendering-CharacterSpacing-Extraction
+        tests:
+          - PrintMarkLibrary_LetterSpacing_ExtractedText_IsUnchanged
+
+      - id: PrintMark-Lib-LetterSpacing-Code
+        title: >-
+          The library shall never add the letter spacing of the surrounding style to the lines of a code block.
+        tags: [system]
+        justification: |
+          Code is set on a grid of columns that spacing in code would break.
+        children:
+          - PrintMark-Layout-LetterSpacingCode
+        tests:
+          - PrintMarkLibrary_LetterSpacing_Code_KeepsItsGrid
+
+      - id: PrintMark-Lib-LetterSpacing-InlineCode
+        title: >-
+          The library shall draw a code span in running text with the letter spacing of the text around it.
+        tags: [system]
+        justification: |
+          A code span is part of its sentence; it must not stand out as a word without spacing in spaced text.
+        tests:
+          - PrintMarkLibrary_LetterSpacing_InlineCode_FollowsTheSurroundingText
+
+      - id: PrintMark-Lib-NumberGap
+        title: >-
+          The library shall start the title of a numbered heading at a stated distance from its number, for each level
+          of heading.
+        tags: [system]
+        justification: |
+          Numbered documents align their titles in a column that is wider than a number and a space; without the setting
+          authors would pad the numbers with spaces that a reader of the file would hear.
+        children:
+          - PrintMark-Theming-NumberGap
+          - PrintMark-Layout-NumberGap
+        tests:
+          - PrintMarkLibrary_NumberGap_Headings_StartTextAtColumn
+
+      - id: PrintMark-Lib-NumberGap-Hanging
+        title: >-
+          The library shall start every line of a title that wraps in the column of the title, below the first line and
+          not below the number.
+        tags: [system]
+        justification: |
+          A hanging title keeps the number apart from the words, as in a formal specification.
+        tests:
+          - PrintMarkLibrary_NumberGap_LongTitle_HangsAtTheColumn
+
+      - id: PrintMark-Lib-NumberGap-Contents
+        title: >-
+          The library shall start the title of an entry of the table of contents at a stated distance from its number,
+          for each level of entry.
+        tags: [system]
+        justification: |
+          The contents list is read as a column of numbers and a column of titles; the same setting as for the headings
+          makes them line up.
+        children:
+          - PrintMark-Navigation-TocNumberGap
+          - PrintMark-Layout-NumberGapContents
+        tests:
+          - PrintMarkLibrary_NumberGap_ContentsEntries_StartTextAtColumn
+
+      - id: PrintMark-Lib-NumberGap-ReadingOrder
+        title: >-
+          The library shall keep a numbered heading, whatever its gap, read as its number and its title in the
+          structure, the outline, and the extracted text.
+        tags: [system]
+        justification: |
+          The gap is a look: it must not change the words of a heading or the bookmarks that name it.
+        tests:
+          - PrintMarkLibrary_NumberGap_HeadingsAndOutline_AreReadAsBefore
+
+      - id: PrintMark-Lib-NumberGap-HeadingMinimum
+        title: >-
+          The library shall never start the title of a numbered heading closer to its number than the number and one
+          space need, whatever the gap that a theme states, also for numbers of several digits.
+        tags: [system]
+        justification: |
+          A gap that is too small must not make the title run into the number, and the heading stays as readable as
+          without the setting.
+        tests:
+          - PrintMarkLibrary_NumberGap_HeadingGapBelowMinimum_KeepsTheTitleClearOfTheNumber
+
+      - id: PrintMark-Lib-NumberGap-ContentsMinimum
+        title: >-
+          The library shall never start the titles of the entries of a level of the table of contents closer to their
+          numbers than the widest number of the level plus 0.6 em, whatever the gap that a theme states.
+        tags: [system]
+        justification: |
+          The titles of a level share a column; a gap that is too small must not bring them against the widest number.
+        tests:
+          - PrintMarkLibrary_NumberGap_ContentsGapBelowMinimum_KeepsTheTitlesClearOfTheWidestNumber
+
+      - id: PrintMark-Lib-InlineCodeAndListTypography
+        title: >-
+          The library shall set code inside running text at an absolute size that a theme states, independent of the
+          size of the text around it.
+        tags: [system]
+        justification: |
+          Code spans in headings and in small text must not grow or shrink with their surroundings.
+        children:
+          - PrintMark-Theming-InlineCodeAndListStyle
+          - PrintMark-Layout-InlineCodeAndListTypography
+        tests:
+          - PrintMarkLibrary_InlineCode_AbsoluteSize_IsKeptWhateverTheSurroundingSize
+          - PrintMarkLibrary_InlineCodeAndLists_SizeAndLineHeight_AreApplied
+
+      - id: PrintMark-Lib-InlineCodeAndListTypography-Scale
+        title: >-
+          The library shall set code inside running text at the scale of the surrounding size that a theme states, and
+          at 0.9 times that size when the theme states none.
+        tags: [system]
+        justification: |
+          Most themes want code a little smaller than the words around it, in whatever size they are.
+        tests:
+          - PrintMarkLibrary_InlineCode_Scale_FollowsTheSurroundingSize
+
+      - id: PrintMark-Lib-InlineCodeAndListTypography-Color
+        title: >-
+          The library shall draw code inside running text in the color that a theme states, and in the color of the
+          surrounding text when the theme states none.
+        tags: [system]
+        justification: |
+          Code spans are often set apart by color.
+        tests:
+          - PrintMarkLibrary_InlineCode_Color_IsTheColorOfTheCodeSpans
+
+      - id: PrintMark-Lib-InlineCodeAndListTypography-Background
+        title: >-
+          The library shall draw a panel in the color that a theme states behind code inside running text in Markdown
+          content, and leave the panel of a surrounding character style as it is when the theme states none.
+        tags: [system]
+        justification: |
+          A tinted panel is the usual mark of a code span, but a theme that states none must not lose the panel of a
+          style that surrounds the code.
+        children:
+          - PrintMark-Layout-InlineCodeBackground
+        tests:
+          - PrintMarkLibrary_InlineCode_Background_IsAPanelBehindTheCodeSpan
+
+      - id: PrintMark-Lib-InlineCodeAndListTypography-ListLineHeight
+        title: >-
+          The library shall give the paragraphs of list items the line height that a theme states for lists, and the
+          line height of the body when the theme states none.
+        tags: [system]
+        justification: |
+          Lists in a formal layout are often set tighter or looser than the body.
+        children:
+          - PrintMark-Layout-InlineCodeAndListTypography
+          - PrintMark-Layout-ListLineHeight
+        tests:
+          - PrintMarkLibrary_InlineCodeAndLists_SizeAndLineHeight_AreApplied
+
+      - id: PrintMark-Lib-ContentGap
+        title: >-
+          The library shall place the body at the distance from the rule of a header that a theme states, on every page,
+          and at the three points that it always had when the theme states none.
+        tags: [system]
+        justification: |
+          The space between a running rule and the first line of the body is part of a template's design; without the
+          setting authors would move the body with margins that also move the header.
+        children:
+          - PrintMark-Theming-RuleContentGap
+          - PrintMark-Theming-RuleContentGap-Invalid
+          - PrintMark-Theming-RuleContentGap-Placement
+          - PrintMark-Layout-ContentGap
+        tests:
+          - PrintMarkLibrary_ContentGap_RuleContentGap_MovesBodyUp
+
+      - id: PrintMark-Lib-ContentGap-Footer
+        title: >-
+          The library shall keep the body above the rule of a footer by the distance that a theme states, on every page,
+          without moving the header or the start of the body.
+        tags: [system]
+        justification: |
+          The footer rule has the same need for room as the header rule, and a setting for the footer must not move the
+          start of the page.
+        tests:
+          - PrintMarkLibrary_ContentGap_FooterRule_KeepsTheBodyAbove
+
+      - id: PrintMark-Lib-CharacterStyles
+        title: >-
+          The library shall apply a named character style of a theme (weight, slant, family, size, color, capitals, and
+          letter spacing) to the text of a span written as bracketed text followed by a class in braces in the headings,
+          paragraphs, and list items of Markdown, leaving the text of the span without its markers.
+        tags: [system]
+        justification: |
+          Corporate documents mix labels, placeholders, and values in one line; one notation with named styles keeps the
+          look in the theme and the words in the text.
+        children:
+          - PrintMark-Theming-CharacterStyles
+          - PrintMark-Theming-CharacterStyles-Templates
+          - PrintMark-Theming-CharacterStyles-SplitText
+          - PrintMark-Theming-CharacterStyles-WrongValues
+          - PrintMark-Theming-CharacterStyles-Background
+          - PrintMark-Theming-CharacterStyles-LetterSpacing
+          - PrintMark-Layout-CharacterStyles
+          - PrintMark-MarkdownParser-Spans
+          - PrintMark-MarkdownParser-Spans-HeadingAnchor
+          - PrintMark-MarkdownParser-Spans-ImageAttributes
+          - PrintMark-MarkdownParser-Spans-Compatibility
+          - PrintMark-DocumentModel-Span
+        tests:
+          - PrintMarkLibrary_CharacterStyles_HeadingsParagraphsAndListItems_ApplyTheirClass
+
+      - id: PrintMark-Lib-CharacterStyles-TableCells
+        title: >-
+          The library shall apply the character style of a span in a table cell to the text of the span, in that cell
+          only, and read the cell without the markers.
+        tags: [system]
+        justification: |
+          Tables hold labels and placeholders as much as running text does.
+        children:
+          - PrintMark-MarkdownParser-Spans-Tables
+        tests:
+          - PrintMarkLibrary_CharacterStyles_TableCells_ApplyTheirClass
+
+      - id: PrintMark-Lib-CharacterStyles-Captions
+        title: >-
+          The library shall apply the character style of a span in the caption of a table or a figure to the text of the
+          span, and read the caption without the markers.
+        tags: [system]
+        justification: |
+          A caption often names a term in a style of its own.
+        tests:
+          - PrintMarkLibrary_CharacterStyles_Captions_ApplyTheirClass
+
+      - id: PrintMark-Lib-CharacterStyles-HeaderFooterCells
+        title: >-
+          The library shall apply the character style of a span in the text of a header or footer cell to the text of
+          the span, keep the size and color of the furniture style for the text that the class does not change, leave
+          the markers out of the text, and keep the furniture out of the structure.
+        tags: [system]
+        justification: |
+          Running headers and footers mix a label and a value (a document number) in one line.
+        children:
+          - PrintMark-Layout-CharacterStylesFurniture
+          - PrintMark-Layout-TemplateStyles
+        tests:
+          - PrintMarkLibrary_CharacterStyles_HeaderAndFooterCells_ApplyTheirClass
+
+      - id: PrintMark-Lib-CharacterStyles-TextLayers
+        title: >-
+          The library shall apply the character style of a span in the text of a text layer to the text of the span, and
+          leave the markers out of the text.
+        tags: [system]
+        justification: |
+          Covers and labels are text layers that mix styles in a line.
+        tests:
+          - PrintMarkLibrary_CharacterStyles_TextLayers_ApplyTheirClass
+
+      - id: PrintMark-Lib-CharacterStyles-SignatoryTexts
+        title: >-
+          The library shall apply the character style of a span in the title of a signatories part (stated by the theme
+          or by the part), in the heading of a group, and in the text of an empty group to the text of the span, read
+          the title as plain text without the markers, and report a class of the title that the theme does not define as
+          a warning.
+        tags: [system]
+        justification: |
+          Approval pages carry labels and placeholders in their titles and headings like any other page, and a mistyped
+          class in a title must not silently lose the style or stop the build.
+        children:
+          - PrintMark-Layout-CharacterStylesSignatories
+          - PrintMark-Compiler-GeneratedSignatoryTitleSpans
+        tests:
+          - PrintMarkLibrary_CharacterStyles_SignatoryTexts_ApplyTheirClass
+
+      - id: PrintMark-Lib-CharacterStyles-MixedStyles
+        title: >-
+          The library shall draw several character styles inside one line of Markdown, of a header cell, and of a text
+          layer, each in its own font, color, size, and spacing.
+        tags: [system]
+        justification: |
+          A label, a placeholder, and a value stand in one line in three styles.
+        tests:
+          - PrintMarkLibrary_CharacterStyles_MarkdownFurnitureAndLayers_MixStylesInLine
+
+      - id: PrintMark-Lib-CharacterStyles-Panels
+        title: >-
+          The library shall draw the panel of a character style behind the text of its span, and draw no panel behind a
+          nested span whose class states no background.
+        tags: [system]
+        justification: |
+          A tinted placeholder is the usual use of a character style, and a style inside it must be able to leave the
+          tint.
+        children:
+          - PrintMark-Rendering-SpanPanels
+          - PrintMark-Rendering-SpanPanels-Ordering
+          - PrintMark-Rendering-SpanPanels-Artifact
+        tests:
+          - PrintMarkLibrary_CharacterStyles_Panels_AreDrawnBehindTheText
+          - PrintMarkLibrary_CharacterStyles_MarkdownFurnitureAndLayers_MixStylesInLine
+
+      - id: PrintMark-Lib-CharacterStyles-ReadingOrder
+        title: >-
+          The library shall give the text of spans in a justified paragraph, a list item, and a table cell in reading
+          order in the extracted text and the structure, as for the same text without the markers, and pass the
+          accessibility check.
+        tags: [system]
+        justification: |
+          A style is a look; the words of a document stay the same for a reader who does not see it.
+        children:
+          - PrintMark-MarkdownParser-Spans-Nesting
+        tests:
+          - PrintMarkLibrary_CharacterStyles_Spans_PdfUa_ReadingOrder
+
+      - id: PrintMark-Lib-CharacterStyles-LookAlikes
+        title: >-
+          The library shall keep text that only looks like a span (a bracket without braces, braces without a bracket,
+          an empty pair of brackets, a space before the braces, an invalid class, an escaped bracket, and a field name
+          in braces) as written, without a style and without a finding.
+        tags: [system]
+        justification: |
+          Documents contain brackets and braces that mean nothing to the notation, and they must never change.
+        children:
+          - PrintMark-MarkdownParser-Spans-Preservation
+        tests:
+          - PrintMarkLibrary_CharacterStyles_LookAlikes_StayText
+
+      - id: PrintMark-Lib-CharacterStyles-UnknownClass
+        title: >-
+          The library shall report a class of a span in Markdown that the theme does not define once as a warning with
+          the file and the line, and draw the text of the span without a style.
+        tags: [system]
+        justification: |
+          A mistyped class must not silently lose the style, and must not stop a build either.
+        children:
+          - PrintMark-Layout-CharacterStylesUnknownClass
+        tests:
+          - PrintMarkLibrary_CharacterStyles_UnknownClass_IsReported
+
+      - id: PrintMark-Lib-CharacterStyles-UnknownClassInTheme
+        title: >-
+          The library shall report a class of a span in the text of a theme (a header cell, a footer cell, a text of the
+          signatories) that the theme does not define as an error with the file and the line of the text.
+        tags: [system]
+        justification: |
+          The text of a theme is written once for every document, so a mistyped class there is an error of the theme.
+        children:
+          - PrintMark-Theming-CharacterStyles-ClassCheck
+        tests:
+          - PrintMarkLibrary_CharacterStyles_UnknownClassInTheme_IsAnErrorWithFileAndLine
+
+      - id: PrintMark-Lib-TextFidelityDefaults
+        title: >-
+          The library shall produce the same file, byte for byte, for a theme that states the letter spacing, the inline
+          code size and scale, the list line height, the content gap of the rules, and the keys of the signatories that
+          the table layout leaves unused at their default values as for a theme that states none of them, also when the
+          theme defines character styles that the document never uses.
+        tags: [system]
+        justification: |
+          Existing documents must not change when the settings exist; stating a default must be the same as saying
+          nothing, so that a theme can be written in full without changing a page.
+        children:
+          - PrintMark-Layout-TextFidelityDefaults
+        tests:
+          - PrintMarkLibrary_TextFidelity_DefaultsRestated_IsByteIdenticalToNoKeys
+
+      - id: PrintMark-Lib-TextFidelityDefaults-NumberGaps
+        title: >-
+          The library shall produce the same file, byte for byte, for a theme that states the number gap of the table of
+          contents at its default (no more than the widest number needs) as for a theme that states none.
+        tags: [system]
+        justification: |
+          A theme written in full must not change the contents page.
+        children:
+          - PrintMark-Layout-TextFidelityNumberGapDefaults
+        tests:
+          - PrintMarkLibrary_TextFidelity_ContentsNumberGapRestated_IsByteIdenticalToNoKeys
+
+      - id: PrintMark-Lib-TextFidelityDefaults-StackedSignatories
+        title: >-
+          The library shall produce the same file, byte for byte, for a theme that states every stacked key of the
+          signatories (the layout, the rows, the row style, the signer gap, the line style, length, drop, color, and
+          width, and the placement of the empty text) at its default value as for a theme that states the layout only.
+        tags: [system]
+        justification: |
+          Stating a default must be the same as saying nothing, for the stacked layout as for everything else.
+        children:
+          - PrintMark-Layout-TextFidelitySignatoryDefaults
+        tests:
+          - PrintMarkLibrary_TextFidelity_StackedDefaultsRestated_IsByteIdenticalToNoKeys
+
+      - id: PrintMark-Lib-TextFidelityDefaults-NoCharacterSpacing
+        title: >-
+          The library shall write no character spacing at all for text without a letter spacing, also when the theme
+          states a spacing of zero.
+        tags: [system]
+        justification: |
+          A file for text that is not spaced must be the file it always was.
+        tests:
+          - PrintMarkLibrary_TextFidelity_WithoutLetterSpacing_WritesNoCharacterSpacing
+
+      - id: PrintMark-Lib-StackedSignatories
+        title: >-
+          The library shall lay out the signers of a signatories part and of a signatories layer of a cover, when the
+          theme or the layer asks for the stacked layout, as one block of rows for each signer written from row
+          templates.
+        tags: [system]
+        justification: |
+          Approval blocks of controlled documents are written as lines to sign on with the name below, not always as a
+          table.
+        children:
+          - PrintMark-Theming-SignatoryLayout
+          - PrintMark-Theming-SignatoryLayout-Layer
+          - PrintMark-Theming-SignatoryLayout-RowStyle
+          - PrintMark-Theming-SignatoryLayout-SignerGap
+          - PrintMark-Layout-StackedSignatories
+          - PrintMark-Layout-StackedSignatoryRowStyle
+          - PrintMark-Layout-StackedSignatoryLayer
+        tests:
+          - PrintMarkLibrary_StackedSignatories_PartAndCoverLayer_HaveRowsLinesAnchorsAndNoAccessibilityIssues
+
+      - id: PrintMark-Lib-StackedSignatories-RowTemplates
+        title: >-
+          The library shall write the rows of a signer block from the fields of the signer and, for a field the signer
+          does not have, of the document, with the character styles that the row names.
+        tags: [system]
+        justification: |
+          A company that is the same for all signers is written once, and a signer's own value wins.
+        children:
+          - PrintMark-Theming-SignatoryLayout-Rows
+          - PrintMark-Layout-StackedSignatoryRows
+        tests:
+          - PrintMarkLibrary_StackedSignatories_RowTemplates_ExpandFieldsOfSignerAndDocument
+
+      - id: PrintMark-Lib-StackedSignatories-Lines
+        title: >-
+          The library shall draw the signature and date lines of a row as a rule or as underscores, as the theme says,
+          with the length that the line states in characters, in points or another absolute unit, or the length that the
+          theme gives for lines without one.
+        tags: [system]
+        justification: |
+          Lines to sign on are part of the look of an approval block and must have the length that the template asks.
+        children:
+          - PrintMark-Theming-SignatoryLayout-LineStyle
+          - PrintMark-Theming-SignatoryLayout-LineLength
+          - PrintMark-Theming-SignatoryLayout-LineDrop
+          - PrintMark-Layout-StackedSignatoryLines
+        tests:
+          - PrintMarkLibrary_StackedSignatories_Lines_AreRulesOrUnderscoresOfTheStatedLength
+
+      - id: PrintMark-Lib-StackedSignatories-OmittedRows
+        title: >-
+          The library shall leave out a row of a signer block whose fields all have no value, without a gap in its
+          place.
+        tags: [system]
+        justification: |
+          A signer without a role must not leave an empty line in the block.
+        children:
+          - PrintMark-Layout-StackedSignatoryRowOmission
+        tests:
+          - PrintMarkLibrary_StackedSignatories_RowsWithoutValues_AreLeftOut
+
+      - id: PrintMark-Lib-StackedSignatories-PageBlocks
+        title: >-
+          The library shall keep the block of a signer on one page: a block that does not fit below the previous one
+          moves, with all its rows and anchors, to the next page.
+        tags: [system]
+        justification: |
+          A signature block that is split over two pages invites errors.
+        children:
+          - PrintMark-Layout-StackedSignatoriesOverflow
+        tests:
+          - PrintMarkLibrary_StackedSignatories_BlockThatDoesNotFit_MovesWholeToTheNextPage
+
+      - id: PrintMark-Lib-StackedSignatories-TallBlocks
+        title: >-
+          The library shall continue a signer block that is taller than a page on the next page, where it stops fitting,
+          without losing a row or a word.
+        tags: [system]
+        justification: |
+          A block that cannot fit on any page must still be printed in full.
+        tests:
+          - PrintMarkLibrary_StackedSignatories_BlockTallerThanAPage_SplitsWithoutLosingText
+
+      - id: PrintMark-Lib-StackedSignatories-Anchors
+        title: >-
+          The library shall write the signature and date anchors that the theme states on the first signature and date
+          line of every signer, numbered in signer order, outside the structure, and none when the theme switches them
+          off.
+        tags: [system]
+        justification: |
+          Electronic signing services find the places to sign by their anchors.
+        children:
+          - PrintMark-Layout-StackedSignatoryAnchors
+        tests:
+          - PrintMarkLibrary_StackedSignatories_Anchors_AreOnTheLinesOfEachSigner
+          - PrintMarkLibrary_StackedSignatories_PartAndCoverLayer_HaveRowsLinesAnchorsAndNoAccessibilityIssues
+
+      - id: PrintMark-Lib-StackedSignatories-SignatureFields
+        title: >-
+          The library shall write the optional empty signature field of a signer above the first signature line of the
+          signer, tagged as a form element.
+        tags: [system]
+        justification: |
+          The file itself can be signed without printing it.
+        tests:
+          - PrintMarkLibrary_SignatureFields_StackedLayout_AreAboveTheLinesAndAccessible
+
+      - id: PrintMark-Lib-StackedSignatories-LineShortening
+        title: >-
+          The library shall shorten the lines of a row that is wider than the block in proportion, so that the row ends
+          at the edge of the block, without a report.
+        tags: [system]
+        justification: |
+          A row that asks for more than the block has is better printed with shorter lines than with lines that leave
+          the page.
+        tests:
+          - PrintMarkLibrary_StackedSignatories_WideRow_ShortensItsLines
+
+      - id: PrintMark-Lib-StackedSignatories-RowOverflow
+        title: >-
+          The library shall report a row of a signer block that is wider than the block even without its lines as a
+          warning that names the row, and keep the text of the row.
+        tags: [system]
+        justification: |
+          A row that cannot fit by shortening its lines is an error of the template that the author must be able to
+          find.
+        tests:
+          - PrintMarkLibrary_StackedSignatories_RowWiderThanTheBlock_IsReported
+
+      - id: PrintMark-Lib-StackedSignatories-Structure
+        title: >-
+          The library shall tag the texts of the rows of a signer block in reading order, one paragraph for each row in
+          a division for each signer, and keep the lines and the anchors out of the structure.
+        tags: [system]
+        justification: |
+          Assistive technology must read the name and the role of a signer, not a line of underscores.
+        tests:
+          - PrintMarkLibrary_StackedSignatories_Structure_HasTheRowsInReadingOrderAndNoLines
+
+      - id: PrintMark-Lib-StackedSignatories-WrongValues
+        title: >-
+          The library shall report every wrong value of the stacked keys of a theme (the layout, the rows and their line
+          lengths and classes, the signer gap, the line style, length, and drop, and the empty text) as an error with
+          the file and the line of the value.
+        tags: [system]
+        justification: |
+          The author of a theme must find the line to correct.
+        children:
+          - PrintMark-Theming-SignatoryLayout-UnknownKey
+        tests:
+          - PrintMarkLibrary_StackedSignatories_WrongValues_AreReportedWithFileAndLine
+
+      - id: PrintMark-Lib-StackedSignatories-TableLayout
+        title: >-
+          The library shall lay out the signers as the table that it always had when the theme does not ask for the
+          stacked layout, whatever stacked keys the theme states.
+        tags: [system]
+        justification: |
+          The table layout is the default, and existing documents must not change.
+        children:
+          - PrintMark-Layout-StackedSignatoryTableFallback
+        tests:
+          - PrintMarkLibrary_StackedSignatories_TableLayout_IsUnchangedByTheStackedKeys
+
+      - id: PrintMark-Lib-SignatoryEmptyText
+        title: >-
+          The library shall place the text of a signatory group that has no signer where the theme says, aligned left,
+          center, or right inside the width of the block (or inside the span of two named columns of the table) narrowed
+          by an inset, in the table layout and the stacked layout, and at the left edge with the alignment of the empty
+          style when the theme says nothing.
+        tags: [system]
+        justification: |
+          The empty state is part of the look of an approval block; it must line up with the columns or the rows above
+          and below it instead of floating in the whole width.
+        children:
+          - PrintMark-Layout-SignatoryEmptyText
+          - PrintMark-Layout-SignatoryEmptyTextColumns
+          - PrintMark-Theming-SignatoryLayout-EmptyTextAlign
+          - PrintMark-Theming-SignatoryLayout-EmptyTextInset
+          - PrintMark-Theming-SignatoryLayout-EmptyTextColumns
+        tests:
+          - PrintMarkLibrary_SignatoryEmptyText_AlignAndColumns_PlaceTheText
+          - PrintMarkLibrary_SignatoryEmptyText_TableLayoutCenter_IsCenteredInsideTheInsets
+
+      - id: PrintMark-Lib-MaintenanceProcedureSample
+        title: >-
+          The library shall compile the maintenance procedure sample project of the repository without a diagnostic
+          above information into a tagged PDF file with no accessibility finding, in which the approvals are stacked
+          signer blocks with anchors on the cover and on the signatories page, the character styles show in the header
+          and the footer, the body starts directly under the rule of the header, and the titles of the contents entries
+          start at the number gap of their level.
+        tags: [system]
+        justification: |
+          The sample is the worked example of the text fidelity features of a theme; it must keep compiling clean and
+          keep showing them, in one document, as a user of the library would use them together.
+        tests:
+          - PrintMarkLibrary_MaintenanceProcedureSample_Compile_ShowsTheTextFidelityFeatures

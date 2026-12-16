@@ -360,17 +360,15 @@ sections:
                   The ThemeBinder shall read text-transform (none, uppercase, or lowercase) on the body, heading,
                   contents, furniture, and custom styles and on the table and caption styles, inherit the transform of
                   the style a style starts from when it is not written (the table and caption styles that state none
-                  follow the body style), report any other value as an error (PM0012) with its file and line, report the
-                  key on the code, quote, list, rule, and link styles as an unknown key, and keep reporting
-                  letter-spacing as a key of a later release.
+                  follow the body style), report any other value as an error (PM0012) with its file and line, and
+                  report the key on the code, quote, list, rule, and link styles as an unknown key.
                 justification: |
                   Capitals are a property of the style that sets the text; the styles that must never change their text
-                  refuse the key, and the one key that is still not supported is still said so.
+                  refuse the key.
                 tests:
                   - ThemeBinder_Bind_TextTransform_ReadsValuesAndReportsInvalid
                   - ThemeBinder_Bind_TextTransform_OnBodyOnly_TableAndCaptionFollowTheBody
                   - ThemeBinder_Bind_TextTransform_OnStylesThatNeverChangeText_IsUnknownKey
-                  - ThemeBinder_Bind_KeysOfLaterReleases_AreWarningsAndIgnored
 
               - id: PrintMark-ThemeBinder-TableBorderModes
                 title: >-
@@ -400,3 +398,373 @@ sections:
                   - ThemeBinder_Bind_TableOptions_ReadValues
                   - ThemeBinder_Bind_TablePadding_OneTwoOrFourValues_ArePerSide
                   - ThemeBinder_Bind_TableOptions_InvalidValues_ReportAndKeepDefaults
+
+              - id: PrintMark-ThemeBinder-LetterSpacing
+                title: >-
+                  The ThemeBinder shall read the letter-spacing of a body, heading, contents, furniture, custom, table,
+                  or caption style as a number of points or a length in points, millimeters, centimeters, inches, or ems
+                  of the font size of the style that states it (whatever the order of its keys), from -5 to 50 points,
+                  let a style that states none keep the spacing of the style it follows, report a percentage, text, a
+                  list, or a value out of range as an error (PM0012) with its file and line while the inherited value
+                  stays, report the key on a code, quote, list, rule, link, or inline-code style as an unknown key, and
+                  not report it as a key of a later release.
+                justification: |
+                  An em is only meaningful against the size of the style that writes it; a typo in a distance must be
+                  found where it was written, and the grid of code must not be spaced.
+                tests:
+                  - ThemeBinder_Bind_LetterSpacing_UnitsEmAndInheritance
+                  - ThemeBinder_Bind_LetterSpacing_InvalidValues_ReportPm0012WithFileAndLine
+                  - ThemeBinder_Bind_LetterSpacing_OnCodeQuoteListRuleLinkAndInlineCode_IsUnknownKey
+
+              - id: PrintMark-ThemeBinder-HeadingNumberGap
+                title: >-
+                  The ThemeBinder shall read heading-numbers.gap as one absolute length or a list of one to six, each
+                  from 0 to 200 points, leave it unset when it is not written, and report a percentage, an em, a
+                  negative or too large length, text, an empty list, a list of more than six, and every wrong member of
+                  a list as an error (PM0012) with its file and line while the gap stays unset.
+                justification: |
+                  A relative unit has no reference for a column of a heading, and a typo must not change the layout of
+                  every heading silently.
+                tests:
+                  - ThemeBinder_Bind_HeadingNumbersGap_ScalarListAndInvalid
+
+              - id: PrintMark-ThemeBinder-TocNumberGap
+                title: >-
+                  The ThemeBinder shall read navigation.toc.number-gap with the same forms and errors as the heading
+                  number gap, leave it unset when it is not written, and keep the gap in effect when the value is wrong.
+                justification: |
+                  The two gaps are written alike so that one rule is learned; a wrong value must be found where it was
+                  written.
+                tests:
+                  - ThemeBinder_Bind_TocNumberGap_ScalarListAndInvalid
+
+              - id: PrintMark-ThemeBinder-InlineCodeStyle
+                title: >-
+                  The ThemeBinder shall read styles.inline-code (font, an absolute size from 1 to 400 points or a scale
+                  from 0.3 to 3, a color, and a background that may be none) as its own style and not as a custom style,
+                  let it win over the family of the code style whatever the order of the keys, let a scale replace an
+                  absolute size of a lower layer, and report a size together with a scale, a value out of range, a color
+                  that is not one, and an unknown key with their file and line, keeping the built-in value of what is
+                  wrong.
+                justification: |
+                  A size that follows the text and a size that does not are different intentions; stating both must be
+                  found instead of guessed.
+                tests:
+                  - ThemeBinder_Bind_InlineCode_FamilySizeScaleColorAndBackground
+                  - ThemeBinder_Bind_InlineCode_InvalidValues_ReportErrorsWithFileAndLine
+
+              - id: PrintMark-ThemeBinder-ListLineHeight
+                title: >-
+                  The ThemeBinder shall read styles.list.line-height as a number from 0.5 to 5, leave it unset when it
+                  is not written, and report any other value as an error (PM0012) with its file and line while it stays
+                  unset.
+                justification: |
+                  The line height of a list is the one line-height range of every other style; the same check keeps a
+                  typo from changing every list.
+                tests:
+                  - ThemeBinder_Bind_ListLineHeight_RangeAndInvalid
+
+              - id: PrintMark-ThemeBinder-RuleContentGap
+                title: >-
+                  The ThemeBinder shall read content-gap on the rule of a header or footer as an absolute length from 0
+                  to 200 points (a gap of zero is a gap), and leave it unset when it is not written, so that the layout
+                  default of 3 points applies to a rule that states none, also when a lower theme layer or the template
+                  it inherits states none.
+                justification: |
+                  A rule that states no gap must keep the space that every document has always had, while a gap of zero
+                  is a deliberate choice that must not be mistaken for it.
+                tests:
+                  - ThemeBinder_Bind_RuleContentGap_HeaderFooterOnlyAndRange
+                  - ThemeBinder_Bind_RuleContentGap_LayeredThemes_AbsentZeroAndInvalid
+                  - ThemeBinder_Bind_RuleContentGap_InheritedTemplate_AbsentZeroAndInvalid
+
+              - id: PrintMark-ThemeBinder-RuleContentGap-Invalid
+                title: >-
+                  The ThemeBinder shall report a content-gap on the rule of a header or footer that is a relative unit,
+                  outside 0 to 200 points, or text as an error (PM0012) with the file and line of the value, discard
+                  the value, and leave the gap unset (the layout default of 3 points applies, also when a lower layer or
+                  an inherited template stated a gap, because the layers are merged before the values are read).
+                justification: |
+                  A percentage or an em has no reference in a running header; the author must be told where the mistake
+                  is and must not get a gap that was never written.
+                tests:
+                  - ThemeBinder_Bind_RuleContentGap_HeaderFooterOnlyAndRange
+                  - ThemeBinder_Bind_RuleContentGap_LayeredThemes_AbsentZeroAndInvalid
+                  - ThemeBinder_Bind_RuleContentGap_InheritedTemplate_AbsentZeroAndInvalid
+
+              - id: PrintMark-ThemeBinder-RuleContentGap-Placement
+                title: >-
+                  The ThemeBinder shall report content-gap on the rule of a cell and on a rule layer as an unknown key
+                  (PM0013), because the gap only exists between the rule of a header or footer and the body.
+                justification: |
+                  The key must never silently do nothing on a rule that does not separate a running row from the body.
+                tests:
+                  - ThemeBinder_Bind_RuleContentGap_HeaderFooterOnlyAndRange
+
+              - id: PrintMark-ThemeBinder-SpanStyles
+                title: >-
+                  The ThemeBinder shall read styles.spans as one character style for each class (a letter followed by
+                  letters, digits, underscores, and hyphens): the font family, a size as points from 1 to 400 or as a
+                  multiple of the surrounding size (em or percent, from 10 percent to 1000 percent), bold, italic, a
+                  color, a background, a text transform, and a letter spacing in points or another absolute unit (from
+                  -5 to 50 points) or in ems of the size of the span (from -0.5 to 5 ems), leave every value that a
+                  class does not state unset, and treat spans as its own style and not as a custom style.
+                justification: |
+                  A relative size and spacing can only be resolved when the text is laid out, so they are kept as
+                  multiples; a class that states nothing must change nothing.
+                tests:
+                  - ThemeBinder_Bind_Spans_ReadKeysSizeAndSpacing
+
+              - id: PrintMark-ThemeBinder-SpanStyles-Templates
+                title: >-
+                  The ThemeBinder shall merge the classes that a page template states under styles.spans over the
+                  classes of the theme value by value for the layers of that template (a class of the theme that the
+                  template does not state stays, and none removes a class), and leave the theme and the other templates
+                  unchanged.
+                justification: |
+                  A cover may need a class that no other part uses, or a class that looks different on it, without
+                  changing the classes of the theme.
+                tests:
+                  - ThemeBinder_Bind_Spans_InTemplateStyles_MergeWithTheRootClasses
+
+              - id: PrintMark-ThemeBinder-SpanStyles-Invalid
+                title: >-
+                  The ThemeBinder shall report a wrong value of a character style (a size or spacing outside its range
+                  or of the wrong kind, a boolean, color, or transform that is not valid), a class name that is not
+                  valid, and a class that is not a map as an error (PM0012) with the file and line of the value, and
+                  leave the value that is wrong unset.
+                justification: |
+                  Every mistake in a theme must be found where it was written and must not change the look silently.
+                tests:
+                  - ThemeBinder_Bind_Spans_InvalidValues_ReportPm0012WithFileAndLine
+
+              - id: PrintMark-ThemeBinder-SpanStyles-Font
+                title: >-
+                  The ThemeBinder shall report a font family of a character style that is neither bundled nor defined
+                  under fonts as a font problem (PM0018, as it does for every other font family and not PM0012) with
+                  the file and line of the value, and leave the family of the class unset.
+                justification: |
+                  A missing font is found by the same code wherever it is named, so that one rule serves every style.
+                tests:
+                  - ThemeBinder_Bind_Spans_UnknownFont_IsPm0018WithFileAndLine
+
+              - id: PrintMark-ThemeBinder-SpanStyles-UnknownKey
+                title: >-
+                  The ThemeBinder shall report a key of a character style that it does not know as an unknown key
+                  (PM0013) with its file and line, and read the known keys next to it.
+                justification: |
+                  A misspelled key must never silently do nothing.
+                tests:
+                  - ThemeBinder_Bind_Spans_InvalidValues_ReportPm0012WithFileAndLine
+
+              - id: PrintMark-ThemeBinder-SpanStyles-Background
+                title: >-
+                  The ThemeBinder shall read the background of a character style as a color (a panel), as none (a
+                  clear of the panel of the surrounding text, which is not a color), or as not stated (the panel of the
+                  surrounding text stays), let a color state after none end the clear, and let a class that does not
+                  state a background keep the state it started from in the layers of a theme and in the classes of a
+                  page template.
+                justification: |
+                  A highlighted phrase may contain a part that must not have the panel; the three states must be told
+                  apart so that a theme can say it.
+                tests:
+                  - ThemeBinder_Bind_Spans_BackgroundNone_IsAClearThatALaterColorResetsAndAnAbsentKeyKeeps
+                  - ThemeBinder_Bind_Spans_ReadKeysSizeAndSpacing
+
+              - id: PrintMark-ThemeBinder-SpanClassCheck
+                title: >-
+                  The ThemeBinder shall check every class named by a span in a header or a footer cell against the
+                  classes of the theme of its page template (the classes of the theme and those that the template adds
+                  under its own styles.spans), and report each class that is not defined as an error (PM0012) with the
+                  file and line of the text.
+                justification: |
+                  A class that no style defines would lose its style without a message in every page of the document;
+                  the place to say so is the line of the theme that wrote it. The cells are drawn with the classes of
+                  their template, so a class that only the template defines must not be reported.
+                tests:
+                  - ThemeBinder_Bind_SpanClasses_InCellsLayersAndSignatoryText_UnknownIsError
+                  - ThemeBinder_Bind_SpanClasses_InFooterCells_UnknownIsErrorAndDefinedIsAccepted
+                  - ThemeBinder_Bind_SpanClasses_InTemplateSlots_ReadTheClassesOfTheirTemplate
+
+              - id: PrintMark-ThemeBinder-SpanClassCheck-Layers
+                title: >-
+                  The ThemeBinder shall check every class named by a span in a text layer and in the title of a
+                  signatories layer against the classes of the theme of its page template (the classes of the theme and
+                  those that the template adds), and report each class that is not defined as an error (PM0012) with
+                  the file and line of the text.
+                justification: |
+                  A layer reads the classes of its own template, so that a class that only the cover defines is checked
+                  on the cover and nowhere else.
+                tests:
+                  - ThemeBinder_Bind_SpanClasses_InCellsLayersAndSignatoryText_UnknownIsError
+
+              - id: PrintMark-ThemeBinder-SpanClassCheck-Signatories
+                title: >-
+                  The ThemeBinder shall check every class named by a span in the title, the group headings, the empty
+                  texts, and the row templates of the signatories against the classes of the theme, and report each
+                  class that is not defined as an error (PM0012) with the file and line of the text.
+                justification: |
+                  The texts of the signatories are written once for every signer and every page that holds them; a
+                  mistyped class must be found where it was written.
+                tests:
+                  - ThemeBinder_Bind_SpanClasses_InCellsLayersAndSignatoryText_UnknownIsError
+                  - ThemeBinder_Bind_SpanClasses_SignatoryTitleAndEmptyText_UndefinedIsAnError
+                  - ThemeBinder_Bind_StackedSignatories_RowSpanClassNotDefined_IsAnError
+
+              - id: PrintMark-ThemeBinder-SpanClassCheck-PerText
+                title: >-
+                  The ThemeBinder shall report a class that is not defined once for each text that names it (also two
+                  texts on one line of one file), once for a text that names it twice, and not again for a page
+                  template that inherits the text, and shall not check text without a span.
+                justification: |
+                  Each text is a place to correct; a problem that is repeated by inheritance or merged with another
+                  one on the same line hides what is left to fix.
+                tests:
+                  - ThemeBinder_Bind_SpanClasses_SameUndefinedClassInTwoTexts_IsOneErrorForEachText
+                  - ThemeBinder_Bind_ProblemInInheritedTemplate_IsReportedOnce
+                  - ThemeBinder_Bind_SpanClasses_InCellsLayersAndSignatoryText_UnknownIsError
+
+              - id: PrintMark-ThemeBinder-SignatoryLayout
+                title: >-
+                  The ThemeBinder shall read layout of the signatories as table (the default) or stacked, report any
+                  other value as an error (PM0012) with the file and line of the value, discard it, and use the table
+                  layout, also when a lower theme layer stated stacked (the layers are merged before the values are
+                  read); a higher layer wins over a lower one.
+                justification: |
+                  The arrangement of the approval block is a design decision; a misspelled word must not change it
+                  silently.
+                tests:
+                  - ThemeBinder_Bind_SignatoryLayout_TableOrStacked_DefaultLayersAndInvalid
+
+              - id: PrintMark-ThemeBinder-SignatoryRows
+                title: >-
+                  The ThemeBinder shall read rows of the signatories as a list of one to eight non-empty texts, each of
+                  which may hold fields, character-style spans, and signature-line and date-line tokens with a length of
+                  1 to 200 characters (a whole number followed by ch) or of 1 to 2000 points in an absolute unit
+                  (points, millimeters, centimeters, or inches, with no unit meaning points), use the four built-in
+                  rows (a signature and date line, the name, the role, the company) when it is not written, and report
+                  an empty list, more than eight rows, a row that is missing or empty, and a token with a length that is
+                  not valid (zero, a fraction of characters, too long, a percentage, an em, or text) as an error
+                  (PM0012) with the file and line of the value, discard the list, and use the built-in rows; a higher
+                  layer wins over a lower one.
+                justification: |
+                  The row templates are text that the layout expands for every signer; a wrong token must be found when
+                  the theme is read, not on every page.
+                tests:
+                  - ThemeBinder_Bind_SignatoryRows_TemplatesAndTokens_DefaultLayersAndInvalid
+                  - ThemeBinder_Bind_StackedSignatories_ReadsLayoutRowsLineAndEmptyText
+
+              - id: PrintMark-ThemeBinder-SignatoryRowStyle
+                title: >-
+                  The ThemeBinder shall read row-style of the signatories as the name of a style (body, the default, a
+                  heading style h1 to h6, or a style defined under styles), report a value that is not a name as an
+                  error (PM0012) with the file and line of the value and use body, and leave an undefined name to the
+                  layout, which uses the body style and reports it; a higher layer wins over a lower one.
+                justification: |
+                  The rows of a signer are set in a style of the theme; the name is read when the theme is read and
+                  resolved when the signers are laid out.
+                tests:
+                  - ThemeBinder_Bind_SignatoryRowStyle_StyleName_DefaultLayersAndInvalid
+
+              - id: PrintMark-ThemeBinder-SignerGap
+                title: >-
+                  The ThemeBinder shall read signer-gap of the signatories as an absolute length from 0 to 200 points
+                  (points, millimeters, centimeters, or inches; 14 points when it is not written), and report a
+                  relative unit, a value out of range, or text as an error (PM0012) with the file and line of the value,
+                  discard it, and use 14 points; a higher layer wins over a lower one.
+                justification: |
+                  A percentage or an em has no reference between two signers; the author must be told where the mistake
+                  is.
+                tests:
+                  - ThemeBinder_Bind_SignerGap_AbsoluteLengthWithRange_DefaultLayersAndInvalid
+
+              - id: PrintMark-ThemeBinder-SignatoriesLayerLayout
+                title: >-
+                  The ThemeBinder shall read layout (table or stacked) and rows of a signatories layer of a page
+                  template with the rules of the theme, check the span classes of the rows against the classes of the
+                  theme of its template, leave both unset when the layer does not write them, and report each wrong
+                  value as an error (PM0012) with the file and line of the value.
+                justification: |
+                  A cover may stack its approvals while the signatories part of the document stays a table; a wrong
+                  token or class must be found when the theme is read.
+                tests:
+                  - ThemeBinder_Bind_SignatoriesLayer_LayoutAndRows_AreReadAndInvalidOnesReported
+
+              - id: PrintMark-ThemeBinder-SignatoryLineAndEmptyText
+                title: >-
+                  The ThemeBinder shall report a key that the line or the empty-text of the signatories does not know
+                  as a warning (PM0013) with its file and line and read the known keys next to it.
+                justification: |
+                  A misspelled key must never silently do nothing, and must not stop the theme from loading.
+                tests:
+                  - ThemeBinder_Bind_SignatoryLineAndEmptyText_UnknownKey_IsWarningPm0013WithFileAndLine
+
+              - id: PrintMark-ThemeBinder-SignatoryLineStyle
+                title: >-
+                  The ThemeBinder shall read line.style of the signatories as rule (a drawn rule, the default) or
+                  underscore (underscore characters), report any other value as an error (PM0012) with the file and
+                  line of the value, discard it, and use rule; a higher layer wins over a lower one.
+                justification: |
+                  The look of the line is a design decision; a misspelled word must not change it silently.
+                tests:
+                  - ThemeBinder_Bind_SignatoryLineStyle_RuleOrUnderscore_DefaultLayersAndInvalid
+
+              - id: PrintMark-ThemeBinder-SignatoryLineLength
+                title: >-
+                  The ThemeBinder shall read line.length of the signatories (the length of a line token that gives no
+                  length of its own) as an absolute length from 1 to 2000 points (points, millimeters, centimeters, or
+                  inches; 160 points when it is not written), and report a relative unit, a value out of range, or text
+                  as an error (PM0012) with the file and line of the value, discard it, and use 160 points; a higher
+                  layer wins over a lower one.
+                justification: |
+                  A percentage or an em has no reference in a block of signatures; the author must be told where the
+                  mistake is.
+                tests:
+                  - ThemeBinder_Bind_SignatoryLineLength_AbsoluteLengthWithRange_DefaultLayersAndInvalid
+
+              - id: PrintMark-ThemeBinder-SignatoryLineDrop
+                title: >-
+                  The ThemeBinder shall read line.drop of the signatories (the distance of a drawn rule below the
+                  baseline of its row) as an absolute length from 0 to 20 points (1.5 points when it is not written),
+                  and report a relative unit, a value out of range, or text as an error (PM0012) with the file and line
+                  of the value, discard it, and use 1.5 points; a higher layer wins over a lower one.
+                justification: |
+                  A percentage or an em has no reference for a line; the author must be told where the mistake is.
+                tests:
+                  - ThemeBinder_Bind_SignatoryLineDrop_AbsoluteLengthWithRange_DefaultLayersAndInvalid
+
+              - id: PrintMark-ThemeBinder-SignatoryEmptyTextAlign
+                title: >-
+                  The ThemeBinder shall read empty-text.align of the signatories as left, center, or right (unset, so
+                  that the alignment of the empty style applies, when it is not written), and report any other value as
+                  an error (PM0012) with the file and line of the value, discard it, and leave it unset; a higher layer
+                  wins over a lower one.
+                justification: |
+                  The place of the text for a group without signers is a design decision; a misspelled word must not
+                  change it silently.
+                tests:
+                  - ThemeBinder_Bind_SignatoryEmptyTextAlign_LeftCenterRight_DefaultLayersAndInvalid
+
+              - id: PrintMark-ThemeBinder-SignatoryEmptyTextInset
+                title: >-
+                  The ThemeBinder shall read empty-text.inset of the signatories as one absolute length for both sides
+                  or as a map of a left and a right (a side that is not written is zero), each from 0 to 400 points
+                  (zero on both sides when it is not written), and report a relative unit, a value out of range, or text
+                  as an error (PM0012) with the file and line of the value, discard it, and use zero on both sides; a
+                  higher layer wins over a lower one.
+                justification: |
+                  A percentage or an em has no reference in a block of signatures; the author must be told where the
+                  mistake is.
+                tests:
+                  - ThemeBinder_Bind_SignatoryEmptyTextInset_OneLengthOrBothSides_DefaultLayersAndInvalid
+
+              - id: PrintMark-ThemeBinder-SignatoryEmptyTextColumns
+                title: >-
+                  The ThemeBinder shall read empty-text.columns of the signatories as two non-empty field names (the
+                  first and the last column of the area of the empty text; the whole width when it is not written), and
+                  report a list of another length or with an empty name as an error (PM0012) with the file and line of
+                  the value, discard it, and use the whole width; a higher layer wins over a lower one.
+                justification: |
+                  The area of the text is bounded by two columns; any other number of names does not say where it is.
+                tests:
+                  - ThemeBinder_Bind_SignatoryEmptyTextColumns_FirstAndLastColumn_DefaultLayersAndInvalid

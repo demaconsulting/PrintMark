@@ -42,6 +42,7 @@ file.
 | `IInline` | Interface | `PlainText` |
 | `TextRun`, `CodeSpan` | Inline | `Text` |
 | `Emphasis`, `Strong`, `Strikethrough` | Inline | `Content` |
+| `Span` | Inline | `ClassName`, `Content` |
 | `Link` | Inline | `Uri`, `Destination`, `Content` |
 | `SoftBreak`, `HardBreak` | Inline | none |
 
@@ -62,6 +63,9 @@ What the fields hold:
   is the code block of a diagram that cannot be drawn, else null.
 - `Link.Uri` is the normalized absolute address, empty for an internal link; `Destination` names the destination of a
   heading of the document and is null for a link to an address.
+- `Span.ClassName` is the class of a character style (a letter followed by letters, digits, underscores, and hyphens);
+  the model does not know whether the theme defines it. The `Content` of a span is copied and its `PlainText` is the
+  plain text of the content, so the words of a document are the same with and without spans.
 - Destinations: a heading carries the `Anchor` that links use to name it (the GitHub slug, or a custom identifier) and
   the name of its `Destination`; both are null for a heading that was not made by the parser.
 The model has no report types of its own; the stages report problems with the `Diagnostic` of the Compiler unit.

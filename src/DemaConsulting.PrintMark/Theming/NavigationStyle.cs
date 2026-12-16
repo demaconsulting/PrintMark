@@ -28,6 +28,10 @@ internal sealed record BookmarkStyle(bool Enabled = true, int Depth = 6, int Ope
 ///     the table of contents and the lists of figures and tables alike (the entries stay links).
 /// </param>
 /// <param name="Connector">The glyph drawn before the entries of chosen levels, or <see langword="null"/> for none.</param>
+/// <param name="NumberGap">
+///     The width of the column that holds the number of the entries per level (the title starts at its end), or
+///     <see langword="null"/> for the widest number of the level plus 0.6 em; the column is never narrower than that.
+/// </param>
 internal sealed record TocStyle(
     int Depth = 3,
     string Leader = ".",
@@ -35,7 +39,8 @@ internal sealed record TocStyle(
     double PageGap = 6,
     string? Title = null,
     bool PageNumbers = true,
-    TocConnector? Connector = null)
+    TocConnector? Connector = null,
+    LevelGaps? NumberGap = null)
 {
     /// <summary>
     ///     Gets the style that every theme starts from.

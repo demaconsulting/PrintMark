@@ -26,6 +26,8 @@ The unit is two static classes without state, `PageLayerPainter` and `LayerPaint
   the images that layers draw. Its `MakeShowable(face, text)` is the one way furniture and layer text is made showable:
   it calls the layouter and forwards what the layouter reported about the text (characters replaced by a look-alike or
   a question mark) to the diagnostics of the page, so that no character is replaced without a warning.
+- **`CellSegment`** and **`CellLine`**: one line of a header or footer cell as its stretches in their styles, with the
+  width of each and of the line (private to `LayerPainters`).
 
 `PageFieldContext` also takes the constants of the theme (an optional last constructor argument) and hands them to the
 field context that it extends, so `{theme.name}` works in every text that is expanded with it: the cells of the header
@@ -58,22 +60,35 @@ its own styles). Per kind:
   the box and draws the whole picture in the rectangle that `BoxMath.FitImage` gives.
 - **Text**: the paragraphs of the layer (each in its style, or the style of the template) have their fields expanded,
   change their letters as the `text-transform` of the style says, are made showable through
-  `FurnitureContext.MakeShowable` (so that a replaced character is reported), split at line
-  feeds, and broken into lines by `LineBreaker` at the width of the box less its
-  padding. The height of the box is the given height or the height of the text plus the padding; the text is placed from
-  the top, middle, or bottom of the box by its vertical alignment, each paragraph aligned left, center, or right, with
-  the gap of the layer between paragraphs. A line that begins at or below the bottom of the box is left out and the text
-  is clipped to the box by the renderer; when text was left out, a line is wider than the box, or the box has no width
-  or no height at all (the text would vanish without a trace), the layer is reported as
-  `PM0022` (Warning). The text is never shrunk. The lines of a layer that belongs to the document carry their own
-  paragraph element (role content); a layer marked as an artifact or a watermark has role decoration and no element. An
-  optional background becomes a shape behind the text. A rotated text is wrapped to the diagonal of its reference when
-  it has no width.
+  `FurnitureContext.MakeShowable` (so that a replaced character is reported), split at line feeds, and broken into lines
+  by `LineBreaker` at the width of the box less its padding (the run style of an entry carries the letter spacing of its
+  style, so the lines are broken by the spaced width and the placed runs carry the spacing). An entry that holds spans
+  (`[text]{.class}`, see `FieldTemplate.SplitSpans`) is cut into pieces before any field is expanded; each piece is
+  expanded and made showable in the face of its own style (`LayerPainters.SpanRun` applies the character style of the
+  class, from the theme of the page template, with `BlockLayouter.ApplySpan`), with the transform of that style, and the
+  pieces go to the line breaker as items of different run styles, so one paragraph wraps as one text and a line can hold
+  several runs; the line height, the baseline, and the alignment stay those of the style of the entry. The placed run
+  carries its own panel color. An entry without a span is built exactly as before. The height of the box is
+  the given height or the height of the text plus the padding; the text is placed from the top, middle, or bottom of the
+  box by its vertical alignment, each paragraph aligned left, center, or right, with the gap of the layer between
+  paragraphs. A line that begins at or below the bottom of the box is left out and the text is clipped to the box by the
+  renderer; when text was left out, a line is wider than the box, or the box has no width or no height at all (the text
+  would vanish without a trace), the layer is reported as `PM0022` (Warning). The text is never shrunk. The lines of a
+  layer that belongs to the document carry their own paragraph element (role content); a layer marked as an artifact or
+  a watermark has role decoration and no element. An optional background becomes a shape behind the text. A rotated text
+  is wrapped to the diagonal of its reference when it has no width.
 - **Signatories**: the signatory blocks (the groups, columns, anchors, and title that the layer selects, otherwise those
   of the theme) are laid out as rows by the block layouter at the inner width of the box and placed with the row
   placement of the paginator, as content of the document. When the layer has a height and the rows are taller, the rows
-  that fit are kept, the others are left out, and `PM0022` (Warning) is reported. An optional border is drawn around the
-  blocks.
+  that fit are kept and the others are left out, except that a signer block is whole or not at all: a row that stays
+  with the next row (the rows of one stacked signer, the heading of a group, the header of a table group) is not kept
+  when the row it stays with is left out. A stacked layer therefore keeps the signer blocks that fit completely (with
+  the heading of its group before the first block), leaves out every other block with all of its rows, and draws nothing
+  when not even the first block fits; `PM0022` (Warning, "signer blocks that do not fit completely are left out") is
+  reported in every case of overflow. An optional border is drawn around the blocks. The layer hands its own layout
+  (table or stacked) and row templates, when it has them, to the block layouter in the request, so that a cover can
+  stack its signers while the part stays a table (or the reverse); the signer numbers, the anchors, and the signature
+  fields are those of the part.
 
 ##### LayerPainters.Lower(template, side, role) and LayerPainters.Paint(layers, template, frame, fields, context)
 
@@ -85,43 +100,66 @@ the slot reserves stays, so the content starts at the same place on every page o
 cells (left, center, right) of one or more lines. For each line the fields are expanded, white space is folded to single
 spaces so that the line stays on one line, the letters change as the `text-transform` of the style of the cell says (the
 fields are expanded first, so the text that is shown is what changes), the text is made showable through
-`FurnitureContext.MakeShowable`, and a line
-that is empty is dropped. The row spans the content width of the page frame (a mirrored gutter moves it), hangs from the
-top edge at the header distance or stands on the bottom edge at the footer distance, and is as high as its highest cell.
-Each cell is a block made of its box, its lines of text, and its rule; the free height of a cell is the row height less
-the height of its block (the lines at the line height of the cell style, the box padding or the fixed box height, and
-the cell rule with its gap). The cell block moves down by nothing for `top`, by half the free height for `middle`, and
-by all of it for `bottom`, where the alignment is the `valign` of the cell, else of the row, else top: the box
-background, every text line, and the cell rule are placed from the same shifted top, so the block moves as one. In a
-footer, which stands on the bottom edge, `bottom` therefore puts the last line of every cell on the bottom line of the
-footer. Only positions change: the row height, the space that is reserved, the widths, the clearing of the center cell,
-and the rule of the row are as without the alignment, and a cell without a `valign` is placed exactly as before. The
-*inset* of the header or footer (`SlotSet.Inset`) narrows the content frame on the left and right for that row and its
-rule (`InsetFrame`; a negative value widens it), so the width budget, the centering of the center cell, the edges of the
-left and right cells, and the rule all use the narrowed frame, and the space that is reserved at the page edge does not
-change. The *alignment* of a cell (`SlotCell.Align`, else the position of the cell: left, centered, or right, and
-centered for a cell with a box) places each line inside the width of the cell, or inside its padding for a boxed cell;
-for the default alignments this is the same arithmetic as before, so the placed items are identical. The *offset* of the
-rule of a header or footer is the distance from the row to the rule (3 points when it is not written) on the row side,
-and the rule of a cell has its own offset under the cell (2 points when it is not written); `ReservedHeight` and the
-height of a cell block include the offset, so the content never meets the rule. The cells share *one width budget*, the
-content width less a gap of 12 points between neighboring cells (`AllocateWidths`): when the natural widths of the cells
-(the width its text needs, and for a box the padding around the text, with a minimum or a fixed width) fit the budget
-each cell keeps its own; when they do not, the widest cells give way first until the widths together equal the budget,
-and no cell goes below the minimum width of its box unless even the minimums do not fit (they then share the budget in
-proportion). The left and right cells stand at the edges of the frame; the center cell is centered unless that would run
-into a neighbor, and then moves just clear of it (`CenterClear`), which the budget always allows. A text that is wider
-than its cell is shortened with an ellipsis. A cell with a box draws its background as a shape behind the text and
-centers the text in it, and a cell may have a rule under its text. The row text becomes `PlacedText` with the role
-header or footer and no structure element, and rules become `PlacedRule`, so that the renderer draws them as page
-decoration (vertical alignment keeps the roles). The rule of the row lies on the content side of the row, a small
-padding away from the text of the row (or where the row would have been when it is empty).
+`FurnitureContext.MakeShowable`, and a line that is empty is dropped. The row spans the content width of the page frame
+(a mirrored gutter moves it), hangs from the top edge at the header distance or stands on the bottom edge at the footer
+distance, and is as high as its highest cell. Each cell is a block made of its box, its lines of text, and its rule; the
+free height of a cell is the row height less the height of its block (the lines at the line height of the cell style,
+the box padding or the fixed box height, and the cell rule with its gap). The cell block moves down by nothing for
+`top`, by half the free height for `middle`, and by all of it for `bottom`, where the alignment is the `valign` of the
+cell, else of the row, else top: the box background, every text line, and the cell rule are placed from the same shifted
+top, so the block moves as one. In a footer, which stands on the bottom edge, `bottom` therefore puts the last line of
+every cell on the bottom line of the footer. Only positions change: the row height, the space that is reserved, the
+widths, the clearing of the center cell, and the rule of the row are as without the alignment, and a cell without a
+`valign` is placed exactly as before. The *inset* of the header or footer (`SlotSet.Inset`) narrows the content frame on
+the left and right for that row and its rule (`InsetFrame`; a negative value widens it), so the width budget, the
+centering of the center cell, the edges of the left and right cells, and the rule all use the narrowed frame, and the
+space that is reserved at the page edge does not change. The *alignment* of a cell (`SlotCell.Align`, else the position
+of the cell: left, centered, or right, and centered for a cell with a box) places each line inside the width of the
+cell, or inside its padding for a boxed cell; for the default alignments this is the same arithmetic as before, so the
+placed items are identical. The *offset* of the rule of a header or footer is the distance from the row to the rule (3
+points when it is not written) on the row side, and the rule of a cell has its own offset under the cell (2 points when
+it is not written); `ReservedHeight` and the height of a cell block include the offset, so the content never meets the
+rule. The *letter spacing* of the style of a cell is added to the width of every character of its lines
+(`TextMeasure.Width`): the natural width of the cell, the shortening of a text that is too long (`FitToWidth` measures
+each candidate with the spacing), the alignment inside the cell, and the width of the placed line all use the spaced
+width, and the placed run carries the spacing. A line of a cell that holds spans is one `CellLine` of `CellSegment`s
+(the text, face, size, color, panel, and spacing of each piece): the template is cut into pieces before the fields are
+expanded, each piece is expanded, white space is folded across the pieces (`CollapseAcross`: a run of white space
+becomes one space that stays with the piece where it began, and the ends of the line are trimmed, as for a line of one
+style), and each piece is made showable in its own face and takes the transform of its style. The width of the line is
+the sum of the widths of its segments and the line is placed as one `PlacedText` with one `PlacedRun` for each segment,
+so the natural width of the cell, the alignment inside the cell, and the placement use the width that is drawn. A line
+that is too wide is cut from its end across the segments (`FitCellLine`) and the ellipsis takes the style of the last
+segment that is kept; a line of one segment is shortened by `FitToWidth` as before. The height and the baseline of the
+line stay those of the style of the cell, whatever the size of a span. A class that the theme does not define (the
+binder rejects one, but a theme built in code can lose it) is reported as `PM0036`, once for each class in a layout
+(`FurnitureContext.ReportUnknownSpan` hands it to the layouter, which remembers the classes it reported, the body text
+included, until `Reset`), and drawn as the text around it. The
+styles of the cells, their span classes, and `ReservedHeight` come from the theme of the page template
+(`PageTemplate.ScopedTheme`, the theme with the `styles` of the template applied) when the template has styles of its
+own, else from the theme of the document, so that the size, letter spacing, and classes that a template states are those
+of its header and footer (`LayerPainters.Scoped` gives both `PaintRow` and `ReservedHeight` that theme). The
+cells share *one width budget*, the content width less a gap of 12 points between neighboring cells (`AllocateWidths`):
+when the natural widths of the cells (the width its text needs, and for a box the padding around the text, with a
+minimum or a fixed width) fit the budget each cell keeps its own; when they do not, the widest cells give way first
+until the widths together equal the budget, and no cell goes below the minimum width of its box unless even the minimums
+do not fit (they then share the budget in proportion). The left and right cells stand at the edges of the frame; the
+center cell is centered unless that would run into a neighbor, and then moves just clear of it (`CenterClear`), which
+the budget always allows. A text that is wider than its cell is shortened with an ellipsis. A cell with a box draws its
+background as a shape behind the text and centers the text in it, and a cell may have a rule under its text. The row
+text becomes `PlacedText` with the role header or footer and no structure element, and rules become `PlacedRule`, so
+that the renderer draws them as page decoration (vertical alignment keeps the roles). The rule of the row lies on the
+content side of the row, a small padding away from the text of the row (or where the row would have been when it is
+empty).
 
 ##### LayerPainters.ReservedHeight(slots, template, context)
 
 The height from the page edge to the content side of the rule that a header or footer reserves, over all three rows of
 the set (first, odd, and even); 0 when there is none. The paginator uses it to keep content from overlapping the
-furniture.
+furniture. For a rule the height is the row, the offset of the rule (3 points when it states none), the thickness, and
+the *content gap* of the rule (`RuleSpec.ContentGap`, 3 points when it states none, zero being a gap): the space between
+the rule and the body, so a header or footer with a rule that states a gap moves the body by the difference of the gaps
+and nothing else moves; `PaintRule` places the rule from the row and does not read the gap.
 
 #### Error Handling
 

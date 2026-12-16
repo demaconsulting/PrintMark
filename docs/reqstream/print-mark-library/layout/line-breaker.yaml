@@ -182,3 +182,18 @@ sections:
                   Runs that are not drawn alike must stay apart so that each keeps its own style through wrapping.
                 tests:
                   - LineBreaker_Break_RunsWithDifferentTransform_AreNotMerged
+
+              - id: PrintMark-LineBreaker-LetterSpacingWidths
+                title: >-
+                  The LineBreaker shall add the letter spacing of the style of a run to the width of every character of
+                  a word, a space, and a piece of a word that is split between characters, so that lines are broken, the
+                  natural widths of text are measured, and justification fills the width by the width that is drawn, and
+                  shall treat two runs that differ in their letter spacing as different styles that are not merged.
+                justification: |
+                  A line that is wider when it is drawn than when it was measured leaves its box; runs that are not
+                  drawn alike must stay apart so that each keeps its spacing through wrapping.
+                tests:
+                  - LineBreaker_Break_LetterSpacing_AddsToWordsSpacesAndWrapsEarlier
+                  - LineBreaker_Break_LetterSpacing_LongWordSplitAndNegativeSpacing_UseTheSameWidths
+                  - LineBreaker_NaturalWidths_LetterSpacing_IncludesTheSpacing
+                  - LineBreaker_Break_LetterSpacing_JustifiesToTheWidthAndDoesNotMergeDifferentSpacing

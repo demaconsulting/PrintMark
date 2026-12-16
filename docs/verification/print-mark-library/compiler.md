@@ -157,6 +157,11 @@ the order of the stages is a failure.
   attached source is left out with a warning and the other extra file is embedded.
 - `PrintMarkCompiler_CompileProject_RevisionsAndSignatoriesParts_PrintTheMetadata`: the revision table has the revisions
   in the order written, the signatories part lists the signers, both with structure and no accessibility finding.
+- `PrintMarkCompiler_GeneratedParts_SignatoriesTitle_SplitsSpansAndReportsUnknownClass`: the heading of a signatories
+  part is a single text run for a title without a marker, a `Span` of the class followed by plain text for
+  `[Sign]{.label} off`, and the title of the theme when the part has none; compiled, a defined class is not reported
+  and the heading reads "Sign off" without the markers, and an undefined class is one `PM0036` warning that names the
+  part (`part:sign`) and has no line while the text is drawn plain.
 
 #### Diagnostics and accessibility
 

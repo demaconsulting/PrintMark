@@ -1,0 +1,36 @@
+---
+printmark: 1
+output: maintenance-procedure.pdf
+language: en-US
+metadata:
+  title: Harbor Lantern Maintenance Procedure
+  subtitle: Quarterly service of the Harbor Lantern LED beacon
+  docnumber: HL-MP-014
+  version: "2.1"
+  docrev: C
+  company: Harbor Light Works
+  date: 2026-12-02
+  status: Released for field use
+  justification: No customer approval is needed for an internal procedure.
+  author:
+    - {label: "Prepared by:", name: R. Delacroix, role: Maintenance engineer, company: Harbor Light Works}
+    - {label: "Prepared by:", name: J. Ferreira, company: Harbor Light Works}
+  reviewer:
+    - {label: "Reviewed by:", name: A. Haldorsen, role: Safety officer, company: Harbor Light Works}
+  approver:
+    - {label: "Approved by:", name: S. Lindqvist, role: Head of field service, company: Harbor Light Works}
+    - {label: "Approved by:", name: P. Abernathy, role: Quality manager, company: Harbor Light Works}
+  revisions:
+    - {version: "1.0", date: 2026-03-02, description: First issue for the new LED beacon.,
+       author: R. Delacroix}
+    - {version: "2.0", date: 2026-08-18, description: Adds the lens seal check and the torque table.,
+       author: R. Delacroix}
+    - {version: "2.1", date: 2026-12-02, description: Corrects the torque of the lamp holder screws.,
+       author: J. Ferreira}
+theme: [maintenance-procedure.theme.yaml]
+parts:
+  - {id: cover, kind: cover, template: cover}
+  - {id: contents, kind: toc, title: Contents, depth: 3, template: toc, start: next}
+  - {id: procedure, files: [overview.md, service-steps.md, records.md], start: next}
+  - {id: revisions, kind: revisions, start: next, toc: false}
+  - {id: signatures, kind: signatories, start: next, toc: false}

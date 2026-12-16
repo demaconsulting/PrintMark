@@ -117,13 +117,22 @@ internal sealed partial class BlockLayouter
             var face = _fonts.Resolve(style.Text.Family, style.Text.Bold, style.Text.Italic);
             if (toc.PageNumbers)
             {
-                labelWidth = Math.Max(labelWidth, face.Measure(pages[i], style.Text.Size));
+                labelWidth = Math.Max(labelWidth, TextMeasure.Width(face, pages[i], style.Text.Size, style.Text.LetterSpacing));
             }
 
             if (isToc && entries[i].Label.Length > 0)
             {
-                var width = face.Measure(Showable(face, entries[i].Label), style.Text.Size) + (style.Text.Size * NumberGapEm);
+                var width = TextMeasure.Width(face, Showable(face, entries[i].Label), style.Text.Size, style.Text.LetterSpacing) + (style.Text.Size * NumberGapEm);
                 numberWidth[level] = Math.Max(numberWidth.GetValueOrDefault(level), width);
+            }
+        }
+
+        // A number gap states the column of the numbers of a level, which is never narrower than its widest number needs
+        if (toc.NumberGap is { } numberGaps)
+        {
+            foreach (var level in numberWidth.Keys.ToList())
+            {
+                numberWidth[level] = Math.Max(numberWidth[level], numberGaps.For(level));
             }
         }
 
@@ -144,7 +153,7 @@ internal sealed partial class BlockLayouter
             var connector = isToc && toc.Connector is { } candidate && candidate.Levels.Contains(level) ? candidate : null;
             var connectorRun = connector is null ? run : run with { Color = connector.Color ?? run.Color };
             var connectorText = connector is null ? string.Empty : Showable(run.Face, connector.Glyph) + " ";
-            var connectorWidth = connector is null ? 0 : run.Face.Measure(connectorText, run.Size);
+            var connectorWidth = connector is null ? 0 : run.Measure(connectorText);
 
             // The letters of the title change as the entry style says; the label of a list entry and the number do not
             var shown = TextTransforms.Apply(entry.Text, run.Transform);
@@ -177,7 +186,7 @@ internal sealed partial class BlockLayouter
 
                     if (number.Length > 0)
                     {
-                        var width = run.Face.Measure(number, run.Size);
+                        var width = run.Measure(number);
                         segments.Add(new LineSegment(number, run, width));
                         used += width;
                     }
@@ -253,14 +262,14 @@ internal sealed partial class BlockLayouter
         double reserved,
         string page)
     {
-        var pageWidth = run.Face.Measure(page, run.Size);
+        var pageWidth = run.Measure(page);
         var labelStart = contentWidth - pageWidth;
         var leaderEnd = contentWidth - reserved + toc.PageGap;
         var end = x + used;
 
         // The leader is a run of "dot and space" units that ends at the same place on every line
         var unit = toc.Leader == " " ? string.Empty : toc.Leader + " ";
-        var unitWidth = unit.Length == 0 ? 0 : run.Face.Measure(unit, run.Size);
+        var unitWidth = unit.Length == 0 ? 0 : run.Measure(unit);
         var count = unitWidth > 0 ? (int)Math.Floor((leaderEnd - toc.PageGap - end) / unitWidth) : 0;
         if (count > 0)
         {

@@ -261,7 +261,7 @@ sections:
             tests:
               - FileScope_TryReadAllBytesAndText_FileMissingAndRefused_ReturnContentOrDecision
               - ProjectLoader_Load_WithinScope_RefusesFilesOutsideRoots
-              - ThemedProject_CustomFont_OutsideScope_IsRefused
+              - PrintMarkLibrary_CustomFont_OutsideScope_IsRefused
               - ImageLibrary_TryGetPicture_OutsideRoot_Refused
 
           - id: PrintMark-Shared-FileScope-Glob
