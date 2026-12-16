@@ -471,7 +471,7 @@ internal static class PageLayerPainter
             var styleName = entry.Style ?? template.Style;
             var style = theme.FindText(styleName) ?? theme.Furniture.Text;
             var face = context.Fonts.Resolve(style.Family, style.Bold, style.Italic);
-            var run = new RunStyle(face, style.Size, style.Color, false, false, null, null, TextTransform.None, style.LetterSpacing);
+            var run = new RunStyle(face, style.Size, style.Color, false, false, null, null, TextTransform.None, style.LetterSpacing, style.SmallCaps, style.SmallCapsSize);
             var items = new List<IInlineItem>();
             var pieces = FieldTemplate.SplitSpans(entry.Text);
             if (pieces is [{ Class: null }])

@@ -375,6 +375,11 @@ internal sealed record SignatoryStyle
     public double SignerGap { get; init; } = 14;
 
     /// <summary>
+    ///     Gets the space in points between two row templates of one signer block in the stacked layout; 0 by default.
+    /// </summary>
+    public double RowGap { get; init; }
+
+    /// <summary>
     ///     Gets where and how the empty text of a group is placed.
     /// </summary>
     public SignatoryEmptyText EmptyText { get; init; } = SignatoryEmptyText.Default;
@@ -441,6 +446,7 @@ internal sealed record SignatoryStyle
         && Rows.SequenceEqual(other.Rows)
         && RowStyle == other.RowStyle
         && ThemeCollections.Normalize(SignerGap) == ThemeCollections.Normalize(other.SignerGap)
+        && ThemeCollections.Normalize(RowGap) == ThemeCollections.Normalize(other.RowGap)
         && EmptyText.Equals(other.EmptyText);
 
     /// <summary>
@@ -478,6 +484,7 @@ internal sealed record SignatoryStyle
 
         hash.Add(RowStyle);
         hash.Add(ThemeCollections.Normalize(SignerGap));
+        hash.Add(ThemeCollections.Normalize(RowGap));
         hash.Add(EmptyText);
         return hash.ToHashCode();
     }

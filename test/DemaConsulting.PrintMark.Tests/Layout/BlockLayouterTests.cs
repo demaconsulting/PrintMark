@@ -1363,8 +1363,8 @@ public class BlockLayouterTests
     /// <summary>
     ///     Proves that a number gap of the contents makes the column of the numbers of a level as wide as the gap (per level, the
     ///     last entry for deeper levels), so that the titles start there and their wrapped lines hang there, that a gap that is
-    ///     narrower than the widest number needs changes nothing, and that without the key the column is the widest number and
-    ///     0.6 em.
+    ///     narrower than the widest number needs gives the widest number and one space, and that without the key the column is
+    ///     the widest number and 0.6 em.
     /// </summary>
     [Fact]
     public void BlockLayouter_Toc_NumberGap_WidensTheNumberColumnAndNeverNarrowsIt()
@@ -1398,11 +1398,12 @@ public class BlockLayouterTests
         Assert.NotEmpty(wrapped);
         Assert.All(wrapped, line => Assert.Equal(14 + 60, line.X, 6));
 
-        // Assert: a gap that is smaller than the number needs, and no gap at all, give the column of the number and 0.6 em
-        Assert.Equal(normal.Select(TitleColumnOrZero), same.Select(TitleColumnOrZero));
+        // Assert: a gap that is smaller than the number needs gives the column of the number and one space (the title follows
+        // its number by one space), and no gap at all the column of the number and 0.6 em
+        Assert.Equal(Width("1") + Width(" "), TitleColumn(same[0]), 6);
+        Assert.Equal(Width("1.1") + Width(" "), TitleColumn(same[1]), 6);
         Assert.Equal(Width("1") + (11 * 0.6), TitleColumn(normal[0]), 6);
-
-        double TitleColumnOrZero(RowText line) => line.Line.Segments.Count > 1 && line.Line.Segments[1].Text == " " ? TitleColumn(line) : 0;
+        Assert.True(TitleColumn(same[0]) < TitleColumn(normal[0]));
     }
 
     /// <summary>

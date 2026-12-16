@@ -431,9 +431,18 @@ internal sealed partial class BlockLayouter
         var context = new SignerFieldContext(request.Fields, signer);
         var done = new SignerLines();
         var built = new List<FlowRow>();
+        var rowGap = _theme.Signatories.RowGap;
         foreach (var template in templates)
         {
-            built.AddRange(BuildStackedRow(template, signer, rowStyle, division, context, request, done));
+            var rows = BuildStackedRow(template, signer, rowStyle, division, context, request, done);
+
+            // The row gap opens the space above every template after the first one that has something to show
+            if (rowGap > 0 && rows.Count > 0 && built.Count > 0)
+            {
+                rows[0] = rows[0] with { GapBefore = rowGap };
+            }
+
+            built.AddRange(rows);
         }
 
         // The rows of one signer stay on one page, and the space above the block is that of the caller
@@ -799,7 +808,11 @@ internal sealed partial class BlockLayouter
 
             if (group.Count > 0)
             {
-                var segments = group.Select(entry => new LineSegment(entry.Text, entry.Style, entry.Style.Measure(entry.Text))).ToList();
+                // Small capitals are split here, as everywhere that text becomes segments, so the measured piece is the drawn piece
+                var segments = group
+                    .SelectMany(entry => SmallCaps.Split(entry.Text, entry.Style))
+                    .Select(piece => new LineSegment(piece.Text, piece.Style, piece.Style.Measure(piece.Text)))
+                    .ToList();
                 parts.Add(new RowPart { Segments = segments, Width = segments.Sum(segment => segment.Width) });
             }
 

@@ -592,7 +592,7 @@ public class TocLayoutTests
 
     /// <summary>
     ///     Proves, through the pages of a document, that a number gap that is smaller than the numbers need is raised to
-    ///     the widest number of the level and 0.6 em, for one, two, and three digit numbers, and that a gap above that
+    ///     the widest number of the level and one space, for one, two, and three digit numbers, and that a gap above that
     ///     minimum is kept: every title and every continuation line of a long title starts in that column, and every page
     ///     label ends at the right edge of the content.
     /// </summary>
@@ -615,12 +615,12 @@ public class TocLayoutTests
         // Act
         var layout = TocTestSupport.Lay([TocTestSupport.Generated(depth: 1), body], theme);
 
-        // Assert: the title of each entry starts in the column of the widest number plus 0.6 em, or of the gap when it is wider
+        // Assert: the title of each entry starts in the column of the widest number plus one space, or of the gap when it is wider
         Assert.Empty(diagnostics);
         var lines = TocTestSupport.TocLines(layout).Select(entry => entry.Line).Skip(1).ToList();
         var numbered = lines.Where(line => line.Runs[0].Text.All(char.IsDigit)).ToList();
         Assert.Equal(chapters + 1, numbered.Count);
-        var minimum = numbered.Max(line => line.Runs[0].Width) + (0.6 * numbered[0].Runs[0].Size);
+        var minimum = numbered.Max(line => line.Runs[0].Width) + numbered[0].Runs[0].Face.Measure(" ", numbered[0].Runs[0].Size);
         var column = 72 + Math.Max(gap, minimum);
         Assert.All(numbered, line => Assert.Equal(column, line.Runs[2].X, 0.01));
 

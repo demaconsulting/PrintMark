@@ -641,7 +641,7 @@ internal static class Paginator
             return 0;
         }
 
-        var used = rows.Select((row, i) => row.Height + (i == 0 ? 0 : row.GapBefore)).Sum();
+        var used = rows.Select((row, i) => row.Height + (i == 0 ? row.TopSpace : row.GapBefore)).Sum();
         var free = Math.Max(0, area.Bottom - area.Top - used);
         return template.Content.Valign == ContentValign.Middle ? free / 2 : free;
     }
@@ -878,7 +878,7 @@ internal static class Paginator
             // that continues the table then stands below it with its own gap (the gap is dropped only at the top of a page)
             var carry = RepeatedHeader(entries, index);
             var used = carry.Sum(entry => entry.Row.GapBefore + entry.Row.Height)
-                + (carry.Count > 0 ? entries[index].Row.GapBefore : 0)
+                + (carry.Count > 0 ? entries[index].Row.GapBefore : entries[index].Row.TopSpace)
                 + entries[index].Row.Height;
             var next = index + 1;
             while (next < entries.Count
@@ -968,9 +968,10 @@ internal static class Paginator
 
         for (var i = 0; i < rows.Count; i++)
         {
-            // The space above a row is dropped at the top of a page, where it would only waste room
+            // The space above a row is dropped at the top of a page, where it would only waste room, unless the style of
+            // the block keeps it there (keep-space-at-top)
             var row = rows[i];
-            var gap = i == 0 ? 0 : row.GapBefore;
+            var gap = i == 0 ? row.TopSpace : row.GapBefore;
             var rowTop = cursor + gap;
 
             // A destination marks the top of the row for links and bookmarks; it draws nothing
@@ -1002,6 +1003,12 @@ internal static class Paginator
                         break;
                     case RowBox box:
                         items.Add(new PlacedRule(new Area(left + box.X, rowTop + box.Top, box.Width, box.Height), box.Color));
+                        break;
+                    case RowStem stem:
+                        // The hairline bridges the space above the row, except at the top of a page where nothing is above
+                        var bridges = stem.JoinsPrevious && i > 0;
+                        var stemTop = bridges ? rowTop - gap : rowTop;
+                        items.Add(new PlacedRule(new Area(left + stem.X, stemTop, stem.Width, stem.Bottom + (bridges ? gap : 0)), stem.Color));
                         break;
                     case RowImage image:
                         items.Add(new PlacedImage(new Area(left + image.X, rowTop + image.Top, image.Width, image.Height), image.Image, image.Node));

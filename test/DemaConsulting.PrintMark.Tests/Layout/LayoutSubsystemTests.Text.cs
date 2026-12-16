@@ -407,22 +407,25 @@ public partial class LayoutSubsystemTests
     }
 
     /// <summary>
-    ///     Proves that a number gap that asks for no more than the number and a space need puts the title of a heading where it
-    ///     is without a gap, keeps the outline, and lays out the contents exactly as without the key, and that a document
-    ///     without the keys is laid out as it always was.
+    ///     Proves that a heading gap that asks for no more than the number and a space need puts the title of a heading where it
+    ///     is without a gap, keeps the outline, and lays out the contents exactly as without the key, that a contents number gap
+    ///     of 0 starts the titles one space after the widest number (earlier than the 0.6 em of a contents without the key), and
+    ///     that a document without the keys is laid out as it always was.
     /// </summary>
     [Fact]
     public void LayoutSubsystem_TextFidelity_NumberGapAtItsLeast_PlacesTitlesAndContentsWhereTheyWere()
     {
         // Arrange
         var none = TemplateTheme("heading-numbers: {enabled: true}\n");
-        var least = TemplateTheme("heading-numbers: {enabled: true, gap: 0}\nnavigation: {toc: {number-gap: 0}}\n");
+        var least = TemplateTheme("heading-numbers: {enabled: true, gap: 0}\n");
+        var tight = TemplateTheme("heading-numbers: {enabled: true, gap: 0}\nnavigation: {toc: {number-gap: 0}}\n");
         var markdown = MarkdownParser.Parse([new MarkdownSource("t.md", "# Alpha Grove\n\nText.\n\n## Beta Row\n\nMore text.\n")]).Document;
         PartInput[] Parts() => [new PartInput("toc", 0, null, false, Doc()) { Kind = PartKind.Toc }, new PartInput("body", 1, null, false, markdown) { Start = PartStart.Next }];
 
         // Act
         var before = PaginateParts(Parts(), none);
         var after = PaginateParts(Parts(), least);
+        var narrowed = PaginateParts(Parts(), tight);
 
         // Assert: the contents are the same items, and so is every line of the body but the numbers of the headings
         Assert.DoesNotContain(after.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
@@ -438,6 +441,12 @@ public partial class LayoutSubsystemTests
         Assert.Equal(heading.X + heading.Face.Measure("1 ", heading.Size), newLines[1].Runs[0].X, 3);
         var sub = oldLines[2].Runs[0];
         Assert.Equal(sub.X + sub.Face.Measure("1.1 ", sub.Size), newLines[4].Runs[0].X, 3);
+
+        // Assert: a contents number gap of 0 puts the title one space after the widest number, where the default is 0.6 em
+        var wide = ContentOf(before.Pages[0]).First(text => text.Text.StartsWith("1 Alpha", StringComparison.Ordinal)).Runs;
+        var narrow = ContentOf(narrowed.Pages[0]).First(text => text.Text.StartsWith("1 Alpha", StringComparison.Ordinal)).Runs;
+        var space = wide[0].Face.Measure(" ", wide[0].Size);
+        Assert.Equal((0.6 * wide[0].Size) - space, wide[2].X - narrow[2].X, 3);
     }
 
     /// <summary>

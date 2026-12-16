@@ -639,7 +639,8 @@ internal sealed partial class BlockLayouter
                 Mark = i == 0 ? mark : null,
                 Nav = i == 0 ? nav : null,
                 StartsPage = i == 0 && startsPage,
-                StartSide = i == 0 ? startSide : null
+                StartSide = i == 0 ? startSide : null,
+                TopSpace = i == 0 && style.KeepSpaceAtTop ? before : 0
             });
         }
 
@@ -801,7 +802,9 @@ internal sealed partial class BlockLayouter
             Color = span.Color ?? style.Color,
             Background = span.ClearBackground ? null : span.Background ?? style.Background,
             Transform = span.Transform ?? style.Transform,
-            LetterSpacing = spacing
+            LetterSpacing = spacing,
+            SmallCaps = span.SmallCaps ?? style.SmallCaps,
+            SmallCapsSize = span.SmallCapsSize ?? style.SmallCapsSize
         };
     }
 
@@ -862,7 +865,7 @@ internal sealed partial class BlockLayouter
     /// <param name="color">A color that replaces the one of the text style, or <see langword="null"/> for none.</param>
     /// <returns>The run style.</returns>
     private RunStyle CreateRunStyle(TextStyle text, Rgb? color) =>
-        new(_fonts.Resolve(text.Family, text.Bold, text.Italic), text.Size, color ?? text.Color, false, false, null, null, text.Transform, text.LetterSpacing);
+        new(_fonts.Resolve(text.Family, text.Bold, text.Italic), text.Size, color ?? text.Color, false, false, null, null, text.Transform, text.LetterSpacing, text.SmallCaps, text.SmallCapsSize);
 
     /// <summary>
     ///     Computes the depth of the next heading in the outline of the document.

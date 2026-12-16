@@ -110,6 +110,9 @@ internal sealed partial class BlockLayouter
         int LevelOf(NavMark entry) => isToc ? Math.Clamp(entry.Depth, 1, Theme.HeadingLevels) : 2;
         var labelWidth = 0.0;
         var numberWidth = new Dictionary<int, double>();
+
+        // What a stated number gap needs at least: the widest number of a level and one space of the entry font
+        var numberNeed = new Dictionary<int, double>();
         for (var i = 0; i < entries.Count; i++)
         {
             var level = LevelOf(entries[i]);
@@ -122,17 +125,20 @@ internal sealed partial class BlockLayouter
 
             if (isToc && entries[i].Label.Length > 0)
             {
-                var width = TextMeasure.Width(face, Showable(face, entries[i].Label), style.Text.Size, style.Text.LetterSpacing) + (style.Text.Size * NumberGapEm);
+                var raw = TextMeasure.Width(face, Showable(face, entries[i].Label), style.Text.Size, style.Text.LetterSpacing);
+                var width = raw + (style.Text.Size * NumberGapEm);
                 numberWidth[level] = Math.Max(numberWidth.GetValueOrDefault(level), width);
+                numberNeed[level] = Math.Max(numberNeed.GetValueOrDefault(level), raw + TextMeasure.Width(face, " ", style.Text.Size, style.Text.LetterSpacing));
             }
         }
 
-        // A number gap states the column of the numbers of a level, which is never narrower than its widest number needs
+        // A number gap states the column of the numbers of a level, which is never narrower than the widest number and one
+        // space (the title always stands one space after its number; without a gap the column keeps 0.6 em after it)
         if (toc.NumberGap is { } numberGaps)
         {
             foreach (var level in numberWidth.Keys.ToList())
             {
-                numberWidth[level] = Math.Max(numberWidth[level], numberGaps.For(level));
+                numberWidth[level] = Math.Max(numberNeed[level], numberGaps.For(level));
             }
         }
 
@@ -149,11 +155,18 @@ internal sealed partial class BlockLayouter
             var numberColumn = isToc ? numberWidth.GetValueOrDefault(level) : 0;
             var number = isToc ? Showable(run.Face, entry.Label) : string.Empty;
 
-            // The connector glyph (and the space after it) goes before the number; the title lines up after both
+            // The connector goes before the number; the title lines up after both. A glyph (and the space after it) is text;
+            // a drawn connector reserves its length instead and is drawn as hairlines on the first line
             var connector = isToc && toc.Connector is { } candidate && candidate.Levels.Contains(level) ? candidate : null;
+            var drawn = connector is { Style: TocConnectorStyle.Line };
             var connectorRun = connector is null ? run : run with { Color = connector.Color ?? run.Color };
-            var connectorText = connector is null ? string.Empty : Showable(run.Face, connector.Glyph) + " ";
-            var connectorWidth = connector is null ? 0 : run.Measure(connectorText);
+            var connectorText = connector is null || drawn ? string.Empty : Showable(run.Face, connector.Glyph) + " ";
+            var connectorWidth = 0.0;
+            if (connector is not null)
+            {
+                connectorWidth = drawn ? connector.Length ?? style.Text.Size : run.Measure(connectorText);
+            }
+
 
             // The letters of the title change as the entry style says; the label of a list entry and the number do not
             var shown = TextTransforms.Apply(entry.Text, run.Transform);
@@ -178,7 +191,12 @@ internal sealed partial class BlockLayouter
                 var used = 0.0;
                 if (l == 0 && (number.Length > 0 || connector is not null))
                 {
-                    if (connector is not null)
+                    if (drawn)
+                    {
+                        AddSpace(segments, run, connectorWidth);
+                        used = connectorWidth;
+                    }
+                    else if (connector is not null)
                     {
                         segments.Add(new LineSegment(connectorText, connectorRun, connectorWidth));
                         used = connectorWidth;
@@ -207,7 +225,8 @@ internal sealed partial class BlockLayouter
                 }
 
                 var width2 = segments.Sum(segment => segment.Width);
-                var rowItems = new IRowItem[] { new RowText(x, 0, lineHeight, baseline, new TextLine(segments, width2, 0), itemNode) };
+                var text0 = new RowText(x, 0, lineHeight, baseline, new TextLine(segments, width2, 0), itemNode);
+                var rowItems = drawn && l == 0 ? [.. ConnectorLines(connector!, connectorRun.Color, indent, connectorWidth, baseline, style.Text.Size), text0] : new IRowItem[] { text0 };
                 var spaceBefore = isToc ? style.SpaceBefore : Math.Max(style.SpaceBefore, ListEntrySpace);
                 var gap = l == 0 ? Math.Max(_pending, spaceBefore) : 0;
                 _rows.Add(new FlowRow(gap, lineHeight, rowItems, !last, l, lines.Count));
@@ -217,6 +236,33 @@ internal sealed partial class BlockLayouter
         }
 
         return _rows.ToArray();
+    }
+
+    /// <summary>
+    ///     The height of the horizontal tick of a drawn connector above the baseline, as a share of the font size: about the
+    ///     middle of the lower case letters.
+    /// </summary>
+    private const double ConnectorTickRise = 0.26;
+
+    /// <summary>
+    ///     Makes the hairlines of a drawn connector: a vertical stem from the top of the row (and over the space above it,
+    ///     unless a page begins there) to a horizontal tick that runs from the stem to the number.
+    /// </summary>
+    /// <param name="connector">The connector.</param>
+    /// <param name="color">The color of the hairlines.</param>
+    /// <param name="x">The left edge of the entry.</param>
+    /// <param name="length">The width reserved before the number.</param>
+    /// <param name="baseline">The distance of the baseline of the first line from the top of the row.</param>
+    /// <param name="size">The font size of the entry.</param>
+    /// <returns>The stem and the tick, drawn under the text of the row.</returns>
+    private static IRowItem[] ConnectorLines(TocConnector connector, Rgb color, double x, double length, double baseline, double size)
+    {
+        var tickTop = baseline - (ConnectorTickRise * size) - (connector.Width / 2);
+        return
+        [
+            new RowStem(x, connector.Width, tickTop + connector.Width, color, true),
+            new RowBox(x, tickTop, length, connector.Width, color)
+        ];
     }
 
     /// <summary>
@@ -237,6 +283,35 @@ internal sealed partial class BlockLayouter
         if (width > 0.001)
         {
             segments.Add(new LineSegment(" ", run, width));
+        }
+    }
+
+    /// <summary>
+    ///     Adds the leader of a stated spacing: the space up to its start and one segment of the leader character.
+    /// </summary>
+    /// <param name="segments">The segments of the line so far.</param>
+    /// <param name="run">The run style of the entry.</param>
+    /// <param name="toc">The table of contents style.</param>
+    /// <param name="spacing">The distance from the start of one character to the start of the next, in points.</param>
+    /// <param name="end">The right end of the line so far, from the left edge of the content.</param>
+    /// <param name="leaderEnd">The right end of the leader column, before the page gap.</param>
+    private static void AddPitchedLeader(List<LineSegment> segments, RunStyle run, TocStyle toc, double spacing, double end, double leaderEnd)
+    {
+        if (toc.Leader == " ")
+        {
+            return;
+        }
+
+        // Characters never overlap: the pitch is at least the advance of the character
+        var advance = run.Measure(toc.Leader);
+        var pitch = Math.Max(spacing, advance);
+        var count = pitch > 0 ? (int)Math.Floor((leaderEnd - toc.PageGap - end) / pitch) : 0;
+        if (count > 0)
+        {
+            var leaderStart = leaderEnd - toc.PageGap - (count * pitch);
+            AddSpace(segments, run, leaderStart - end);
+            var spaced = run with { LetterSpacing = run.LetterSpacing + (pitch - advance) };
+            segments.Add(new LineSegment(string.Concat(Enumerable.Repeat(toc.Leader, count)), spaced, count * pitch));
         }
     }
 
@@ -266,6 +341,17 @@ internal sealed partial class BlockLayouter
         var labelStart = contentWidth - pageWidth;
         var leaderEnd = contentWidth - reserved + toc.PageGap;
         var end = x + used;
+
+        // A stated spacing sets the distance from one leader character to the next: one run of the characters whose letter
+        // spacing makes up the difference, ending a page gap before the widest label on every line
+        if (toc.LeaderSpacing is { } spacing)
+        {
+            AddPitchedLeader(segments, run, toc, spacing, end, leaderEnd);
+            end = segments.Sum(segment => segment.Width) + x;
+            AddSpace(segments, run, labelStart - end);
+            segments.Add(new LineSegment(page, run, pageWidth));
+            return;
+        }
 
         // The leader is a run of "dot and space" units that ends at the same place on every line
         var unit = toc.Leader == " " ? string.Empty : toc.Leader + " ";

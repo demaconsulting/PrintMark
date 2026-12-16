@@ -19,10 +19,12 @@ namespace DemaConsulting.PrintMark.Theming;
 ///     <para>
 ///         Honored in this release: <c>palette</c>, <c>fonts</c>, <c>typography</c>, <c>heading-numbers</c>,
 ///         <c>styles</c> (heading, body, code, quote, list, rule, link, furniture, and custom styles, with the
-///         <c>text-transform</c> and <c>letter-spacing</c> of the text styles, the <c>indent</c> of the table of contents
+///         <c>text-transform</c>, <c>letter-spacing</c>, <c>font-variant</c>, and <c>small-caps-size</c> of the text styles, the
+///         <c>keep-space-at-top</c> of the block styles, the <c>indent</c> of the table of contents
 ///         levels, the <c>inline-code</c> size and color, the <c>line-height</c> of lists, and the character styles of
 ///         <c>spans</c> that <c>[text]{.class}</c> names),
-///         <c>navigation</c> (bookmarks and the table of contents with page numbers on or off, a connector, and a number gap),
+///         <c>navigation</c> (bookmarks and the table of contents with page numbers on or off, a glyph or drawn connector, a leader
+///         with its spacing, and a number gap),
 ///         <c>constants</c> (fixed texts that fields read as <c>{theme.name}</c>),
 ///         <c>defaults.parts</c>, and <c>page-templates</c> (size, orientation, margins with mirror and gutter, style,
 ///         header and footer distances, header and footer slot sets with cell boxes, rules (with the gap to the content),
@@ -49,7 +51,7 @@ internal sealed class ThemeBinder
     ///     The keys of a block style: the text keys plus spacing, alignment, page-start, and letter keys.
     /// </summary>
     private static readonly string[] BlockKeys =
-        [.. TextKeys, "space-before", "space-after", "align", "keep-with-next", "start", "letter-spacing", "text-transform"];
+        [.. TextKeys, "space-before", "space-after", "align", "keep-with-next", "start", "letter-spacing", "text-transform", "font-variant", "small-caps-size", "keep-space-at-top"];
 
     /// <summary>
     ///     The keys of a page template; any other key is reported as unknown.
@@ -471,18 +473,9 @@ internal sealed class ThemeBinder
         {
             _binder.CheckKeys(toc, ["depth", "leader", "indent", "page-gap", "title", "page-numbers", "connector", "number-gap"], "'navigation.toc'");
             var start = result.Toc;
-            var leader = start.Leader;
-            if (toc.Find("leader") is { } leaderEntry && _binder.AsText(leaderEntry.Value, "'leader'") is { } leaderText)
-            {
-                if (leaderText.Length == 1 && !char.IsControl(leaderText[0]))
-                {
-                    leader = leaderText;
-                }
-                else
-                {
-                    _binder.Error(leaderEntry.Value, "'leader' must be one printable character, such as '.' (a space for no leader).");
-                }
-            }
+            var (leader, leaderSpacing) = toc.Find("leader") is { } leaderEntry
+                ? ReadTocLeader(leaderEntry.Value, start.Leader, start.LeaderSpacing)
+                : (start.Leader, start.LeaderSpacing);
 
             result = result with
             {
@@ -494,7 +487,8 @@ internal sealed class ThemeBinder
                     toc.Find("title") is { } title ? _binder.AsText(title.Value, "'title'") ?? start.Title : start.Title,
                     toc.Find("page-numbers") is { } numbers ? _binder.AsBool(numbers.Value, "'page-numbers'") ?? start.PageNumbers : start.PageNumbers,
                     toc.Find("connector") is { } connector ? ReadTocConnector(connector.Value, start.Connector) : start.Connector,
-                    toc.Find("number-gap") is { } numberGap ? ReadLevelGaps(numberGap.Value, "'number-gap'") ?? start.NumberGap : start.NumberGap)
+                    toc.Find("number-gap") is { } numberGap ? ReadLevelGaps(numberGap.Value, "'number-gap'") ?? start.NumberGap : start.NumberGap,
+                    leaderSpacing)
             };
         }
 
@@ -502,18 +496,79 @@ internal sealed class ThemeBinder
     }
 
     /// <summary>
-    ///     The keys of the <c>connector</c> of the table of contents.
+    ///     The keys of the map form of the <c>leader</c> of the table of contents.
     /// </summary>
-    private static readonly string[] ConnectorKeys = ["glyph", "color", "levels"];
+    private static readonly string[] LeaderKeys = ["glyph", "spacing"];
 
     /// <summary>
-    ///     Reads the <c>connector</c> of the table of contents: <c>none</c>, or a map with a glyph, a color, and the levels
-    ///     that get the glyph.
+    ///     The largest <c>spacing</c> of a table of contents leader in points.
+    /// </summary>
+    private const double MaxLeaderSpacing = 50;
+
+    /// <summary>
+    ///     Reads the <c>leader</c> of the table of contents: one printable character (a space for none), or a map with a
+    ///     <c>glyph</c> and a <c>spacing</c>.
     /// </summary>
     /// <remarks>
-    ///     A map without a glyph, a glyph of more or fewer than one printable character, a color that is not one, an empty
-    ///     list of levels, and a level outside 1 to 6 are each reported with file and line (every wrong member is reported),
-    ///     and the connector that was in effect stays.
+    ///     The scalar form changes the glyph only and keeps the spacing in effect. The map form states the whole leader: a
+    ///     map without a glyph uses <c>.</c>, and a map without a spacing uses the default (the glyph plus one space). A
+    ///     wrong glyph or spacing is reported with file and line and the value in effect stays.
+    /// </remarks>
+    /// <param name="node">The value of the key.</param>
+    /// <param name="glyphInEffect">The glyph that stays when the value is wrong.</param>
+    /// <param name="spacingInEffect">The spacing that stays when the value is wrong or the form is the scalar one.</param>
+    /// <returns>The glyph and the spacing in points, or <see langword="null"/> for the default spacing.</returns>
+    private (string Glyph, double? Spacing) ReadTocLeader(YamlNode node, string glyphInEffect, double? spacingInEffect)
+    {
+        if (node is not YamlMap map)
+        {
+            return (ReadLeaderGlyph(node) ?? glyphInEffect, spacingInEffect);
+        }
+
+        _binder.CheckKeys(map, LeaderKeys, "'navigation.toc.leader'");
+        var glyph = map.Find("glyph") is { } glyphEntry ? ReadLeaderGlyph(glyphEntry.Value) ?? glyphInEffect : ".";
+        var spacing = map.Find("spacing") is { } spacingEntry
+            ? AbsolutePoints(spacingEntry.Value, "'spacing'", 0, MaxLeaderSpacing) ?? spacingInEffect
+            : null;
+        return (glyph, spacing);
+    }
+
+    /// <summary>
+    ///     Reads one leader character.
+    /// </summary>
+    /// <param name="node">The value to read.</param>
+    /// <returns>The character, or <see langword="null"/> after a problem was reported.</returns>
+    private string? ReadLeaderGlyph(YamlNode node)
+    {
+        if (_binder.AsText(node, "'leader'") is not { } text)
+        {
+            return null;
+        }
+
+        if (text.Length == 1 && !char.IsControl(text[0]))
+        {
+            return text;
+        }
+
+        _binder.Error(node, "'leader' must be one printable character, such as '.' (a space for no leader).");
+        return null;
+    }
+
+    /// <summary>
+    ///     The keys of the <c>connector</c> of the table of contents.
+    /// </summary>
+    private static readonly string[] ConnectorKeys = ["glyph", "color", "levels", "style", "width", "length"];
+
+    /// <summary>
+    ///     Reads the <c>connector</c> of the table of contents: <c>none</c>, or a map with a style (<c>glyph</c> or
+    ///     <c>line</c>), the glyph or the width and length of the hairline, a color, and the levels that get the connector.
+    /// </summary>
+    /// <remarks>
+    ///     A map of the glyph style without a glyph, a glyph of more or fewer than one printable character, a glyph with
+    ///     the line style, a width or length with the glyph style, a width outside 0.1pt to 5pt, a length outside 1pt to
+    ///     100pt (or not an absolute length), a style that is neither word, a color that is not one, an empty list of
+    ///     levels, and a level outside 1 to 6 are each reported with file and line (every wrong member is reported), and
+    ///     the connector that was in effect stays.
     /// </remarks>
     /// <param name="node">The value of the key.</param>
     /// <param name="fallback">The connector that is kept when the value is wrong.</param>
@@ -534,10 +589,60 @@ internal sealed class ThemeBinder
 
         // Every member is checked before the fallback is chosen, so that a connector with several wrong members reports each
         var valid = true;
-        var glyph = ReadConnectorGlyph(map);
-        if (glyph is null)
+        var style = ReadConnectorStyle(map);
+        if (style is null)
         {
             valid = false;
+        }
+
+        var line = style == TocConnectorStyle.Line;
+        string? glyph = string.Empty;
+        if (!line)
+        {
+            glyph = ReadConnectorGlyph(map, style is not null);
+            if (glyph is null && style is not null)
+            {
+                valid = false;
+            }
+        }
+        else if (map.Find("glyph") is { } glyphEntry)
+        {
+            _binder.Error(glyphEntry.Value, "A drawn connector (style: line) has no 'glyph'; use the 'width' and 'length' of the hairline.");
+            valid = false;
+        }
+
+        var width = TocConnector.DefaultWidth;
+        double? length = null;
+        if (line)
+        {
+            if (map.Find("width") is { } widthEntry)
+            {
+                if (AbsolutePoints(widthEntry.Value, "'width'", MinConnectorWidth, MaxConnectorWidth) is { } readWidth)
+                {
+                    width = readWidth;
+                }
+                else
+                {
+                    valid = false;
+                }
+            }
+
+            if (map.Find("length") is { } lengthEntry)
+            {
+                length = AbsolutePoints(lengthEntry.Value, "'length'", MinConnectorLength, MaxConnectorLength);
+                valid &= length is not null;
+            }
+        }
+        else
+        {
+            foreach (var key in new[] { "width", "length" })
+            {
+                if (map.Find(key) is { } stray)
+                {
+                    _binder.Error(stray.Value, $"'{key}' is only for a connector with style: line.");
+                    valid = false;
+                }
+            }
         }
 
         var color = map.Find("color") is { } colorEntry ? Color(colorEntry.Value, "'color'") : null;
@@ -559,19 +664,75 @@ internal sealed class ThemeBinder
             }
         }
 
-        return valid ? new TocConnector(glyph!, color, levels) : fallback;
+        if (!valid)
+        {
+            return fallback;
+        }
+
+        return new TocConnector(glyph!, color, levels, line ? TocConnectorStyle.Line : TocConnectorStyle.Glyph, width, length);
+    }
+
+    /// <summary>
+    ///     The least thickness of a drawn connector in points.
+    /// </summary>
+    private const double MinConnectorWidth = 0.1;
+
+    /// <summary>
+    ///     The largest thickness of a drawn connector in points.
+    /// </summary>
+    private const double MaxConnectorWidth = 5;
+
+    /// <summary>
+    ///     The least length of a drawn connector in points.
+    /// </summary>
+    private const double MinConnectorLength = 1;
+
+    /// <summary>
+    ///     The largest length of a drawn connector in points.
+    /// </summary>
+    private const double MaxConnectorLength = 100;
+
+    /// <summary>
+    ///     Reads the <c>style</c> of a connector: <c>glyph</c> (the default) or <c>line</c>.
+    /// </summary>
+    /// <param name="map">The map of the connector.</param>
+    /// <returns>The style, or <see langword="null"/> after a problem was reported.</returns>
+    private TocConnectorStyle? ReadConnectorStyle(YamlMap map)
+    {
+        if (map.Find("style") is not { } entry)
+        {
+            return TocConnectorStyle.Glyph;
+        }
+
+        switch (_binder.AsText(entry.Value, "'style'"))
+        {
+            case null:
+                return null;
+            case "glyph":
+                return TocConnectorStyle.Glyph;
+            case "line":
+                return TocConnectorStyle.Line;
+            default:
+                _binder.Error(entry.Value, "'style' of a connector must be glyph or line.");
+                return null;
+        }
     }
 
     /// <summary>
     ///     Reads the glyph of a connector: one printable character.
     /// </summary>
     /// <param name="map">The map of the connector.</param>
+    /// <param name="report">Whether a missing glyph is reported (it is not when the style was wrong, which was reported).</param>
     /// <returns>The glyph, or <see langword="null"/> after a problem was reported.</returns>
-    private string? ReadConnectorGlyph(YamlMap map)
+    private string? ReadConnectorGlyph(YamlMap map, bool report)
     {
         if (map.Find("glyph") is not { } glyphEntry)
         {
-            _binder.Error(map, "'connector' needs a 'glyph' of one printable character, or the word none for no connector.");
+            if (report)
+            {
+                _binder.Error(map, "'connector' needs a 'glyph' of one printable character, 'style: line' for a drawn connector, or the word none for no connector.");
+            }
+
             return null;
         }
 
@@ -634,7 +795,7 @@ internal sealed class ThemeBinder
     private static readonly string[] SignatoryKeys =
     [
         "title", "groups", "columns", "column-headers", "row-height", "group-heading-style", "empty-style", "line", "repeat-headings", "anchors",
-        "signature-fields", "layout", "rows", "row-style", "signer-gap", "empty-text"
+        "signature-fields", "layout", "rows", "row-style", "signer-gap", "row-gap", "empty-text"
     ];
 
     /// <summary>
@@ -690,6 +851,7 @@ internal sealed class ThemeBinder
             Rows = rows ?? result.Rows,
             RowStyle = map.Find("row-style") is { } rowStyle ? _binder.AsText(rowStyle.Value, "'row-style'") ?? result.RowStyle : result.RowStyle,
             SignerGap = map.Find("signer-gap") is { } signerGap ? AbsolutePoints(signerGap.Value, "'signer-gap'", 0, MaxSignerGap) ?? result.SignerGap : result.SignerGap,
+            RowGap = map.Find("row-gap") is { } rowGap ? AbsolutePoints(rowGap.Value, "'row-gap'", 0, MaxSignerGap) ?? result.RowGap : result.RowGap,
             EmptyText = map.Find("empty-text") is { } emptyText ? ReadEmptyText(emptyText.Value, result.EmptyText) : result.EmptyText
         };
     }
@@ -1233,7 +1395,7 @@ internal sealed class ThemeBinder
         .. TextKeys,
         "header-fill", "header-color", "header-bold", "header-size", "stripe-fill", "border-color", "border-width",
         "outer-border-width", "outer-border-color", "header-rule-width", "header-rule-color", "borders", "padding", "width",
-        "valign", "stripe-start", "space-before", "space-after", "repeat-header", "caption", "number", "label", "text-transform", "letter-spacing"
+        "valign", "stripe-start", "space-before", "space-after", "repeat-header", "caption", "number", "label", "text-transform", "letter-spacing", "font-variant", "small-caps-size"
     ];
 
     /// <summary>
@@ -1370,7 +1532,9 @@ internal sealed class ThemeBinder
         text = text with
         {
             Transform = ReadTransform(map, baseline.Text.Transform),
-            LetterSpacing = ReadLetterSpacing(map, text.Size, baseline.Text.LetterSpacing)
+            LetterSpacing = ReadLetterSpacing(map, text.Size, baseline.Text.LetterSpacing),
+            SmallCaps = ReadFontVariant(map) ?? baseline.Text.SmallCaps,
+            SmallCapsSize = ReadSmallCapsSize(map) ?? baseline.Text.SmallCapsSize
         };
         var headerColor = map.Find("header-color") is { } headerColorEntry ? Color(headerColorEntry.Value, "'header-color'") ?? baseline.HeaderColor : baseline.HeaderColor;
         var headerSize = map.Find("header-size") is { } headerSizeEntry ? Number(headerSizeEntry.Value, "'header-size'", 1, 400) ?? baseline.HeaderSize : baseline.HeaderSize;
@@ -1574,7 +1738,7 @@ internal sealed class ThemeBinder
     /// <returns>The caption style.</returns>
     private CaptionStyle ReadCaption(YamlMap map, CaptionStyle baseline)
     {
-        _binder.CheckKeys(map, [.. BlockKeys.Where(key => key is not ("start" or "keep-with-next")), "label-bold"], "the style 'caption'");
+        _binder.CheckKeys(map, [.. BlockKeys.Where(key => key is not ("start" or "keep-with-next" or "keep-space-at-top")), "label-bold"], "the style 'caption'");
         var block = ReadBlock(map, baseline.Block, "caption", ["label-bold"]);
         var labelBold = map.Find("label-bold") is { } bold ? _binder.AsBool(bold.Value, "'label-bold'") ?? baseline.LabelBold : baseline.LabelBold;
         return new CaptionStyle(block, labelBold, baseline.AlignGiven || map.Find("align") is not null);
@@ -1689,7 +1853,9 @@ internal sealed class ThemeBinder
         text = text with
         {
             Transform = ReadTransform(map, baseline.Text.Transform),
-            LetterSpacing = ReadLetterSpacing(map, text.Size, baseline.Text.LetterSpacing)
+            LetterSpacing = ReadLetterSpacing(map, text.Size, baseline.Text.LetterSpacing),
+            SmallCaps = ReadFontVariant(map) ?? baseline.Text.SmallCaps,
+            SmallCapsSize = ReadSmallCapsSize(map) ?? baseline.Text.SmallCapsSize
         };
         return new BlockStyle(
             text,
@@ -1699,7 +1865,8 @@ internal sealed class ThemeBinder
             startsPage,
             map.Find("keep-with-next") is { } keep ? _binder.AsBool(keep.Value, "'keep-with-next'") ?? baseline.KeepWithNext : baseline.KeepWithNext,
             startSide,
-            map.Find("indent") is { } indent && extraKeys?.Contains("indent") == true ? Number(indent.Value, "'indent'", 0, 400) ?? baseline.Indent : baseline.Indent);
+            map.Find("indent") is { } indent && extraKeys?.Contains("indent") == true ? Number(indent.Value, "'indent'", 0, 400) ?? baseline.Indent : baseline.Indent,
+            place != "caption" && map.Find("keep-space-at-top") is { } keepSpace ? _binder.AsBool(keepSpace.Value, "'keep-space-at-top'") ?? baseline.KeepSpaceAtTop : baseline.KeepSpaceAtTop);
     }
 
     /// <summary>
@@ -1734,6 +1901,73 @@ internal sealed class ThemeBinder
                 return baseline;
         }
     }
+
+    /// <summary>
+    ///     Reads the <c>font-variant</c> of a style: <c>normal</c> or <c>small-caps</c>.
+    /// </summary>
+    /// <remarks>
+    ///     Only styles whose key list names the key call this (the same styles as <c>text-transform</c>). A wrong value is
+    ///     reported with file and line and the inherited value stays.
+    /// </remarks>
+    /// <param name="map">The map of the style.</param>
+    /// <returns>Whether small capitals are on, or <see langword="null"/> when the key is missing or wrong.</returns>
+    private bool? ReadFontVariant(YamlMap map)
+    {
+        if (map.Find("font-variant") is not { } entry)
+        {
+            return null;
+        }
+
+        switch (_binder.AsText(entry.Value, "'font-variant'"))
+        {
+            case "normal":
+                return false;
+            case "small-caps":
+                return true;
+            case null:
+                return null;
+            default:
+                _binder.Error(entry.Value, "'font-variant' must be normal or small-caps.");
+                return null;
+        }
+    }
+
+    /// <summary>
+    ///     Reads the <c>small-caps-size</c> of a style: a percentage from 50% to 100% or the same in <c>em</c>.
+    /// </summary>
+    /// <remarks>
+    ///     An absolute length (a fixed size means nothing for text of varying size), a text that is not a length, and a value
+    ///     outside 50% to 100% are reported with file and line and the inherited value stays.
+    /// </remarks>
+    /// <param name="map">The map of the style.</param>
+    /// <returns>The size as a multiple of the size of the text, or <see langword="null"/> when the key is missing or wrong.</returns>
+    private double? ReadSmallCapsSize(YamlMap map)
+    {
+        if (map.Find("small-caps-size") is not { } entry)
+        {
+            return null;
+        }
+
+        if (entry.Value is YamlScalar scalar && Length.TryParse(scalar.Value, out var length) && length.Unit is LengthUnit.Percent or LengthUnit.Em)
+        {
+            var multiple = length.Unit == LengthUnit.Percent ? length.Value / 100 : length.Value;
+            if (multiple >= MinSmallCapsSize && multiple <= 1)
+            {
+                return multiple;
+            }
+
+            _binder.Error(entry.Value, $"'small-caps-size' must be from 50% to 100% (0.5em to 1em), not '{scalar.Value}'.");
+            return null;
+        }
+
+        _binder.Error(entry.Value, "'small-caps-size' must be a percentage such as 80% or a size in em such as 0.8em (an absolute size has no meaning for text of varying size).");
+        return null;
+    }
+
+    /// <summary>
+    ///     The least size of small capitals as a multiple of the size of the text.
+    /// </summary>
+    private const double MinSmallCapsSize = 0.5;
 
     /// <summary>
     ///     Reads an alignment and reports a value that is not one.
@@ -1928,7 +2162,7 @@ internal sealed class ThemeBinder
     /// <summary>
     ///     The keys of a character style.
     /// </summary>
-    private static readonly string[] SpanKeys = ["font", "size", "bold", "italic", "color", "background", "text-transform", "letter-spacing"];
+    private static readonly string[] SpanKeys = ["font", "size", "bold", "italic", "color", "background", "text-transform", "letter-spacing", "font-variant", "small-caps-size"];
 
     /// <summary>
     ///     Reads the character styles of <c>styles.spans</c>: one map for each class.
@@ -2019,7 +2253,9 @@ internal sealed class ThemeBinder
             background,
             transform,
             map.Find("letter-spacing") is { } spacing ? ReadSpanLength(spacing.Value, "letter-spacing", name, true) ?? baseline.LetterSpacing : baseline.LetterSpacing,
-            clearBackground);
+            clearBackground,
+            map.Find("font-variant") is not null ? ReadFontVariant(map) ?? baseline.SmallCaps : baseline.SmallCaps,
+            map.Find("small-caps-size") is not null ? ReadSmallCapsSize(map) ?? baseline.SmallCapsSize : baseline.SmallCapsSize);
     }
 
     /// <summary>
