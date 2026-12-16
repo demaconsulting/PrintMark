@@ -160,7 +160,7 @@ internal sealed record TableStyle(
 
         var ink = body.Color;
         return new TableStyle(
-            new TextStyle(body.Family, 9.5, false, false, ink, 1.3),
+            new TextStyle(body.Family, 9.5, false, false, ink, 1.3, body.Transform),
             Rgb.FromHex("#E8ECF1"),
             ink,
             true,
@@ -202,7 +202,7 @@ internal sealed record CaptionStyle(BlockStyle Block, bool LabelBold, bool Align
         ArgumentNullException.ThrowIfNull(body);
 
         return new CaptionStyle(
-            new BlockStyle(new TextStyle(body.Family, 9.5, false, false, Rgb.FromHex("#3F4752"), 1.3), 4, 6, TextAlignment.Left),
+            new BlockStyle(new TextStyle(body.Family, 9.5, false, false, Rgb.FromHex("#3F4752"), 1.3, body.Transform), 4, 6, TextAlignment.Left),
             true);
     }
 }

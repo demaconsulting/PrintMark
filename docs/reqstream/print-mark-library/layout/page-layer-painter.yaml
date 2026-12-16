@@ -224,7 +224,6 @@ sections:
                 tests:
                   - PageLayerPainter_Paint_RuleOffset_MovesRuleAndReservedHeight
                   - PageLayerPainter_Paint_CellRuleOffset_ReplacesTheGapUnderTheCell
-                  - PageLayerPainter_Paint_NoNewKeys_IsIdenticalToDefaults
 
               - id: PrintMark-PageLayerPainter-RowInset
                 title: >-
@@ -237,7 +236,6 @@ sections:
                   stay inside the row they are given, and the header and footer are set independently.
                 tests:
                   - PageLayerPainter_Paint_RowInset_NarrowsAndWidensRowAndRule
-                  - PageLayerPainter_Paint_NoNewKeys_IsIdenticalToDefaults
 
               - id: PrintMark-PageLayerPainter-CellAlign
                 title: >-
@@ -252,6 +250,16 @@ sections:
                 tests:
                   - PageLayerPainter_Paint_CellAlign_LeftCenterRightInsideCell_AndBoxed
                   - PageLayerPainter_Paint_HeaderGeometry_KeepsHeaderRoleAndNoStructureNode
+
+              - id: PrintMark-PageLayerPainter-GeometryDefaultsRestated
+                title: >-
+                  The PageLayerPainter shall place every item of a header or footer whose template states the rule
+                  offset (3 points, 2 points for a cell rule), the inset (none), and the cell alignment (that of the
+                  position) at their defaults exactly where it places the items of a template that states none of them.
+                justification: |
+                  The geometry keys share the code of the old behavior; this is the proof that stating a default is the
+                  same as saying nothing.
+                tests:
                   - PageLayerPainter_Paint_NoNewKeys_IsIdenticalToDefaults
 
               - id: PrintMark-PageLayerPainter-ThemeConstantLayerSources

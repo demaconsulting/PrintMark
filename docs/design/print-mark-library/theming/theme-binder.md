@@ -99,38 +99,49 @@ points, `inset` (`ReadSlotInset`: one length for both sides or a `left` and `rig
 missing side zero), and the cell `align` (`ReadCellAlign`: `left`, `center`, or `right`, unset when absent);
 `AbsolutePoints` refuses `%` and `em` because a running header has no reference for them, and every refusal is `PM0012`
 at the node of the value. `header: inherit` and `footer: inherit` are resolved in `Effective`, before the template is
-merged over its parent: an entry whose value is the word `inherit` is dropped from the own tree of the template, so the
-header or footer of the parent (not the `none` that a lower theme layer wrote for the same name) is what is bound. A
-word that is left when the header or footer is read (the `default` template, or a template whose parent is unknown) is a
-`PM0012` error at its node and gives no header or footer. The `Theme` keeps its own read-only copies of the dictionaries
-and lists that it is given, so the binder adds the styles of the table of contents to its dictionary of styles before it
-hands that dictionary to the theme for the last time. Because a template that inherits a template binds the problems of
-its parent again, `Bind` removes duplicate diagnostics that it added, keeping the first of each.
+merged over its parent: an entry whose value is the word `inherit` is dropped from the own tree of the template when the
+effective parent tree has a header or footer to give (a value that is neither `none` nor an unresolved `inherit`), so
+the header or footer of the parent (not the `none` that a lower theme layer wrote for the same name) is what is bound. A
+word that is left when the header or footer is read (the `default` template, a template whose parent is unknown, a
+parent that says `none` for the slot, or a parent that has no such slot) is a `PM0012` error at its own node and gives
+no header or footer. The `Theme` keeps its own read-only copies of the dictionaries and lists that it is given, so the
+binder adds the styles of the table of contents to its dictionary of styles before it hands that dictionary to the theme
+for the last time. Because a template that inherits a template binds the problems of its parent again, `Bind` removes
+duplicate diagnostics that it added, keeping the first of each.
 
 The table of contents keys are read with the navigation section and the styles. `ReadNavigation` reads `page-numbers`
-(true or false) and the `connector` (`ReadTocConnector`: the word `none`, or a map whose `glyph` must be exactly one
-printable character, one code point and not white space or a control character, whose `color` is read like every color,
-and whose `levels` (`ReadConnectorLevels`) is `all`, one level, or a list of levels from 1 to 6, kept in ascending order
-without repeats); a wrong glyph, color, or level reports `PM0012` at the node and leaves the connector that was in
-effect. `indent` is read by `ReadBlock` only for `toc-1` to `toc-6` (the other styles do not list the key, so it is an
-unknown key), as a number from 0 to 400 stored as the nullable `BlockStyle.Indent`. `text-transform` is read by
+(true or false), `indent` (the step between levels, a number from 0 to 200), and the `connector` (`ReadTocConnector`:
+the word `none`, or a map whose `glyph` must be exactly one printable character, one code point and not white space or a
+control character, whose `color` is read like every color, and whose `levels` (`ReadConnectorLevels`) is `all`, one
+level, or a non-empty list of levels from 1 to 6, kept in ascending order without repeats). Every member of the
+connector is checked before the result is chosen, so a connector with several wrong members reports each of them; a
+wrong glyph, color, or level, or an empty list of levels, reports `PM0012` at the node and leaves the connector that was
+in effect before the connector was read, which is the connector of the built-in look (none): the layers of a theme are
+merged key by key by `ThemeLayers` before the binder reads one tree, so a valid connector of a lower layer is not kept
+when a higher layer writes a wrong member of the same connector. The `TocConnector` snapshots its levels into a
+read-only collection. `indent` of a level is read by `ReadBlock` only for `toc-1` to `toc-6` (the other styles do not
+list the key, so it is an unknown key), as a number from 0 to 400 (a larger range than the step, because it is an offset
+from the left edge and not a step) stored as the nullable `BlockStyle.Indent`. `text-transform` is read by
 `ReadTransform` in `ReadBlock` (body, headings, contents, furniture, custom styles, and the caption through it) and in
 `ReadTable`, as `none`, `uppercase`, or `lowercase`, with the transform of the baseline style kept when the key is not
-written or is wrong (`PM0012` at the node); the key lists of the code, quote, list, rule, and link styles do not include
-it. `letter-spacing` is the one style key still reported with `PM0017`.
+written or is wrong (`PM0012` at the node); the baseline of the table and caption styles is the body style (so they
+follow its transform), of the contents levels the body, of the contents title `h1`, and of a custom style the furniture
+look; the key lists of the code, quote, list, rule, and link styles do not include it. `letter-spacing` is the one style
+key still reported with `PM0017`.
 
 The table options are read by `ReadTable`, which keeps the value of the baseline style for every key that is not written
-or is wrong. `borders` accepts `horizontal`, `grid`, `box`, `vertical`, and `none` (the message names all five).
-`outer-border-color` is read like every color and is stored as an optional color; the style answers with the color of
-the lines (`OuterColor`) until one is stated. `valign` is read by the same helper as the cell alignment of a header or
-footer (`top`, `middle`, or `bottom`), and `stripe-start` is `even` or `odd`. `ReadPadding` reads one, two, or four
-numbers from 0 to 100 points, as a list or as text ("3 5"), and returns the four sides; when they are the same on top
-and bottom and on the left and right (the one and two number forms, or four numbers that say the same) the binder stores
-them as the vertical and horizontal padding the style always had and clears any padding of four sides, so that a
-restated default equals the style that does not state it, and only different sides are kept as `CellPadding`. `width` is
-`full` (the full width), `auto`, or a percentage greater than 0 and at most 100 read with the length parser (`100%` is
-the same as `full`; another percentage is stored as a share of the width of the content and the table is full width at
-that share); a unit other than a percentage, 0%, and a share above 100% are `PM0012` errors at the node.
+or is wrong. `borders` accepts `horizontal` (the default), `grid`, `box`, `vertical`, and `none` (the message names all
+five). `outer-border-color` is read like every color and is stored as an optional color; the style answers with the
+color of the lines (`OuterColor`) until one is stated. `valign` is read by the same helper as the cell alignment of a
+header or footer (`top`, `middle`, or `bottom`), and `stripe-start` is `even` or `odd`. `ReadPadding` reads one, two, or
+four finite numbers from 0 to 100 points (a NaN or an infinity is refused like any other number out of the range), as a
+list or as text ("3 5"), and returns the four sides; when they are the same on top and bottom and on the left and right
+(the one and two number forms, or four numbers that say the same) the binder stores them as the vertical and horizontal
+padding the style always had and clears any padding of four sides, so that a restated default equals the style that does
+not state it, and only different sides are kept as `CellPadding`. `width` is `full` (the full width), `auto`, or a
+percentage greater than 0 and at most 100 read with the length parser (`100%` is the same as `full`; another percentage
+is stored as a share of the width of the content and the table is full width at that share); a unit other than a
+percentage, 0%, and a share above 100% are `PM0012` errors at the node.
 
 #### Error Handling
 

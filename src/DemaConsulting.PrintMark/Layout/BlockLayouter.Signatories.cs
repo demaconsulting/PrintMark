@@ -239,7 +239,7 @@ internal sealed partial class BlockLayouter
         for (var c = 0; c < columns.Count; c++)
         {
             var column = columns[c];
-            var (headMin, headMax) = LineBreaker.NaturalWidths([new TextItem(MakeShowable(headerRun.Face, column.Header, null, null), headerRun)]);
+            var (headMin, headMax) = LineBreaker.NaturalWidths([new TextItem(MakeShowable(headerRun.Face, TextTransforms.Apply(column.Header, headerRun.Transform), null, null), headerRun)]);
             measures.Add(new TableLayouter.CellMeasure(c, 1, headMin + padSides, headMax + padSides));
             if (column.IsLine)
             {
@@ -292,7 +292,7 @@ internal sealed partial class BlockLayouter
         for (var c = 0; c < columns.Count; c++)
         {
             var cellWidth = columnX[c + 1] - columnX[c];
-            wrapped.Add(LineBreaker.Break([new TextItem(MakeShowable(run.Face, columns[c].Header, null, null), run)], Math.Max(cellWidth - (style.PadLeft + style.PadRight), 1), false));
+            wrapped.Add(LineBreaker.Break([new TextItem(MakeShowable(run.Face, TextTransforms.Apply(columns[c].Header, run.Transform), null, null), run)], Math.Max(cellWidth - (style.PadLeft + style.PadRight), 1), false));
         }
 
         var lineHeight = headerText.LineHeight * headerText.Size;

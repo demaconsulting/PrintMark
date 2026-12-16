@@ -132,6 +132,13 @@ and header or footer, or a bad alignment that is not reported, is a failure.
 - `ThemeBinder_Bind_InheritKeyword_WithoutParent_Reports`: `header: inherit` on the default template is one `PM0012`
   error with the file and line, gives no header, and `footer: inherit` on a template whose parent is not defined reports
   the word as well as the unknown template.
+- `ThemeBinder_Bind_InheritKeyword_ParentWithoutThatSlot_Reports`: a cover that inherits a body with a header and
+  `footer: none` resolves `header: inherit` and has the header, while `footer: inherit` is one `PM0012` error at its
+  line and gives no footer; a contents template whose parent says `header: none` and says `header: inherit` is one
+  error at its line and has no header.
+- `ThemeBinder_Bind_InheritKeyword_ParentWithoutKey_Reports`: a cover that inherits a default template without a header
+  key and says `header: inherit` is one `PM0012` error at its line (the word is kept for the binding of the header and
+  reported, not dropped) and has no header.
 - `ThemeBinder_Bind_TocPageNumbersAndConnector_ReadValues`: a connector with a glyph, a color, and the levels
   `[4, 2, 4]` is bound with the levels 2 and 4; a single level, `all`, and no levels give 3, 1 to 6, and 2 to 6, with no
   color when none is written; `page-numbers: false` is bound, and a theme that writes none keeps the built-in contents
@@ -140,12 +147,22 @@ and header or footer, or a bad alignment that is not reported, is a failure.
   glyph, with an empty glyph, with a glyph of two characters, with a space as glyph, with the levels 0 or 7 or the word
   `first`, with a color that is not one, and a connector that is not a map, there is one `PM0012` error with the file
   and line that names the key, and the page numbers stay on and no connector is bound.
+- `ThemeBinder_Bind_TocConnector_EmptyLevels_ReportsAndKeepsConnector`: `levels: []` is one `PM0012` error at the line
+  of the key naming `levels` and no connector is bound, while the single level 1 stays valid.
+- `ThemeBinder_Bind_TocConnector_SeveralWrongMembers_ReportEachOne`: a connector with a glyph of two characters, a color
+  that is not one, and a wrong level gives three `PM0012` errors at three lines (one for each member) and no connector.
 - `ThemeBinder_Bind_TocLevelIndent_ReadsOffsetAndRejectsBadValues`: the indents 0, 12.5, and 400 of `toc-1` to `toc-3`
   are bound, -1 and a word are two `PM0012` errors at their lines that leave no indent, a level that does not write one
   has none, and `indent` on `toc-title` and on `h2` is an unknown key at its line.
+- `ThemeBinder_Bind_TocIndent_Boundaries_LevelAllows400AndStepAllows200`: 0 and 400 of a level style and 200 of
+  `navigation.toc.indent` are bound without a diagnostic; 400.5 of a level (message "0 to 400") and 201 of the step
+  (message "0 to 200") are `PM0012` errors at their lines that leave the built-in value.
 - `ThemeBinder_Bind_TextTransform_ReadsValuesAndReportsInvalid`: `uppercase` and `lowercase` are bound on the body, a
   heading, a custom style, and the table, `none` on the caption, a heading that writes none has none, and `capitalize`
   and a number are two `PM0012` errors at their lines that keep the value in effect, with no later-feature note.
+- `ThemeBinder_Bind_TextTransform_OnBodyOnly_TableAndCaptionFollowTheBody`: a theme that states a transform on the body
+  only gives the table and caption styles that transform, a table or caption style that states another key keeps it,
+  and a table style that states `none` has none while the caption still follows the body.
 - `ThemeBinder_Bind_TextTransform_OnStylesThatNeverChangeText_IsUnknownKey`: the key on the code, quote, list, rule, and
   link styles is an unknown key at its line each and changes nothing, and `letter-spacing` on the body is the one
   later-feature note.
@@ -156,7 +173,8 @@ and header or footer, or a bad alignment that is not reported, is a failure.
 - `ThemeBinder_Bind_TablePadding_OneTwoOrFourValues_ArePerSide`: a padding of `4`, of `[2, 6]`, of the text `1 2 3 4`,
   of the list `[1, 2, 3, 4]`, and of `[3, 5, 3, 5]` is read into the four sides, and only the two sides that differ keep
   a padding of their own (a symmetric padding is the vertical and horizontal padding of the style).
-- `ThemeBinder_Bind_TableOptions_InvalidValues_ReportAndKeepDefaults`: a padding of three or five numbers, a map, or a
-  number beyond 100, a width of 0%, 101%, or `5em`, a `valign` of `center`, a `stripe-start` of `first`, and a frame
+- `ThemeBinder_Bind_TableOptions_InvalidValues_ReportAndKeepDefaults`: a padding of three or five numbers, a map, a
+  number beyond 100, `NaN`, or an infinity (in a list, in text, or alone), a width of 0%, 101%, or `5em`, a `valign` of
+  `center`, a `stripe-start` of `first`, and a frame
   color `blue` each give one `PM0012` error at the line of the value that names the key, and the built-in table style
   stays.

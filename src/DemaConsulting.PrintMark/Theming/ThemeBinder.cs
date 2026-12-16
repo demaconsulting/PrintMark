@@ -413,8 +413,9 @@ internal sealed class ThemeBinder
     ///     that get the glyph.
     /// </summary>
     /// <remarks>
-    ///     A map without a glyph, a glyph of more or fewer than one printable character, a color that is not one, and a
-    ///     level outside 1 to 6 are reported with file and line, and the connector that was in effect stays.
+    ///     A map without a glyph, a glyph of more or fewer than one printable character, a color that is not one, an empty
+    ///     list of levels, and a level outside 1 to 6 are each reported with file and line (every wrong member is reported),
+    ///     and the connector that was in effect stays.
     /// </remarks>
     /// <param name="node">The value of the key.</param>
     /// <param name="fallback">The connector that is kept when the value is wrong.</param>
@@ -432,16 +433,53 @@ internal sealed class ThemeBinder
         }
 
         _binder.CheckKeys(map, ConnectorKeys, "'navigation.toc.connector'");
+
+        // Every member is checked before the fallback is chosen, so that a connector with several wrong members reports each
+        var valid = true;
+        var glyph = ReadConnectorGlyph(map);
+        if (glyph is null)
+        {
+            valid = false;
+        }
+
+        var color = map.Find("color") is { } colorEntry ? Color(colorEntry.Value, "'color'") : null;
+        if (map.Find("color") is not null && color is null)
+        {
+            valid = false;
+        }
+
+        IReadOnlyList<int> levels = TocConnector.DefaultLevels;
+        if (map.Find("levels") is { } levelsEntry)
+        {
+            if (ReadConnectorLevels(levelsEntry.Value) is { } read)
+            {
+                levels = read;
+            }
+            else
+            {
+                valid = false;
+            }
+        }
+
+        return valid ? new TocConnector(glyph!, color, levels) : fallback;
+    }
+
+    /// <summary>
+    ///     Reads the glyph of a connector: one printable character.
+    /// </summary>
+    /// <param name="map">The map of the connector.</param>
+    /// <returns>The glyph, or <see langword="null"/> after a problem was reported.</returns>
+    private string? ReadConnectorGlyph(YamlMap map)
+    {
         if (map.Find("glyph") is not { } glyphEntry)
         {
             _binder.Error(map, "'connector' needs a 'glyph' of one printable character, or the word none for no connector.");
-            return fallback;
+            return null;
         }
 
-        var glyph = _binder.AsText(glyphEntry.Value, "'glyph'");
-        if (glyph is null)
+        if (_binder.AsText(glyphEntry.Value, "'glyph'") is not { } glyph)
         {
-            return fallback;
+            return null;
         }
 
         // One printable character: a surrogate pair is one character (one code point) too
@@ -449,27 +487,10 @@ internal sealed class ThemeBinder
         if (characters.Count != 1 || Rune.IsControl(characters[0]) || Rune.IsWhiteSpace(characters[0]))
         {
             _binder.Error(glyphEntry.Value, "'glyph' must be one printable character, such as '└'.");
-            return fallback;
+            return null;
         }
 
-        var color = map.Find("color") is { } colorEntry ? Color(colorEntry.Value, "'color'") : null;
-        if (map.Find("color") is not null && color is null)
-        {
-            return fallback;
-        }
-
-        IReadOnlyList<int> levels = TocConnector.DefaultLevels;
-        if (map.Find("levels") is { } levelsEntry)
-        {
-            if (ReadConnectorLevels(levelsEntry.Value) is not { } read)
-            {
-                return fallback;
-            }
-
-            levels = read;
-        }
-
-        return new TocConnector(glyph, color, levels);
+        return glyph;
     }
 
     /// <summary>
@@ -485,7 +506,15 @@ internal sealed class ThemeBinder
         }
 
         var items = node is YamlSequence sequence ? sequence.Items : [node];
+        if (items.Count == 0)
+        {
+            _binder.Error(node, "'levels' needs at least one level from 1 to 6, a list of levels, or the word all.");
+            return null;
+        }
+
+        // Every item is checked, so that each wrong level is reported
         var levels = new List<int>();
+        var valid = true;
         foreach (var item in items)
         {
             if (_binder.AsInt(item, "A level of 'levels'", 1, Theme.HeadingLevels) is { } level)
@@ -494,11 +523,11 @@ internal sealed class ThemeBinder
             }
             else
             {
-                return null;
+                valid = false;
             }
         }
 
-        return [.. levels.Distinct().Order()];
+        return valid ? [.. levels.Distinct().Order()] : null;
     }
 
     /// <summary>
@@ -1140,7 +1169,7 @@ internal sealed class ThemeBinder
         var numbers = new List<double>();
         foreach (var part in parts)
         {
-            if (!double.TryParse(part, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) || value < 0 || value > 100)
+            if (!double.TryParse(part, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) || !double.IsFinite(value) || value < 0 || value > 100)
             {
                 _binder.Error(node, "'padding' must be numbers from 0 to 100 points: one, two (vertical and horizontal), or four (top, right, bottom, left).");
                 return null;
@@ -1643,20 +1672,30 @@ internal sealed class ThemeBinder
         }
 
         var parentTree = Effective(parent, trees, [.. chain, name]);
-        return parentTree is null ? null : (YamlMap)ThemeLayers.MergeTemplate(parentTree, WithoutInherit(own));
+        return parentTree is null ? null : (YamlMap)ThemeLayers.MergeTemplate(parentTree, WithoutInherit(own, parentTree));
     }
 
     /// <summary>
-    ///     Drops the <c>header</c> and <c>footer</c> of a template that say <c>inherit</c>, so that the merge with the parent
-    ///     leaves the header or footer of the parent in place instead of the <c>none</c> that a lower theme layer (the built-in
-    ///     <c>cover</c> and <c>toc</c> templates) wrote for the same template name.
+    ///     Drops the <c>header</c> and <c>footer</c> of a template that say <c>inherit</c> and that the parent can supply, so
+    ///     that the merge with the parent leaves the header or footer of the parent in place instead of the <c>none</c> that a
+    ///     lower theme layer (the built-in <c>cover</c> and <c>toc</c> templates) wrote for the same template name. An
+    ///     <c>inherit</c> whose parent has no such slot (none written, or <c>none</c>) stays, so that the binding of the slot
+    ///     reports it as an error at the entry.
     /// </summary>
     /// <param name="own">The own keys of the template.</param>
-    /// <returns>The same map when no header or footer says <c>inherit</c>, otherwise a copy without those entries.</returns>
-    private static YamlMap WithoutInherit(YamlMap own) =>
-        own.Entries.Any(IsInheritEntry)
-            ? new YamlMap(own.Source, own.Line, own.Column, [.. own.Entries.Where(entry => !IsInheritEntry(entry))])
+    /// <param name="parentTree">The effective keys of the parent template.</param>
+    /// <returns>The same map when no header or footer is resolved, otherwise a copy without the resolved entries.</returns>
+    private static YamlMap WithoutInherit(YamlMap own, YamlMap parentTree)
+    {
+        bool Resolved(YamlEntry entry) =>
+            IsInheritEntry(entry)
+            && parentTree.Find(entry.Key) is { } supplier
+            && supplier.Value is not (YamlScalar { IsNone: true } or YamlScalar { Value: Inherit });
+
+        return own.Entries.Any(Resolved)
+            ? new YamlMap(own.Source, own.Line, own.Column, [.. own.Entries.Where(entry => !Resolved(entry))])
             : own;
+    }
 
     /// <summary>
     ///     Tells whether an entry is a <c>header</c> or <c>footer</c> whose value is the word <c>inherit</c>.
@@ -2563,8 +2602,8 @@ internal sealed class ThemeBinder
 
         if (entry.Value is YamlScalar { Value: Inherit })
         {
-            // A resolved 'inherit' is removed before the templates merge; one that is left has no parent to take it from
-            _binder.Error(entry.Value, $"'{key}: {Inherit}' needs a template that inherits one with a {key}; this template has no parent that supplies it (the default template has none).");
+            // A resolved 'inherit' is removed before the templates merge; one that is left has no parent slot to take it from
+            _binder.Error(entry.Value, $"'{key}: {Inherit}' needs a template that inherits one with a {key}; this template has no parent that supplies it (the default template has none, and a parent with '{key}: none' supplies none).");
             return null;
         }
 

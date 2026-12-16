@@ -976,6 +976,41 @@ public class BlockLayouterTests
     }
 
     /// <summary>
+    ///     Proves that a contents style that states its defaults (page numbers on, no connector, no transform, the indent
+    ///     that the step gives for each level) lays out the contents and the lists with exactly the same rows as a style
+    ///     that states none: the same texts, positions, widths, and links, for every kind of generated part.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Toc_DefaultsRestated_IsIdenticalToNoKeys()
+    {
+        // Arrange
+        var plain = DefaultTheme();
+        var restated = plain with
+        {
+            Navigation = plain.Navigation with { Toc = TocStyle.Default with { PageNumbers = true, Connector = null } },
+            Styles = new Dictionary<string, BlockStyle>
+            {
+                ["toc-1"] = plain.GetTocEntryStyle(1) with { Indent = 0 },
+                ["toc-2"] = plain.GetTocEntryStyle(2) with { Indent = 14 },
+                ["toc-3"] = plain.GetTocEntryStyle(3) with { Indent = 28 }
+            }
+        };
+        NavMark[] marks =
+        [
+            new(NavKind.Heading, "a", "1", "Alpha", 1),
+            new(NavKind.Heading, "b", "1.1", "Beta", 2),
+            new(NavKind.Heading, "c", "1.1.1", Words(30), 3)
+        ];
+        static string Describe(IEnumerable<RowText> lines) =>
+            string.Join("|", lines.Select(line => $"{line.X:F3},{line.Line.Text},{line.Line.Width:F3},{line.Line.Segments.Count}"));
+
+        // Act / Assert: the table of contents and, with figure and table marks, both lists
+        Assert.Equal(Describe(EntryLines(plain, PartKind.Toc, marks)), Describe(EntryLines(restated, PartKind.Toc, marks)));
+        NavMark[] captions = [new(NavKind.Table, "t", "Table 1:", "Sizes", 1), new(NavKind.Table, "u", "Table 2:", Words(30), 1)];
+        Assert.Equal(Describe(EntryLines(plain, PartKind.ListOfTables, captions)), Describe(EntryLines(restated, PartKind.ListOfTables, captions)));
+    }
+
+    /// <summary>
     ///     Proves that the transform of a contents style changes the title of its entries and the title of the part, and
     ///     leaves the number, the page label, and the label of a list entry as they are.
     /// </summary>

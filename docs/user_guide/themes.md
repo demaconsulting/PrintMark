@@ -254,10 +254,14 @@ and of the text layers, which means the text of headers, footers, and layers. Th
 text before the lines are measured and broken, so capitals that are wider than lower case never run past the margin,
 and the text that is drawn is also the text that a screen reader or a search finds, and that the structure of the PDF
 file holds. It is made after fields such as `{title}` are expanded. It does not change the numbers of headings, the page
-labels, the markers of lists, the signers of a signatories part, the outline (bookmarks), or the file properties, and
-the code, quote, list, rule, and link styles do not accept the key (it is reported as an unknown key, `PM0013`): code
-must never be altered. A code span in a paragraph follows the paragraph. A style that is based on another (the table of
-contents title is based on `h1`, the entries on `body`) takes its transform unless it states its own.
+labels of the contents entries and of the PDF file, the markers of lists, the data of the signers of a signatories part,
+the outline (bookmarks), or the file properties, and the code, quote, list, rule, and link styles do not accept the key
+(it is reported as an unknown key, `PM0013`): code must never be altered. A code span in a paragraph follows the
+paragraph, because it is text of the paragraph, and a code block is never changed. A style that is based on another (the
+table of contents title is based on `h1`, the entries on `body`, and the `table` and `caption` styles that state no
+transform follow `body`) takes its transform unless it states its own; a custom style that states no transform has none.
+The column headers of the signatories table and the cells of the revision history follow the `table` style; the names
+and other data of the signers are not changed.
 
 ```yaml
 styles:

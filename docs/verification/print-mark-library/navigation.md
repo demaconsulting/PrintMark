@@ -109,10 +109,13 @@ output that differs between two compilations of the same input is a failure.
   from "Page N of M" (the left cell on odd pages and the right cell on even pages), with the page number on the line of
   the template (the bottom of the row). This is an acceptance check of the sample; the requirements for theme constants
   are verified at the library, Theming, Layout, and Project levels.
-- `NavigationSubsystem_SampleProject_FormalReport_CoverShowsHeaderAndContentsHaveNoPageLabels`: the formal report
+- `NavigationSubsystem_SampleProject_FormalReport_CoverShowsHeaderAndContentsHaveNoPageLabels`
+  (`PrintMark-Navigation-TocNoPageNumberLinks`): the formal report
   sample compiles with no diagnostic above information and passes the accessibility check, its cover (a `kind: cover`
   part whose template says `header: inherit` and `footer: inherit`) shows the header and footer text, the contents page
-  has entries (with a connector glyph) that end in no page label and are each a link, the revision history and the
+  has entries (with a connector glyph) that are each a link, and each entry (one `TOCI` structure element, read from the
+  structure and not from the last character of the line) is only its glyph and a title of the outline, so no label of
+  any kind (Arabic, Roman, alphabetic, or with a prefix) is part of it, the revision history and the
   signatures are not in the contents but are in the file and its outline, and the first table has the frame and column
   lines of the vertical border mode.
 
@@ -173,8 +176,17 @@ output that differs between two compilations of the same input is a failure.
 
 #### Presentation and Exclusion
 
-- `NavigationSubsystem_Toc_PartTocFalse_ExcludesHeadingsButKeepsLinks`: a part that is not in the contents has no entry,
+- `NavigationSubsystem_Toc_PartTocFalse_ExcludesHeadingsButKeepsLinks` (`PrintMark-Navigation-TocPartExclusion`): a part
+  that is not in the contents has no entry,
   while its heading is on its page with its destination and its entry of the outline.
-- `NavigationSubsystem_Toc_NoPageNumbers_EntriesStayLinks`: with page numbers off, the entries of the contents and of a
-  list of tables are only their titles, every run of an entry is part of a link, and the destination of each link is on
-  a page.
+- `NavigationSubsystem_Toc_ProjectTocFalse_IsParsedAndKeepsLinksDestinationsAndOutline`
+  (`PrintMark-Navigation-TocPartExclusion`): a project file with `toc: false` on a part is parsed into that part only
+  (the other parts are listed), the compiled file has no contents entry for its heading but has the caption of its table
+  in the list of tables, the outline entry of the heading, and a link from another file that goes to a resolved
+  destination on the page of the heading.
+- `NavigationSubsystem_Toc_NoPageNumbers_EntriesStayLinks` (`PrintMark-Navigation-TocNoPageNumberLinks`): with page
+  numbers off, the entries of the contents and of a
+  list of tables are only their titles, every run of an entry is part of a link whose destination is exactly that of
+  its own heading or caption (the outline entry or `pm:table-1`), and in the rendered file the entries are as many link
+  annotations as entries that go to resolved destinations on the pages of "Alpha" and of the table caption, with no
+  entry that ends with a digit.

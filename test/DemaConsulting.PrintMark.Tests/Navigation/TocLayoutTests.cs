@@ -1,6 +1,10 @@
+using DemaConsulting.FileScope;
+using DemaConsulting.PdfKit;
 using DemaConsulting.PrintMark.Layout;
 using DemaConsulting.PrintMark.Project;
+using DemaConsulting.PrintMark.Rendering;
 using DemaConsulting.PrintMark.Tests.Layout;
+using DemaConsulting.PrintMark.Tests.Rendering;
 using DemaConsulting.PrintMark.Theming;
 
 namespace DemaConsulting.PrintMark.Tests.Navigation;
@@ -496,5 +500,63 @@ public class TocLayoutTests
         Assert.All(lines, line => Assert.All(line.Runs, run => Assert.False(string.IsNullOrEmpty(run.Link!.Dest))));
         var destinations = layout.Pages.SelectMany(page => page.Items.OfType<PlacedDestination>()).Select(destination => destination.Name).ToHashSet();
         Assert.All(lines, line => Assert.Contains(line.Runs[0].Link!.Dest!, destinations));
+
+        // Assert: every run of an entry goes to the destination of exactly its own heading or caption
+        string[] expected = [layout.Outline.Single(entry => entry.Title == "Alpha").Dest, layout.Outline.Single(entry => entry.Title == "Beta").Dest, "pm:table-1"];
+        for (var index = 0; index < lines.Count; index++)
+        {
+            Assert.All(lines[index].Runs, run => Assert.Equal(expected[index], run.Link!.Dest));
+        }
+
+        // Assert: in the finished file the entries are link annotations to the pages of their targets, with no label drawn
+        using var pdf = RenderingTestSupport.Render(layout, out _, new RenderSettings("Test", null, null, [], "en-US", null, false));
+        var contents = TocTestSupport.TocLines(layout).Where(entry => entry.Line.Runs.Any(run => run.Link is not null)).Select(entry => entry.Page).Distinct().ToList();
+        var links = contents.SelectMany(page => pdf.Links(page)).ToList();
+        Assert.Equal(lines.Count, links.Count);
+        var targets = links.Select(link => Assert.IsType<PdfGoToAction>(link.Action).Destination).ToList();
+        Assert.All(targets, target => Assert.True(target!.IsResolved));
+        Assert.Contains("Alpha", pdf.FoldedText(targets[0]!.PageIndex.GetValueOrDefault()), StringComparison.Ordinal);
+        Assert.Contains("Pear sizes", pdf.FoldedText(targets[2]!.PageIndex.GetValueOrDefault()), StringComparison.Ordinal);
+        Assert.DoesNotContain(pdf.Lines(contents[0]), line => line.Text.Length > 0 && char.IsDigit(line.Text[^1]) && line.Top > 80 && line.Bottom < 700);
+    }
+
+    /// <summary>
+    ///     Proves, from a project file that says <c>toc: false</c> for a part, that the key is parsed into the part and
+    ///     that the compiled file leaves the heading of that part out of the contents while a link from another file still
+    ///     reaches the heading, the outline keeps the entry, and the figures and tables of the part stay in the lists.
+    /// </summary>
+    [Fact]
+    public void NavigationSubsystem_Toc_ProjectTocFalse_IsParsedAndKeepsLinksDestinationsAndOutline()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        File.WriteAllText(Path.Join(scratch.Path, "a.md"), "# Alpha\n\nSee [the note](b.md) for the sizes.\n");
+        File.WriteAllText(Path.Join(scratch.Path, "b.md"), "# Appendix Note\n\nSizes follow.\n\nTable: Hidden sizes\n\n| A | B |\n|---|---|\n| 1 | 2 |\n");
+        File.WriteAllText(
+            Path.Join(scratch.Path, "printmark.yaml"),
+            "printmark: 1\nparts:\n  - {id: contents, kind: toc, title: Contents}\n  - {id: lot, kind: list-of-tables, title: Tables, start: next}\n  - {id: body, files: [a.md], start: next}\n  - {id: note, files: [b.md], start: next, toc: false}\n");
+        using var scope = Scope.Trusted(scratch.Path);
+
+        // Act
+        var project = PrintMarkProject.Load(scope, "printmark.yaml");
+        var bytes = new PrintMarkCompiler(new CompileOptions { CompressStreams = false }).Compile(project, out var result);
+
+        // Assert: the key is parsed into the part (and only that part)
+        Assert.False(project.HasErrors);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.Equal([("contents", true), ("lot", true), ("body", true), ("note", false)], project.Spec.Parts.Select(part => (part.Id, part.InToc)));
+
+        // Assert: the contents leave the heading out, the list keeps the caption, the outline keeps the heading
+        using var pdf = PdfReadback.Open(bytes);
+        Assert.DoesNotContain("Appendix Note", pdf.Text(0), StringComparison.Ordinal);
+        Assert.Contains("Alpha", pdf.Text(0), StringComparison.Ordinal);
+        Assert.Contains("Table 1: Hidden sizes", pdf.FoldedText(1), StringComparison.Ordinal);
+        Assert.Contains("Appendix Note", pdf.Document.Outline.Descendants().Select(item => item.Title));
+
+        // Assert: the link of the other file goes to the destination of the excluded heading, on its page
+        var link = Assert.IsType<PdfGoToAction>(Assert.Single(pdf.Links(2)).Action).Destination;
+        Assert.NotNull(link);
+        Assert.True(link.IsResolved);
+        Assert.Contains("Appendix Note", pdf.FoldedText(link.PageIndex.GetValueOrDefault()), StringComparison.Ordinal);
     }
 }

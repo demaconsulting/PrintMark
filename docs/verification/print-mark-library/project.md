@@ -88,5 +88,6 @@ of `YamlReader`, `ProjectFile`, and `ProjectLoader`, which are listed in their o
   default without a diagnostic.
 - `ProjectSubsystem_Load_PartToc_ContentRevisionsSignatories_AreReadAndOthersRejected`: the `toc: false` of a content
   part (also when an each-file pattern expands it into two parts), of a signatories part, and of a revisions part
-  reaches every part, a part without the key is in the contents, and `toc` on a cover and a value of `sometimes` on a
-  content part are two errors with the file and line (3 and 4).
+  reaches every part, a part without the key and a part with `toc: true` (also each-file parts, expanded into two parts
+  each) are in the contents, and `toc` on a cover and a value of `sometimes` on a content part are two errors with the
+  code `PM0012`, the file, and the line (3 and 4).

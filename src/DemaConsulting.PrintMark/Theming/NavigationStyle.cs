@@ -55,7 +55,13 @@ internal sealed record TocConnector(string Glyph, Rgb? Color, IReadOnlyList<int>
     /// <summary>
     ///     Gets the levels that get the glyph when the theme names none: every level below the top level.
     /// </summary>
-    public static IReadOnlyList<int> DefaultLevels { get; } = [2, 3, 4, 5, 6];
+    public static IReadOnlyList<int> DefaultLevels { get; } = Array.AsReadOnly([2, 3, 4, 5, 6]);
+
+    /// <summary>
+    ///     Gets the heading levels, 1 through 6, whose entries get the glyph: a read-only copy of the levels the connector
+    ///     was made with, so that neither the list the caller passed nor the list read back can change the connector.
+    /// </summary>
+    public IReadOnlyList<int> Levels { get; } = Array.AsReadOnly(Levels.ToArray());
 
     /// <summary>
     ///     Compares two connectors by value, including the levels in order, so that two themes read from the same text are

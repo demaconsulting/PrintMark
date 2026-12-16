@@ -401,15 +401,25 @@ sections:
             tests:
               - NavigationSubsystem_TocSettling_TooFewPasses_ReportsUnstableAndStillLaysOut
 
-          - id: PrintMark-Navigation-TocPresentationAndExclusion
+          - id: PrintMark-Navigation-TocNoPageNumberLinks
             title: >-
-              The Navigation subsystem shall give a table of contents without page labels the same entries as one with
-              them, each a link to the destination of its heading, and shall leave out of the contents the headings of a
-              part that is not in them while the destinations, links, and outline entries of those headings stay.
+              The Navigation subsystem shall give a table of contents and the lists of figures and tables printed
+              without page labels the same entries as with them, each entry a link (on every line of it) to the
+              destination of exactly its own heading or caption, in the layout and in the finished file.
             justification: |
-              A reader moves through the document with the contents; an entry that lost its number must still be a link,
-              and a heading that is not listed must still be reachable from every other link and bookmark.
+              A reader moves through the document with the contents; an entry that lost its number must still be a link
+              to the right place.
             tests:
-              - NavigationSubsystem_Toc_PartTocFalse_ExcludesHeadingsButKeepsLinks
               - NavigationSubsystem_Toc_NoPageNumbers_EntriesStayLinks
               - NavigationSubsystem_SampleProject_FormalReport_CoverShowsHeaderAndContentsHaveNoPageLabels
+
+          - id: PrintMark-Navigation-TocPartExclusion
+            title: >-
+              The Navigation subsystem shall leave out of the contents the headings of a part that the project marks
+              toc: false (read from the project file), while the destinations, the links to those headings, the outline
+              entries, and the entries of the figures and tables of that part stay.
+            justification: |
+              A heading that is not listed must still be reachable from every other link and bookmark.
+            tests:
+              - NavigationSubsystem_Toc_PartTocFalse_ExcludesHeadingsButKeepsLinks
+              - NavigationSubsystem_Toc_ProjectTocFalse_IsParsedAndKeepsLinksDestinationsAndOutline

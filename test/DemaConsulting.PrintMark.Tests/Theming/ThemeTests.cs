@@ -1105,8 +1105,62 @@ public class ThemeTests
         Assert.Null(TocStyle.Default.Connector);
         Assert.Equal(first, same);
         Assert.Equal(first.GetHashCode(), same.GetHashCode());
-        Assert.NotEqual(first, first with { Levels = [2] });
+        Assert.NotEqual(first, new TocConnector("└", Rgb.FromHex("#2F6B3A"), [2]));
         Assert.Equal(TocStyle.Default with { Connector = first }, TocStyle.Default with { Connector = same });
+    }
+
+    /// <summary>
+    ///     Proves that the levels of a connector are a read-only snapshot: a list that the caller changes later, a cast of
+    ///     the levels (or of the default levels) to a list, and a mutation attempt do not change the connector, and the
+    ///     equality and the hash code stay the same.
+    /// </summary>
+    [Fact]
+    public void Theme_TocConnector_Levels_AreAnImmutableSnapshot()
+    {
+        // Arrange
+        var source = new List<int> { 2, 3 };
+        var connector = new TocConnector("└", null, source);
+        var hash = connector.GetHashCode();
+
+        // Act
+        source.Add(4);
+        source[0] = 5;
+
+        // Assert: the connector kept the levels it was made with
+        Assert.Equal([2, 3], connector.Levels);
+        Assert.Equal(hash, connector.GetHashCode());
+        Assert.Equal(new TocConnector("└", null, [2, 3]), connector);
+
+        // Assert: neither the levels nor the default levels can be changed through the collection interface
+        Assert.Throws<NotSupportedException>(() => ((IList<int>)connector.Levels).Add(9));
+        Assert.Throws<NotSupportedException>(() => ((IList<int>)connector.Levels)[0] = 9);
+        Assert.Throws<NotSupportedException>(() => ((IList<int>)TocConnector.DefaultLevels).Add(1));
+        Assert.Throws<NotSupportedException>(() => ((IList<int>)TocConnector.DefaultLevels)[0] = 1);
+        Assert.Equal([2, 3, 4, 5, 6], TocConnector.DefaultLevels);
+        Assert.Equal([2, 3], connector.Levels);
+        Assert.Equal(TocConnector.DefaultLevels, new TocConnector("-", null, TocConnector.DefaultLevels).Levels);
+    }
+
+    /// <summary>
+    ///     Proves that the default table and caption styles follow the whole body text style, the text transform included,
+    ///     and that they have none when the body has none.
+    /// </summary>
+    [Fact]
+    public void Theme_TableAndCaptionStyleFor_PreserveTheTransformOfTheBody()
+    {
+        // Arrange
+        var theme = MakeTheme();
+        var upper = theme with { Body = theme.Body with { Text = theme.Body.Text with { Transform = TextTransform.Uppercase } } };
+        var lower = theme.Body.Text with { Transform = TextTransform.Lowercase };
+
+        // Assert: the derived styles take the transform of the body, and only that changes against the plain styles
+        Assert.Equal(TextTransform.Uppercase, upper.EffectiveTable.Text.Transform);
+        Assert.Equal(TextTransform.Uppercase, upper.EffectiveCaption.Block.Text.Transform);
+        Assert.Equal(TextTransform.Lowercase, TableStyle.For(lower).Text.Transform);
+        Assert.Equal(TextTransform.Lowercase, CaptionStyle.For(lower).Block.Text.Transform);
+        Assert.Equal(TableStyle.For(theme.Body.Text).Text, upper.EffectiveTable.Text with { Transform = TextTransform.None });
+        Assert.Equal(TextTransform.None, theme.EffectiveTable.Text.Transform);
+        Assert.Equal(TextTransform.None, theme.EffectiveCaption.Block.Text.Transform);
     }
 
     /// <summary>

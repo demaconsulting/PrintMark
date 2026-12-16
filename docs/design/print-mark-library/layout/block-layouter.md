@@ -249,11 +249,16 @@ and the page labels never change.
 The transform of a style travels in `TextStyle.Transform`, which `CreateRunStyle` copies into `RunStyle.Transform`.
 `AddText` is the one place that turns the text of the inline content of paragraphs, headings, list items, table cells,
 captions, and their code spans into items, and it applies `TextTransforms.Apply` before `MakeShowable`, so the width
-that the line breaker measures is the width that is drawn and the same text is tagged. The places that build their text
-without `AddText` apply the transform themselves in the same order: the title and entries of a table of contents or
-list, the group heading and the empty text of the signatories (`TextRows`), and the title of an admonition. Heading
-numbers, list markers, the line numbers and lines of a code block, the page labels, and the data of the signers (the
-cells of the signer table) are not changed. The layout of the code block uses its own style, which has no transform.
+that the line breaker measures is the width that is drawn and the same text is tagged. The rule is the same everywhere:
+an inline code span is text of the paragraph around it and follows the style of that text (the run style of the span
+keeps the transform of the surrounding run), while a code block is never transformed (its layout uses the code style,
+which has no transform, and `NormalizeCodeText` does not call `AddText`). The places that build their text without
+`AddText` apply the transform themselves in the same order: the title and entries of a table of contents or list, the
+group heading and the empty text of the signatories (`TextRows`), the column headers of the signer table
+(`ColumnPositions` measures and `BuildHeaderRow` wraps the transformed text, with the table style), and the title of an
+admonition. Heading numbers, list markers, the line numbers and lines of a code block, the page labels, and the data of
+the signers (the cells of the signer table below its header) are not changed; the cells of the revision history are
+table cells and follow the table style. The layout of the code block uses its own style, which has no transform.
 
 ##### Horizontal rules
 

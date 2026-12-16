@@ -458,6 +458,10 @@ public class ThemeBinderTests
     [InlineData("padding: [1, 2, 3]", "'padding' must be one number, two")]
     [InlineData("padding: [1, 2, 3, 4, 5]", "'padding' must be one number, two")]
     [InlineData("padding: [1, 2, 3, 500]", "'padding' must be numbers from 0 to 100")]
+    [InlineData("padding: NaN", "'padding' must be numbers from 0 to 100")]
+    [InlineData("padding: [NaN, 2]", "'padding' must be numbers from 0 to 100")]
+    [InlineData("padding: [1, Infinity]", "'padding' must be numbers from 0 to 100")]
+    [InlineData("padding: '1 -Infinity'", "'padding' must be numbers from 0 to 100")]
     [InlineData("padding: {top: 1}", "'padding' must be one number, two")]
     [InlineData("width: 0%", "'width' must be full, auto, or a percentage")]
     [InlineData("width: 101%", "'width' must be full, auto, or a percentage")]
@@ -1424,6 +1428,68 @@ public class ThemeBinderTests
     }
 
     /// <summary>
+    ///     Proves that <c>inherit</c> is an error with its file and line where the parent has no header or footer to give:
+    ///     the parent says <c>none</c>, or the parent's own <c>inherit</c> found nothing, and that the other slot of the same
+    ///     template still resolves.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_InheritKeyword_ParentWithoutThatSlot_Reports()
+    {
+        // Arrange: the body has a header and no footer; "quiet" has no header; each child asks for what its parent lacks
+        const string yaml = """
+            page-templates:
+              body:
+                header: {all: {left: Orchard}}
+                footer: none
+              quiet:
+                inherits: body
+                header: none
+              cover:
+                inherits: body
+                header: inherit
+                footer: inherit
+              toc:
+                inherits: quiet
+                header: inherit
+            """;
+
+        // Act
+        var diagnostics = new List<Diagnostic>();
+        var theme = Bind(yaml, diagnostics);
+
+        // Assert: the footer of the cover (parent says none) and the header of the contents (parent says none) are errors
+        var errors = Errors(diagnostics);
+        Assert.Equal([12, 15], errors.Select(error => error.Line ?? 0).Order());
+        Assert.All(errors, error => Assert.Equal((DiagnosticCodes.ProjectFileProblem, Source), (error.Code, error.Source)));
+        Assert.All(errors, error => Assert.Contains("inherit", error.Message, StringComparison.Ordinal));
+
+        // Assert: the slot that the parent can give still resolves, and the others stay without furniture
+        Assert.Equal(["Orchard"], theme.Templates["cover"].Header!.Odd!.Left!.Lines);
+        Assert.Null(theme.Templates["cover"].Footer);
+        Assert.Null(theme.Templates["toc"].Header);
+    }
+
+    /// <summary>
+    ///     Proves that <c>inherit</c> on a template whose parent has no header or footer key at all (the parent is a
+    ///     template of the theme file that the built-in theme knows no slot for) is reported at the entry, not skipped.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_InheritKeyword_ParentWithoutKey_Reports()
+    {
+        // Arrange: the tree has no built-in layer, so the parent has no header key at all
+        var tree = ThemeLayers.FromText("printmark-theme: 1\npage-templates:\n  default:\n    size: letter\n  cover:\n    inherits: default\n    header: inherit\n", Source, []);
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var theme = ThemeBinder.Bind(tree!, diagnostics);
+
+        // Assert
+        var error = Assert.Single(Errors(diagnostics));
+        Assert.Equal((DiagnosticCodes.ProjectFileProblem, Source, 7), (error.Code, error.Source, error.Line ?? 0));
+        Assert.Null(theme.Templates["cover"].Header);
+    }
+
+    /// <summary>
     ///     Proves that <c>page-numbers</c> and the connector of the table of contents are read, that <c>levels</c> accepts
     ///     a list, one level, or <c>all</c>, that the color is optional, and that the defaults hold when they are missing.
     /// </summary>
@@ -1481,6 +1547,87 @@ public class ThemeBinderTests
         Assert.Contains(expectedName, error.Message, StringComparison.Ordinal);
         Assert.True(theme.Navigation.Toc.PageNumbers);
         Assert.Null(theme.Navigation.Toc.Connector);
+    }
+
+    /// <summary>
+    ///     Proves that an empty list of connector levels is an error that keeps the connector in effect (a connector that
+    ///     applies to no level could never draw), while one level, a list, and <c>all</c> stay valid.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_TocConnector_EmptyLevels_ReportsAndKeepsConnector()
+    {
+        // Act
+        var diagnostics = new List<Diagnostic>();
+        var theme = Bind("navigation:\n  toc:\n    connector: {glyph: \"-\", levels: []}\n", diagnostics);
+        var oneLevel = Bind("navigation: {toc: {connector: {glyph: \"-\", levels: [1]}}}\n", []);
+
+        // Assert: one error at the line of the levels, no connector (the built-in look is the connector in effect)
+        var error = Assert.Single(Errors(diagnostics));
+        Assert.Equal((DiagnosticCodes.ProjectFileProblem, Source, 4), (error.Code, error.Source, error.Line ?? 0));
+        Assert.Contains("'levels'", error.Message, StringComparison.Ordinal);
+        Assert.Null(theme.Navigation.Toc.Connector);
+        Assert.Equal([1], oneLevel.Navigation.Toc.Connector!.Levels);
+    }
+
+    /// <summary>
+    ///     Proves that a connector with several wrong members reports every one of them (the glyph, the color, and the
+    ///     levels), each at its own line, and keeps the connector in effect.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_TocConnector_SeveralWrongMembers_ReportEachOne()
+    {
+        // Arrange
+        const string yaml = """
+            navigation:
+              toc:
+                connector:
+                  glyph: ab
+                  color: red
+                  levels: [0, 2]
+            """;
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var theme = Bind(yaml, diagnostics);
+
+        // Assert: the glyph, the color, and the levels, each at its own line
+        var errors = Errors(diagnostics);
+        Assert.Equal(3, errors.Count);
+        Assert.Equal([5, 6, 7], errors.Select(error => error.Line ?? 0).Order());
+        Assert.Contains(errors, error => error.Message.Contains("'glyph'", StringComparison.Ordinal));
+        Assert.Contains(errors, error => error.Message.Contains("'color'", StringComparison.Ordinal));
+        Assert.Contains(errors, error => error.Message.Contains("level", StringComparison.Ordinal));
+        Assert.Null(theme.Navigation.Toc.Connector);
+    }
+
+    /// <summary>
+    ///     Proves that the contents indent of a level (<c>toc-1</c> to <c>toc-6</c>) accepts 0 to 400 points and nothing
+    ///     beyond, while the step between levels (<c>navigation.toc.indent</c>) accepts 0 to 200 points: the boundary values
+    ///     are accepted and the next value is an error with the file and line.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_TocIndent_Boundaries_LevelAllows400AndStepAllows200()
+    {
+        // Act
+        var diagnostics = new List<Diagnostic>();
+        var accepted = Bind("styles: {toc-1: {indent: 0}, toc-2: {indent: 400}}\nnavigation: {toc: {indent: 200}}\n", diagnostics);
+        var tooLevel = new List<Diagnostic>();
+        var levelTheme = Bind("styles:\n  toc-3: {indent: 400.5}\n", tooLevel);
+        var tooStep = new List<Diagnostic>();
+        var stepTheme = Bind("navigation:\n  toc: {indent: 201}\n", tooStep);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.Equal((0d, 400d), (accepted.GetTocEntryStyle(1).Indent!.Value, accepted.GetTocEntryStyle(2).Indent!.Value));
+        Assert.Equal(200, accepted.Navigation.Toc.Indent);
+        var levelError = Assert.Single(Errors(tooLevel));
+        Assert.Equal((DiagnosticCodes.ProjectFileProblem, 3), (levelError.Code, levelError.Line ?? 0));
+        Assert.Contains("0 to 400", levelError.Message, StringComparison.Ordinal);
+        Assert.Null(levelTheme.GetTocEntryStyle(3).Indent);
+        var stepError = Assert.Single(Errors(tooStep));
+        Assert.Equal((DiagnosticCodes.ProjectFileProblem, 3), (stepError.Code, stepError.Line ?? 0));
+        Assert.Contains("0 to 200", stepError.Message, StringComparison.Ordinal);
+        Assert.Equal(Baseline.Navigation.Toc.Indent, stepTheme.Navigation.Toc.Indent);
     }
 
     /// <summary>
@@ -1561,6 +1708,29 @@ public class ThemeBinderTests
         Assert.All(errors, error => Assert.Equal(DiagnosticCodes.ProjectFileProblem, error.Code));
         Assert.All(errors, error => Assert.Contains("none, uppercase, or lowercase", error.Message, StringComparison.Ordinal));
         Assert.DoesNotContain(diagnostics, d => d.Code == DiagnosticCodes.LaterFeature);
+    }
+
+    /// <summary>
+    ///     Proves that the table and caption styles that a theme does not state follow the body style including its
+    ///     <c>text-transform</c>, and that a table style that states only another key keeps the transform of the body.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_TextTransform_OnBodyOnly_TableAndCaptionFollowTheBody()
+    {
+        // Act
+        var diagnostics = new List<Diagnostic>();
+        var bodyOnly = Bind("styles:\n  body: {text-transform: uppercase}\n", diagnostics);
+        var partial = Bind("styles:\n  body: {text-transform: lowercase}\n  table: {size: 11}\n  caption: {size: 11}\n", diagnostics);
+        var overridden = Bind("styles:\n  body: {text-transform: uppercase}\n  table: {text-transform: none}\n", diagnostics);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.Equal(TextTransform.Uppercase, bodyOnly.EffectiveTable.Text.Transform);
+        Assert.Equal(TextTransform.Uppercase, bodyOnly.EffectiveCaption.Block.Text.Transform);
+        Assert.Equal((TextTransform.Lowercase, 11d), (partial.EffectiveTable.Text.Transform, partial.EffectiveTable.Text.Size));
+        Assert.Equal(TextTransform.Lowercase, partial.EffectiveCaption.Block.Text.Transform);
+        Assert.Equal(TextTransform.None, overridden.EffectiveTable.Text.Transform);
+        Assert.Equal(TextTransform.Uppercase, overridden.EffectiveCaption.Block.Text.Transform);
     }
 
     /// <summary>

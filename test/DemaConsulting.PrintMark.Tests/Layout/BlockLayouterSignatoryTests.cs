@@ -106,6 +106,42 @@ public class BlockLayouterSignatoryTests
     }
 
     /// <summary>
+    ///     Proves that the column headers of the signatory table follow the text transform of the table style before they
+    ///     are measured and wrapped (so the columns fit the capitals that are drawn), while the data of the signers and the
+    ///     group heading (a body style) are not changed by it, and that a lower-case transform gives lower-case headers.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_BuildSignatoryRows_ColumnHeaders_FollowTheTableTextTransform()
+    {
+        // Arrange
+        var baseTheme = DefaultTheme();
+        Theme WithTransform(TextTransform transform) =>
+            baseTheme with { Table = baseTheme.EffectiveTable with { Text = baseTheme.EffectiveTable.Text with { Transform = transform } } };
+
+        List<FlowRow> Rows(Theme theme, double width = Width) =>
+            [.. new BlockLayouter(theme, FontLibrary.Default).BuildSignatoryRows(Request(theme, People("approver", "Ann Author"), width: width), 0)];
+
+        // Act
+        var plain = Rows(baseTheme);
+        var upper = Rows(WithTransform(TextTransform.Uppercase));
+        var lower = Rows(WithTransform(TextTransform.Lowercase));
+        var narrowUpper = Rows(WithTransform(TextTransform.Uppercase), 230);
+
+        // Assert: the header cells change, the signer's name and the group heading do not
+        List<RowText> Header(List<FlowRow> rows) => [.. rows.First(row => row.IsTableHeader && row.Items.OfType<RowText>().Count() >= 5).Items.OfType<RowText>()];
+        Assert.Equal(["NAME", "ROLE", "COMPANY", "SIGNATURE", "DATE"], Header(upper).Select(text => text.Line.Text));
+        Assert.Equal(["name", "role", "company", "signature", "date"], Header(lower).Select(text => text.Line.Text));
+        Assert.Contains("Ann Author", TextOf(upper));
+        Assert.Contains("Approvers", TextOf(upper));
+
+        // Assert: the text that is placed is as wide as the capitals that are drawn, so the measure saw the capitals
+        Assert.All(Header(upper).Zip(Header(plain)), pair => Assert.True(pair.First.Line.Width > pair.Second.Line.Width, pair.First.Line.Text));
+
+        // Assert: in a narrow table the capitals still stay inside the width of the table
+        Assert.All(narrowUpper.SelectMany(row => row.Items).OfType<RowText>(), text => Assert.InRange(text.X + text.Line.Width, 0, 230.01));
+    }
+
+    /// <summary>
     ///     Proves that a group without signers prints its empty text when the group is shown when empty, stays out otherwise,
     ///     and prints when the surface names its groups.
     /// </summary>

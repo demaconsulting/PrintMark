@@ -101,7 +101,7 @@ later, while the pages are laid out, stay warnings. See *Command-Line Reference*
   attachment name, and a part that joins an undefined page run. A bad name in the `constants` of a theme, a `constants`
   that is not a map, a `valign` other than `top`, `middle`, or `bottom`, an `align` of a header or footer cell other
   than `left`, `center`, or `right`, an `offset` or `inset` of a header or footer in a relative unit (`%` or `em`) or
-  out of its range, and a `header: inherit` or `footer: inherit` on a template that has no parent to take it from are
+  out of its range, and a `header: inherit` or `footer: inherit` on a template that has no parent that supplies it are
   reported here too. Read the message: it names the file and the line. A file pattern that matches no file (reported
   once for each pattern), and a problem in a front matter block, are warnings.
 - `PM0013` names a key that is not known in the place where it is written, with the closest known key when there is one.

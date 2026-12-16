@@ -190,14 +190,23 @@ or a width that cannot be satisfied is a failure.
   wide, and the second line of a title that wraps starts that far right too.
 - `BlockLayouter_Toc_LevelIndent_OverridesStep`: the entries of the levels 1, 2, and 3 stand at 0, at the 40 points of
   the style of level 2, and at two steps of 14 points.
-- `BlockLayouter_Toc_TextTransform_ChangesEntriesNotLabels`: an entry on an uppercase level has its title in capitals
+- `BlockLayouter_Toc_TextTransform_ChangesEntriesNotLabels` (`PrintMark-BlockLayouter-TocTextTransform`): an entry on an
+  uppercase level has its title in capitals
   with the number and the page label as they are, a list entry keeps `Figure 1:` and changes its title, and the title of
   the part follows its own lowercase style.
+- `BlockLayouter_Toc_DefaultsRestated_IsIdenticalToNoKeys` (`PrintMark-BlockLayouter-TocDefaultsRestated`): a contents
+  style that states page numbers on, no connector, and the indents 0, 14, and 28 points gives, for the table of contents
+  and the list of tables, rows with the same offsets, texts, widths, and segment counts as the style that states none.
 - `BlockLayouter_Heading_TextTransform_ChangesInlineTextAndCodeSpansButNotNumbers`: a numbered heading with an
   uppercase style shows its number first and its text and code span in capitals, a paragraph with a lowercase body style
   shows its text and its code span in lower case, and a code block is as written.
 - `BlockLayouter_Table_TextTransform_TransformsCellsHeaderAndCaption`: the header, the cells, and the label and text of
   the caption are in capitals with the table and caption styles, and as written without them.
+- `BlockLayouter_BuildSignatoryRows_ColumnHeaders_FollowTheTableTextTransform`
+  (`PrintMark-BlockLayouter-TextTransformRuns`): with an uppercase or lowercase table style the column headers of the
+  signatory table are "NAME", "ROLE", "COMPANY", "SIGNATURE", and "DATE" or their lower-case forms, each wider as
+  capitals than as written (so the measure saw the capitals), the name of the signer and the group heading are as
+  written, and no text leaves the width of a narrow table.
 - `BlockLayouter_Layout_TableVerticalBorders_DrawsFrameAndColumnLines`: with the vertical mode a table of a header and
   two rows has three lines along the rows (the top, under the header, the bottom) and, on every row, the two lines of
   the frame and one line between the two columns, with no line between the body rows.

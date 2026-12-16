@@ -111,8 +111,16 @@ public class SampleProjectTests
         // Assert: the entries of the contents (between the header and the footer) have no page label, and are links
         var entries = pdf.Lines(1).Where(line => line.Top > 100 && line.Bottom < 740 && !line.Text.Equals("CONTENTS", StringComparison.Ordinal)).ToList();
         Assert.True(entries.Count >= 10, $"{entries.Count} entries");
-        Assert.All(entries, entry => Assert.False(char.IsDigit(entry.Text[^1]), entry.Text));
         Assert.Equal(entries.Count, pdf.Links(1).Count);
+
+        // Assert: by the structure, every entry (one TOCI element) is only its glyph and title, which is a title of the
+        // outline; a run with a page label of any kind (Arabic, Roman, alphabetic, or with a prefix) would make it differ
+        static string Title(string text) => text.StartsWith("└ ", StringComparison.Ordinal) ? text[2..] : text;
+        var outlineTitles = pdf.Document.Outline.Descendants().Select(item => item.Title).ToList();
+        var items = pdf.Elements.Where(element => element.Type == "TOCI").Select(element => Title(element.Text)).ToList();
+        Assert.Equal(entries.Count, items.Count);
+        Assert.All(items, item => Assert.Contains(item, outlineTitles, StringComparer.OrdinalIgnoreCase));
+        Assert.Equal(items.Select(item => item.ToUpperInvariant()), entries.Select(entry => Title(entry.Text).ToUpperInvariant()));
         Assert.Contains(entries, entry => entry.Text.StartsWith("└ ", StringComparison.Ordinal));
         Assert.Contains("SUMMARY", pdf.Text(1), StringComparison.Ordinal);
         Assert.DoesNotContain("Revision History", pdf.Text(1), StringComparison.OrdinalIgnoreCase);

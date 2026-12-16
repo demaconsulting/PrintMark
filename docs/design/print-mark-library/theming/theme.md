@@ -120,12 +120,16 @@ itself for `None`. The invariant culture keeps the result the same on every mach
 needs; for the bundled fonts the change keeps the number of characters. The transform travels with the `TextStyle` (a
 trailing member that is `None` by default, so every style that does not state it is unchanged) and with the run style
 that layout makes from it. `TocConnector` compares two connectors by the glyph, the color, and the levels in order, so
-that two themes that were read from the same text are equal.
+that two themes that were read from the same text are equal; its levels are a read-only snapshot (a copy that is wrapped
+read-only, and the default levels are one too), so that neither the list that was passed in nor a cast of the levels can
+change a connector or its hash code after the theme was made.
 
 ##### Theme.EffectiveTable and EffectiveCaption
 
 Return the table and caption style of the theme, or the default that follows the body text (`TableStyle.For(body)` and
-`CaptionStyle.For(body)`).
+`CaptionStyle.For(body)`): the family and the text transform of the body text (and, for the table, its color; the sizes
+and the line height are their own), so that a theme that states only a transform on the body gets it in its tables and
+captions.
 
 The table style gains its options as trailing `init` properties, so that the positional constructor that signatory
 tables, tests, and `TableStyle.For` use keeps its shape and a style that states none of them is equal to the style

@@ -48,6 +48,9 @@ Consumed: the file scope (FileScope), YamlDotNet (through the reader only), `Mar
 of the sources), the theme layering and binding of the Theming subsystem, `FieldTemplate` (to expand the output name),
 `CustomFonts` and `ImageLibrary` (Layout), and `PrintMarkCompiler.IsLanguageTag`.
 
+The `toc` key of a part reaches the rest of the program as `PartSpec.InToc` (internal, read by the compiler and handed
+to the layout in `PartInput.InToc`), described under *The part key toc* below.
+
 ### Design
 
 `ProjectLoader.Load(scope, path, overrides)` reads the project file as text, hands it to `YamlReader`, and looks at the
@@ -94,6 +97,25 @@ Reading the files is done with these rules:
   constant is sanitized as a file name part (characters that a file name cannot hold become `-`, and the value cannot
   contain `..`), and a constant that is not defined is a missing field (`PM0015`, an information, expanded to its
   default or to nothing), not an error (a note, or a warning in strict mode).
+
+#### The part key toc
+
+The `toc` key of a part says whether the headings of the part are listed in the generated table of contents. The
+contract is:
+
+- **Allowed kinds**: a content part, a signatories part, and a revisions part (these can have headings). The key on any
+  other kind (a cover, a back cover, a table of contents, a list of figures, or a list of tables) is a `PM0012` error
+  with the file and the line of the key that names the kind of the part.
+- **Value and default**: `true` or `false` (the YAML booleans); a value that is neither is a `PM0012` error with the
+  file and line of the value, and the part stays listed (it is never hidden by a value that was not understood). A part
+  that does not write the key is listed (`true`).
+- **Propagation**: `ProjectFile` stores the value as `PartSpec.InToc`; an each-file part is expanded into one part per
+  file and every expanded part carries the value of the part it came from (also when the key is not written, which gives
+  `true`). The compiler copies `InToc` into `PartInput.InToc`, and the Paginator leaves the heading marks of a part
+  whose `InToc` is false out of the generated contents while it still lays the part out in full, with its destinations,
+  outline entries, and its figures and tables in the lists (*Paginator Design*).
+- **Interface**: `InToc` is internal. It is not a public property of the project; the only observable effects are the
+  entries of the generated contents.
 
 Every diagnostic of every unit uses the code `PM0012` for a problem of a file, `PM0013` for an unknown key, `PM0014` for
 a Pandoc key that is ignored, and `PM0015` for a field with no value. A problem found by `YamlReader` has the file and

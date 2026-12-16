@@ -309,53 +309,66 @@ sections:
                   The ThemeBinder shall, for a page template that says header: inherit or footer: inherit, take the
                   header or footer from the template it inherits in place of what a lower layer of the theme wrote for
                   the same name, keep that value for a template that does not say it, and report the word as an error
-                  (PM0012) with its file and line where the template has no parent that can supply one.
+                  (PM0012) with its file and line, at the entry, where the template has no parent that can supply one
+                  (the default template, a parent that is not defined, a parent that says none for that slot, or a
+                  parent that has no such slot).
                 justification: |
                   The built-in cover and contents templates say none, and the merge of a theme layer over them would
-                  keep it; the template chooses explicitly, and the unsupported use (the default template) is found.
+                  keep it; the template chooses explicitly, and the unsupported use is found where it is written instead
+                  of silently showing nothing.
                 tests:
                   - ThemeBinder_Bind_InheritKeyword_ReplacesBuiltInNone
                   - ThemeBinder_Bind_InheritKeyword_WithoutParent_Reports
+                  - ThemeBinder_Bind_InheritKeyword_ParentWithoutThatSlot_Reports
+                  - ThemeBinder_Bind_InheritKeyword_ParentWithoutKey_Reports
 
               - id: PrintMark-ThemeBinder-TocPresentation
                 title: >-
                   The ThemeBinder shall read navigation.toc.page-numbers as true or false (true when it is not written)
                   and navigation.toc.connector as none or as a map of a glyph of exactly one printable character
-                  (required), a color, and the levels (a list of levels from 1 to 6, one level, or all; levels 2 to 6
-                  when not written), keep the connector in effect when the value is wrong, and report a wrong value, a
-                  map without a glyph, or a color or level that is not valid as an error (PM0012) with its file and
-                  line.
+                  (required), a color, and the levels (a non-empty list of levels from 1 to 6, one level, or all; levels
+                  2 to 6 when not written), validate every member of the connector before it chooses what stays in
+                  effect, and report a wrong value, a map without a glyph, an empty list of levels, and each color or
+                  level that is not valid as an error (PM0012) with its file and line, one for every wrong member, while
+                  the connector that was in effect before the connector was read (the one of the built-in look: none)
+                  stays, because the layers of a theme are merged key by key before the values are read.
                 justification: |
                   The glyph and the levels decide what is drawn in front of every entry of a document, so a wrong value
-                  must be found where it was written instead of printing a stray character.
+                  must be found where it was written instead of printing a stray character, and a connector that applies
+                  to no level could never draw.
                 tests:
                   - ThemeBinder_Bind_TocPageNumbersAndConnector_ReadValues
                   - ThemeBinder_Bind_TocPageNumbersAndConnector_InvalidValues_Report
+                  - ThemeBinder_Bind_TocConnector_EmptyLevels_ReportsAndKeepsConnector
+                  - ThemeBinder_Bind_TocConnector_SeveralWrongMembers_ReportEachOne
 
               - id: PrintMark-ThemeBinder-TocLevelIndent
                 title: >-
                   The ThemeBinder shall read indent of the styles toc-1 to toc-6 as an absolute offset from 0 to 400
-                  points, leave it unset when it is not written, report a value out of the range or that is not a number
-                  as an error (PM0012) with its file and line, and report the key on toc-title or on any other style as
-                  an unknown key.
+                  points (the step navigation.toc.indent is read from 0 to 200 points), leave it unset when it is not
+                  written, report a value out of the range or that is not a number as an error (PM0012) with its file
+                  and line, and report the key on toc-title or on any other style as an unknown key.
                 justification: |
                   Only the entries of a level have an offset to state; the other styles must refuse the key so that it
                   never silently does nothing.
                 tests:
                   - ThemeBinder_Bind_TocLevelIndent_ReadsOffsetAndRejectsBadValues
+                  - ThemeBinder_Bind_TocIndent_Boundaries_LevelAllows400AndStepAllows200
 
               - id: PrintMark-ThemeBinder-TextTransform
                 title: >-
                   The ThemeBinder shall read text-transform (none, uppercase, or lowercase) on the body, heading,
                   contents, furniture, and custom styles and on the table and caption styles, inherit the transform of
-                  the style a style starts from when it is not written, report any other value as an error (PM0012) with
-                  its file and line, report the key on the code, quote, list, rule, and link styles as an unknown key,
-                  and keep reporting letter-spacing as a key of a later release.
+                  the style a style starts from when it is not written (the table and caption styles that state none
+                  follow the body style), report any other value as an error (PM0012) with its file and line, report the
+                  key on the code, quote, list, rule, and link styles as an unknown key, and keep reporting
+                  letter-spacing as a key of a later release.
                 justification: |
                   Capitals are a property of the style that sets the text; the styles that must never change their text
                   refuse the key, and the one key that is still not supported is still said so.
                 tests:
                   - ThemeBinder_Bind_TextTransform_ReadsValuesAndReportsInvalid
+                  - ThemeBinder_Bind_TextTransform_OnBodyOnly_TableAndCaptionFollowTheBody
                   - ThemeBinder_Bind_TextTransform_OnStylesThatNeverChangeText_IsUnknownKey
                   - ThemeBinder_Bind_KeysOfLaterReleases_AreWarningsAndIgnored
 
@@ -376,10 +389,10 @@ sections:
               - id: PrintMark-ThemeBinder-TableOptions
                 title: >-
                   The ThemeBinder shall read the vertical alignment (top, middle, or bottom), the first striped row
-                  (even or odd), the padding as one, two, or four numbers from 0 to 100 points (a list or text; equal
-                  pairs of sides are the symmetric padding), and the width as full, auto, or a percentage greater than 0
-                  and at most 100 (100% is full), and report any other value, shape, or range as an error (PM0012) with
-                  its file and line while the default stays in effect.
+                  (even or odd), the padding as one, two, or four finite numbers from 0 to 100 points (a list or text;
+                  equal pairs of sides are the symmetric padding), and the width as full, auto, or a percentage greater
+                  than 0 and at most 100 (100% is full), and report any other value (not a number, NaN, or infinite),
+                  shape, or range as an error (PM0012) with its file and line while the default stays in effect.
                 justification: |
                   Each option has a small set of valid forms; accepting only those and reporting the rest keeps a typo
                   from changing every table of the document without a message.

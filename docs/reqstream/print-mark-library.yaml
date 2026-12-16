@@ -809,25 +809,43 @@ sections:
         title: >-
           The library shall let a theme place the rule of a header or footer at a stated distance from its row, set the
           row and its rule in from or out of the width of the body text on the left and on the right, and align the
-          lines of a header or footer cell left, center, or right inside the width of the cell, on every page, and shall
-          draw the page exactly as before when none of these is stated or when each is stated at its default.
+          lines of a header or footer cell left, center, or right inside the width of the cell, in the header and in the
+          footer, on every page, and shall start the content below the space that the header or footer takes with that
+          distance.
         tags: [system]
         justification: |
           Running headers and footers of a corporate template do not always stand three points from their rule or
           exactly as wide as the text block; without these settings authors would draw the rule and the offsets as page
-          layers and static text, which do not follow the document, and existing themes must keep their look.
+          layers and static text, which do not follow the document.
         children:
           - PrintMark-Theming-HeaderFooterGeometry
-          - PrintMark-Layout-HeaderFooterGeometry
+          - PrintMark-Layout-HeaderFooterRuleOffset
+          - PrintMark-Layout-HeaderFooterInset
+          - PrintMark-Layout-HeaderFooterCellAlign
         tests:
           - PrintMarkLibrary_HeaderFooterGeometry_OffsetInsetAndAlign_PlaceRowRuleAndCells
+          - PrintMarkLibrary_HeaderFooterGeometry_FooterOffsetAndInset_PlaceRowRuleAndReserveSpace
+          - PrintMarkLibrary_HeaderFooterGeometry_CellAlign_LeftCenterAndRight_AlignLinesInTheCell
+
+      - id: PrintMark-Lib-HeaderFooterDefaults
+        title: >-
+          The library shall produce the same file, byte for byte, for a theme that states the rule offset, the inset,
+          and the cell alignment of a header and a footer at their default values as for a theme that states none of
+          them.
+        tags: [system]
+        justification: |
+          Existing documents must not change when the geometry settings exist; stating a default must be the same as
+          saying nothing, so that a theme can be written in full without changing a page.
+        children:
+          - PrintMark-Layout-HeaderFooterDefaults
+        tests:
           - PrintMarkLibrary_HeaderFooterGeometry_DefaultsRestated_IsByteIdenticalToNoKeys
 
       - id: PrintMark-Lib-CoverFurniture
         title: >-
-          The library shall let a theme make a cover (or table of contents) page template show the header and footer
+          The library shall let a theme make a cover or a table of contents page template show the header and footer
           of the page template it inherits, when the template says header: inherit and footer: inherit, and shall show
-          none on a cover that does not say so.
+          none on a cover or contents page whose template does not say so.
         tags: [system]
         justification: |
           The built-in cover and contents templates have no header or footer, and a theme that gives its cover another
@@ -837,32 +855,49 @@ sections:
           - PrintMark-Theming-CoverFurnitureInherit
         tests:
           - PrintMarkLibrary_CoverFurniture_InheritKeyword_ShowsHeaderAndFooterOnTheCover
+          - PrintMarkLibrary_CoverFurniture_InheritKeyword_ShowsHeaderAndFooterOnTheContents
           - PrintMarkLibrary_CoverFurniture_WithoutKeyword_StillHasNone
 
       - id: PrintMark-Lib-TocPresentation
         title: >-
           The library shall let a theme print the table of contents and the lists of figures and tables without page
-          labels (the entries stay links), draw a glyph chosen by the theme before the entries of chosen levels, and
-          offset the entries of each level from the left edge by a length of its own, and shall draw the contents
-          exactly as before when none of these is stated or when each is stated at its default.
+          labels (the entries stay links), draw a glyph chosen by the theme before the entries of chosen levels of the
+          table of contents, and offset the entries of each level from the left edge by a length of its own.
         tags: [system]
         justification: |
           Many formal documents print their contents as an outline without page numbers, with a mark that shows how an
           entry hangs below its parent; without these settings authors would hide the numbers with white boxes and draw
-          the marks as static text, which neither follow the content nor are links, and existing themes must keep their
-          look.
+          the marks as static text, which neither follow the content nor are links.
         children:
           - PrintMark-Theming-TocPresentationKeys
-          - PrintMark-Layout-TocPresentation
+          - PrintMark-Layout-TocNoPageNumbers
+          - PrintMark-Layout-TocConnector
+          - PrintMark-Layout-TocLevelIndent
+          - PrintMark-Navigation-TocNoPageNumberLinks
         tests:
           - PrintMarkLibrary_Toc_NoPageNumbersConnectorAndLevelIndent_AreApplied
+          - PrintMarkLibrary_Toc_NoPageNumbersAndConnector_ApplyToContentsAndListsOfFiguresAndTables
+
+      - id: PrintMark-Lib-TocDefaults
+        title: >-
+          The library shall produce the same file, byte for byte, for a theme that states the page numbers, the
+          connector, the level indents, and the text transform of the table of contents and the lists of figures and
+          tables at their default values as for a theme that states none of them.
+        tags: [system]
+        justification: |
+          Existing documents must not change when the contents settings exist; stating a default must be the same as
+          saying nothing.
+        children:
+          - PrintMark-Layout-TocDefaults
+        tests:
           - PrintMarkLibrary_Toc_DefaultsRestated_IsByteIdenticalToNoKeys
 
       - id: PrintMark-Lib-TocExclusion
         title: >-
           The library shall leave the headings of a content, signatories, or revisions part out of the generated table
           of contents when the project says toc: false for that part, while keeping the part, its numbering, its
-          destinations, its entries of the outline, and the figures and tables it lists.
+          destinations (links to its headings still work), its entries of the outline, and the figures and tables it
+          lists.
         tags: [system]
         justification: |
           A revision history or a list of signatures belongs in the document but not in its contents; excluding the
@@ -870,73 +905,94 @@ sections:
         children:
           - PrintMark-Project-PartTocKey
           - PrintMark-Layout-TocExclusion
-          - PrintMark-Navigation-TocPresentationAndExclusion
+          - PrintMark-Navigation-TocPartExclusion
         tests:
           - PrintMarkLibrary_Toc_PartToc_False_OmitsRevisionHistory
+          - PrintMarkLibrary_Toc_PartToc_False_KeepsFiguresTablesLinksAndOutline
 
       - id: PrintMark-Lib-TextTransform
         title: >-
-          The library shall draw and extract the text of a style in capitals or in lower case when the theme gives that
-          style text-transform: uppercase or lowercase, in headings, paragraphs and their inline text, the entries and
-          title of the table of contents, the text of a running header or footer and of a text layer (after their fields
-          are expanded), table cells, and captions, shall not change code, numbers, page labels, or the outline, and
-          shall draw every style that does not state it as written.
+          The library shall draw, extract, and tag the text of a style in capitals or in lower case when the theme gives
+          that style text-transform: uppercase or lowercase, in headings, paragraphs and their inline text (code spans
+          included, as part of the text around them), list items, the entries and title of the table of contents and of
+          the lists, the text of a running header or footer and of a text layer (after their fields are expanded), table
+          cells and their column headers (also those of the signatory and revision tables, but not the data of the
+          signers), and captions, shall not change code blocks, heading numbers, list markers, digits, the page labels
+          of the file and of the contents entries, or the titles of the outline, and shall draw every style that does
+          not state it as written.
         tags: [system]
         justification: |
           Capital letters in headings and furniture are a matter of the style of a document, not of its text; changing
           the text in the source would change the outline, the links, and the search, and drawing capitals with static
-          text would not follow the document.
+          text would not follow the document. A code span is text of its paragraph, a code block is data.
         children:
           - PrintMark-Theming-TextTransform
-          - PrintMark-Layout-TextTransform
+          - PrintMark-Layout-TextTransformContent
+          - PrintMark-Layout-TextTransformContents
+          - PrintMark-Layout-TextTransformFurniture
+          - PrintMark-Layout-TextTransformExclusions
         tests:
           - PrintMarkLibrary_TextTransform_Uppercase_AppliesToHeadingsContentsFurnitureAndCells
+          - PrintMarkLibrary_TextTransform_ParagraphsInlineAndCodeSpans_FollowTheStyleButNotCodeBlocks
+          - PrintMarkLibrary_TextTransform_Lowercase_AppliesToFurnitureAndTextLayerButNotLabelsOrOutline
+          - PrintMarkLibrary_TextTransform_SignatoryAndRevisionTables_FollowTheTableStyle
+          - PrintMarkLibrary_TextTransform_NotStated_DrawsEveryStyleAsWritten
           - PrintMarkLibrary_TextTransform_Code_IsNotTransformed
 
       - id: PrintMark-Lib-TableBorderModes
         title: >-
           The library shall let a theme draw a table with the frame and the lines between its columns but no line
           between the body rows (borders: vertical), give the frame a color of its own (outer-border-color) that differs
-          from the color of the lines between cells, and draw the other border modes as before.
+          from the color of the lines between cells, and draw the other border modes (horizontal, grid, box, and none)
+          as before, on every page that holds a part of the table.
         tags: [system]
         justification: |
           Formal reports often draw a table as a framed grid of columns with the rows told apart by stripes; without
           these settings authors would draw the lines as layers or images, which do not follow the table across pages.
         children:
           - PrintMark-Theming-TableOptions
-          - PrintMark-Layout-TableBorders
+          - PrintMark-Layout-TableVerticalBorders
+          - PrintMark-Layout-TableFrameColor
         tests:
           - PrintMarkLibrary_Tables_VerticalBordersAndOuterColor_DrawFrameAndColumnLines
+          - PrintMarkLibrary_Tables_BorderModes_DrawTheirPatternOnEveryRow
+          - PrintMarkLibrary_Tables_BorderModes_KeepTheFrameOnEveryPageOfALongTable
+          - PrintMarkLibrary_Tables_OuterBorderColor_ColorsTheFrameAndNotTheInnerLines
 
       - id: PrintMark-Lib-TableCellLayout
         title: >-
           The library shall let a theme align the text of the cells of a table at the top, the middle, or the bottom of
-          the row, pad each side of a cell separately, start the stripes at the first or the second body row, and set
-          the width of a table as a percentage of the content width, on every page that holds a part of the table.
+          the row, pad each side of a cell separately (one, two, or four values, also for the signatory and revision
+          tables), start the stripes at the first or the second body row, and set the width of a table as a percentage
+          of the content width, on every page that holds a part of the table.
         tags: [system]
         justification: |
           Cell text, padding, stripes, and width are the usual levers of a table design; stating them in the theme keeps
           every table of the document alike and keeps them following the table when it continues on the next page.
         children:
-          - PrintMark-Layout-TableCellLayout
+          - PrintMark-Layout-TableCellValign
+          - PrintMark-Layout-TableCellPadding
+          - PrintMark-Layout-TableStripeStart
+          - PrintMark-Layout-TableWidth
         tests:
           - PrintMarkLibrary_Tables_ValignPaddingStripeStartAndWidth_ArePlaced
+          - PrintMarkLibrary_Tables_CellLayout_ContinuesOnEveryPageOfALongTable
+          - PrintMarkLibrary_Tables_Padding_OneTwoAndFourValues_ArePerSideAndReachGeneratedTables
 
-      - id: PrintMark-Lib-LayoutFidelityDefaults
+      - id: PrintMark-Lib-TableDefaults
         title: >-
-          The library shall produce the same file, byte for byte, for a theme that states the header and footer,
-          contents, and table settings of the layout fidelity features at their default values as for a theme that
-          states none of them, for the tables of the text and of the signatories and the revision history as well.
+          The library shall produce the same file, byte for byte, for a theme that states the border mode, the padding,
+          the alignment, the stripe start, the width, the frame color, and the text transform of a table at their
+          default values as for a theme that states none of them, for the tables of the text and of the signatories and
+          the revision history.
         tags: [system]
         justification: |
-          Existing documents must not change when the new settings exist; stating a default must be the same as saying
-          nothing, so that a theme can be written in full without changing a page.
+          Existing documents must not change when the table settings exist; stating a default must be the same as
+          saying nothing, so that a theme can be written in full without changing a page.
         children:
           - PrintMark-Layout-TableDefaults
         tests:
           - PrintMarkLibrary_LayoutFidelity_DefaultsRestated_IsByteIdenticalToNoKeys
-          - PrintMarkLibrary_HeaderFooterGeometry_DefaultsRestated_IsByteIdenticalToNoKeys
-          - PrintMarkLibrary_Toc_DefaultsRestated_IsByteIdenticalToNoKeys
 
       - id: PrintMark-Lib-PageNumbering
         title: >-

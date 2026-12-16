@@ -225,7 +225,7 @@ A layer without an `id` cannot be changed by another theme. The keys of each kin
 | `rect` | `fill` and `stroke` (`{color, width}`), at least one of them; `radius` for rounded corners |
 | `image` | `src`, `fit` (`cover`, `contain`, or `stretch`), `focus` (`{x, y}` percentages), `rotate` |
 | `text` | `text`, `style`, `align`, `valign`, `gap`, `background`, `padding`, `rotate`, `artifact`, `radius` |
-| `rule` | `style`, `color`, `thickness`, `gap`, as for the rule of a header |
+| `rule` | `style`, `color`, `thickness`, `gap` (as a header rule, but no `offset`: the `box` places the layer) |
 | `watermark` | The keys of `image` or of `text`; a text watermark is turned 45 degrees and is an artifact |
 | `signatories` | `groups`, `columns`, `title`, `title-style`, `anchors`, `padding`, `border` |
 
@@ -379,8 +379,9 @@ page-templates:
 
 `header: inherit` takes the header, and `footer: inherit` the footer, of the parent template, and the cover (or contents
 page) then shows them like every other page. A template that does not say it keeps having none, so every theme written
-before this key renders as it did. The word needs a parent that can supply a header: on the `default` template, or on a
-template whose parent is not defined, it is an error (`PM0012`).
+before this key renders as it did. The word needs a parent that can supply a header or footer: on the `default`
+template, on a template whose parent is not defined, or on a template whose parent has no header (or footer) of its
+own or says `none` for it, it is an error (`PM0012`) at the `inherit` entry.
 
 ## Landscape, Appendices, and Choosing a Template
 

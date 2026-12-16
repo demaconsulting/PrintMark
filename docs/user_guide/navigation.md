@@ -137,9 +137,10 @@ styles:
   toc-3: {indent: 48}
 ```
 
-The characters of the connector must be in the bundled fonts, or PrintMark replaces the glyph and says so
-(`PM0035`, `PM0008`). A wrong value of any of these keys, such as a glyph of two characters or an indent of 500, is an
-error (`PM0012`) with the file and the line.
+The characters of the connector must be in the font of the entry (the font of the `toc-N` style, which is a bundled font
+unless the theme names its own), or PrintMark replaces the glyph and says so (`PM0035`, `PM0008`). A wrong value of any
+of these keys, such as a glyph of two characters, an empty list of `levels`, or an indent of 500, is an error (`PM0012`)
+with the file and the line; every wrong key of the connector is reported, and the connector stays off.
 
 The style of the entries and of the title can also say `text-transform: uppercase` or `lowercase`, see *Themes*. The
 change applies to the title of the entry (and of the part), not to its number or to its page label; an entry of a list
@@ -166,8 +167,9 @@ out, so the key there is an error.
 ## Lists of Figures and Tables
 
 A part with `kind: list-of-figures` lists the figures that have a caption, and `kind: list-of-tables` lists the tables
-that have one. An entry shows the label and the number ("Figure 3: Boot timing"), a leader, and the page label, and is a
-link to the figure or table. A figure with no caption, which is decoration, and a table with no caption are not listed.
+that have one. An entry shows the label and the number ("Figure 3: Boot timing"), a leader, and the page label (with
+`navigation.toc.page-numbers: false` it shows the label, the number, and the title only), and is a link to the figure or
+table. A figure with no caption, which is decoration, and a table with no caption are not listed.
 The captions are numbered in the order of the document ("Figure 1", "Table 1"), and the label text and the numbering
 come from the `figure` and `table` styles, see *Themes*.
 

@@ -514,35 +514,66 @@ sections:
                 tests:
                   - BlockLayouter_Toc_LevelIndent_OverridesStep
 
+              - id: PrintMark-BlockLayouter-TocDefaultsRestated
+                title: >-
+                  The BlockLayouter shall produce, for a contents style that states the page numbers, the connector, the
+                  level indents, and the text transform at their default values, rows with the same positions, widths,
+                  texts, and segments as for a style that states none of them, for the table of contents and the lists
+                  of figures and tables.
+                justification: |
+                  The contents options share the code of the old behavior; this is the proof that stating a default is
+                  the same as saying nothing.
+                tests:
+                  - BlockLayouter_Toc_DefaultsRestated_IsIdenticalToNoKeys
+
+              - id: PrintMark-BlockLayouter-TocTextTransform
+                title: >-
+                  The BlockLayouter shall change the letters of the title of the table of contents or list and of the
+                  title of each entry by the text transform of their styles before the text is made showable and
+                  measured, and shall not change the numbers, the page labels, or the labels of the entries of a list.
+                justification: |
+                  The numbers and page labels of the contents must stay what the numbering of the document says,
+                  whatever the look of the titles.
+                tests:
+                  - BlockLayouter_Toc_TextTransform_ChangesEntriesNotLabels
+
               - id: PrintMark-BlockLayouter-TextTransformRuns
                 title: >-
                   The BlockLayouter shall change the letters of the text of a run by the text transform of its style
-                  before the text is made showable and measured, in paragraphs, headings, inline and code span text,
-                  table cells, captions, the title and the entries of the contents (not their numbers and page labels),
-                  the heading and empty text of the signatories, and the title of an admonition, and shall not change
-                  heading numbers, code blocks, list markers, or the data of the signers.
+                  before the text is made showable and measured, in paragraphs, headings, list items, inline and code
+                  span text, table cells, captions, the column headers of the signatory tables, the heading and empty
+                  text of the signatories, and the title of an admonition, and shall not change heading numbers, code
+                  blocks, list markers, or the data of the signers.
                 justification: |
                   Capitals are wider than lower case, so the lines must break on what is drawn; the numbers and the code
                   must stay what the author wrote.
                 tests:
-                  - BlockLayouter_Toc_TextTransform_ChangesEntriesNotLabels
                   - BlockLayouter_Heading_TextTransform_ChangesInlineTextAndCodeSpansButNotNumbers
                   - BlockLayouter_Table_TextTransform_TransformsCellsHeaderAndCaption
+                  - BlockLayouter_BuildSignatoryRows_ColumnHeaders_FollowTheTableTextTransform
 
               - id: PrintMark-BlockLayouter-TableVerticalBorders
                 title: >-
                   The BlockLayouter shall draw, for the border mode vertical, the line along the top, the line under the
                   header, the line along the bottom, the two lines of the frame on every row, and one line between every
-                  two columns (none across a spanning cell), and no line between body rows, draw the frame (top, bottom,
-                  and sides) in the frame color of the style, and keep the line between columns and the line under the
-                  header in their own colors.
+                  two columns (none across a spanning cell), and no line between body rows, and shall draw the other
+                  border modes with the lines they always had.
                 justification: |
-                  The frame and the lines inside a table are separate lines; the color of the frame must not change what
-                  is inside, and the lines must follow the rows across pages.
+                  The frame and the lines inside a table are separate lines; the lines must follow the rows across
+                  pages.
                 tests:
                   - BlockLayouter_Layout_TableVerticalBorders_DrawsFrameAndColumnLines
-                  - BlockLayouter_Layout_TableOuterBorderColor_ColorsOnlyTheFrame
                   - BlockLayouter_Layout_TableBorders_ModesDrawTheirLines
+
+              - id: PrintMark-BlockLayouter-TableFrameColor
+                title: >-
+                  The BlockLayouter shall draw the frame of a table (the line along the top, the line along the bottom,
+                  and the two sides of every row) in the frame color of the style, and keep the lines between columns,
+                  between rows, and under the header in their own colors.
+                justification: |
+                  The color of the frame must not change what is inside the table.
+                tests:
+                  - BlockLayouter_Layout_TableOuterBorderColor_ColorsOnlyTheFrame
 
               - id: PrintMark-BlockLayouter-TableCellValign
                 title: >-

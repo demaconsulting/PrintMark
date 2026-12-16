@@ -1,3 +1,4 @@
+using DemaConsulting.PrintMark.Project;
 using DemaConsulting.PrintMark.Theming;
 
 namespace DemaConsulting.PrintMark.Tests.Theming;
@@ -1182,6 +1183,8 @@ public class ThemingSubsystemTests
 
         // Assert: the theme still binds; a cover that inherits the default takes its header where the default has one
         Assert.Equal(["A"], theme.Templates["default"].Header!.Odd!.Left!.Lines);
+        Assert.Null(theme.Templates["default"].Header!.Rule!.Offset);
+        Assert.Equal(new SlotInset(0, 0), theme.Templates["default"].Header!.Inset);
         Assert.Null(theme.Templates["default"].Footer);
         Assert.NotNull(theme.Templates["cover"].Header);
     }
@@ -1313,6 +1316,121 @@ public class ThemingSubsystemTests
         var error = Assert.Single(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
         Assert.Equal((DiagnosticCodes.ProjectFileProblem, "project.theme.yaml", 9), (error.Code, error.Source, error.Line));
         Assert.DoesNotContain(diagnostics, d => d.Code == DiagnosticCodes.LaterFeature);
+    }
+
+    /// <summary>
+    ///     Proves that <c>text-transform</c> binds on the contents styles (the title and the six levels) and on custom
+    ///     styles, that a style that starts from another one (the contents title from <c>h1</c>, a contents level from the
+    ///     body) takes its transform unless it states its own, and that a custom style and a style nobody states are not
+    ///     transformed.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_TextTransform_ContentsAndCustomStyles_BindAndInherit()
+    {
+        // Arrange
+        const string yaml = """
+            styles:
+              body: {text-transform: lowercase}
+              h1: {text-transform: uppercase}
+              toc-1: {text-transform: uppercase}
+              toc-3: {size: 10, text-transform: none}
+              label: {size: 9, text-transform: uppercase}
+              note: {size: 8}
+            """;
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var theme = BindOverBuiltIn(yaml, diagnostics);
+        var plain = BindOverBuiltIn("name: Plain\n", []);
+
+        // Assert: the title follows h1; levels state their own or follow the body
+        Assert.Empty(diagnostics);
+        Assert.Equal(TextTransform.Uppercase, theme.TocTitleStyle.Text.Transform);
+        Assert.Equal(TextTransform.Uppercase, theme.GetTocEntryStyle(1).Text.Transform);
+        Assert.Equal(TextTransform.Lowercase, theme.GetTocEntryStyle(2).Text.Transform);
+        Assert.Equal(TextTransform.None, theme.GetTocEntryStyle(3).Text.Transform);
+        Assert.Equal(TextTransform.Lowercase, theme.GetTocEntryStyle(6).Text.Transform);
+
+        // Assert: a custom style states its own transform, and has none when it states none (it starts from the furniture look)
+        Assert.Equal(TextTransform.Uppercase, theme.Styles["label"].Text.Transform);
+        Assert.Equal(TextTransform.None, theme.Styles["note"].Text.Transform);
+
+        // Assert: a theme that states nothing has no transform on any contents style
+        Assert.Equal(TextTransform.None, plain.TocTitleStyle.Text.Transform);
+        Assert.All(Enumerable.Range(1, 6), level => Assert.Equal(TextTransform.None, plain.GetTocEntryStyle(level).Text.Transform));
+    }
+
+    /// <summary>
+    ///     Proves how layers of a theme recover from an invalid connector: the layers are merged key by key before the
+    ///     values are read, so a wrong member of the connector in a higher layer is reported with the file and line of
+    ///     that layer and the connector of the built-in look (none) is in effect, not the valid connector of the layer
+    ///     below, while a valid member of a higher layer changes only that member of the lower connector.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_Navigation_TocConnector_LayeredOverrides_RecoverToTheBuiltInLook()
+    {
+        // Arrange
+        var diagnostics = new List<Diagnostic>();
+        var baseLayer = ThemeLayers.FromText("printmark-theme: 1\nnavigation:\n  toc:\n    connector: {glyph: \"-\", color: \"#2F6B3A\", levels: [2]}\n", "base.theme.yaml", diagnostics)!;
+        var colored = ThemeLayers.FromText("printmark-theme: 1\nnavigation:\n  toc:\n    connector: {color: \"#112233\"}\n", "colored.theme.yaml", diagnostics)!;
+        var wrongGlyph = ThemeLayers.FromText("printmark-theme: 1\nnavigation:\n  toc:\n    connector: {glyph: ab}\n", "wrong.theme.yaml", diagnostics)!;
+        var wrongColor = ThemeLayers.FromText("printmark-theme: 1\nnavigation:\n  toc:\n    connector: {color: red}\n", "color.theme.yaml", diagnostics)!;
+        var emptyLevels = ThemeLayers.FromText("printmark-theme: 1\nnavigation:\n  toc:\n    connector: {levels: []}\n", "levels.theme.yaml", diagnostics)!;
+        Theme Bind(YamlMap layer, List<Diagnostic> problems) => ThemeBinder.Bind(ThemeLayers.Layer([ThemeLayers.BuiltIn(), baseLayer, layer]), problems);
+
+        // Act
+        var baseOnly = ThemeBinder.Bind(ThemeLayers.Layer([ThemeLayers.BuiltIn(), baseLayer]), diagnostics);
+        var recolored = Bind(colored, diagnostics);
+        var glyphProblems = new List<Diagnostic>();
+        var glyphTheme = Bind(wrongGlyph, glyphProblems);
+        var colorProblems = new List<Diagnostic>();
+        var colorTheme = Bind(wrongColor, colorProblems);
+        var levelProblems = new List<Diagnostic>();
+        var levelTheme = Bind(emptyLevels, levelProblems);
+
+        // Assert: the valid layers bind, and the higher valid layer changes one member of the connector
+        Assert.Empty(diagnostics);
+        Assert.Equal(new TocConnector("-", Rgb.FromHex("#2F6B3A"), [2]), baseOnly.Navigation.Toc.Connector);
+        Assert.Equal(new TocConnector("-", Rgb.FromHex("#112233"), [2]), recolored.Navigation.Toc.Connector);
+
+        // Assert: each wrong member is one error naming the file of the higher layer, and no connector is in effect
+        foreach (var (problems, theme, file) in new[] { (glyphProblems, glyphTheme, "wrong.theme.yaml"), (colorProblems, colorTheme, "color.theme.yaml"), (levelProblems, levelTheme, "levels.theme.yaml") })
+        {
+            var error = Assert.Single(problems, d => d.Severity == DiagnosticSeverity.Error);
+            Assert.Equal((DiagnosticCodes.ProjectFileProblem, file, 4), (error.Code, error.Source, error.Line ?? 0));
+            Assert.Null(theme.Navigation.Toc.Connector);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that <c>header: inherit</c> and <c>footer: inherit</c> work on a contents template like on a cover: the
+    ///     contents template takes the header and footer of the template it inherits in place of the none of the built-in
+    ///     contents template, keeps none without the words, and the word is an error with its line where the parent has no
+    ///     header or footer to give.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_HeaderFooter_InheritOnContentsTemplate_TakesTheParentFurnitureOrReports()
+    {
+        // Arrange
+        const string body = "page-templates:\n  body:\n    header: {all: {left: Orchard}}\n    footer: none\n  toc:\n    inherits: body\n";
+        var with = new List<Diagnostic>();
+        var without = new List<Diagnostic>();
+        var missing = new List<Diagnostic>();
+
+        // Act
+        var inherited = BindOverBuiltIn(body + "    header: inherit\n", with);
+        var kept = BindOverBuiltIn(body, without);
+        var reported = BindOverBuiltIn(body + "    footer: inherit\n", missing);
+
+        // Assert
+        Assert.Empty(with);
+        Assert.Equal(["Orchard"], inherited.Templates["toc"].Header!.Odd!.Left!.Lines);
+        Assert.Empty(without);
+        Assert.Null(kept.Templates["toc"].Header);
+        var error = Assert.Single(missing);
+        Assert.Equal((DiagnosticCodes.ProjectFileProblem, DiagnosticSeverity.Error, 8), (error.Code, error.Severity, error.Line ?? 0));
+        Assert.Contains("footer: inherit", error.Message, StringComparison.Ordinal);
+        Assert.Null(reported.Templates["toc"].Footer);
     }
 
     /// <summary>

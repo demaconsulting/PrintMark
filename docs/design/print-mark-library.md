@@ -180,7 +180,8 @@ destination inside the document.
   page labels, put a glyph before the entries of chosen levels, and offset each level by its own length; a project can
   leave the headings of a content, signatories, or revisions part out of the contents (`toc: false`); and a style can
   draw its text in capitals or lower case (`text-transform`), which changes the text that is measured, drawn, and
-  extracted but never code, numbers, page labels, or the outline. A theme and a project that do not use these keys are
+  extracted (an inline code span follows the text around it) but never code blocks, numbers, page labels, or the
+  outline. A theme and a project that do not use these keys are
   drawn exactly as before.
 - **Table options**: a theme can draw a table with the frame and the lines between its columns only
   (`borders: vertical`), give the frame a color of its own (`outer-border-color`), align the text of the cells at the

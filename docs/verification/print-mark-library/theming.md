@@ -137,7 +137,12 @@ hint, and severity) or that stops a usable theme from being produced, or a field
   template that inherits without the words inherits as before, and the default template has none of the new values.
 - `ThemingSubsystem_HeaderFooter_InvalidValues_ReportFileAndLine`: an offset in percent, an inset side in `em` and one
   beyond 200 points, an alignment of `justify`, and `footer: inherit` on the default template are five `PM0012` errors
-  with the file and the line of the value; the rest of the theme still binds.
+  with the file and the line of the value; the rest of the theme still binds, the rule of the header has no offset and
+  its inset is zero on both sides (nothing wrong was taken over).
+- `ThemingSubsystem_HeaderFooter_InheritOnContentsTemplate_TakesTheParentFurnitureOrReports`: a contents template that
+  inherits the body and says `header: inherit` takes the header of the body in place of the none of the built-in
+  contents template, without the word it keeps none, and `footer: inherit` where the body says `footer: none` is one
+  `PM0012` error at its line and the contents template has no footer.
 - `ThemingSubsystem_Navigation_TocPresentationKeys_BindFromThemeFiles`: a theme file binds `page-numbers: false`, a
   connector with a glyph, a color, and the levels `[3, 2]` (kept as 2 and 3), and the indents 0 and 30 of `toc-1` and
   `toc-2` (`toc-3` has none), while a theme that writes none of them has page numbers, no connector, and no indent.
@@ -145,9 +150,18 @@ hint, and severity) or that stops a usable theme from being produced, or a field
   two characters, and an indent of 500 are three `PM0012` errors with the file and the line of the value, `indent` on
   `toc-title` is an unknown key at its line, the built-in values stay, a connector with only a glyph gets the default
   levels 2 to 6, and `connector: none` removes a connector.
+- `ThemingSubsystem_Navigation_TocConnector_LayeredOverrides_RecoverToTheBuiltInLook`: with a valid connector in a base
+  layer, a higher layer that writes only a color changes only the color; a higher layer that writes a glyph of two
+  characters, a color that is not one, or an empty list of levels gives one `PM0012` error that names the file and line
+  of that layer, and no connector is in effect (the connector of the built-in look, because the layers are merged key by
+  key before the values are read).
 - `ThemingSubsystem_TextTransform_BindsOnBlockTableAndCaption_NotOnCode`: `lowercase` on the body, `uppercase` on `h2`,
   `furn`, the table, and the caption are bound (the other headings have none), `uppercase` on the code style is an
   unknown key at its line, `caps` on `h3` is one `PM0012` error at its line, and there is no later-feature note.
+- `ThemingSubsystem_TextTransform_ContentsAndCustomStyles_BindAndInherit`: with a lower-case body and an upper-case
+  `h1`, the contents title follows `h1`, the level 1 style states its own, the levels without a key follow the body
+  (and a level that says `none` has none), a custom style that states `uppercase` is bound and one that states none has
+  none, and a theme that states nothing has none on every contents style.
 - `ThemingSubsystem_Table_NewKeys_BindFromThemeFiles`: a theme file binds `borders: vertical`, a frame color named from
   the palette, `valign: middle`, `stripe-start: odd`, a padding of four sides, and a width of 80% into the table style,
   while a theme that writes none of them has the built-in table style with the frame in the color of the lines, text at

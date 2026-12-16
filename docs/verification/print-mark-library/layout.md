@@ -37,6 +37,23 @@ wide as measured, a custom font that is not used, a footer cell that is not alig
 constant that does not appear in the furniture, a layout that can be changed through its collections, or two different
 layouts for the same input is a failure.
 
+The criteria of the layout fidelity requirements are measurable and each is part of the failure rule above: a rule of a
+header or footer that is not at its offset (or content that starts above the space of the offset), a row or rule that is
+not moved by its inset on every page, a header or footer cell line that is not flush with the edge or the middle that
+its alignment names, and a template that states these keys at their defaults but lays out differently
+(`PrintMark-Layout-HeaderFooter*`); a contents or list entry that keeps a label or a leader with page numbers off, an
+entry run that is not a link, a connector glyph in another place or color or one that moves the wrapped lines of the
+title, an entry at an offset other than its indent, and contents that change when their keys are restated at the default
+(`PrintMark-Layout-Toc*`); a part that is left out of the contents but loses its destination, outline entry, or the
+entries of its figures and tables (`PrintMark-Layout-TocExclusion`); text that is not changed by its style (paragraphs,
+inline text, code spans, cells, captions, titles and entries of the contents, header, footer, and text layer) or text
+that is changed against the rule (code blocks, numbers, markers, page labels, the data of the signers, outline titles)
+(`PrintMark-Layout-TextTransform*`); a table with a line missing or extra for its border mode on any page, a frame in
+the wrong color, or a line across a spanning cell (`PrintMark-Layout-TableVerticalBorders` and `-TableFrameColor`); and
+a table whose cell text, padding of any side, first shaded row, or width differs from its style on any page, for the
+tables of the text and of the signatories (`PrintMark-Layout-TableCell*`, `-TableStripeStart`, `-TableWidth`, and
+`-TableDefaults`).
+
 ### Test Scenarios
 
 - `LayoutSubsystem_Paginate_MixedDocument_PlacesEveryBoxInsideContentArea`: a document with every kind of block spans
@@ -156,25 +173,79 @@ layouts for the same input is a failure.
   footer with bottom alignment has the same items as the one without alignment (the same roles and texts, the same
   rule, the same number of items), the lines of the content have the same boxes, and a row with top alignment has the
   same boxes as one with none.
-- `LayoutSubsystem_HeaderFooterGeometry_RulePositionRowWidthAndAlign`: for a document of two pages, the header row is
+- `LayoutSubsystem_HeaderFooterGeometry_RulePositionRowWidthAndAlign` (`PrintMark-Layout-HeaderFooterRuleOffset`,
+  `-HeaderFooterInset`, and `-HeaderFooterCellAlign`): for a document of two pages, the header row is
   widened by 8 points on the left and narrowed by 16 points on the right together with its rule, the rule stands 10
   points under the row, the footer is narrowed by 24 points on both sides with its rule 6 points above the row, the
   first line of a right-aligned two-line footer cell ends where the second does, and the content starts 3 points under
   the rule of the header, with no diagnostic above information.
-- `LayoutSubsystem_TocPresentation_NoPageNumbersConnectorAndIndent`: with page numbers off, a green connector for level
-  2, and indents of 30 and 50 points for levels 2 and 3, the contents are the title, "Alpha", "└ Beta", and "Gamma" with
-  no digit and no leader, the glyph run is green, the entries stand at 72, 102, and 122 points, every run is part of a
-  link, with no diagnostic above information.
+- `LayoutSubsystem_HeaderFooterGeometry_CellAlign_LeftCenterAndRight_AlignTheLinesOfTheCell`
+  (`PrintMark-Layout-HeaderFooterCellAlign`): a header whose three cells have two lines each, aligned right, left, and
+  center, has the short second line ending where the first ends, starting where the first starts, and centered on the
+  first, on both pages of the document.
+- `LayoutSubsystem_HeaderFooterGeometry_DefaultsRestated_LaysOutAsBefore` (`PrintMark-Layout-HeaderFooterDefaults`): a
+  template that states the rule offset (3 points), the inset (zero), and the alignment of the place of each cell for its
+  header and footer lays out every item of both pages (texts, rules, and fills, with their boxes and colors) as the
+  template that states none, and the same template with other geometry does not.
+- `LayoutSubsystem_TocPresentation_NoPageNumbersConnectorAndIndent` (`PrintMark-Layout-TocNoPageNumbers`,
+  `-TocConnector`, and `-TocLevelIndent`): with page numbers off, a green connector for level 2, and indents of 30 and
+  50 points for levels 2 and 3, the contents are the title, "Alpha", "└ Beta", and "Gamma" with no digit and no leader,
+  the glyph run is green, the entries stand at 72, 102, and 122 points, every run is part of a link, with no diagnostic
+  above information.
+- `LayoutSubsystem_TocPresentation_NoPageNumbers_ListsAndWrappedEntriesStayLinks` (`PrintMark-Layout-TocNoPageNumbers`):
+  with page numbers off, the contents, the list of tables, and the list of figures have no entry that ends with a digit
+  or a leader (while the built-in look ends every entry with the label), every run of every entry is a link, and the
+  long caption of each list wraps onto at least two lines that are all links to the same destination and end with the
+  last word of the caption.
+- `LayoutSubsystem_TocPresentation_Connector_WrapsTheTitleAfterTheGlyph` (`PrintMark-Layout-TocConnector`): a long title
+  of a level 2 entry wraps, the first line starts with the green glyph and a space and then the title, the lines of the
+  wrapped title start at the same place as the title of the first line, the glyph appears only once, and the title of
+  the contents and the entry of level 1 have no glyph.
+- `LayoutSubsystem_TocPresentation_DefaultsRestated_LaysOutAsBefore` (`PrintMark-Layout-TocDefaults`): a theme that
+  states page numbers on, no connector, and the indents of 0, 14, and 28 points lays out the contents, the list of
+  tables, and the list of figures (every text, fill, rule, and link with its box) as the theme that states none, and a
+  theme with page numbers off does not.
 - `LayoutSubsystem_TocExclusion_PartNotInToc_DropsHeadingsKeepsOutlineAndCaptions`: a part that is not in the contents
   has its heading on its own page with its destination and its entry of the outline but not in the contents, and the
   heading of a listed part is in them.
-- `LayoutSubsystem_TextTransform_TransformsContentsAndFurniture`: with uppercase `h1`, `toc-1`, and `furn` styles the
+- `LayoutSubsystem_TocExclusion_PartNotInToc_KeepsTheEntriesOfItsTablesAndFigures` (`PrintMark-Layout-TocExclusion`): an
+  excluded part with a captioned table and figure is left out of the contents, while the list of tables and the list of
+  figures have the same lines as when the part is listed, with links to the destinations of the two captions.
+- `LayoutSubsystem_TextTransform_ParagraphsTablesFurnitureAndLayers_AreChangedOthersAreNot`
+  (`PrintMark-Layout-TextTransformContent`, `-TextTransformContents`, `-TextTransformFurniture`, and
+  `-TextTransformExclusions`): with an uppercase body style, the paragraph with an inline code span, the list item, the
+  cells, and the caption are in capitals; the lower-case contents title and entry keep the label of the page ("App-A");
+  the footer "Rev {title} {page}" and the text layer are in capitals after their fields are expanded; and the code
+  block, the list marker, the digits, the heading of a style without the key, and the entry of the outline are as
+  written.
+- `LayoutSubsystem_Table_VerticalBorders_DrawTheWholePatternOnEveryPageAndNotAcrossSpans`
+  (`PrintMark-Layout-TableVerticalBorders`): a grid table with a cell that spans two columns has four, three, and four
+  vertical lines on its three rows and three horizontal lines, and a table of sixty rows has on every page the two sides
+  of the frame and four vertical lines on every row, the top line and the line under the header on every page, and the
+  bottom line on the last page only.
+- `LayoutSubsystem_Table_CellLayout_AlignPaddingStripesAndWidthFollowTheStyle` (`PrintMark-Layout-TableCellValign`,
+  `-TableCellPadding`, `-TableStripeStart`, and `-TableWidth`): in a table whose second cell has several lines, the
+  first cell stands at the first line for `top`, at the middle for `middle` (within half a line), and at the last line
+  for `bottom`; a padding of 6, `[2, 10]`, and `[1, 2, 3, 4]` puts the text 6, 10, and 4 points from the left edge and
+  the right-aligned text 6, 10, and 2 points from the right edge and changes the distance of two rows by the padding
+  above and below; a width of 50% fills 234 points; and the stripes start at the first body row for `odd` and at the
+  second for the default.
+- `LayoutSubsystem_Table_CellPadding_ReachesTheSignatoryTables` (`PrintMark-Layout-TableCellPadding`): the header text
+  of the signatories table stands 5 points from the edge by default and 12 points for a padding of `[2, 6, 2, 12]`, and
+  the padding that restates the default lays the part out as no padding does.
+- `LayoutSubsystem_Table_StripeStartAndWidth_ContinueOnEveryPageOfALongTable` (`PrintMark-Layout-TableStripeStart` and
+  `-TableWidth`): in a table of sixty rows with `stripe-start: odd` and a width of 50%, every page has fills 234 points
+  wide and exactly the odd rows (by their number in the table) shaded, also the first row of a continuation page.
+- `LayoutSubsystem_TextTransform_TransformsContentsAndFurniture` (`PrintMark-Layout-TextTransformContents` and
+  `-TextTransformFurniture`): with uppercase `h1`, `toc-1`, and `furn` styles the
   heading is "ALPHA GROVE", its entry in the contents is "ALPHA GROVE" with the page label as it is, the paragraph is
   as written, the header "Orchard {title}" is "ORCHARD SUBSYSTEM", and a text layer is "QUIET LANE", with no diagnostic
   above information.
-- `LayoutSubsystem_Table_VerticalBordersValignPaddingStripeWidth`: for a table of sixty rows in a theme with the
+- `LayoutSubsystem_Table_VerticalBordersValignPaddingStripeWidth` (`PrintMark-Layout-TableVerticalBorders`,
+  `-TableFrameColor`, `-TableCellValign`, and `-TableWidth`): for a table of sixty rows in a theme with the
   vertical border mode, a frame color, middle alignment, a padding of four sides, and a width of 50%, the fills are 234
-  points wide, the lines of the frame in the frame color stand at the left edge and at the half width on every page,
+  points wide, the lines of the frame in the frame color stand at the left edge and at the half width on every page and
+  the lines between the columns have another color,
   the text of the first cell starts at the left padding (10 points from the edge), no text leaves the bottom margin, and
   there is no diagnostic above information.
 - `LayoutSubsystem_Table_DefaultsRestated_LaysOutAsBefore`: a table of ninety rows that continues over several pages is

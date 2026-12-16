@@ -117,24 +117,30 @@ footer of the template it inherits. A theme layer merges templates by name, so t
 built-in theme, which say `header: none`, would otherwise keep their `none` for a theme `cover` that inherits another
 template; with the word the binder leaves the entry out before it merges the template over its parent, and the header
 or footer of the parent shows. A template that does not say the word keeps what it had, so every existing theme is
-unchanged. The word on a template that has no parent that can supply one (the `default` template, or one whose parent
-is not defined) is a `PM0012` error.
+unchanged. The word on a template that has no parent that can supply one (the `default` template, a template whose
+parent is not defined, a template whose parent says `none` for that slot, or a parent that has no such slot) is a
+`PM0012` error at the entry.
 
 The table of contents and the lists have three more settings and every style has one, all of which leave the output
 exactly as before when they are not written. `navigation.toc.page-numbers: false` prints the table of contents and the
 lists of figures and tables without the page label and without the leader (one `navigation.toc` style governs all
 three); every entry stays one link. `navigation.toc.connector` is `none`, or a map of `glyph` (one printable character,
-required), `color` (the text color of the entry when not written), and `levels` (a list of levels from 1 to 6, one
-level, or `all`; levels 2 to 6 when not written): the glyph and one space are drawn before the number of the entries
+required), `color` (the text color of the entry when not written), and `levels` (a non-empty list of levels from 1 to 6,
+one level, or `all`; levels 2 to 6 when not written): the glyph and one space are drawn before the number of the entries
 of those levels in the table of contents (not in the lists). `indent` on the styles `toc-1` to `toc-6` is an absolute
 offset from 0 to 400 points of the entries of that level from the left edge of the content, in place of the step
-`navigation.toc.indent` times the level less one; `toc-title` does not take it. `text-transform` is `none` (the
-default), `uppercase`, or `lowercase` on the body, heading, contents, `furn`, and custom styles and on the `table` and
-`caption` styles; the transform is part of the text style, so the styles that follow another style (for example
-`toc-title`, which starts from `h1`) take its transform unless they state their own. The code, quote, list, rule, and
+`navigation.toc.indent` (0 to 200 points) times the level less one; `toc-title` does not take it. `text-transform` is
+`none` (the default), `uppercase`, or `lowercase` on the body, heading, contents, `furn`, and custom styles and on the
+`table` and `caption` styles. The rule is one for the whole program: the transform is part of the text style, a style
+that follows another style takes its transform unless it states its own (`toc-title` follows `h1`, the contents levels,
+`table`, and `caption` follow `body`, and a custom style starts from the furniture look, which has none), an inline code
+span is text of its paragraph and follows the style of the text around it, and a code block is never transformed (the
+code style does not take the key). The code, quote, list, rule, and
 link styles do not take the key: it is reported as an unknown key (`PM0013`), as before for every key a style does not
 know, and `letter-spacing` is still the only style key reported as a key of a later release (`PM0017`). A wrong value of
-any of these keys is a `PM0012` error with the file and line of the value, and the built-in value stays.
+any of these keys is a `PM0012` error with the file and line of the value, and the built-in value stays; a wrong member
+of the connector leaves the connector of the built-in look (none) in effect, because the layers of a theme are merged
+key by key before the values are read.
 
 The table style has six more options, all of which leave a table exactly as before when they are not written.
 `borders: vertical` is a mode that draws the frame, the lines between the columns, the line under the header, and the
