@@ -197,3 +197,23 @@ sections:
                   - LineBreaker_Break_LetterSpacing_LongWordSplitAndNegativeSpacing_UseTheSameWidths
                   - LineBreaker_NaturalWidths_LetterSpacing_IncludesTheSpacing
                   - LineBreaker_Break_LetterSpacing_JustifiesToTheWidthAndDoesNotMergeDifferentSpacing
+
+              - id: PrintMark-LineBreaker-SmallCaps
+                title: >-
+                  The LineBreaker shall split the text of a run with small capitals into pieces (only the lower case
+                  letters whose capital the face can show become capitals at the small size, every other character
+                  keeping its text and the full size, and no piece carrying the flag), keep the pieces of one word as
+                  one unbreakable chunk with the break opportunities and the hyphen state of the characters, measure
+                  each piece at its own size in lines and natural widths alike, never merge runs that differ in their
+                  small capitals, and return the text of a run without small capitals as it is.
+                justification: |
+                  The width that is measured must be the width that is drawn, and a word of small capitals must wrap
+                  like any other word; text without the variant must keep the lines and widths it always had.
+                tests:
+                  - LineBreaker_SmallCapsSplit_LowerCaseOnly_BecomesSmallCapitalsAndTheRestKeepsItsSize
+                  - LineBreaker_SmallCapsSplit_FlagOffOrEmptyText_ReturnsTheInput
+                  - LineBreaker_SmallCapsSplit_CapitalTheFaceCannotShowAndSurrogatePairs_StayWholeAndFullSize
+                  - LineBreaker_Break_SmallCapsHyphenAndDashState_ArePerCharacterAcrossPieces
+                  - LineBreaker_Break_SmallCapsWord_IsOneChunkAndNeverExceedsTheWidth
+                  - LineBreaker_NaturalWidths_SmallCaps_EqualTheWidthsOfBreak
+                  - LineBreaker_Break_RunsThatDifferInSmallCaps_DoNotMergeAndDefaultStyleIsUnchanged

@@ -41,6 +41,12 @@ package PrintMarkLibrary_Theme {
         enum Lowercase;
     }
 
+    enum def TocConnectorStyle {
+        doc /* How a table of contents connector is made: a glyph of the font or hairlines that the layout draws. */
+        enum Glyph;
+        enum Line;
+    }
+
     attribute def Rgb {
         doc /* A color of three 8-bit channels. */
         attribute red : Integer;
@@ -80,6 +86,10 @@ package PrintMarkLibrary_Theme {
         attribute transform : TextTransform;
         // The extra space in points after every character of the text; negative is tighter
         attribute letterSpacing : Real;
+        // Whether every lower case letter is drawn as a capital of smallCapsSize times the size (font-variant: small-caps)
+        attribute smallCaps : Boolean;
+        // The size of the capitals that stand for lower case letters, as a multiple of the size of the text; 0.8 by default
+        attribute smallCapsSize : Real;
     }
 
     attribute def BlockStyle {
@@ -91,6 +101,8 @@ package PrintMarkLibrary_Theme {
         attribute startsPage : Boolean;
         attribute keepWithNext : Boolean [0..1];
         attribute startSide : PrintMarkLibrary_PageTemplate::PageSide [0..1];
+        // Whether the space before a block is kept when its first line is the first line of a page; false by default
+        attribute keepSpaceAtTop : Boolean;
     }
 
     attribute def TokenColors {
@@ -156,6 +168,9 @@ package PrintMarkLibrary_Theme {
         attribute background : Rgb [0..1];
         attribute transform : TextTransform [0..1];
         attribute letterSpacing : SizeSpec [0..1];
+        // True or false to force small capitals; absent keeps them. The size is a multiple of the size of the span
+        attribute smallCaps : Boolean [0..1];
+        attribute smallCapsSize : Real [0..1];
     }
 
     attribute def LinkStyle {
@@ -261,6 +276,18 @@ package PrintMarkLibrary_Theme {
         attribute openDepth : Integer;
     }
 
+    attribute def TocConnector {
+        doc /* A glyph or a drawn hairline that a table of contents puts before the number of its entries on chosen levels. */
+        attribute glyph : String;
+        attribute color : Rgb [0..1];
+        attribute levels : Integer [1..6];
+        attribute style : TocConnectorStyle;
+        // The thickness of a drawn hairline in points; 0.5 by default
+        attribute width : Real;
+        // The width reserved before the number for a drawn corner in points; absent means one em of the entry
+        attribute length : Real [0..1];
+    }
+
     attribute def TocStyle {
         doc /* How the generated table of contents looks besides its text styles. */
         attribute depth : Integer;
@@ -268,8 +295,11 @@ package PrintMarkLibrary_Theme {
         attribute indent : Real;
         attribute pageGap : Real;
         attribute title : String [0..1];
+        attribute tocConnector : TocConnector [0..1];
         // The width of the column of the numbers for each level (the last serves the deeper levels); absent means the widest number and 0.6 em
         attribute numberGap : Real [0..6];
+        // The distance from the start of one leader character to the start of the next in points; absent means the character plus one space
+        attribute leaderSpacing : Real [0..1];
     }
 
     attribute def NavigationStyle {
@@ -362,6 +392,8 @@ package PrintMarkLibrary_Theme {
         attribute rows : String [1..8];
         attribute rowStyle : String;
         attribute signerGap : Real;
+        // The space in points between two row templates of one signer in the stacked layout; 0 by default
+        attribute rowGap : Real;
         attribute emptyText : SignatoryEmptyText;
     }
 

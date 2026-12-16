@@ -752,4 +752,126 @@ public class BlockLayouterSignatoryTests
         // Assert: the stacked layout has no columns and uses the width of the block
         Assert.Equal(Width - inStacked.Line.Width, inStacked.X, 6);
     }
+
+    /// <summary>
+    ///     Describes rows by their space above, height, kept-together flag, and what they draw, so that two layouts compare as a whole.
+    /// </summary>
+    private static string DescribeSigners(IEnumerable<FlowRow> rows) => string.Join(
+        "|",
+        rows.Select(row => $"{row.GapBefore:F3},{row.Height:F3},{row.KeepWithNext},{row.GroupLine}/{row.GroupLineCount}," + string.Join(
+            ";",
+            row.Items.Select(item => item switch
+            {
+                RowText text => $"T{text.X:F3},{text.Line.Text}",
+                RowBox box => $"B{box.X:F3},{box.Top:F3},{box.Width:F3}",
+                _ => item.GetType().Name
+            }))));
+
+    /// <summary>
+    ///     Proves that the row gap of the stacked layout opens the space above every row template of a signer after the first
+    ///     one that has something to show (the first row of a signer keeps the space of the signer gap, a template that is left
+    ///     out adds none, and a template that wraps has the gap above its first line only), that every other row keeps no space,
+    ///     that a gap of 0 lays out the rows as without the key, and that the rows differ from those without a gap by the gap only.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_BuildSignatoryRows_Stacked_RowGap_OpensTheSpaceAboveEveryTemplateAfterTheFirstOneShown()
+    {
+        // Arrange: the signers leave out the name, the role, or the company, and the last one has the name only
+        const string rows = "  rows: [\"{name}\", \"{role}\", \"{company}\"]\n";
+        var gapped = StackedTheme(rows + "  row-gap: 7\n");
+        var plain = StackedTheme(rows);
+        var zero = StackedTheme(rows + "  row-gap: 0\n");
+        var metadata = Signers(
+            ["name=Ann Author", "role=Writer", "company=Signer Co"],
+            ["role=Editor", "company=Doc Co"],
+            ["name=Cy Case", "company=Third Co"],
+            ["name=Di Dunn"]);
+
+        // Act
+        var withGap = StackedRows(gapped, metadata, anchors: false);
+        var without = StackedRows(plain, metadata, anchors: false);
+        var restated = StackedRows(zero, metadata, anchors: false);
+
+        // Assert: one row for each text, in order
+        Assert.Equal(["Signers", "Ann Author", "Writer", "Signer Co", "Editor", "Doc Co", "Cy Case", "Third Co", "Di Dunn"], TextOf(withGap));
+        var signer = gapped.Signatories.SignerGap;
+        var head = gapped.GetHeading(3).SpaceAfter;
+
+        // Assert: the first row of each signer has the space of the caller, the others the gap of 7, and none adds it twice
+        Assert.Equal([head, 7, 7, signer, 7, signer, 7, signer], withGap.Skip(1).Select(row => row.GapBefore));
+        Assert.Equal([head, 0, 0, signer, 0, signer, 0, signer], without.Skip(1).Select(row => row.GapBefore));
+
+        // Assert: the heights and the order are those of the layout without a gap, and a gap of 0 changes nothing
+        Assert.Equal(without.Select(row => row.Height), withGap.Select(row => row.Height));
+        Assert.Equal(without.Select(row => row.KeepWithNext), withGap.Select(row => row.KeepWithNext));
+        Assert.Equal(DescribeSigners(without), DescribeSigners(restated));
+        Assert.NotEqual(DescribeSigners(without), DescribeSigners(withGap));
+
+        // Assert: a template that wraps has the gap above its first line only, and the next template is a gap below its last
+        var wrapping = StackedTheme("  rows: [\"{name} signs this procedure after the whole review is done by everybody who must see it first\", \"{role}\"]\n  row-gap: 7\n");
+        var wrapped = StackedRows(wrapping, Signers(["name=Ann Author", "role=Writer"]), anchors: false).Skip(1).ToList();
+        Assert.True(wrapped.Count > 2);
+        Assert.Equal([wrapped[0].GapBefore, .. Enumerable.Repeat(0d, wrapped.Count - 2), 7], wrapped.Select(row => row.GapBefore));
+    }
+
+    /// <summary>
+    ///     Proves that the table layout ignores the row gap: the rows of a table of signers are the same with and without it.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_BuildSignatoryRows_Table_IgnoresTheRowGap()
+    {
+        // Arrange
+        const string group = "signatories:\n  groups: [{id: g, key: g, heading: Signers}]\n";
+        var plain = TableTestSupport.BindTheme(group, out _);
+        var gapped = TableTestSupport.BindTheme(group + "  row-gap: 9\n", out var diagnostics);
+        var metadata = People("g", "Ann Author", "Bob Boss");
+
+        // Act
+        var before = new BlockLayouter(plain, FontLibrary.Default).BuildSignatoryRows(Request(plain, metadata), 0);
+        var after = new BlockLayouter(gapped, FontLibrary.Default).BuildSignatoryRows(Request(gapped, metadata), 0);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.Equal(["Signers", "Name", "Role", "Company", "Signature", "Date"], TextOf(before.Take(2)));
+        Assert.Equal(DescribeSigners(before), DescribeSigners(after));
+    }
+
+    /// <summary>
+    ///     Proves that small capitals reach the text of a stacked row that has a signature or date line: the text before the
+    ///     line is made of pieces (the lower case letters as capitals at the small size, everything else at the full size)
+    ///     that are as wide as they are measured, the line starts after the text, and a row template without a line is laid
+    ///     out the same way as other text.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_BuildSignatoryRows_Stacked_SmallCaps_SplitTheTextOfRowsWithLines()
+    {
+        // Arrange
+        var theme = StackedTheme("  rows: [\"Task by {name} {signature-line:100pt}\", \"{role} and more\"]\n  row-style: caps\nstyles:\n  caps: {font-variant: small-caps, small-caps-size: 70%}\n");
+        var metadata = Signers(["name=Ann Bell", "role=Writer"]);
+
+        // Act
+        var rows = StackedRows(theme, metadata, anchors: false);
+
+        // Assert: the text before the line is capitals at 70% and the capital letters of the names at the full size
+        var line = rows[1].Items.OfType<RowText>().Single();
+        var segments = line.Line.Segments;
+        var size = segments[0].Style.Size;
+        Assert.Equal("TASK BY ANN BELL", line.Line.Text.TrimEnd());
+        Assert.Equal(["T", "ASK", " ", "BY", " A", "NN", " B", "ELL"], segments.Select(segment => segment.Text).Take(8));
+        Assert.All(segments, segment => Assert.Contains(segment.Style.Size, new[] { size, size * 0.7 }));
+        Assert.All(segments, segment => Assert.Equal(segment.Style.Measure(segment.Text), segment.Width, 9));
+        Assert.All(segments, segment => Assert.False(segment.Style.SmallCaps));
+        Assert.Equal(segments.Sum(segment => segment.Width), line.Line.Width, 9);
+
+        // Assert: the line is drawn after the text
+        var box = rows[1].Items.OfType<RowBox>().Single();
+        Assert.Equal((100d, 0.75), (box.Width, box.Height));
+        Assert.True(box.X >= line.X + line.Line.Width - 0.001);
+
+        // Assert: a row without a line is a paragraph of the pieces
+        var plainRow = rows[2].Items.OfType<RowText>().Single();
+        Assert.Equal("WRITER AND MORE", plainRow.Line.Text);
+        Assert.Equal(plainRow.Line.Segments.Sum(segment => segment.Width), plainRow.Line.Width, 9);
+        Assert.Contains(plainRow.Line.Segments, segment => Math.Abs(segment.Style.Size - (size * 0.7)) < 1e-9);
+    }
 }

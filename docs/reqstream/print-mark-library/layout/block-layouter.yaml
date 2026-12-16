@@ -495,14 +495,31 @@ sections:
 
               - id: PrintMark-BlockLayouter-TocConnector
                 title: >-
-                  The BlockLayouter shall draw the connector glyph followed by a space, in the color of the connector or
-                  the text color of the entry, before the number of the entries of the levels of the connector on the
-                  first line of the entry, and start the title, and the lines of a title that wraps, after it, without
-                  changing the entries of the other levels.
+                  The BlockLayouter shall draw the connector glyph (a connector of the style glyph) followed by a space,
+                  in the color of the connector or the text color of the entry, before the number of the entries of the
+                  levels of the connector on the first line of the entry, and start the title, and the lines of a title
+                  that wraps, after it, without changing the entries of the other levels.
                 justification: |
                   The glyph shows how an entry hangs below its parent and must not disturb the column of the titles.
                 tests:
                   - BlockLayouter_Toc_Connector_AddsColoredGlyphAtListedLevels
+
+              - id: PrintMark-BlockLayouter-TocConnectorLine
+                title: >-
+                  The BlockLayouter shall, for a connector of the style line, put a vertical stem (joining the row
+                  above) and a horizontal tick of the width of the connector, as long as its length (one em of the
+                  entry when it states none) and 0.26 em above the baseline, in the color of the connector or the text
+                  color of the entry, under the text of the first line of the entry at the indent of the entry, reserve
+                  that length instead of a glyph, and start the number, the title, and the lines of a title that wraps
+                  after it, without changing the entries of the other levels.
+                justification: |
+                  The siblings of a level form one continuous hairline with a tick for each entry (the line runs on
+                  through the rows of the deeper entries between two siblings), drawn by the layout instead of a glyph
+                  that depends on the font; the title must stay in its column.
+                tests:
+                  - BlockLayouter_Toc_ConnectorLine_DrawsStemAndTickAndReservesItsLength
+                  - BlockLayouter_Toc_ConnectorLine_RunsOnThroughDeeperEntriesToTheNextEntryOfItsLevel
+                  - BlockLayouter_Toc_ConnectorLine_DefaultLengthIsOneEmInTheColorOfTheEntry
 
               - id: PrintMark-BlockLayouter-TocLevelIndent
                 title: >-
@@ -678,12 +695,27 @@ sections:
                 title: >-
                   The BlockLayouter shall make the column of the numbers of the entries of a level of the table of
                   contents as wide as the number gap of that level, never narrower than the widest number of the level
-                  and 0.6 em, and hang the wrapped lines of a title in that column.
+                  and one space of the entry font, and hang the wrapped lines of a title in that column, and shall make
+                  the column the widest number and 0.6 em when the theme states no number gap.
                 justification: |
                   The titles of a level line up in the column that the theme states, and a number must never touch its
-                  title.
+                  title; a stated gap that passes is kept, and one that does not is raised to the number and one space.
                 tests:
                   - BlockLayouter_Toc_NumberGap_WidensTheNumberColumnAndNeverNarrowsIt
+                  - BlockLayouter_Toc_NumberGap_FloorIsTheWidestNumberAndOneSpace
+
+              - id: PrintMark-BlockLayouter-TocLeaderPitch
+                title: >-
+                  The BlockLayouter shall, for a leader with a stated spacing, set the leader characters of an entry as
+                  one run that ends a page gap before the widest page label at the same x on every entry, with as many
+                  characters as fit, each at the distance of the spacing from the next (never closer than the advance of
+                  the character, so that a spacing of 0 sets them solid), and draw no leader for a space.
+                justification: |
+                  A solid or tightly spaced leader is a design choice; the characters must never overlap and the leader
+                  must end where the labels begin on every line.
+                tests:
+                  - BlockLayouter_Toc_LeaderPitch_SetsTheDistanceAndEndsAtTheSameXOnEveryEntry
+                  - BlockLayouter_Toc_LeaderPitch_SpaceLeaderDrawsNoLeader
 
               - id: PrintMark-BlockLayouter-InlineCodeSize
                 title: >-
@@ -829,3 +861,61 @@ sections:
                   Without an area the text could only be aligned in the whole width.
                 tests:
                   - BlockLayouter_BuildSignatoryRows_EmptyText_AlignInsetAndColumns_PlaceTheText
+
+              - id: PrintMark-BlockLayouter-StackedRowGap
+                title: >-
+                  The BlockLayouter shall put the row gap of the theme above the first row of every row template of a
+                  stacked signer block after the first template that has something to show (a template that is left
+                  out adds none, and a template that wraps has the gap above its first line only), keep the space above
+                  the first row of the block as the caller states it, lay out the rows as before for a gap of 0, and
+                  ignore the gap in the table layout.
+                justification: |
+                  The rows of a signer block are set apart by one stated distance, while a block without the key and the
+                  table of signers keep the layout they always had.
+                tests:
+                  - BlockLayouter_BuildSignatoryRows_Stacked_RowGap_OpensTheSpaceAboveEveryTemplateAfterTheFirstOneShown
+                  - BlockLayouter_BuildSignatoryRows_Table_IgnoresTheRowGap
+
+              - id: PrintMark-BlockLayouter-SmallCaps
+                title: >-
+                  The BlockLayouter shall lay out the text of a style with small capitals (and of a span that turns
+                  them on, a span that resets them drawing its text as written) in paragraphs, headings, table cells,
+                  captions, the entries of the contents, and the stacked signer rows with signature or date lines as the
+                  pieces that the line breaker makes of it (the lower case letters as capitals at the small size, every
+                  other character at the full size), measured as drawn, and leave the numbers, leaders, and page labels
+                  of the contents as they are made.
+                justification: |
+                  The width that is measured must be the width that is drawn, so that lines, columns, and rows fit; a
+                  number or a page label is not text of the title.
+                tests:
+                  - BlockLayouter_Layout_SmallCaps_HeadingsParagraphsTableCellsAndCaptions_SplitAtTheSmallSize
+                  - BlockLayouter_Layout_Span_FontVariantNormalResetsAndSmallCapsTurnsOn
+                  - BlockLayouter_Toc_SmallCaps_SplitsTitlesButNotNumbersLeadersOrLabels
+                  - BlockLayouter_BuildSignatoryRows_Stacked_SmallCaps_SplitTheTextOfRowsWithLines
+
+              - id: PrintMark-BlockLayouter-TopSpace
+                title: >-
+                  The BlockLayouter shall give the first row, and only the first row, of a heading, paragraph, or title
+                  of a contents whose style keeps its space at the top the space before of that style as the space
+                  at the top of a page (whatever space the block above leaves), and give no row any when the style does
+                  not ask for it, to the entries and the captions of any style, and to the title of the contents that
+                  takes the key from the level 1 heading.
+                justification: |
+                  The space before a heading or a block is part of its design; it must be kept where a page begins and
+                  must never move the rest of a block or a style that did not ask for it.
+                tests:
+                  - BlockLayouter_Layout_KeepSpaceAtTop_SetsTopSpaceOnTheFirstRowOfTheBlockOnly
+
+              - id: PrintMark-BlockLayouter-FidelityPolishDefaults
+                title: >-
+                  The BlockLayouter shall produce, for a theme that states the leader as a map without a spacing, the
+                  glyph connector with its style, the variant normal at the default small capitals size, and no kept
+                  space at the top at their default values, rows with the same heights, spaces, positions, widths,
+                  and segments as for a theme that states none of them, for the contents, headings, paragraphs, lists,
+                  tables, captions, and code.
+                justification: |
+                  The new settings share the code of the old behavior; this is the proof that stating a default is the
+                  same as saying nothing.
+                tests:
+                  - BlockLayouter_Toc_FidelityPolishDefaultsRestated_IsIdenticalToNoKeys
+                  - BlockLayouter_Layout_FidelityPolishDefaultsRestated_IsIdenticalToNoKeys

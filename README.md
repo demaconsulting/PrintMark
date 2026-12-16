@@ -39,9 +39,10 @@ PrintMark provides:
 - 📚 **Projects**: A `printmark.yaml` joins files into one document with a cover, contents, lists of tables and
   figures, a revision history, and signatories
 - 🎨 **YAML Themes**: Page templates with headers and footers (rule offset, content gap, inset, cell alignment, and
-  furniture on covers), fields, theme constants, covers, background layers, margins, a contents without page numbers,
-  `text-transform`, `letter-spacing`, a column for heading and contents numbers, inline code and list typography,
-  character styles for spans of text in a line, and styles
+  furniture on covers), fields, theme constants, covers, background layers, margins, a contents without page numbers
+  (or with a drawn hairline connector and a solid dot leader), `text-transform`, small capitals, `letter-spacing`, a
+  column for heading and contents numbers, inline code and list typography, space kept above a heading at the top of a
+  page, character styles for spans of text in a line, and styles
 - 📊 **Tables, Figures, and Diagrams**: Pipe and grid tables with column lines, a frame color, vertical alignment, per
   side padding, striping, and percentage widths, captioned PNG and JPEG figures, and Mermaid, PlantUML, Vega-Lite, and
   SVG diagrams

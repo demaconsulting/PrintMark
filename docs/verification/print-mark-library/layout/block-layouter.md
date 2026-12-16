@@ -34,6 +34,16 @@ column, a header that does not stay with its first row, a picture larger than it
 that is not reported, an approval block without its lines, anchors, or fields as asked, or a missing report for a style
 or a width that cannot be satisfied is a failure.
 
+The criteria of the fidelity polish requirements are failures too: a drawn connector that is not at the stated place,
+width, length, and color, that does not join the row above, that is drawn on a wrapped line or another level, or that
+does not reserve its length, a leader that is not the stated distance apart (or overlaps), ends at another x on some
+entry, or is drawn for a space, a number column below the widest number and one space (or above a gap that passes), a
+row of a signer block that is not the row gap below the row before it (or that has it twice, after a template left out,
+or in the table), a piece of small capitals that is not at the small size, text that is not measured as drawn, a number
+or a page label that is split, a space at the top of a page that is on a row other than the first of its block or on a
+style that did not ask for it, and a restated default that changes a row (`PrintMark-BlockLayouter-TocConnectorLine`,
+`-TocLeaderPitch`, `-TocNumberGap`, `-StackedRowGap`, `-SmallCaps`, `-TopSpace`, and `-FidelityPolishDefaults`).
+
 #### Test Scenarios
 
 - `BlockLayouter_Layout_Paragraph_BecomesRowsOfBodyLinesInsideContentWidth`: a long paragraph gives one row per line in
@@ -191,6 +201,21 @@ or a width that cannot be satisfied is a failure.
 - `BlockLayouter_Toc_Connector_AddsColoredGlyphAtListedLevels`: a connector for level 2 puts a glyph and a space in the
   color of the connector before the number of the level 2 entries only, the title starts as far right as the glyph is
   wide, and the second line of a title that wraps starts that far right too.
+- `BlockLayouter_Toc_ConnectorLine_DrawsStemAndTickAndReservesItsLength` (`PrintMark-BlockLayouter-TocConnectorLine`): a
+  connector line of 0.75 points, 8 points long, in green for level 2 gives the entries of level 2 a stem (at x 14, with
+  its lower end at the bottom of its row for the entry that another of its level follows and at the bottom of the tick
+  for the last one, joining the row above) and a tick (8 by 0.75 points, 0.26 em above the baseline) in that color under
+  the text, the entry of level 1 and the wrapped lines of a title only the text, a space of 8 points before the number
+  and no glyph, the title and the wrapped lines 8 points farther right than without the connector, and every last line
+  of an entry ends at the right edge.
+- `BlockLayouter_Toc_ConnectorLine_RunsOnThroughDeeperEntriesToTheNextEntryOfItsLevel`
+  (`PrintMark-BlockLayouter-TocConnectorLine`): the stem of an entry that another entry of its level follows runs on to
+  the bottom of its row, over its wrapped lines and through the rows of its deeper entries (which also carry their own
+  stem and tick), ends at the tick of the last entry of its level, and the entries of level 1 have none.
+- `BlockLayouter_Toc_ConnectorLine_DefaultLengthIsOneEmInTheColorOfTheEntry`
+  (`PrintMark-BlockLayouter-TocConnectorLine`): a connector line without length and color reserves one em of the entry
+  (a tick one em long and a space of the same width), has the color of the text of the entry, applies to the levels 2 to
+  6 only, and a glyph connector draws no stem.
 - `BlockLayouter_Toc_LevelIndent_OverridesStep`: the entries of the levels 1, 2, and 3 stand at 0, at the 40 points of
   the style of level 2, and at two steps of 14 points.
 - `BlockLayouter_Toc_TextTransform_ChangesEntriesNotLabels` (`PrintMark-BlockLayouter-TocTextTransform`): an entry on an
@@ -254,7 +279,20 @@ or a width that cannot be satisfied is a failure.
   first word of the title, and a gap wider than the frame leaves the minimum width to the title.
 - `BlockLayouter_Toc_NumberGap_WidensTheNumberColumnAndNeverNarrowsIt` (`PrintMark-BlockLayouter-TocNumberGap`): with
   the gaps 40 and 60 the title of level 1 starts 40 points and those of levels 2 and 3 60 points after the number, the
-  wrapped lines hang there, a gap of 2 changes nothing, and without the key the column is the widest number and 0.6 em.
+  wrapped lines hang there, a gap of 2 gives the widest number and one space, and without the key the column is the
+  widest number and 0.6 em.
+- `BlockLayouter_Toc_NumberGap_FloorIsTheWidestNumberAndOneSpace` (`PrintMark-BlockLayouter-TocNumberGap`): with the
+  numbers 1, 12, and 123 a gap of 0 and a gap of the widest number plus 1 point both give a column of the widest number
+  and one space for every entry (and an entry without a number starts its title there), a gap of exactly that floor and
+  a gap of 90 points are kept as they are, and without the key the column is the widest number and 0.6 em.
+- `BlockLayouter_Toc_LeaderPitch_SetsTheDistanceAndEndsAtTheSameXOnEveryEntry`
+  (`PrintMark-BlockLayouter-TocLeaderPitch`): with a leader spacing of 0 and of 1 point (below the advance of the dot)
+  the dots of every entry are one advance apart with no letter spacing, end 6 points before the page label at the same x
+  on every entry, and are the most that fit; with 6 points the dots are 6 points apart through a letter spacing of 6
+  less the advance, there are fewer of them, and the segment is as wide as its dots and the spacing say; every line
+  still ends at the right edge, and without the key the leader is the dot and a space as before.
+- `BlockLayouter_Toc_LeaderPitch_SpaceLeaderDrawsNoLeader` (`PrintMark-BlockLayouter-TocLeaderPitch`): with a space as
+  the leader and a spacing of 2 points the entry has no leader and the label ends at the right edge.
 - `BlockLayouter_Layout_InlineCodeAbsoluteSize_IgnoresTheSurroundingSizeAndUsesTheColor`
   (`PrintMark-BlockLayouter-InlineCodeSize`): with a size of 9 and a color the code spans of a heading of 30 points and
   of a paragraph are 9 points in that color and the text around them is not; without a size they are 0.9 times the size
@@ -344,3 +382,46 @@ or a width that cannot be satisfied is a failure.
   right inset when aligned right, is centered, starts after the cell padding of the first column plus the inset when it
   names two columns and ends before the cell padding of the last, columns that are not drawn give one warning (`PM0032`)
   and the whole width, and the stacked layout ignores the columns.
+- `BlockLayouter_BuildSignatoryRows_Stacked_RowGap_OpensTheSpaceAboveEveryTemplateAfterTheFirstOneShown`
+  (`PrintMark-BlockLayouter-StackedRowGap`): of four signers (one without a role, one without a name, one without a role
+  and a company, one with a name only) a row gap of 7 puts 7 points above every row except the first of each signer,
+  which keeps the space of the heading or of the signer gap, so that a template that is left out adds no gap, the
+  heights and the keep flags are those of the rows without the key, a gap of 0 gives the same rows as no key, and the
+  second template after a template that wraps has the gap above its first line only while the continuation lines have
+  none.
+- `BlockLayouter_BuildSignatoryRows_Table_IgnoresTheRowGap` (`PrintMark-BlockLayouter-StackedRowGap`): the rows of the
+  signer table (heading, column header, and one row for each signer) are the same with and without a row gap of 9.
+- `BlockLayouter_BuildSignatoryRows_Stacked_SmallCaps_SplitTheTextOfRowsWithLines`
+  (`PrintMark-BlockLayouter-SmallCaps`): with a row style of small capitals at 70% the row "Task by {name}" with a
+  signature line is the segments "T", "ASK", " ", "BY", " A", "NN", " B", and "ELL" at the full size and 70% of it,
+  each as wide as its text at its size, with no segment carrying the flag, the line (100 by 0.75 points) starts after
+  the text, and the row "{role} and more" without a line is "WRITER AND MORE" in the same pieces.
+- `BlockLayouter_Layout_SmallCaps_HeadingsParagraphsTableCellsAndCaptions_SplitAtTheSmallSize`
+  (`PrintMark-BlockLayouter-SmallCaps`): with small capitals for the heading (75%), the paragraph, the table (80%), and
+  the caption (50%) the heading is "P", "EAR", " G", and "ROVE", the header cell "P" and "EAR", a cell "PIP", the
+  paragraph "P", "LAIN", " ", "TEXT", and " 42.", and the caption has its capitals at half the size of its other text,
+  each piece at the full or the scaled size and as wide as its text at that size.
+- `BlockLayouter_Layout_Span_FontVariantNormalResetsAndSmallCapsTurnsOn` (`PrintMark-BlockLayouter-SmallCaps`): in a
+  paragraph of small capitals a span with the variant normal is drawn as written at the full size (merged with the plain
+  spaces around it), a span with 60% and a span that states only 90% take their sizes (the second being small capitals
+  by the text around it), and in a paragraph without the variant a span with small capitals at 60% makes its text
+  capitals at that size and leaves the text around it as written.
+- `BlockLayouter_Toc_SmallCaps_SplitsTitlesButNotNumbersLeadersOrLabels` (`PrintMark-BlockLayouter-SmallCaps`): with
+  small capitals for level 2 the entry "Beta Row" is the number "1.1", its space, and the title "B", "ETA", " R", "OW"
+  at the full size and 80%, the number is as wide as it is measured, the leader and the page label are whole, a long
+  title wraps over several lines that each fit, and every last line ends at the right edge.
+- `BlockLayouter_Layout_KeepSpaceAtTop_SetsTopSpaceOnTheFirstRowOfTheBlockOnly` (`PrintMark-BlockLayouter-TopSpace`):
+  with a kept space of 9 points for the body and 36 for the first level heading, a paragraph of several lines has 9
+  points on its first row and none on the others, a heading that follows a paragraph that leaves 50 points below has 36
+  points as its top space (and 50 above it) on its first row only, a heading of a style that asks for nothing and the
+  rows of a style without the key have none, the title of a contents has the 36 points of the level 1 heading while its
+  entries have none, and the rows of a table and its caption have none.
+- `BlockLayouter_Toc_FidelityPolishDefaultsRestated_IsIdenticalToNoKeys`
+  (`PrintMark-BlockLayouter-FidelityPolishDefaults`): a theme that writes the leader as a map with its glyph, the glyph
+  connector with its style, and the variant normal at 80% and no kept space for the title and levels of the contents
+  gives the same rows (texts, widths, segments, items) as one that writes none, with no row carrying top space or a
+  connector line, and a level with small capitals does not.
+- `BlockLayouter_Layout_FidelityPolishDefaultsRestated_IsIdenticalToNoKeys`
+  (`PrintMark-BlockLayouter-FidelityPolishDefaults`): a theme that writes the variant normal at 80% (and no kept space
+  where it is accepted) for the body, headings, table, caption, and a class gives the same rows as a theme that writes
+  none for headings, paragraphs, lists, a table with its caption, and code, and a heading that keeps its space does not.

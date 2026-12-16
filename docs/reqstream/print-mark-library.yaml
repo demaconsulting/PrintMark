@@ -1640,12 +1640,14 @@ sections:
       - id: PrintMark-Lib-NumberGap-ContentsMinimum
         title: >-
           The library shall never start the titles of the entries of a level of the table of contents closer to their
-          numbers than the widest number of the level plus 0.6 em, whatever the gap that a theme states.
+          numbers than the widest number of the level plus one space, whatever the gap that a theme states.
         tags: [system]
         justification: |
-          The titles of a level share a column; a gap that is too small must not bring them against the widest number.
+          The titles of a level share a column; a gap that is too small must not bring them against the widest number,
+          and the title of every heading and entry stands one space after its number, as in the numbered headings.
         tests:
           - PrintMarkLibrary_NumberGap_ContentsGapBelowMinimum_KeepsTheTitlesClearOfTheWidestNumber
+          - PrintMarkLibrary_TocNumberGap_BelowTheOldFloor_StartsTheTitleOneSpaceAfterTheWidestNumber
 
       - id: PrintMark-Lib-InlineCodeAndListTypography
         title: >-
@@ -1914,15 +1916,16 @@ sections:
 
       - id: PrintMark-Lib-TextFidelityDefaults-NumberGaps
         title: >-
-          The library shall produce the same file, byte for byte, for a theme that states the number gap of the table of
-          contents at its default (no more than the widest number needs) as for a theme that states none.
+          The library shall produce the same file, byte for byte, for a theme that states the leader character, the
+          indent of each level, the gap before the page label, and the connector none of the table of contents at their
+          default values as for a theme that states none of them.
         tags: [system]
         justification: |
           A theme written in full must not change the contents page.
         children:
           - PrintMark-Layout-TextFidelityNumberGapDefaults
         tests:
-          - PrintMarkLibrary_TextFidelity_ContentsNumberGapRestated_IsByteIdenticalToNoKeys
+          - PrintMarkLibrary_TextFidelity_ContentsDefaultsRestated_IsByteIdenticalToNoKeys
 
       - id: PrintMark-Lib-TextFidelityDefaults-StackedSignatories
         title: >-
@@ -2144,3 +2147,122 @@ sections:
           keep showing them, in one document, as a user of the library would use them together.
         tests:
           - PrintMarkLibrary_MaintenanceProcedureSample_Compile_ShowsTheTextFidelityFeatures
+
+      - id: PrintMark-Lib-TocConnectorLine
+        title: >-
+          The library shall let a theme draw the connector of the entries of chosen levels of the table of contents as
+          hairlines (a vertical stem of a stated width, from the entry above to a horizontal tick of a stated length
+          before the number, running on to the next entry of its level) instead of a glyph, start the title after the
+          length, and write no glyph.
+        tags: [system]
+        justification: |
+          Typeset contents lists show how an entry hangs below its parent with fine lines, not with a character of the
+          font; a drawn connector has the weight and the length of the rules of the page and is not text that a reader
+          of the file would hear.
+        children:
+          - PrintMark-Theming-TocConnectorLine
+          - PrintMark-Layout-TocConnectorLine
+          - PrintMark-Navigation-TocConnectorLine
+        tests:
+          - PrintMarkLibrary_TocConnectorLine_Contents_DrawHairlinesAndNoGlyph
+
+      - id: PrintMark-Lib-TocLeaderSpacing
+        title: >-
+          The library shall let a theme state the distance from one character of the leader of the table of contents to
+          the next (down to characters that touch one another), and end the leader of every entry at the same place
+          before the widest page label.
+        tags: [system]
+        justification: |
+          The density of the dots is part of the look of a contents list; a solid leader needs dots that are closer than
+          a dot and a space, and the ends of the leaders must line up whatever the pitch.
+        children:
+          - PrintMark-Theming-TocLeaderSpacing
+          - PrintMark-Layout-TocLeaderSpacing
+          - PrintMark-Navigation-TocLeaderSpacing
+        tests:
+          - PrintMarkLibrary_TocLeaderSpacing_Contents_DrawsTheDotsAtTheStatedPitchEndingTogether
+
+      - id: PrintMark-Lib-StackedRowGap
+        title: >-
+          The library shall let a theme state a gap between the rows of one signer block in the stacked layout of the
+          signatories, with no gap for a row that is left out and the distance between two signers unchanged.
+        tags: [system]
+        justification: |
+          The rows of an approval block are opened up to the pitch of the form that they replace; the row line height
+          alone cannot state a gap between rows that differ in what they show.
+        children:
+          - PrintMark-Theming-StackedRowGap
+          - PrintMark-Layout-StackedRowGap
+        tests:
+          - PrintMarkLibrary_StackedRowGap_Signers_OpenTheRowsByTheGap
+
+      - id: PrintMark-Lib-SmallCaps
+        title: >-
+          The library shall let a theme draw the lower case letters of a text style or a character style as capitals at
+          a stated share of the size (80% when it states none), leave every other character at full size, and keep the
+          words of the text in the extracted text.
+        tags: [system]
+        justification: |
+          Small capitals are a mark of typeset documents (titles, contents levels, terms); without them authors would
+          type capitals of two sizes by hand, which breaks the text for search and for readers of the file.
+        children:
+          - PrintMark-Theming-SmallCaps
+          - PrintMark-Layout-SmallCaps
+        tests:
+          - PrintMarkLibrary_SmallCaps_Styles_DrawCapitalsAtTheStatedSize
+
+      - id: PrintMark-Lib-SmallCaps-Wrapping
+        title: >-
+          The library shall break the lines of a paragraph in small capitals by the width at which the capitals are
+          drawn, so that no line passes the right edge of the content and a justified line ends at it.
+        tags: [system]
+        justification: |
+          A line that was measured in one size and drawn in another leaves the margin; the line breaks must agree with
+          the drawing.
+        tests:
+          - PrintMarkLibrary_SmallCapsWrapping_Paragraph_NeverExceedsTheMargin
+
+      - id: PrintMark-Lib-KeepSpaceAtTop
+        title: >-
+          The library shall keep the space before a block of a style that asks for it above the block when the block
+          stands at the top of a page, and drop that space at the top of a page for a style that does not ask.
+        tags: [system]
+        justification: |
+          The space above a chapter title is part of its look; it must not depend on whether the title falls at the top
+          of a page, where the space was always dropped.
+        children:
+          - PrintMark-Theming-KeepSpaceAtTop
+          - PrintMark-Layout-KeepSpaceAtTop
+        tests:
+          - PrintMarkLibrary_KeepSpaceAtTop_Headings_KeepTheirSpaceAtTheTopOfAPage
+
+      - id: PrintMark-Lib-FidelityPolishDefaults
+        title: >-
+          The library shall produce the same file, byte for byte, for a theme that states the connector style glyph, a
+          leader without a spacing, a row gap of 0, the normal font variant with the default size of small capitals, and
+          keep-space-at-top false at their default values as for a theme that states none of them.
+        tags: [system]
+        justification: |
+          Existing documents must not change when the settings exist; stating a default must be the same as saying
+          nothing, so that a theme can be written in full without changing a page.
+        children:
+          - PrintMark-Layout-FidelityPolishDefaults
+        tests:
+          - PrintMarkLibrary_FidelityPolish_DefaultsRestated_IsByteIdenticalToNoKeys
+          - PrintMarkLibrary_TocConnectorLine_DefaultsRestated_IsByteIdenticalToNoKeys
+          - PrintMarkLibrary_TocLeaderSpacing_DefaultsRestated_IsByteIdenticalToNoKeys
+          - PrintMarkLibrary_StackedRowGap_DefaultsRestated_IsByteIdenticalToNoKeys
+          - PrintMarkLibrary_SmallCaps_DefaultsRestated_IsByteIdenticalToNoKeys
+          - PrintMarkLibrary_KeepSpaceAtTop_DefaultsRestated_IsByteIdenticalToNoKeys
+
+      - id: PrintMark-Lib-FidelityPolishWrongValues
+        title: >-
+          The library shall report every wrong value of the keys of the connector style, the leader spacing, the row
+          gap, the font variant, the small capitals size, and the space kept at the top as an error with the code PM0012
+          and the file and line of the value, and a key that a style does not take as a warning with the code PM0013.
+        tags: [system]
+        justification: |
+          The author of a theme must find the line to correct, and a theme with a wrong value must not be compiled as if
+          it were right.
+        tests:
+          - PrintMarkLibrary_FidelityPolish_WrongValues_AreReportedWithFileAndLine

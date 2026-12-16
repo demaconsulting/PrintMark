@@ -177,12 +177,11 @@ destination inside the document.
   cover or contents template show the header and footer of the template it inherits (`header: inherit`); a theme that
   does not use these keys is drawn exactly as before.
 - **Contents and text transform**: a theme can print the table of contents and the lists of figures and tables without
-  page labels, put a glyph before the entries of chosen levels, and offset each level by its own length; a project can
-  leave the headings of a content, signatories, or revisions part out of the contents (`toc: false`); and a style can
-  draw its text in capitals or lower case (`text-transform`), which changes the text that is measured, drawn, and
-  extracted (an inline code span follows the text around it) but never code blocks, numbers, page labels, or the
-  outline. A theme and a project that do not use these keys are
-  drawn exactly as before.
+  page labels, put a glyph (or drawn hairlines) before the entries of chosen levels, and offset each level by its own
+  length; a project can leave the headings of a content, signatories, or revisions part out of the contents
+  (`toc: false`); and a style can draw its text in capitals or lower case (`text-transform`), which changes the text
+  that is measured, drawn, and extracted (an inline code span follows the text around it) but never code blocks,
+  numbers, page labels, or the outline. A theme and a project that do not use these keys are drawn exactly as before.
 - **Table options**: a theme can draw a table with the frame and the lines between its columns only
   (`borders: vertical`), give the frame a color of its own (`outer-border-color`), align the text of the cells at the
   top, middle, or bottom of the row (`valign`), pad each side separately (`padding` with four numbers), start the
@@ -190,15 +189,15 @@ destination inside the document.
   (`width: 80%`). A theme that states none of these, or states them at their defaults, produces the same file byte for
   byte, which the tests prove for the tables of the text, the signatories, and the revision history.
 - **Text fidelity**: a theme can add extra space after every character of a style (`letter-spacing`, in points or ems;
-  every width of the layout includes it and the file sets the character spacing around the spaced run only, so the
-  lines of a code block are never spaced, a code span in running text follows the spacing of the line that holds it,
-  and the text a reader extracts is unchanged), start the title of a numbered heading and of a contents
-  entry at a stated distance from its number (`heading-numbers.gap`, `navigation.toc.number-gap`, a list gives one
-  distance for each level; a heading title never comes closer than the number and one space, a contents title never
-  closer than the widest number of its level plus 0.6 em, and a long title hangs in that column), set code spans at an
-  absolute size or a scale, in a color, and on a panel in Markdown content (`styles.inline-code`; a code span keeps the
-  panel of the character style around it when the theme states none), give the paragraphs of list items their
-  own line height (`styles.list.line-height`), and state the space between the rule of a header or footer and the body
+  every width of the layout includes it and the file sets the character spacing around the spaced run only, so the lines
+  of a code block are never spaced, a code span in running text follows the spacing of the line that holds it, and the
+  text a reader extracts is unchanged), start the title of a numbered heading and of a contents entry at a stated
+  distance from its number (`heading-numbers.gap`, `navigation.toc.number-gap`, a list gives one distance for each
+  level; a heading title never comes closer than the number and one space, a contents title never closer than the widest
+  number of its level plus one space, and a long title hangs in that column), set code spans at an absolute size or a
+  scale, in a color, and on a panel in Markdown content (`styles.inline-code`; a code span keeps the panel of the
+  character style around it when the theme states none), give the paragraphs of list items their own line height
+  (`styles.list.line-height`), and state the space between the rule of a header or footer and the body
   (`rule.content-gap`). A theme that states none of these, or states them at their defaults, produces the same file byte
   for byte, which the tests prove (a heading gap that states no more than the number needs places the title where it is
   without a gap; the number of such a heading is drawn as a column of its own, so that case is proved by position).
@@ -220,6 +219,20 @@ destination inside the document.
   whole, and one that is taller than a page continues where it stops fitting without losing a row), and the empty text
   of a group can be aligned and inset in the block or between two columns. A theme that states none of this lays out
   the signers as the table it always had, byte for byte.
+- **Fidelity polish**: six more settings of a theme, each with a default that is the output of before. The contents can
+  draw the connector of its entries as hairlines instead of a glyph (`navigation.toc.connector` with `style: line`, a
+  `width`, and a `length`: a stem from the entry above to a tick before the number, drawn as rectangles that are
+  artifacts), and set the distance between the dots of its leader (`navigation.toc.leader` as a map with a `glyph` and a
+  `spacing`, which ends the leader of every entry at one place); a stated `number-gap` is never narrower than the widest
+  number and one space (the one change of existing output: a theme that stated a gap between that and the old 0.6 em
+  gets a narrower column). The stacked signatories can open the rows of a signer (`signatories.row-gap`, never above the
+  first row, and nothing for a row that is left out). A text style or a character style can draw its lower case letters
+  as capitals of a smaller size (`font-variant: small-caps`, `small-caps-size`, 80% by default): the capitals are
+  measured and drawn at the size that they have, so lines break by what is drawn, and the text that a reader extracts
+  has capitals, as for `text-transform`. A text style can keep the space before a block when the block is at the top of
+  a page (`keep-space-at-top`), where it was always dropped. A theme that states none of these, or states them at their
+  defaults, produces the same file byte for byte, which the tests prove; a wrong value is an error (`PM0012`) and a key
+  that a style does not take is a warning (`PM0013`), each with the file and the line.
 - **Accessibility**: everything drawn is tagged content or an artifact, headings follow the outline, and the title and
   language are always set; the result is checked with the accessibility checker of PdfKit (the PDF/UA checks that
   PdfKit implements, with the pass condition "no finding"), which finds common problems and is not a conformance

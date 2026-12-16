@@ -31,7 +31,9 @@ source file:
 | --- | --- |
 | `Theme.cs` | `PageSetup` (`Width`, `Height`, `Margins`; derived `ContentWidth`, `ContentHeight`) and `Insets` |
 | `Theme.cs` | `TextStyle` (`Family`, `Size`, `Bold`, `Italic`, `Color`, `LineHeight`, `Transform`, `LetterSpacing`) |
+| `Theme.cs` | `TextStyle.SmallCaps` and `TextStyle.SmallCapsSize` (small capitals, 0.8 of the size by default) |
 | `Theme.cs` | `BlockStyle` (`Text`, spacing, `Alignment`, heading page rules, `Indent` for the `toc-N` styles) |
+| `Theme.cs` | `BlockStyle.KeepSpaceAtTop` (keeps the space before a block at the top of a page) |
 | `Theme.cs` | `CodeStyle` (`Text`, `Background`, `Padding`, spacing, `Tokens`, `HighlightFill`, line numbers, label) |
 | `Theme.cs` | `TokenColors` (a color for each kind of token; null means the code text color) |
 | `Theme.cs` | `AdmonitionStyle` (`Fill`, `Border`, `Bar`, `Title`, `TitleColor`) with the default styles and aliases |
@@ -45,8 +47,10 @@ source file:
 | `TableStyle.cs` | `TableStyle` (cell text, header, stripes, lines, padding, width, caption, and the options) |
 | `TableStyle.cs` | `CaptionStyle`, `TableBorders`, `StripeStart`, and `CaptionPosition` |
 | `FigureStyle.cs` | `FigureStyle` (`Align`, `MaxHeight`, `CaptionPosition`, `Number`, `Label`, spacing, `Dpi`) |
-| `NavigationStyle.cs` | `NavigationStyle` with `BookmarkStyle`, `TocStyle` (with `NumberGap`), and `TocConnector` |
+| `NavigationStyle.cs` | `NavigationStyle` with `BookmarkStyle` and `TocStyle` (with `NumberGap` and `LeaderSpacing`) |
+| `NavigationStyle.cs` | `TocConnector` (`Glyph`, `Color`, `Levels`, `Style`, `Width`, `Length`), `TocConnectorStyle` |
 | `SignatoryStyle.cs` | `SignatoryStyle` with `SignatoryGroup`, `SignatoryColumn`, `SignatoryLine`, and `AnchorStyle` |
+| `SignatoryStyle.cs` | `SignatoryStyle.RowGap` (the space between the row templates of one signer, stacked layout) |
 | `SignatoryStyle.cs` | `SignatoryLayout`, `SignatoryLineStyle`, and `SignatoryEmptyText` |
 | `SignatoryStyle.cs` | `SignatoryLineToken` (the line token of a row template) and `SignatoryLineKind` |
 | `SignatoryStyle.cs` | `RevisionStyle` with `RevisionColumn` |
@@ -81,16 +85,33 @@ Defaults. A theme that says nothing has the style that every theme starts from:
   the letter spacing of the body style, as they follow its text transform. The inline code style has no absolute size
   and no color (it is 0.9 times the size of the text around it, in the color of that text), the list style has no line
   height of its own (the paragraphs of its items have the line height of the body), and the contents style has no number
-  gap (the column of the numbers is as wide as the widest number of the level and 0.6 em).
+  gap (the column of the numbers is as wide as the widest number of the level and 0.6 em; a gap that a theme states is
+  never less than the widest number and one space, which the layout applies), and no leader spacing (`LeaderSpacing` is
+  null: the leader character and one space).
+- **Connector**: a `TocConnector` is a glyph connector unless it says otherwise (`Style` is `TocConnectorStyle.Glyph`,
+  `Width` 0.5 points, `Length` null). A drawn connector (`TocConnectorStyle.Line`) has an empty `Glyph`, a `Width` in
+  points, and a `Length` in points that is null for the size of the entry; the style, the width, and the length take
+  part in the equality and in the hash code of the connector (the width and the length rounded to millionths of a point,
+  and a null length differing from every length), next to the glyph, the color, and the levels.
+- **Small capitals**: off on every text style (`TextStyle.SmallCaps` is false) with the size of the capitals at 80
+  percent of the size of the text (`SmallCapsSize`, `TextStyle.DefaultSmallCapsSize`); both are members of the value of
+  the style, kept separately so that a style that only switches the variant on inherits a size that its base stated. The
+  default table and caption styles and the default contents styles follow the body text style, so they carry its small
+  capitals as they carry its transform and its letter spacing. A `SpanStyle` leaves both unset (`SmallCaps` and
+  `SmallCapsSize` are null, the size a plain multiple of the size of the span and not a `SizeSpec`), so a character
+  style inherits the text around it; a `SmallCaps` of false resets.
+- **Kept space at the top**: off on every block style (`BlockStyle.KeepSpaceAtTop` is false), so the space before a
+  block is dropped at the top of a page as before. The title of a contents follows the setting of the first heading
+  style (it starts from `h1`), the entries of a contents do not.
 - **Signatories**: groups for authors, reviewers (not shown when empty), and approvers; five columns; white anchors in
   the form `\s{n}\` and `\d{n}\`; no signature fields; the table layout; the four built-in row templates of the stacked
-  layout (`{signature-line} {date-line}`, `{name}`, `{role}`, `{company}`) in the body style, 14 points between signers;
-  rule lines with the length 160 and the drop 1.5 points; and an empty text that fills the width with the alignment of
-  the empty style (`SignatoryEmptyText.Default`). `SignatoryLineToken.TryParse` is the one reader of a line token such
-  as `signature-line:44ch`: the name, and an optional length that is a whole number of characters (1 to 200, with `ch`)
-  or an absolute length (1 to 2000 points, with `pt`, `mm`, `cm`, `in`, or no unit); it tells a name that is not a line
-  (not a token) from a wrong length (a problem text and no token), so that the binder and the layout read a token the
-  same way.
+  layout (`{signature-line} {date-line}`, `{name}`, `{role}`, `{company}`) in the body style, 14 points between signers
+  and no gap between the row templates of one signer (`RowGap` is 0); rule lines with the length 160 and the drop 1.5
+  points; and an empty text that fills the width with the alignment of the empty style (`SignatoryEmptyText.Default`).
+  `SignatoryLineToken.TryParse` is the one reader of a line token such as `signature-line:44ch`: the name, and an
+  optional length that is a whole number of characters (1 to 200, with `ch`) or an absolute length (1 to 2000 points,
+  with `pt`, `mm`, `cm`, `in`, or no unit); it tells a name that is not a line (not a token) from a wrong length (a
+  problem text and no token), so that the binder and the layout read a token the same way.
 - **Character styles**: none (`Spans` is empty), so a span names a class that is not defined unless a theme defines it.
   A `SpanStyle` that states nothing changes nothing: every value is unset and is inherited from the text around the
   span. A `SizeSpec` is an absolute number of points or a multiple of a reference that layout knows only when the text
@@ -123,11 +144,10 @@ the hash code agrees with the equality: it hashes the entries of every named col
 `Spans`, `Constants`, `Fonts`, and `Styles`) without regard to their order, not only their number, so that two themes
 with the same content hash alike (unequal themes may hash alike; only equal themes must). `SignatoryStyle` and
 `RevisionStyle` do the same for their columns and groups; `SignatoryStyle` also copies its row templates and
-`SignatoryEmptyText` copies the two columns that bound its area (compared by content). Every member of
-`SignatoryStyle` and `SignatoryEmptyText` takes part in both the equality and the hash code, with the list members by
-content, and the lengths (row height, signer gap, and the insets) are rounded to millionths of a point before they are
-compared and hashed (`ThemeCollections.Normalize`), so that values that differ by floating-point noise are equal and
-hash alike.
+`SignatoryEmptyText` copies the two columns that bound its area (compared by content). Every member of `SignatoryStyle`
+and `SignatoryEmptyText` takes part in both the equality and the hash code, with the list members by content, and the
+lengths (row height, signer gap, row gap, and the insets) are rounded to millionths of a point before they are compared
+and hashed (`ThemeCollections.Normalize`), so that values that differ by floating-point noise are equal and hash alike.
 
 #### Key Methods
 

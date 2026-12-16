@@ -16,7 +16,8 @@ The subsystem has eleven units. In the order in which data flows through them:
   slant (`FontFace`), measures text (with kerning when the theme asks for it), tells which characters a face can show,
   and replaces the characters it cannot show.
 - **LineBreaker**: breaks styled inline text into lines that fit a width, with optional justification, measures the
-  natural widths of text, and wraps preformatted and highlighted text (code).
+  natural widths of text, wraps preformatted and highlighted text (code), and cuts text of small capitals into the
+  pieces that are drawn (`SmallCaps.Split`).
 - **BlockLayouter**: turns the blocks of a document into rows (`FlowRow`): one row per line, with positions inside the
   content area, panels, bars, rules, spacing, the rules for where a page may break, the structure element each line
   belongs to, and the navigation marks of headings and captions. It covers text, lists, quotations, code (with line
@@ -89,22 +90,32 @@ layers, header, and footer with the fields of the page filled in (the rule of a 
 and rule inside its inset, and the cells aligned as the template says). A document with a generated table of contents or
 list is laid out again with the page numbers that the last pass printed until they are the real ones. The generated
 table of contents lists the headings of every part that is in the contents (a part with `toc: false` is left out of the
-list only), and may print without page labels, with a connector glyph, and with an offset of its own for each level. A
-table can be a percentage of the content width, have the vertical border mode with a frame color of its own, pad each
-side separately, start its stripes at the first body row, and align the text of its cells at the top, middle, or bottom
-of the row; none of this changes a table whose style does not say it. Text can carry a letter spacing, which every width
-of the layer includes (see *BlockLayouter Design* and *LineBreaker Design*); the lines of a code block are never spaced,
-while a code span in running text follows the spacing of the line that holds it; headings may hang their titles in a
-column after their numbers; code spans (which can have a size, a color, and a background panel; inline code occurs only
-in Markdown content, not in the page furniture or the layers, which take no Markdown), lists (whose paragraphs and empty
-item rows have a line height of their own), and the space between a header or footer rule and the body have settings of
-their own; the header and footer of a page template with styles of its own are set with those styles; text can carry
-character styles written as spans (a line of runs in several styles in a paragraph, a header or footer cell, a text
-layer, or a signatory text, see *BlockLayouter Design* and *PageLayerPainter Design*); the signers of a part or a layer
-can be laid out as stacked blocks of rows with signature and date lines instead of a table (a layer whose box has a
-height keeps only whole signer blocks, see *PageLayerPainter Design*), and the empty text of a group has an area and an
-alignment (see *BlockLayouter Design*); and a theme that states none of them, or states them at their defaults, lays out
-every page as before.
+list only), and may print without page labels, with a connector (a glyph, or a stem and a tick drawn as hairlines that
+join the row above, so that the entries of a level hang from one continuous line), with a leader whose characters are a
+stated distance apart (a spacing of 0 sets them solid, and they end at the same place on every entry), with a number
+column that a stated gap makes as wide as the gap but never narrower than the widest number and one space, and with an
+offset of its own for each level. A table can be a percentage of the content width, have the vertical border mode with a
+frame color of its own, pad each side separately, start its stripes at the first body row, and align the text of its
+cells at the top, middle, or bottom of the row; none of this changes a table whose style does not say it. Text can carry
+a letter spacing, which every width of the layer includes (see *BlockLayouter Design* and *LineBreaker Design*); a style
+can draw the lower case letters of its text as small capitals, which one function of the line breaker
+(`SmallCaps.Split`) cuts into pieces of two sizes that every site that makes segments (the line breaker, the stacked
+signer rows with lines, and the cells of the header and footer) measures and draws as they are, so that a line, a
+column, or a cell fits what is drawn; a style can keep the space before its block at the top of a page
+(`FlowRow.TopSpace`, which the paginator counts when it fills a page and when it aligns the content of a page, and uses
+in place of the space that it drops there); and the stacked signer rows can be set apart by a row gap. Text layers go
+through the line breaker with the variant of their style. The lines of a code block are never spaced, while a code span
+in running text follows the spacing of the line that holds it; headings may hang their titles in a column after their
+numbers; code spans (which can have a size, a color, and a background panel; inline code occurs only in Markdown
+content, not in the page furniture or the layers, which take no Markdown), lists (whose paragraphs and empty item rows
+have a line height of their own), and the space between a header or footer rule and the body have settings of their own;
+the header and footer of a page template with styles of its own are set with those styles; text can carry character
+styles written as spans (a line of runs in several styles in a paragraph, a header or footer cell, a text layer, or a
+signatory text, see *BlockLayouter Design* and *PageLayerPainter Design*); the signers of a part or a layer can be laid
+out as stacked blocks of rows with signature and date lines instead of a table (a layer whose box has a height keeps
+only whole signer blocks, see *PageLayerPainter Design*), and the empty text of a group has an area and an alignment
+(see *BlockLayouter Design*); and a theme that states none of them, or states them at their defaults, lays out every
+page as before.
 
 Nested content (lists, quotations, and admonitions) is moved in from the left by an indent that is reduced when the
 nesting has used up the width, so that content stays between the margins however deeply it is nested and never extends

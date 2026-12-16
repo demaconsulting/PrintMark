@@ -21,18 +21,18 @@ No setup beyond the standard test runner. The tests need no files: theme text is
 #### Acceptance Criteria
 
 All scenarios below pass on every target framework. A tree that gives a theme other than the built-in look when it says
-nothing, a value that is not bound or that changes a value that was not named, a wrong value that is accepted or that
-is reported without its source and line or that does not keep the built-in value, an unknown key that is not reported
-with the closest key, a free-form key that is reported, a key of a later release that is an error or that is not
-ignored, a known key that is lost because another key is unknown, an inheritance cycle or an unknown parent that is not
-reported, or a problem of an inherited template that is reported once for each template that inherits it, a class that
-a text names and that is not defined that is not reported once for each text (also for two texts on one line), a
-signatory option or a rule gap whose default, accepted values, layer precedence, or recovery from a wrong value (one
-error with its file and line, and the default in effect) differ from the requirement, a character style whose
-background does not tell a color, `none`, and nothing apart or whose unknown font is not `PM0018`, a constant
-that is bound wrongly (not flattened, not kept as text), a bad constant name or a constants section that is not a map
-and is not reported with its file and line, or an alignment that does not follow the precedence of cell, row, `all`,
-and header or footer, or a bad alignment that is not reported, is a failure.
+nothing, a value that is not bound or that changes a value that was not named, a wrong value that is accepted or that is
+reported without its source and line or that does not keep the built-in value, an unknown key that is not reported with
+the closest key, a free-form key that is reported, a key of a later release that is an error or that is not ignored, a
+known key that is lost because another key is unknown, an inheritance cycle or an unknown parent that is not reported,
+or a problem of an inherited template that is reported once for each template that inherits it, a class that a text
+names and that is not defined that is not reported once for each text (also for two texts on one line), a signatory
+option or a rule gap, drawn connector, leader, row gap, small capitals, or kept-space key whose default, accepted
+values, layer precedence, or recovery from a wrong value (one error with its file and line, and the default in effect)
+differ from the requirement, a character style whose background does not tell a color, `none`, and nothing apart or
+whose unknown font is not `PM0018`, a constant that is bound wrongly (not flattened, not kept as text), a bad constant
+name or a constants section that is not a map and is not reported with its file and line, or an alignment that does not
+follow the precedence of cell, row, `all`, and header or footer, or a bad alignment that is not reported, is a failure.
 
 #### Test Scenarios
 
@@ -200,6 +200,27 @@ and header or footer, or a bad alignment that is not reported, is a failure.
 - `ThemeBinder_Bind_TocNumberGap_ScalarListAndInvalid` (`PrintMark-ThemeBinder-TocNumberGap`): a length and a list bind,
   the key stays unset when it is not written, and `10%`, `1.5em`, `-1`, `500`, text, and an empty list are each one
   `PM0012` error at the line of the value with the gap unset.
+- `ThemeBinder_Bind_TocConnectorLine_ReadsStyleWidthLengthAndDefaults` (`PrintMark-ThemeBinder-TocConnectorLine`):
+  `style: line` with a color, a width of 1 point, a length of 8 points, and the levels `[3, 2]` binds as a line
+  connector with an empty glyph and the levels 2 and 3; `style: line` alone has the width 0.5 and no length; `0.5mm` and
+  `0.25in` bind in points; the ends 0.1 and 5 (width) and 1 and 100 (length) bind; and `style: glyph` written out is
+  equal to the connector of a map without a style (the glyph style with the width 0.5 and no length).
+- `ThemeBinder_Bind_TocConnectorLine_InvalidValues_ReportPm0012WithFileAndLine`: a style of `other` (with and without a
+  glyph, message "'style' of a connector must be glyph or line."), a style that is a list, `style: glyph` without a
+  glyph, a glyph with `style: line`, a width and a length with the glyph style, a width of 0.09 and 5.1, a length of 0.9
+  and 101, a width and a length of `50%` and `1em` (message "must be an absolute length"), a width that is text, a color
+  that is not one, and a level of 7 are each one `PM0012` error at the line of the connector with no connector bound.
+- `ThemeBinder_Bind_TocConnectorLine_SeveralWrongMembers_ReportEachOne`: a line connector with a glyph, a width of 9,
+  and a length of 0 gives three `PM0012` errors at three lines (one for each member) and no connector.
+- `ThemeBinder_Bind_TocLeader_ScalarAndMapForms_ReadGlyphAndSpacing` (`PrintMark-ThemeBinder-TocLeader`): a theme that
+  says nothing has the dot and no spacing; one character, a space (none), a map with a glyph and a spacing of 2 points,
+  a map with a spacing of 0 (the dot), a map with only a glyph (no spacing), 50 points, `0.1in`, and `3mm` bind; a
+  character in a higher layer replaces the map of a lower layer, so the spacing is the default again.
+- `ThemeBinder_Bind_TocLeader_InvalidValues_ReportPm0012WithFileAndLine`: a glyph of two characters or empty (in or
+  outside a map), a list, and a spacing of 51, -1, `50%`, `2em`, text, and a list are each one `PM0012` error at the
+  line of the value; a wrong glyph keeps the dot, a wrong spacing keeps the glyph that was written and no spacing.
+- `ThemeBinder_Bind_TocLeader_UnknownKey_IsWarningPm0013WithFileAndLine`: a map with a key `gap` is one `PM0013` warning
+  at its line and the glyph and the spacing next to it are bound.
 - `ThemeBinder_Bind_InlineCode_FamilySizeScaleColorAndBackground` (`PrintMark-ThemeBinder-InlineCodeStyle`): the family
   of `code` is the family of inline code, `inline-code` wins over it whatever the order of the keys and sets a size, a
   color, and a background, a scale alone binds with no size, `background: none` removes the panel, an unrelated theme
@@ -288,6 +309,41 @@ and header or footer, or a bad alignment that is not reported, is a failure.
 - `ThemeBinder_Bind_SignerGap_AbsoluteLengthWithRange_DefaultLayersAndInvalid` (`PrintMark-ThemeBinder-SignerGap`): 14
   points by default; `10`, `0.5in`, `0`, `200`, `1cm`, and `5mm` bind in points; a higher layer wins; `-1`, `201`,
   `12em`, `5%`, text, and a list are each one `PM0012` error at their file and line with 14 points in effect.
+- `ThemeBinder_Bind_SignatoryRowGap_AbsoluteLengthWithRange_DefaultLayersAndInvalid`
+  (`PrintMark-ThemeBinder-SignatoryRowGap`): no gap by default; `6`, `0.5in`, `0`, `200`, `1cm`, `5mm`, and `12pt` bind
+  in points; a higher layer wins; `-1`, `200.5`, `12em`, `5%`, text, and a list are each one `PM0012` error at their
+  file and line with no gap in effect.
+- `ThemeBinder_Bind_SmallCaps_ReadsFontVariantAndSizeOnEveryAcceptingStyle` (`PrintMark-ThemeBinder-SmallCaps`): the
+  variant and the size (in percent and in ems, with the ends 50% and 100%) bind on the body, headings, the contents
+  title and levels, a custom style, the furniture, the table, and the caption; a heading that writes only a size has the
+  variant off, a style that writes only the variant has the size 0.8, `normal` switches the variant off, and the
+  contents levels that write none follow the body.
+- `ThemeBinder_Bind_SmallCaps_InvalidValues_ReportPm0012WithFileAndLine`: a variant of `capitals`, `3`, and a list, and
+  a size of 49%, 101%, 0.49em, 1.01em, `8pt`, `0.8`, text, and a list are each one `PM0012` error on a heading and on
+  the table at their lines (two errors, no other diagnostic), the heading keeps the built-in look and the table keeps
+  the small capitals of the body.
+- `ThemeBinder_Bind_SmallCaps_OnBodyOnly_TableAndCaptionFollowTheBody`: a body with small capitals of 75% gives the
+  table and the caption the same, a table or caption that states another key keeps them, a table that says `normal` has
+  none while the caption follows the body, and the built-in table and caption have none.
+- `ThemeBinder_Bind_SmallCaps_OnCodeQuoteListRuleLinkAndInlineCode_IsUnknownKey`: both keys on the six styles are one
+  unknown key each at the line of the style (twelve `PM0013` warnings), the code style keeps the built-in values, and
+  the body that writes a size has it.
+- `ThemeBinder_Bind_SmallCaps_OnSpans_ReadsSwitchAndSize`: a class with the variant and 75% binds both, `normal` binds
+  false, a class with only a size binds only the size, and a class without the keys has both unset; a variant of
+  `capitals` and sizes of `12pt`, 40%, and 1.5em are each one `PM0012` error at their line that leaves the class with
+  its other values.
+- `ThemeBinder_Bind_KeepSpaceAtTop_ReadsSwitchOnBlockStyles` (`PrintMark-ThemeBinder-KeepSpaceAtTop`): the setting binds
+  on the body, the first heading (with its space before), a contents level, and a custom style, `false` on a heading
+  binds, the contents title follows the first heading unless it states its own, a style that writes nothing has it off,
+  and the built-in styles have it off.
+- `ThemeBinder_Bind_KeepSpaceAtTop_InvalidAndUnsupportedPlaces_Report`: a value of `maybe` and `1` are two `PM0012`
+  errors at their lines that keep the setting off, the key on the caption, code, quote, list, rule, and link styles is
+  one `PM0013` warning each at its line and is not applied, and there is no other diagnostic.
+- `ThemeBinder_Bind_FidelityKeys_RestatedDefaults_EqualTheThemeWithoutThem` (all five): a theme that writes the dot as a
+  leader map, no connector, a row gap of zero, the variant `normal`, the size 80% (and 0.8em), and no kept space on the
+  body, a heading, the contents title and a level, the table, the caption, and the furniture binds with no diagnostic to
+  a navigation, signatories, body, headings, table, caption, and contents styles that are equal to those of a theme that
+  writes none of the keys.
 - `ThemeBinder_Bind_SignatoryLineStyle_RuleOrUnderscore_DefaultLayersAndInvalid`
   (`PrintMark-ThemeBinder-SignatoryLineStyle`): `rule` by default, `underscore` and `rule` bound, `dashed`, `5`, and a
   list each one `PM0012` error with `rule` in effect.

@@ -306,4 +306,61 @@ public class NavigationSubsystemTests
         });
         Assert.Empty(pdf.AccessibilityIssues);
     }
+
+    /// <summary>
+    ///     End to end: a theme file that states a drawn connector, a tight leader, and a number gap of 0 shapes the contents of
+    ///     a compiled project: a hairline stem and tick before each second level entry (and no glyph), the dots of the leader
+    ///     one dot advance apart, and each title one space after the widest number of its level; and the entries stay links.
+    /// </summary>
+    [Fact]
+    public void NavigationSubsystem_Compile_TocConnectorLeaderAndNumberGap_FromThemeFile_ShapeTheContents()
+    {
+        // Arrange
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.WriteText("a.md", "# Alpha Grove\n\nText.\n\n## Beta Row\n\nText.\n\n## Gamma Row\n\nText.\n");
+        folder.WriteText(
+            "t.theme.yaml",
+            "printmark-theme: 1\nheading-numbers: {enabled: true}\nnavigation:\n  toc:\n    depth: 2\n    leader: {glyph: \".\", spacing: 0}\n    connector: {style: line, width: 1pt, length: 8pt}\n    number-gap: 0\n");
+        folder.WriteText("printmark.yaml", "printmark: 1\ntheme: [t.theme.yaml]\nparts:\n  - {id: toc, kind: toc}\n  - {id: body, files: [a.md], start: next}\n");
+
+        // Act
+        var project = PrintMarkProject.Load(folder.Scope, "printmark.yaml");
+        var bytes = new PrintMarkCompiler(new CompileOptions { CompressStreams = false }).Compile(project, out var result);
+
+        // Assert
+        Assert.False(project.HasErrors);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        using var pdf = PdfReadback.Open(bytes);
+        Assert.Empty(pdf.AccessibilityIssues);
+        Assert.DoesNotContain('└', pdf.Text(0));
+
+        // One tick (8 points long, 1 point thick) and one stem before each of the two second level entries, at the indent of 14
+        var ticks = pdf.Rectangles(0).Where(r => Math.Abs(r.Width - 8) < 0.01 && Math.Abs(r.Height - 1) < 0.01).ToList();
+        var stems = pdf.Rectangles(0).Where(r => Math.Abs(r.Width - 1) < 0.01 && r.Height > 1.5).ToList();
+        Assert.Equal(2, ticks.Count);
+        Assert.Equal(2, stems.Count);
+        Assert.All(ticks.Concat(stems), r => Assert.Equal(72 + 14, r.Left, 0.01));
+
+        // The titles start one space after their numbers (1.1 and 1.2 after 8 points of corner; 1 at the margin)
+        var letters = pdf.Letters(0);
+        var starts = new List<int>();
+        var text = new System.Text.StringBuilder();
+        foreach (var letter in letters)
+        {
+            starts.Add(text.Length);
+            text.Append(letter.Text ?? string.Empty);
+        }
+
+        PdfLetter First(string needle) => letters[starts.FindLastIndex(start => start <= text.ToString().IndexOf(needle, StringComparison.Ordinal))];
+        var font = DemaConsulting.PrintMark.Layout.FontLibrary.Default.Resolve("Liberation Sans", false, false);
+        var size = First("Beta Row").FontSize;
+        Assert.Equal(72 + 14 + 8, First("1.1").Origin.X, 0.05);
+        Assert.Equal(72 + 14 + 8 + font.Measure("1.1", size) + font.Measure(" ", size), First("Beta Row").Origin.X, 0.05);
+
+        // The dots of the leader (right of the longest title) are one advance apart
+        var dots = letters.Where(letter => letter.Text == "." && letter.Origin.X > 250 && Math.Abs(letter.Origin.Y - First("Gamma Row").Origin.Y) < 1).OrderBy(letter => letter.Origin.X).ToList();
+        Assert.True(dots.Count > 20);
+        Assert.All(dots.Zip(dots.Skip(1)), pair => Assert.Equal(font.Measure(".", size), pair.Second.Origin.X - pair.First.Origin.X, 0.02));
+        Assert.Equal(3, pdf.Links(0).Count);
+    }
 }

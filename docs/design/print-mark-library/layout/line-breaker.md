@@ -22,11 +22,17 @@ for code.
   (words, spaces, the pieces of a split word, and the natural widths) goes through `RunStyle.Measure`, which is the
   width of the text in the face plus the spacing of each of its characters (Unicode scalar values, `TextMeasure`), so a
   line that is full by the measured width is full by the drawn width, and justification distributes what is left of that
-  width.
+  width. The `SmallCaps` flag and `SmallCapsSize` of the style (the `font-variant` and `small-caps-size` of the style
+  that made the run, 0.8 by default) are part of the equality too, so runs that differ in them stay apart; `Measure`
+  itself stays the raw width of the text in the face, because the breaker splits small capitals into pieces first (see
+  `SmallCaps.Split`) and the pieces it measures and returns never carry the flag.
 - **`IInlineItem`**: marker interface of the input, implemented by `TextItem` (text in a style) and `ForcedBreak`.
 - **`LineSegment`**: text of one style on a line with its natural width.
 - **`TextLine`**: the segments of a line, its natural width, and `ExtraSpace` (points that justification adds to every
   space character). `Text`, `SpaceCount`, and `JustifiedWidth` are derived.
+- **`SmallCaps`** (an internal static class in the same file): the one place that decides which character of a text is
+  drawn as a small capital (see `SmallCaps.Split` below). `SmallCaps.Plain(style)` is the style of the pieces that are
+  not small capitals: the same style with the flag off and the size back at its default, so equal pieces compare equal.
 
 Internally the input is cut into pieces (parts of words, single spaces, forced breaks); a piece carries its measured
 width and whether a line may break after it.
@@ -53,18 +59,29 @@ blank lines); input in which every line is blank gives no lines at all; (5) when
 and except lines that end at a forced break and that has spaces gets `ExtraSpace = (width - natural width) / spaces`.
 Neighboring pieces with equal styles are merged into one segment.
 
+A word of a run with small capitals is cut into the pieces of `SmallCaps.Split` when it is flushed (at a space, a break
+opportunity, or the end of the item): every piece is measured at its own size, the pieces of one word form one
+unbreakable chunk, and only the last of them carries the break opportunity of the word, so that a line breaks after a
+hyphen or a dash and at a space (never inside the pieces of a word unless the word is wider than a line, where the
+pieces are split between text elements as any chunk is). The previous character of a word, which decides whether a
+dash is a break opportunity, is tracked per character, not per piece, so the dash after the small capitals of "well-"
+is a break opportunity. A space after a word of small capitals is measured and drawn in `SmallCaps.Plain(style)` (the
+full size), so that the spaces between words do not shrink with the capitals. Text without small capitals takes the
+unchanged path: one piece for a word, in the style of the run.
+
 Preconditions: `items` is not null and all text is showable by its face (callers substitute first). Postcondition: all
 characters of the input appear in order, except that white space is folded and trimmed; every line is no wider than
 `width` (plus a tolerance of 0.001 points) unless a single character alone is wider.
 
 ##### LineBreaker.NaturalWidths(items)
 
-Tokenizes the input like `Break` and measures two widths: the narrowest, the widest unbreakable chunk (the longest run
-of pieces between break opportunities, so the longest word or the longest chain of words joined by non-breaking spaces,
-with a zero-width space or a hyphen ending a chunk), and the widest, the width of the longest line that only the forced
-breaks end (a space counts only when a word follows on the line). Table layout uses the pair to size columns: below the
-narrowest width a word would have to be cut and above the widest width extra room is wasted. Input without text gives
-(0, 0). Preconditions: `items` is not null.
+Tokenizes the input like `Break` (small capitals included, so the pieces are the pieces that `Break` measures) and
+measures two widths: the narrowest, the widest unbreakable chunk (the longest run of pieces between break opportunities,
+so the longest word or the longest chain of words joined by non-breaking spaces, with a zero-width space or a hyphen
+ending a chunk), and the widest, the width of the longest line that only the forced breaks end (a space counts only when
+a word follows on the line). Table layout uses the pair to size columns: below the narrowest width a word would have to
+be cut and above the widest width extra room is wasted. Input without text gives (0, 0). Preconditions: `items` is not
+null.
 
 ##### LineBreaker.WrapPreformatted(text, style, width)
 
@@ -82,6 +99,27 @@ cuts it between elements; the rest of the line goes on the next line. When `wrap
 Neighboring elements of the same style are merged into one segment. Preconditions: `pieces` is not null and no piece
 has a line feed.
 
+##### SmallCaps.Split(text, style)
+
+Splits a text that is already transformed and showable into the pieces that small capitals are drawn with, and is the
+only place that decides which character becomes a small capital, so that every site that turns styled text into
+segments measures the piece that it draws: the line breaker, the stacked signer rows with lines (`BlockLayouter`), and
+the cells of the header and footer (`LayerPainters`). Manually built segments (numbers, leaders, page labels,
+markers, connector glyphs) are never split; they are measured and drawn unsplit. The rules:
+
+1. A style without the flag gives the text and the style as they are, as one piece (none for an empty text), so the
+   result for text without small capitals is exactly what it was.
+2. With the flag, a character becomes a small capital when it is a lower case letter whose invariant upper case
+   (`Rune.ToUpperInvariant`) is another character that the face can show; the piece is the upper case text at the size
+   of the style times `SmallCapsSize`. Every other character (capitals, digits, spaces, punctuation, `ß`, and a letter
+   whose capital the face lacks) stays as it is, at the full size. Characters are Unicode scalar values, so a surrogate
+   pair is never cut.
+3. No returned style carries the flag: the pieces are `SmallCaps.Plain(style)`, or that style with the small size, so
+   that the segments that reach the renderer are ordinary runs of one size, and neighbors of the same kind are merged
+   into one piece.
+
+Kerning pairs across the boundary of two pieces are not applied. Preconditions: `text` and `style` are not null.
+
 #### Error Handling
 
 Null arguments raise `ArgumentNullException`. There are no other error conditions: any text, any width (even smaller
@@ -89,11 +127,13 @@ than a character) gives a result.
 
 #### Dependencies
 
-- **FontLibrary**: `FontFace.Measure` for widths and `FontLibrary.IsBreakingWhitespace` for the white space rule.
+- **FontLibrary**: `FontFace.Measure` for widths, `FontFace.CanShow` for the capitals of small capitals, and
+  `FontLibrary.IsBreakingWhitespace` for the white space rule.
 - **PageLayout**: `StructureNode`, the link element in a run style.
-- **Theme**: the `Rgb` color type.
+- **Theme**: the `Rgb` color type and `TextStyle.DefaultSmallCapsSize`.
 
 #### Callers
 
-`BlockLayouter` (all text blocks and code, highlighted code), `TableLayouter` (natural widths of cell text), and
-`PageLayerPainter` (text of layers).
+`BlockLayouter` (all text blocks and code, highlighted code, and the stacked signer rows through `SmallCaps.Split`),
+`TableLayouter` (natural widths of cell text), `LayerPainters` (the cells of the header and footer through
+`SmallCaps.Split`), and `PageLayerPainter` (text of layers).

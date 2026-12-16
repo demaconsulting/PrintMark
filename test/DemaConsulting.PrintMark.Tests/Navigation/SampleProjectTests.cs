@@ -358,6 +358,97 @@ public class SampleProjectTests
     }
 
     /// <summary>
+    ///     Proves that the typeset handbook sample compiles strict-clean into an accessible file that shows the fidelity polish
+    ///     features together: the title of the contents in small capitals with the space above it kept at the top of the page
+    ///     (at the same place as the chapter titles that start their pages), the second level of the contents in small
+    ///     capitals of 82% the size, a hairline connector (a stem and a tick of 8 by 0.5 points, no glyph) before the entries
+    ///     of the second and third level, a solid leader of dots that touch one another and end together, the titles one space
+    ///     after the widest number of their level, a character style in small capitals in the text, and the rows of the
+    ///     signers 4 points apart.
+    /// </summary>
+    [Fact]
+    public void NavigationSubsystem_SampleProject_TypesetHandbook_ShowsTheFidelityPolishFeatures()
+    {
+        // Arrange
+        var samples = RequireSamples();
+        using var scope = Scope.Trusted();
+        var project = PrintMarkProject.Load(scope, Path.Join(samples, "typeset-handbook", "printmark.yaml"), new ProjectOverrides { Strict = true });
+
+        // Act
+        var bytes = new PrintMarkCompiler().Compile(project, out var result);
+
+        // Assert: strict-clean and accessible, with an outline
+        Assert.False(project.HasErrors);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        using var pdf = PdfReadback.Open(bytes);
+        Assert.Empty(pdf.AccessibilityIssues);
+        Assert.NotEmpty(pdf.Document.Outline.Descendants());
+
+        // Assert: the title of the contents is in capitals and the chapter titles start their pages at the same place
+        var contents = pdf.Letters(1);
+        var title = Find(contents, "CONTENTS");
+        Assert.All(title.Where(letter => letter.Text != "C"), letter => Assert.Equal(20 * 0.8, letter.FontSize, 0.01));
+        Assert.Equal(20, title[0].FontSize, 0.01);
+        var lampPage = Enumerable.Range(2, pdf.PageCount - 2).First(page => pdf.FoldedText(page).Contains("1 The Beacon Lamp", StringComparison.Ordinal));
+        var seasonsPage = Enumerable.Range(lampPage + 1, pdf.PageCount - lampPage - 1).First(page => pdf.FoldedText(page).Contains("2 The Seasons of the Pier", StringComparison.Ordinal));
+        double Baseline(int page, string text) => pdf.Document.Pages[page].MediaBox.Height - Find(pdf.Letters(page), text)[0].Origin.Y;
+        var kept = Baseline(1, "CONTENTS");
+        Assert.Equal(kept, Baseline(lampPage, "The Beacon Lamp"), 0.05);
+        Assert.Equal(kept, Baseline(seasonsPage, "The Seasons"), 0.05);
+        Assert.True(kept > 72 + 36, "the space above the title is kept");
+
+        // Assert: the second level of the contents is in capitals of 82% of the size of its text, the first and third level are not
+        var level2 = Find(contents, "DAILY ROUNDS");
+        Assert.Equal(10.5, level2[0].FontSize, 0.01);
+        Assert.Equal(10.5 * 0.82, level2[1].FontSize, 0.01);
+        Assert.All(Find(contents, "Reading the Lamp Log"), letter => Assert.Equal(10.5, letter.FontSize, 0.01));
+        Assert.All(Find(contents, "The Beacon Lamp"), letter => Assert.Equal(10.5, letter.FontSize, 0.01));
+
+        // Assert: ten entries have a connector (four of the second level at the indent of 14, six of the third at 28), drawn as an
+        // 8 by 0.5 point tick and a stem of the same thickness (the stem of an entry that another entry of its level follows runs on
+        // through the rows of its children), and no corner glyph is written
+        var rectangles = pdf.Rectangles(1);
+        var ticks = rectangles.Where(r => Math.Abs(r.Width - 8) < 0.01 && Math.Abs(r.Height - 0.5) < 0.01).ToList();
+        var stems = rectangles.Where(r => Math.Abs(r.Width - 0.5) < 0.01 && r.Height > 1).ToList();
+        Assert.Equal(10, ticks.Count);
+        Assert.Equal(13, stems.Count);   // ten stems of the entries, and the stems of 1.1 and 2.1 run through the three rows of their children
+        Assert.Equal(4, ticks.Count(r => Math.Abs(r.Left - (72 + 14)) < 0.01));
+        Assert.Equal(6, ticks.Count(r => Math.Abs(r.Left - (72 + 28)) < 0.01));
+        Assert.DoesNotContain('└', pdf.AllText);
+
+        // Assert: the titles start one space after the widest number of their level (the number gap of the theme is 0), after the
+        // 8 points of the connector, and the first level has no connector
+        var font = DemaConsulting.PrintMark.Layout.FontLibrary.Default.Resolve("Liberation Sans", false, false);
+        var space = font.Measure(" ", 10.5);
+        Assert.Equal(72 + 14 + 8 + font.Measure("1.1", 10.5) + space, Find(contents, "DAILY ROUNDS")[0].Origin.X, 0.05);
+        Assert.Equal(72 + 28 + 8 + font.Measure("1.1.1", 10.5) + space, Find(contents, "Reading the Lamp Log")[0].Origin.X, 0.05);
+        Assert.Equal(72 + font.Measure("1", 10.5) + space, Find(contents, "The Beacon Lamp")[0].Origin.X, 0.05);
+
+        // Assert: the leader of an entry is a run of dots one advance apart, and every one ends before the widest page label
+        var entryBaseline = Find(contents, "Reading the Lamp Log")[0].Origin.Y;
+        var dots = contents.Where(letter => letter.Text == "." && Math.Abs(letter.Origin.Y - entryBaseline) < 1 && letter.Origin.X > 250).OrderBy(letter => letter.Origin.X).ToList();
+        Assert.True(dots.Count > 20);
+        Assert.All(dots.Zip(dots.Skip(1)), pair => Assert.Equal(font.Measure(".", 10.5), pair.Second.Origin.X - pair.First.Origin.X, 0.02));
+        var lastDots = contents.Where(letter => letter.Text == ".").GroupBy(letter => Math.Round(letter.Origin.Y, 1)).Select(row => row.Max(letter => letter.Origin.X)).ToList();
+        Assert.True(lastDots.Count >= 10);
+        Assert.All(lastDots, x => Assert.Equal(lastDots[0], x, 0.02));
+
+        // Assert: the term of the text is drawn in capitals of 85% of the size
+        var term = Find(pdf.Letters(lampPage), "LENS RING");
+        Assert.All(term.Where(letter => letter.Text != " "), letter => Assert.Equal(10.5 * 0.85, letter.FontSize, 0.01));
+
+        // Assert: the rows of a signer are the height of a row and the row gap apart (13 and 4 points)
+        var last = pdf.PageCount - 1;
+        var signers = pdf.Letters(last);
+        // (the first signer is the only one whose name starts with the initial M)
+        var name = Find(signers, "M. ")[0].Origin.Y;
+        var role = Find(signers, "Beacon keeper")[0].Origin.Y;
+        var company = Find(signers, "Harbor Light Works")[0].Origin.Y;
+        Assert.Equal(13 + 4, name - role, 0.05);
+        Assert.Equal(13 + 4, role - company, 0.05);
+    }
+
+    /// <summary>
     ///     Finds the glyphs of the first occurrence of a text on a page.
     /// </summary>
     /// <param name="letters">The glyphs of the page, in drawing order.</param>

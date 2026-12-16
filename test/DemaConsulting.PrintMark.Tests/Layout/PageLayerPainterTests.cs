@@ -1546,4 +1546,161 @@ public class PageLayerPainterTests
         Assert.Equal(before, after);
         Assert.All(restated.Items.OfType<PlacedText>().SelectMany(item => item.Runs), run => Assert.Equal(0, run.LetterSpacing));
     }
+
+    /// <summary>
+    ///     The theme of the small capitals scenarios: small capitals in the furniture style and in a layer style of their own,
+    ///     a header with a text in each cell, and one class that resets the variant.
+    /// </summary>
+    private const string CapsTheme = """
+        styles:
+          furn: {size: 10, font-variant: small-caps}
+          note: {size: 10, font-variant: small-caps, small-caps-size: 60%}
+          spans:
+            label: {bold: true}
+            plain: {font-variant: normal}
+        page-templates:
+          default:
+            size: letter
+            margins: {top: 72, bottom: 72, left: 72, right: 72}
+            header:
+              all:
+                left: "Harbor Row {docnumber}"
+                center: "[Tag ]{.label}note [Fine]{.plain} end"
+                right: "p. {page}"
+        """;
+
+    /// <summary>
+    ///     Proves that the cells of a header whose style is small capitals are placed as several runs: the capitals at the small
+    ///     size and everything else at the full size, each run as wide as its text at its own size, the runs following each
+    ///     other without a gap, the line as wide as its runs, and the right cell still ending at the right edge. A span that
+    ///     resets the variant draws its text as written, and the weight of a span goes to both sizes.
+    /// </summary>
+    [Fact]
+    public void PageLayerPainter_Paint_HeaderCellsWithSmallCaps_PlaceSeveralRunsAtTheirOwnSizes()
+    {
+        // Arrange
+        var theme = TableTestSupport.BindTheme(CapsTheme, out var diagnostics);
+
+        // Act
+        var layout = Lay(theme, 1, ("docnumber", "hl-100"));
+        var lines = HeaderLines(layout.Pages[0]);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.DoesNotContain(layout.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.Equal(["HARBOR ROW HL-100", "TAG NOTE Fine END", "P. 1"], lines.Select(line => line.Text));
+
+        // Assert: the left cell is the capitals at 8 points between the pieces at 10, in order, with no gap
+        var left = lines[0];
+        Assert.Equal(["H", "ARBOR", " R", "OW", " ", "HL", "-100"], left.Runs.Select(run => run.Text));
+        Assert.Equal([10d, 8, 10, 8, 10, 8, 10], left.Runs.Select(run => run.Size));
+        Assert.All(left.Runs, run => Assert.Equal(run.Face.Measure(run.Text, run.Size), run.Width, 9));
+        for (var i = 1; i < left.Runs.Count; i++)
+        {
+            Assert.Equal(left.Runs[i - 1].X + left.Runs[i - 1].Width, left.Runs[i].X, 6);
+        }
+
+        Assert.Equal(left.Runs.Sum(run => run.Width), left.Bounds.Width, 6);
+        Assert.Equal(72, left.Bounds.X, 6);
+
+        // Assert: the middle cell has the bold label in both sizes, the capitals of the plain text, and the span that resets
+        var middle = lines[1];
+        Assert.Equal(["T", "AG", " ", "NOTE", " ", "Fine", " ", "END"], middle.Runs.Select(run => run.Text));
+        Assert.Equal([10d, 8, 10, 8, 10, 10, 10, 8], middle.Runs.Select(run => run.Size));
+        Assert.Equal([true, true, true, false, false, false, false, false], middle.Runs.Select(run => run.Face.Bold));
+        Assert.Equal(306, middle.Bounds.X + (middle.Bounds.Width / 2), 0.01);
+
+        // Assert: the right cell ends at the frame
+        var right = lines[2];
+        Assert.Equal(["P", ". 1"], right.Runs.Select(run => run.Text));
+        Assert.Equal(540, right.Bounds.Right, 0.01);
+    }
+
+    /// <summary>
+    ///     Proves that a footer cell whose style is small capitals is made the same way as a header cell, with the variant
+    ///     taken from the style of the cell, and that a cell without the variant is one run as before.
+    /// </summary>
+    [Fact]
+    public void PageLayerPainter_Paint_FooterCellWithSmallCaps_SplitsAndPlainFooterStaysOneRun()
+    {
+        // Arrange
+        const string template = "page-templates:\n  default:\n    size: letter\n    margins: {top: 72, bottom: 72, left: 72, right: 72}\n    footer:\n      all: {center: \"Pear tree {page}\"}\n";
+        var caps = TableTestSupport.BindTheme("styles:\n  furn: {size: 10, font-variant: small-caps, small-caps-size: 0.7em}\n" + template, out _);
+        var plain = TableTestSupport.BindTheme(template, out _);
+
+        // Act
+        var split = Lay(caps).Pages[0].Items.OfType<PlacedText>().Single(item => item.Role == ItemRole.Footer);
+        var whole = Lay(plain).Pages[0].Items.OfType<PlacedText>().Single(item => item.Role == ItemRole.Footer);
+
+        // Assert
+        Assert.Equal("PEAR TREE 1", split.Text);
+        Assert.Equal(["P", "EAR", " ", "TREE", " 1"], split.Runs.Select(run => run.Text));
+        Assert.Equal([10d, 7, 10, 7, 10], split.Runs.Select(run => run.Size));
+        Assert.Equal(split.Runs.Sum(run => run.Width), split.Bounds.Width, 6);
+        Assert.Equal(306, split.Bounds.X + (split.Bounds.Width / 2), 0.01);
+        Assert.Single(whole.Runs);
+        Assert.Equal("Pear tree 1", whole.Text);
+    }
+
+    /// <summary>
+    ///     Proves that a cell of several segments that is too long for its cell (small capitals make segments of one text) is
+    ///     cut from the end across its segments, that the ellipsis takes the style (and the small size) of the last segment
+    ///     that is kept, that the full-size first segment stays, and that the line is as wide as its runs and stays between its
+    ///     neighbors.
+    /// </summary>
+    [Fact]
+    public void PageLayerPainter_Paint_HeaderCellWithSmallCapsTooLong_IsCutAcrossItsSegmentsWithAnEllipsis()
+    {
+        // Arrange: a capital and lower case letters make a segment at 10 points and one at 8
+        var theme = TableTestSupport.BindTheme(CapsTheme.Replace("[Tag ]{.label}note [Fine]{.plain} end", "A" + new string('x', 120), StringComparison.Ordinal), out var diagnostics);
+
+        // Act
+        var lines = HeaderLines(Lay(theme, 1, ("docnumber", "hl-100")).Pages[0]);
+        var cut = lines[1];
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.EndsWith("\u2026", cut.Text, StringComparison.Ordinal);
+        Assert.Equal(2, cut.Runs.Count);
+        Assert.Equal(("A", 10d), (cut.Runs[0].Text, cut.Runs[0].Size));
+        Assert.Equal(8, cut.Runs[1].Size);
+        Assert.StartsWith("XXXX", cut.Runs[1].Text, StringComparison.Ordinal);
+        Assert.EndsWith("X\u2026", cut.Runs[1].Text, StringComparison.Ordinal);
+        Assert.True(cut.Runs[1].Text.Length < 120);
+        Assert.Equal(cut.Runs.Sum(run => run.Width), cut.Bounds.Width, 6);
+        Assert.True(cut.Bounds.X >= lines[0].Bounds.Right - 0.01 && cut.Bounds.Right <= lines[2].Bounds.X + 0.01);
+    }
+
+    /// <summary>
+    ///     Proves that the lines of a text layer whose style is small capitals are wrapped by the width of their pieces (the
+    ///     capitals at the small size, the capital letters at the full size), that no line is wider than the box, that every
+    ///     run is as wide as its text at its size, and that the text of the lines is the text with its lower case letters
+    ///     as capitals.
+    /// </summary>
+    [Fact]
+    public void PageLayerPainter_Paint_TextLayerWithSmallCaps_WrapsByTheWidthOfThePieces()
+    {
+        // Arrange
+        const string layer = "styles:\n  note: {size: 10, font-variant: small-caps, small-caps-size: 60%}\npage-templates:\n  default:\n    size: letter\n    margins: {top: 72, bottom: 72, left: 72, right: 72}\n    layers:\n      - id: note\n        kind: text\n        box: {left: 72, width: 150, top: 72, height: 300}\n        text: [{text: \"alpha Beta gamma delta epsilon zeta eta theta iota kappa lambda\", style: note}]\n";
+        var theme = TableTestSupport.BindTheme(layer, out var diagnostics);
+        var plain = TableTestSupport.BindTheme(layer.Replace("font-variant: small-caps, small-caps-size: 60%", "font-variant: normal", StringComparison.Ordinal), out _);
+
+        // Act
+        var lines = Lay(theme).Pages[0].Items.OfType<PlacedTextBlock>().Single().Lines;
+        var normal = Lay(plain).Pages[0].Items.OfType<PlacedTextBlock>().Single().Lines;
+
+        // Assert: the capitals are drawn at 6 points and only the capital letter at 10
+        Assert.Empty(diagnostics);
+        Assert.Equal("ALPHA BETA GAMMA DELTA EPSILON ZETA ETA THETA IOTA KAPPA LAMBDA", string.Join(' ', lines.Select(line => line.Text)));
+        Assert.All(lines.SelectMany(line => line.Runs), run => Assert.Contains(run.Size, new[] { 10d, 6d }));
+        Assert.Contains(lines.SelectMany(line => line.Runs), run => Math.Abs(run.Size - 6) < 1e-9);
+        Assert.All(lines.SelectMany(line => line.Runs), run => Assert.Equal(run.Face.Measure(run.Text, run.Size), run.Width, 9));
+
+        // Assert: every line fits the box and is as wide as its runs, and the words stay whole
+        Assert.All(lines, line => Assert.True(line.Bounds.Width <= 150.01, line.Text));
+        Assert.All(lines, line => Assert.Equal(line.Runs.Sum(run => run.Width), line.Bounds.Width, 6));
+        Assert.All(lines, line => Assert.Equal(line.Text.Trim(), line.Text));
+        Assert.True(lines.Count <= normal.Count);
+        Assert.All(normal.SelectMany(line => line.Runs), run => Assert.Equal(10, run.Size));
+    }
 }

@@ -27,6 +27,10 @@ it, a panel or bar with a gap, a missing link rectangle, wrong running text, a l
 loop or exception on oversized content, a blank page that is missing, superfluous, or numbered against the policy, a
 page with the geometry or margins of the wrong template, a wrong label, an unreported template problem, or a theme
 constant that does not reach the text of the furniture, a layer, a watermark, or an empty signatory group is a failure.
+A hairline of a contents connector that does not start at its x, that does not bridge the space above its row (other
+than at the top of a page, where it must not), a row with top space that is not placed that far below the top of the
+page or that takes the space on a row other than the first, a page that is filled without the top space of its first
+row, and content aligned without it are failures too (`PrintMark-Paginator-RowStem` and `-TopSpace`).
 
 #### Test Scenarios
 
@@ -149,3 +153,21 @@ constant that does not reach the text of the furniture, a layer, a watermark, or
   in justified text with 0.5 points of spacing every run carries it, is as wide as its text in the face plus the spacing
   of each character plus the extra space of its spaces, follows the run before it without a gap, every line but the last
   ends at the content width, and the same text without spacing has runs with none.
+- `Paginator_PlaceRows_TopSpace_IsTheSpaceAboveTheFirstRowOnly` (`PrintMark-Paginator-TopSpace`): two rows of 10 and 12
+  points with gaps of 5 and 7 placed from y 100 stand at 120 and 137 when the first has 20 points of top space (and the
+  second 50, which is ignored) and at 100 and 117 without it.
+- `Paginator_PlaceRows_RowStem_BridgesTheGapAboveExceptAtTheTopOfAPage` (`PrintMark-Paginator-RowStem`): of three rows
+  with stems the first starts at its row (y 100, 6 points high) and the second, which joins the row above, starts at the
+  bottom of the first row (110) and ends at its own stem bottom (125), the third, which does not join, starts at its
+  row (135), all at x 75 and 0.5 points wide, and a first row with 20 points of top space starts its stem at its row
+  (120) without bridging the space.
+- `Paginator_Paginate_KeepSpaceAtTop_CountsTheKeptSpaceWhenFillingAPage` (`PrintMark-Paginator-TopSpace`): on a page
+  that holds three one-line paragraphs of a style with a space before of 30 points when that space is dropped at the top
+  and only two when it is kept, six paragraphs fill three pages of two lines (each starting 30 points below the margin)
+  with the key and two pages of three without it (starting at the margin).
+- `Paginator_Paginate_KeepSpaceAtTop_ContinuationOfAParagraphStartsAtTheTop` (`PrintMark-Paginator-TopSpace`): a
+  paragraph of six lines on a page that holds the kept space and three lines starts 30 points below the margin and
+  continues on the next page with three lines at the margin.
+- `Paginator_Paginate_ContentValign_CountsTheKeptSpaceAtTop` (`PrintMark-Paginator-TopSpace`, in
+  `Layout/PaginatorFlowTests.cs`): a line whose style keeps 40 points of space at the top is 40 points lower at the top
+  of a page, 20 points lower in the middle, and where it was at the bottom than the same line without the key.

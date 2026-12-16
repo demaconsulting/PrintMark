@@ -1202,4 +1202,118 @@ public class PaginatorTests
         Assert.Contains(layout.Outline, entry => entry.Title == "Hidden Chapter");
         Assert.DoesNotContain(layout.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
     }
+
+    /// <summary>
+    ///     Makes a row that draws a rule of its own height, to read where <see cref="Paginator.PlaceRows"/> puts the row.
+    /// </summary>
+    private static FlowRow RuleRow(double gap, double height) => new(gap, height, [new RowRule(0, 100, new Rgb(1, 2, 3))], false, 0, 1);
+
+    /// <summary>
+    ///     Proves that a row that carries top space is placed that far below the top of the page when it is the first row, and
+    ///     not at the top as without it, that the space replaces the gap above and is not added to it, that the rows below
+    ///     follow it by their own gaps, and that a later row never takes the top space of its own.
+    /// </summary>
+    [Fact]
+    public void Paginator_PlaceRows_TopSpace_IsTheSpaceAboveTheFirstRowOnly()
+    {
+        // Arrange
+        List<FlowRow> kept = [RuleRow(5, 10) with { TopSpace = 20 }, RuleRow(7, 12) with { TopSpace = 50 }];
+        List<FlowRow> dropped = [RuleRow(5, 10), RuleRow(7, 12)];
+
+        // Act
+        var withSpace = Paginator.PlaceRows(kept, 72, 100).OfType<PlacedRule>().ToList();
+        var without = Paginator.PlaceRows(dropped, 72, 100).OfType<PlacedRule>().ToList();
+
+        // Assert: 100 + 20 for the first row, then its height and the gap 7 of the second; the second row's own 50 is ignored
+        Assert.Equal([120d, 137d], withSpace.Select(rule => rule.Bounds.Y));
+        Assert.Equal([10d, 12d], withSpace.Select(rule => rule.Bounds.Height));
+        Assert.Equal([100d, 117d], without.Select(rule => rule.Bounds.Y));
+    }
+
+    /// <summary>
+    ///     Proves that the stem of a drawn connector starts at the top of its row at the top of a page (also when the row
+    ///     keeps space above it), but bridges the space above the row everywhere else, from the bottom of the row above, so that
+    ///     the hairline is continuous, that it is placed at its own x from the left edge of the content, and that a stem that does
+    ///     not join its predecessor starts at the top of its row.
+    /// </summary>
+    [Fact]
+    public void Paginator_PlaceRows_RowStem_BridgesTheGapAboveExceptAtTheTopOfAPage()
+    {
+        // Arrange
+        var color = new Rgb(9, 8, 7);
+        FlowRow StemRow(double gap, double height, double bottom, bool joins) =>
+            new(gap, height, [new RowStem(3, 0.5, bottom, color, joins)], false, 0, 1);
+        List<FlowRow> rows = [StemRow(4, 10, 6, true), StemRow(8, 12, 7, true), StemRow(5, 12, 9, false)];
+        List<FlowRow> kept = [StemRow(4, 10, 6, true) with { TopSpace = 20 }];
+
+        // Act
+        var stems = Paginator.PlaceRows(rows, 72, 100).OfType<PlacedRule>().ToList();
+        var atTop = Paginator.PlaceRows(kept, 72, 100).OfType<PlacedRule>().Single();
+
+        // Assert: the first row starts at 100 and ends at 106; the second row is at 118 and the stem begins at the end of the first
+        // row (110) and ends at 118 + 7; the third does not join and begins at its row (135)
+        Assert.Equal([100d, 110d, 135d], stems.Select(stem => stem.Bounds.Y));
+        Assert.Equal([6d, 15d, 9d], stems.Select(stem => stem.Bounds.Height));
+        Assert.All(stems, stem => Assert.Equal((75d, 0.5, color), (stem.Bounds.X, stem.Bounds.Width, stem.Color)));
+        Assert.Equal(125d, stems[1].Bounds.Y + stems[1].Bounds.Height);
+
+        // Assert: at the top of a page the space that is kept is not bridged
+        Assert.Equal((120d, 6d), (atTop.Bounds.Y, atTop.Bounds.Height));
+    }
+
+    /// <summary>
+    ///     Proves that the rows that fill a page count the space that a style keeps at the top of it: with the key the page
+    ///     holds the row that the space still leaves room for and no more, every page starts the kept space below the top of its
+    ///     content area, and without the key the same rows fit on fewer pages.
+    /// </summary>
+    [Fact]
+    public void Paginator_Paginate_KeepSpaceAtTop_CountsTheKeptSpaceWhenFillingAPage()
+    {
+        // Arrange: room for three single-line paragraphs if the first one needs no space above it, and for two if it does
+        var plain = DefaultTheme();
+        var line = plain.Body.Text.Size * plain.Body.Text.LineHeight;
+        var available = line + (2 * (30 + line)) + 1;
+        Theme Themed(bool keep) => plain with
+        {
+            Page = new PageSetup(612, 100 + available, new Insets(50, 72, 50, 72)),
+            Body = plain.Body with { SpaceBefore = 30, SpaceAfter = 0, KeepSpaceAtTop = keep }
+        };
+
+        // Act
+        var kept = Layout(Doc(Fillers(6)), Themed(true));
+        var dropped = Layout(Doc(Fillers(6)), Themed(false));
+
+        // Assert: two lines on each of three pages, each starting 30 points below the margin
+        Assert.Equal([2, 2, 2], kept.Pages.Select(page => ContentOf(page).Count));
+        Assert.All(kept.Pages, page => Assert.Equal(80, ContentOf(page)[0].Bounds.Y, 6));
+
+        // Assert: three lines on each of two pages, starting at the margin
+        Assert.Equal([3, 3], dropped.Pages.Select(page => ContentOf(page).Count));
+        Assert.All(dropped.Pages, page => Assert.Equal(50, ContentOf(page)[0].Bounds.Y, 6));
+    }
+
+    /// <summary>
+    ///     Proves that the kept space belongs to the first row of a block and not to the page: when a paragraph continues on
+    ///     the next page its continuation starts at the top of the content area, without the space.
+    /// </summary>
+    [Fact]
+    public void Paginator_Paginate_KeepSpaceAtTop_ContinuationOfAParagraphStartsAtTheTop()
+    {
+        // Arrange: a page that holds the kept space and three lines of a six-line paragraph
+        var plain = DefaultTheme();
+        var line = plain.Body.Text.Size * plain.Body.Text.LineHeight;
+        var theme = plain with
+        {
+            Page = new PageSetup(612, 100 + 30 + (3 * line) + 1, new Insets(50, 72, 50, 72)),
+            Body = plain.Body with { SpaceBefore = 30, SpaceAfter = 0, KeepSpaceAtTop = true }
+        };
+
+        // Act
+        var layout = Layout(Doc(LinesParagraph(6)), theme);
+
+        // Assert
+        Assert.Equal([3, 3], layout.Pages.Select(page => ContentOf(page).Count));
+        Assert.Equal(80, ContentOf(layout.Pages[0])[0].Bounds.Y, 6);
+        Assert.Equal(50, ContentOf(layout.Pages[1])[0].Bounds.Y, 6);
+    }
 }

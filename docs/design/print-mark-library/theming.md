@@ -152,25 +152,52 @@ states its own, and the code, quote, list, rule, link, and inline code styles do
 code must keep its grid. `heading-numbers.gap` and `navigation.toc.number-gap` are the distance from the start of a
 number to the start of its title as one absolute length or a list of one to six (one for each level, the last serving
 the deeper levels), each from 0 to 200 points; without them a heading has its number and one space, and a contents entry
-the widest number of its level and 0.6 em. `styles.inline-code` has its own key list (`font`, `size`, `scale`, `color`,
-`background`): `size` (1 to 400 points) sets code spans at that size whatever the text around them, `scale` (0.3 to 3)
-keeps the multiple of the surrounding size, the two exclude each other, and the name is no longer a custom style. The
-`background` is a color or `none`: the content layout paints a color as a panel behind inline code in Markdown content,
-and `none` (the default) gives the code no panel of its own, so the text around it keeps its panel.
-`styles.list.line-height` (0.5 to 5) is the line height of the paragraphs of list items. `rule.content-gap` on the rule
-of a header or footer is the space between the rule and the body, from 0 to 200 points; the space that the header or
-footer reserves is computed with it, so the body never meets the rule. When it is not written the layout default of 3
-points applies; a value of zero is a gap of zero; a value that is a relative unit, out of range, or text is a `PM0012`
-error with the file and line of the value and is discarded, so the default applies. The layers of a theme and a template
-and the template it inherits are merged before the values are read, so a wrong value replaces the value of the lower
-layer in the merged tree and the gap it had there is not kept. The rule of a cell and a rule layer do not take the key
-(`PM0013`). Every other setting above is a `PM0012` error with the file and line of the value when it is wrong.
+the widest number of its level and 0.6 em (a contents gap that is written is never less than the widest number of its
+level and one space of the entry font; the layout applies it). `styles.inline-code` has its own key list (`font`,
+`size`, `scale`, `color`, `background`): `size` (1 to 400 points) sets code spans at that size whatever the text around
+them, `scale` (0.3 to 3) keeps the multiple of the surrounding size, the two exclude each other, and the name is no
+longer a custom style. The `background` is a color or `none`: the content layout paints a color as a panel behind inline
+code in Markdown content, and `none` (the default) gives the code no panel of its own, so the text around it keeps its
+panel. `styles.list.line-height` (0.5 to 5) is the line height of the paragraphs of list items. `rule.content-gap` on
+the rule of a header or footer is the space between the rule and the body, from 0 to 200 points; the space that the
+header or footer reserves is computed with it, so the body never meets the rule. When it is not written the layout
+default of 3 points applies; a value of zero is a gap of zero; a value that is a relative unit, out of range, or text is
+a `PM0012` error with the file and line of the value and is discarded, so the default applies. The layers of a theme and
+a template and the template it inherits are merged before the values are read, so a wrong value replaces the value of
+the lower layer in the merged tree and the gap it had there is not kept. The rule of a cell and a rule layer do not take
+the key (`PM0013`). Every other setting above is a `PM0012` error with the file and line of the value when it is wrong.
+
+Six more settings leave the output exactly as before when they are not written (or when they are written at their
+default), and a theme that restates every default binds to the same styles as one that does not write the keys.
+`navigation.toc.connector` takes a `style` of `glyph` (the default: the glyph connector above, so every existing map
+reads as before) or `line`, a drawn connector made of a vertical hairline and a horizontal tick. The line style has no
+`glyph` (a glyph is `PM0012`) and takes a `width` (an absolute length from 0.1 to 5 points, 0.5 when not written) and a
+`length` (an absolute length from 1 to 100 points, the width reserved for the corner before the number; unset, which
+means the size of the entry, when not written); the glyph style refuses `width` and `length`; `%` and `em` are refused
+because a hairline has no reference, a style that is neither word is `PM0012`, and a wrong member leaves the connector
+of the built-in look in effect, like every other member. `navigation.toc.leader` is one printable character (a space for
+none) or a map of `glyph` (a dot when not written) and `spacing` (an absolute length from 0 to 50 points: the distance
+from the start of one leader character to the start of the next; unset, which means the character and one space, when
+not written); the character form is unchanged, a key of the map that is not known is `PM0013`, and a spacing that is
+less than the width of the character is raised to it by the layout. `signatories.row-gap` is an absolute length from 0
+to 200 points (0 by default): the space between two row templates of one signer in the stacked layout. `font-variant`
+(`normal`, the default, or `small-caps`) and `small-caps-size` (a percentage from 50% to 100% or the same in `em`, 80%
+by default; an absolute length is `PM0012` because a fixed size has no meaning for text of varying size) are accepted by
+the styles that accept `text-transform` (body, headings, `toc-title`, `toc-1` to `toc-6`, `furn`, custom styles,
+`table`, and `caption`) and by the character styles of `styles.spans`, where `font-variant: normal` resets; they are
+part of the text style, so a style that follows another takes them unless it states its own (the same rule as the
+transform, and the table and caption follow the body), and the code, quote, list, rule, link, and inline code styles do
+not take them (`PM0013`). `keep-space-at-top` is a boolean (false by default) of the styles that take `keep-with-next`
+(body, headings, `toc-title`, `toc-1` to `toc-6`, and custom styles) and not of `caption`, which reports it as an
+unknown key and does not apply it; the contents title follows `h1`. All of them work in the `styles` of a page template
+too, which are read by the same code.
 
 `styles.spans` holds the character styles: one map for each class, the class being a letter followed by letters, digits,
 underscores, and hyphens, and a value of `none` removing a class. A character style states any of `font` (a bundled or
 declared family), `size` (points from 1 to 400, or a multiple of the size of the text around it written as `em` or a
 percentage, from 10 to 1000 percent), `bold` and `italic` (`false` forces the regular face), `color`, `background`,
-`text-transform`, and `letter-spacing`, and every value it does not state is inherited from the text around it.
+`text-transform`, `letter-spacing`, `font-variant`, and `small-caps-size`, and every value it does not state is
+inherited from the text around it.
 `background` has three states: a color is a panel behind the text of the span, `none` clears the panel of the text
 around it (a span inside a panel that states `background: none` has no panel), and a class that does not state it keeps
 the panel of the text around it. They are three different values of the style (`SpanStyle.Background` and

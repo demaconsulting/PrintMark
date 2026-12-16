@@ -25,7 +25,9 @@ The behavior of the subsystem is implemented by the parser, the layout stage, an
 units, and those documented dependencies are used for real. Nothing is mocked. The binding of the `navigation` keys of a
 theme file (bookmark and contents settings and their diagnostics) is verified with the theme binder in
 `Navigation/ThemeNavigationTests.cs`, and the link resolution of the parser itself in
-`Navigation/MarkdownParserLinkTests.cs`; both are evidence for those units and not repeated here.
+`Navigation/MarkdownParserLinkTests.cs`; both are evidence for those units and not repeated here, except that the
+binding of the connector style, the leader map, and the number gap is a scenario of this subsystem (below), because the
+subsystem requirements for them name it.
 
 ### Test Environment
 
@@ -41,7 +43,8 @@ All scenarios below pass on every target framework. A link that goes to the wron
 not reported, a warning that is not an error in strict mode, a heading or caption without a destination, a bookmark with
 the wrong title, nesting, or page, a list that misses a caption, a page label in a table of contents that differs from
 the real label of the page, a title of the contents (or a continuation line of it) that does not start at the larger of
-the number gap and the widest number plus 0.6 em, a page label that does not end at the right edge of the content, a
+the number gap and the widest number plus one space, a page label that does not end at the right edge of the content, a
+connector hairline or a leader that is not where the theme states, a
 table that cannot settle without a report, a file that fails the accessibility check, or
 output that differs between two compilations of the same input is a failure.
 
@@ -212,7 +215,50 @@ output that differs between two compilations of the same input is a failure.
   the left margin, the continuation line of a long title starts in the same column, and every page label ends at the
   right edge of the content.
 - `NavigationSubsystem_Toc_NumberGap_BelowTheMinimum_StartsTitlesAfterTheWidestNumber`
-  (`PrintMark-Navigation-TocNumberGap`): for gaps of 2, 10, 40, and 60 points with one-, two-, and three-digit numbers,
-  every title starts at the left margin plus the larger of the gap and the widest number of the level plus 0.6 em
-  (within 0.01 point), the continuation lines of a long title start in that column, and every page label ends at the
-  right edge of the content (within 0.01 point).
+  (`PrintMark-Navigation-TocNumberGap`): for gaps of 0, 2, 10, 40, and 60 points with one-, two-, and three-digit
+  numbers, every title starts at the left margin plus the larger of the gap and the widest number of the level plus one
+  space (within 0.01 point), the continuation lines of a long title start in that column, and every page label ends at
+  the right edge of the content (within 0.01 point).
+- `NavigationSubsystem_ThemeNavigation_TocLeaderMapAndNumberGap_AreBound` (`PrintMark-Navigation-TocNumberGap`,
+  `PrintMark-Navigation-TocLeaderSpacing`): a theme file with `leader: {glyph: "-", spacing: 2pt}` and
+  `number-gap: 0` binds the glyph, the spacing, and a number gap of 0; a map with a glyph only has no spacing and one
+  with a spacing only has the dot; the scalar form keeps a leader without spacing; and a spacing of 3 em and one of 80
+  points are errors `PM0012` of the theme file at their line that leave the default contents style.
+- `NavigationSubsystem_Compile_TocConnectorLeaderAndNumberGap_FromThemeFile_ShapeTheContents`
+  (`PrintMark-Navigation-TocNumberGap`, `PrintMark-Navigation-TocConnectorLine`,
+  `PrintMark-Navigation-TocLeaderSpacing`): a project whose theme file states a drawn connector (1 by 8 points), a
+  leader with spacing 0, and a number gap of 0 compiles to a contents page with two ticks and two stems at the indent
+  of the second level, no corner glyph, titles of the second level that start 8 points after the indent, the width of
+  the widest number (1.1) and one space after it, dots that are exactly one dot advance apart, three links, and nothing
+  for the accessibility checker.
+
+#### Connector and Leader
+
+- `NavigationSubsystem_TocLayout_ConnectorLine_DrawsStemAndTickAcrossPages` (`PrintMark-Navigation-TocConnectorLine`): a
+  contents of one chapter and 90 sections over several pages with a connector of 1 point and a space of 4 points before
+  the second level gives every section a tick (as long as the font size, 1 point thick, 0.26 em above the baseline of
+  the first line, at the indent 14 from the margin) and a stem of the same left edge and thickness that ends at the
+  lower edge of the tick (for the last section; the stem of every other section runs on to the end of its row, where the
+  stem of the next section takes it up); the stem starts at the lower edge of the row above it, so that it covers the
+  space of 4 points between the rows, and at the top of the row where a page begins; the title of the entry starts after
+  the length; and the chapter and the title have none (there are exactly two rules for each section on each page).
+- `NavigationSubsystem_ThemeNavigation_TocConnectorStyle_IsBoundAndChecked` (`PrintMark-Navigation-TocConnectorLine`): a
+  theme file binds `style: line` with the default width (0.5 point), length (the size of the entry), and levels (2 to
+  6), with a color, a width of 0.75 point, a length of 9 points, and the level 2, and the style `glyph` equal to a
+  connector without the key; a glyph with the style line, a width with a glyph connector, a width of 9 points, and the
+  style `curve` are four errors `PM0012` of the theme file at their line, each leaving no connector.
+- `NavigationSubsystem_TocLayout_LeaderSpacing_EndsTogetherOnEveryPage` (`PrintMark-Navigation-TocLeaderSpacing`): a
+  contents of 120 entries with the leader `{glyph: ".", spacing: S}` for S of 0 and 5 points has on every entry one run
+  of dots whose letter spacing is the pitch less the advance of a dot (the pitch is the larger of S and the advance),
+  whose width is the number of dots times the pitch, and that ends 6 points before the widest label (one and two
+  digits), on every page; every label ends at the right edge of the content.
+- `NavigationSubsystem_SampleProject_TypesetHandbook_ShowsTheFidelityPolishFeatures`
+  (`PrintMark-Navigation-TocConnectorLine`): the typeset handbook sample compiles in strict mode with no diagnostic and
+  no accessibility finding. Its contents title is in small capitals (20 and 16 points) at the same baseline as the
+  titles of its chapters (the space before is kept at the top of the page), the second level is in capitals of 82% of
+  the size, ten entries have a tick of 8 by 0.5 points and a stem (four of the second level at the indent 14, six of the
+  third at 28; the stems of the entries that another of their level follows also run through the three rows of their
+  children, 13 stems in all) and no corner glyph is written, the titles start after the connector and one space after
+  the widest number of their level (the number gap is 0), the leader dots of an entry are one dot advance apart and end
+  at one place on every line, a character style in the text is in capitals of 85% of the size, and the rows of a signer
+  are 13 plus 4 points apart.

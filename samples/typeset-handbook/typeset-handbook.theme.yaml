@@ -41,7 +41,8 @@ styles:
   h3: {size: 11.5, color: $ink, space-before: 10, space-after: 4}
   furn: {size: 8.5, color: $rule, line-height: 1.25}
   sign-row: {size: 10, color: $ink, line-height: 1.3, space-after: 0}
-  toc-title: {font-variant: small-caps, letter-spacing: 0.08em, size: 20, color: $tide, space-before: 36, keep-space-at-top: true}
+  toc-title: {font-variant: small-caps, letter-spacing: 0.08em, size: 20, color: $tide, space-before: 36,
+              keep-space-at-top: true}
   # The second level of the contents is set in small capitals, a little larger than the default 80% of the size
   toc-1: {bold: true, space-before: 6}
   toc-2: {font-variant: small-caps, small-caps-size: 82%}

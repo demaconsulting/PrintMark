@@ -27,7 +27,8 @@ The unit is two static classes without state, `PageLayerPainter` and `LayerPaint
   it calls the layouter and forwards what the layouter reported about the text (characters replaced by a look-alike or
   a question mark) to the diagnostics of the page, so that no character is replaced without a warning.
 - **`CellSegment`** and **`CellLine`**: one line of a header or footer cell as its stretches in their styles, with the
-  width of each and of the line (private to `LayerPainters`).
+  width of each and of the line (private to `LayerPainters`); with small capitals a stretch of text is several segments
+  (the pieces of `SmallCaps.Split`).
 
 `PageFieldContext` also takes the constants of the theme (an optional last constructor argument) and hands them to the
 field context that it extends, so `{theme.name}` works in every text that is expanded with it: the cells of the header
@@ -131,26 +132,33 @@ the sum of the widths of its segments and the line is placed as one `PlacedText`
 so the natural width of the cell, the alignment inside the cell, and the placement use the width that is drawn. A line
 that is too wide is cut from its end across the segments (`FitCellLine`) and the ellipsis takes the style of the last
 segment that is kept; a line of one segment is shortened by `FitToWidth` as before. The height and the baseline of the
-line stay those of the style of the cell, whatever the size of a span. A class that the theme does not define (the
-binder rejects one, but a theme built in code can lose it) is reported as `PM0036`, once for each class in a layout
-(`FurnitureContext.ReportUnknownSpan` hands it to the layouter, which remembers the classes it reported, the body text
-included, until `Reset`), and drawn as the text around it. The
-styles of the cells, their span classes, and `ReservedHeight` come from the theme of the page template
-(`PageTemplate.ScopedTheme`, the theme with the `styles` of the template applied) when the template has styles of its
-own, else from the theme of the document, so that the size, letter spacing, and classes that a template states are those
-of its header and footer (`LayerPainters.Scoped` gives both `PaintRow` and `ReservedHeight` that theme). The
-cells share *one width budget*, the content width less a gap of 12 points between neighboring cells (`AllocateWidths`):
-when the natural widths of the cells (the width its text needs, and for a box the padding around the text, with a
-minimum or a fixed width) fit the budget each cell keeps its own; when they do not, the widest cells give way first
-until the widths together equal the budget, and no cell goes below the minimum width of its box unless even the minimums
-do not fit (they then share the budget in proportion). The left and right cells stand at the edges of the frame; the
-center cell is centered unless that would run into a neighbor, and then moves just clear of it (`CenterClear`), which
-the budget always allows. A text that is wider than its cell is shortened with an ellipsis. A cell with a box draws its
-background as a shape behind the text and centers the text in it, and a cell may have a rule under its text. The row
-text becomes `PlacedText` with the role header or footer and no structure element, and rules become `PlacedRule`, so
-that the renderer draws them as page decoration (vertical alignment keeps the roles). The rule of the row lies on the
-content side of the row, a small padding away from the text of the row (or where the row would have been when it is
-empty).
+line stay those of the style of the cell, whatever the size of a span. When the style of the cell has small capitals
+(the variant of the cell style, or of a span class that turns it on or resets it), `CellSegments` makes the segments of
+a stretch of text from the pieces of `SmallCaps.Split` (see *LineBreaker Design*) instead of one segment: the capitals
+at the small size and the other characters at the full size, each as wide as it is drawn, so that a cell of small
+capitals is always a cell of several segments, which `FitCellLine` cuts across (the ellipsis takes the style, and so the
+size, of the last segment that is kept) and the placement draws as one `PlacedRun` for each segment. A cell without the
+variant makes one segment as before. A text layer builds the run style of its entry with the variant of its style
+(`furn`, or the style named by the layer or the entry) and hands the items to the line breaker, which splits them as it
+does for the text of a page, so the lines of a layer wrap by the widths that are drawn. A class that the theme does not
+define (the binder rejects one, but a theme built in code can lose it) is reported as `PM0036`, once for each class in a
+layout (`FurnitureContext.ReportUnknownSpan` hands it to the layouter, which remembers the classes it reported, the body
+text included, until `Reset`), and drawn as the text around it. The styles of the cells, their span classes, and
+`ReservedHeight` come from the theme of the page template (`PageTemplate.ScopedTheme`, the theme with the `styles` of
+the template applied) when the template has styles of its own, else from the theme of the document, so that the size,
+letter spacing, and classes that a template states are those of its header and footer (`LayerPainters.Scoped` gives both
+`PaintRow` and `ReservedHeight` that theme). The cells share *one width budget*, the content width less a gap of 12
+points between neighboring cells (`AllocateWidths`): when the natural widths of the cells (the width its text needs, and
+for a box the padding around the text, with a minimum or a fixed width) fit the budget each cell keeps its own; when
+they do not, the widest cells give way first until the widths together equal the budget, and no cell goes below the
+minimum width of its box unless even the minimums do not fit (they then share the budget in proportion). The left and
+right cells stand at the edges of the frame; the center cell is centered unless that would run into a neighbor, and then
+moves just clear of it (`CenterClear`), which the budget always allows. A text that is wider than its cell is shortened
+with an ellipsis. A cell with a box draws its background as a shape behind the text and centers the text in it, and a
+cell may have a rule under its text. The row text becomes `PlacedText` with the role header or footer and no structure
+element, and rules become `PlacedRule`, so that the renderer draws them as page decoration (vertical alignment keeps the
+roles). The rule of the row lies on the content side of the row, a small padding away from the text of the row (or where
+the row would have been when it is empty).
 
 ##### LayerPainters.ReservedHeight(slots, template, context)
 
@@ -174,7 +182,8 @@ has made.
 
 - **PageTemplate** (Theming): the layers, slots, rules, and boxes. **Theme**: text styles and the signatory style.
 - **BoxMath**: the rectangles of boxes and the fit of pictures.
-- **LineBreaker**: the lines of text layers. **FontLibrary**: faces and measuring.
+- **LineBreaker**: the lines of text layers, and `SmallCaps.Split` for the segments of the cells. **FontLibrary**: faces
+  and measuring.
 - **BlockLayouter** and **SignatoryModel**: showable text, and the rows of signatory blocks.
 - **FieldTemplate** and **DocumentMetadata**: the expansion of fields and the metadata they come from.
 - **ImageLibrary**: the pictures of image layers.

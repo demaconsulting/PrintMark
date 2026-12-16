@@ -33,10 +33,11 @@ and verified as a whole:
   labels that the table prints are the labels the pages really have.
 - **What the contents list.** A part whose project says `toc: false` leaves its headings out of the table of contents;
   its destinations, links, and outline entries are unchanged. A theme may print the contents without page labels, with a
-  glyph before chosen levels, and with an offset of its own for each level; an entry is a link in every case. The column
-  of the numbers of each level may be as wide as a stated gap (`navigation.toc.number-gap`), so that the titles of a
-  level start at that distance from the numbers and their wrapped lines hang there; the page labels stay at the right
-  edge. The input and its contract are in *Interfaces*.
+  glyph before chosen levels (or a drawn hairline connector, below), with a leader of a stated spacing, and with an
+  offset of its own for each level; an entry is a link in every case. The column of the numbers of each level may be as
+  wide as a stated gap (`navigation.toc.number-gap`), so that the titles of a level start at that distance from the
+  numbers and their wrapped lines hang there; the page labels stay at the right edge. The input and its contract are in
+  *Interfaces*.
 
 ### Interfaces
 
@@ -58,15 +59,36 @@ Design*). Its contract, which the laid-out contents must satisfy and the tests o
   stays.
 - **Meaning.** The gap is the distance from the start of the number of an entry to the start of its title in points, so
   the titles of one level start in one column and the lines of a wrapped title hang in that column.
-- **Minimum.** The column is never narrower than the widest number of the level plus 0.6 em of the entry text, so a gap
-  below that minimum (also for numbers of two or three digits) gives the minimum and a gap above it is kept; the titles
-  never touch their numbers.
-- **Without the key.** The column is the minimum alone: the widest number of the level and 0.6 em.
+- **Minimum.** The column is never narrower than the widest number of the level plus one space of the entry text, so a
+  gap below that minimum (also for numbers of two or three digits, and a gap of 0) gives the minimum and a gap above it
+  is kept; the title always stands one space after its number, as in a numbered heading.
+- **Without the key.** The column is the widest number of the level and 0.6 em, which is a little wider than the
+  minimum.
 - **Page labels.** The gap does not move them; they end at the right edge of the content.
 
-The layout of the entries that applies the contract is in the *BlockLayouter Design* (the table of contents, number
-columns and hanging lines), the binding in the *ThemeBinder Design*, and the contents style that carries the value in
-the *Theme Design*.
+The theme gives the contents two more inputs, the style of the connector and the spacing of the leader, with these
+contracts:
+
+- **Connector.** `navigation.toc.connector` is the word `none` or a map with a `style` of `glyph` (the default: a glyph
+  of the font before the number, as before) or `line`. A drawn connector (`style: line`) has a `width` (an absolute
+  length from 0.1 to 5 points, 0.5 by default) and a `length` (an absolute length from 1 to 100 points, one em of the
+  entry by default), a `color`, and `levels`, and no glyph; a glyph with the style line, and a width or length with the
+  style glyph, are errors (`PM0012`).
+- **Corner.** For the first line of each entry of a connected level the corner is two filled rectangles: a tick of the
+  length and the width that starts at the left edge of the entry (the indent of its level), 0.26 em above the baseline
+  of the line, and a stem of the same width and left edge that runs from the lower edge of the row above the entry (over
+  the space between the two rows) down to the lower edge of the tick. At the top of a page the stem starts at the top of
+  the row. The number and the title start after the length; the wrapped lines of a title hang as before and have no
+  stem. The rectangles are artifacts, so the entry stays one link and one structure element.
+- **Leader.** `navigation.toc.leader` is one printable character (a space for none) or a map with a `glyph` and a
+  `spacing` (an absolute length from 0 to 50 points; `%` and `em` are errors). Without a spacing the leader is the
+  character and a space, as before. With a spacing the dots stand one pitch apart, the pitch being the larger of the
+  spacing and the advance of the dot, so that dots never overlap and a spacing of 0 is the tightest solid leader. The
+  run of dots ends one page gap before the widest label on every entry of every page.
+
+The layout of the entries that applies the contracts is in the *BlockLayouter Design* (the table of contents, number
+columns, connector, leader, and hanging lines) and the *Paginator Design* (the stem across the space between rows),
+the binding in the *ThemeBinder Design*, and the contents style that carries the values in the *Theme Design*.
 
 The destination name of a heading is the prefix of its file (`s1`, `s2`, and so on, the position of the file in the
 document) joined with its anchor by a number sign, so that names are unique in the document and the output does not

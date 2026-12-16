@@ -35,16 +35,17 @@ The keys that are honored are listed per section of the theme file:
   with a letter or digit and hold only letters, digits, `-`, and `_`.
 - **`typography` and `heading-numbers`**: `kerning`, `justify`, `widows`, and `orphans`; `enabled`, `format`, `depth`,
   and `gap`.
-- **`navigation`**: `bookmarks` (`enabled`, `depth`, `open-depth`) and `toc` (`depth`, `leader`, `indent`, `page-gap`,
-  `title`, `page-numbers`, `number-gap`, `connector` with `glyph`, `color`, and `levels`).
+- **`navigation`**: `bookmarks` (`enabled`, `depth`, `open-depth`) and `toc` (`depth`, `leader` as one character or a
+  map of `glyph` and `spacing`, `indent`, `page-gap`, `title`, `page-numbers`, `number-gap`, `connector` with `style`,
+  `glyph`, `width`, `length`, `color`, and `levels`).
 - **`signatories` and `revisions`**: groups, columns, row height, line (`color`, `width`, `inset`, `bottom-gap`, and for
   the stacked layout `style`, `length`, and `drop`), anchors, and signature fields, and `layout`, `rows`, `row-style`,
-  `signer-gap`, and `empty-text` (`align`, `inset`, `columns`); title, key, columns, and order. `layout` is `table` or
-  `stacked`; `rows` is a list of one to eight non-empty texts (a line token with a wrong length, and a span class that
-  `styles.spans` does not define, are errors at the line of the row; the classes are checked once the styles are read);
-  `signer-gap`, `line.length`, `line.drop`, and the insets are absolute lengths in a range (a percentage or `em` is an
-  error), and an `empty-text.columns` list has two names. A `signatories` layer reads `layout` and `rows` of its own,
-  with the classes of its template.
+  `signer-gap`, `row-gap`, and `empty-text` (`align`, `inset`, `columns`); title, key, columns, and order. `layout` is
+  `table` or `stacked`; `rows` is a list of one to eight non-empty texts (a line token with a wrong length, and a span
+  class that `styles.spans` does not define, are errors at the line of the row; the classes are checked once the styles
+  are read); `signer-gap`, `row-gap`, `line.length`, `line.drop`, and the insets are absolute lengths in a range (a
+  percentage or `em` is an error), and an `empty-text.columns` list has two names. A `signatories` layer reads `layout`
+  and `rows` of its own, with the classes of its template.
 - **`styles`**: `body`, `h1` to `h6`, `code` (with `tokens`), `inline-code`, `spans`, `quote`, `list`, `rule`, `link`,
   `table`, `caption`, `figure`, `admonitions`, `toc-title`, `toc-1` to `toc-6`, and any other name as a custom style.
 - **`defaults`**: `parts` (`content`, `cover`, `back-cover`, `toc`) and `blank-template`.
@@ -57,9 +58,11 @@ The keys that are honored are listed per section of the theme file:
 
 Text style keys are `font`, `size`, `color`, `line-height`, `bold`, and `italic`; block styles add `space-before`,
 `space-after`, `align`, `keep-with-next`, `start` (`any`, `next`, `recto`, or `verso`), `text-transform` (`none`,
-`uppercase`, or `lowercase`), and `letter-spacing`; the styles `toc-1` to `toc-6` also take `indent`, and the `table`
-style takes `text-transform` and `letter-spacing` too. A character style (`styles.spans.<class>`) takes `font`, `size`,
-`bold`, `italic`, `color`, `background`, `text-transform`, and `letter-spacing`. The page template keys are bound into
+`uppercase`, or `lowercase`), `letter-spacing`, `font-variant` (`normal` or `small-caps`), `small-caps-size`, and
+`keep-space-at-top` (a boolean; not on `caption`); the styles `toc-1` to `toc-6` also take `indent`, and the `table`
+style takes `text-transform`, `letter-spacing`, `font-variant`, and `small-caps-size` too. A character style
+(`styles.spans.<class>`) takes `font`, `size`, `bold`, `italic`, `color`, `background`, `text-transform`,
+`letter-spacing`, `font-variant`, and `small-caps-size`. The page template keys are bound into
 the values that *PageTemplate Design* describes.
 
 The diagnostics that the unit reports:
@@ -151,6 +154,35 @@ styles (an unknown key), and `PM0017` is now reported for `content.columns` only
 to 200 points, stored as a `LevelGaps` that keeps its own copy and compares by content. A percentage, an `em`, a length
 out of range, text, an empty list, a list of more than six, and every wrong member are `PM0012` at the node, and the
 gap that was in effect (none) stays.
+
+The fidelity keys are read by the same helpers and leave the baseline in effect when they are not written or are wrong.
+`ReadTocConnector` first reads the `style` (`ReadConnectorStyle`: `glyph`, the default when the key is missing, or
+`line`; any other word is `PM0012` "'style' of a connector must be glyph or line." at the value, and a value that is not
+text is reported by the text reader). For the glyph style the glyph is read as before (a missing glyph is reported,
+except after a wrong style, which was reported already) and a `width` or a `length` is `PM0012` "only for a connector
+with style: line" at its value. For the line style a `glyph` is `PM0012` ("A drawn connector (style: line) has no
+'glyph'...") and the connector keeps an empty glyph; `width` is read with `AbsolutePoints` from 0.1 to 5 points (0.5
+when not written) and `length` from 1 to 100 points (null when not written), so `%` and `em` are refused with the same
+message as every absolute length. Every member is validated before the connector is chosen, so a connector with several
+wrong members reports each of them and leaves the connector in effect (none in the built-in look); a connector that is
+complete is `new TocConnector(glyph, color, levels, style, width, length)`. `ReadTocLeader` reads `leader`: a scalar is
+one printable character (`ReadLeaderGlyph`, the rule that the leader always had) and changes the glyph only (the layers
+of a theme are merged before the binder reads, and a scalar replaces a map of a lower layer, so the spacing is the
+default again); a map is checked against the keys `glyph` and `spacing` (`PM0013` for any other), a missing `glyph` is
+the dot, and `spacing` is read with `AbsolutePoints` from 0 to 50 points (null, the character and one space, when not
+written); a wrong glyph keeps the glyph in effect and a wrong spacing keeps the spacing in effect, each `PM0012` at its
+node. `signatories.row-gap` is read in `ReadSignatories` like `signer-gap` (an absolute length from 0 to 200 points, the
+default 0 when it is wrong). `ReadFontVariant` reads `font-variant` (`normal` is false and `small-caps` true; another
+word is `PM0012` "'font-variant' must be normal or small-caps." and the inherited value stays) and `ReadSmallCapsSize`
+reads `small-caps-size` as a percentage from 50% to 100% or `em` from 0.5 to 1, stored as a multiple of the text size
+(an absolute length, text, and a value outside the range are `PM0012` at the node and the inherited value stays). Both
+are called next to `ReadTransform` in `ReadBlock` and in `ReadTable` (so the table and the caption, whose baseline is
+the body, follow it) and, through the span keys, in `ReadSpan` (the `font-variant` of a character style is unset, true,
+or false, and the size is unset or a multiple); the key lists of the code, quote, list, rule, link, and inline code
+styles do not include them, so they are `PM0013`. `keep-space-at-top` is read in `ReadBlock` with `AsBool` when the
+style is not the caption (`ReadCaption` also removes the key from its list, so it is reported as unknown and not
+applied), and the baseline value stays when it is wrong. Every style of a page template is read by `ReadStyles` over the
+theme, so these keys need no code of their own in a template.
 
 `ReadStyles` binds `inline-code` as a style of its own: the map is kept and read after the loop over the styles, by
 `ReadInlineCode`, so that its `font` wins over the family that `code` gives to inline code whatever the order of the

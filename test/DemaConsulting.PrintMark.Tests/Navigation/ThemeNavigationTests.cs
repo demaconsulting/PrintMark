@@ -138,4 +138,80 @@ public class ThemeNavigationTests
         Assert.Equal((theme.Body.Text.Size, true), (three.Text.Size, three.Text.Italic));
         Assert.NotEqual(ThemeBinder.Bind(ThemeLayers.BuiltIn(), []), theme);
     }
+
+    /// <summary>
+    ///     Proves that a connector with the style line is bound with the width and length of the hairline (0.5 points and the
+    ///     entry size when the theme gives none), that the style glyph or none stays the glyph connector it always was, and that
+    ///     a wrong member (a glyph with the style line, a width with the style glyph, a width out of range, an unknown style)
+    ///     is reported with its file and line and leaves the connector that was in effect.
+    /// </summary>
+    [Fact]
+    public void NavigationSubsystem_ThemeNavigation_TocConnectorStyle_IsBoundAndChecked()
+    {
+        // Act
+        var diagnostics = new List<Diagnostic>();
+        var plainLine = Bind("navigation:\n  toc:\n    connector: {style: line}\n", diagnostics);
+        var full = Bind("palette: {rule: \"#102030\"}\nnavigation:\n  toc:\n    connector: {style: line, color: $rule, width: 0.75pt, length: 9pt, levels: [2]}\n", diagnostics);
+        var glyph = Bind("navigation:\n  toc:\n    connector: {style: glyph, glyph: \"└\"}\n", diagnostics);
+        var restated = Bind("navigation:\n  toc:\n    connector: {glyph: \"└\"}\n", diagnostics);
+
+        // Assert: the bound connectors, and the glyph connector with and without the style key is the same value
+        Assert.Empty(diagnostics);
+        Assert.Equal(new TocConnector(string.Empty, null, TocConnector.DefaultLevels, TocConnectorStyle.Line, 0.5, null), plainLine.Navigation.Toc.Connector);
+        Assert.Equal(new TocConnector(string.Empty, new Rgb(0x10, 0x20, 0x30), [2], TocConnectorStyle.Line, 0.75, 9), full.Navigation.Toc.Connector);
+        Assert.Equal(new TocConnector("└", null, TocConnector.DefaultLevels), glyph.Navigation.Toc.Connector);
+        Assert.Equal(restated.Navigation.Toc.Connector, glyph.Navigation.Toc.Connector);
+
+        // Act: wrong members, one connector each (the line number of each is the line of its member)
+        var wrong = new List<Diagnostic>();
+        var withGlyph = Bind("navigation:\n  toc:\n    connector: {style: line, glyph: \"└\"}\n", wrong);
+        var widthOnGlyph = Bind("navigation:\n  toc:\n    connector: {glyph: \"└\", width: 1pt}\n", wrong);
+        var tooWide = Bind("navigation:\n  toc:\n    connector: {style: line, width: 9pt}\n", wrong);
+        var unknown = Bind("navigation:\n  toc:\n    connector: {style: curve, glyph: \"└\"}\n", wrong);
+
+        // Assert
+        Assert.Equal([4, 4, 4, 4], wrong.Select(d => d.Line ?? 0));
+        Assert.All(wrong, d => Assert.Equal((DiagnosticSeverity.Error, DiagnosticCodes.ProjectFileProblem, "test.yaml"), (d.Severity, d.Code, d.Source)));
+        Assert.Contains("glyph", wrong[0].Message, StringComparison.Ordinal);
+        Assert.Contains("only for", wrong[1].Message, StringComparison.Ordinal);
+        Assert.Contains("width", wrong[2].Message, StringComparison.Ordinal);
+        Assert.Contains("glyph or line", wrong[3].Message, StringComparison.Ordinal);
+        Assert.All(new[] { withGlyph, widthOnGlyph, tooWide, unknown }, theme => Assert.Null(theme.Navigation.Toc.Connector));
+    }
+
+    /// <summary>
+    ///     Proves that a leader written as a map is bound with its glyph and spacing (the glyph is a dot and the spacing is
+    ///     none when the map leaves them out), that the scalar form keeps the spacing, that a leader and a number gap of 0 are
+    ///     bound as written, and that a spacing in a relative unit or out of range is reported and leaves the leader.
+    /// </summary>
+    [Fact]
+    public void NavigationSubsystem_ThemeNavigation_TocLeaderMapAndNumberGap_AreBound()
+    {
+        // Act
+        var diagnostics = new List<Diagnostic>();
+        var map = Bind("navigation:\n  toc:\n    leader: {glyph: \"-\", spacing: 2pt}\n    number-gap: 0\n", diagnostics);
+        var glyphOnly = Bind("navigation:\n  toc:\n    leader: {glyph: \"_\"}\n", diagnostics);
+        var spacingOnly = Bind("navigation:\n  toc:\n    leader: {spacing: 0}\n", diagnostics);
+        var scalar = Bind("navigation:\n  toc:\n    leader: \"~\"\n", diagnostics);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.Equal(("-", 2d), (map.Navigation.Toc.Leader, map.Navigation.Toc.LeaderSpacing ?? -1));
+        Assert.Equal(new LevelGaps([0]), map.Navigation.Toc.NumberGap);
+        Assert.Equal(("_", (double?)null), (glyphOnly.Navigation.Toc.Leader, glyphOnly.Navigation.Toc.LeaderSpacing));
+        Assert.Equal((".", 0d), (spacingOnly.Navigation.Toc.Leader, spacingOnly.Navigation.Toc.LeaderSpacing ?? -1));
+        Assert.Equal(("~", (double?)null), (scalar.Navigation.Toc.Leader, scalar.Navigation.Toc.LeaderSpacing));
+
+        // Act: a spacing in a relative unit and one out of range
+        var wrong = new List<Diagnostic>();
+        var relative = Bind("navigation:\n  toc:\n    leader: {glyph: \".\", spacing: 3em}\n", wrong);
+        var large = Bind("navigation:\n  toc:\n    leader: {glyph: \".\", spacing: 80pt}\n", wrong);
+
+        // Assert
+        Assert.Equal([4, 4], wrong.Select(d => d.Line ?? 0));
+        Assert.All(wrong, d => Assert.Equal((DiagnosticSeverity.Error, DiagnosticCodes.ProjectFileProblem), (d.Severity, d.Code)));
+        Assert.All(wrong, d => Assert.Contains("spacing", d.Message, StringComparison.Ordinal));
+        Assert.Equal(TocStyle.Default, relative.Navigation.Toc);
+        Assert.Equal(TocStyle.Default, large.Navigation.Toc);
+    }
 }

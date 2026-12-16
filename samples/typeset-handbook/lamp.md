@@ -16,7 +16,7 @@ three values with the previous week before anything else.
 
 ### Cleaning the Lens Ring
 
-Wipe the lenses with a soft cloth wetted with fresh water, from the top down. Salt that has dried on the glass scatters
+Wipe the lenses with a soft cloth and fresh water, from the top down. Salt that has dried on the glass scatters
 the beam, so a ring that looks clean from the pier can still shine dull at sea.
 
 ## Monthly Checks

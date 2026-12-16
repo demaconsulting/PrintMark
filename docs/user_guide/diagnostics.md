@@ -109,19 +109,27 @@ later, while the pages are laid out, stay warnings. See *Command-Line Reference*
   that is not a map, a `valign` other than `top`, `middle`, or `bottom`, an `align` of a header or footer cell other
   than `left`, `center`, or `right`, an `offset`, `inset`, `content-gap`, `heading-numbers.gap`, or
   `navigation.toc.number-gap` in a relative unit (`%` or `em`) or out of its range, a `letter-spacing` that is a
-  percentage, not a length, or outside -5 to 50 points, an `inline-code` that states both `size` and `scale`, a
-  `styles.list.line-height` outside 0.5 to 5, a value of a character style (`styles.spans`) that is out of range or of
-  the wrong kind, a class name that is not valid, a class that a header or footer cell, a text layer, or a signatory
-  text (also a row template) names and that no style defines, a `signatories` key that is wrong (a `layout` other than
-  `table` or `stacked`, a list of `rows` that is empty, longer than eight, or holds an empty text, a line token with a
-  length that is not a whole number of characters from 1 to 200 or an absolute length from 1 to 2000 points, a
-  `signer-gap`, `line.length`, `line.drop`, or `empty-text.inset` that is relative or out of its range, a `line.style`
-  other than `rule` or `underscore`, an `empty-text.align` other than `left`, `center`, or `right`, or
-  `empty-text.columns` that is not two names), and a `header: inherit` or `footer: inherit` on a template that has no
-  parent that supplies it are reported here too. Read the message: it names the file and the line. A file pattern that
-  matches no file (reported once for each pattern), and a problem in a front matter block, are warnings.
+  percentage, not a length, or outside -5 to 50 points, a `font-variant` other than `normal` or `small-caps`, a
+  `small-caps-size` that is not a percentage or `em` from 50% to 100% (a length in points is wrong too), a
+  `keep-space-at-top` that is not `true` or `false`, a `navigation.toc.connector` with a `style` other than `glyph` or
+  `line`, a `glyph` on a drawn connector, a `width` or `length` on a glyph connector or one that is relative or out of
+  its range, a `navigation.toc.leader` map with a `spacing` that is relative or outside 0 to 50 points or a `glyph` that
+  is not one character, a `signatories.row-gap` that is relative or outside 0 to 200 points, an `inline-code` that
+  states both `size` and `scale`, a `styles.list.line-height` outside 0.5 to 5, a value of a character style
+  (`styles.spans`) that is out of range or of the wrong kind, a class name that is not valid, a class that a header or
+  footer cell, a text layer, or a signatory text (also a row template) names and that no style defines, a `signatories`
+  key that is wrong (a `layout` other than `table` or `stacked`, a list of `rows` that is empty, longer than eight, or
+  holds an empty text, a line token with a length that is not a whole number of characters from 1 to 200 or an absolute
+  length from 1 to 2000 points, a `signer-gap`, `line.length`, `line.drop`, or `empty-text.inset` that is relative or
+  out of its range, a `line.style` other than `rule` or `underscore`, an `empty-text.align` other than `left`, `center`,
+  or `right`, or `empty-text.columns` that is not two names), and a `header: inherit` or `footer: inherit` on a template
+  that has no parent that supplies it are reported here too. Read the message: it names the file and the line. A file
+  pattern that matches no file (reported once for each pattern), and a problem in a front matter block, are warnings.
 - `PM0013` names a key that is not known in the place where it is written, with the closest known key when there is one.
-  Most often it is a typo. Keys that start with `x-` are never reported.
+  Most often it is a typo. Keys that start with `x-` are never reported. `font-variant` and `small-caps-size` on the
+  `code`, `quote`, `list`, `rule`, `link`, and `inline-code` styles, `keep-space-at-top` on the `caption` style, and a
+  key other than `glyph` and `spacing` in a `leader` map are reported here, as `text-transform` and
+  `letter-spacing` are on those styles.
 - `PM0014` is reported for the keys of a Pandoc defaults file: a note for a key that only steers Pandoc, and a warning
   for `template`. See *Importing Pandoc Defaults Files*.
 - `PM0015` means that a field such as `{status}` has no value. Add the value to the metadata, or write
@@ -133,7 +141,8 @@ later, while the pages are laid out, stay warnings. See *Command-Line Reference*
   `{theme.template-pn}` reads a theme constant and the metadata also has a key at that path: the constant wins and the
   metadata key is ignored there. Rename or remove one of them.
 - `PM0017` is reported for a key that a later release will honor, such as `content.columns`. Remove the key.
-  (`text-transform` and `letter-spacing` are supported; a wrong value is a `PM0012` error, and either key on the code,
+  (`text-transform`, `font-variant`, and `letter-spacing` are supported; a wrong value is a `PM0012` error, and any of
+  these keys on the code,
   quote, list, rule, and link styles is an unknown key, `PM0013`.)
 - `PM0020` is a circular or too deep chain of `extends` of themes, or of `inherits` of page templates.
 - `PM0021` means that a part has a `first-template` whose content width differs from the template of the rest of the

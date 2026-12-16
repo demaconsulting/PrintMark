@@ -11,9 +11,9 @@ metadata:
   date: 2026-12-09
   author:
     - {label: "Written by:", name: M. Okonkwo, role: Beacon keeper, company: Harbor Light Works}
-    - {label: "Written by:", name: T. Brandvold, company: Harbor Light Works}
+    - {label: "Written by:", name: T. Lindgren, company: Harbor Light Works}
   approver:
-    - {label: "Approved by:", name: L. Ashworth, role: Pier master, company: Harbor Light Works}
+    - {label: "Approved by:", name: L. Nakamura, role: Pier master, company: Harbor Light Works}
 theme: [typeset-handbook.theme.yaml]
 parts:
   - {id: cover, kind: cover, template: cover}

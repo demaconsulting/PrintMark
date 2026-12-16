@@ -143,10 +143,33 @@ internal sealed partial class BlockLayouter
         }
 
         var reserved = toc.PageNumbers ? labelWidth + toc.PageGap : 0;
+
+        // A drawn connector runs on from an entry to the next entry of its level, through the rows of the deeper entries between
+        // them, so the entries of a level hang from one line; the stems that are open at an entry are kept here
+        bool Drawn(int level) => isToc && toc.Connector is { Style: TocConnectorStyle.Line } line && line.Levels.Contains(level);
+        bool RunsOn(int index)
+        {
+            var own = LevelOf(entries[index]);
+            if (!Drawn(own))
+            {
+                return false;
+            }
+
+            var next = index + 1;
+            while (next < entries.Count && LevelOf(entries[next]) > own)
+            {
+                next++;
+            }
+
+            return next < entries.Count && LevelOf(entries[next]) == own;
+        }
+
+        var openStems = new List<(double X, int Level, Rgb Color, double Width)>();
         for (var i = 0; i < entries.Count; i++)
         {
             var entry = entries[i];
             var level = LevelOf(entry);
+            openStems.RemoveAll(stem => stem.Level >= level);
             var style = EntryStyle(isToc, level);
             var itemNode = new StructureNode(StructureKind.TocItem, tocNode);
             var linkNode = new StructureNode(StructureKind.Link, itemNode, 0, null, dest: entry.Dest);
@@ -180,6 +203,7 @@ internal sealed partial class BlockLayouter
 
             var lineHeight = style.Text.LineHeight * style.Text.Size;
             var baseline = run.Face.BaselineOffset(style.Text.Size, lineHeight);
+            var runsOn = drawn && RunsOn(i);
             for (var l = 0; l < lines.Count; l++)
             {
                 var last = l == lines.Count - 1;
@@ -226,10 +250,25 @@ internal sealed partial class BlockLayouter
 
                 var width2 = segments.Sum(segment => segment.Width);
                 var text0 = new RowText(x, 0, lineHeight, baseline, new TextLine(segments, width2, 0), itemNode);
-                var rowItems = drawn && l == 0 ? [.. ConnectorLines(connector!, connectorRun.Color, indent, connectorWidth, baseline, style.Text.Size), text0] : new IRowItem[] { text0 };
+                var rowItems = new List<IRowItem>(openStems.Select(open => (IRowItem)new RowStem(open.X, open.Width, lineHeight, open.Color, true)));
+                if (drawn && l == 0)
+                {
+                    rowItems.AddRange(ConnectorLines(connector!, connectorRun.Color, indent, connectorWidth, baseline, style.Text.Size, runsOn ? lineHeight : null));
+                }
+                else if (runsOn)
+                {
+                    rowItems.Add(new RowStem(indent, connector!.Width, lineHeight, connectorRun.Color, true));
+                }
+
+                rowItems.Add(text0);
                 var spaceBefore = isToc ? style.SpaceBefore : Math.Max(style.SpaceBefore, ListEntrySpace);
                 var gap = l == 0 ? Math.Max(_pending, spaceBefore) : 0;
                 _rows.Add(new FlowRow(gap, lineHeight, rowItems, !last, l, lines.Count));
+            }
+
+            if (runsOn)
+            {
+                openStems.Add((indent, level, connectorRun.Color, connector!.Width));
             }
 
             _pending = style.SpaceAfter;
@@ -246,7 +285,8 @@ internal sealed partial class BlockLayouter
 
     /// <summary>
     ///     Makes the hairlines of a drawn connector: a vertical stem from the top of the row (and over the space above it,
-    ///     unless a page begins there) to a horizontal tick that runs from the stem to the number.
+    ///     unless a page begins there) to a horizontal tick that runs from the stem to the number. The stem ends at the tick,
+    ///     or runs on to the bottom of the row when the entry has a next entry of its level.
     /// </summary>
     /// <param name="connector">The connector.</param>
     /// <param name="color">The color of the hairlines.</param>
@@ -254,13 +294,14 @@ internal sealed partial class BlockLayouter
     /// <param name="length">The width reserved before the number.</param>
     /// <param name="baseline">The distance of the baseline of the first line from the top of the row.</param>
     /// <param name="size">The font size of the entry.</param>
+    /// <param name="runsOnTo">The height of the row when the stem runs on to its bottom, or <see langword="null"/> to end it at the tick.</param>
     /// <returns>The stem and the tick, drawn under the text of the row.</returns>
-    private static IRowItem[] ConnectorLines(TocConnector connector, Rgb color, double x, double length, double baseline, double size)
+    private static IRowItem[] ConnectorLines(TocConnector connector, Rgb color, double x, double length, double baseline, double size, double? runsOnTo)
     {
         var tickTop = baseline - (ConnectorTickRise * size) - (connector.Width / 2);
         return
         [
-            new RowStem(x, connector.Width, tickTop + connector.Width, color, true),
+            new RowStem(x, connector.Width, runsOnTo ?? tickTop + connector.Width, color, true),
             new RowBox(x, tickTop, length, connector.Width, color)
         ];
     }

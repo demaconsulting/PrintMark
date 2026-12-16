@@ -262,12 +262,29 @@ style, adds:
 | `space-after` | The space below the block in points |
 | `align` | `left`, `center`, `right`, or `justify` |
 | `keep-with-next` | `true` keeps the block on the page of the block after it; headings do by default |
+| `keep-space-at-top` | `true` keeps `space-before` at the top of a page (else dropped there); default `false` |
 | `start` | For a heading style: `any`, `next` (a new page), `recto`, or `verso` (a new right-hand or left-hand page) |
 | `text-transform` | `none` (the default), `uppercase`, or `lowercase`: the letters are capitals or lower case |
+| `font-variant` | `normal` (the default) or `small-caps`: the lower case letters are drawn as smaller capitals |
+| `small-caps-size` | The size of those capitals: `50%` to `100%` (or `0.5em` to `1em`) of the size; default `80%` |
 | `letter-spacing` | Extra space after every character: points, or a length such as `0.2mm` or `0.08em`; default `0` |
 
 A heading style with `start: next` makes every heading of that level start a page, which is how a book gets a page per
 chapter. `start: recto` starts it on a right-hand page, and PrintMark inserts a blank page when needed.
+
+The space above a block is dropped when the block is the first on a page, where it would only waste room (that is also
+the case for the first heading of a part that starts a page). `keep-space-at-top: true` keeps the `space-before` of the
+block there, so a chapter title stands at the same distance from the top of the page whether the chapter starts the page
+or follows other text, and `valign` of a page template and the test of whether a block fits the page count the space. It
+applies to the first line of the block only (a paragraph that continues from the page before is not moved), and the
+title of the contents takes the value of `h1` unless it states its own. The key is accepted by the same styles as
+`keep-with-next`, and not by `caption` (an unknown key, `PM0013`). A value that is not `true` or `false` is an error
+(`PM0012`).
+
+```yaml
+styles:
+  h1: {space-before: 36, start: next, keep-space-at-top: true}
+```
 
 `letter-spacing` adds the same space after every character of the text (spaces included; negative values set the text
 tighter), which is how titles and labels are tracked. It is part of the width of the text: lines are broken, justified,
@@ -303,6 +320,41 @@ styles:
 ```
 
 A word other than `none`, `uppercase`, and `lowercase` is an error (`PM0012`) with the file and the line.
+
+### Small Capitals
+
+`font-variant: small-caps` draws every lower case letter of the text as a capital that is smaller than the real
+capitals, the way a typeset title or a contents level is often set. `small-caps-size` is the size of those capitals as a
+share of the size of the text: `50%` to `100%`, or `0.5em` to `1em` (the same share), and `80%` when the style states
+none. A size in points is an error (`PM0012`), because text of a style has no one size to compare it with; so is a word
+other than `normal` and `small-caps` for `font-variant`, with the file and the line.
+
+```yaml
+styles:
+  h3: {font-variant: small-caps, small-caps-size: 75%}
+  toc-2: {font-variant: small-caps}
+  spans:
+    term: {font-variant: small-caps, small-caps-size: 85%}
+```
+
+Only the lower case letters change: capitals, digits, spaces, punctuation, and any letter that has no capital of a
+single character or whose capital the font cannot show (the German `ß`, for example) are drawn at the full size. A
+`text-transform` is applied first, so `uppercase` leaves nothing for small capitals to change. The letter spacing of the
+style applies to every character, and an underline, a strike-through, a link, or a panel behind the text follows each
+run of one size. The capitals are measured at the size that they are drawn at, so lines break, justify, center, and cut
+to fit by what is drawn, and the capitals of one word stay together on a line. The kerning between a capital and a
+smaller capital is not applied. As for `text-transform`, the text that a reader or a search extracts is the capitals,
+and the words of the document in the structure and the outline are not changed.
+
+The key pair is accepted by the same styles as `text-transform`: the body, the headings `h1` to `h6`, `toc-title`, the
+contents levels `toc-1` to `toc-6`, custom styles (the furniture style `furn` among them, which also sets the text of
+headers, footers, and text layers), `table`, and `caption`, and by every class of `styles.spans`, where
+`font-variant: normal` clears small capitals that the surrounding text has. A style that follows another (the contents
+levels and the title of the contents, the `table`, and the `caption`) takes the variant and the size of the style that
+it follows unless it states its own; a custom style that states none has none. It does not apply to code, quotes, lists,
+rules, links, and inline code, which do not accept the keys (an unknown key, `PM0013`): a code span in a paragraph
+follows the paragraph, because it is text of the paragraph, and a code block is never changed. The numbers of headings
+and contents entries, the page labels, the leader, and the markers of lists are not small capitals.
 
 ### The Built-in Styles
 
@@ -425,6 +477,8 @@ styles:
 | `number` | Whether table captions are numbered | `true` |
 | `label` | The label before the number; `{n}` is the number | `Table {n}: ` |
 | `text-transform` | `none`, `uppercase`, or `lowercase` for the text of the cells | `none` |
+| `font-variant` | `normal` or `small-caps` for the text of the cells (see *Small Capitals*) | `normal` |
+| `small-caps-size` | The size of the small capitals, `50%` to `100%` of the cell size | `80%` |
 
 `horizontal` draws the outer top and bottom lines, a line between rows, and the header rule, and no vertical lines.
 `grid` boxes every cell, `box` draws a frame around the whole table, `vertical` draws the frame and a line between every
@@ -518,6 +572,8 @@ changes, and everything it does not state comes from the text around the span:
 | `color` | `#RRGGBB` or `$name` |
 | `background` | A panel color behind the text, as for inline code; `none` clears the panel around the span |
 | `text-transform` | `none`, `uppercase`, or `lowercase` |
+| `font-variant` | `normal` or `small-caps`; `normal` clears small capitals of the text around the span |
+| `small-caps-size` | The size of the small capitals as a share of the span size: `50%` to `100%` or `0.5em` to `1em` |
 | `letter-spacing` | A length from -5 to 50 points (a number is points), or `em` of the span size, -0.5 to 5 |
 
 A span that is inside text with a panel (for example inside another span that has a `background`) shows that panel
@@ -537,8 +593,9 @@ height of a line stays that of its paragraph or cell, so a span that is much lar
 Where styles meet, the innermost wins: a link inside a span has the color of links, a span inside a link has the color
 of the span, and a span with `bold: false` inside bold text is regular. A line may hold any number of spans, and its
 width is the sum of the widths of its pieces (with the spacing of each), so a line with spans is broken, justified,
-aligned, and cut to fit as one line. Small capitals are not provided; a span of `text-transform: uppercase` with a
-smaller `size` looks alike.
+aligned, and cut to fit as one line. A span can be set in small capitals (`font-variant: small-caps`, with an optional
+`small-caps-size`; see *Small Capitals*): its size is a share of the size of the span, and a span of
+`text-transform: uppercase` with a smaller `size` looks alike but sets every letter at the one smaller size.
 
 The name `spans` is reserved under `styles`, as are the names of the built-in styles, and a page template may have its
 own `styles.spans`: its classes are added to those of the theme for the layers of that template, and a class that it

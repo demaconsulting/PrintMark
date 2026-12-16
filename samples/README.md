@@ -1,6 +1,6 @@
 # PrintMark samples
 
-Seven small, original documents that each show one page look PrintMark can produce. Everything in them (names,
+Eight small, original documents that each show one page look PrintMark can produce. Everything in them (names,
 numbers, text, pictures) is invented for the samples. Each folder is a complete project: a `printmark.yaml` project
 file that lists the parts of the document and its metadata, one or more theme files (`*.theme.yaml`) that define the
 page templates, headers, footers, layers and styles, the Markdown content, and the pictures. The pictures are abstract
@@ -18,10 +18,10 @@ dotnet run --project src/DemaConsulting.PrintMark.Tool -f net10.0 -- --project s
 `--project` can be left out (the project file is then the first argument), and `--output` can be left out because
 each project names its own output file (`output:` in the project, written next to the project file). With the
 installed tool the command is `printmark samples/<look>/printmark.yaml --output <look>.pdf`. Add `--strict` to turn
-warnings into errors; all seven samples build without warnings. To build all seven with the installed tool:
+warnings into errors; all eight samples build without warnings. To build all eight with the installed tool:
 
 ```powershell
-foreach ($look in 'splash-cover', 'divider-pages', 'technical-build-notes', 'manual-badge', 'book-chapters', 'formal-report', 'maintenance-procedure') {
+foreach ($look in 'splash-cover', 'divider-pages', 'technical-build-notes', 'manual-badge', 'book-chapters', 'formal-report', 'maintenance-procedure', 'typeset-handbook') {
     printmark --project "samples/$look/printmark.yaml" --output "$look.pdf" --strict
 }
 ```
@@ -40,6 +40,7 @@ works from any working folder. The tool prints one line, `Wrote <file> (<n> page
 | `book-chapters` | An A5 book with recto-only chapters, blank versos and Roman front matter |
 | `formal-report` | A formal report with a ruled header on the cover too, a plain contents, and framed tables |
 | `maintenance-procedure` | A procedure with stacked approval blocks and character styles in a line |
+| `typeset-handbook` | A handbook with a hairline contents tree, small capitals, and a solid dot leader |
 
 ### splash-cover
 
@@ -152,6 +153,23 @@ the body starts at the rule of the header (`rule: {content-gap: 0}`). Features: 
 `letter-spacing`, `heading-numbers.gap`, `navigation.toc.number-gap`, `styles.inline-code`, `styles.list.line-height`,
 and `rule.content-gap`.
 
+### typeset-handbook
+
+A short handbook for a fictitious harbor lamp, set with the finer points of a typeset document. The contents are the
+showpiece: the title and the second level are in small capitals (`font-variant: small-caps`; the title keeps the default
+size of 80%, the second level uses `small-caps-size: 82%`), the second and third level hang from a hairline tree that
+the layout draws (`connector: {style: line, width: 0.5pt, length: 8pt, levels: [2, 3]}`: a stem and a tick, no glyph),
+the leader is a solid run of dots that touch one another and end at the same place on every line
+(`leader: {glyph: ".", spacing: 0}`), and the titles of each level start one space after its widest number
+(`number-gap: [0, 0, 0]`, which is the smallest gap the contents allow). The chapter titles start their pages and keep
+the space above them there (`h1: {start: next, keep-space-at-top: true}`, and the title of the contents inherits the
+flag), so the title of the contents and the chapter titles stand at the same place on their pages. A character style
+(`term`) is in small capitals of 85% of the size inside the text, and the cover identifier is in small capitals with
+letter spacing. The signatories part uses the stacked layout with `row-gap: 4`, which opens the rows of each signer
+(name, role, company) by four points. Features: `font-variant`, `small-caps-size` (on styles and in `styles.spans`),
+`keep-space-at-top`, `navigation.toc.connector` with `style: line`, `width`, and `length`, `navigation.toc.leader` as a
+map with `spacing`, `navigation.toc.number-gap`, and `signatories.row-gap`.
+
 ## Navigation in the samples
 
 The build notes and the manual open with a generated contents page (`kind: toc`) followed by a list of tables
@@ -169,7 +187,5 @@ sections.
   document samples are drawn from files next to the Markdown, and the diagrams are drawn from fenced `mermaid` blocks.
 - A pipe table with a source line longer than 72 characters takes its column widths from the dashes of the separator row
   (the Pandoc rule); keep the lines short so that the widths follow the content.
-- Small capitals are not available (`text-transform` and `letter-spacing` are: the manual writes its running title in
-  capitals in the metadata, and the formal report uses the style key).
 - A header or footer cell merges over the cells of the theme it extends; use `center: none` to remove a cell that the
   parent theme defines.

@@ -1947,6 +1947,522 @@ public class ThemeBinderTests
     }
 
     /// <summary>
+    ///     Proves that a connector of <c>style: line</c> reads its width (0.5 points when not written) and length (unset
+    ///     when not written) in points, millimeters, or inches including both ends of their ranges, keeps the color and the
+    ///     levels, has no glyph, and that <c>style: glyph</c> written out is the connector that a map without a style always was.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_TocConnectorLine_ReadsStyleWidthLengthAndDefaults()
+    {
+        // Act
+        var diagnostics = new List<Diagnostic>();
+        var line = Bind("navigation:\n  toc:\n    connector: {style: line, color: \"#112233\", width: 1pt, length: 8pt, levels: [3, 2]}\n", diagnostics);
+        var defaults = Bind("navigation: {toc: {connector: {style: line}}}\n", diagnostics);
+        var units = Bind("navigation: {toc: {connector: {style: line, width: 0.5mm, length: 0.25in}}}\n", diagnostics);
+        var lowest = Bind("navigation: {toc: {connector: {style: line, width: 0.1, length: 1}}}\n", diagnostics);
+        var highest = Bind("navigation: {toc: {connector: {style: line, width: 5pt, length: 100pt}}}\n", diagnostics);
+        var glyphWritten = Bind("navigation: {toc: {connector: {style: glyph, glyph: \"└\", levels: [2]}}}\n", diagnostics);
+        var glyphImplied = Bind("navigation: {toc: {connector: {glyph: \"└\", levels: [2]}}}\n", diagnostics);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.Equal(new TocConnector(string.Empty, Rgb.FromHex("#112233"), [2, 3], TocConnectorStyle.Line, 1, 8), line.Navigation.Toc.Connector);
+        Assert.Equal(new TocConnector(string.Empty, null, TocConnector.DefaultLevels, TocConnectorStyle.Line, 0.5, null), defaults.Navigation.Toc.Connector);
+        Assert.Equal(0.5, defaults.Navigation.Toc.Connector!.Width);
+        Assert.Null(defaults.Navigation.Toc.Connector.Length);
+        Assert.Equal((0.5 * 72 / 25.4, 18d), (units.Navigation.Toc.Connector!.Width, units.Navigation.Toc.Connector.Length!.Value));
+        Assert.Equal((0.1, 1d), (lowest.Navigation.Toc.Connector!.Width, lowest.Navigation.Toc.Connector.Length!.Value));
+        Assert.Equal((5d, 100d), (highest.Navigation.Toc.Connector!.Width, highest.Navigation.Toc.Connector.Length!.Value));
+        Assert.Equal(glyphImplied.Navigation.Toc.Connector, glyphWritten.Navigation.Toc.Connector);
+        Assert.Equal(new TocConnector("└", null, [2]), glyphWritten.Navigation.Toc.Connector);
+        Assert.Equal((TocConnectorStyle.Glyph, 0.5, (double?)null), (glyphWritten.Navigation.Toc.Connector!.Style, glyphWritten.Navigation.Toc.Connector.Width, glyphWritten.Navigation.Toc.Connector.Length));
+    }
+
+    /// <summary>
+    ///     Proves that a wrong style of a connector, a glyph with the line style, a width or length with the glyph style, a
+    ///     width outside 0.1pt to 5pt, a length outside 1pt to 100pt, a relative width or length, and a color or level that
+    ///     is not valid are each one error (PM0012) with the file and line of the connector, and that the connector in
+    ///     effect (none) stays.
+    /// </summary>
+    [Theory]
+    [InlineData("connector: {style: other, glyph: \"-\"}", "'style' of a connector must be glyph or line.")]
+    [InlineData("connector: {style: other}", "'style' of a connector must be glyph or line.")]
+    [InlineData("connector: {style: [line], glyph: \"-\"}", "'style'")]
+    [InlineData("connector: {style: glyph}", "'connector' needs a 'glyph'")]
+    [InlineData("connector: {style: line, glyph: \"-\"}", "A drawn connector (style: line) has no 'glyph'")]
+    [InlineData("connector: {glyph: \"-\", width: 1}", "'width' is only for a connector with style: line.")]
+    [InlineData("connector: {style: glyph, glyph: \"-\", length: 8}", "'length' is only for a connector with style: line.")]
+    [InlineData("connector: {style: line, width: 0.09}", "'width'")]
+    [InlineData("connector: {style: line, width: 5.1}", "'width'")]
+    [InlineData("connector: {style: line, width: \"50%\"}", "'width' must be an absolute length")]
+    [InlineData("connector: {style: line, width: 1em}", "'width' must be an absolute length")]
+    [InlineData("connector: {style: line, width: thick}", "'width'")]
+    [InlineData("connector: {style: line, length: 0.9}", "'length'")]
+    [InlineData("connector: {style: line, length: 101}", "'length'")]
+    [InlineData("connector: {style: line, length: \"10%\"}", "'length' must be an absolute length")]
+    [InlineData("connector: {style: line, length: 1em}", "'length' must be an absolute length")]
+    [InlineData("connector: {style: line, color: red}", "'color'")]
+    [InlineData("connector: {style: line, levels: [7]}", "'levels'")]
+    public void ThemeBinder_Bind_TocConnectorLine_InvalidValues_ReportPm0012WithFileAndLine(string line, string expectedMessage)
+    {
+        // Arrange
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var theme = Bind($"navigation:\n  toc:\n    {line}\n", diagnostics);
+
+        // Assert: one error at the line of the connector, and the built-in look (no connector) stays
+        var error = Assert.Single(diagnostics);
+        Assert.Equal((DiagnosticSeverity.Error, DiagnosticCodes.ProjectFileProblem, Source, 4), (error.Severity, error.Code, error.Source, error.Line ?? 0));
+        Assert.Contains(expectedMessage, error.Message, StringComparison.Ordinal);
+        Assert.Null(theme.Navigation.Toc.Connector);
+    }
+
+    /// <summary>
+    ///     Proves that a drawn connector with several wrong members (a glyph, a width, and a length) reports every one of
+    ///     them at its own line and keeps the connector in effect.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_TocConnectorLine_SeveralWrongMembers_ReportEachOne()
+    {
+        // Arrange
+        const string yaml = """
+            navigation:
+              toc:
+                connector:
+                  style: line
+                  glyph: "-"
+                  width: 9
+                  length: 0
+            """;
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var theme = Bind(yaml, diagnostics);
+
+        // Assert
+        var errors = Errors(diagnostics);
+        Assert.Equal([6, 7, 8], errors.Select(error => error.Line ?? 0));
+        Assert.Contains("no 'glyph'", errors[0].Message, StringComparison.Ordinal);
+        Assert.Contains("'width'", errors[1].Message, StringComparison.Ordinal);
+        Assert.Contains("'length'", errors[2].Message, StringComparison.Ordinal);
+        Assert.Null(theme.Navigation.Toc.Connector);
+    }
+
+    /// <summary>
+    ///     Proves that <c>leader</c> of the contents reads one printable character (a space for none) or a map with a glyph
+    ///     (a dot when not written) and a spacing (unset when not written) in points, millimeters, or inches from 0 to 50
+    ///     points, that a layer that writes only the character replaces the map of a layer below it (the spacing is the
+    ///     default again), and that a theme that says nothing has the dot and no spacing.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_TocLeader_ScalarAndMapForms_ReadGlyphAndSpacing()
+    {
+        // Act
+        var diagnostics = new List<Diagnostic>();
+        var plain = Bind("name: Plain\n", diagnostics);
+        var scalar = Bind("navigation: {toc: {leader: \"-\"}}\n", diagnostics);
+        var none = Bind("navigation: {toc: {leader: \" \"}}\n", diagnostics);
+        var both = Bind("navigation:\n  toc:\n    leader: {glyph: \"-\", spacing: 2pt}\n", diagnostics);
+        var spacingOnly = Bind("navigation: {toc: {leader: {spacing: 0}}}\n", diagnostics);
+        var glyphOnly = Bind("navigation: {toc: {leader: {glyph: \"·\"}}}\n", diagnostics);
+        var largest = Bind("navigation: {toc: {leader: {spacing: 50}}}\n", diagnostics);
+        var units = Bind("navigation: {toc: {leader: {spacing: 0.1in}}}\n", diagnostics);
+        var millimeters = Bind("navigation: {toc: {leader: {spacing: 3mm}}}\n", diagnostics);
+        var over = BindLayers(["navigation:\n  toc:\n    leader: {glyph: \".\", spacing: 2}\n", "navigation:\n  toc:\n    leader: \"-\"\n"], diagnostics);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.Equal((".", (double?)null), (plain.Navigation.Toc.Leader, plain.Navigation.Toc.LeaderSpacing));
+        Assert.Equal(("-", (double?)null), (scalar.Navigation.Toc.Leader, scalar.Navigation.Toc.LeaderSpacing));
+        Assert.Equal((" ", (double?)null), (none.Navigation.Toc.Leader, none.Navigation.Toc.LeaderSpacing));
+        Assert.Equal(("-", (double?)2), (both.Navigation.Toc.Leader, both.Navigation.Toc.LeaderSpacing));
+        Assert.Equal((".", (double?)0), (spacingOnly.Navigation.Toc.Leader, spacingOnly.Navigation.Toc.LeaderSpacing));
+        Assert.Equal(("·", (double?)null), (glyphOnly.Navigation.Toc.Leader, glyphOnly.Navigation.Toc.LeaderSpacing));
+        Assert.Equal(50, largest.Navigation.Toc.LeaderSpacing);
+        Assert.Equal(7.2, units.Navigation.Toc.LeaderSpacing!.Value, 6);
+        Assert.Equal(3 * 72 / 25.4, millimeters.Navigation.Toc.LeaderSpacing!.Value, 6);
+        Assert.Equal(("-", (double?)null), (over.Navigation.Toc.Leader, over.Navigation.Toc.LeaderSpacing));
+        Assert.Equal(Baseline.Navigation.Toc, plain.Navigation.Toc);
+    }
+
+    /// <summary>
+    ///     Proves that a leader with a glyph of more or fewer than one printable character, a spacing outside 0 to 50
+    ///     points, a relative or non-numeric spacing, or a value that is neither a character nor a map is one error (PM0012)
+    ///     with the file and line of the value, that a wrong spacing does not stop the glyph beside it from being read, and
+    ///     that a wrong glyph keeps the glyph in effect.
+    /// </summary>
+    [Theory]
+    [InlineData("leader: ab", "'leader' must be one printable character", ".")]
+    [InlineData("leader: {glyph: ab}", "'leader' must be one printable character", ".")]
+    [InlineData("leader: {glyph: \"\"}", "'leader'", ".")]
+    [InlineData("leader: [a]", "'leader'", ".")]
+    [InlineData("leader: {glyph: \"-\", spacing: 51}", "'spacing'", "-")]
+    [InlineData("leader: {glyph: \"-\", spacing: -1}", "'spacing'", "-")]
+    [InlineData("leader: {glyph: \"-\", spacing: \"50%\"}", "'spacing' must be an absolute length", "-")]
+    [InlineData("leader: {glyph: \"-\", spacing: 2em}", "'spacing' must be an absolute length", "-")]
+    [InlineData("leader: {glyph: \"-\", spacing: wide}", "'spacing'", "-")]
+    [InlineData("leader: {glyph: \"-\", spacing: [1]}", "'spacing'", "-")]
+    public void ThemeBinder_Bind_TocLeader_InvalidValues_ReportPm0012WithFileAndLine(string line, string expectedMessage, string expectedGlyph)
+    {
+        // Arrange
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var theme = Bind($"navigation:\n  toc:\n    {line}\n", diagnostics);
+
+        // Assert: one error at the line of the value; the spacing in effect (none) stays
+        var error = Assert.Single(diagnostics);
+        Assert.Equal((DiagnosticSeverity.Error, DiagnosticCodes.ProjectFileProblem, Source, 4), (error.Severity, error.Code, error.Source, error.Line ?? 0));
+        Assert.Contains(expectedMessage, error.Message, StringComparison.Ordinal);
+        Assert.Equal((expectedGlyph, (double?)null), (theme.Navigation.Toc.Leader, theme.Navigation.Toc.LeaderSpacing));
+    }
+
+    /// <summary>
+    ///     Proves that a key that the map form of the leader does not know is a warning (PM0013) with its file and line,
+    ///     that the known keys next to it are still read, and that it is not an error.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_TocLeader_UnknownKey_IsWarningPm0013WithFileAndLine()
+    {
+        // Act
+        var diagnostics = new List<Diagnostic>();
+        var theme = Bind("navigation:\n  toc:\n    leader: {glyph: \"-\", gap: 3, spacing: 2}\n", diagnostics);
+
+        // Assert
+        var warning = Assert.Single(diagnostics);
+        Assert.Equal((DiagnosticSeverity.Warning, DiagnosticCodes.UnknownKey, Source, 4), (warning.Severity, warning.Code, warning.Source, warning.Line ?? 0));
+        Assert.Contains("'gap'", warning.Message, StringComparison.Ordinal);
+        Assert.Equal(("-", (double?)2), (theme.Navigation.Toc.Leader, theme.Navigation.Toc.LeaderSpacing));
+    }
+
+    /// <summary>
+    ///     Proves that <c>font-variant</c> and <c>small-caps-size</c> are read on the body, heading, contents title,
+    ///     contents level, custom, furniture, table, and caption styles (a percentage from 50% to 100% or the same in ems,
+    ///     80% when not written), that the styles that state nothing follow the style they start from, and that
+    ///     <c>normal</c> switches the variant off again.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_SmallCaps_ReadsFontVariantAndSizeOnEveryAcceptingStyle()
+    {
+        // Arrange
+        const string yaml = """
+            styles:
+              body: {font-variant: small-caps, small-caps-size: 70%}
+              h1: {font-variant: small-caps, small-caps-size: 0.6em}
+              h2: {small-caps-size: 90%}
+              h3: {font-variant: small-caps}
+              h4: {font-variant: normal}
+              toc-title: {font-variant: small-caps, small-caps-size: 100%}
+              toc-2: {font-variant: normal}
+              label: {font-variant: small-caps, small-caps-size: 50%}
+              furn: {font-variant: small-caps}
+              table: {font-variant: small-caps, small-caps-size: 85%}
+              caption: {font-variant: small-caps, small-caps-size: 0.55em}
+
+            """;
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var theme = Bind(yaml, diagnostics);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.Equal((true, 0.7), (theme.Body.Text.SmallCaps, theme.Body.Text.SmallCapsSize));
+        Assert.Equal((true, 0.6), (theme.Headings[0].Text.SmallCaps, theme.Headings[0].Text.SmallCapsSize));
+        Assert.Equal((false, 0.9), (theme.Headings[1].Text.SmallCaps, theme.Headings[1].Text.SmallCapsSize));
+        Assert.Equal((true, TextStyle.DefaultSmallCapsSize), (theme.Headings[2].Text.SmallCaps, theme.Headings[2].Text.SmallCapsSize));
+        Assert.Equal((false, TextStyle.DefaultSmallCapsSize), (theme.Headings[3].Text.SmallCaps, theme.Headings[3].Text.SmallCapsSize));
+        Assert.Equal((true, 1d), (theme.TocTitleStyle.Text.SmallCaps, theme.TocTitleStyle.Text.SmallCapsSize));
+        Assert.Equal((true, 0.7), (theme.GetTocEntryStyle(1).Text.SmallCaps, theme.GetTocEntryStyle(1).Text.SmallCapsSize));
+        Assert.Equal((false, 0.7), (theme.GetTocEntryStyle(2).Text.SmallCaps, theme.GetTocEntryStyle(2).Text.SmallCapsSize));
+        Assert.Equal((true, 0.5), (theme.Styles["label"].Text.SmallCaps, theme.Styles["label"].Text.SmallCapsSize));
+        Assert.Equal((true, TextStyle.DefaultSmallCapsSize), (theme.Furniture.Text.SmallCaps, theme.Furniture.Text.SmallCapsSize));
+        Assert.Equal(theme.Furniture.Text, theme.FindText("furn"));
+        Assert.Equal((true, 0.85), (theme.EffectiveTable.Text.SmallCaps, theme.EffectiveTable.Text.SmallCapsSize));
+        Assert.Equal((true, 0.55), (theme.EffectiveCaption.Block.Text.SmallCaps, theme.EffectiveCaption.Block.Text.SmallCapsSize));
+        Assert.False(Baseline.Body.Text.SmallCaps);
+    }
+
+    /// <summary>
+    ///     Proves that a <c>font-variant</c> that is neither <c>normal</c> nor <c>small-caps</c>, and a
+    ///     <c>small-caps-size</c> outside 50% to 100% (also in ems), in an absolute unit, or that is not a length, is one
+    ///     error (PM0012) with its file and line, and that the style keeps the variant and size it starts from.
+    /// </summary>
+    [Theory]
+    [InlineData("font-variant: capitals", "'font-variant' must be normal or small-caps.")]
+    [InlineData("font-variant: 3", "'font-variant' must be normal or small-caps.")]
+    [InlineData("font-variant: [small-caps]", "'font-variant'")]
+    [InlineData("small-caps-size: 49%", "must be from 50% to 100%")]
+    [InlineData("small-caps-size: 101%", "must be from 50% to 100%")]
+    [InlineData("small-caps-size: 0.49em", "must be from 50% to 100%")]
+    [InlineData("small-caps-size: 1.01em", "must be from 50% to 100%")]
+    [InlineData("small-caps-size: 8pt", "an absolute size has no meaning")]
+    [InlineData("small-caps-size: 0.8", "an absolute size has no meaning")]
+    [InlineData("small-caps-size: wide", "must be a percentage")]
+    [InlineData("small-caps-size: [80%]", "must be a percentage")]
+    public void ThemeBinder_Bind_SmallCaps_InvalidValues_ReportPm0012WithFileAndLine(string pair, string expectedMessage)
+    {
+        // Arrange: the table follows a body with small capitals of 60%, and the heading starts from the built-in look
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var theme = Bind($"styles:\n  body: {{font-variant: small-caps, small-caps-size: 60%}}\n  h1: {{{pair}}}\n  table: {{{pair}}}\n", diagnostics);
+
+        // Assert: one error for each of the two styles, at its own line
+        var errors = Errors(diagnostics);
+        Assert.Equal([4, 5], errors.Select(error => error.Line ?? 0));
+        Assert.All(errors, error => Assert.Equal((DiagnosticSeverity.Error, DiagnosticCodes.ProjectFileProblem, Source), (error.Severity, error.Code, error.Source)));
+        Assert.All(errors, error => Assert.Contains(expectedMessage, error.Message, StringComparison.Ordinal));
+        Assert.Equal(2, diagnostics.Count);
+        Assert.Equal((false, TextStyle.DefaultSmallCapsSize), (theme.Headings[0].Text.SmallCaps, theme.Headings[0].Text.SmallCapsSize));
+        Assert.Equal((true, 0.6), (theme.EffectiveTable.Text.SmallCaps, theme.EffectiveTable.Text.SmallCapsSize));
+    }
+
+    /// <summary>
+    ///     Proves that the table and caption styles that a theme does not state follow the small capitals of the body style
+    ///     (the variant and the size), that a table that states only another key keeps them, and that one that states its
+    ///     own does not change the other.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_SmallCaps_OnBodyOnly_TableAndCaptionFollowTheBody()
+    {
+        // Act
+        var diagnostics = new List<Diagnostic>();
+        var bodyOnly = Bind("styles:\n  body: {font-variant: small-caps, small-caps-size: 75%}\n", diagnostics);
+        var partial = Bind("styles:\n  body: {font-variant: small-caps}\n  table: {size: 11}\n  caption: {size: 11}\n", diagnostics);
+        var overridden = Bind("styles:\n  body: {font-variant: small-caps}\n  table: {font-variant: normal}\n", diagnostics);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.Equal((true, 0.75), (bodyOnly.EffectiveTable.Text.SmallCaps, bodyOnly.EffectiveTable.Text.SmallCapsSize));
+        Assert.Equal((true, 0.75), (bodyOnly.EffectiveCaption.Block.Text.SmallCaps, bodyOnly.EffectiveCaption.Block.Text.SmallCapsSize));
+        Assert.Equal((true, 11d), (partial.EffectiveTable.Text.SmallCaps, partial.EffectiveTable.Text.Size));
+        Assert.True(partial.EffectiveCaption.Block.Text.SmallCaps);
+        Assert.False(overridden.EffectiveTable.Text.SmallCaps);
+        Assert.True(overridden.EffectiveCaption.Block.Text.SmallCaps);
+        Assert.False(Baseline.EffectiveTable.Text.SmallCaps);
+        Assert.False(Baseline.EffectiveCaption.Block.Text.SmallCaps);
+    }
+
+    /// <summary>
+    ///     Proves that the styles that never change their text (code, quote, list, rule, link, and inline code) do not take
+    ///     <c>font-variant</c> or <c>small-caps-size</c>: each key is an unknown key (PM0013) with its line, and the styles
+    ///     keep their look.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_SmallCaps_OnCodeQuoteListRuleLinkAndInlineCode_IsUnknownKey()
+    {
+        // Arrange
+        const string yaml = """
+            styles:
+              code: {font-variant: small-caps, small-caps-size: 70%}
+              quote: {font-variant: small-caps, small-caps-size: 70%}
+              list: {font-variant: small-caps, small-caps-size: 70%}
+              rule: {font-variant: small-caps, small-caps-size: 70%}
+              link: {font-variant: small-caps, small-caps-size: 70%}
+              inline-code: {font-variant: small-caps, small-caps-size: 70%}
+              body: {small-caps-size: 70%}
+
+            """;
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var theme = Bind(yaml, diagnostics);
+
+        // Assert: each of the six styles reports both keys at its own line, as warnings and not as keys of a later release
+        Assert.Equal([3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8], diagnostics.Where(d => d.Code == DiagnosticCodes.UnknownKey).Select(d => d.Line ?? 0).Order());
+        Assert.Equal(12, diagnostics.Count);
+        Assert.All(diagnostics, d => Assert.Equal(DiagnosticSeverity.Warning, d.Severity));
+        Assert.False(theme.Code.Text.SmallCaps);
+        Assert.Equal(TextStyle.DefaultSmallCapsSize, theme.Code.Text.SmallCapsSize);
+        Assert.Equal(0.7, theme.Body.Text.SmallCapsSize);
+    }
+
+    /// <summary>
+    ///     Proves that <c>font-variant</c> and <c>small-caps-size</c> are read for the character styles of
+    ///     <c>styles.spans</c> as a switch that may be on, off (<c>normal</c> resets), or unset, and as a multiple of the
+    ///     size, that a style that states neither leaves both unset, and that a wrong value is one error (PM0012) with its
+    ///     file and line that leaves it unset.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_SmallCaps_OnSpans_ReadsSwitchAndSize()
+    {
+        // Arrange
+        const string yaml = """
+            styles:
+              spans:
+                caps: {font-variant: small-caps, small-caps-size: 75%}
+                plain: {font-variant: normal}
+                bigger: {small-caps-size: 0.9em}
+                other: {bold: true}
+
+            """;
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var theme = Bind(yaml, diagnostics);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.Equal(new SpanStyle(SmallCaps: true, SmallCapsSize: 0.75), theme.Spans["caps"]);
+        Assert.Equal(new SpanStyle(SmallCaps: false), theme.Spans["plain"]);
+        Assert.Equal(new SpanStyle(SmallCapsSize: 0.9), theme.Spans["bigger"]);
+        Assert.Equal(new SpanStyle(Bold: true), theme.Spans["other"]);
+        Assert.Null(theme.Spans["other"].SmallCaps);
+        Assert.Null(theme.Spans["other"].SmallCapsSize);
+
+        // Act: wrong values, each on the line of the value
+        string[] wrong = ["font-variant: capitals", "small-caps-size: 12pt", "small-caps-size: 40%", "small-caps-size: 1.5em"];
+        foreach (var value in wrong)
+        {
+            var problems = new List<Diagnostic>();
+            var broken = Bind($"styles:\n  spans:\n    x:\n      bold: true\n      {value}\n", problems);
+            var error = Assert.Single(problems);
+            Assert.Equal((DiagnosticSeverity.Error, DiagnosticCodes.ProjectFileProblem, 6), (error.Severity, error.Code, error.Line ?? 0));
+            Assert.Equal(new SpanStyle(Bold: true), broken.Spans["x"]);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that <c>keep-space-at-top</c> is read as a switch (off when not written) on the body, heading, contents
+    ///     title, contents level, and custom styles, that the contents title follows <c>h1</c> unless it states its own, and
+    ///     that a style that states nothing keeps the setting of the style it starts from.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_KeepSpaceAtTop_ReadsSwitchOnBlockStyles()
+    {
+        // Arrange
+        const string yaml = """
+            styles:
+              body: {keep-space-at-top: true}
+              h1: {space-before: 36, keep-space-at-top: true}
+              h2: {keep-space-at-top: false}
+              h3: {size: 14}
+              toc-2: {keep-space-at-top: true}
+              label: {keep-space-at-top: true}
+              note: {size: 8}
+
+            """;
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var theme = Bind(yaml, diagnostics);
+        var titled = Bind("styles:\n  h1: {keep-space-at-top: true}\n  toc-title: {keep-space-at-top: false}\n", diagnostics);
+        var titleOn = Bind("styles:\n  toc-title: {keep-space-at-top: true}\n", diagnostics);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.True(theme.Body.KeepSpaceAtTop);
+        Assert.True(theme.Headings[0].KeepSpaceAtTop);
+        Assert.Equal(36, theme.Headings[0].SpaceBefore);
+        Assert.False(theme.Headings[1].KeepSpaceAtTop);
+        Assert.False(theme.Headings[2].KeepSpaceAtTop);
+        Assert.True(theme.TocTitleStyle.KeepSpaceAtTop);
+        Assert.True(theme.GetTocEntryStyle(2).KeepSpaceAtTop);
+        Assert.False(theme.GetTocEntryStyle(3).KeepSpaceAtTop);
+        Assert.True(theme.Styles["label"].KeepSpaceAtTop);
+        Assert.False(theme.Styles["note"].KeepSpaceAtTop);
+        Assert.False(titled.TocTitleStyle.KeepSpaceAtTop);
+        Assert.True(titled.Headings[0].KeepSpaceAtTop);
+        Assert.True(titleOn.TocTitleStyle.KeepSpaceAtTop);
+        Assert.False(Baseline.Body.KeepSpaceAtTop);
+        Assert.All(Baseline.Headings, heading => Assert.False(heading.KeepSpaceAtTop));
+        Assert.False(Baseline.TocTitleStyle.KeepSpaceAtTop);
+    }
+
+    /// <summary>
+    ///     Proves that a <c>keep-space-at-top</c> that is not a boolean is one error (PM0012) with its file and line that
+    ///     keeps the setting of the style, that the caption style does not take the key (an unknown key, PM0013, whose value
+    ///     is not applied), and that code, quote, list, rule, and link styles do not take it either.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_KeepSpaceAtTop_InvalidAndUnsupportedPlaces_Report()
+    {
+        // Arrange
+        const string yaml = """
+            styles:
+              body: {keep-space-at-top: true}
+              h1: {keep-space-at-top: maybe}
+              h2: {keep-space-at-top: 1}
+              caption: {keep-space-at-top: true}
+              code: {keep-space-at-top: true}
+              quote: {keep-space-at-top: true}
+              list: {keep-space-at-top: true}
+              rule: {keep-space-at-top: true}
+              link: {keep-space-at-top: true}
+
+            """;
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var theme = Bind(yaml, diagnostics);
+
+        // Assert: the two wrong values are errors at their lines and keep the built-in setting
+        var errors = Errors(diagnostics);
+        Assert.Equal([4, 5], errors.Select(error => error.Line ?? 0));
+        Assert.All(errors, error => Assert.Equal(DiagnosticCodes.ProjectFileProblem, error.Code));
+        Assert.All(errors, error => Assert.Contains("'keep-space-at-top'", error.Message, StringComparison.Ordinal));
+        Assert.False(theme.Headings[0].KeepSpaceAtTop);
+        Assert.False(theme.Headings[1].KeepSpaceAtTop);
+        Assert.True(theme.Body.KeepSpaceAtTop);
+
+        // Assert: the other places report the key as unknown and do not apply it
+        var unknown = diagnostics.Where(d => d.Code == DiagnosticCodes.UnknownKey).OrderBy(d => d.Line ?? 0).ToList();
+        Assert.Equal([6, 7, 8, 9, 10, 11], unknown.Select(d => d.Line ?? 0));
+        Assert.All(unknown, d => Assert.Equal(DiagnosticSeverity.Warning, d.Severity));
+        Assert.All(unknown, d => Assert.Contains("keep-space-at-top", d.Message, StringComparison.Ordinal));
+        Assert.False(theme.EffectiveCaption.Block.KeepSpaceAtTop);
+        Assert.Equal(8, diagnostics.Count);
+    }
+
+    /// <summary>
+    ///     Proves that a theme that restates every default of the fidelity keys (a dot leader written as a map, no
+    ///     connector, a row gap of zero, normal variant at 80%, and no kept space) binds to the same styles as a theme that
+    ///     does not write them, so that a restated default never changes a document.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_FidelityKeys_RestatedDefaults_EqualTheThemeWithoutThem()
+    {
+        // Arrange
+        const string yaml = """
+            navigation:
+              toc:
+                leader: {glyph: "."}
+                connector: none
+            signatories:
+              row-gap: 0
+            styles:
+              body: {font-variant: normal, small-caps-size: 80%, keep-space-at-top: false}
+              h1: {font-variant: normal, small-caps-size: 0.8em, keep-space-at-top: false}
+              h4: {font-variant: normal, small-caps-size: 80%}
+              toc-title: {font-variant: normal, keep-space-at-top: false}
+              toc-3: {font-variant: normal, small-caps-size: 80%}
+              table: {font-variant: normal, small-caps-size: 80%}
+              caption: {font-variant: normal, small-caps-size: 80%}
+              furn: {font-variant: normal}
+
+            """;
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var restated = Bind(yaml, diagnostics);
+        var plain = Bind("name: Plain\n", []);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.Equal(plain.Navigation, restated.Navigation);
+        Assert.Equal(plain.Signatories, restated.Signatories);
+        Assert.Equal(plain.Body, restated.Body);
+        Assert.Equal(plain.Headings, restated.Headings);
+        Assert.Equal(plain.Furniture, restated.Furniture);
+        Assert.Equal(plain.EffectiveTable, restated.EffectiveTable);
+        Assert.Equal(plain.EffectiveCaption, restated.EffectiveCaption);
+        Assert.Equal(plain.TocTitleStyle, restated.TocTitleStyle);
+        Assert.All(Enumerable.Range(1, 6), level => Assert.Equal(plain.GetTocEntryStyle(level), restated.GetTocEntryStyle(level)));
+    }
+
+    /// <summary>
     ///     Proves that <c>styles.inline-code</c> sets the family, an absolute size or a scale, a color, and a background,
     ///     that it wins over the family of <c>code</c> whatever the order of the keys, that the built-in look stays for what is
     ///     not stated, and that <c>none</c> removes a background.

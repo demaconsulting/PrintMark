@@ -370,6 +370,44 @@ sections:
                   - ThemeBinder_Bind_TextTransform_OnBodyOnly_TableAndCaptionFollowTheBody
                   - ThemeBinder_Bind_TextTransform_OnStylesThatNeverChangeText_IsUnknownKey
 
+              - id: PrintMark-ThemeBinder-SmallCaps
+                title: >-
+                  The ThemeBinder shall read font-variant (normal or small-caps) and small-caps-size (a percentage from
+                  50% to 100% or the same in ems, 80% when it is not written) on the body, heading, contents, furniture,
+                  custom, table, and caption styles and on the character styles of styles.spans (where normal resets),
+                  inherit both from the style a style starts from when they are not written (the table and caption
+                  styles that state none follow the body style), report any other variant, and a size that is outside
+                  its range, in an absolute unit, or not a length, as an error (PM0012) with its file and line while the
+                  inherited value stays, report both keys on the code, quote, list, rule, link, and inline-code styles
+                  as unknown keys (PM0013), and bind a theme that restates the defaults to the same styles as one that
+                  does not write the keys.
+                justification: |
+                  Small capitals belong to the styles that set text and are refused by the styles whose text must not
+                  change; an absolute size has no meaning for text of varying size.
+                tests:
+                  - ThemeBinder_Bind_SmallCaps_ReadsFontVariantAndSizeOnEveryAcceptingStyle
+                  - ThemeBinder_Bind_SmallCaps_InvalidValues_ReportPm0012WithFileAndLine
+                  - ThemeBinder_Bind_SmallCaps_OnBodyOnly_TableAndCaptionFollowTheBody
+                  - ThemeBinder_Bind_SmallCaps_OnCodeQuoteListRuleLinkAndInlineCode_IsUnknownKey
+                  - ThemeBinder_Bind_SmallCaps_OnSpans_ReadsSwitchAndSize
+                  - ThemeBinder_Bind_FidelityKeys_RestatedDefaults_EqualTheThemeWithoutThem
+
+              - id: PrintMark-ThemeBinder-KeepSpaceAtTop
+                title: >-
+                  The ThemeBinder shall read keep-space-at-top as a boolean (false when it is not written) on the body,
+                  heading, contents, and custom styles, inherit it from the style a style starts from (the contents
+                  title from h1), report a value that is not a boolean as an error (PM0012) with its file and line while
+                  the inherited value stays, report the key on the caption, code, quote, list, rule, and link styles as
+                  an unknown key (PM0013) and not apply it, and bind a theme that restates false to the same styles as
+                  one that does not write the key.
+                justification: |
+                  The setting belongs to the block styles that can start a page; the styles that cannot refuse the key
+                  so that it never silently does nothing.
+                tests:
+                  - ThemeBinder_Bind_KeepSpaceAtTop_ReadsSwitchOnBlockStyles
+                  - ThemeBinder_Bind_KeepSpaceAtTop_InvalidAndUnsupportedPlaces_Report
+                  - ThemeBinder_Bind_FidelityKeys_RestatedDefaults_EqualTheThemeWithoutThem
+
               - id: PrintMark-ThemeBinder-TableBorderModes
                 title: >-
                   The ThemeBinder shall read the border mode of a table as horizontal, grid, box, vertical, or none and
@@ -437,6 +475,43 @@ sections:
                   written.
                 tests:
                   - ThemeBinder_Bind_TocNumberGap_ScalarListAndInvalid
+
+              - id: PrintMark-ThemeBinder-TocConnectorLine
+                title: >-
+                  The ThemeBinder shall read the style of the connector of the table of contents as glyph (the default)
+                  or line, read for the line style a width from 0.1 to 5 points (0.5 when it is not written) and a
+                  length from 1 to 100 points (unset when it is not written) in absolute units, keep the connector of a
+                  map without a style as it was, report a style that is neither word, a glyph with the line style, a
+                  width or length with the glyph style, a width or length out of its range or in a relative unit as an
+                  error (PM0012) with its file and line, one for every wrong member, and keep the connector that was in
+                  effect (none in the built-in look) when a member is wrong, while a theme that restates the defaults
+                  binds to the same styles as one that does not write the keys.
+                justification: |
+                  A hairline has a thickness and a length instead of a glyph, so each form refuses the members of the
+                  other and the cross rules are found where the connector is written; the old form must read as before.
+                tests:
+                  - ThemeBinder_Bind_TocConnectorLine_ReadsStyleWidthLengthAndDefaults
+                  - ThemeBinder_Bind_TocConnectorLine_InvalidValues_ReportPm0012WithFileAndLine
+                  - ThemeBinder_Bind_TocConnectorLine_SeveralWrongMembers_ReportEachOne
+                  - ThemeBinder_Bind_FidelityKeys_RestatedDefaults_EqualTheThemeWithoutThem
+
+              - id: PrintMark-ThemeBinder-TocLeader
+                title: >-
+                  The ThemeBinder shall read navigation.toc.leader as one printable character (a space for none) or as a
+                  map of a glyph (a dot when it is not written) and a spacing as an absolute length from 0 to 50 points
+                  (unset when it is not written), report a glyph of more or fewer than one printable character, a
+                  spacing out of its range, in a relative unit, or that is not a length, and a value that is neither a
+                  character nor a map as an error (PM0012) with its file and line while the value in effect stays, and
+                  report a key of the map that is not known as a warning (PM0013) while the known keys are read, and
+                  bind a theme that restates the dot leader to the same styles as one that does not write it.
+                justification: |
+                  The character form is what every existing theme writes; the map adds the spacing without changing it,
+                  and a relative spacing has no reference between two characters.
+                tests:
+                  - ThemeBinder_Bind_TocLeader_ScalarAndMapForms_ReadGlyphAndSpacing
+                  - ThemeBinder_Bind_TocLeader_InvalidValues_ReportPm0012WithFileAndLine
+                  - ThemeBinder_Bind_TocLeader_UnknownKey_IsWarningPm0013WithFileAndLine
+                  - ThemeBinder_Bind_FidelityKeys_RestatedDefaults_EqualTheThemeWithoutThem
 
               - id: PrintMark-ThemeBinder-InlineCodeStyle
                 title: >-
@@ -677,6 +752,19 @@ sections:
                   is.
                 tests:
                   - ThemeBinder_Bind_SignerGap_AbsoluteLengthWithRange_DefaultLayersAndInvalid
+
+              - id: PrintMark-ThemeBinder-SignatoryRowGap
+                title: >-
+                  The ThemeBinder shall read row-gap of the signatories as an absolute length from 0 to 200 points
+                  (points, millimeters, centimeters, or inches; none when it is not written), and report a relative
+                  unit, a value out of range, or text as an error (PM0012) with the file and line of the value, discard
+                  it, and use no gap; a higher layer wins over a lower one, and a theme that restates a gap of zero
+                  binds to the same styles as one that does not write it.
+                justification: |
+                  A percentage or an em has no reference between two rows; the author must be told where the mistake is.
+                tests:
+                  - ThemeBinder_Bind_SignatoryRowGap_AbsoluteLengthWithRange_DefaultLayersAndInvalid
+                  - ThemeBinder_Bind_FidelityKeys_RestatedDefaults_EqualTheThemeWithoutThem
 
               - id: PrintMark-ThemeBinder-SignatoriesLayerLayout
                 title: >-

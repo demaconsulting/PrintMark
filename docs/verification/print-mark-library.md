@@ -31,7 +31,10 @@ prefix `PrintMarkLibrary_` and use only the public API. The scenarios of the tex
 gap between a number and its title, inline code and list typography, the content gap of the rules, character styles,
 the stacked layout of the signatories, their restated defaults, and the maintenance procedure sample) are in
 `PrintMarkLibraryTextFidelityTests.cs`, with those of `PrintMarkLibraryFeatureTests.cs` that belong to the same
-requirements. The scenarios of the themed-project features (the furniture, rules, and mirrored frame of a sample theme,
+requirements. The scenarios of the fidelity polish features (the drawn connector and the leader spacing of the table of
+contents, the number gap below the old floor, the row gap of the stacked signatories, small capitals, the space kept at
+the top of a page, their restated defaults, and their wrong values) are in `PrintMarkLibraryFidelityPolishTests.cs`.
+The scenarios of the themed-project features (the furniture, rules, and mirrored frame of a sample theme,
 the section field, page templates of parts, heading numbers, kerning, and custom fonts) are in
 `PrintMarkLibraryLayoutTests.cs`. A system requirement cites only tests with the
 prefix `PrintMarkLibrary_`; the tests of a subsystem or a unit (for example the page-flow and the
@@ -519,8 +522,14 @@ reads the PDF file back.
   start in the document without a gap, and the words of the file are the same.
 - `PrintMarkLibrary_NumberGap_ContentsGapBelowMinimum_KeepsTheTitlesClearOfTheWidestNumber`
   (`PrintMark-Lib-NumberGap-ContentsMinimum`): With a contents gap of 1 point, the titles of the entries numbered 1.1,
-  1.2, and 1.10 start in one column, which is 0.6 times the font size right of the widest number (1.10) and where the
-  titles start in the document without a gap, and the words of the file are the same.
+  1.2, and 1.10 start in one column, which is one space of the entry font right of the widest number (1.10), closer by
+  0.6 times the font size less one space than where the titles start in the document without a gap, and the words of the
+  file are the same.
+- `PrintMarkLibrary_TocNumberGap_BelowTheOldFloor_StartsTheTitleOneSpaceAfterTheWidestNumber`
+  (`PrintMark-Lib-NumberGap-ContentsMinimum`): With a contents gap of 0 and sections numbered 1.1 to 1.10, the titles of
+  the entries of the second level start exactly one space after the end of the widest number 1.10, the title of the
+  first level one space after its number 1, the document without a gap starts the titles 0.6 times the font size after
+  the widest number, and the accessibility checker reports nothing.
 - `PrintMarkLibrary_InlineCode_AbsoluteSize_IsKeptWhateverTheSurroundingSize`
   (`PrintMark-Lib-InlineCodeAndListTypography`): A theme with an inline code size of 8 points sets the code span of a
   heading and of a paragraph at 8 points while the text around them keeps its size (the heading is larger than 8
@@ -556,12 +565,14 @@ reads the PDF file back.
   document never names produces, for a document with a contents part, numbered headings, code spans, brackets and braces
   that are not spans, a list, a table, a code block, a header and footer with rules, and a signatories part, a file
   whose bytes equal those of the theme that writes none, and neither file has a character spacing operator.
-- `PrintMarkLibrary_TextFidelity_ContentsNumberGapRestated_IsByteIdenticalToNoKeys`
-  (`PrintMark-Lib-TextFidelityDefaults-NumberGaps`): A theme with numbered headings and a contents gap of 0 produces,
-  for a document with a contents part and sections up to the number 1.10, a file whose bytes equal those of the theme
-  without the contents gap. (A heading gap that states no more than the number needs puts the title where it is without
-  a gap, which `PrintMarkLibrary_NumberGap_HeadingGapBelowMinimum_KeepsTheTitleClearOfTheNumber` proves by position; the
-  number of such a heading is drawn as a column of its own, so that file is not asserted byte for byte.)
+- `PrintMarkLibrary_TextFidelity_ContentsDefaultsRestated_IsByteIdenticalToNoKeys`
+  (`PrintMark-Lib-TextFidelityDefaults-NumberGaps`): A theme with numbered headings and the leader `.`, the indent 14,
+  the page gap 6, and the connector none of the contents produces, for a document with a contents part and sections up
+  to the number 1.10, a file whose bytes equal those of the theme without those keys. (A heading gap that states no more
+  than the number needs puts the title where it is without a gap, which
+  `PrintMarkLibrary_NumberGap_HeadingGapBelowMinimum_KeepsTheTitleClearOfTheNumber` proves by position; the number of
+  such a heading is drawn as a column of its own, so that file is not asserted byte for byte. A contents gap of 0 is not
+  a default: it starts the titles one space after the widest number.)
 - `PrintMarkLibrary_TextFidelity_StackedDefaultsRestated_IsByteIdenticalToNoKeys`
   (`PrintMark-Lib-TextFidelityDefaults-StackedSignatories`): A theme with the stacked layout and every stacked key at
   its default (the four built-in row templates, row style `body`, signer gap 14, a rule line of 160 points with a drop
@@ -707,6 +718,59 @@ reads the PDF file back.
   the footer of each of the seven pages, a first heading 18 to 21 points under the rule of the header (the space before
   the heading, with a content gap of 0), and the titles of the contents entries 30, 14 plus 40, and 28 plus 50 points
   from the left margin for the levels 1, 2, and 3.
+- `PrintMarkLibrary_TocConnectorLine_Contents_DrawHairlinesAndNoGlyph` (`PrintMark-Lib-TocConnectorLine`): With a
+  connector of the style line, 1 point wide and 10 points long, for the second level, a contents of one chapter, two
+  sections, and one subsection has two ticks of 10 by 1 point and two stems 1 point wide, all at the left edge of the
+  second level (the margin plus the indent 14), the tick 0.26 times the font size above the baseline of its entry, the
+  lower edge of the last stem at the lower edge of its tick (the first stem runs on to the second), and each stem
+  starting at or below the end of the line above and above the top of its own entry. The title of a second-level entry
+  starts 10 points after the indent, the titles of the other levels where they were, no corner glyph is in the text, and
+  the accessibility checker reports nothing.
+- `PrintMarkLibrary_TocLeaderSpacing_Contents_DrawsTheDotsAtTheStatedPitchEndingTogether`
+  (`PrintMark-Lib-TocLeaderSpacing`): With the leader `{glyph: ".", spacing: 0}` the dots of each of the four entries
+  are exactly one dot advance apart, with a spacing of 6 points they are 6 points apart, and in both files the last dot
+  of every entry ends 6 points before the widest page label, which ends at the right edge; the tight leader holds more
+  than one and a half times the dots of the leader of a theme without the key.
+- `PrintMarkLibrary_StackedRowGap_Signers_OpenTheRowsByTheGap` (`PrintMark-Lib-StackedRowGap`): With a row gap of 12
+  points and the rows name, role, and company, the baselines of the rows of the first signer are 12 points farther apart
+  than without the key, those of the second signer (who has no role) are 12 points and not 24 farther apart, the
+  distance from the last row of a signer to the first row of the next is unchanged, the words are the same, and the
+  accessibility checker reports nothing.
+- `PrintMarkLibrary_SmallCaps_Styles_DrawCapitalsAtTheStatedSize` (`PrintMark-Lib-SmallCaps`): A heading in small
+  capitals of the default size draws the capital letters of "Harbor Lights" at 14 points and the letters that were lower
+  case at 80% of that; a body of 10 points with a size of 70% draws the letters that were lower case, but not the
+  capital B, the digits, the spaces, or the full stop, at 7 points; a character style with 0.6 em draws "lens ring" at 6
+  points and the words after it at the size of the body; the extracted text has the capitals; and the accessibility
+  checker reports nothing.
+- `PrintMarkLibrary_SmallCapsWrapping_Paragraph_NeverExceedsTheMargin` (`PrintMark-Lib-SmallCaps-Wrapping`): A paragraph
+  of 70 words in small capitals (a case with the default alignment and a case justified) has at least four lines, none
+  of which ends right of the content edge (540 points) or starts left of the margin; every line but the last of the
+  justified paragraph ends at the content edge, and the words are in the text as capitals.
+- `PrintMarkLibrary_KeepSpaceAtTop_Headings_KeepTheirSpaceAtTheTopOfAPage` (`PrintMark-Lib-KeepSpaceAtTop`): With a
+  space before of 50 points on the first-level heading, a document whose second part starts on the next page puts the
+  heading of each part exactly 50 points lower with `keep-space-at-top: true` than without the key (on page 1 and on
+  page 2), the text below the first heading moves with it, the distance between a paragraph and the next heading in the
+  middle of a page is the same in both files, the text is the same, and the accessibility checker reports nothing.
+- `PrintMarkLibrary_TocConnectorLine_DefaultsRestated_IsByteIdenticalToNoKeys`,
+  `PrintMarkLibrary_TocLeaderSpacing_DefaultsRestated_IsByteIdenticalToNoKeys`,
+  `PrintMarkLibrary_StackedRowGap_DefaultsRestated_IsByteIdenticalToNoKeys`,
+  `PrintMarkLibrary_SmallCaps_DefaultsRestated_IsByteIdenticalToNoKeys`, and
+  `PrintMarkLibrary_KeepSpaceAtTop_DefaultsRestated_IsByteIdenticalToNoKeys` (`PrintMark-Lib-FidelityPolishDefaults`):
+  For a document with a contents part, numbered headings, a character style, a table with a caption, and a stacked
+  signatories part, a theme that states the connector as `{style: glyph, glyph: "└"}` produces the same file, byte for
+  byte, as the theme with the glyph only; the leader `"."` and `{glyph: "."}` the same file as no leader; `row-gap: 0`,
+  the same as no row gap; `font-variant: normal` and `small-caps-size: 80%` (or `0.8em`) on the body, the headings, the
+  contents, the table, the caption, the furniture, and a character style, the same as none; and
+  `keep-space-at-top: false` on the styles with a space before, the same as none.
+- `PrintMarkLibrary_FidelityPolish_DefaultsRestated_IsByteIdenticalToNoKeys` (`PrintMark-Lib-FidelityPolishDefaults`): A
+  theme that states all of those defaults at once produces, for the same document, the same file, byte for byte, as a
+  theme that states none of them.
+- `PrintMarkLibrary_FidelityPolish_WrongValues_AreReportedWithFileAndLine` (`PrintMark-Lib-FidelityPolishWrongValues`):
+  A theme file with the connector style `curve`, a leader spacing of 3 em, a row gap of 300, the font variant
+  `tiny-caps`, a small capitals size of 40%, and `keep-space-at-top: maybe` gives six errors `PM0012` with the theme
+  file and the lines 4, 5, 7, 9, 10, and 11, and the project cannot be compiled; `font-variant` on the style `code` and
+  `keep-space-at-top` on the style `caption` give two warnings `PM0013` with the lines 12 and 13; and a theme with the
+  keys at valid values compiles without a finding and prints the body in capitals.
 - `PrintMarkLibrary_PageNumbering_PageRuns_WriteLabelsAndCountPerRun` (`PrintMark-Lib-PageNumbering`): A cover and a
   preface in lower Roman numerals and a body in Arabic numerals give the labels `i,ii,1,2` in the file and "Page X of Y"
   counted per run.

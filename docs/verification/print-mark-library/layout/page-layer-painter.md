@@ -25,12 +25,15 @@ No setup beyond the standard test runner; the picture test writes a small PNG in
 All scenarios below pass on every target framework. A shape in the wrong place, with the wrong color or opacity, a layer
 on a page of the wrong side or without its condition, decoration in the wrong order around the content, text that is not
 wrapped, aligned, or filled with its fields (the constants of the theme included, also in the source and condition of a
-layer), text that overflows its box without a warning, a picture that is not
-clipped or fitted as asked, a missing picture that stops the page or is not reported, a watermark that is content,
-header cells that are not left, centered, and right inside the content width, a missing rule, a cell block that is not
-placed at the top, in the middle, or at the bottom of its row as its alignment says, that falls apart (box, text, and
-rule moving by different amounts), that changes the row extent or the roles of the items, or a row without alignment
-that is not identical to a row aligned at the top is a failure.
+layer), text that overflows its box without a warning, a picture that is not clipped or fitted as asked, a missing
+picture that stops the page or is not reported, a watermark that is content, header cells that are not left, centered,
+and right inside the content width, a missing rule, a cell block that is not placed at the top, in the middle, or at the
+bottom of its row as its alignment says, that falls apart (box, text, and rule moving by different amounts), that
+changes the row extent or the roles of the items, or a row without alignment that is not identical to a row aligned at
+the top is a failure. A cell or text layer of small capitals that is not made of runs at the small and the full size, a
+run that is not as wide as it is drawn, a cell that leaves its place, a cut cell whose ellipsis does not take the style
+of the last segment kept, and a layer line that is wider than its box are failures too
+(`PrintMark-PageLayerPainter-SmallCaps`).
 
 #### Test Scenarios
 
@@ -193,3 +196,22 @@ that is not identical to a row aligned at the top is a failure.
   (`PrintMark-PageLayerPainter-StackedSignatoryLayerOverflow`): a box that holds only the heading and the name of the
   first signer draws nothing of the layer (the body text of the page is untouched) and reports one text overflow
   warning.
+- `PageLayerPainter_Paint_HeaderCellsWithSmallCaps_PlaceSeveralRunsAtTheirOwnSizes`
+  (`PrintMark-PageLayerPainter-SmallCaps`): with small capitals for the furniture style (10 points) the header cell
+  "Harbor Row hl-100" is the runs "H", "ARBOR", " R", "OW", " ", "HL", and "-100" at 10 and 8 points, each as wide as
+  its text at its size and following the run before it without a gap, the center cell with a bold label, plain text, and
+  a span that resets the variant reads "TAG NOTE Fine END" in the runs "T", "AG", " ", "NOTE", " ", "Fine", " ", and
+  "END" at 10, 8, 10, 8, 10, 10, 10, and 8 points with only the first three bold, and is centered, the right cell "P",
+  ". 1" ends at the right edge, and nothing is reported.
+- `PageLayerPainter_Paint_FooterCellWithSmallCaps_SplitsAndPlainFooterStaysOneRun`
+  (`PrintMark-PageLayerPainter-SmallCaps`): a footer cell with a size of 70% is the runs "P", "EAR", " ", "TREE", and "
+  1" at 10 and 7 points and is centered, and the same cell without the variant is one run "Pear tree 1".
+- `PageLayerPainter_Paint_HeaderCellWithSmallCapsTooLong_IsCutAcrossItsSegmentsWithAnEllipsis`
+  (`PrintMark-PageLayerPainter-SmallCaps`): a cell of a capital and 120 lower case letters is the runs "A" (10 points)
+  and the capitals (8 points); it is cut from the end across the two segments to end with an ellipsis in the style of
+  the second, keeps the capital, is as wide as its runs, and stays between its neighbors.
+- `PageLayerPainter_Paint_TextLayerWithSmallCaps_WrapsByTheWidthOfThePieces` (`PrintMark-PageLayerPainter-SmallCaps`): a
+  text layer of 150 points whose style has small capitals at 60% wraps its eleven words into lines that read as the
+  words in capitals, each no wider than 150 points and as wide as its runs, with runs of 10 and 6 points whose widths
+  are those of their text, and takes no more lines than the same text without the variant, which has runs of 10 points
+  only.

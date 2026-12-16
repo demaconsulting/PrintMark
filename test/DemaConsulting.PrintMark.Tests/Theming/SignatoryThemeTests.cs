@@ -412,6 +412,23 @@ public class SignatoryThemeTests
     }
 
     /// <summary>
+    ///     Proves the <c>row-gap</c> option of the signatories: no gap is the default, an absolute length from 0 to 200
+    ///     points is read in every unit, a higher layer wins, and a relative unit, a value out of range, or text is one
+    ///     error (PM0012) with its file and line after which the default applies.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_SignatoryRowGap_AbsoluteLengthWithRange_DefaultLayersAndInvalid()
+    {
+        // Act / Assert
+        SignatoryOptionChecks.Check(
+            "signatories:\n  row-gap: {VALUE}\n",
+            theme => theme.Signatories.RowGap,
+            0d,
+            [("6", 6d), ("0.5in", 36d), ("0", 0d), ("200", 200d), ("1cm", 72 / 2.54), ("5mm", 5 * 72 / 25.4), ("12pt", 12d)],
+            ["-1", "200.5", "12em", "\"5%\"", "wide", "[1]"]);
+    }
+
+    /// <summary>
     ///     Proves the <c>style</c> of the lines of the signatories: <c>rule</c> is the default, <c>underscore</c> is read, a
     ///     higher layer wins, and any other value is one error (PM0012) with its file and line after which the rule applies.
     /// </summary>

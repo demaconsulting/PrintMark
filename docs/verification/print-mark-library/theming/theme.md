@@ -21,7 +21,8 @@ All scenarios below pass on every target framework. A wrong content area, a styl
 values, a heading style of the wrong level, a level or a heading count other than six that is accepted, a color text
 that is not exactly #RRGGBB and is accepted, a length that is converted wrongly or that is accepted from text that is
 not a length, a theme that changes when a list that was supplied for it is changed, a variant that changes its original,
-two themes that are equal although one section (or one constant) differs, a default that is missing or wrong, an
+two themes that are equal although one section (or one constant) differs, a connector, row gap, small capitals, or
+kept-space setting that is not part of equality, a default that is missing or wrong, an
 admonition name that has no style, or a color of the default token palette that is not readable on the code panel is a
 failure.
 
@@ -140,6 +141,25 @@ failure.
 - `Theme_TocStyle_NumberGap_DefaultsNullAndTakesPartInEquality` (`PrintMark-Theme-TocNumberGap`): the contents style has
   no number gap by default, a gap gives a distance for each level (the last for the deeper levels), and two styles with
   the same gaps are equal while one with another gap is not.
+- `Theme_TocConnector_LineStyle_DefaultsAndTakesPartInEqualityAndHash` (`PrintMark-Theme-TocConnectorLine`): a connector
+  is a glyph of 0.5 points with no length by default, a drawn connector has an empty glyph, equal connectors in separate
+  instances hash alike, a style, a width, a length, a missing length (also against a length of 0), and other levels each
+  make connectors unequal, and a width or length that differs by 1e-7 is equal with the same hash code while 2e-6 is
+  not.
+- `Theme_TocStyle_LeaderSpacing_DefaultsNullAndTakesPartInEquality` (`PrintMark-Theme-TocLeaderSpacing`): the contents
+  style has no leader spacing by default (and the dot as leader), a spacing of zero is a spacing and differs from none,
+  and two styles with the same spacing are equal with the same hash code.
+- `Theme_SignatoryStyle_RowGap_DefaultsToZeroAndTakesPartInEqualityAndHash` (`PrintMark-Theme-SignatoryRowGap`): a
+  signatory style has no gap between row templates by default, a style with a gap is not equal to one without, two
+  styles with the same gap are equal with the same hash code, and a gap that differs by 1e-7 is equal (2e-6 is not).
+- `Theme_TextStyle_SmallCaps_DefaultsOffAt80PercentAndTablesFollowTheBody` (`PrintMark-Theme-SmallCaps`): a text style
+  has no small capitals and the size 0.8 unless given, both members make styles unequal, the default table, caption, and
+  contents styles follow the variant and the size of the body style with every other member unchanged, and a character
+  style leaves both unset and counts them in its equality.
+- `Theme_BlockStyle_KeepSpaceAtTop_DefaultsFalseAndTocTitleFollowsTheFirstHeading` (`PrintMark-Theme-KeepSpaceAtTop`):
+  no block style keeps its space at the top by default, the setting makes styles and themes unequal, and the contents
+  title (also through `DefaultTocStyle`) follows the setting of the first heading style while the contents entries do
+  not.
 - `Theme_InlineCodeStyle_SizeAndColor_DefaultToNull` (`PrintMark-Theme-InlineCodeSize`): the inline code style has no
   size and no color by default and a scale of 0.9, a style with a size and a color answers with them and is not equal to
   one without, and a style built with the three original members equals the default.
