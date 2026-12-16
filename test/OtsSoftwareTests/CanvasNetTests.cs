@@ -1,5 +1,6 @@
 using System.Text;
 using DemaConsulting.CanvasNet.Viewer;
+using DemaConsulting.PdfKit;
 
 namespace OtsSoftwareTests;
 
@@ -369,6 +370,47 @@ public class CanvasNetTests
         using var diagram = new MemoryStream(Encoding.UTF8.GetBytes(sources[1].Text), false);
         var advised = Assert.Throws<ViewerException>(() => CanvasNetViewer.Render(diagram, "bad.mmd", new ViewerRenderOptions()));
         Assert.Contains("type keyword", advised.Hint, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a PDF page whose text uses a subset of an OpenType font with CFF outlines (embedded by PdfKit as a
+    ///     bare CID-keyed CFF program, <c>CIDFontType0C</c>, as PrintMark writes it for the fonts of a theme) is drawn to
+    ///     pixels with the text visible and the rest of the page left as the white background.
+    /// </summary>
+    [Fact]
+    public void CanvasNet_Render_PdfPageWithCffFontSubset_DrawsTheTextOnTheBackground()
+    {
+        // Arrange: a one-page document set in the CFF test font, subset when it is saved
+        using var fontStream = typeof(CanvasNetTests).Assembly.GetManifestResourceStream("Fonts.PrintMarkTestCff-Regular.otf")
+            ?? throw new InvalidOperationException("The embedded font 'PrintMarkTestCff-Regular.otf' is missing.");
+        using var fontBuffer = new MemoryStream();
+        fontStream.CopyTo(fontBuffer);
+        var font = PdfEmbeddedFont.Load(fontBuffer.ToArray());
+        using var document = PdfDocument.Create();
+        var page = document.AddPage(PdfPageSize.Letter);
+        var content = page.BeginContent();
+        content.BeginText().SetFont(font, 72).MoveText(72, 600).ShowText("AVATAR", true).EndText();
+        content.Finish();
+        var pdf = document.ToArray();
+        Assert.Contains("/CIDFontType0C", Encoding.Latin1.GetString(document.ToArray(new PdfSaveOptions { CompressStreams = false })), StringComparison.Ordinal);
+
+        // Act
+        var drawing = Draw(pdf, "page.pdf");
+
+        // Assert: the page has the proportions of a US Letter page, its corner is the white background, and the glyphs
+        // are drawn as dark pixels (neither a blank page nor a page that is all dark)
+        Assert.Equal(612 * drawing.Height, 792 * drawing.Width);
+        Assert.Equal([0xFF, 0xFF, 0xFF, 0xFF], drawing.TopLeft);
+        var dark = 0;
+        for (var i = 0; i < drawing.Pixels.Length; i += 4)
+        {
+            if (drawing.Pixels[i] < 0x60 && drawing.Pixels[i + 1] < 0x60 && drawing.Pixels[i + 2] < 0x60)
+            {
+                dark++;
+            }
+        }
+
+        Assert.InRange(dark, 500, drawing.Width * drawing.Height / 4);
     }
 
     /// <summary>
