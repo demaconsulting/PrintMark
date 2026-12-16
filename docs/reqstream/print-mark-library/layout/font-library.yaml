@@ -137,7 +137,6 @@ sections:
                   name.
                 children:
                   - PrintMark-Shared-PdfKit-CffFontSubsets
-                  - PrintMark-Shared-CanvasNet-PdfCffPages
                   - PrintMark-Shared-FileScope-TryRead
                 tests:
                   - FontLibrary_Resolve_CustomFamily_WinsOverBundledAndFallsBackToNearestFace

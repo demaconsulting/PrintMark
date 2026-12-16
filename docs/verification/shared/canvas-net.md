@@ -86,8 +86,12 @@ that names the type keyword. Tested by `CanvasNet_Render_SourceErrors_CarryLocat
 drawn at its size, and the result lists one note with the code `svg-image-unresolved` that names the file. Tested by
 `CanvasNet_Render_UnresolvedPicture_ListsDiagnosticAndDrawsTheRest`.
 
-**PDF Pages With CFF Font Subsets** (`PrintMark-Shared-CanvasNet-PdfCffPages`): a US Letter page that PdfKit wrote with
-the word `AVATAR` in the CFF test font (embedded as a `CIDFontType0C` subset) is drawn with the proportions of the page,
-a white pixel at its top left corner, and at least 500 dark pixels, but fewer than a quarter of all pixels, so that the
-page is neither blank nor dark. A package that draws the page blank, as earlier versions did, fails the scenario. Tested
-by `CanvasNet_Render_PdfPageWithCffFontSubset_DrawsTheTextOnTheBackground`.
+### Regression Checks
+
+The following test guards a defect of an earlier version of the package and verifies no requirement: PrintMark does not
+draw PDF files itself. `CanvasNet_Render_PdfPageWithCffFontSubset_DrawsTheTextOnTheBackground` draws a US Letter page
+that PdfKit wrote with the word `AVATAR` in the CFF test font (embedded as a `CIDFontType0C` subset, the form in which
+PrintMark embeds the OpenType fonts of a theme) and checks that the page has the proportions of the page, a white pixel
+at its top left corner, and at least 500 dark pixels but fewer than a quarter of all pixels, so that the page is neither
+blank nor dark. External PDF consumers that draw pages with the package, such as DocDown, depend on this output, and an
+earlier version drew such a page blank.

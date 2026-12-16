@@ -131,16 +131,3 @@ sections:
             tags: [shared]
             tests:
               - CanvasNet_Render_UnresolvedPicture_ListsDiagnosticAndDrawsTheRest
-
-          - id: PrintMark-Shared-CanvasNet-PdfCffPages
-            title: >-
-              CanvasNet shall draw a page of a PDF file whose text uses a subset of an OpenType font with CFF outlines
-              (a bare CID-keyed CFF program) into pixels that show the text on the background of the page.
-            justification: |
-              PrintMark embeds the OpenType fonts of a theme as subsets of their CFF programs. A reader that draws
-              such a page as a blank one would hide a defect of the fonts or of the PDF library from every check that
-              looks at the pages as pictures, such as the review of a rendered document. The visible pixels of the text
-              are the observable result of drawing the page.
-            tags: [shared]
-            tests:
-              - CanvasNet_Render_PdfPageWithCffFontSubset_DrawsTheTextOnTheBackground

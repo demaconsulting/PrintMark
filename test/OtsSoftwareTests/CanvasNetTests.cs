@@ -373,9 +373,11 @@ public class CanvasNetTests
     }
 
     /// <summary>
-    ///     Proves that a PDF page whose text uses a subset of an OpenType font with CFF outlines (embedded by PdfKit as a
-    ///     bare CID-keyed CFF program, <c>CIDFontType0C</c>, as PrintMark writes it for the fonts of a theme) is drawn to
-    ///     pixels with the text visible and the rest of the page left as the white background.
+    ///     Regression check (it verifies no requirement, because PrintMark does not draw PDF files itself): guards the CFF
+    ///     output that external PDF consumers such as DocDown render. A PDF page whose text uses a subset of an OpenType
+    ///     font with CFF outlines (embedded by PdfKit as a bare CID-keyed CFF program, <c>CIDFontType0C</c>, as PrintMark
+    ///     writes it for the fonts of a theme) is drawn to pixels with the text visible and the rest of the page left as
+    ///     the white background.
     /// </summary>
     [Fact]
     public void CanvasNet_Render_PdfPageWithCffFontSubset_DrawsTheTextOnTheBackground()

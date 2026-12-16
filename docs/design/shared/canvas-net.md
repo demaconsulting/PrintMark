@@ -24,13 +24,12 @@ under the OTS tools).
   `Location` (file, line, and column) and, where the package has advice, a `Hint`; the result of a successful call
   also lists notes of the renderer (`Diagnostics`) that did not stop the drawing, such as an embedded picture that could
   not be loaded.
-- **PDF pages with CFF font subsets** (`PrintMark-Shared-CanvasNet-PdfCffPages`): the same call draws a page of a PDF
-  file whose text uses a bare CID-keyed CFF font program (`CIDFontType0C`), which is how PdfKit embeds the subset of an
-  OpenType font with CFF outlines that a theme names. PrintMark does not draw PDF files itself; the feature lets the
-  tests of this repository look at pages that use such fonts as pictures.
 
-The package can also draw other formats (Office drawings, OpenSCAD, MathML), edit and compare images, and offers
-help cards about its formats. PrintMark does not use these features and does not claim them.
+The package can also draw other formats (PDF, Office drawings, OpenSCAD, MathML), edit and compare images, and offers
+help cards about its formats. PrintMark does not use these features and does not claim them. One regression check
+(`CanvasNet_Render_PdfPageWithCffFontSubset_DrawsTheTextOnTheBackground`) draws a PDF page that uses a CFF font subset,
+the form in which PrintMark embeds the OpenType fonts of a theme, because external PDF consumers such as DocDown render
+that output; it verifies no requirement.
 
 ### Integration Pattern
 
