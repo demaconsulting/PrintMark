@@ -1954,6 +1954,93 @@ public class BlockLayouterTests
     }
 
     /// <summary>
+    ///     Proves that a level whose entries have no number still has the column that the theme states for it (the title starts
+    ///     there, and a wrapped line hangs there), also when other levels have numbers, and that without a number gap such a
+    ///     level has no column.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Toc_NumberGap_LevelWithoutNumbers_KeepsItsStatedColumn()
+    {
+        // Arrange
+        var stated = TableTestSupport.BindTheme("navigation:\n  toc:\n    number-gap: [30, 50, 70]\n", out var diagnostics);
+        var none = TableTestSupport.BindTheme("name: Plain\n", out _);
+        NavMark[] marks =
+        [
+            new(NavKind.Heading, "a", string.Empty, "Preface", 1),
+            new(NavKind.Heading, "b", "1.1", "Beta", 2),
+            new(NavKind.Heading, "c", string.Empty, Words(40), 3),
+            new(NavKind.Heading, "d", string.Empty, "Epilogue", 1)
+        ];
+
+        // Act
+        var rows = EntryRows(stated, PartKind.Toc, marks);
+        var plain = EntryRows(none, PartKind.Toc, marks);
+
+        // Assert: the titles of the level without numbers start at its column, the level with numbers keeps its own
+        Assert.Empty(diagnostics);
+        Assert.Equal(30, rows[0].Items.OfType<RowText>().Single().X, 6);
+        Assert.Equal("Preface", rows[0].Items.OfType<RowText>().Single().Line.Segments[0].Text);
+        Assert.Equal(30, rows[^1].Items.OfType<RowText>().Single().X, 6);
+        var level2 = rows[1].Items.OfType<RowText>().Single();
+        Assert.Equal(14 + 50, level2.X + level2.Line.Segments[0].Width + level2.Line.Segments[1].Width, 6);
+
+        // Assert: the wrapped lines of the long entry of the third level hang at 28 + 70 on every line
+        var wrapped = rows.Skip(2).Take(rows.Count - 3).Select(row => row.Items.OfType<RowText>().Single()).ToList();
+        Assert.True(wrapped.Count > 1);
+        Assert.All(wrapped, line => Assert.Equal(28 + 70, line.X, 6));
+
+        // Assert: without a number gap nothing is reserved for a level without numbers
+        Assert.Equal(0, plain[0].Items.OfType<RowText>().Single().X, 6);
+        Assert.Equal(0, plain[^1].Items.OfType<RowText>().Single().X, 6);
+        Assert.Equal(28, plain[2].Items.OfType<RowText>().Single().X, 6);
+    }
+
+    /// <summary>
+    ///     Proves that the leader glyph of the contents is made showable with the face of the entry like any other text, in the
+    ///     dotted and in the pitched form: a glyph that the fonts cannot show is replaced by a question mark in every segment of
+    ///     the leader, measured and drawn alike, and reported once however many entries have a leader.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Toc_Leader_GlyphTheFontsCannotShow_IsReplacedAndReportedOnce()
+    {
+        // Arrange
+        NavMark[] marks = [new(NavKind.Heading, "a", "1", "Alpha", 1), new(NavKind.Heading, "b", "2", "Beta", 1)];
+        var labels = marks.ToDictionary(mark => mark.Dest, _ => "7");
+        var dotted = TableTestSupport.BindTheme("navigation:\n  toc:\n    leader: \"\\u4E2D\"\n", out var diagnostics);
+        var pitched = TableTestSupport.BindTheme("navigation:\n  toc:\n    leader: {glyph: \"\\u4E2D\", spacing: 6}\n", out _);
+        var reference = TableTestSupport.BindTheme("navigation:\n  toc:\n    leader: \"?\"\n", out _);
+        var referencePitched = TableTestSupport.BindTheme("navigation:\n  toc:\n    leader: {glyph: \"?\", spacing: 6}\n", out _);
+        List<RowText> Lines(Theme theme, out BlockLayouter layouter)
+        {
+            layouter = new BlockLayouter(theme, FontLibrary.Default);
+            return [.. layouter.LayoutGenerated(PartKind.Toc, null, 6, marks, labels, theme.Page.ContentWidth).Skip(1).Select(row => row.Items.OfType<RowText>().Single())];
+        }
+
+        // Act
+        var dottedLines = Lines(dotted, out var dottedLayouter);
+        var pitchedLines = Lines(pitched, out var pitchedLayouter);
+        var dottedReference = Lines(reference, out _);
+        var pitchedReference = Lines(referencePitched, out _);
+
+        // Assert: the leader is made of question marks, as wide as the leader of a theme that states them, and nothing is drawn as the glyph
+        Assert.Empty(diagnostics);
+        Assert.All(dottedLines.Concat(pitchedLines).SelectMany(line => line.Line.Segments), segment => Assert.DoesNotContain('\u4E2D', segment.Text));
+        Assert.All(dottedLines.Concat(pitchedLines), line => Assert.Contains(line.Line.Segments, segment => segment.Text.Contains('?', StringComparison.Ordinal)));
+        Assert.Equal(dottedReference.Select(line => line.Line.Text), dottedLines.Select(line => line.Line.Text));
+        Assert.Equal(pitchedReference.Select(line => line.Line.Text), pitchedLines.Select(line => line.Line.Text));
+        Assert.Equal(pitchedReference.Select(line => line.Line.Width), pitchedLines.Select(line => line.Line.Width));
+        Assert.All(dottedLines.Concat(pitchedLines), line => Assert.Equal(dotted.Page.ContentWidth, line.X + line.Line.Width, 3));
+
+        // Assert: one warning for the glyph in each layout, however many entries use it
+        foreach (var layouter in new[] { dottedLayouter, pitchedLayouter })
+        {
+            var warning = Assert.Single(layouter.Diagnostics);
+            Assert.Equal((DiagnosticSeverity.Warning, DiagnosticCodes.UnencodableCharacter), (warning.Severity, warning.Code));
+            Assert.Contains("U+4E2D", warning.Message, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>
     ///     Proves that a theme that states every new key at its default lays out the contents with exactly the same rows as a
     ///     theme that states none: the leader as a map with a glyph only, a glyph connector with its style stated, the variant
     ///     normal at its default small capitals size, and (where the key is accepted) no kept space at the top.

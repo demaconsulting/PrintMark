@@ -1395,6 +1395,34 @@ public class PrintMarkLibraryTextFidelityTests
     }
 
     /// <summary>
+    ///     Proves that a theme that states the number gap of every level of the contents at the column that the level has without
+    ///     one (the widest number of the level and 0.6 em, the numbers 1 and 1.1 to 1.10 here) produces the same file, byte for
+    ///     byte, as a theme that states none.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_TextFidelity_ContentsNumberGapAtItsOwnColumn_IsByteIdenticalToNoKeys()
+    {
+        // Arrange: the column of a level without a gap is its widest number and 0.6 em of the entry font
+        var theme = DemaConsulting.PrintMark.Tests.Layout.LayoutTestSupport.DefaultTheme();
+        double Column(int level, string widest)
+        {
+            var text = theme.GetTocEntryStyle(level).Text;
+            return DemaConsulting.PrintMark.Layout.FontLibrary.Default.Resolve(text.Family, text.Bold, text.Italic).Measure(widest, text.Size) + (0.6 * text.Size);
+        }
+
+        var gaps = string.Join(", ", new[] { Column(1, "1"), Column(2, "1.10") }.Select(gap => gap.ToString("R", System.Globalization.CultureInfo.InvariantCulture)));
+
+        // Act
+        using var noneScratch = ScratchDirectory.Create("printmark_test_");
+        using var none = NumberedDocument(noneScratch, NoGaps);
+        using var restatedScratch = ScratchDirectory.Create("printmark_test_");
+        using var restated = NumberedDocument(restatedScratch, $"heading-numbers: {{enabled: true}}\nnavigation: {{toc: {{number-gap: [{gaps}]}}}}\n");
+
+        // Assert
+        Assert.Equal(none.Bytes, restated.Bytes);
+    }
+
+    /// <summary>
     ///     Proves that a theme that states the settings of the contents at their defaults (the leader character, the indent of
     ///     each level, the gap before the page label, and the connector none) produces the same file, byte for byte, as a theme
     ///     that states none.

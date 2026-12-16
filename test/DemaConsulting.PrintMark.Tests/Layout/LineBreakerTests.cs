@@ -736,6 +736,28 @@ public class LineBreakerTests
     }
 
     /// <summary>
+    ///     Proves that a title case letter (one whose invariant capital differs, like the Latin digraph Dz with a small z) is not a
+    ///     lower case letter: it stays as it is at the full size, while the lower case letters beside it become small capitals.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_SmallCapsSplit_TitleCaseLetter_StaysWholeAndFullSize()
+    {
+        // Arrange: U+01C5 is a title case letter whose invariant upper case, U+01C4, the face can show
+        var plain = Style();
+        var small = plain with { Size = 11 * 0.8 };
+        const string titleCased = "\u01C5";
+        Assert.False(System.Text.Rune.IsLower(new System.Text.Rune(0x1C5)));
+        Assert.NotEqual(new System.Text.Rune(0x1C5), System.Text.Rune.ToUpperInvariant(new System.Text.Rune(0x1C5)));
+        Assert.True(plain.Face.CanShow(0x1C4));
+
+        // Act
+        var pieces = SmallCaps.Split("a" + titleCased + "b", Caps());
+
+        // Assert: only the lower case letters become small capitals
+        Assert.Equal([("A", small), (titleCased, plain), ("B", small)], pieces);
+    }
+
+    /// <summary>
     ///     Proves that a line breaks after a hyphen inside a word of small capitals and nowhere else in the word, even when the
     ///     letters before it are small capitals and the dash begins another item, that the pieces of one word never
     ///     separate, and that a minus sign does not become a break opportunity.

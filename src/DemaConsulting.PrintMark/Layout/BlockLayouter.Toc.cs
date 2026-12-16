@@ -113,9 +113,11 @@ internal sealed partial class BlockLayouter
 
         // What a stated number gap needs at least: the widest number of a level and one space of the entry font
         var numberNeed = new Dictionary<int, double>();
+        var represented = new HashSet<int>();
         for (var i = 0; i < entries.Count; i++)
         {
             var level = LevelOf(entries[i]);
+            represented.Add(level);
             var style = EntryStyle(isToc, level);
             var face = _fonts.Resolve(style.Text.Family, style.Text.Bold, style.Text.Italic);
             if (toc.PageNumbers)
@@ -133,12 +135,13 @@ internal sealed partial class BlockLayouter
         }
 
         // A number gap states the column of the numbers of a level, which is never narrower than the widest number and one
-        // space (the title always stands one space after its number; without a gap the column keeps 0.6 em after it)
-        if (toc.NumberGap is { } numberGaps)
+        // space (the title always stands one space after its number; without a gap the column keeps 0.6 em after it); a level
+        // whose entries have no numbers has no floor but keeps the column that was stated for it
+        if (isToc && toc.NumberGap is { } numberGaps)
         {
-            foreach (var level in numberWidth.Keys.ToList())
+            foreach (var level in represented)
             {
-                numberWidth[level] = Math.Max(numberNeed[level], numberGaps.For(level));
+                numberWidth[level] = Math.Max(numberNeed.GetValueOrDefault(level), numberGaps.For(level));
             }
         }
 
@@ -174,6 +177,10 @@ internal sealed partial class BlockLayouter
             var itemNode = new StructureNode(StructureKind.TocItem, tocNode);
             var linkNode = new StructureNode(StructureKind.Link, itemNode, 0, null, dest: entry.Dest);
             var run = CreateRunStyle(style.Text, null) with { Link = linkNode };
+
+            // The leader glyph is shown with the face of the entry like any other text: one the fonts cannot show is replaced
+            // (and reported once) instead of being measured and drawn as a missing glyph
+            var entryToc = toc.PageNumbers && toc.Leader != " " ? toc with { Leader = Showable(run.Face, toc.Leader) } : toc;
             var indent = isToc ? style.Indent ?? ((level - 1) * toc.Indent) : 0;
             var numberColumn = isToc ? numberWidth.GetValueOrDefault(level) : 0;
             var number = isToc ? Showable(run.Face, entry.Label) : string.Empty;
@@ -245,7 +252,7 @@ internal sealed partial class BlockLayouter
                 used += lines[l].Width;
                 if (last && toc.PageNumbers)
                 {
-                    AddLeaderAndPage(segments, run, toc, x, used, contentWidth, reserved, pages[i]);
+                    AddLeaderAndPage(segments, run, entryToc, x, used, contentWidth, reserved, pages[i]);
                 }
 
                 var width2 = segments.Sum(segment => segment.Width);

@@ -545,13 +545,32 @@ internal sealed class ThemeBinder
             return null;
         }
 
-        if (text.Length == 1 && !char.IsControl(text[0]))
+        if (text == " " || IsOnePrintableCharacter(text))
         {
             return text;
         }
 
         _binder.Error(node, "'leader' must be one printable character, such as '.' (a space for no leader).");
         return null;
+    }
+
+    /// <summary>
+    ///     Tells whether a text is exactly one printable character: one Unicode scalar value (a surrogate pair is one, a lone
+    ///     surrogate is none), which is not a control or format character, not white space of any kind, and not unassigned
+    ///     or reserved for private use.
+    /// </summary>
+    /// <param name="text">The text to test.</param>
+    /// <returns><see langword="true"/> for one printable character.</returns>
+    private static bool IsOnePrintableCharacter(string text)
+    {
+        if (text.Length == 0 || !Rune.TryGetRuneAt(text, 0, out var rune) || rune.Utf16SequenceLength != text.Length)
+        {
+            return false;
+        }
+
+        return !Rune.IsControl(rune)
+            && !Rune.IsWhiteSpace(rune)
+            && Rune.GetUnicodeCategory(rune) is not (UnicodeCategory.Format or UnicodeCategory.PrivateUse or UnicodeCategory.OtherNotAssigned or UnicodeCategory.Surrogate);
     }
 
     /// <summary>
@@ -742,8 +761,7 @@ internal sealed class ThemeBinder
         }
 
         // One printable character: a surrogate pair is one character (one code point) too
-        var characters = glyph.EnumerateRunes().ToList();
-        if (characters.Count != 1 || Rune.IsControl(characters[0]) || Rune.IsWhiteSpace(characters[0]))
+        if (!IsOnePrintableCharacter(glyph))
         {
             _binder.Error(glyphEntry.Value, "'glyph' must be one printable character, such as '└'.");
             return null;

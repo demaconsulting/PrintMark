@@ -32,6 +32,14 @@ public partial class LayoutSubsystemTests
         }));
 
     /// <summary>
+    ///     Describes every run of the content of a layout by its text, position, and width, so that two layouts compare as a whole
+    ///     down to the place of each word.
+    /// </summary>
+    private static string DescribeRuns(PageLayout layout) => string.Join(
+        "|",
+        layout.Pages.SelectMany(ContentOf).SelectMany(text => text.Runs).Select(run => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{run.Text}@{run.X:F4}/{run.Width:F4}")));
+
+    /// <summary>
     ///     Proves that letter spacing reaches the marker of a list item, the entries of the contents, the caption of a table,
     ///     and the lines of a text layer: the run of each carries the spacing of its style and is as wide as its characters
     ///     and the spacing say, so that what is measured is what is drawn.
@@ -450,6 +458,63 @@ public partial class LayoutSubsystemTests
     }
 
     /// <summary>
+    ///     Proves that a contents number gap that states, for each level, the column that the level has without one (the widest
+    ///     number of the level and 0.6 em) lays out the contents exactly as without the key, and that a gap that is one point
+    ///     wider moves the titles of the level.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_TextFidelity_ContentsNumberGapAtItsOwnColumn_LaysOutAsBefore()
+    {
+        // Arrange
+        var none = TemplateTheme("heading-numbers: {enabled: true}\n");
+        var markdown = MarkdownParser.Parse([new MarkdownSource("t.md", "# Alpha Grove\n\nText.\n\n## Beta Row\n\nMore text.\n")]).Document;
+        PartInput[] Parts() => [new PartInput("toc", 0, null, false, Doc()) { Kind = PartKind.Toc }, new PartInput("body", 1, null, false, markdown) { Start = PartStart.Next }];
+        var before = PaginateParts(Parts(), none);
+        var entries = ContentOf(before.Pages[0]).Skip(1).ToList();
+        double Column(string number) => entries.SelectMany(line => line.Runs).Single(run => run.Text == number) is var run ? run.Width + (0.6 * run.Size) : 0;
+        string Gap(double value) => value.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+        var own = TemplateTheme($"heading-numbers: {{enabled: true}}\nnavigation: {{toc: {{number-gap: [{Gap(Column("1"))}, {Gap(Column("1.1"))}]}}}}\n");
+        var wider = TemplateTheme($"heading-numbers: {{enabled: true}}\nnavigation: {{toc: {{number-gap: [{Gap(Column("1") + 1)}, {Gap(Column("1.1"))}]}}}}\n");
+
+        // Act
+        var after = PaginateParts(Parts(), own);
+        var moved = PaginateParts(Parts(), wider);
+
+        // Assert
+        Assert.DoesNotContain(after.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.Equal(DescribeRuns(before), DescribeRuns(after));
+        Assert.Equal(before.Pages.Select(DescribePage), after.Pages.Select(DescribePage));
+        Assert.NotEqual(DescribeRuns(before), DescribeRuns(moved));
+    }
+
+    /// <summary>
+    ///     Proves that a theme that states the settings of the contents at their defaults (the leader character, the indent of
+    ///     each level, the gap before the page label, and the connector none) lays out the contents and the body exactly as a
+    ///     theme that states none of them, and that a changed value does change the contents.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_TextFidelity_ContentsDefaultsRestated_LaysOutAsBefore()
+    {
+        // Arrange
+        var none = TemplateTheme("heading-numbers: {enabled: true}\n");
+        var restated = TemplateTheme("heading-numbers: {enabled: true}\nnavigation: {toc: {leader: \".\", indent: 14, page-gap: 6, connector: none}}\n");
+        var changed = TemplateTheme("heading-numbers: {enabled: true}\nnavigation: {toc: {leader: \".\", indent: 20, page-gap: 6, connector: none}}\n");
+        var markdown = MarkdownParser.Parse([new MarkdownSource("t.md", "# Alpha Grove\n\nText.\n\n## Beta Row\n\nMore text.\n")]).Document;
+        PartInput[] Parts() => [new PartInput("toc", 0, null, false, Doc()) { Kind = PartKind.Toc }, new PartInput("body", 1, null, false, markdown) { Start = PartStart.Next }];
+
+        // Act
+        var before = PaginateParts(Parts(), none);
+        var after = PaginateParts(Parts(), restated);
+        var different = PaginateParts(Parts(), changed);
+
+        // Assert
+        Assert.DoesNotContain(after.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.Equal(DescribeRuns(before), DescribeRuns(after));
+        Assert.Equal(before.Pages.Select(DescribePage), after.Pages.Select(DescribePage));
+        Assert.NotEqual(DescribeRuns(before), DescribeRuns(different));
+    }
+
+    /// <summary>
     ///     Proves that a theme that states the signatory settings at their defaults (the table layout with the default rows,
     ///     row style, signer gap, line style, length, and drop, and the empty text without a place) lays out the groups of
     ///     signers exactly as a theme that states none of them, in the table layout and in the stacked layout, and that a
@@ -733,6 +798,237 @@ public partial class LayoutSubsystemTests
         }
 
         Assert.All(ends, end => Assert.Equal(ends[0], end, 3));
+    }
+
+    /// <summary>
+    ///     Proves, through the pages of a contents, that a stated leader spacing sets the pitch of the leader: with a positive
+    ///     spacing and a glyph other than the dot the characters are that far apart (through the letter spacing of the run),
+    ///     with a spacing below the advance of the glyph they are one advance apart (never overlapping), and in both the leader
+    ///     of every entry ends at the same x, a page gap before the widest page label.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_TocLeaderSpacing_PositiveSpacingCustomGlyphAndClamp_SetThePitchAndTheCommonEnd()
+    {
+        // Arrange
+        const string markdown = "# Alpha\n\nText.\n\n## Beta Row\n\nMore.\n\n## Gamma\n\nLast.\n";
+        var document = MarkdownParser.Parse([new MarkdownSource("t.md", markdown)]).Document;
+        PartInput[] Parts() => [new PartInput("toc", 0, null, false, Doc()) { Kind = PartKind.Toc }, new PartInput("body", 1, null, false, document) { Start = PartStart.Next }];
+        Theme Themed(string spacing) => TemplateTheme($"heading-numbers: {{enabled: true}}\nnavigation:\n  toc:\n    leader: {{glyph: \"-\", spacing: {spacing}}}\n");
+        var spaced = Themed("5");
+        var tight = Themed("0.5");
+
+        // Act
+        var wide = PaginateParts(Parts(), spaced);
+        var solid = PaginateParts(Parts(), tight);
+
+        // Assert
+        Assert.DoesNotContain(wide.Diagnostics.Concat(solid.Diagnostics), d => d.Severity != DiagnosticSeverity.Info);
+        var wideLines = ContentOf(wide.Pages.Single(page => page.Identity!.PartId == "toc")).Skip(1).ToList();
+        var solidLines = ContentOf(solid.Pages.Single(page => page.Identity!.PartId == "toc")).Skip(1).ToList();
+        Assert.Equal(3, wideLines.Count);
+        var advance = wideLines[0].Runs[0].Face.Measure("-", wideLines[0].Runs[0].Size);
+        Assert.InRange(advance, 0.5, 5);
+
+        // Assert: for each theme, the characters are one pitch apart (the letter spacing makes up the difference), and the
+        // leader of every entry ends a page gap before the widest label
+        foreach (var (lines, theme, pitch) in new[] { (wideLines, spaced, 5d), (solidLines, tight, advance) })
+        {
+            var widest = lines.Max(line => line.Runs[^1].Width);
+            var end = theme.Page.Margins.Left + theme.Page.ContentWidth - widest - theme.Navigation.Toc.PageGap;
+            foreach (var line in lines)
+            {
+                var leader = line.Runs.Single(run => run.Text.Length > 1 && run.Text.All(c => c == '-'));
+                Assert.Equal(leader.Text.Length * pitch, leader.Width, 6);
+                Assert.Equal(pitch - advance, leader.LetterSpacing, 6);
+                Assert.Equal(end, leader.X + leader.Width, 3);
+                Assert.Equal(line.Bounds.Right, line.Runs[^1].X + line.Runs[^1].Width, 3);
+                Assert.Equal(theme.Page.Margins.Left + theme.Page.ContentWidth, line.Bounds.Right, 3);
+            }
+        }
+
+        // Assert: the wider spacing leaves fewer characters on the same line
+        Assert.All(wideLines.Zip(solidLines), pair => Assert.True(pair.First.Runs.Single(run => run.Text.All(c => c == '-') && run.Text.Length > 1).Text.Length < pair.Second.Runs.Single(run => run.Text.All(c => c == '-') && run.Text.Length > 1).Text.Length));
+    }
+
+    /// <summary>
+    ///     Proves, through the pages of a contents that is longer than a page, that the stem of a drawn connector bridges the
+    ///     rows of the deeper entries between two entries of its level (a level 3 entry between two level 2 siblings), runs
+    ///     on to the end of the page and begins again at the top of the next page without reaching above the content, and
+    ///     that no stem is left after the last entry of its level (the last sibling ends at its tick).
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_TocConnectorLine_NestedEntriesAcrossPages_BridgeTheStemAndLeaveNoOrphan()
+    {
+        // Arrange
+        var text = new System.Text.StringBuilder("# Alpha\n\nText.\n\n");
+        foreach (var i in Enumerable.Range(1, 60))
+        {
+            text.Append(System.Globalization.CultureInfo.InvariantCulture, $"## Item {i:D2}\n\nText.\n\n");
+            if (i % 5 == 0)
+            {
+                text.Append(System.Globalization.CultureInfo.InvariantCulture, $"### Sub {i:D2}\n\nText.\n\n");
+            }
+        }
+
+        var theme = TemplateTheme("navigation:\n  toc:\n    depth: 3\n    connector: {style: line, color: \"#2F6B3A\", width: 0.5, length: 8, levels: [2, 3]}\n");
+        var green = Rgb.FromHex("#2F6B3A");
+        var document = MarkdownParser.Parse([new MarkdownSource("t.md", text.ToString())]).Document;
+        PartInput[] parts = [new PartInput("toc", 0, null, false, Doc()) { Kind = PartKind.Toc }, new PartInput("body", 1, null, false, document) { Start = PartStart.Next }];
+        const double Tolerance = 1e-6;
+        var left = theme.Page.Margins.Left;
+
+        // Act
+        var layout = PaginateParts(parts, theme);
+        var pages = layout.Pages.Where(page => page.Identity!.PartId == "toc").ToList();
+
+        // Assert: the contents run over several pages, and every entry has a tick (60 of level 2 and 12 of level 3)
+        Assert.DoesNotContain(layout.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.True(pages.Count >= 2);
+        List<PlacedRule> Hairlines(Page page) => [.. page.Items.OfType<PlacedRule>().Where(rule => rule.Color == green)];
+        Assert.Equal(60 + 12, pages.Sum(page => Hairlines(page).Count(rule => Math.Abs(rule.Bounds.Width - 8) < Tolerance)));
+        Assert.Equal(12, pages.Sum(page => Hairlines(page).Count(rule => Math.Abs(rule.Bounds.Width - 0.5) < Tolerance && Math.Abs(rule.Bounds.X - (left + 28)) < Tolerance)));
+
+        // Assert: the stems of level 2 form one line on each page, with no gap between two stems (also over the rows of the
+        // level 3 entries), and they stay between the first and the last row of the page
+        var all = new List<PlacedRule>();
+        foreach (var page in pages)
+        {
+            var rows = ContentOf(page);
+            var stems = Hairlines(page).Where(rule => Math.Abs(rule.Bounds.Width - 0.5) < Tolerance && Math.Abs(rule.Bounds.X - (left + 14)) < Tolerance).OrderBy(rule => rule.Bounds.Y).ToList();
+            Assert.NotEmpty(stems);
+            all.AddRange(stems);
+            for (var i = 1; i < stems.Count; i++)
+            {
+                Assert.True(stems[i].Bounds.Y <= stems[i - 1].Bounds.Bottom + Tolerance, $"gap in the stem before {stems[i].Bounds}");
+            }
+
+            Assert.True(stems.Min(stem => stem.Bounds.Y) >= rows.Min(row => row.Bounds.Y) - Tolerance);
+            Assert.True(stems.Max(stem => stem.Bounds.Bottom) <= rows.Max(row => row.Bounds.Bottom) + Tolerance);
+        }
+
+        // Assert: a level 3 entry between two siblings is crossed by the stem of its parent, which also covers the row of the next sibling
+        var between = pages.Single(page => ContentOf(page).Any(row => row.Text.Contains("Sub 05", StringComparison.Ordinal)));
+        var sub = ContentOf(between).Single(row => row.Text.Contains("Sub 05", StringComparison.Ordinal));
+        var covering = Hairlines(between).Where(rule => Math.Abs(rule.Bounds.X - (left + 14)) < Tolerance && Math.Abs(rule.Bounds.Width - 0.5) < Tolerance && rule.Bounds.Y <= sub.Bounds.Y + Tolerance && rule.Bounds.Bottom >= sub.Bounds.Bottom - Tolerance);
+        Assert.Single(covering);
+        Assert.Single(Hairlines(between), rule => Math.Abs(rule.Bounds.X - (left + 28)) < Tolerance && Math.Abs(rule.Bounds.Width - 0.5) < Tolerance && rule.Bounds.Bottom > sub.Bounds.Y && rule.Bounds.Bottom < sub.Bounds.Bottom);
+
+        // Assert: the first page ends with the stem running on to the bottom of its last row, the next page begins with a stem at the
+        // top of its first row (not above it), and the last page ends with the tick of the last entry
+        var first = pages[0];
+        Assert.Equal(ContentOf(first).Max(row => row.Bounds.Bottom), Hairlines(first).Where(rule => Math.Abs(rule.Bounds.X - (left + 14)) < Tolerance && Math.Abs(rule.Bounds.Width - 0.5) < Tolerance).Max(stem => stem.Bounds.Bottom), 6);
+        var second = pages[1];
+        var secondFirstRow = ContentOf(second).MinBy(row => row.Bounds.Y)!;
+        var secondStems = Hairlines(second).Where(rule => Math.Abs(rule.Bounds.Width - 0.5) < Tolerance && rule.Bounds.Height > 1).ToList();
+        Assert.Equal(secondFirstRow.Bounds.Y, secondStems.Min(stem => stem.Bounds.Y), 6);
+        var last = pages[^1];
+        var lastTick = Hairlines(last).Where(rule => Math.Abs(rule.Bounds.Width - 8) < Tolerance && Math.Abs(rule.Bounds.X - (left + 14)) < Tolerance).MaxBy(tick => tick.Bounds.Y)!;
+        var lastStem = Hairlines(last).Where(rule => Math.Abs(rule.Bounds.X - (left + 14)) < Tolerance && Math.Abs(rule.Bounds.Width - 0.5) < Tolerance).MaxBy(stem => stem.Bounds.Bottom)!;
+        Assert.Equal(lastTick.Bounds.Bottom, lastStem.Bounds.Bottom, 6);
+
+        // Assert: the entry of level 3 that comes after the last entry of level 2 has no stem of level 2 running through its row
+        var lastSub = ContentOf(last).Single(row => row.Text.Contains("Sub 60", StringComparison.Ordinal));
+        Assert.True(lastStem.Bounds.Bottom <= lastSub.Bounds.Y + Tolerance);
+    }
+
+    /// <summary>
+    ///     Proves, through the pages of a contents, that a stated number gap that is below what the widest number of a level
+    ///     needs starts every title of the level at the widest number and one space (numbers 1.1 to 1.10 here, with shorter
+    ///     peers), that a gap above it is kept as stated, and that the numbers of the level start at the same place.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_NumberGapContents_WidestNumberOfSeveralDigits_SetsTheColumnOfTheTitles()
+    {
+        // Arrange
+        var text = new System.Text.StringBuilder("# Alpha\n\nText.\n\n");
+        foreach (var i in Enumerable.Range(1, 10))
+        {
+            text.Append(System.Globalization.CultureInfo.InvariantCulture, $"## Pear\n\nText {i}.\n\n");
+        }
+
+        var document = MarkdownParser.Parse([new MarkdownSource("t.md", text.ToString())]).Document;
+        PartInput[] Parts() => [new PartInput("toc", 0, null, false, Doc()) { Kind = PartKind.Toc }, new PartInput("body", 1, null, false, document) { Start = PartStart.Next }];
+        Theme Themed(string gaps) => TemplateTheme($"heading-numbers: {{enabled: true}}\nnavigation: {{toc: {{number-gap: {gaps}}}}}\n");
+
+        // Act
+        List<PlacedText> Entries(Theme theme) => [.. ContentOf(PaginateParts(Parts(), theme).Pages.Single(page => page.Identity!.PartId == "toc")).Skip(1)];
+        var below = Entries(Themed("[20, 1]"));
+        var above = Entries(Themed("[20, 60]"));
+
+        // Assert: the numbers 1.1 to 1.10 are at the indent of their level, the widest of them is 1.10
+        Assert.Equal(11, below.Count);
+        var numbers = below.Skip(1).Select(line => line.Runs.Single(run => run.Text.StartsWith("1.", StringComparison.Ordinal))).ToList();
+        Assert.Equal(["1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "1.10"], numbers.Select(run => run.Text));
+        Assert.All(numbers, run => Assert.Equal(72 + 14, run.X, 6));
+        var widest = numbers[^1];
+        Assert.True(widest.Width > numbers[0].Width);
+
+        // Assert: every title of level 2 starts one space after the widest number, whatever the width of its own number
+        var column = widest.X + widest.Width + widest.Face.Measure(" ", widest.Size);
+        Assert.All(below.Skip(1), line => Assert.Equal(column, line.Runs.Single(run => run.Text == "Pear").X, 3));
+
+        // Assert: the gap of level 1 is above its floor and kept, and a gap of 60 for level 2 is kept as stated
+        Assert.Equal(72 + 20, below[0].Runs.Single(run => run.Text == "Alpha").X, 3);
+        Assert.All(above.Skip(1), line => Assert.Equal(72 + 14 + 60, line.Runs.Single(run => run.Text == "Pear").X, 3));
+    }
+
+    /// <summary>
+    ///     Proves that the space that a style keeps at the top of a page takes part in the alignment of the content (a page
+    ///     whose content is centered moves down by half the kept space, one whose content is at the bottom still ends at the
+    ///     bottom), keeps the distances between the later rows as they are, and takes part in the decision where the page
+    ///     breaks (a page that has the room for one more row without the kept space breaks before it), and that the space
+    ///     is not applied to the later rows or the pages that no such block begins.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_KeepSpaceAtTop_AlignmentAndTightPage_CountTheKeptSpaceOnTheFirstRowOnly()
+    {
+        // Arrange
+        Theme Themed(string valign, bool keep) => TemplateTheme(
+            $"styles:\n  h1: {{size: 10, line-height: 1.2, space-before: 36, space-after: 0{(keep ? ", keep-space-at-top: true" : string.Empty)}}}\n  body: {{size: 10, line-height: 1.2, space-before: 0, space-after: 0}}\n"
+            + $"page-templates:\n  default:\n    content: {{valign: {valign}}}\n");
+        PartInput[] Short() => [new PartInput("body", 0, null, false, Doc(Head(1, "Alpha"), Para("Short text."), Para("More text.")))];
+        PartInput[] Flow() => [new PartInput("body", 0, null, false, Doc([Head(1, "Alpha"), .. Enumerable.Range(1, 120).Select(i => (Block)Para($"Line {i}"))]))];
+        double[] Tops(PageLayout layout) => [.. ContentOf(layout.Pages[0]).Select(text => text.Bounds.Y)];
+
+        // Act
+        var middleKept = PaginateParts(Short(), Themed("middle", true));
+        var middleDropped = PaginateParts(Short(), Themed("middle", false));
+        var bottomKept = PaginateParts(Short(), Themed("bottom", true));
+        var bottomDropped = PaginateParts(Short(), Themed("bottom", false));
+
+        // Assert: centered, the kept 36 points count in the free room, so the first row moves down by half of them
+        Assert.DoesNotContain(middleKept.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.Equal(3, Tops(middleKept).Length);
+        Assert.Equal(Tops(middleDropped)[0] + 18, Tops(middleKept)[0], 6);
+
+        // Assert: at the bottom, the last row still ends at the bottom whatever the kept space
+        Assert.Equal(Tops(bottomDropped)[0], Tops(bottomKept)[0], 6);
+        Assert.Equal(ContentOf(bottomDropped.Pages[0])[^1].Bounds.Bottom, ContentOf(bottomKept.Pages[0])[^1].Bounds.Bottom, 6);
+
+        // Assert: the distances between the rows are those of the same page without the kept space (the space is not applied to later rows)
+        foreach (var (kept, dropped) in new[] { (middleKept, middleDropped), (bottomKept, bottomDropped) })
+        {
+            var keptTops = Tops(kept);
+            var droppedTops = Tops(dropped);
+            Assert.Equal(droppedTops.Zip(droppedTops.Skip(1), (a, b) => b - a), keptTops.Zip(keptTops.Skip(1), (a, b) => b - a));
+        }
+
+        // Act: a flow that fills the page to the last row
+        var full = PaginateParts(Flow(), Themed("top", false));
+        var tight = PaginateParts(Flow(), Themed("top", true));
+
+        // Assert: the kept 36 points take room from the first page (three rows of 12 points), the first row of it stands 36 below
+        // the top, and the next page begins at the top, because no block that keeps space begins it
+        var top = full.Pages[0].Items.OfType<PlacedText>().Where(text => text.Role == ItemRole.Content).Min(text => text.Bounds.Y);
+        var capacity = ContentOf(full.Pages[0]).Count;
+        var shortened = ContentOf(tight.Pages[0]).Count;
+        Assert.Equal(capacity - 3, shortened);
+        Assert.Equal(top + 36, ContentOf(tight.Pages[0])[0].Bounds.Y, 6);
+        Assert.Equal(top, ContentOf(tight.Pages[1])[0].Bounds.Y, 6);
+        Assert.Equal(top, ContentOf(full.Pages[1])[0].Bounds.Y, 6);
+
+        // Assert: the text is the same, so the break is the only difference
+        Assert.Equal(ContentLines(full), ContentLines(tight));
     }
 
     /// <summary>

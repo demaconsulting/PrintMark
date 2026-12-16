@@ -1494,6 +1494,35 @@ public class ThemeTests
     }
 
     /// <summary>
+    ///     Proves that the small capitals of a style in the scoped theme of a page template take part in the equality of the
+    ///     theme: two themes whose templates differ only in the variant or the size of one style are not equal, and equal
+    ///     templates give equal themes with equal hash codes.
+    /// </summary>
+    [Fact]
+    public void Theme_TextStyle_SmallCaps_PageTemplateScopedTheme_TakesPartInEquality()
+    {
+        // Arrange
+        var theme = MakeTheme();
+        var margins = new Margins(Length.Zero, Length.Zero, Length.Zero, Length.Zero, Length.Zero, false);
+        var template = new PageTemplate("wide", new PageGeometry(612, 792), margins, new ContentSpec(ContentValign.Top), null, null, "furn", 0, 0, []);
+        Theme Scoped(TextStyle text) => theme with { Headings = [theme.Headings[0] with { Text = text }, .. theme.Headings.Skip(1)] };
+        Theme WithTemplate(Theme scoped) => theme with { Templates = new Dictionary<string, PageTemplate> { ["wide"] = template with { ScopedTheme = scoped } } };
+        var text = theme.Headings[0].Text;
+
+        // Act
+        var plain = WithTemplate(Scoped(text));
+        var small = WithTemplate(Scoped(text with { SmallCaps = true }));
+        var sized = WithTemplate(Scoped(text with { SmallCaps = true, SmallCapsSize = 0.6 }));
+
+        // Assert
+        Assert.NotEqual(plain, small);
+        Assert.NotEqual(small, sized);
+        Assert.Equal(small, WithTemplate(Scoped(text with { SmallCaps = true })));
+        Assert.Equal(small.GetHashCode(), WithTemplate(Scoped(text with { SmallCaps = true })).GetHashCode());
+        Assert.Equal(plain, WithTemplate(Scoped(text)));
+    }
+
+    /// <summary>
     ///     Proves that a block style drops its space at the top of a page unless a theme asks to keep it, that the setting is
     ///     a member of the value of the style, and that the title of a contents follows the setting of the first heading
     ///     style while an entry of a contents does not.
@@ -1521,6 +1550,27 @@ public class ThemeTests
         Assert.True(kept.DefaultTocStyle("toc-title").KeepSpaceAtTop);
         Assert.All(Enumerable.Range(1, 6), level => Assert.False(kept.GetTocEntryStyle(level).KeepSpaceAtTop));
         Assert.False(kept.DefaultTocStyle("toc-2").KeepSpaceAtTop);
+    }
+
+    /// <summary>
+    ///     Proves that the setting that keeps the space of a block at the top of a page in the scoped theme of a page template
+    ///     takes part in the equality of the theme: two themes whose templates differ only in the setting of one style are not
+    ///     equal, and equal templates give equal themes with equal hash codes.
+    /// </summary>
+    [Fact]
+    public void Theme_BlockStyle_KeepSpaceAtTop_PageTemplateScopedTheme_TakesPartInEquality()
+    {
+        // Arrange
+        var theme = MakeTheme();
+        var margins = new Margins(Length.Zero, Length.Zero, Length.Zero, Length.Zero, Length.Zero, false);
+        var template = new PageTemplate("wide", new PageGeometry(612, 792), margins, new ContentSpec(ContentValign.Top), null, null, "furn", 0, 0, []);
+        Theme Scoped(bool keep) => theme with { Body = theme.Body with { KeepSpaceAtTop = keep } };
+        Theme WithTemplate(Theme scoped) => theme with { Templates = new Dictionary<string, PageTemplate> { ["wide"] = template with { ScopedTheme = scoped } } };
+
+        // Assert
+        Assert.NotEqual(WithTemplate(Scoped(false)), WithTemplate(Scoped(true)));
+        Assert.Equal(WithTemplate(Scoped(true)), WithTemplate(Scoped(true)));
+        Assert.Equal(WithTemplate(Scoped(true)).GetHashCode(), WithTemplate(Scoped(true)).GetHashCode());
     }
 
     /// <summary>

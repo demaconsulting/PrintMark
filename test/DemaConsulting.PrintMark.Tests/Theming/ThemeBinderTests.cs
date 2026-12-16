@@ -1535,6 +1535,8 @@ public class ThemeBinderTests
     [InlineData("connector: {glyph: \"\"}", 4, "'glyph'")]
     [InlineData("connector: {glyph: \"ab\"}", 4, "'glyph'")]
     [InlineData("connector: {glyph: \" \"}", 4, "'glyph'")]
+    [InlineData("connector: {glyph: \"\\u200B\"}", 4, "'glyph'")]
+    [InlineData("connector: {glyph: \"\\uE000\"}", 4, "'glyph'")]
     [InlineData("connector: {glyph: \"-\", levels: [0]}", 4, "'levels'")]
     [InlineData("connector: {glyph: \"-\", levels: [7]}", 4, "'levels'")]
     [InlineData("connector: {glyph: \"-\", levels: first}", 4, "'levels'")]
@@ -2103,6 +2105,18 @@ public class ThemeBinderTests
     [InlineData("leader: {glyph: \"-\", spacing: 2em}", "'spacing' must be an absolute length", "-")]
     [InlineData("leader: {glyph: \"-\", spacing: wide}", "'spacing'", "-")]
     [InlineData("leader: {glyph: \"-\", spacing: [1]}", "'spacing'", "-")]
+    [InlineData("leader: \"\\u00A0\"", "'leader' must be one printable character", ".")]
+    [InlineData("leader: \"\\u200B\"", "'leader' must be one printable character", ".")]
+    [InlineData("leader: \"\\u00AD\"", "'leader' must be one printable character", ".")]
+    [InlineData("leader: \"\\u2028\"", "'leader' must be one printable character", ".")]
+    [InlineData("leader: \"\\u0007\"", "'leader' must be one printable character", ".")]
+    [InlineData("leader: \"\\u0009\"", "'leader' must be one printable character", ".")]
+    [InlineData("leader: \"\\uE000\"", "'leader' must be one printable character", ".")]
+    [InlineData("leader: \"\\u0378\"", "'leader' must be one printable character", ".")]
+    [InlineData("leader: {glyph: \"\\u3000\"}", "'leader' must be one printable character", ".")]
+    [InlineData("leader: \"\\U0001F600\\U0001F601\"", "'leader' must be one printable character", ".")]
+    [InlineData("leader: \"\\U000E0001\"", "'leader' must be one printable character", ".")]
+    [InlineData("leader: \"  \"", "'leader' must be one printable character", ".")]
     public void ThemeBinder_Bind_TocLeader_InvalidValues_ReportPm0012WithFileAndLine(string line, string expectedMessage, string expectedGlyph)
     {
         // Arrange
@@ -2116,6 +2130,27 @@ public class ThemeBinderTests
         Assert.Equal((DiagnosticSeverity.Error, DiagnosticCodes.ProjectFileProblem, Source, 4), (error.Severity, error.Code, error.Source, error.Line ?? 0));
         Assert.Contains(expectedMessage, error.Message, StringComparison.Ordinal);
         Assert.Equal((expectedGlyph, (double?)null), (theme.Navigation.Toc.Leader, theme.Navigation.Toc.LeaderSpacing));
+    }
+
+    /// <summary>
+    ///     Proves that a leader glyph is one Unicode character, not one UTF-16 unit: a character outside the basic plane (a
+    ///     surrogate pair, in the scalar and the map form) is read as it is, as are the plain space (no leader) and a letter
+    ///     with the accent already in it, and that no value of those leaves a diagnostic behind.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_TocLeader_SupplementaryCharacter_IsOneCharacterAndAccepted()
+    {
+        // Act
+        var diagnostics = new List<Diagnostic>();
+        var scalar = Bind("navigation: {toc: {leader: \"\U0001F600\"}}\n", diagnostics);
+        var map = Bind("navigation: {toc: {leader: {glyph: \"\U00010400\", spacing: 3}}}\n", diagnostics);
+        var accented = Bind("navigation: {toc: {leader: \"\u00E9\"}}\n", diagnostics);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.Equal(("\U0001F600", (double?)null), (scalar.Navigation.Toc.Leader, scalar.Navigation.Toc.LeaderSpacing));
+        Assert.Equal(("\U00010400", (double?)3), (map.Navigation.Toc.Leader, map.Navigation.Toc.LeaderSpacing));
+        Assert.Equal("\u00E9", accented.Navigation.Toc.Leader);
     }
 
     /// <summary>
@@ -2220,6 +2255,59 @@ public class ThemeBinderTests
     }
 
     /// <summary>
+    ///     Proves that the styles of a page template take <c>font-variant</c> and <c>small-caps-size</c> like the styles of the
+    ///     theme: the template changes the small capitals of its own styles and its character styles, takes the setting of the
+    ///     theme for what it does not state, leaves the theme and the other templates as they are, reports a wrong value of the
+    ///     keys as an error (PM0012) with its file and line, and reports the keys on a style that never changes its text as an
+    ///     unknown key (PM0013).
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_SmallCaps_OnPageTemplateStyles_AreReadForTheTemplateOnly()
+    {
+        // Arrange
+        const string yaml = """
+            styles:
+              body: {font-variant: small-caps, small-caps-size: 75%}
+            page-templates:
+              wide:
+                styles:
+                  body: {font-variant: normal}
+                  h1: {font-variant: small-caps, small-caps-size: 0.6em}
+                  label: {font-variant: small-caps}
+                  spans: {caps: {font-variant: small-caps, small-caps-size: 70%}}
+              other:
+                styles:
+                  h2: {small-caps-size: 90%}
+            """;
+        var diagnostics = new List<Diagnostic>();
+        var wrong = new List<Diagnostic>();
+
+        // Act
+        var theme = Bind(yaml, diagnostics);
+        Bind("page-templates:\n  wide:\n    styles:\n      h1: {font-variant: bold-caps}\n      h2: {small-caps-size: 8pt}\n      code: {font-variant: small-caps}\n", wrong);
+
+        // Assert: the template changes its own styles, takes the body of the theme for the rest, and leaves the theme alone
+        Assert.Empty(diagnostics);
+        var wide = Assert.IsType<Theme>(theme.Templates["wide"].ScopedTheme);
+        Assert.Equal((false, 0.75), (wide.Body.Text.SmallCaps, wide.Body.Text.SmallCapsSize));
+        Assert.Equal((true, 0.6), (wide.Headings[0].Text.SmallCaps, wide.Headings[0].Text.SmallCapsSize));
+        Assert.Equal((true, TextStyle.DefaultSmallCapsSize), (wide.Styles["label"].Text.SmallCaps, wide.Styles["label"].Text.SmallCapsSize));
+        Assert.Equal(new SpanStyle(SmallCaps: true, SmallCapsSize: 0.7), wide.Spans["caps"]);
+        Assert.Equal((true, 0.75), (theme.Body.Text.SmallCaps, theme.Body.Text.SmallCapsSize));
+        Assert.False(theme.Headings[0].Text.SmallCaps);
+        Assert.Empty(theme.Spans);
+        var other = Assert.IsType<Theme>(theme.Templates["other"].ScopedTheme);
+        Assert.Equal((false, TextStyle.DefaultSmallCapsSize), (other.Headings[0].Text.SmallCaps, other.Headings[0].Text.SmallCapsSize));
+        Assert.Equal((false, 0.9), (other.Headings[1].Text.SmallCaps, other.Headings[1].Text.SmallCapsSize));
+        Assert.Null(theme.Templates["default"].ScopedTheme);
+
+        // Assert: a wrong value of either key is one error at its own line, and a style that never changes its text refuses them
+        Assert.Equal([5, 6], Errors(wrong).Select(error => error.Line ?? 0));
+        Assert.Equal(7, Assert.Single(wrong, d => d.Code == DiagnosticCodes.UnknownKey).Line);
+        Assert.Equal(3, wrong.Count);
+    }
+
+    /// <summary>
     ///     Proves that the table and caption styles that a theme does not state follow the small capitals of the body style
     ///     (the variant and the size), that a table that states only another key keeps them, and that one that states its
     ///     own does not change the other.
@@ -2277,6 +2365,56 @@ public class ThemeBinderTests
         Assert.False(theme.Code.Text.SmallCaps);
         Assert.Equal(TextStyle.DefaultSmallCapsSize, theme.Code.Text.SmallCapsSize);
         Assert.Equal(0.7, theme.Body.Text.SmallCapsSize);
+    }
+
+    /// <summary>
+    ///     Proves that the styles of a page template take <c>keep-space-at-top</c> like the styles of the theme: the template
+    ///     changes the setting of its own styles only, takes the setting of the theme for what it does not state, leaves the
+    ///     theme and the other templates as they are, and reports a value that is not a boolean as an error (PM0012) with its
+    ///     file and line, and the key on the caption style as an unknown key (PM0013).
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_KeepSpaceAtTop_OnPageTemplateStyles_AreReadForTheTemplateOnly()
+    {
+        // Arrange
+        const string yaml = """
+            styles:
+              h1: {keep-space-at-top: true}
+            page-templates:
+              wide:
+                styles:
+                  body: {keep-space-at-top: true}
+                  h1: {keep-space-at-top: false}
+                  label: {keep-space-at-top: true}
+              other:
+                styles:
+                  h2: {keep-space-at-top: true}
+            """;
+        var diagnostics = new List<Diagnostic>();
+        var wrong = new List<Diagnostic>();
+
+        // Act
+        var theme = Bind(yaml, diagnostics);
+        Bind("page-templates:\n  wide:\n    styles:\n      h1: {keep-space-at-top: perhaps}\n      caption: {keep-space-at-top: true}\n", wrong);
+
+        // Assert: the template changes its own styles, takes the theme for the rest, and leaves the theme and the others alone
+        Assert.Empty(diagnostics);
+        var wide = Assert.IsType<Theme>(theme.Templates["wide"].ScopedTheme);
+        Assert.True(wide.Body.KeepSpaceAtTop);
+        Assert.False(wide.Headings[0].KeepSpaceAtTop);
+        Assert.True(wide.Styles["label"].KeepSpaceAtTop);
+        Assert.False(theme.Body.KeepSpaceAtTop);
+        Assert.True(theme.Headings[0].KeepSpaceAtTop);
+        var other = Assert.IsType<Theme>(theme.Templates["other"].ScopedTheme);
+        Assert.True(other.Headings[0].KeepSpaceAtTop);
+        Assert.True(other.Headings[1].KeepSpaceAtTop);
+        Assert.False(other.Body.KeepSpaceAtTop);
+        Assert.Null(theme.Templates["default"].ScopedTheme);
+
+        // Assert: the wrong value is one error and the caption key one warning, each at its own line
+        Assert.Equal(5, Assert.Single(Errors(wrong)).Line);
+        Assert.Equal(6, Assert.Single(wrong, d => d.Code == DiagnosticCodes.UnknownKey).Line);
+        Assert.Equal(2, wrong.Count);
     }
 
     /// <summary>

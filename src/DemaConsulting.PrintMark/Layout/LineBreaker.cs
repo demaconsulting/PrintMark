@@ -794,10 +794,10 @@ internal static class LineBreaker
 ///         stacked signatory rows, and the cells of headers and footers) goes through <see cref="Split"/>.
 ///     </para>
 ///     <para>
-///         A lower case letter becomes a small capital when its invariant upper case is one character that differs from
-///         it and that the face can show; every other character (capitals, digits, punctuation, <c>ß</c>, characters
-///         without a showable capital) keeps the full size. Kerning pairs across a boundary between two pieces are not
-///         applied.
+///         A lower case letter (a letter of the Unicode category Ll) becomes a small capital when its invariant upper case is
+///         one character that differs from it and that the face can show; every other character (capitals, title case letters,
+///         digits, punctuation, <c>ß</c>, characters without a showable capital) keeps the full size. Kerning pairs across a
+///         boundary between two pieces are not applied.
 ///     </para>
 /// </remarks>
 internal static class SmallCaps
@@ -843,7 +843,7 @@ internal static class SmallCaps
         foreach (var rune in text.EnumerateRunes())
         {
             var upper = Rune.ToUpperInvariant(rune);
-            var isSmall = upper != rune && style.Face.CanShow(upper.Value);
+            var isSmall = Rune.IsLower(rune) && upper != rune && style.Face.CanShow(upper.Value);
             if (buffer.Length > 0 && isSmall != bufferSmall)
             {
                 parts.Add((buffer.ToString(), bufferSmall ? small : plain));
