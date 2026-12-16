@@ -283,6 +283,117 @@ sections:
             children:
               - PrintMark-PageLayerPainter-CellValignTagging
 
+          - id: PrintMark-Layout-HeaderFooterGeometry
+            title: >-
+              The Layout subsystem shall draw the rule of a header or footer at the offset from its row that the
+              template gives and reserve the space of the header or footer with that offset, draw the row and the rule
+              in from or out of the content frame by the inset of the header or of the footer, and align the lines of a
+              cell left, center, or right inside the width of the cell, on every page, and shall lay out a template that
+              states none of these or states their defaults exactly as before.
+            justification: |
+              The rule, the width of the row, and the alignment of the text are decided where the furniture is painted;
+              the content must start below the space the header really takes, and a theme that does not use the
+              features must not change.
+            tests:
+              - LayoutSubsystem_HeaderFooterGeometry_RulePositionRowWidthAndAlign
+            children:
+              - PrintMark-PageLayerPainter-RuleOffset
+              - PrintMark-PageLayerPainter-RowInset
+              - PrintMark-PageLayerPainter-CellAlign
+
+          - id: PrintMark-Layout-TocPresentation
+            title: >-
+              The Layout subsystem shall lay out the table of contents and the lists without a page label and a leader
+              when the theme switches page numbers off (the title may use the whole width, and every entry stays one
+              link), draw the connector glyph in its color before the number of the entries of its levels with the
+              wrapped lines of the title after it, and offset the entries of a level by the indent of its style in place
+              of the step of its level, and shall lay out a theme that states none of these exactly as before.
+            justification: |
+              The columns of an entry (number, title, leader, label) are decided where the contents are laid out, and
+              the clickable area and the order of the text must stay the same whatever the entry shows.
+            tests:
+              - LayoutSubsystem_TocPresentation_NoPageNumbersConnectorAndIndent
+            children:
+              - PrintMark-BlockLayouter-TocNoPageNumbers
+              - PrintMark-BlockLayouter-TocConnector
+              - PrintMark-BlockLayouter-TocLevelIndent
+
+          - id: PrintMark-Layout-TocExclusion
+            title: >-
+              The Layout subsystem shall leave the headings of a part that is not in the contents out of the entries of
+              the generated table of contents while still laying the part out in full, listing its figures and tables,
+              and keeping the destinations and outline entries of its headings.
+            justification: |
+              The contents are built from the destinations that layout collects; excluding a part there, and nowhere
+              else, keeps every link and bookmark that reaches the part.
+            tests:
+              - LayoutSubsystem_TocExclusion_PartNotInToc_DropsHeadingsKeepsOutlineAndCaptions
+            children:
+              - PrintMark-Paginator-TocExcludedParts
+
+          - id: PrintMark-Layout-TextTransform
+            title: >-
+              The Layout subsystem shall apply the text-transform of a style to the text it sets before the text is
+              measured and wrapped, in paragraphs and headings (with their inline and code span text), the entries and
+              title of the contents, the text of the group heading and the empty text of the signatories, table cells
+              and captions, the text of a header, footer, or text layer after its fields are expanded, and the title of
+              an admonition, never to numbers, page labels, code blocks, or the data of signers, and shall keep runs
+              with different transforms apart.
+            justification: |
+              Capitals are wider than lower case, so the change must happen before wrapping and the text that is drawn,
+              extracted, and tagged must be the same; the places that must not change are fixed by what the text means.
+            tests:
+              - LayoutSubsystem_TextTransform_TransformsContentsAndFurniture
+            children:
+              - PrintMark-BlockLayouter-TextTransformRuns
+              - PrintMark-LineBreaker-RunTransform
+              - PrintMark-PageLayerPainter-TransformedFurnitureText
+
+          - id: PrintMark-Layout-TableBorders
+            title: >-
+              The Layout subsystem shall draw a table in the vertical border mode with the lines along the top, under
+              the header, and along the bottom, the frame on both sides of every row, and a line between every two
+              columns (not across a cell that spans them) but no line between body rows, draw the lines of the frame in
+              the frame color of the table style, and draw the other border modes as before.
+            justification: |
+              The lines of a table are drawn with its rows, so that they follow the table across pages and belong to the
+              table; the color of the frame is the one detail that differs from the lines inside.
+            tests:
+              - LayoutSubsystem_Table_VerticalBordersValignPaddingStripeWidth
+            children:
+              - PrintMark-BlockLayouter-TableVerticalBorders
+
+          - id: PrintMark-Layout-TableCellLayout
+            title: >-
+              The Layout subsystem shall place the text of a table cell at the top, in the middle, or at the bottom of
+              its row (the lines of a shorter cell shifted by whole or half lines), take the space above, right, below,
+              and left of the text from the padding of its own side for the tables of the text and of the signatories,
+              shade the first or the second body row first as the style says, and make a table the share of the content
+              width that its style gives, while the rows of a table still break between pages as before.
+            justification: |
+              Alignment, padding, stripes, and width are decided where the rows of a table are built, so that every row,
+              every page that continues the table, and the signatory tables use the same rules.
+            tests:
+              - LayoutSubsystem_Table_VerticalBordersValignPaddingStripeWidth
+            children:
+              - PrintMark-BlockLayouter-TableCellValign
+              - PrintMark-BlockLayouter-TableCellPadding
+              - PrintMark-BlockLayouter-TableStripeStart
+              - PrintMark-BlockLayouter-TableWidthPercent
+
+          - id: PrintMark-Layout-TableDefaults
+            title: >-
+              The Layout subsystem shall lay out a table whose style states the padding on four sides, the alignment
+              top, the stripes from the second row, the frame color of the lines, or a width of 100% at their default
+              values exactly as a table whose style states none of them, on every page of the table.
+            justification: |
+              The new options are written into the same code as the old behavior; stating a default must not move a
+              line, a fill, or a word of any page.
+            tests:
+              - LayoutSubsystem_Table_DefaultsRestated_LaysOutAsBefore
+            children:
+              - PrintMark-BlockLayouter-TableDefaultsRestated
+
           - id: PrintMark-Layout-ThemeConstantFields
             title: >-
               The Layout subsystem shall give the constants of the theme to the fields of the header and footer, the

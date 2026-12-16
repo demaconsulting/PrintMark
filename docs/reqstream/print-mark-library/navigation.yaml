@@ -400,3 +400,16 @@ sections:
               not lose entries.
             tests:
               - NavigationSubsystem_TocSettling_TooFewPasses_ReportsUnstableAndStillLaysOut
+
+          - id: PrintMark-Navigation-TocPresentationAndExclusion
+            title: >-
+              The Navigation subsystem shall give a table of contents without page labels the same entries as one with
+              them, each a link to the destination of its heading, and shall leave out of the contents the headings of a
+              part that is not in them while the destinations, links, and outline entries of those headings stay.
+            justification: |
+              A reader moves through the document with the contents; an entry that lost its number must still be a link,
+              and a heading that is not listed must still be reachable from every other link and bookmark.
+            tests:
+              - NavigationSubsystem_Toc_PartTocFalse_ExcludesHeadingsButKeepsLinks
+              - NavigationSubsystem_Toc_NoPageNumbers_EntriesStayLinks
+              - NavigationSubsystem_SampleProject_FormalReport_CoverShowsHeaderAndContentsHaveNoPageLabels

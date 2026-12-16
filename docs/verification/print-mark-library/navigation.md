@@ -109,6 +109,12 @@ output that differs between two compilations of the same input is a failure.
   from "Page N of M" (the left cell on odd pages and the right cell on even pages), with the page number on the line of
   the template (the bottom of the row). This is an acceptance check of the sample; the requirements for theme constants
   are verified at the library, Theming, Layout, and Project levels.
+- `NavigationSubsystem_SampleProject_FormalReport_CoverShowsHeaderAndContentsHaveNoPageLabels`: the formal report
+  sample compiles with no diagnostic above information and passes the accessibility check, its cover (a `kind: cover`
+  part whose template says `header: inherit` and `footer: inherit`) shows the header and footer text, the contents page
+  has entries (with a connector glyph) that end in no page label and are each a link, the revision history and the
+  signatures are not in the contents but are in the file and its outline, and the first table has the frame and column
+  lines of the vertical border mode.
 
 #### Lists and Table of Contents
 
@@ -164,3 +170,11 @@ output that differs between two compilations of the same input is a failure.
 - `NavigationSubsystem_TocSettling_SameInput_SameLayout`: the same input gives the same layout.
 - `NavigationSubsystem_TocSettling_TocAfterContent_ListsAndLabelsAreRight`: a table of contents that follows the content
   lists the real labels.
+
+#### Presentation and Exclusion
+
+- `NavigationSubsystem_Toc_PartTocFalse_ExcludesHeadingsButKeepsLinks`: a part that is not in the contents has no entry,
+  while its heading is on its page with its destination and its entry of the outline.
+- `NavigationSubsystem_Toc_NoPageNumbers_EntriesStayLinks`: with page numbers off, the entries of the contents and of a
+  list of tables are only their titles, every run of an entry is part of a link, and the destination of each link is on
+  a page.

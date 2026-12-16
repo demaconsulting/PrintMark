@@ -221,7 +221,7 @@ internal static class LayerPainters
             return 0;
         }
 
-        return height + (slots.Rule is { } rule ? RulePadding + rule.Thickness + RulePadding : 0);
+        return height + (slots.Rule is { } rule ? (rule.Offset ?? RulePadding) + rule.Thickness + RulePadding : 0);
     }
 
     /// <summary>
@@ -388,7 +388,7 @@ internal static class LayerPainters
                 {
                     // The fields come from the author, so the result is made showable and kept on one line
                     var expanded = FieldTemplate.Expand(line, fields, context.Diagnostics, "page furniture");
-                    var text = context.MakeShowable(face, CollapseWhitespace(expanded));
+                    var text = context.MakeShowable(face, TextTransforms.Apply(CollapseWhitespace(expanded), style.Transform));
                     if (text.Length > 0)
                     {
                         lines.Add(text);
@@ -412,6 +412,9 @@ internal static class LayerPainters
         var rowHeight = cells.Max(c => BlockHeight(c.Cell, c.Style, c.Lines.Count));
         var top = layer.IsFooter ? template.Geometry.Height - template.FooterDistance - rowHeight : template.HeaderDistance;
 
+        // The inset of the header or footer narrows (or widens) the row on both sides; the cells share what is left
+        var rowFrame = InsetFrame(frame, layer.IsFooter ? template.Footer : template.Header);
+
         // A cell takes the room its text needs (and its box the padding around it); when the row is too full the widest
         // cells give way first, within one budget: the content width less the gaps between the cells
         var extra = cells.Select(c => c.Cell.Box is { } box ? box.Padding.Left + box.Padding.Right : 0).ToArray();
@@ -421,12 +424,12 @@ internal static class LayerPainters
                 : c.Lines.Max(line => c.Face.Measure(line, c.Style.Size)))
             .ToArray();
         var minimum = cells.Select((c, i) => c.Cell.Box is { } box ? Math.Min(box.MinWidth, natural[i]) : 0).ToArray();
-        var limits = AllocateWidths(natural, minimum, frame.Width - (CellGap * (cells.Count - 1)));
+        var limits = AllocateWidths(natural, minimum, rowFrame.Width - (CellGap * (cells.Count - 1)));
 
         // The left and right cells stand at the edges; the center cell is centered unless that would run into a
         // neighbor, in which case it moves just clear of it (the budget above leaves room for that)
-        var leftEnd = cells.Select((c, i) => (c.Position, End: frame.X + limits[i])).Where(c => c.Position == 0).Select(c => (double?)c.End).FirstOrDefault();
-        var rightStart = cells.Select((c, i) => (c.Position, Start: frame.X + frame.Width - limits[i])).Where(c => c.Position == 2).Select(c => (double?)c.Start).FirstOrDefault();
+        var leftEnd = cells.Select((c, i) => (c.Position, End: rowFrame.X + limits[i])).Where(c => c.Position == 0).Select(c => (double?)c.End).FirstOrDefault();
+        var rightStart = cells.Select((c, i) => (c.Position, Start: rowFrame.X + rowFrame.Width - limits[i])).Where(c => c.Position == 2).Select(c => (double?)c.Start).FirstOrDefault();
         for (var i = 0; i < cells.Count; i++)
         {
             var (cell, cellPosition, style, face, lines) = cells[i];
@@ -435,9 +438,9 @@ internal static class LayerPainters
             var outer = limits[i];
             var outerX = cellPosition switch
             {
-                1 => CenterClear(frame, outer, leftEnd, rightStart),
-                2 => frame.X + frame.Width - outer,
-                _ => frame.X
+                1 => CenterClear(rowFrame, outer, leftEnd, rightStart),
+                2 => rowFrame.X + rowFrame.Width - outer,
+                _ => rowFrame.X
             };
             var padding = box?.Padding ?? new Insets(0, 0, 0, 0);
             var linesHeight = lines.Count * lineHeight;
@@ -467,9 +470,23 @@ internal static class LayerPainters
                 }
 
                 var width = face.Measure(text, style.Size);
-                var x = box is null
-                    ? outerX + (cellPosition switch { 1 => (outer - width) / 2, 2 => outer - width, _ => 0 })
-                    : outerX + padding.Left + ((outer - padding.Left - padding.Right - width) / 2);
+
+                // The alignment of the cell (else its position) places each line inside the width the cell is given; a
+                // boxed cell works inside its padding and is centered unless it says otherwise
+                var align = cell.Align ?? (box is not null ? TextAlignment.Center : cellPosition switch
+                {
+                    1 => TextAlignment.Center,
+                    2 => TextAlignment.Right,
+                    _ => TextAlignment.Left
+                });
+                var innerX = box is null ? outerX : outerX + padding.Left;
+                var innerWidth = box is null ? outer : outer - padding.Left - padding.Right;
+                var x = innerX + (align switch
+                {
+                    TextAlignment.Center => (innerWidth - width) / 2,
+                    TextAlignment.Right => innerWidth - width,
+                    _ => 0
+                });
                 var lineTop = textTop + (k * lineHeight);
                 var baseline = lineTop + face.BaselineOffset(style.Size, lineHeight);
                 var run = new PlacedRun(text, face, style.Size, style.Color, x, width, false, false, null, null);
@@ -478,7 +495,7 @@ internal static class LayerPainters
 
             if (cell.Rule is { } rule)
             {
-                var y = cellTop + boxHeight + CellRuleGap;
+                var y = cellTop + boxHeight + (rule.Offset ?? CellRuleGap);
                 if (rule.Style == RuleLineStyle.Single)
                 {
                     items.Add(new PlacedRule(new Area(outerX, y, outer, rule.Thickness), rule.Color));
@@ -560,8 +577,19 @@ internal static class LayerPainters
             height = Math.Max(box.Height ?? 0, height + box.Padding.Top + box.Padding.Bottom);
         }
 
-        return cell.Rule is { } rule ? height + CellRuleGap + rule.Thickness : height;
+        return cell.Rule is { } rule ? height + (rule.Offset ?? CellRuleGap) + rule.Thickness : height;
     }
+
+    /// <summary>
+    ///     Narrows or widens the content frame by the inset of a header or footer.
+    /// </summary>
+    /// <param name="frame">The content frame of the page.</param>
+    /// <param name="slots">The header or footer, or <see langword="null"/>.</param>
+    /// <returns>The frame itself without an inset, otherwise the frame moved in from (or out of) its left and right edge.</returns>
+    private static PageFrame InsetFrame(PageFrame frame, SlotSet? slots) =>
+        slots?.Inset is { } inset
+            ? new PageFrame(frame.X + inset.Left, frame.Y, Math.Max(0, frame.Width - inset.Left - inset.Right), frame.Height)
+            : frame;
 
     /// <summary>
     ///     Paints the rule of a header or footer on the content side of its row.
@@ -574,18 +602,19 @@ internal static class LayerPainters
     private static void PaintRule(RuleLayer layer, PageTemplate template, PageFrame frame, (double Top, double Bottom)? extent, List<PlacedItem> items)
     {
         var rule = layer.Rule;
+        frame = InsetFrame(frame, layer.IsFooter ? template.Footer : template.Header);
 
         // The rule goes on the content side of the row; without a row it keeps the place the row would have had
         double y;
         if (layer.IsFooter)
         {
             var top = extent?.Top ?? (template.Geometry.Height - template.FooterDistance);
-            y = top - RulePadding - rule.Thickness;
+            y = top - (rule.Offset ?? RulePadding) - rule.Thickness;
         }
         else
         {
             var bottom = extent?.Bottom ?? template.HeaderDistance;
-            y = bottom + RulePadding;
+            y = bottom + (rule.Offset ?? RulePadding);
         }
 
         if (rule.Style == RuleLineStyle.Single)

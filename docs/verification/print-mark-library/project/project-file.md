@@ -71,6 +71,11 @@ that is refused, or a diagnostic with the wrong severity or line is a failure.
   template, start, run, restart, each-file, numbered) and the defaults when they are absent.
 - `ProjectFile_Parse_QuotedNumber_IsRefusedWhereANumberIsNeeded`: a plain number is read, a quoted one is text and is
   refused where a whole number is needed.
+- `ProjectFile_Parse_PartTocKey_ReadsContentSignatoriesAndRevisions` (in `Project/TocPartTests.cs`): `toc: false` on a
+  content, signatories, and revisions part is read as not in the contents, `toc: true` and no key as in it.
+- `ProjectFile_Parse_PartTocKey_OnOtherKinds_IsError` (in `Project/TocPartTests.cs`): `toc` on a table of contents, a
+  list of figures, a list of tables, a cover, and a back cover is one error that names the kind with the line, and a
+  value of `0` is an error at its line that says the value must be true or false.
 
 #### Comments of the Source
 

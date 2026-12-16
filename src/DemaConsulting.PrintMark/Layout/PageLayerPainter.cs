@@ -458,7 +458,7 @@ internal static class PageLayerPainter
             var style = theme.FindText(styleName) ?? theme.Furniture.Text;
             var face = context.Fonts.Resolve(style.Family, style.Bold, style.Italic);
             var expanded = FieldTemplate.Expand(entry.Text, fields, context.Diagnostics, "page layer");
-            var text = context.MakeShowable(face, expanded.Replace("\r\n", "\n", StringComparison.Ordinal));
+            var text = context.MakeShowable(face, TextTransforms.Apply(expanded.Replace("\r\n", "\n", StringComparison.Ordinal), style.Transform));
             if (text.Trim().Length == 0)
             {
                 continue;

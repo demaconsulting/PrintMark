@@ -99,9 +99,11 @@ later, while the pages are laid out, stay warnings. See *Command-Line Reference*
   (an anchor, an alias, a tag, a merge key, a null value, a duplicate key), a limit that was exceeded, a wrong value, a
   missing file, a part id that is used twice, a part with no files, an input file that is listed twice, a duplicate
   attachment name, and a part that joins an undefined page run. A bad name in the `constants` of a theme, a `constants`
-  that is not a map, and a `valign` other than `top`, `middle`, or `bottom` are reported here too. Read the message: it
-  names the file and the line. A file
-  pattern that matches no file (reported once for each pattern), and a problem in a front matter block, are warnings.
+  that is not a map, a `valign` other than `top`, `middle`, or `bottom`, an `align` of a header or footer cell other
+  than `left`, `center`, or `right`, an `offset` or `inset` of a header or footer in a relative unit (`%` or `em`) or
+  out of its range, and a `header: inherit` or `footer: inherit` on a template that has no parent to take it from are
+  reported here too. Read the message: it names the file and the line. A file pattern that matches no file (reported
+  once for each pattern), and a problem in a front matter block, are warnings.
 - `PM0013` names a key that is not known in the place where it is written, with the closest known key when there is one.
   Most often it is a typo. Keys that start with `x-` are never reported.
 - `PM0014` is reported for the keys of a Pandoc defaults file: a note for a key that only steers Pandoc, and a warning
@@ -114,8 +116,9 @@ later, while the pages are laid out, stay warnings. See *Command-Line Reference*
   `output` of a project. Write `{{` and `}}` for literal braces. It is a warning when a field such as
   `{theme.template-pn}` reads a theme constant and the metadata also has a key at that path: the constant wins and the
   metadata key is ignored there. Rename or remove one of them.
-- `PM0017` is reported for a key that a later release will honor, such as `letter-spacing`, `text-transform`, and
-  `content.columns`. Remove the key.
+- `PM0017` is reported for a key that a later release will honor, such as `letter-spacing` and `content.columns`.
+  Remove the key. (`text-transform` is supported; a word other than `none`, `uppercase`, or `lowercase` is a `PM0012`
+  error, and the key on the code, quote, list, rule, and link styles is an unknown key, `PM0013`.)
 - `PM0020` is a circular or too deep chain of `extends` of themes, or of `inherits` of page templates.
 - `PM0021` means that a part has a `first-template` whose content width differs from the template of the rest of the
   part. Give both the same width, for example the same left and right margins.

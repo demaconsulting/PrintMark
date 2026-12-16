@@ -156,6 +156,30 @@ layouts for the same input is a failure.
   footer with bottom alignment has the same items as the one without alignment (the same roles and texts, the same
   rule, the same number of items), the lines of the content have the same boxes, and a row with top alignment has the
   same boxes as one with none.
+- `LayoutSubsystem_HeaderFooterGeometry_RulePositionRowWidthAndAlign`: for a document of two pages, the header row is
+  widened by 8 points on the left and narrowed by 16 points on the right together with its rule, the rule stands 10
+  points under the row, the footer is narrowed by 24 points on both sides with its rule 6 points above the row, the
+  first line of a right-aligned two-line footer cell ends where the second does, and the content starts 3 points under
+  the rule of the header, with no diagnostic above information.
+- `LayoutSubsystem_TocPresentation_NoPageNumbersConnectorAndIndent`: with page numbers off, a green connector for level
+  2, and indents of 30 and 50 points for levels 2 and 3, the contents are the title, "Alpha", "└ Beta", and "Gamma" with
+  no digit and no leader, the glyph run is green, the entries stand at 72, 102, and 122 points, every run is part of a
+  link, with no diagnostic above information.
+- `LayoutSubsystem_TocExclusion_PartNotInToc_DropsHeadingsKeepsOutlineAndCaptions`: a part that is not in the contents
+  has its heading on its own page with its destination and its entry of the outline but not in the contents, and the
+  heading of a listed part is in them.
+- `LayoutSubsystem_TextTransform_TransformsContentsAndFurniture`: with uppercase `h1`, `toc-1`, and `furn` styles the
+  heading is "ALPHA GROVE", its entry in the contents is "ALPHA GROVE" with the page label as it is, the paragraph is
+  as written, the header "Orchard {title}" is "ORCHARD SUBSYSTEM", and a text layer is "QUIET LANE", with no diagnostic
+  above information.
+- `LayoutSubsystem_Table_VerticalBordersValignPaddingStripeWidth`: for a table of sixty rows in a theme with the
+  vertical border mode, a frame color, middle alignment, a padding of four sides, and a width of 50%, the fills are 234
+  points wide, the lines of the frame in the frame color stand at the left edge and at the half width on every page,
+  the text of the first cell starts at the left padding (10 points from the edge), no text leaves the bottom margin, and
+  there is no diagnostic above information.
+- `LayoutSubsystem_Table_DefaultsRestated_LaysOutAsBefore`: a table of ninety rows that continues over several pages is
+  laid out with the same texts, fills, and lines (positions, sizes, and colors) whether the theme states the table
+  options at their defaults or none.
 - `LayoutSubsystem_Paginate_ThemeConstants_ReachFurnitureTextLayersWatermarkAndEmptySignatories`: a theme with constants
   shows `{theme.name}` in a header cell, a footer cell, a text layer, a watermark, and the empty-group text of a
   signatories part, with no diagnostic above information.

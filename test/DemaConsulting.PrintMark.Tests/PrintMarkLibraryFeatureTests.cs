@@ -38,6 +38,71 @@ public class PrintMarkLibraryFeatureTests
     }
 
     /// <summary>
+    ///     Finds the horizontal extent of a text on a page by looking for it in the glyphs of the page, in content order.
+    /// </summary>
+    /// <param name="pdf">The file.</param>
+    /// <param name="page">The zero-based page index.</param>
+    /// <param name="text">The text to find; it must occur once.</param>
+    /// <returns>The left edge of its first glyph and the right edge of its last glyph.</returns>
+    private static (double Left, double Right) Extent(PdfReadback pdf, int page, string text)
+    {
+        var letters = pdf.Letters(page);
+        var all = new StringBuilder();
+        var starts = new List<int>();
+        foreach (var letter in letters)
+        {
+            starts.Add(all.Length);
+            all.Append(letter.Text ?? string.Empty);
+        }
+
+        var index = all.ToString().IndexOf(text, StringComparison.Ordinal);
+        Assert.True(index >= 0, $"the page has the text '{text}'");
+        var first = starts.FindLastIndex(start => start <= index);
+        var last = starts.FindLastIndex(start => start < index + text.Length);
+        return (letters[first].Bounds.Left, letters[last].Bounds.Right);
+    }
+
+    /// <summary>
+    ///     Finds the distance of the foot of the first glyph of a text from the top of the page.
+    /// </summary>
+    /// <param name="pdf">The file.</param>
+    /// <param name="page">The zero-based page index.</param>
+    /// <param name="text">The text to find; it must occur on the page.</param>
+    /// <returns>The distance in points.</returns>
+    private static double FootOf(PdfReadback pdf, int page, string text)
+    {
+        var letters = pdf.Letters(page);
+        var all = new StringBuilder();
+        var starts = new List<int>();
+        foreach (var letter in letters)
+        {
+            starts.Add(all.Length);
+            all.Append(letter.Text ?? string.Empty);
+        }
+
+        var index = all.ToString().IndexOf(text, StringComparison.Ordinal);
+        Assert.True(index >= 0, $"the page has the text '{text}'");
+        return pdf.Document.Pages[page].MediaBox.Height - letters[starts.FindLastIndex(start => start <= index)].Bounds.Bottom;
+    }
+
+    /// <summary>
+    ///     Gets the distinct distances of the feet of the glyphs right of a position from the top of the page, upwards first.
+    /// </summary>
+    /// <param name="pdf">The file.</param>
+    /// <param name="page">The zero-based page index.</param>
+    /// <param name="minLeft">The glyphs must start right of this x.</param>
+    /// <returns>The distances in points, rounded to a tenth.</returns>
+    private static List<double> FeetRightOf(PdfReadback pdf, int page, double minLeft)
+    {
+        var height = pdf.Document.Pages[page].MediaBox.Height;
+        return [.. pdf.Letters(page)
+            .Where(letter => !string.IsNullOrWhiteSpace(letter.Text) && letter.Bounds.Left > minLeft)
+            .Select(letter => Math.Round(height - letter.Bounds.Bottom, 1))
+            .Distinct()
+            .Order()];
+    }
+
+    /// <summary>
     ///     Lists the page labels of a file, separated by commas.
     /// </summary>
     /// <param name="pdf">The file.</param>
@@ -1659,6 +1724,305 @@ public class PrintMarkLibraryFeatureTests
     }
 
     /// <summary>
+    ///     Proves that a header can be placed with its own geometry: the rule stands the given distance from the row, the row
+    ///     and the rule are set in on one side and out on the other, and the lines of a cell are aligned right, while the
+    ///     same theme without those keys draws the header where it always was.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_HeaderFooterGeometry_OffsetInsetAndAlign_PlaceRowRuleAndCells()
+    {
+        // Arrange: the same header twice; the second one states the geometry
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "Body text.\n");
+        const string cells = "      all:\n        left: {text: [\"Orchard Lane Nursery\", \"Hi\"]ALIGN}\n        right: \"Page {page}\"\n";
+        Write(scratch, "plain.yaml", "printmark-theme: 1\npage-templates:\n  default:\n    header:\n      rule: {color: \"#2F6B3A\", thickness: 1pt}\n" + cells.Replace("ALIGN", string.Empty, StringComparison.Ordinal));
+        Write(
+            scratch,
+            "placed.yaml",
+            "printmark-theme: 1\npage-templates:\n  default:\n    header:\n      rule: {color: \"#2F6B3A\", thickness: 1pt, offset: 12pt}\n      inset: {left: -10pt, right: 20pt}\n"
+            + cells.Replace("ALIGN", ", align: right", StringComparison.Ordinal));
+
+        // Act
+        using var plain = Build(scratch, "printmark: 1\nfiles: [a.md]\ntheme: [plain.yaml]\nmetadata: {title: Guide}\n", out var plainResult);
+        using var placed = Build(scratch, "printmark: 1\nfiles: [a.md]\ntheme: [placed.yaml]\nmetadata: {title: Guide}\n", out var placedResult);
+
+        // Assert
+        Assert.DoesNotContain(plainResult.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.DoesNotContain(placedResult.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        (double Left, double Right) Line(PdfReadback pdf, string text) => Extent(pdf, 0, text);
+        (double Left, double Top, double Width, double Height) Rule(PdfReadback pdf) => pdf.Rectangles(0).Single(r => r.Height is > 0.9 and < 1.1 && r.Top < 100);
+
+        // The rule moves from 3 to 12 points under the row, and spans the frame moved by the inset (72-(-10) .. 540-20)
+        Assert.Equal(468, Rule(plain).Width, 0.05);
+        Assert.Equal(72, Rule(plain).Left, 0.05);
+        Assert.Equal(Rule(plain).Top + 9, Rule(placed).Top, 0.05);
+        Assert.Equal(62, Rule(placed).Left, 0.05);
+        Assert.Equal(458, Rule(placed).Width, 0.05);
+
+        // The right cell stands at the end of the narrowed row; the left cell starts at its widened start
+        Assert.Equal(520, Line(placed, "Page 1").Right, 0.5);
+        Assert.Equal(540, Line(plain, "Page 1").Right, 0.5);
+        Assert.Equal(62, Line(placed, "Orchard Lane Nursery").Left, 0.5);
+
+        // The short second line of the left cell is aligned with the right edge of the longer first line
+        Assert.Equal(Line(placed, "Orchard Lane Nursery").Right, Line(placed, "Hi").Right, 0.5);
+        Assert.Equal(Line(plain, "Orchard Lane Nursery").Left, Line(plain, "Hi").Left, 0.5);
+        Assert.Empty(placed.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves that a theme that states every new header and footer key at its default value produces the same file, byte
+    ///     for byte, as a theme that states none of them.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_HeaderFooterGeometry_DefaultsRestated_IsByteIdenticalToNoKeys()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "# Title\n\nBody text.\n");
+        const string template = "printmark-theme: 1\npage-templates:\n  default:\n    header:\n      rule: {color: \"#444444\", thickness: 1pt RULE}\n{HEAD}      all:\n        left: {text: [\"{title}\", Second], rule: {style: single, color: \"#555555\", thickness: 1pt UNDER}ALIGN}\n        right: \"Page {page}\"\n    footer:\n{FOOT}      all: {center: \"Page {page} of {pages}\"}\n";
+        Write(scratch, "none.yaml", template.Replace("UNDER", string.Empty, StringComparison.Ordinal).Replace("RULE", string.Empty, StringComparison.Ordinal).Replace("{HEAD}", string.Empty, StringComparison.Ordinal).Replace("{FOOT}", string.Empty, StringComparison.Ordinal).Replace("ALIGN", string.Empty, StringComparison.Ordinal));
+        Write(scratch, "restated.yaml", template.Replace("UNDER", ", offset: 2pt", StringComparison.Ordinal).Replace("RULE", ", offset: 3pt", StringComparison.Ordinal).Replace("{HEAD}", "      inset: {left: 0, right: 0pt}\n", StringComparison.Ordinal).Replace("{FOOT}", "      inset: 0\n", StringComparison.Ordinal).Replace("ALIGN", ", align: left", StringComparison.Ordinal));
+
+        // Act
+        using var none = Build(scratch, "printmark: 1\nfiles: [a.md]\ntheme: [none.yaml]\nmetadata: {title: Guide}\n", out var noneResult);
+        using var restated = Build(scratch, "printmark: 1\nfiles: [a.md]\ntheme: [restated.yaml]\nmetadata: {title: Guide}\n", out var restatedResult);
+
+        // Assert
+        Assert.DoesNotContain(noneResult.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.DoesNotContain(restatedResult.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.Contains("Guide", none.AllText, StringComparison.Ordinal);
+        Assert.Equal(none.Bytes, restated.Bytes);
+    }
+
+    /// <summary>
+    ///     Proves that a cover template that says <c>header: inherit</c> and <c>footer: inherit</c> shows the header and footer
+    ///     of the template it inherits, while the same cover without the words keeps having none (the built-in cover has no
+    ///     header or footer, and a theme that inherits the body does not change that).
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_CoverFurniture_InheritKeyword_ShowsHeaderAndFooterOnTheCover()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "Body text.\n");
+        const string theme = "printmark-theme: 1\npage-templates:\n  body:\n    header: {all: {left: \"Orchard {title}\"}}\n    footer: {all: {right: \"Lane Page {page}\"}}\n  cover:\n    inherits: body\n";
+        Write(scratch, "with.yaml", theme + "    header: inherit\n    footer: inherit\n");
+        const string project = "printmark: 1\ntheme: [THEME]\nmetadata: {title: Guide}\nparts:\n  - {id: cover, kind: cover, template: cover}\n  - {id: body, files: [a.md], template: body, start: next}\n";
+
+        // Act
+        using var with = Build(scratch, project.Replace("THEME", "with.yaml", StringComparison.Ordinal), out var withResult);
+        Write(scratch, "without.yaml", theme);
+        using var without = Build(scratch, project.Replace("THEME", "without.yaml", StringComparison.Ordinal), out var withoutResult);
+
+        // Assert: the cover (page 1) shows the furniture of the body, as the second page does
+        Assert.DoesNotContain(withResult.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.DoesNotContain(withoutResult.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.Equal(2, with.PageCount);
+        Assert.Contains("Orchard Guide", with.Text(0), StringComparison.Ordinal);
+        Assert.Contains("Lane Page 1", with.Text(0), StringComparison.Ordinal);
+        Assert.Contains("Orchard Guide", with.Text(1), StringComparison.Ordinal);
+        Assert.Empty(with.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves that a cover without the words has no header or footer, as before.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_CoverFurniture_WithoutKeyword_StillHasNone()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "Body text.\n");
+        Write(scratch, "t.yaml", "printmark-theme: 1\npage-templates:\n  body:\n    header: {all: {left: \"Orchard {title}\"}}\n    footer: {all: {right: \"Lane Page {page}\"}}\n  cover:\n    inherits: body\n");
+
+        // Act
+        using var pdf = Build(
+            scratch,
+            "printmark: 1\ntheme: [t.yaml]\nmetadata: {title: Guide}\nparts:\n  - {id: cover, kind: cover, template: cover}\n  - {id: body, files: [a.md], template: body, start: next}\n",
+            out var result);
+
+        // Assert
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.DoesNotContain("Orchard", pdf.Text(0), StringComparison.Ordinal);
+        Assert.DoesNotContain("Lane Page", pdf.Text(0), StringComparison.Ordinal);
+        Assert.Contains("Orchard Guide", pdf.Text(1), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the table of contents can be printed without page numbers, with a connector glyph before the entries
+    ///     of the chosen levels, and with a level offset of its own, while the entries stay links, and that the same theme
+    ///     without those keys prints the numbers and the leader as before.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Toc_NoPageNumbersConnectorAndLevelIndent_AreApplied()
+    {
+        // Arrange: the same document twice; the second theme states the contents options
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "# Alpha\n\nText.\n\n## Beta\n\nText.\n\n### Gamma\n\nText.\n");
+        Write(scratch, "plain.yaml", "printmark-theme: 1\n");
+        Write(
+            scratch,
+            "listed.yaml",
+            "printmark-theme: 1\nnavigation:\n  toc:\n    page-numbers: false\n    connector: {glyph: \"└\", color: \"#2F6B3A\", levels: [2, 3]}\nstyles:\n  toc-2: {indent: 30}\n  toc-3: {indent: 60}\n");
+        const string project = "printmark: 1\ntheme: [THEME]\nparts:\n  - {id: contents, kind: toc, title: Contents}\n  - {id: body, files: [a.md], start: next}\n";
+
+        // Act
+        using var plain = Build(scratch, project.Replace("THEME", "plain.yaml", StringComparison.Ordinal), out var plainResult);
+        using var listed = Build(scratch, project.Replace("THEME", "listed.yaml", StringComparison.Ordinal), out var listedResult);
+
+        // Assert: the plain contents end every entry with a leader and the page; the other has neither
+        Assert.DoesNotContain(plainResult.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.DoesNotContain(listedResult.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.Matches(@"Alpha\W*\.\W*2$", plain.Lines(0).Single(l => l.Text.StartsWith("Alpha", StringComparison.Ordinal)).Text);
+        Assert.Equal("Alpha", listed.Lines(0).Single(l => l.Text.Contains("Alpha", StringComparison.Ordinal)).Text);
+
+        // The connector stands before the entries of levels 2 and 3, and the entries are offset as the levels say
+        var beta = listed.Lines(0).Single(l => l.Text.Contains("Beta", StringComparison.Ordinal));
+        var gamma = listed.Lines(0).Single(l => l.Text.Contains("Gamma", StringComparison.Ordinal));
+        Assert.Equal("└ Beta", beta.Text);
+        Assert.Equal("└ Gamma", gamma.Text);
+        Assert.Equal(72 + 30, beta.Left, 1.5);
+        Assert.Equal(72 + 60, gamma.Left, 1.5);
+
+        // The entries are still one link each
+        Assert.Equal(3, listed.Links(0).Count);
+        Assert.Empty(listed.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves that a part with <c>toc: false</c> keeps its headings out of the contents (a revision history, a
+    ///     signatories part, and a content part), while the part keeps its place in the outline of the file, and that a
+    ///     part without the key stays listed.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Toc_PartToc_False_OmitsRevisionHistory()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "# Alpha\n\nText.\n");
+        Write(scratch, "b.md", "# Appendix Note\n\nText.\n");
+        const string project = "printmark: 1\nmetadata:\n  title: Guide\n  revisions:\n    - {version: \"1.0\", date: 2026-01-02, description: First release., author: Ann}\n  approver:\n    - {name: Person One, role: Lead}\nparts:\n  - {id: contents, kind: toc, title: Contents}\n  - {id: body, files: [a.md], start: next}\n  - {id: note, files: [b.md], start: next, toc: SWITCH}\n  - {id: sign, kind: signatories, start: next, toc: SWITCH}\n  - {id: rev, kind: revisions, start: next, toc: SWITCH}\n";
+
+        // Act
+        using var listed = Build(scratch, project.Replace("SWITCH", "true", StringComparison.Ordinal), out var listedResult);
+        using var hidden = Build(scratch, project.Replace("SWITCH", "false", StringComparison.Ordinal), out var hiddenResult);
+
+        // Assert: with the key true every heading is in the contents; with false only the first content part is
+        Assert.DoesNotContain(listedResult.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.DoesNotContain(hiddenResult.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        var shown = listed.Text(0);
+        Assert.Contains("Alpha", shown, StringComparison.Ordinal);
+        Assert.Contains("Appendix Note", shown, StringComparison.Ordinal);
+        Assert.Contains("Revision History", shown, StringComparison.Ordinal);
+        var omitted = hidden.Text(0);
+        Assert.Contains("Alpha", omitted, StringComparison.Ordinal);
+        Assert.DoesNotContain("Appendix Note", omitted, StringComparison.Ordinal);
+        Assert.DoesNotContain("Revision History", omitted, StringComparison.Ordinal);
+        Assert.Single(hidden.Links(0));
+
+        // The parts are still in the file and in its outline
+        Assert.Contains("First release.", hidden.AllText, StringComparison.Ordinal);
+        var titles = hidden.Document.Outline.Descendants().Select(item => item.Title).ToList();
+        Assert.Contains("Appendix Note", titles);
+        Assert.Contains("Revision History", titles);
+        Assert.Empty(hidden.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves that a theme that states the new contents keys at their default values produces the same file, byte for
+    ///     byte, as a theme that states none of them.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Toc_DefaultsRestated_IsByteIdenticalToNoKeys()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "# Alpha\n\nText.\n\n## Beta\n\nText.\n\n### Gamma\n\nText.\n");
+        Write(scratch, "none.yaml", "printmark-theme: 1\n");
+        Write(
+            scratch,
+            "restated.yaml",
+            "printmark-theme: 1\nnavigation:\n  toc: {page-numbers: true, connector: none}\nstyles:\n  body: {text-transform: none}\n  h1: {text-transform: none}\n  toc-1: {text-transform: none, indent: 0}\n  toc-2: {indent: 14}\n  toc-3: {indent: 28}\n  table: {text-transform: none}\n  caption: {text-transform: none}\n");
+        const string project = "printmark: 1\ntheme: [THEME]\nmetadata: {title: Guide}\nparts:\n  - {id: contents, kind: toc, title: Contents}\n  - {id: body, files: [a.md], start: next, toc: true}\n  - {id: rev, kind: revisions, start: next, toc: true}\n";
+
+        // Act
+        using var none = Build(scratch, project.Replace("THEME", "none.yaml", StringComparison.Ordinal), out var noneResult);
+        using var restated = Build(scratch, project.Replace("THEME", "restated.yaml", StringComparison.Ordinal), out var restatedResult);
+
+        // Assert
+        Assert.DoesNotContain(noneResult.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.DoesNotContain(restatedResult.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.Contains("Beta", none.Text(0), StringComparison.Ordinal);
+        Assert.Equal(none.Bytes, restated.Bytes);
+    }
+
+    /// <summary>
+    ///     Proves that <c>text-transform: uppercase</c> reaches what is drawn and what is extracted in headings, contents
+    ///     entries and title, running header text, and table cells and captions, while paragraphs, the outline, and the
+    ///     numbers keep what was written.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_TextTransform_Uppercase_AppliesToHeadingsContentsFurnitureAndCells()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "# Orchard Notes\n\nMixed Case body.\n\nTable: Apple sizes\n\n| Fruit | Weight |\n|---|---|\n| Pippin | 120 |\n");
+        Write(
+            scratch,
+            "t.yaml",
+            "printmark-theme: 1\nstyles:\n  h1: {text-transform: uppercase}\n  toc-title: {text-transform: uppercase}\n  toc-1: {text-transform: uppercase}\n  furn: {text-transform: uppercase}\n  table: {text-transform: uppercase}\n  caption: {text-transform: uppercase}\n"
+            + "page-templates:\n  default:\n    header: {all: {left: \"Orchard {title}\"}}\n");
+
+        // Act
+        using var pdf = Build(
+            scratch,
+            "printmark: 1\ntheme: [t.yaml]\nmetadata: {title: Guide}\nparts:\n  - {id: contents, kind: toc, title: Contents}\n  - {id: body, files: [a.md], start: next}\n",
+            out var result);
+
+        // Assert: the transformed texts are drawn in capitals, the paragraph is not
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        var contents = pdf.Text(0);
+        Assert.Contains("CONTENTS", contents, StringComparison.Ordinal);
+        Assert.Contains("ORCHARD NOTES", contents, StringComparison.Ordinal);
+        var body = pdf.Text(1);
+        Assert.Contains("ORCHARD GUIDE", body, StringComparison.Ordinal);
+        Assert.Contains("ORCHARD NOTES", body, StringComparison.Ordinal);
+        Assert.Contains("Mixed Case body.", body, StringComparison.Ordinal);
+        Assert.Contains("APPLE SIZES", body, StringComparison.Ordinal);
+        Assert.Contains("PIPPIN", body, StringComparison.Ordinal);
+        Assert.Contains("FRUIT", body, StringComparison.Ordinal);
+
+        // The outline keeps the heading as written, and the structure holds the capitals that are drawn
+        Assert.Contains("Orchard Notes", pdf.Document.Outline.Descendants().Select(item => item.Title));
+        Assert.Contains(pdf.Elements, e => e.Type == "H1" && e.Text == "ORCHARD NOTES");
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves that the code style does not take <c>text-transform</c>: the key is an unknown-key warning with its line,
+    ///     and the code is drawn as written.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_TextTransform_Code_IsNotTransformed()
+    {
+        // Arrange: a theme that asks for capitals on the code style, and code with lower case letters
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "```text\nlet orchard = 1\n```\n");
+        Write(scratch, "t.yaml", "printmark-theme: 1\nstyles:\n  code: {text-transform: uppercase}\n");
+
+        // Act
+        using var pdf = Build(scratch, "printmark: 1\nfiles: [a.md]\ntheme: [t.yaml]\n", out var result);
+
+        // Assert
+        var unknown = Assert.Single(result.Diagnostics, d => d.Code == DiagnosticCodes.UnknownKey);
+        Assert.Equal(3, unknown.Line);
+        Assert.Contains("text-transform", unknown.Message, StringComparison.Ordinal);
+        Assert.Contains("let orchard = 1", pdf.Text(0), StringComparison.Ordinal);
+        Assert.DoesNotContain("ORCHARD", pdf.Text(0), StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Proves that the constants of a theme reach every field of the page: the cells of a header and a footer, a text
     ///     layer, a watermark, the source of an image layer, and the condition of a layer (a layer whose condition reads a
     ///     constant that is set is drawn; one whose condition reads a constant that is not defined, with an empty default,
@@ -2037,5 +2401,134 @@ public class PrintMarkLibraryFeatureTests
         Assert.True(Rows(plain).Count > 3, "by default the long line wraps onto more rows");
         Assert.Equal(3, Rows(unwrapped).Count);
         Assert.True(Rows(unwrapped)[2].FontSize < Rows(plain)[0].FontSize, "the text is shrunk to keep the line in one row");
+    }
+
+    /// <summary>
+    ///     Proves that a theme can draw a table with the frame and the lines between the columns only (no line between the
+    ///     rows), and give the frame a color of its own, while the default table keeps its lines between rows.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Tables_VerticalBordersAndOuterColor_DrawFrameAndColumnLines()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "| Plant | Height | Bloom |\n|---|---|---|\n| Apple | 4 m | May |\n| Pear | 5 m | April |\n| Plum | 3 m | March |\n");
+        Write(scratch, "plain.yaml", "printmark-theme: 1\n");
+        Write(scratch, "vertical.yaml", "printmark-theme: 1\nstyles:\n  table: {borders: vertical}\n");
+        Write(scratch, "framed.yaml", "printmark-theme: 1\nstyles:\n  table: {borders: vertical, outer-border-color: \"#B3261E\"}\n");
+        const string project = "printmark: 1\nfiles: [a.md]\ntheme: [THEME]\nmetadata: {title: Guide}\n";
+
+        // Act
+        using var plain = Build(scratch, project.Replace("THEME", "plain.yaml", StringComparison.Ordinal), out var plainResult);
+        using var vertical = Build(scratch, project.Replace("THEME", "vertical.yaml", StringComparison.Ordinal), out var verticalResult);
+        using var framed = Build(scratch, project.Replace("THEME", "framed.yaml", StringComparison.Ordinal), out var framedResult);
+
+        // Assert
+        Assert.DoesNotContain(plainResult.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.DoesNotContain(verticalResult.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.DoesNotContain(framedResult.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        int Columns(PdfReadback pdf) => pdf.Rectangles(0).Count(r => r.Width < 2 && r.Height > 5);
+        int Rows(PdfReadback pdf) => pdf.Rectangles(0).Count(r => r.Height < 2 && r.Width > 100);
+
+        // The default has a line along the top, under the header, between the three body rows, and along the bottom
+        Assert.Equal((0, 5), (Columns(plain), Rows(plain)));
+
+        // The vertical mode keeps the top, the line under the header, and the bottom, and draws the frame and two column lines on all four rows
+        Assert.Equal((4 * 4, 3), (Columns(vertical), Rows(vertical)));
+        Assert.Equal((Columns(vertical), Rows(vertical)), (Columns(framed), Rows(framed)));
+
+        // The frame color is one more color on the page
+        Assert.Equal(FillColors(vertical) + 1, FillColors(framed));
+        Assert.Empty(framed.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves that a theme can align the text of table cells at the middle or the bottom of their row, pad each side
+    ///     separately, start the stripes at the first body row, and make the table a share of the content width.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Tables_ValignPaddingStripeStartAndWidth_ArePlaced()
+    {
+        // Arrange: a tall second cell next to a short first one
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(
+            scratch,
+            "a.md",
+            "| Item | Notes |\n|--------------------|------------------------------------------------------------|\n| Cedar | Prune lightly each winter, mulch the base well in spring, and water deeply through the dry weeks of late summer so the roots stay strong. |\n| Maple | Short. |\n");
+        const string project = "printmark: 1\nfiles: [a.md]\ntheme: [THEME]\nmetadata: {title: Guide}\n";
+        Write(scratch, "plain.yaml", "printmark-theme: 1\n");
+        foreach (var valign in new[] { "top", "middle", "bottom" })
+        {
+            Write(scratch, $"{valign}.yaml", $"printmark-theme: 1\nstyles:\n  table: {{valign: {valign}, padding: [2, 4, 6, 8], stripe-start: odd, width: 50%}}\n");
+        }
+
+        // Act
+        using var plain = Build(scratch, project.Replace("THEME", "plain.yaml", StringComparison.Ordinal), out var plainResult);
+        using var top = Build(scratch, project.Replace("THEME", "top.yaml", StringComparison.Ordinal), out var topResult);
+        using var middle = Build(scratch, project.Replace("THEME", "middle.yaml", StringComparison.Ordinal), out var middleResult);
+        using var bottom = Build(scratch, project.Replace("THEME", "bottom.yaml", StringComparison.Ordinal), out var bottomResult);
+
+        // Assert
+        foreach (var result in new[] { plainResult, topResult, middleResult, bottomResult })
+        {
+            Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        }
+
+        double Foot(PdfReadback pdf, string text) => FootOf(pdf, 0, text);
+        List<double> NoteFeet(PdfReadback pdf) =>
+            [.. FeetRightOf(pdf, 0, 120).Where(y => y > Foot(pdf, "Notes") + 1 && y < Foot(pdf, "Maple") - 1)];
+        bool Shaded(PdfReadback pdf, double foot) => pdf.Rectangles(0).Any(r => r.Height > 8 && r.Width > 200 && r.Top < foot && foot < r.Top + r.Height);
+
+        // The table takes half the content width, or all of it
+        Assert.Equal(468, plain.Rectangles(0).Where(r => r.Height > 8).Max(r => r.Width), 0.5);
+        Assert.Equal(234, top.Rectangles(0).Where(r => r.Height > 8).Max(r => r.Width), 0.5);
+
+        // The left padding puts the first column at 8 points, where the default table has 5
+        Assert.Equal(72 + 8, Extent(top, 0, "Cedar").Left, 1.0);
+        Assert.Equal(72 + 5, Extent(plain, 0, "Cedar").Left, 1.0);
+
+        // The short cell is at the top, in the middle, or at the bottom of the lines of the tall cell next to it
+        var notes = NoteFeet(top);
+        Assert.True(notes.Count >= 4, $"{notes.Count} lines");
+        var span = notes[^1] - notes[0];
+        Assert.Equal(notes[0], Foot(top, "Cedar"), 1.5);
+        Assert.Equal(notes[0] + (span / 2), Foot(middle, "Cedar"), 1.5);
+        Assert.Equal(notes[^1], Foot(bottom, "Cedar"), 1.5);
+        Assert.Equal(notes[0], NoteFeet(middle)[0], 1.5);
+
+        // The odd stripe is on the first body row, the default one on the second
+        Assert.True(Shaded(top, Foot(top, "Cedar")) && !Shaded(top, Foot(top, "Maple")), "the first body row is shaded");
+        Assert.True(Shaded(plain, Foot(plain, "Maple")) && !Shaded(plain, Foot(plain, "Cedar")), "the second body row is shaded");
+        Assert.Empty(middle.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves that a theme that states every table key at its default value (including the padding on four sides) produces
+    ///     the same file, byte for byte, as a theme that states none of them, for the tables of the text and for the table of
+    ///     the signatories and the revision history.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_LayoutFidelity_DefaultsRestated_IsByteIdenticalToNoKeys()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "# Title\n\nTable: Plants\n\n| Plant | Height |\n|---|---:|\n| Apple | 4 m |\n| Pear | 5 m |\n| Plum | 3 m |\n");
+        Write(scratch, "none.yaml", "printmark-theme: 1\n");
+        Write(
+            scratch,
+            "restated.yaml",
+            "printmark-theme: 1\nstyles:\n  table: {borders: horizontal, padding: [3, 5, 3, 5], valign: top, stripe-start: even, width: 100%, outer-border-color: \"#C9CED6\", text-transform: none}\n");
+        const string project = "printmark: 1\ntheme: [THEME]\nmetadata:\n  title: Guide\n  revisions:\n    - {version: \"1.0\", date: 2026-01-02, description: First release., author: Ann}\n  approver:\n    - {name: Person One, role: Lead}\nparts:\n  - {id: body, files: [a.md]}\n  - {id: sign, kind: signatories, start: next}\n  - {id: rev, kind: revisions, start: next}\n";
+
+        // Act
+        using var none = Build(scratch, project.Replace("THEME", "none.yaml", StringComparison.Ordinal), out var noneResult);
+        using var restated = Build(scratch, project.Replace("THEME", "restated.yaml", StringComparison.Ordinal), out var restatedResult);
+
+        // Assert
+        Assert.DoesNotContain(noneResult.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.DoesNotContain(restatedResult.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.Contains("Person One", none.AllText, StringComparison.Ordinal);
+        Assert.Contains("Apple", none.AllText, StringComparison.Ordinal);
+        Assert.Equal(none.Bytes, restated.Bytes);
     }
 }

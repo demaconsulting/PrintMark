@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using DemaConsulting.PrintMark.Layout;
 using DemaConsulting.PrintMark.Project;
 
@@ -17,14 +18,16 @@ namespace DemaConsulting.PrintMark.Theming;
 ///     </para>
 ///     <para>
 ///         Honored in this release: <c>palette</c>, <c>fonts</c>, <c>typography</c>, <c>heading-numbers</c>,
-///         <c>styles</c> (heading, body, code, quote, list, rule, link, furniture, and custom styles),
+///         <c>styles</c> (heading, body, code, quote, list, rule, link, furniture, and custom styles, with the
+///         <c>text-transform</c> of the text styles and the <c>indent</c> of the table of contents levels),
+///         <c>navigation</c> (bookmarks and the table of contents with page numbers on or off and a connector),
 ///         <c>constants</c> (fixed texts that fields read as <c>{theme.name}</c>),
 ///         <c>defaults.parts</c>, and <c>page-templates</c> (size, orientation, margins with mirror and gutter, style,
 ///         header and footer distances, header and footer slot sets with cell boxes, rules, and vertical alignment,
 ///         <c>content.valign</c> and
 ///         <c>content: none</c>, template-scoped <c>styles</c>, <c>background</c>, and <c>layers</c> of the kinds rect,
-///         image, text, rule, and watermark). Ignored with a warning: <c>content.columns</c>,
-///         <c>letter-spacing</c>, and <c>text-transform</c>.
+///         image, text, rule, and watermark). Ignored with a warning: <c>content.columns</c> and
+///         <c>letter-spacing</c>.
 ///     </para>
 /// </remarks>
 internal sealed class ThemeBinder
@@ -55,7 +58,7 @@ internal sealed class ThemeBinder
     /// <summary>
     ///     The keys of a header or footer: its style, rule, the vertical alignment of its cells, and the rows and cells.
     /// </summary>
-    private static readonly string[] SlotKeys = ["style", "rule", "valign", "all", "odd", "even", "first", "left", "center", "right"];
+    private static readonly string[] SlotKeys = ["style", "rule", "valign", "inset", "all", "odd", "even", "first", "left", "center", "right"];
 
     /// <summary>
     ///     The keys of a header or footer row: the three cells and the vertical alignment of the cells of the row.
@@ -65,7 +68,13 @@ internal sealed class ThemeBinder
     /// <summary>
     ///     The keys of one cell of a header or footer row.
     /// </summary>
-    private static readonly string[] CellKeys = ["text", "style", "box", "rule", "valign"];
+    private static readonly string[] CellKeys = ["text", "style", "box", "rule", "valign", "align"];
+
+    /// <summary>
+    ///     The word that makes a page template take the header or footer of the template it inherits, ignoring a
+    ///     <c>none</c> that a lower theme layer wrote for the same template.
+    /// </summary>
+    private const string Inherit = "inherit";
 
     /// <summary>
     ///     The names of the six heading styles, in level order.
@@ -363,7 +372,7 @@ internal sealed class ThemeBinder
 
         if (map.Find("toc")?.Value is { } tocNode && _binder.AsMap(tocNode, "'navigation.toc'") is { } toc)
         {
-            _binder.CheckKeys(toc, ["depth", "leader", "indent", "page-gap", "title"], "'navigation.toc'");
+            _binder.CheckKeys(toc, ["depth", "leader", "indent", "page-gap", "title", "page-numbers", "connector"], "'navigation.toc'");
             var start = result.Toc;
             var leader = start.Leader;
             if (toc.Find("leader") is { } leaderEntry && _binder.AsText(leaderEntry.Value, "'leader'") is { } leaderText)
@@ -385,11 +394,111 @@ internal sealed class ThemeBinder
                     leader,
                     toc.Find("indent") is { } indent ? Number(indent.Value, "'indent'", 0, 200) ?? start.Indent : start.Indent,
                     toc.Find("page-gap") is { } gap ? Number(gap.Value, "'page-gap'", 0, 200) ?? start.PageGap : start.PageGap,
-                    toc.Find("title") is { } title ? _binder.AsText(title.Value, "'title'") ?? start.Title : start.Title)
+                    toc.Find("title") is { } title ? _binder.AsText(title.Value, "'title'") ?? start.Title : start.Title,
+                    toc.Find("page-numbers") is { } numbers ? _binder.AsBool(numbers.Value, "'page-numbers'") ?? start.PageNumbers : start.PageNumbers,
+                    toc.Find("connector") is { } connector ? ReadTocConnector(connector.Value, start.Connector) : start.Connector)
             };
         }
 
         return result;
+    }
+
+    /// <summary>
+    ///     The keys of the <c>connector</c> of the table of contents.
+    /// </summary>
+    private static readonly string[] ConnectorKeys = ["glyph", "color", "levels"];
+
+    /// <summary>
+    ///     Reads the <c>connector</c> of the table of contents: <c>none</c>, or a map with a glyph, a color, and the levels
+    ///     that get the glyph.
+    /// </summary>
+    /// <remarks>
+    ///     A map without a glyph, a glyph of more or fewer than one printable character, a color that is not one, and a
+    ///     level outside 1 to 6 are reported with file and line, and the connector that was in effect stays.
+    /// </remarks>
+    /// <param name="node">The value of the key.</param>
+    /// <param name="fallback">The connector that is kept when the value is wrong.</param>
+    /// <returns>The connector, or <see langword="null"/> for none.</returns>
+    private TocConnector? ReadTocConnector(YamlNode node, TocConnector? fallback)
+    {
+        if (node is YamlScalar { IsNone: true })
+        {
+            return null;
+        }
+
+        if (_binder.AsMap(node, "'connector'") is not { } map)
+        {
+            return fallback;
+        }
+
+        _binder.CheckKeys(map, ConnectorKeys, "'navigation.toc.connector'");
+        if (map.Find("glyph") is not { } glyphEntry)
+        {
+            _binder.Error(map, "'connector' needs a 'glyph' of one printable character, or the word none for no connector.");
+            return fallback;
+        }
+
+        var glyph = _binder.AsText(glyphEntry.Value, "'glyph'");
+        if (glyph is null)
+        {
+            return fallback;
+        }
+
+        // One printable character: a surrogate pair is one character (one code point) too
+        var characters = glyph.EnumerateRunes().ToList();
+        if (characters.Count != 1 || Rune.IsControl(characters[0]) || Rune.IsWhiteSpace(characters[0]))
+        {
+            _binder.Error(glyphEntry.Value, "'glyph' must be one printable character, such as '└'.");
+            return fallback;
+        }
+
+        var color = map.Find("color") is { } colorEntry ? Color(colorEntry.Value, "'color'") : null;
+        if (map.Find("color") is not null && color is null)
+        {
+            return fallback;
+        }
+
+        IReadOnlyList<int> levels = TocConnector.DefaultLevels;
+        if (map.Find("levels") is { } levelsEntry)
+        {
+            if (ReadConnectorLevels(levelsEntry.Value) is not { } read)
+            {
+                return fallback;
+            }
+
+            levels = read;
+        }
+
+        return new TocConnector(glyph, color, levels);
+    }
+
+    /// <summary>
+    ///     Reads the levels of a connector: the word <c>all</c>, one level, or a list of levels, each 1 through 6.
+    /// </summary>
+    /// <param name="node">The value of the key.</param>
+    /// <returns>The levels in ascending order without duplicates, or <see langword="null"/> after a problem was reported.</returns>
+    private List<int>? ReadConnectorLevels(YamlNode node)
+    {
+        if (node is YamlScalar { IsPlain: true, Value: "all" })
+        {
+            return [1, 2, 3, 4, 5, 6];
+        }
+
+        var items = node is YamlSequence sequence ? sequence.Items : [node];
+        var levels = new List<int>();
+        foreach (var item in items)
+        {
+            if (_binder.AsInt(item, "A level of 'levels'", 1, Theme.HeadingLevels) is { } level)
+            {
+                levels.Add(level);
+            }
+            else
+            {
+                return null;
+            }
+        }
+
+        return [.. levels.Distinct().Order()];
     }
 
     /// <summary>
@@ -719,7 +828,11 @@ internal sealed class ThemeBinder
         var withTables = theme with { Headings = headings, Styles = custom };
         foreach (var (name, tocMap) in tocMaps)
         {
-            custom[name] = ReadBlock(tocMap, custom.TryGetValue(name, out var existingToc) ? existingToc : withTables.DefaultTocStyle(name), name);
+            custom[name] = ReadBlock(
+                tocMap,
+                custom.TryGetValue(name, out var existingToc) ? existingToc : withTables.DefaultTocStyle(name),
+                name,
+                name == "toc-title" ? null : ["indent"]);
         }
 
         // The theme keeps its own copy of the styles, so the table of contents styles are added to it afterwards
@@ -748,8 +861,8 @@ internal sealed class ThemeBinder
     [
         .. TextKeys,
         "header-fill", "header-color", "header-bold", "header-size", "stripe-fill", "border-color", "border-width",
-        "outer-border-width", "header-rule-width", "header-rule-color", "borders", "padding", "width", "space-before",
-        "space-after", "repeat-header", "caption", "number", "label"
+        "outer-border-width", "outer-border-color", "header-rule-width", "header-rule-color", "borders", "padding", "width",
+        "valign", "stripe-start", "space-before", "space-after", "repeat-header", "caption", "number", "label", "text-transform"
     ];
 
     /// <summary>
@@ -793,43 +906,82 @@ internal sealed class ThemeBinder
                 case "none":
                     borders = TableBorders.None;
                     break;
+                case "vertical":
+                    borders = TableBorders.Vertical;
+                    break;
                 case null:
                     break;
                 default:
-                    _binder.Error(bordersEntry.Value, "'borders' must be horizontal, grid, box, or none.");
+                    _binder.Error(bordersEntry.Value, "'borders' must be horizontal, grid, box, vertical, or none.");
                     break;
             }
         }
 
         var padVertical = baseline.PaddingVertical;
         var padHorizontal = baseline.PaddingHorizontal;
-        if (map.Find("padding") is { } paddingEntry)
+        var cellPadding = baseline.CellPadding;
+        if (map.Find("padding") is { } paddingEntry && ReadPadding(paddingEntry.Value) is { } sides)
         {
-            var parts = ReadPadding(paddingEntry.Value);
-            if (parts is { } pair)
+            // Equal pairs of sides are the symmetric padding; only four different sides need a value of their own
+            if (sides == new Insets(sides.Top, sides.Left, sides.Top, sides.Left))
             {
-                (padVertical, padHorizontal) = pair;
+                (padVertical, padHorizontal, cellPadding) = (sides.Top, sides.Left, null);
+            }
+            else
+            {
+                cellPadding = sides;
             }
         }
 
         var fullWidth = baseline.FullWidth;
+        var widthFraction = baseline.WidthFraction;
         if (map.Find("width") is { } widthEntry)
         {
             switch (_binder.AsText(widthEntry.Value, "'width'"))
             {
                 case "full":
-                    fullWidth = true;
+                    (fullWidth, widthFraction) = (true, null);
                     break;
                 case "auto":
-                    fullWidth = false;
+                    (fullWidth, widthFraction) = (false, null);
+                    break;
+                case null:
+                    break;
+                case var other:
+                    if (Length.TryParse(other, out var share) && share.Unit == LengthUnit.Percent && share.Value > 0 && share.Value <= 100)
+                    {
+                        // A percentage is the share of the content width that a full width table takes; 100% is the full width
+                        (fullWidth, widthFraction) = (true, share.Value >= 100 ? null : share.Value / 100);
+                    }
+                    else
+                    {
+                        _binder.Error(widthEntry.Value, "'width' must be full, auto, or a percentage of the content width greater than 0 and at most 100 (such as 80%).");
+                    }
+
+                    break;
+            }
+        }
+
+        var stripeStart = baseline.StripeStart;
+        if (map.Find("stripe-start") is { } stripeEntry)
+        {
+            switch (_binder.AsText(stripeEntry.Value, "'stripe-start'"))
+            {
+                case "even":
+                    stripeStart = StripeStart.Even;
+                    break;
+                case "odd":
+                    stripeStart = StripeStart.Odd;
                     break;
                 case null:
                     break;
                 default:
-                    _binder.Error(widthEntry.Value, "'width' must be full or auto.");
+                    _binder.Error(stripeEntry.Value, "'stripe-start' must be even or odd.");
                     break;
             }
         }
+
+        var valign = map.Find("valign") is { } valignEntry ? ReadValign(valignEntry.Value, baseline.CellValign) : baseline.CellValign;
 
         var position = baseline.CaptionPosition;
         if (map.Find("caption") is { } captionEntry)
@@ -843,11 +995,12 @@ internal sealed class ThemeBinder
             label = labelText;
         }
 
-        var text = ReadText(map, baseline.Text, "table");
+        var text = ReadText(map, baseline.Text, "table") with { Transform = ReadTransform(map, baseline.Text.Transform) };
         var headerColor = map.Find("header-color") is { } headerColorEntry ? Color(headerColorEntry.Value, "'header-color'") ?? baseline.HeaderColor : baseline.HeaderColor;
         var headerSize = map.Find("header-size") is { } headerSizeEntry ? Number(headerSizeEntry.Value, "'header-size'", 1, 400) ?? baseline.HeaderSize : baseline.HeaderSize;
         var borderColor = map.Find("border-color") is { } borderColorEntry ? Color(borderColorEntry.Value, "'border-color'") ?? baseline.BorderColor : baseline.BorderColor;
         var ruleColor = map.Find("header-rule-color") is { } ruleColorEntry ? Color(ruleColorEntry.Value, "'header-rule-color'") ?? baseline.HeaderRuleColor : baseline.HeaderRuleColor;
+        var outerColor = map.Find("outer-border-color") is { } outerColorEntry ? Color(outerColorEntry.Value, "'outer-border-color'") ?? baseline.OuterBorderColor : baseline.OuterBorderColor;
         return baseline with
         {
             Text = text,
@@ -864,7 +1017,12 @@ internal sealed class ThemeBinder
             Borders = borders,
             PaddingVertical = padVertical,
             PaddingHorizontal = padHorizontal,
+            CellPadding = cellPadding,
             FullWidth = fullWidth,
+            WidthFraction = widthFraction,
+            OuterBorderColor = outerColor,
+            CellValign = valign,
+            StripeStart = stripeStart,
             SpaceBefore = Width("space-before", baseline.SpaceBefore, 1000),
             SpaceAfter = Width("space-after", baseline.SpaceAfter, 1000),
             RepeatHeader = map.Find("repeat-header") is { } repeat ? _binder.AsBool(repeat.Value, "'repeat-header'") ?? baseline.RepeatHeader : baseline.RepeatHeader,
@@ -957,13 +1115,13 @@ internal sealed class ThemeBinder
     }
 
     /// <summary>
-    ///     Reads a padding given as one value or as a vertical and a horizontal value.
+    ///     Reads a padding given as one value, as a vertical and a horizontal value, or as four values (top, right, bottom, left).
     /// </summary>
     /// <param name="node">The node to read.</param>
-    /// <returns>The vertical and horizontal padding, or <see langword="null"/> after a problem was reported.</returns>
-    private (double Vertical, double Horizontal)? ReadPadding(YamlNode node)
+    /// <returns>The padding of each side, or <see langword="null"/> after a problem was reported.</returns>
+    private Insets? ReadPadding(YamlNode node)
     {
-        // One value for all sides, or "vertical horizontal", written as text ("3 5") or as a list of two numbers
+        // One value for all sides, "vertical horizontal", or "top right bottom left", written as text ("3 5") or as a list of numbers
         string[] parts;
         if (node is YamlSequence sequence)
         {
@@ -975,7 +1133,7 @@ internal sealed class ThemeBinder
         }
         else
         {
-            _binder.Error(node, "'padding' must be one number or two (vertical and horizontal), in points.");
+            _binder.Error(node, PaddingShape);
             return null;
         }
 
@@ -984,21 +1142,31 @@ internal sealed class ThemeBinder
         {
             if (!double.TryParse(part, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) || value < 0 || value > 100)
             {
-                _binder.Error(node, "'padding' must be one number or two (vertical and horizontal), each from 0 to 100 points.");
+                _binder.Error(node, "'padding' must be numbers from 0 to 100 points: one, two (vertical and horizontal), or four (top, right, bottom, left).");
                 return null;
             }
 
             numbers.Add(value);
         }
 
-        if (numbers.Count is < 1 or > 2)
+        switch (numbers.Count)
         {
-            _binder.Error(node, "'padding' must be one number or two (vertical and horizontal), in points.");
-            return null;
+            case 1:
+                return new Insets(numbers[0], numbers[0], numbers[0], numbers[0]);
+            case 2:
+                return new Insets(numbers[0], numbers[1], numbers[0], numbers[1]);
+            case 4:
+                return new Insets(numbers[0], numbers[1], numbers[2], numbers[3]);
+            default:
+                _binder.Error(node, PaddingShape);
+                return null;
         }
-
-        return (numbers[0], numbers[^1]);
     }
+
+    /// <summary>
+    ///     The message for a table padding that is not one, two, or four numbers.
+    /// </summary>
+    private const string PaddingShape = "'padding' must be one number, two (vertical and horizontal), or four (top, right, bottom, left), in points.";
 
     /// <summary>
     ///     Reads whether a caption is above or below its table or figure.
@@ -1030,7 +1198,7 @@ internal sealed class ThemeBinder
     /// <returns>The caption style.</returns>
     private CaptionStyle ReadCaption(YamlMap map, CaptionStyle baseline)
     {
-        _binder.CheckKeys(map, [.. BlockKeys.Where(key => key is not ("start" or "keep-with-next" or "letter-spacing" or "text-transform")), "label-bold"], "the style 'caption'");
+        _binder.CheckKeys(map, [.. BlockKeys.Where(key => key is not ("start" or "keep-with-next" or "letter-spacing")), "label-bold"], "the style 'caption'");
         var block = ReadBlock(map, baseline.Block, "caption", ["label-bold"]);
         var labelBold = map.Find("label-bold") is { } bold ? _binder.AsBool(bold.Value, "'label-bold'") ?? baseline.LabelBold : baseline.LabelBold;
         return new CaptionStyle(block, labelBold, baseline.AlignGiven || map.Find("align") is not null);
@@ -1100,12 +1268,9 @@ internal sealed class ThemeBinder
     private BlockStyle ReadBlock(YamlMap map, BlockStyle baseline, string place, string[]? extraKeys = null)
     {
         _binder.CheckKeys(map, extraKeys is null ? BlockKeys : [.. BlockKeys, .. extraKeys], $"the style '{place}'");
-        foreach (var later in new[] { "letter-spacing", "text-transform" })
+        if (map.Find("letter-spacing") is { } letterSpacing)
         {
-            if (map.Find(later) is { } entry)
-            {
-                _binder.Later(entry.Value, $"The style key '{later}'");
-            }
+            _binder.Later(letterSpacing.Value, "The style key 'letter-spacing'");
         }
 
         var alignment = baseline.Alignment;
@@ -1150,13 +1315,47 @@ internal sealed class ThemeBinder
         }
 
         return new BlockStyle(
-            ReadText(map, baseline.Text, place),
+            ReadText(map, baseline.Text, place) with { Transform = ReadTransform(map, baseline.Text.Transform) },
             map.Find("space-before") is { } before ? Number(before.Value, "'space-before'", 0, 1000) ?? baseline.SpaceBefore : baseline.SpaceBefore,
             map.Find("space-after") is { } after ? Number(after.Value, "'space-after'", 0, 1000) ?? baseline.SpaceAfter : baseline.SpaceAfter,
             alignment,
             startsPage,
             map.Find("keep-with-next") is { } keep ? _binder.AsBool(keep.Value, "'keep-with-next'") ?? baseline.KeepWithNext : baseline.KeepWithNext,
-            startSide);
+            startSide,
+            map.Find("indent") is { } indent && extraKeys?.Contains("indent") == true ? Number(indent.Value, "'indent'", 0, 400) ?? baseline.Indent : baseline.Indent);
+    }
+
+    /// <summary>
+    ///     Reads the <c>text-transform</c> of a style: <c>none</c>, <c>uppercase</c>, or <c>lowercase</c>.
+    /// </summary>
+    /// <remarks>
+    ///     Only styles whose key list names the key call this, so code, quote, list, rule, and link styles never see it
+    ///     (they report it as an unknown key). A wrong value is reported with file and line and the inherited value stays.
+    /// </remarks>
+    /// <param name="map">The map of the style.</param>
+    /// <param name="baseline">The transform that is kept when the key is missing or wrong.</param>
+    /// <returns>The transform.</returns>
+    private TextTransform ReadTransform(YamlMap map, TextTransform baseline)
+    {
+        if (map.Find("text-transform") is not { } entry)
+        {
+            return baseline;
+        }
+
+        switch (_binder.AsText(entry.Value, "'text-transform'"))
+        {
+            case "none":
+                return TextTransform.None;
+            case "uppercase":
+                return TextTransform.Uppercase;
+            case "lowercase":
+                return TextTransform.Lowercase;
+            case null:
+                return baseline;
+            default:
+                _binder.Error(entry.Value, "'text-transform' must be none, uppercase, or lowercase.");
+                return baseline;
+        }
     }
 
     /// <summary>
@@ -1444,8 +1643,28 @@ internal sealed class ThemeBinder
         }
 
         var parentTree = Effective(parent, trees, [.. chain, name]);
-        return parentTree is null ? null : (YamlMap)ThemeLayers.MergeTemplate(parentTree, own);
+        return parentTree is null ? null : (YamlMap)ThemeLayers.MergeTemplate(parentTree, WithoutInherit(own));
     }
+
+    /// <summary>
+    ///     Drops the <c>header</c> and <c>footer</c> of a template that say <c>inherit</c>, so that the merge with the parent
+    ///     leaves the header or footer of the parent in place instead of the <c>none</c> that a lower theme layer (the built-in
+    ///     <c>cover</c> and <c>toc</c> templates) wrote for the same template name.
+    /// </summary>
+    /// <param name="own">The own keys of the template.</param>
+    /// <returns>The same map when no header or footer says <c>inherit</c>, otherwise a copy without those entries.</returns>
+    private static YamlMap WithoutInherit(YamlMap own) =>
+        own.Entries.Any(IsInheritEntry)
+            ? new YamlMap(own.Source, own.Line, own.Column, [.. own.Entries.Where(entry => !IsInheritEntry(entry))])
+            : own;
+
+    /// <summary>
+    ///     Tells whether an entry is a <c>header</c> or <c>footer</c> whose value is the word <c>inherit</c>.
+    /// </summary>
+    /// <param name="entry">The entry.</param>
+    /// <returns><see langword="true"/> for <c>header: inherit</c> and <c>footer: inherit</c>.</returns>
+    private static bool IsInheritEntry(YamlEntry entry) =>
+        entry.Key is "header" or "footer" && entry.Value is YamlScalar { Value: Inherit };
 
     /// <summary>
     ///     Binds one page template: geometry, margins, content, header, footer, background, and layers.
@@ -2342,6 +2561,13 @@ internal sealed class ThemeBinder
             return null;
         }
 
+        if (entry.Value is YamlScalar { Value: Inherit })
+        {
+            // A resolved 'inherit' is removed before the templates merge; one that is left has no parent to take it from
+            _binder.Error(entry.Value, $"'{key}: {Inherit}' needs a template that inherits one with a {key}; this template has no parent that supplies it (the default template has none).");
+            return null;
+        }
+
         if (_binder.AsMap(entry.Value, $"'{key}'") is not { } map)
         {
             return null;
@@ -2354,6 +2580,8 @@ internal sealed class ThemeBinder
             _binder.Error(map.Find("style")!.Value, $"The style '{style}' is not defined under 'styles'.");
             style = null;
         }
+
+        var inset = map.Find("inset") is { } insetEntry ? ReadSlotInset(insetEntry.Value) : null;
 
         // 'all' (or cells written directly on the set) is the base of 'odd' and 'even'; a row given for odd or even
         // is merged over it, so one cell can be changed without restating the others. A 'valign' written on the set
@@ -2372,7 +2600,50 @@ internal sealed class ThemeBinder
 
         var suppressFirst = map.Find("first") is { Value: YamlScalar { IsNone: true } };
         var first = map.Find("first") is { Value: YamlMap } ? Row("first") : null;
-        return new SlotSet(style, ReadSlotRule(map), Row("odd"), Row("even"), first, suppressFirst);
+        return new SlotSet(style, ReadSlotRule(map), Row("odd"), Row("even"), first, suppressFirst, inset);
+    }
+
+    /// <summary>
+    ///     Reads the inset of a header or footer: one length for both sides, or a map with <c>left</c> and <c>right</c>.
+    /// </summary>
+    /// <param name="node">The node to read.</param>
+    /// <returns>The inset, or <see langword="null"/> after a problem was reported.</returns>
+    private SlotInset? ReadSlotInset(YamlNode node)
+    {
+        if (node is YamlMap map)
+        {
+            _binder.CheckKeys(map, ["left", "right"], "'inset'");
+            var left = map.Find("left") is { } leftEntry ? AbsolutePoints(leftEntry.Value, "'inset' left", -InsetLimit, InsetLimit) ?? 0 : 0;
+            var right = map.Find("right") is { } rightEntry ? AbsolutePoints(rightEntry.Value, "'inset' right", -InsetLimit, InsetLimit) ?? 0 : 0;
+            return new SlotInset(left, right);
+        }
+
+        return AbsolutePoints(node, "'inset'", -InsetLimit, InsetLimit) is { } both ? new SlotInset(both, both) : null;
+    }
+
+    /// <summary>
+    ///     The largest distance in points that a header or footer inset or a rule offset may have.
+    /// </summary>
+    private const double InsetLimit = 200;
+
+    /// <summary>
+    ///     Reads a length in an absolute unit (points, millimeters, centimeters, or inches) and converts it to points;
+    ///     a percentage or an <c>em</c> has no reference in a header or footer and is reported.
+    /// </summary>
+    /// <param name="node">The node to read.</param>
+    /// <param name="what">Names the value in messages.</param>
+    /// <param name="min">The least accepted value in points.</param>
+    /// <param name="max">The largest accepted value in points.</param>
+    /// <returns>The length in points, or <see langword="null"/> after a problem was reported.</returns>
+    private double? AbsolutePoints(YamlNode node, string what, double min, double max)
+    {
+        if (node is YamlScalar scalar && Length.TryParse(scalar.Value, out var length) && length.Unit is LengthUnit.Percent or LengthUnit.Em)
+        {
+            _binder.Error(node, $"{what} must be an absolute length such as 6pt, 0.1in, or 2mm, not '{scalar.Value}'.");
+            return null;
+        }
+
+        return Points(node, what, 0, min, max);
     }
 
     /// <summary>
@@ -2405,6 +2676,7 @@ internal sealed class ThemeBinder
         CellBox? box = null;
         RuleSpec? rule = null;
         ContentValign? valign = null;
+        TextAlignment? align = null;
         var node = entry.Value;
         if (node is YamlMap cell)
         {
@@ -2412,6 +2684,11 @@ internal sealed class ThemeBinder
             if (cell.Find("valign") is { } valignEntry)
             {
                 valign = ReadValign(valignEntry.Value, ContentValign.Top);
+            }
+
+            if (cell.Find("align") is { } alignEntry)
+            {
+                align = ReadCellAlign(alignEntry.Value);
             }
             if (cell.Find("box") is { } boxEntry && boxEntry.Value is not YamlScalar { IsNone: true })
             {
@@ -2430,7 +2707,30 @@ internal sealed class ThemeBinder
         }
 
         var lines = _binder.AsTextList(node, $"the cell '{key}'");
-        return new SlotCell(lines, style, box, rule, valign);
+        return new SlotCell(lines, style, box, rule, valign, align);
+    }
+
+    /// <summary>
+    ///     Reads the alignment of the text of a header or footer cell: left, center, or right.
+    /// </summary>
+    /// <param name="node">The node to read.</param>
+    /// <returns>The alignment, or <see langword="null"/> after a problem was reported.</returns>
+    private TextAlignment? ReadCellAlign(YamlNode node)
+    {
+        switch (_binder.AsText(node, "'align'"))
+        {
+            case "left":
+                return TextAlignment.Left;
+            case "center":
+                return TextAlignment.Center;
+            case "right":
+                return TextAlignment.Right;
+            case null:
+                return null;
+            default:
+                _binder.Error(node, "'align' of a header or footer cell must be left, center, or right.");
+                return null;
+        }
     }
 
     /// <summary>
@@ -2471,7 +2771,7 @@ internal sealed class ThemeBinder
             return null;
         }
 
-        _binder.CheckKeys(rule, ["style", "color", "thickness", "gap"], "'rule'");
+        _binder.CheckKeys(rule, ["style", "color", "thickness", "gap", "offset"], "'rule'");
         var style = RuleLineStyle.Single;
         if (rule.Find("style") is { } styleEntry)
         {
@@ -2495,7 +2795,8 @@ internal sealed class ThemeBinder
             ? Points(thicknessEntry.Value, "'thickness'", 0, 0.1, 50) ?? DefaultThickness(style)
             : DefaultThickness(style);
         var gap = rule.Find("gap") is { } gapEntry ? Points(gapEntry.Value, "'gap'", 0, 0, 50) ?? thickness / 3 : thickness / 3;
-        return new RuleSpec(style, color, thickness, Math.Min(gap, thickness * 0.8));
+        double? offset = rule.Find("offset") is { } offsetEntry ? AbsolutePoints(offsetEntry.Value, "'offset'", 0, InsetLimit) : null;
+        return new RuleSpec(style, color, thickness, Math.Min(gap, thickness * 0.8), offset);
     }
 
     /// <summary>

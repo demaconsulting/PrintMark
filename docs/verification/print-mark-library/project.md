@@ -86,3 +86,7 @@ of `YamlReader`, `ProjectFile`, and `ProjectLoader`, which are listed in their o
   characters of a constant that a file name cannot hold (a slash, a colon, and a double dot) are replaced so that the
   resolved path is `Doc-a-b-c-d.pdf` for the value `a/b:c..d`, and an undefined constant with a default takes the
   default without a diagnostic.
+- `ProjectSubsystem_Load_PartToc_ContentRevisionsSignatories_AreReadAndOthersRejected`: the `toc: false` of a content
+  part (also when an each-file pattern expands it into two parts), of a signatories part, and of a revisions part
+  reaches every part, a part without the key is in the contents, and `toc` on a cover and a value of `sometimes` on a
+  content part are two errors with the file and line (3 and 4).

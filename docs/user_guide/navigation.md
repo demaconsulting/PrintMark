@@ -102,6 +102,8 @@ sets the rest:
 | `indent` | How far each level is indented more than the one above, in points; default 14 |
 | `page-gap` | The least space between the end of an entry and its page label, in points; default 6 |
 | `title` | The title when neither the part nor the project names one |
+| `page-numbers` | `true` (default) prints the leader and the page label; `false` prints neither (also in the lists) |
+| `connector` | `none` (the default), or a map with `glyph`, `color`, and `levels`, see below |
 
 ```yaml
 navigation:
@@ -110,6 +112,56 @@ styles:
   toc-1: {bold: true, space-before: 8}
   toc-2: {size: 9.5}
 ```
+
+With `page-numbers: false` an entry is its number and title only, the title may use the whole width, and the entry is
+still one link to its heading. The `indent` of a style `toc-1` to `toc-6` is a different setting: it is the offset of
+the entries of that level from the left edge of the text, in points from 0 to 400, and it replaces the step of the level
+(the `indent` of `navigation.toc` times the level less one) for that level. A level whose style has none keeps the step.
+The title style `toc-title` has no offset.
+
+A connector draws one character, and a space, before the number of the entries of some levels, for example a corner
+that shows how an entry hangs below its parent. The `glyph` is required and is one printable character; the `color` is a
+color or a `$palette` name and is the text color of the entry when it is not written; `levels` is a list of levels from
+1 to 6, one level, or `all`, and is the levels 2 to 6 when it is not written. The wrapped lines of a long title start
+after the glyph. The connector is part of the link of the entry, and it applies to the table of contents only, not to
+the lists.
+
+```yaml
+navigation:
+  toc:
+    page-numbers: false
+    connector: {glyph: "└", color: "#2F6B3A", levels: [2, 3]}
+styles:
+  toc-1: {text-transform: uppercase}
+  toc-2: {indent: 24}
+  toc-3: {indent: 48}
+```
+
+The characters of the connector must be in the bundled fonts, or PrintMark replaces the glyph and says so
+(`PM0035`, `PM0008`). A wrong value of any of these keys, such as a glyph of two characters or an indent of 500, is an
+error (`PM0012`) with the file and the line.
+
+The style of the entries and of the title can also say `text-transform: uppercase` or `lowercase`, see *Themes*. The
+change applies to the title of the entry (and of the part), not to its number or to its page label; an entry of a list
+keeps its label ("Figure 3:") as it is. The title style starts from the `h1` style, so it follows an uppercase `h1`
+unless `toc-title` says `text-transform: none`.
+
+### Leaving a Part Out of the Contents
+
+A content, signatories, or revisions part with `toc: false` is not listed in the table of contents. The part stays in
+the document, keeps its numbering, its destinations, and its place in the bookmarks, and links to its headings keep
+working; its figures and tables are still listed in the lists of figures and tables. For example, a revision history
+that belongs at the end of a document but not in its contents:
+
+```yaml
+parts:
+  - {id: contents, kind: toc}
+  - {id: body, files: [guide.md], start: next}
+  - {id: history, kind: revisions, start: next, toc: false}
+```
+
+The key is `true` when it is not written. A cover, a back cover, a table of contents, or a list has no headings to leave
+out, so the key there is an error.
 
 ## Lists of Figures and Tables
 

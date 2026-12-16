@@ -22,7 +22,8 @@ The unit is a static class with no state. Its inputs are:
   its kind (content, cover, back cover, or a generated part such as a table of contents or a list of figures or tables),
   the template of its first page, where it starts (any page, the next page, a right-hand page, or a left-hand page), the
   name of its numbering run and whether the run restarts at the part, the title and depth of a generated part, whether
-  its headings take section numbers, its static fields, and for a signatories part the groups, anchors, and
+  its headings take section numbers, whether its headings are listed in the generated table of contents (`InToc`, true
+  by default), its static fields, and for a signatories part the groups, anchors, and
   signature-field settings.
 - **`LayoutOptions`** (record): the numbering runs by name (style, start number, blank-page policy, and prefix), the
   side of the first physical page, whether page labels are written, the images that layers draw, and the number of
@@ -79,7 +80,10 @@ a given side, when it has a first-page template, when it is a cover or follows o
 generated parts, when a generated part follows a part of another kind, or when its template differs from that of the
 part before; consecutive generated parts share a page unless one asks for a new page. A row forces a break when the
 style of its heading says to start a new page or side. The start rule of a part and that of a heading style on its first
-row are one rule, so a part and its first heading cause one break and at most one blank page.
+row are one rule, so a part and its first heading cause one break and at most one blank page. The destinations that a
+generated part can list (`NavMark`s of the rows, in document order) are collected from the rows of all parts that were
+laid out, except that the heading marks of a part whose `InToc` is false (`toc: false`) are left out; its figures and
+tables are still listed, and its rows, destinations, and entries of the outline are not changed.
 
 The rows are then split over pages. A page starts with its first row (always placed, even if it is taller than the
 content area, so that layout progresses) and takes the following rows while `used + gap + height` fits and no row forces
@@ -156,7 +160,11 @@ The painter turns the header and footer of the template into rows of up to three
 *PageLayerPainter Design*). The fields are replaced, white space is folded into single spaces, the text is made showable
 (through `FurnitureContext.MakeShowable`, which forwards the reports of the layouter to the diagnostics of the page),
 and a text wider than its cell is shortened with an ellipsis. A line that is empty after this is omitted, and a template
-without header or footer produces none.
+without header or footer produces none. The header and footer of a template reach the painter as the template gives
+them, including the offset of the rule, the inset of the row, and the alignment of a cell;
+`LayerPainters.ReservedHeight` takes the offset into account, so the content of the page starts below a rule that was
+moved. A template that says `header: inherit` or `footer: inherit` has been resolved by the theme binder, so a cover or
+contents page that opts in carries the header and footer of its parent like any other template.
 
 #### Error Handling
 

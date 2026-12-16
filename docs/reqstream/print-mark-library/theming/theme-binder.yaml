@@ -268,3 +268,122 @@ sections:
                 tests:
                   - ThemeBinder_Bind_CellValign_PrecedenceCellRowAllSetLevel
                   - ThemeBinder_Bind_BadValign_ReportsPm0012
+
+              - id: PrintMark-ThemeBinder-RuleOffset
+                title: >-
+                  The ThemeBinder shall read the offset of a header or footer rule and of a cell rule as an absolute
+                  length from 0 to 200 points, leave it unset when it is not written, not accept it on the rule layer of
+                  a page, and report a value in a relative unit, out of the range, or that is not a length as an error
+                  (PM0012) with its file and line.
+                justification: |
+                  A percentage or an em has no reference in a running header, and a typo in a distance must be found
+                  where it was written, not drawn as a rule in the wrong place.
+                tests:
+                  - ThemeBinder_Bind_RuleOffset_RangeAndUnits
+
+              - id: PrintMark-ThemeBinder-HeaderFooterInset
+                title: >-
+                  The ThemeBinder shall read the inset of a header or footer as one length for both sides or as a map of
+                  left and right lengths (a missing side is zero), each in an absolute unit from -200 to 200 points, and
+                  report a value in a relative unit, out of the range, or that is not a length as an error (PM0012) with
+                  its file and line, and an unknown side as an unknown key.
+                justification: |
+                  Negative values widen the row beyond the body text on purpose, so the range is symmetric; the same
+                  checks as for every other length keep a typo from passing.
+                tests:
+                  - ThemeBinder_Bind_Inset_SingleOrMapAndNegative
+
+              - id: PrintMark-ThemeBinder-CellAlign
+                title: >-
+                  The ThemeBinder shall read the alignment of a header or footer cell as left, center, or right, leave
+                  it unset when it is not written, and report justify or any other word as an error (PM0012) with its
+                  file and line.
+                justification: |
+                  Justified text has no meaning in a one-line cell of the page furniture, and a misspelled word must be
+                  found.
+                tests:
+                  - ThemeBinder_Bind_CellAlign_LeftCenterRightAndInvalid
+
+              - id: PrintMark-ThemeBinder-InheritFurniture
+                title: >-
+                  The ThemeBinder shall, for a page template that says header: inherit or footer: inherit, take the
+                  header or footer from the template it inherits in place of what a lower layer of the theme wrote for
+                  the same name, keep that value for a template that does not say it, and report the word as an error
+                  (PM0012) with its file and line where the template has no parent that can supply one.
+                justification: |
+                  The built-in cover and contents templates say none, and the merge of a theme layer over them would
+                  keep it; the template chooses explicitly, and the unsupported use (the default template) is found.
+                tests:
+                  - ThemeBinder_Bind_InheritKeyword_ReplacesBuiltInNone
+                  - ThemeBinder_Bind_InheritKeyword_WithoutParent_Reports
+
+              - id: PrintMark-ThemeBinder-TocPresentation
+                title: >-
+                  The ThemeBinder shall read navigation.toc.page-numbers as true or false (true when it is not written)
+                  and navigation.toc.connector as none or as a map of a glyph of exactly one printable character
+                  (required), a color, and the levels (a list of levels from 1 to 6, one level, or all; levels 2 to 6
+                  when not written), keep the connector in effect when the value is wrong, and report a wrong value, a
+                  map without a glyph, or a color or level that is not valid as an error (PM0012) with its file and
+                  line.
+                justification: |
+                  The glyph and the levels decide what is drawn in front of every entry of a document, so a wrong value
+                  must be found where it was written instead of printing a stray character.
+                tests:
+                  - ThemeBinder_Bind_TocPageNumbersAndConnector_ReadValues
+                  - ThemeBinder_Bind_TocPageNumbersAndConnector_InvalidValues_Report
+
+              - id: PrintMark-ThemeBinder-TocLevelIndent
+                title: >-
+                  The ThemeBinder shall read indent of the styles toc-1 to toc-6 as an absolute offset from 0 to 400
+                  points, leave it unset when it is not written, report a value out of the range or that is not a number
+                  as an error (PM0012) with its file and line, and report the key on toc-title or on any other style as
+                  an unknown key.
+                justification: |
+                  Only the entries of a level have an offset to state; the other styles must refuse the key so that it
+                  never silently does nothing.
+                tests:
+                  - ThemeBinder_Bind_TocLevelIndent_ReadsOffsetAndRejectsBadValues
+
+              - id: PrintMark-ThemeBinder-TextTransform
+                title: >-
+                  The ThemeBinder shall read text-transform (none, uppercase, or lowercase) on the body, heading,
+                  contents, furniture, and custom styles and on the table and caption styles, inherit the transform of
+                  the style a style starts from when it is not written, report any other value as an error (PM0012) with
+                  its file and line, report the key on the code, quote, list, rule, and link styles as an unknown key,
+                  and keep reporting letter-spacing as a key of a later release.
+                justification: |
+                  Capitals are a property of the style that sets the text; the styles that must never change their text
+                  refuse the key, and the one key that is still not supported is still said so.
+                tests:
+                  - ThemeBinder_Bind_TextTransform_ReadsValuesAndReportsInvalid
+                  - ThemeBinder_Bind_TextTransform_OnStylesThatNeverChangeText_IsUnknownKey
+                  - ThemeBinder_Bind_KeysOfLaterReleases_AreWarningsAndIgnored
+
+              - id: PrintMark-ThemeBinder-TableBorderModes
+                title: >-
+                  The ThemeBinder shall read the border mode of a table as horizontal, grid, box, vertical, or none and
+                  the color of its frame (outer-border-color) as a color or a palette name, keep the color of the lines
+                  for the frame when it is not written, and report any other mode or a color that is not valid as an
+                  error (PM0012) with its file and line, naming the five modes in the message.
+                justification: |
+                  The mode decides which lines every table of a document draws, so a misspelled word must be found where
+                  it was written instead of falling back silently.
+                tests:
+                  - ThemeBinder_Bind_BadTableValues_AreErrorsAndDefaultsKept
+                  - ThemeBinder_Bind_TableOptions_ReadValues
+                  - ThemeBinder_Bind_TableOptions_InvalidValues_ReportAndKeepDefaults
+
+              - id: PrintMark-ThemeBinder-TableOptions
+                title: >-
+                  The ThemeBinder shall read the vertical alignment (top, middle, or bottom), the first striped row
+                  (even or odd), the padding as one, two, or four numbers from 0 to 100 points (a list or text; equal
+                  pairs of sides are the symmetric padding), and the width as full, auto, or a percentage greater than 0
+                  and at most 100 (100% is full), and report any other value, shape, or range as an error (PM0012) with
+                  its file and line while the default stays in effect.
+                justification: |
+                  Each option has a small set of valid forms; accepting only those and reporting the rest keeps a typo
+                  from changing every table of the document without a message.
+                tests:
+                  - ThemeBinder_Bind_TableOptions_ReadValues
+                  - ThemeBinder_Bind_TablePadding_OneTwoOrFourValues_ArePerSide
+                  - ThemeBinder_Bind_TableOptions_InvalidValues_ReportAndKeepDefaults

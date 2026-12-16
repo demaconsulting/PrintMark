@@ -449,4 +449,52 @@ public class TocLayoutTests
         Assert.Equal(LayoutTestSupport.ContentLines(single), LayoutTestSupport.ContentLines(parts));
         Assert.DoesNotContain(parts.Diagnostics, d => d.Code is DiagnosticCodes.TableOfContentsUnstable or DiagnosticCodes.NothingToList);
     }
+
+    /// <summary>
+    ///     Proves that a part that stays out of the contents (<c>toc: false</c>) is not listed, yet its headings stay
+    ///     destinations of their pages and entries of the outline, so links and bookmarks to them keep working.
+    /// </summary>
+    [Fact]
+    public void NavigationSubsystem_Toc_PartTocFalse_ExcludesHeadingsButKeepsLinks()
+    {
+        // Arrange: a listed chapter and a chapter of a part that is left out
+        var listed = TocTestSupport.Body("# Visible Chapter\n\ntext\n");
+        var hidden = TocTestSupport.Body("# Hidden Chapter\n\ntext\n", index: 2) with { Id = "hidden", InToc = false, StartsNewPage = true };
+
+        // Act
+        var layout = TocTestSupport.Lay([TocTestSupport.Generated(), listed, hidden]);
+
+        // Assert: one entry for the listed chapter and none for the other
+        var entries = TocTestSupport.TocLines(layout).Skip(1).Select(entry => entry.Line.Text).ToList();
+        Assert.Single(entries);
+        Assert.StartsWith("Visible Chapter", entries[0], StringComparison.Ordinal);
+
+        // The other chapter is on its page, with its destination and its entry of the outline
+        var outline = Assert.Single(layout.Outline, entry => entry.Title == "Hidden Chapter");
+        var page = layout.Pages.Single(candidate => candidate.Identity!.PartId == "hidden");
+        Assert.Contains(page.Items.OfType<PlacedDestination>(), destination => destination.Name == outline.Dest);
+    }
+
+    /// <summary>
+    ///     Proves that a table of contents without page numbers still has one link per entry that goes to the destination
+    ///     of its heading, and that the lists of figures and tables follow the same setting.
+    /// </summary>
+    [Fact]
+    public void NavigationSubsystem_Toc_NoPageNumbers_EntriesStayLinks()
+    {
+        // Arrange
+        var theme = TableTestSupport.BindTheme("navigation:\n  toc:\n    page-numbers: false\n", out var diagnostics);
+        var body = TocTestSupport.Body("# Alpha\n\n## Beta\n\ntext\n\nTable: Pear sizes\n\n| A | B |\n|---|---|\n| 1 | 2 |\n");
+
+        // Act
+        var layout = TocTestSupport.Lay([TocTestSupport.Generated(), TocTestSupport.Generated(PartKind.ListOfTables, index: 1, newPage: true), body], theme);
+
+        // Assert: the entries have no label (the last run is the title) and every run is part of a link to a destination
+        Assert.Empty(diagnostics);
+        var lines = TocTestSupport.TocLines(layout).Where(entry => entry.Line.Runs.Any(run => run.Link is not null)).Select(entry => entry.Line).ToList();
+        Assert.Equal(["Alpha", "Beta", "Table 1: Pear sizes"], lines.Select(line => line.Text));
+        Assert.All(lines, line => Assert.All(line.Runs, run => Assert.False(string.IsNullOrEmpty(run.Link!.Dest))));
+        var destinations = layout.Pages.SelectMany(page => page.Items.OfType<PlacedDestination>()).Select(destination => destination.Name).ToHashSet();
+        Assert.All(lines, line => Assert.Contains(line.Runs[0].Link!.Dest!, destinations));
+    }
 }

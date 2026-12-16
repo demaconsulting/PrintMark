@@ -50,6 +50,7 @@ parts:
 | `groups` | The ids of the groups to print, in the order of the theme; named groups print even when empty |
 | `anchors` | `true` or `false` for the e-signature anchors; the default is the theme |
 | `signature-fields` | `true` or `false` for empty PDF signature fields; the default is the theme |
+| `toc` | `false` leaves the heading of the part out of the table of contents; the default is `true` |
 
 A group that has more signers than fit on a page continues on the next page, with its heading and its column header
 repeated, so every page reads on its own. A row is never split.
@@ -57,8 +58,10 @@ repeated, so every page reads on its own. A row is never split.
 ### The Signatories Key of a Theme
 
 The `signatories` key of a theme decides the groups, the columns, and the look. The look of the table, which is the
-header fill, the borders, the padding, and the text size, is the style `table`, so the signature blocks match the other
-tables of the document.
+header fill, the borders (including `vertical` and the frame color), the padding of each side, and the text size, is the
+style `table`, so the signature blocks match the other tables of the document. The table keys `valign`, `stripe-start`,
+and a percentage `width` apply to the tables of your text only: a signatory table fills the width and keeps its text at
+the top.
 
 ```yaml
 signatories:
@@ -208,6 +211,17 @@ metadata:
 parts:
   - {id: revisions, kind: revisions, start: next}
 ```
+
+```yaml
+parts:
+  - {id: contents, kind: toc}
+  - {id: body, files: [guide.md], start: next}
+  - {id: history, kind: revisions, start: next, toc: false}
+```
+
+The heading of the part ("Revision History" by default) is listed in the table of contents like any heading. With
+`toc: false` on the part it is left out of the contents, while the part is still in the document, with its place in the
+bookmarks. The same key works on a `signatories` part and on a `content` part.
 
 An entry is a map of keys, or a plain text, which is taken as the description. A description with several lines keeps
 its line breaks inside the cell. The table is an ordinary table of the document, so the style `table` decides the look,

@@ -346,6 +346,62 @@ public class PageTemplateTests
     }
 
     /// <summary>
+    ///     Proves that a rule carries an optional offset from its row that is unset by default, and that a header or footer
+    ///     with such a rule keeps it.
+    /// </summary>
+    [Fact]
+    public void PageTemplate_RuleSpec_Offset_DefaultsNull()
+    {
+        // Arrange
+        var plain = new RuleSpec(RuleLineStyle.Single, new Rgb(1, 2, 3), 0.75, 0.25);
+        var moved = plain with { Offset = 9 };
+
+        // Act
+        var header = new SlotSet(null, moved, null, null, null, false);
+
+        // Assert
+        Assert.Null(plain.Offset);
+        Assert.Equal(9, header.Rule!.Offset);
+        Assert.NotEqual(plain, moved);
+        Assert.Equal(plain, moved with { Offset = null });
+    }
+
+    /// <summary>
+    ///     Proves that a header or footer has no inset unless one is given, and that it keeps the left and right distance it
+    ///     was created with, also when they are negative.
+    /// </summary>
+    [Fact]
+    public void PageTemplate_SlotSet_Inset_DefaultsNone()
+    {
+        // Arrange and act
+        var plain = new SlotSet(null, null, null, null, null, false);
+        var inset = new SlotSet(null, null, null, null, null, false, new SlotInset(-6, 12));
+
+        // Assert
+        Assert.Null(plain.Inset);
+        Assert.Equal(-6, inset.Inset!.Left);
+        Assert.Equal(12, inset.Inset.Right);
+        Assert.Equal(new SlotInset(-6, 12), inset.Inset);
+    }
+
+    /// <summary>
+    ///     Proves that a header or footer cell carries its alignment, which is unset unless a theme gives it, so that the
+    ///     painter can tell a cell that chose its alignment from one that follows its position.
+    /// </summary>
+    [Fact]
+    public void PageTemplate_SlotCell_Align_IsCarriedAndDefaultsNull()
+    {
+        // Arrange and act
+        var plain = new SlotCell(["a"], null);
+        var right = new SlotCell(["b"], null, Align: TextAlignment.Right);
+
+        // Assert
+        Assert.Null(plain.Align);
+        Assert.Equal(TextAlignment.Right, right.Align);
+        Assert.Null(new SlotCell(["c"], null, Valign: ContentValign.Middle).Align);
+    }
+
+    /// <summary>
     ///     Proves the complete slot model of a header or footer: the footer has its own odd, even, and first rows, a
     ///     single row can serve both sides, and a first row can be suppressed, each chosen by side and role.
     /// </summary>

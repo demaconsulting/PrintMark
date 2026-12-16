@@ -169,4 +169,57 @@ public class TocPartTests
         Assert.Null(bad);
         Assert.Contains(badDiagnostics, d => d.Severity == DiagnosticSeverity.Error);
     }
+
+    /// <summary>
+    ///     Proves that the <c>toc</c> key of a part is read for the three kinds that hold headings, that a part without it
+    ///     is listed, and that the value false is what hides it.
+    /// </summary>
+    [Fact]
+    public void ProjectFile_Parse_PartTocKey_ReadsContentSignatoriesAndRevisions()
+    {
+        // Arrange
+        const string yaml = """
+            printmark: 1
+            parts:
+              - {id: a, files: [a.md], toc: false}
+              - {id: b, files: [b.md], toc: true}
+              - {id: c, files: [c.md]}
+              - {id: s, kind: signatories, toc: false}
+              - {id: r, kind: revisions, toc: false}
+              - {id: r2, kind: revisions}
+            """;
+
+        // Act
+        var (model, diagnostics) = Parse(yaml);
+
+        // Assert
+        Assert.NotNull(model);
+        Assert.Empty(diagnostics);
+        Assert.Equal([false, true, true, false, false, true], model.Parts.Select(p => p.InToc));
+    }
+
+    /// <summary>
+    ///     Proves that the <c>toc</c> key on a table of contents, a list, a cover, or a back cover is an error that names
+    ///     the kind and the line, and that a value that is not true or false is an error at its line.
+    /// </summary>
+    [Theory]
+    [InlineData("toc")]
+    [InlineData("list-of-figures")]
+    [InlineData("list-of-tables")]
+    [InlineData("cover")]
+    [InlineData("back-cover")]
+    public void ProjectFile_Parse_PartTocKey_OnOtherKinds_IsError(string kind)
+    {
+        // Act
+        var (_, diagnostics) = Parse($"printmark: 1\nparts:\n  - {{id: p, kind: {kind}, toc: false}}\n  - {{id: b, files: [a.md]}}\n");
+        var (_, wrong) = Parse("printmark: 1\nparts:\n  - {id: p, files: [a.md], toc: 0}\n");
+
+        // Assert
+        var error = Assert.Single(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.Equal(3, error.Line);
+        Assert.Contains($"'toc' is not valid for a part of kind '{kind}'", error.Message.Replace("The key ", string.Empty, StringComparison.Ordinal), StringComparison.Ordinal);
+        var wrongValue = Assert.Single(wrong, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.Equal(3, wrongValue.Line);
+        Assert.Contains("'toc' must be true or false", wrongValue.Message, StringComparison.Ordinal);
+    }
 }

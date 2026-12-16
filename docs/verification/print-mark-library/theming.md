@@ -130,6 +130,31 @@ hint, and severity) or that stops a usable theme from being produced, or a field
   one of its row, the row (`odd` or `even`) over `all`, and `all` over the footer itself; `middle` is bound; a template
   that writes none binds none (the layout reads that as top); and a value that is not `top`, `middle`, or `bottom` is a
   `PM0012` error with the file and the line, at the cell and at the row, while the cell is still bound.
+- `ThemingSubsystem_HeaderFooter_OffsetInsetAlignAndInherit_BindFromThemeFiles`: a theme file binds the offset of the
+  rule of a header and of a cell, the inset of a header (a map with a negative side) and of a footer (one length), and
+  the alignment of a cell into the page template; a cover that inherits the body and says `header: inherit` and
+  `footer: inherit` carries the header (with its inset, offset, and cell alignment) and the footer of the body, a
+  template that inherits without the words inherits as before, and the default template has none of the new values.
+- `ThemingSubsystem_HeaderFooter_InvalidValues_ReportFileAndLine`: an offset in percent, an inset side in `em` and one
+  beyond 200 points, an alignment of `justify`, and `footer: inherit` on the default template are five `PM0012` errors
+  with the file and the line of the value; the rest of the theme still binds.
+- `ThemingSubsystem_Navigation_TocPresentationKeys_BindFromThemeFiles`: a theme file binds `page-numbers: false`, a
+  connector with a glyph, a color, and the levels `[3, 2]` (kept as 2 and 3), and the indents 0 and 30 of `toc-1` and
+  `toc-2` (`toc-3` has none), while a theme that writes none of them has page numbers, no connector, and no indent.
+- `ThemingSubsystem_Navigation_TocPresentationKeys_InvalidValuesReportFileAndLine`: `page-numbers: maybe`, a glyph of
+  two characters, and an indent of 500 are three `PM0012` errors with the file and the line of the value, `indent` on
+  `toc-title` is an unknown key at its line, the built-in values stay, a connector with only a glyph gets the default
+  levels 2 to 6, and `connector: none` removes a connector.
+- `ThemingSubsystem_TextTransform_BindsOnBlockTableAndCaption_NotOnCode`: `lowercase` on the body, `uppercase` on `h2`,
+  `furn`, the table, and the caption are bound (the other headings have none), `uppercase` on the code style is an
+  unknown key at its line, `caps` on `h3` is one `PM0012` error at its line, and there is no later-feature note.
+- `ThemingSubsystem_Table_NewKeys_BindFromThemeFiles`: a theme file binds `borders: vertical`, a frame color named from
+  the palette, `valign: middle`, `stripe-start: odd`, a padding of four sides, and a width of 80% into the table style,
+  while a theme that writes none of them has the built-in table style with the frame in the color of the lines, text at
+  the top, stripes from the second row, and the whole width.
+- `ThemingSubsystem_Table_NewKeys_InvalidValuesReportFileAndLine`: a border mode `dotted`, a `valign` of `center`, a
+  `stripe-start` of `third`, a padding of three numbers, a width of 120%, and a frame color `red` are six `PM0012`
+  errors, each with the file and the line of its value, and the built-in table style stays.
 
 #### Heading Numbers
 

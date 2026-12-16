@@ -98,6 +98,59 @@ the header or footer itself, else top says. The binder merges these keys in the 
 inheritance and overrides work as for every other key of a row, and an absent `valign` leaves the layout exactly as it
 was.
 
+The rule, the width, the text alignment, and the furniture of a header or footer have four more settings, all of which
+leave the page exactly as before when they are not written. `rule: {offset: <length>}` on the rule of a header or footer
+is the distance from the edge of the row (the bottom of a header row, the top of a footer row) to the rule, 3 points
+when it is not written; on the rule of a cell it is the distance under the cell, 2 points when it is not written. The
+three points on the content side of the rule do not change, and the space that the header or footer reserves includes
+the offset, so the content never meets a moved rule. `inset` on a header or footer is one length (both sides) or a map
+of `left` and `right` lengths (a missing side is zero) that moves the left and right edge of the row and its rule in
+from the content frame (positive) or out of it (negative, wider than the body text); the cells share the width that is
+left. A cell may say `align: left`, `center`, or `right`, which aligns each of its lines inside the width the cell is
+given (inside the padding of a boxed cell); without it a cell aligns by its position as before. Offsets and insets take
+absolute units only (a percentage or `em` has no reference in a running header), an offset is from 0 to 200 points and
+an inset from -200 to 200 points, and an alignment of `justify` is not accepted; each is a `PM0012` error with the file
+and line of the value.
+
+`header: inherit` and `footer: inherit` (a word instead of a map, or `none`) make a page template take the header or
+footer of the template it inherits. A theme layer merges templates by name, so the `cover` and `toc` templates of the
+built-in theme, which say `header: none`, would otherwise keep their `none` for a theme `cover` that inherits another
+template; with the word the binder leaves the entry out before it merges the template over its parent, and the header
+or footer of the parent shows. A template that does not say the word keeps what it had, so every existing theme is
+unchanged. The word on a template that has no parent that can supply one (the `default` template, or one whose parent
+is not defined) is a `PM0012` error.
+
+The table of contents and the lists have three more settings and every style has one, all of which leave the output
+exactly as before when they are not written. `navigation.toc.page-numbers: false` prints the table of contents and the
+lists of figures and tables without the page label and without the leader (one `navigation.toc` style governs all
+three); every entry stays one link. `navigation.toc.connector` is `none`, or a map of `glyph` (one printable character,
+required), `color` (the text color of the entry when not written), and `levels` (a list of levels from 1 to 6, one
+level, or `all`; levels 2 to 6 when not written): the glyph and one space are drawn before the number of the entries
+of those levels in the table of contents (not in the lists). `indent` on the styles `toc-1` to `toc-6` is an absolute
+offset from 0 to 400 points of the entries of that level from the left edge of the content, in place of the step
+`navigation.toc.indent` times the level less one; `toc-title` does not take it. `text-transform` is `none` (the
+default), `uppercase`, or `lowercase` on the body, heading, contents, `furn`, and custom styles and on the `table` and
+`caption` styles; the transform is part of the text style, so the styles that follow another style (for example
+`toc-title`, which starts from `h1`) take its transform unless they state their own. The code, quote, list, rule, and
+link styles do not take the key: it is reported as an unknown key (`PM0013`), as before for every key a style does not
+know, and `letter-spacing` is still the only style key reported as a key of a later release (`PM0017`). A wrong value of
+any of these keys is a `PM0012` error with the file and line of the value, and the built-in value stays.
+
+The table style has six more options, all of which leave a table exactly as before when they are not written.
+`borders: vertical` is a mode that draws the frame, the lines between the columns, the line under the header, and the
+top and bottom lines, but no line between body rows (`box` stays the mode with the frame alone). `outer-border-color` (a
+color or a palette name) is the color of the frame, the top, bottom, and side lines; the lines between the cells and the
+line under the header keep the colors of `border-color` and `header-rule-color`, and without the key the frame has the
+color of the lines. `valign` is `top`, `middle`, or `bottom` for the text of every cell (header and body) inside the
+height of its row. `stripe-start` is `even` (the second, fourth, ... body row take the stripe fill) or `odd` (the first,
+third, ... row). `padding` is one number, two (vertical, horizontal), or four (top, right, bottom, left), in points from
+0 to 100, as a list or as text ("3 5 3 5"); the sides are used for the tables of the text and the tables of the
+signatories. `width` is `full`, `auto`, or a percentage greater than 0 and at most 100 of the content width (the table
+is left aligned and its columns fill that width; `100%` is `full`). `valign`, `stripe-start`, and a percentage `width`
+apply to the tables of the text; the signer tables of a signatories part fill the width, have no stripes, and align
+their text at the top. A wrong value is a `PM0012` error with the file and line of the value, and the built-in value
+stays.
+
 `BuiltInTheme.Create` still builds the whole default `Theme` from the page size alone, using only constants, so the
 result is the same on every machine and call; the embedded YAML text describes the same theme and a unit test keeps the
 two equal. The default appearance is a plain document: sans-serif text at 11 points with generous line spacing, six bold

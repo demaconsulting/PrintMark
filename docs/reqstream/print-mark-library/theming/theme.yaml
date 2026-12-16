@@ -334,3 +334,39 @@ sections:
                   that compares themes to decide whether the output is the same must see a different constant.
                 tests:
                   - Theme_Constants_AreASnapshotAndPartOfEquality
+
+              - id: PrintMark-Theme-TextTransform
+                title: >-
+                  The Theme shall carry for every text style a text transform (none, uppercase, or lowercase) that is
+                  none unless the theme gives one, keep it with the text style when a style is derived from another,
+                  count it in the equality of styles, and change the letters of a text by the transform without
+                  depending on the culture of the machine.
+                justification: |
+                  Output must be the same on every machine, and a theme that says nothing must draw as before; the
+                  change of letters is one rule that every place that sets text uses.
+                tests:
+                  - Theme_TextStyle_TransformDefaultsNone
+                  - Theme_TextTransforms_Apply_ChangesOnlyTheLetters
+
+              - id: PrintMark-Theme-TocConnectorStyle
+                title: >-
+                  The Theme shall describe the contents style with page numbers on and no connector by default, hold a
+                  connector as a glyph, an optional color, and a list of levels, and compare two connectors by the value
+                  of their levels, so that two themes read from the same text are equal.
+                justification: |
+                  Callers compare themes to decide whether the output is the same; a connector that compared its list by
+                  reference would make equal themes unequal.
+                tests:
+                  - Theme_TocStyle_ConnectorDefaultsNull
+
+              - id: PrintMark-Theme-TableStyleOptions
+                title: >-
+                  The Theme shall describe a table style with the border mode vertical, an optional frame color, a cell
+                  alignment, a first striped row, an optional padding of each side, and an optional share of the width,
+                  and give for a table that states none of them the frame in the color of its lines, text at the top,
+                  stripes from the second row, the symmetric padding of the style, and the whole width.
+                justification: |
+                  The options are added to a style that tables, signatory tables, and tests already build by position;
+                  the defaults must be what a table always did, so that existing themes draw the same.
+                tests:
+                  - Theme_TableStyle_NewOptions_DefaultToCurrentBehavior

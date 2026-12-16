@@ -173,3 +173,12 @@ sections:
                   spaces keeps words together, and the hanging indent shows that a line continues.
                 tests:
                   - LineBreaker_WrapStyled_LongLine_KeepsEveryCharacterAndBreaksAfterSpaces
+
+              - id: PrintMark-LineBreaker-RunTransform
+                title: >-
+                  The LineBreaker shall treat two runs that differ in their text transform as different styles, so that
+                  they are not merged into one segment of a line.
+                justification: |
+                  Runs that are not drawn alike must stay apart so that each keeps its own style through wrapping.
+                tests:
+                  - LineBreaker_Break_RunsWithDifferentTransform_AreNotMerged

@@ -147,6 +147,10 @@ internal enum BlankPolicy
 /// <param name="Groups">The identifiers of the signatory groups a signatories part shows, or null for all groups of the theme.</param>
 /// <param name="Anchors">Whether a signatories part writes the e-signature anchors; null for the theme setting.</param>
 /// <param name="SignatureFields">Whether a signatories part writes PDF signature fields; null for the theme setting.</param>
+/// <param name="InToc">
+///     Whether the headings of the part appear in the generated table of contents (<c>toc: false</c> leaves them out; the
+///     outline of the PDF file is not affected).
+/// </param>
 internal sealed record PartSpec(
     string Id,
     PartKind Kind,
@@ -162,7 +166,8 @@ internal sealed record PartSpec(
     int? Depth = null,
     IReadOnlyList<string>? Groups = null,
     bool? Anchors = null,
-    bool? SignatureFields = null);
+    bool? SignatureFields = null,
+    bool InToc = true);
 
 /// <summary>
 ///     A page run: a sequence of pages that are numbered together.

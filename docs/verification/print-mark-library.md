@@ -342,6 +342,57 @@ reads the PDF file back.
   two-line left cell and a one-line right cell on every page of a document of three pages put the one-line cell on the
   first line (no alignment and top give the same place), halfway between the two lines (middle), or on the second line
   (bottom), and the accessibility checker reports nothing.
+- `PrintMarkLibrary_HeaderFooterGeometry_OffsetInsetAndAlign_PlaceRowRuleAndCells`
+  (`PrintMark-Lib-HeaderFooterGeometry`): A header with a rule offset of 12 points, an inset of -10 points on the left
+  and 20 points on the right, and a right-aligned two-line left cell puts the rule 9 points lower than the same header
+  without the keys, from 62 to 520 on the page instead of from 72 to 540, starts the left cell at 62, ends the right
+  cell at 520, lines up the second line of the left cell with the right edge of the first, and the accessibility checker
+  reports nothing.
+- `PrintMarkLibrary_HeaderFooterGeometry_DefaultsRestated_IsByteIdenticalToNoKeys`
+  (`PrintMark-Lib-HeaderFooterGeometry`): A theme that writes the default of every new header and footer key (rule
+  offsets of 3 and 2 points, insets of zero, and a left alignment for the left cell) produces a file whose bytes equal
+  those of the theme that writes none.
+- `PrintMarkLibrary_CoverFurniture_InheritKeyword_ShowsHeaderAndFooterOnTheCover` (`PrintMark-Lib-CoverFurniture`): A
+  cover template that inherits the body template and says `header: inherit` and `footer: inherit` shows the header and
+  footer text of the body on the cover page, as the next page does, and the accessibility checker reports nothing.
+- `PrintMarkLibrary_CoverFurniture_WithoutKeyword_StillHasNone` (`PrintMark-Lib-CoverFurniture`): The same cover
+  without the words has no header or footer text, while the body page has both.
+- `PrintMarkLibrary_Toc_NoPageNumbersConnectorAndLevelIndent_AreApplied` (`PrintMark-Lib-TocPresentation`): A contents
+  part of a theme with page numbers off, a green connector for levels 2 and 3, and indents of 30 and 60 points for
+  those levels prints the entry "Alpha" with no leader and no page, the entries "└ Beta" and "└ Gamma" at 30 and 60
+  points from the margin, keeps three links on the page, and the accessibility checker reports nothing; the same
+  document with a plain theme prints a leader and the page number after "Alpha".
+- `PrintMarkLibrary_Toc_DefaultsRestated_IsByteIdenticalToNoKeys` (`PrintMark-Lib-TocPresentation`): A theme that writes
+  the default of every new contents key (page numbers on, no connector, no transform, the indents that the step of the
+  levels gives) and a project that writes `toc: true` on its parts produce a file whose bytes equal those of the
+  theme and project that write none.
+- `PrintMarkLibrary_Toc_PartToc_False_OmitsRevisionHistory` (`PrintMark-Lib-TocExclusion`): A project with a content
+  part, a second content part, a signatories part, and a revisions part, each with `toc: false`, lists only the first
+  heading in the contents (the same project with `toc: true` lists all of them, also "Revision History"), keeps the
+  other parts in the file and their headings in the outline, and the accessibility checker reports nothing.
+- `PrintMarkLibrary_TextTransform_Uppercase_AppliesToHeadingsContentsFurnitureAndCells` (`PrintMark-Lib-TextTransform`):
+  A theme with uppercase styles for the first heading, the contents (title and entries), the furniture, the table, and
+  the caption draws and extracts "CONTENTS", "ORCHARD NOTES" (in the contents and as the heading), the header "ORCHARD
+  GUIDE", the cells "PIPPIN" and "FRUIT", and the caption "APPLE SIZES", leaves the paragraph "Mixed Case body." and the
+  entry of the outline as written, tags the heading with its capitals, and the accessibility checker reports nothing.
+- `PrintMarkLibrary_TextTransform_Code_IsNotTransformed` (`PrintMark-Lib-TextTransform`): `text-transform` on the code
+  style is one unknown-key warning with its line, and the code block is drawn as written.
+- `PrintMarkLibrary_Tables_VerticalBordersAndOuterColor_DrawFrameAndColumnLines` (`PrintMark-Lib-TableBorderModes`): A
+  table of four rows and three columns has no vertical line and five horizontal lines (the top, three between rows,
+  and the bottom) by default; with `borders: vertical` it has sixteen vertical lines (the two of the frame and two
+  between the columns on each of the four rows) and three horizontal lines (the top, under the header, the bottom),
+  and an `outer-border-color` adds exactly one color to the page without changing the lines.
+- `PrintMarkLibrary_Tables_ValignPaddingStripeStartAndWidth_ArePlaced` (`PrintMark-Lib-TableCellLayout`): A table of
+  two columns with a tall note next to a short cell, in a theme with `width: 50%`, `padding: [2, 4, 6, 8]`, and
+  `stripe-start: odd`, is 234 points wide where the plain table is 468, starts its first column text at 8 points
+  where the plain table starts it at 5, puts the short cell at the first note line for `top`, half the span of the
+  note lines lower for `middle`, and at the last note line for `bottom`, shades the first body row (the plain
+  table shades the second), and the accessibility checker reports nothing.
+- `PrintMarkLibrary_LayoutFidelity_DefaultsRestated_IsByteIdenticalToNoKeys` (`PrintMark-Lib-LayoutFidelityDefaults`):
+  A theme that writes every table option at its default (borders `horizontal`, padding `[3, 5, 3, 5]`, `valign: top`,
+  `stripe-start: even`, `width: 100%`, the frame color of the lines, and no transform) produces for a document with a
+  table, a signatories part, and a revision history a file whose bytes equal those of the theme that writes none; the
+  header and footer and the contents tests of the same requirement do the same for their keys.
 - `PrintMarkLibrary_PageNumbering_PageRuns_WriteLabelsAndCountPerRun` (`PrintMark-Lib-PageNumbering`): A cover and a
   preface in lower Roman numerals and a body in Arabic numerals give the labels `i,ii,1,2` in the file and "Page X of Y"
   counted per run.

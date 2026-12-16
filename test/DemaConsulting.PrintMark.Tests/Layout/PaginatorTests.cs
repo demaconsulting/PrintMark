@@ -1050,4 +1050,36 @@ public class PaginatorTests
         Assert.Equal(first.PageCount, second.PageCount);
         Assert.DoesNotContain(plain.Diagnostics, d => d.Code == DiagnosticCodes.TableOfContentsUnstable);
     }
+
+    /// <summary>
+    ///     Proves that the headings of a part that is not in the contents are left out of the table of contents, while the
+    ///     part is still laid out in full and its captions are still listed in the list of tables.
+    /// </summary>
+    [Fact]
+    public void Paginator_Paginate_PartNotInToc_DropsHeadingMarksOnly()
+    {
+        // Arrange: a contents, a list of tables, a listed part, and a part that asks to stay out of the contents
+        PartInput Body(string id, int index, string markdown, bool inToc) =>
+            new(id, index, null, true, TableTestSupport.Parse(markdown).Document) { InToc = inToc };
+        PartInput[] parts =
+        [
+            GeneratedPart(index: 0) with { Depth = 6 },
+            GeneratedPart(PartKind.ListOfTables, index: 1) with { Start = PartStart.Next },
+            Body("shown", 2, "# Visible Chapter\n\nText.\n", true),
+            Body("hidden", 3, "# Hidden Chapter\n\nTable: Pear sizes\n\n| A | B |\n|---|---|\n| 1 | 2 |\n", false)
+        ];
+
+        // Act
+        var layout = LayParts(parts);
+
+        // Assert: the contents list the visible chapter only, and the list of tables still has the caption of the hidden part
+        List<string> Lines(string id) => layout.Pages.Where(page => page.Identity!.PartId == id).SelectMany(ContentOf).Select(line => line.Text).ToList();
+        var contents = Lines("toc0");
+        Assert.Contains(contents, line => line.StartsWith("Visible Chapter", StringComparison.Ordinal));
+        Assert.DoesNotContain(contents, line => line.Contains("Hidden Chapter", StringComparison.Ordinal));
+        Assert.Contains(Lines("toc1"), line => line.Contains("Pear sizes", StringComparison.Ordinal));
+        Assert.Contains("Hidden Chapter", Lines("hidden"));
+        Assert.Contains(layout.Outline, entry => entry.Title == "Hidden Chapter");
+        Assert.DoesNotContain(layout.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+    }
 }

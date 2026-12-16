@@ -202,7 +202,7 @@ internal sealed record ProjectFile(
         "heading-numbers", "page-runs", "layout", "strict", "parts", "files", "link-base-url", "toc", "pdfa", "attachments"
     ];
 
-    private static readonly string[] ContentKeys = ["id", "kind", "files", "each-file", "template", "first-template", "start", "run", "restart", "numbered"];
+    private static readonly string[] ContentKeys = ["id", "kind", "files", "each-file", "template", "first-template", "start", "run", "restart", "numbered", "toc"];
 
     private static readonly string[] FrameKeys = ["id", "kind", "template", "run"];
 
@@ -210,9 +210,9 @@ internal sealed record ProjectFile(
 
     private static readonly string[] ListKeys = ["id", "kind", "template", "first-template", "start", "run", "restart", "title"];
 
-    private static readonly string[] SignatoryKeys = ["id", "kind", "template", "first-template", "start", "run", "restart", "title", "groups", "anchors", "signature-fields"];
+    private static readonly string[] SignatoryKeys = ["id", "kind", "template", "first-template", "start", "run", "restart", "title", "groups", "anchors", "signature-fields", "toc"];
 
-    private static readonly string[] RevisionKeys = ["id", "kind", "template", "first-template", "start", "run", "restart", "title"];
+    private static readonly string[] RevisionKeys = ["id", "kind", "template", "first-template", "start", "run", "restart", "title", "toc"];
 
     private static readonly string[] AllPartKeys = [.. ContentKeys.Union(FrameKeys).Union(TocKeys).Union(SignatoryKeys)];
 
@@ -791,7 +791,7 @@ internal sealed record ProjectFile(
             bool? anchors = kind == PartKind.Signatories && map.Find("anchors") is { } anchorsEntry ? binder.AsBool(anchorsEntry.Value, "'anchors'") : null;
             bool? fields = kind == PartKind.Signatories && map.Find("signature-fields") is { } fieldsEntry ? binder.AsBool(fieldsEntry.Value, "'signature-fields'") : null;
             var restartPart = map.Find("restart") is { } restartPartEntry && binder.AsBool(restartPartEntry.Value, "'restart'") == true;
-            return new PartSpec(id, kind, template, TextOf(map, "first-template", binder), ReadStart(map, binder), run, restartPart, [], Title: TextOf(map, "title", binder), Groups: groups, Anchors: anchors, SignatureFields: fields);
+            return new PartSpec(id, kind, template, TextOf(map, "first-template", binder), ReadStart(map, binder), run, restartPart, [], Title: TextOf(map, "title", binder), Groups: groups, Anchors: anchors, SignatureFields: fields, InToc: ReadInToc(map, binder));
         }
 
         if (kind != PartKind.Content)
@@ -813,8 +813,22 @@ internal sealed record ProjectFile(
         var eachFile = map.Find("each-file") is { } eachFileEntry && binder.AsBool(eachFileEntry.Value, "'each-file'") == true;
         var numbered = map.Find("numbered") is not { } numberedEntry || binder.AsBool(numberedEntry.Value, "'numbered'") != false;
 
-        return new PartSpec(id, kind, template, firstTemplate, start, run, restart, entries, eachFile, numbered);
+        return new PartSpec(id, kind, template, firstTemplate, start, run, restart, entries, eachFile, numbered, InToc: ReadInToc(map, binder));
     }
+
+    /// <summary>
+    ///     Reads the <c>toc</c> key of a content, signatories, or revisions part: whether its headings are listed in the
+    ///     generated table of contents.
+    /// </summary>
+    /// <remarks>
+    ///     A value that is not <c>true</c> or <c>false</c> is reported (with file and line) and the part stays listed, so
+    ///     that a mistake never hides a part silently.
+    /// </remarks>
+    /// <param name="map">The map of the part.</param>
+    /// <param name="binder">Reads the value and reports a wrong one.</param>
+    /// <returns><see langword="false"/> only when the key says <c>false</c>.</returns>
+    private static bool ReadInToc(YamlMap map, YamlBinder binder) =>
+        map.Find("toc") is not { } entry || binder.AsBool(entry.Value, "'toc'") != false;
 
     /// <summary>
     ///     Reads the <c>start</c> key of a content part.

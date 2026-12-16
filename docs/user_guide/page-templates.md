@@ -92,6 +92,7 @@ footer:
 | ----------- | ----------------------------------------------------------------------------------------------- |
 | `style` | The style of the text of the cells; a cell may set its own; default is the `style` of the template |
 | `rule` | The line between the row and the content, see below; `none` for no line |
+| `inset` | How far the row and its rule stand in from the content width: one length, or `{left: ..., right: ...}` |
 | `valign` | `top` (the default), `middle`, or `bottom`: where the cells stand when they differ in height |
 | `all` | The row for every page; also written as `left`, `center`, `right` directly on the header |
 | `odd` | The row for right-hand pages, merged over `all` |
@@ -114,6 +115,7 @@ A cell is a text, a list of texts for several lines, or a map:
 | `box` | A box around the cell: `background`, `padding`, `min-width`, `width`, `height`, `radius` |
 | `rule` | A line under the text of this cell, with the keys of the rule of a row |
 | `valign` | `top`, `middle`, or `bottom`: where this cell stands in the height of the row |
+| `align` | `left`, `center`, or `right`: how the lines of this cell line up inside the width of the cell |
 
 A line whose fields all expand to nothing is dropped, and the text is kept on one line: a cell that is too wide is cut
 with an ellipsis. A cell with a `box` is how a page number gets a badge:
@@ -130,6 +132,34 @@ The `rule` has these keys:
 | `color` | The color of the line; gray by default |
 | `thickness` | The thickness, 0.1 to 50 points; the default is 0.75 for a single line and 3 for a double one |
 | `gap` | The gap between the two lines of a double rule; it is at most 80% of the thickness |
+| `offset` | The distance from the row to the rule, 0 to 200 points; the default is 3 (a cell rule: 2) |
+
+### Rule Distance and Row Width
+
+By default the rule stands 3 points from its row (the bottom of a header row, the top of a footer row) and, like the
+row, is as wide as the content. Two keys change that. `rule: {offset: 10pt}` moves the rule to 10 points from the row;
+the room that the header or footer takes grows or shrinks with it, so the content never meets the rule. The 3 points
+on the content side of the rule stay. On the rule of a cell, `offset` replaces the 2 points between the cell and its
+rule. `inset` on the `header` or `footer` sets the row and its rule in from the content width by one length for both
+sides, or `{left: 6pt, right: 6pt}` for each side; a negative value reaches beyond the body text, for example
+`left: -6pt` lets a banner start 6 points left of the text. The cells share the width that is left, and the content
+does not move. The header and the footer have an inset each. An `offset` and an `inset` take absolute units (`pt`,
+`mm`, `cm`, `in`), an offset is from 0 to 200 points and an inset from -200 to 200 points; a percentage, `em`, or a
+value out of range is an error (`PM0012`).
+
+```yaml
+header:
+  rule: {color: "#2F6B3A", thickness: 1pt, offset: 8pt}
+  inset: {left: -8pt, right: 12pt}
+  all:
+    left: {text: ["Orchard Lane", "Planting notes"], align: right}
+    right: "Page {page}"
+```
+
+`align` on a cell lines up each of its lines inside the width the cell is given: the cell is as wide as its longest line
+(or its `box` width), so `align: right` on a two-line cell makes the short line end where the long one does. A cell that
+says nothing lines up by its position (the left cell on the left, the center cell centered, the right cell on the
+right, a cell with a `box` centered in its padding). `justify` is not allowed.
 
 ### Vertical Alignment of Cells
 
@@ -299,7 +329,8 @@ page-templates:
 
 ## Covers
 
-A part with `kind: cover` is one page that is built from its template alone. Its template has no header or footer, and
+A part with `kind: cover` is one page that is built from its template alone. Its template has no header or footer
+(unless it asks for them, see *Showing the Header and Footer on a Cover*), and
 its layers make the design, so a cover is only a page template with layers. The built-in `cover` template has no layers,
 so a cover is a blank page until a theme gives it some. A cover with a full-page picture, a scrim,
 and the title taken from the metadata:
@@ -326,6 +357,30 @@ page-templates:
 By default the cover counts as page 1 of the first run. A cover that should not count, or that should have its own
 numbers, joins a run of its own, see *Page Numbers*. A `back-cover` part works the same way and closes the document.
 A part that follows a cover starts on a new page.
+
+### Showing the Header and Footer on a Cover
+
+The built-in `cover` and `toc` templates say `header: none` and `footer: none`. Because a theme merges its templates
+over the built-in ones by name, a theme template named `cover` that inherits the body template keeps that `none`. A
+template that wants the header and footer of the template it inherits says so with the word `inherit`:
+
+```yaml
+page-templates:
+  body:
+    header: {all: {left: "{title}"}}
+    footer: {all: {right: "Page {page}"}}
+  cover:
+    inherits: body
+    header: inherit
+    footer: inherit
+    layers:
+      - {id: title, kind: text, box: {left: 72, right: 72, top: 200}, text: "{title}"}
+```
+
+`header: inherit` takes the header, and `footer: inherit` the footer, of the parent template, and the cover (or contents
+page) then shows them like every other page. A template that does not say it keeps having none, so every theme written
+before this key renders as it did. The word needs a parent that can supply a header: on the `default` template, or on a
+template whose parent is not defined, it is an error (`PM0012`).
 
 ## Landscape, Appendices, and Choosing a Template
 

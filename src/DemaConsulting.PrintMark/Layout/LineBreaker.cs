@@ -19,6 +19,10 @@ namespace DemaConsulting.PrintMark.Layout;
 /// <param name="Strikethrough">Whether the text is struck through.</param>
 /// <param name="Background">Color of a panel behind the text, or <see langword="null"/> for none.</param>
 /// <param name="Link">The link element the text belongs to, or <see langword="null"/>.</param>
+/// <param name="Transform">
+///     How the letters of the text are changed (<c>text-transform</c>); layout applies it to the text before it is made
+///     showable and measured, so the style only carries the choice to the places that add text.
+/// </param>
 internal sealed record RunStyle(
     FontFace Face,
     double Size,
@@ -26,7 +30,8 @@ internal sealed record RunStyle(
     bool Underline,
     bool Strikethrough,
     Rgb? Background,
-    StructureNode? Link);
+    StructureNode? Link,
+    TextTransform Transform = TextTransform.None);
 
 /// <summary>
 ///     An element of the flat input of the line breaker: either text in a style or a forced line break.

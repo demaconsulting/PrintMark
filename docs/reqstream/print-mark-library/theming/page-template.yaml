@@ -224,3 +224,31 @@ sections:
                   alignment of a row applies only to the cells that set none.
                 tests:
                   - PageTemplate_Master_CellValign_IsCarriedByCellAndRow
+
+              - id: PrintMark-PageTemplate-RuleOffset
+                title: >-
+                  The PageTemplate shall let the rule of a header or footer, and the rule of a cell, carry an offset
+                  from its row that is unset unless a theme gives it.
+                justification: |
+                  The painter must be able to tell a rule that gave its offset from one that keeps the default distance,
+                  so that a theme without the key draws as before.
+                tests:
+                  - PageTemplate_RuleSpec_Offset_DefaultsNull
+
+              - id: PrintMark-PageTemplate-SlotInset
+                title: >-
+                  The PageTemplate shall let a header or footer carry an inset (a left and a right distance, negative
+                  to widen) that is unset unless a theme gives it.
+                justification: |
+                  The header and the footer are inset independently, and a header without an inset must have none.
+                tests:
+                  - PageTemplate_SlotSet_Inset_DefaultsNone
+
+              - id: PrintMark-PageTemplate-CellAlign
+                title: >-
+                  The PageTemplate shall let a header or footer cell carry the alignment of its text (left, center, or
+                  right) that is unset unless a theme gives it.
+                justification: |
+                  The painter must be able to tell a cell that chose its alignment from one that follows its position.
+                tests:
+                  - PageTemplate_SlotCell_Align_IsCarriedAndDefaultsNull

@@ -183,7 +183,11 @@ internal sealed record ContentSpec(ContentValign Valign, bool None = false);
 /// <param name="Color">The color of the line or lines.</param>
 /// <param name="Thickness">The total thickness in points (for a double rule both lines and the gap).</param>
 /// <param name="Gap">The gap between the lines of a double rule in points; ignored for a single rule.</param>
-internal sealed record RuleSpec(RuleLineStyle Style, Rgb Color, double Thickness, double Gap);
+/// <param name="Offset">
+///     The distance in points from the edge of the row (the bottom of a header row, the top of a footer row) to the rule, or
+///     <see langword="null"/> for the default (3 points for a header or footer rule, 2 points for a cell rule).
+/// </param>
+internal sealed record RuleSpec(RuleLineStyle Style, Rgb Color, double Thickness, double Gap, double? Offset = null);
 
 /// <summary>
 ///     One cell of a header or footer row: lines of field text, and an optional style name.
@@ -196,13 +200,19 @@ internal sealed record RuleSpec(RuleLineStyle Style, Rgb Color, double Thickness
 ///     Where the cell sits inside the height of its row when other cells are taller, or <see langword="null"/> for the
 ///     vertical alignment of the row (which is top when it sets none).
 /// </param>
+/// <param name="Align">
+///     How the lines of the cell are aligned inside the width the cell is given (inside the padding of a boxed cell), or
+///     <see langword="null"/> for the position of the cell: left for the left cell, centered for the center cell, right
+///     for the right cell, and centered for a boxed cell.
+/// </param>
 /// <exception cref="ArgumentNullException">Thrown when <paramref name="Lines"/> is null.</exception>
 internal sealed record SlotCell(
     IReadOnlyList<string> Lines,
     string? Style,
     CellBox? Box = null,
     RuleSpec? Rule = null,
-    ContentValign? Valign = null)
+    ContentValign? Valign = null,
+    TextAlignment? Align = null)
 {
     /// <summary>
     ///     Gets the lines of the cell: a private, read-only copy of the collection that was supplied.
@@ -237,6 +247,13 @@ internal sealed record CellBox(Rgb? Background, Insets Padding, double MinWidth,
 internal sealed record SlotRow(SlotCell? Left, SlotCell? Center, SlotCell? Right, ContentValign? Valign = null);
 
 /// <summary>
+///     How far a header or footer stands in from the sides of the content frame.
+/// </summary>
+/// <param name="Left">The distance from the left edge of the frame in points; positive moves the edge inward.</param>
+/// <param name="Right">The distance from the right edge of the frame in points; positive moves the edge inward.</param>
+internal sealed record SlotInset(double Left, double Right);
+
+/// <summary>
 ///     The header or footer of a page template: rows for odd, even, and first pages, a style, and a rule.
 /// </summary>
 /// <param name="Style">The style name for the text of the rows, or <see langword="null"/> for the template style.</param>
@@ -245,13 +262,18 @@ internal sealed record SlotRow(SlotCell? Left, SlotCell? Center, SlotCell? Right
 /// <param name="Even">The row of even (verso) pages.</param>
 /// <param name="First">The row of the first page of a part; <see langword="null"/> falls back to the odd or even row.</param>
 /// <param name="SuppressFirst">Whether the first page of a part has no row at all (<c>first: none</c>).</param>
+/// <param name="Inset">
+///     How far the row and its rule stand in from (positive) or out of (negative) the left and right edge of the content
+///     frame, or <see langword="null"/> for none.
+/// </param>
 internal sealed record SlotSet(
     string? Style,
     RuleSpec? Rule,
     SlotRow? Odd,
     SlotRow? Even,
     SlotRow? First,
-    bool SuppressFirst)
+    bool SuppressFirst,
+    SlotInset? Inset = null)
 {
     /// <summary>
     ///     Chooses the row for a page.

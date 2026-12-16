@@ -1,6 +1,6 @@
 # PrintMark samples
 
-Five small, original documents that each show one page look PrintMark can produce. Everything in them (names,
+Six small, original documents that each show one page look PrintMark can produce. Everything in them (names,
 numbers, text, pictures) is invented for the samples. Each folder is a complete project: a `printmark.yaml` project
 file that lists the parts of the document and its metadata, one or more theme files (`*.theme.yaml`) that define the
 page templates, headers, footers, layers and styles, the Markdown content, and the pictures. The pictures are abstract
@@ -18,10 +18,10 @@ dotnet run --project src/DemaConsulting.PrintMark.Tool -f net10.0 -- --project s
 `--project` can be left out (the project file is then the first argument), and `--output` can be left out because
 each project names its own output file (`output:` in the project, written next to the project file). With the
 installed tool the command is `printmark samples/<look>/printmark.yaml --output <look>.pdf`. Add `--strict` to turn
-warnings into errors; all five samples build without warnings. To build all five with the installed tool:
+warnings into errors; all six samples build without warnings. To build all six with the installed tool:
 
 ```powershell
-foreach ($look in 'splash-cover', 'divider-pages', 'technical-build-notes', 'manual-badge', 'book-chapters') {
+foreach ($look in 'splash-cover', 'divider-pages', 'technical-build-notes', 'manual-badge', 'book-chapters', 'formal-report') {
     printmark --project "samples/$look/printmark.yaml" --output "$look.pdf" --strict
 }
 ```
@@ -38,6 +38,7 @@ works from any working folder. The tool prints one line, `Wrote <file> (<n> page
 | `technical-build-notes` | A regulated, build-notes style document with a double-ruled header |
 | `manual-badge` | A manual with a page-number badge in the header and a black cover band |
 | `book-chapters` | An A5 book with recto-only chapters, blank versos and Roman front matter |
+| `formal-report` | A formal report with a ruled header on the cover too, a plain contents, and framed tables |
 
 ### splash-cover
 
@@ -111,6 +112,25 @@ match. Features: `each-file`, `start: recto`, `defaults.blank-template`, `first-
 Note: the book project sets `resource-path: [.]` so that the picture paths written in the chapter files are found
 relative to the project folder.
 
+### formal-report
+
+A short, formal report about a fictitious fruit cooperative that uses the layout features for headers, contents, and
+tables. The header has a rule that stands 7 points under its row (`rule: {offset: 7pt}`), the row and its rule are 6
+points wider than the text on each side and the footer 12 points narrower (`inset`), the page number is a boxed cell
+centered in its box (`align: center`), and the two-line cell of the footer is aligned right (`align: right`). The cover
+is a `kind: cover` part whose template inherits the default template and says `header: inherit` and `footer: inherit`,
+so that the cover shows the header and footer (the built-in cover has none); the contents template does the same. The
+contents print without page numbers (`navigation.toc.page-numbers: false`), with a corner glyph before the entries of
+levels 2 and 3 (`connector`), an indent of its own for each level (`indent` on `toc-1` to `toc-3`), and capitals for the
+title and the first level (`text-transform: uppercase`, which the first-level headings use as well). The revision
+history and the signatures are `toc: false` parts: they are in the document and its outline but not in the contents. The
+tables have the frame and the lines between the columns (`borders: vertical`), a frame color of their own
+(`outer-border-color`), cell text in the middle of the row (`valign: middle`), stripes that start at the first body row
+(`stripe-start: odd`), a padding of four sides (`padding: [4, 8, 6, 6]`), and 96% of the content width (`width: 96%`);
+the signatory and revision tables follow the same style but fill the width. Features: header `rule.offset`, `inset`,
+cell `align`, `header: inherit`, `navigation.toc` options, `text-transform`, the part key `toc`, and the table keys
+above.
+
 ## Navigation in the samples
 
 The build notes and the manual open with a generated contents page (`kind: toc`) followed by a list of tables
@@ -128,7 +148,7 @@ sections.
   document samples are drawn from files next to the Markdown, and the diagrams are drawn from fenced `mermaid` blocks.
 - A pipe table with a source line longer than 72 characters takes its column widths from the dashes of the separator row
   (the Pandoc rule); keep the lines short so that the widths follow the content.
-- `text-transform` and `letter-spacing` are not available yet; the manual writes its running title in capitals in
-  the metadata.
+- `letter-spacing` is not available yet (`text-transform` is: the manual writes its running title in capitals in
+  the metadata, and the formal report uses the style key).
 - A header or footer cell merges over the cells of the theme it extends; use `center: none` to remove a cell that the
   parent theme defines.

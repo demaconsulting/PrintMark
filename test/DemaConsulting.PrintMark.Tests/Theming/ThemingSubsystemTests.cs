@@ -1089,6 +1089,310 @@ public class ThemingSubsystemTests
     }
 
     /// <summary>
+    ///     Proves that a theme file binds the geometry of a header and footer into the page template: the offset of the rule
+    ///     and of a cell rule, the inset of a row in both of its forms, and the alignment of a cell, and that the cover
+    ///     of a theme takes the header and footer of the template it inherits when it says <c>inherit</c> while a cover
+    ///     that does not say it keeps having none.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_HeaderFooter_OffsetInsetAlignAndInherit_BindFromThemeFiles()
+    {
+        // Arrange
+        const string yaml = """
+            page-templates:
+              body:
+                header:
+                  rule: {color: "#2F6B3A", thickness: 1pt, offset: 9pt}
+                  inset: {left: -6pt, right: 12pt}
+                  all:
+                    left: {text: Orchard, align: right}
+                    center: {text: Lane, rule: {offset: 5pt}}
+                footer:
+                  inset: 18pt
+                  all: {right: Fruit}
+              cover:
+                inherits: body
+                header: inherit
+                footer: inherit
+              contents:
+                inherits: body
+
+            """;
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var theme = BindOverBuiltIn(yaml, diagnostics);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        var body = theme.Templates["body"];
+        Assert.Equal(9, body.Header!.Rule!.Offset);
+        Assert.Equal(new SlotInset(-6, 12), body.Header.Inset);
+        Assert.Equal(TextAlignment.Right, body.Header.Odd!.Left!.Align);
+        Assert.Equal(5, body.Header.Odd.Center!.Rule!.Offset);
+        Assert.Equal(new SlotInset(18, 18), body.Footer!.Inset);
+        var cover = theme.Templates["cover"];
+        Assert.Equal(body.Header.Inset, cover.Header!.Inset);
+        Assert.Equal(["Orchard"], cover.Header.Odd!.Left!.Lines);
+        Assert.Equal(["Fruit"], cover.Footer!.Odd!.Right!.Lines);
+        Assert.Equal(new SlotInset(18, 18), cover.Footer.Inset);
+        Assert.Equal(body.Header.Rule.Offset, cover.Header.Rule!.Offset);
+
+        // Assert: a template with another name and no keyword inherits as before, and the default is untouched
+        Assert.Equal(["Orchard"], theme.Templates["contents"].Header!.Odd!.Left!.Lines);
+        Assert.Null(theme.Templates["default"].Header!.Inset);
+        Assert.Null(theme.Templates["default"].Header!.Rule);
+    }
+
+    /// <summary>
+    ///     Proves that invalid values of the geometry keys are reported with their file and line and do not stop the rest of
+    ///     the theme from binding: an offset in a relative unit, an inset beyond its range, an alignment of justify, and
+    ///     <c>inherit</c> where there is no parent that could supply a header.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_HeaderFooter_InvalidValues_ReportFileAndLine()
+    {
+        // Arrange
+        const string yaml = """
+            page-templates:
+              default:
+                header:
+                  rule: {offset: 4%}
+                  inset: {left: 1em, right: 500pt}
+                  all: {left: {text: A, align: justify}}
+                footer: inherit
+              cover:
+                header: inherit
+
+            """;
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var theme = BindOverBuiltIn(yaml, diagnostics);
+
+        // Assert: the four value errors and the one for the default template, each with the file and a line
+        var errors = diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).ToList();
+        Assert.Equal(5, errors.Count);
+        Assert.All(errors, error => Assert.Equal((DiagnosticCodes.ProjectFileProblem, "project.theme.yaml", true), (error.Code, error.Source, error.Line > 0)));
+        Assert.Contains(errors, error => error.Message.Contains("'offset'", StringComparison.Ordinal) && error.Line == 5);
+        Assert.Contains(errors, error => error.Message.Contains("inset", StringComparison.Ordinal) && error.Message.Contains("left", StringComparison.Ordinal) && error.Line == 6);
+        Assert.Contains(errors, error => error.Message.Contains("inset", StringComparison.Ordinal) && error.Message.Contains("right", StringComparison.Ordinal) && error.Line == 6);
+        Assert.Contains(errors, error => error.Message.Contains("align", StringComparison.Ordinal) && error.Line == 7);
+        Assert.Contains(errors, error => error.Message.Contains("inherit", StringComparison.Ordinal) && error.Line == 8);
+
+        // Assert: the theme still binds; a cover that inherits the default takes its header where the default has one
+        Assert.Equal(["A"], theme.Templates["default"].Header!.Odd!.Left!.Lines);
+        Assert.Null(theme.Templates["default"].Footer);
+        Assert.NotNull(theme.Templates["cover"].Header);
+    }
+
+    /// <summary>
+    ///     Proves that a theme file binds the presentation of the table of contents: page numbers on or off, the connector
+    ///     (glyph, color, and levels), the absolute offset of a level, and that unwritten keys keep the built-in look.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_Navigation_TocPresentationKeys_BindFromThemeFiles()
+    {
+        // Arrange
+        const string yaml = """
+            navigation:
+              toc:
+                page-numbers: false
+                connector: {glyph: "└", color: "#2F6B3A", levels: [3, 2]}
+            styles:
+              toc-1: {indent: 0}
+              toc-2: {indent: 30}
+
+            """;
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var theme = BindOverBuiltIn(yaml, diagnostics);
+        var plain = BindOverBuiltIn("name: Plain\n", []);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.False(theme.Navigation.Toc.PageNumbers);
+        var connector = Assert.IsType<TocConnector>(theme.Navigation.Toc.Connector);
+        Assert.Equal("└", connector.Glyph);
+        Assert.Equal(Rgb.FromHex("#2F6B3A"), connector.Color);
+        Assert.Equal([2, 3], connector.Levels);
+        Assert.Equal(0, theme.GetTocEntryStyle(1).Indent);
+        Assert.Equal(30, theme.GetTocEntryStyle(2).Indent);
+        Assert.Null(theme.GetTocEntryStyle(3).Indent);
+
+        // The plain theme keeps the built-in look: page numbers, no connector, the step of the level
+        Assert.True(plain.Navigation.Toc.PageNumbers);
+        Assert.Null(plain.Navigation.Toc.Connector);
+        Assert.Null(plain.GetTocEntryStyle(2).Indent);
+    }
+
+    /// <summary>
+    ///     Proves that invalid values of the contents keys are reported as errors with their file and line, that the
+    ///     built-in value stays for each, and that <c>none</c> switches a connector off.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_Navigation_TocPresentationKeys_InvalidValuesReportFileAndLine()
+    {
+        // Arrange
+        const string yaml = """
+            navigation:
+              toc:
+                page-numbers: maybe
+                connector: {glyph: ab}
+            styles:
+              toc-2: {indent: 500}
+              toc-title: {indent: 4}
+
+            """;
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var theme = BindOverBuiltIn(yaml, diagnostics);
+        var off = BindOverBuiltIn("navigation: {toc: {connector: {glyph: \"-\"}}}\n", []);
+        var cleared = BindOverBuiltIn("navigation: {toc: {connector: none}}\n", []);
+
+        // Assert: three errors and the unknown key warning of toc-title, each with the file and the line of its value
+        var errors = diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).ToList();
+        Assert.Equal(3, errors.Count);
+        Assert.All(errors, error => Assert.Equal((DiagnosticCodes.ProjectFileProblem, "project.theme.yaml"), (error.Code, error.Source)));
+        Assert.Contains(errors, error => error.Message.Contains("'page-numbers'", StringComparison.Ordinal) && error.Line == 4);
+        Assert.Contains(errors, error => error.Message.Contains("'glyph'", StringComparison.Ordinal) && error.Line == 5);
+        Assert.Contains(errors, error => error.Message.Contains("'indent'", StringComparison.Ordinal) && error.Line == 7);
+        var unknown = Assert.Single(diagnostics, d => d.Code == DiagnosticCodes.UnknownKey);
+        Assert.Equal(8, unknown.Line);
+        Assert.Contains("indent", unknown.Message, StringComparison.Ordinal);
+
+        // Assert: the built-in values stay where a value was wrong
+        Assert.True(theme.Navigation.Toc.PageNumbers);
+        Assert.Null(theme.Navigation.Toc.Connector);
+        Assert.Null(theme.GetTocEntryStyle(2).Indent);
+        Assert.Equal(TocConnector.DefaultLevels, off.Navigation.Toc.Connector!.Levels);
+        Assert.Null(cleared.Navigation.Toc.Connector);
+    }
+
+    /// <summary>
+    ///     Proves that <c>text-transform</c> binds on the block styles, the table, and the caption, is carried by the
+    ///     styles that follow the body, and is an unknown key (not a key of a later release) on the code style, and that a
+    ///     wrong value is an error with file and line.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_TextTransform_BindsOnBlockTableAndCaption_NotOnCode()
+    {
+        // Arrange
+        const string yaml = """
+            styles:
+              body: {text-transform: lowercase}
+              h2: {text-transform: uppercase}
+              furn: {text-transform: uppercase}
+              table: {text-transform: uppercase}
+              caption: {text-transform: uppercase}
+              code: {text-transform: uppercase}
+              h3: {text-transform: caps}
+
+            """;
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var theme = BindOverBuiltIn(yaml, diagnostics);
+
+        // Assert
+        Assert.Equal(TextTransform.Lowercase, theme.Body.Text.Transform);
+        Assert.Equal(TextTransform.Uppercase, theme.Headings[1].Text.Transform);
+        Assert.Equal(TextTransform.None, theme.Headings[0].Text.Transform);
+        Assert.Equal(TextTransform.None, theme.Headings[2].Text.Transform);
+        Assert.Equal(TextTransform.Uppercase, theme.Furniture.Text.Transform);
+        Assert.Equal(TextTransform.Uppercase, theme.FindText("furn")!.Transform);
+        Assert.Equal(TextTransform.Uppercase, theme.EffectiveTable.Text.Transform);
+        Assert.Equal(TextTransform.Uppercase, theme.EffectiveCaption.Block.Text.Transform);
+        Assert.Equal(TextTransform.None, theme.Code.Text.Transform);
+
+        // Assert: the code style reports an unknown key, the wrong value an error, and nothing a later-release warning
+        var unknown = Assert.Single(diagnostics, d => d.Code == DiagnosticCodes.UnknownKey);
+        Assert.Equal(8, unknown.Line);
+        var error = Assert.Single(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.Equal((DiagnosticCodes.ProjectFileProblem, "project.theme.yaml", 9), (error.Code, error.Source, error.Line));
+        Assert.DoesNotContain(diagnostics, d => d.Code == DiagnosticCodes.LaterFeature);
+    }
+
+    /// <summary>
+    ///     Proves that a theme file binds the table options: the vertical border mode, the color of the frame, the vertical
+    ///     alignment, the first striped row, the padding of each side, and the width as a percentage, and that a table that
+    ///     says none of them keeps the built-in look.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_Table_NewKeys_BindFromThemeFiles()
+    {
+        // Arrange
+        const string yaml = """
+            palette: {frame: "#2F6B3A"}
+            styles:
+              table:
+                borders: vertical
+                outer-border-color: $frame
+                valign: middle
+                stripe-start: odd
+                padding: [2, 4, 6, 8]
+                width: 80%
+
+            """;
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var theme = BindOverBuiltIn(yaml, diagnostics);
+        var plain = BindOverBuiltIn("name: Plain\n", []);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        var table = theme.EffectiveTable;
+        Assert.Equal((TableBorders.Vertical, Rgb.FromHex("#2F6B3A"), ContentValign.Middle, StripeStart.Odd), (table.Borders, table.OuterColor, table.CellValign, table.StripeStart));
+        Assert.Equal((2.0, 4.0, 6.0, 8.0), (table.PadTop, table.PadRight, table.PadBottom, table.PadLeft));
+        Assert.Equal(0.8, table.WidthFraction);
+        Assert.True(table.FullWidth);
+
+        // Assert: the plain theme keeps the built-in look
+        Assert.Equal(TableStyle.For(plain.Body.Text), plain.EffectiveTable);
+        Assert.Equal((ContentValign.Top, StripeStart.Even, null, null), (plain.EffectiveTable.CellValign, plain.EffectiveTable.StripeStart, plain.EffectiveTable.OuterBorderColor, plain.EffectiveTable.WidthFraction));
+    }
+
+    /// <summary>
+    ///     Proves that invalid table values are errors with their file and line (message of PM0012), and that each keeps the
+    ///     built-in value.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_Table_NewKeys_InvalidValuesReportFileAndLine()
+    {
+        // Arrange
+        const string yaml = """
+            styles:
+              table:
+                borders: dotted
+                valign: center
+                stripe-start: third
+                padding: [1, 2, 3]
+                width: 120%
+                outer-border-color: red
+
+            """;
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var theme = BindOverBuiltIn(yaml, diagnostics);
+
+        // Assert
+        var errors = diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).ToList();
+        Assert.Equal(6, errors.Count);
+        Assert.All(errors, error => Assert.Equal((DiagnosticCodes.ProjectFileProblem, "project.theme.yaml"), (error.Code, error.Source)));
+        Assert.Contains(errors, error => error.Message.Contains("'borders'", StringComparison.Ordinal) && error.Line == 4);
+        Assert.Contains(errors, error => error.Message.Contains("'valign'", StringComparison.Ordinal) && error.Line == 5);
+        Assert.Contains(errors, error => error.Message.Contains("'stripe-start'", StringComparison.Ordinal) && error.Line == 6);
+        Assert.Contains(errors, error => error.Message.Contains("'padding'", StringComparison.Ordinal) && error.Line == 7);
+        Assert.Contains(errors, error => error.Message.Contains("'width'", StringComparison.Ordinal) && error.Line == 8);
+        Assert.Contains(errors, error => error.Message.Contains("'outer-border-color'", StringComparison.Ordinal) && error.Line == 9);
+        Assert.Equal(TableStyle.For(theme.Body.Text), theme.EffectiveTable);
+    }
+
+    /// <summary>
     ///     Proves that constants are flattened to dotted names (maps and list items), that a name or a section that is not
     ///     valid is reported with its file and line while the other constants are kept, and that a field reads a constant
     ///     with a default, with literal braces, and through the value filter of its place, and reports one that is not

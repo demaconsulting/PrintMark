@@ -31,6 +31,9 @@ and verified as a whole:
   same stage lays out the table of contents and the lists of figures and tables from those marks.
 - **Settled page numbers.** The paginator repeats the layout of a document with a table of contents until the page
   labels that the table prints are the labels the pages really have.
+- **What the contents list.** A part whose project says `toc: false` leaves its headings out of the table of contents;
+  its destinations, links, and outline entries are unchanged. A theme may print the contents without page labels, with a
+  glyph before chosen levels, and with an offset of its own for each level; an entry is a link in every case.
 
 ### Interfaces
 
@@ -83,7 +86,9 @@ The table of contents and the lists are generated parts: their entries are links
 labels come from a layout pass in which the generated pages are already counted. Because the table changes the pages of
 what it lists, the paginator lays the document out again with the labels of the previous pass until the printed labels
 equal the real ones, up to a limit of passes; a document that does not settle gets the labels of the last pass and a
-warning with the code PM0029.
+warning with the code PM0029. A table of contents without page labels needs no settling for its text, but is laid out
+the same way, so the same pages and destinations result. The headings of a part that stays out of the contents are not
+among the destinations that the table lists, while the lists of figures and tables still list the captions of that part.
 
 The two units do not call each other. Both are pure after construction, so the subsystem needs no state of its own
 beyond the tables and targets that the parser creates for one compilation, no initialization, and no disposal.

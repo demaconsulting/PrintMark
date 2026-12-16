@@ -234,7 +234,7 @@ internal sealed partial class BlockLayouter
             var text = _theme.Body.Text with { Bold = true, Color = style.TitleColor };
             var run = CreateRunStyle(text, null);
             var titleNode = new StructureNode(StructureKind.Paragraph, node);
-            List<IInlineItem> items = [new TextItem(MakeShowable(run.Face, title, box.SourceName, box.Line), run)];
+            List<IInlineItem> items = [new TextItem(MakeShowable(run.Face, TextTransforms.Apply(title, run.Transform), box.SourceName, box.Line), run)];
             AppendText(titleNode, items, new BlockStyle(text, 0, 4, TextAlignment.Left), inner, 0, 4, true);
         }
 

@@ -36,20 +36,22 @@ The keys that are honored are listed per section of the theme file:
 - **`typography` and `heading-numbers`**: `kerning`, `justify`, `widows`, and `orphans`; `enabled`, `format`, and
   `depth`.
 - **`navigation`**: `bookmarks` (`enabled`, `depth`, `open-depth`) and `toc` (`depth`, `leader`, `indent`, `page-gap`,
-  `title`).
+  `title`, `page-numbers`, `connector` with `glyph`, `color`, and `levels`).
 - **`signatories` and `revisions`**: groups, columns, row height, line, anchors, and signature fields; title, key,
   columns, and order.
 - **`styles`**: `body`, `h1` to `h6`, `code` (with `tokens`), `quote`, `list`, `rule`, `link`, `table`, `caption`,
   `figure`, `admonitions`, `toc-title`, `toc-1` to `toc-6`, and any other name as a custom style.
 - **`defaults`**: `parts` (`content`, `cover`, `back-cover`, `toc`) and `blank-template`.
-- **`page-templates`**: templates with `inherits`, size, margins, distances, content, header and footer, background,
-  and layers. A header or footer has `style`, `rule`, `valign`, the rows `all`, `odd`, `even`, and `first`, and the
+- **`page-templates`**: templates with `inherits`, size, margins, distances, content, header and footer, background, and
+  layers. A header or footer has `style`, `rule`, `valign`, `inset`, the rows `all`, `odd`, `even`, and `first`, and the
   cells `left`, `center`, and `right`; a row has the three cells and `valign`; a cell has `text`, `style`, `box`,
-  `rule`, and `valign`, where `valign` is `top`, `middle`, or `bottom`.
+  `rule`, `valign`, and `align`, where `valign` is `top`, `middle`, or `bottom`, `align` is `left`, `center`, or
+  `right`, and the `rule` of a header, footer, or cell has `style`, `color`, `thickness`, `gap`, and `offset`.
 
 Text style keys are `font`, `size`, `color`, `line-height`, `bold`, and `italic`; block styles add `space-before`,
-`space-after`, `align`, `keep-with-next`, and `start` (`any`, `next`, `recto`, or `verso`). The page template keys are
-bound into the values that *PageTemplate Design* describes.
+`space-after`, `align`, `keep-with-next`, `start` (`any`, `next`, `recto`, or `verso`), and `text-transform` (`none`,
+`uppercase`, or `lowercase`); the styles `toc-1` to `toc-6` also take `indent`, and the `table` style takes
+`text-transform` too. The page template keys are bound into the values that *PageTemplate Design* describes.
 
 The diagnostics that the unit reports:
 
@@ -57,7 +59,7 @@ The diagnostics that the unit reports:
 | --- | --- | --- |
 | `PM0012` (`ProjectFileProblem`) | Error | A wrong value: out of range, not a choice, wrong shape, bad name |
 | `PM0013` (`UnknownKey`) | Warning | A key that is not known, in the file that holds it, with its line and a hint |
-| `PM0017` (`LaterFeature`) | Warning | A key that a later release honors (such as `letter-spacing`, `text-transform`) |
+| `PM0017` (`LaterFeature`) | Warning | A key that a later release honors (such as `letter-spacing`) |
 | `PM0018` (`FontProblem`) | Error | A font family that is neither bundled nor defined under `fonts` |
 | `PM0020` (`ThemeCycle`) | Error | Page templates that inherit each other |
 | `PM0023` (`UnknownTemplate`) | Error | A template that inherits a template that is not defined |
@@ -77,25 +79,58 @@ final by then. When the typography switches justification on, the body text is j
 templates follow; the `default` template, when there is one, also gives the page (size and margins) and the distances
 of the running header and footer.
 
-Values are read with a few helpers that all behave the same way: a number must be in the range of its key, a length
-must parse and be in range, a color is `#RRGGBB` or the name of a palette color written `$name`, and a font family
-must be bundled (any case) or defined. A value that cannot be used is reported at its node (source and line) and the
-baseline value stays. A margin is a length that must also not be negative (a negative margin would grow the content
-frame beyond the page edge): it is reported, and the margin keeps the value the template had. Page template inheritance
-merges the tree of the parent with the tree of the template (using the merge of the layering unit), and a template
-without `inherits` inherits `default`; an `inherits` value that is not text is reported and the template keeps that
-baseline (the `default` template) instead of losing every inherited value. `content: none` is bound as a template
-without flowing content. The vertical alignment of header and footer cells is merged before typing, like the cells
-themselves: the `all` row starts from the cells and the `valign` written directly on the header or footer, the `odd`,
-`even`, and `first` rows are merged over it, and each row and cell may add its own `valign`; the bound `SlotCell.Valign`
-(cell) and `SlotRow.Valign` (row) are null when nothing was written, so that the painter resolves cell, then row, then
-top. A value other than `top`, `middle`, or `bottom` is `PM0012` and counts as `top`. Because the merge happens in the
-tree, a `valign` of a parent template is inherited, and `all: none` replaces the base, which drops a `valign` written
-on the header or footer itself. The `Theme` keeps its own read-only copies of the dictionaries and lists that it is
-given, so
-the binder adds the styles of the table of contents to its dictionary of styles before it hands that dictionary to the
-theme for the last time. Because a template that inherits a template binds the problems of its parent again, `Bind`
-removes duplicate diagnostics that it added, keeping the first of each.
+Values are read with a few helpers that all behave the same way: a number must be in the range of its key, a length must
+parse and be in range, a color is `#RRGGBB` or the name of a palette color written `$name`, and a font family must be
+bundled (any case) or defined. A value that cannot be used is reported at its node (source and line) and the baseline
+value stays. A margin is a length that must also not be negative (a negative margin would grow the content frame beyond
+the page edge): it is reported, and the margin keeps the value the template had. Page template inheritance merges the
+tree of the parent with the tree of the template (using the merge of the layering unit), and a template without
+`inherits` inherits `default`; an `inherits` value that is not text is reported and the template keeps that baseline
+(the `default` template) instead of losing every inherited value. `content: none` is bound as a template without flowing
+content. The vertical alignment of header and footer cells is merged before typing, like the cells themselves: the `all`
+row starts from the cells and the `valign` written directly on the header or footer, the `odd`, `even`, and `first` rows
+are merged over it, and each row and cell may add its own `valign`; the bound `SlotCell.Valign` (cell) and
+`SlotRow.Valign` (row) are null when nothing was written, so that the painter resolves cell, then row, then top. A value
+other than `top`, `middle`, or `bottom` is `PM0012` and counts as `top`. Because the merge happens in the tree, a
+`valign` of a parent template is inherited, and `all: none` replaces the base, which drops a `valign` written on the
+header or footer itself. The geometry keys are read where the header or footer is read: `rule.offset` (header, footer,
+and cell rules, but not the rule layer, whose reader passes only its own keys) with `AbsolutePoints` from 0 to 200
+points, `inset` (`ReadSlotInset`: one length for both sides or a `left` and `right` map, each from -200 to 200 points, a
+missing side zero), and the cell `align` (`ReadCellAlign`: `left`, `center`, or `right`, unset when absent);
+`AbsolutePoints` refuses `%` and `em` because a running header has no reference for them, and every refusal is `PM0012`
+at the node of the value. `header: inherit` and `footer: inherit` are resolved in `Effective`, before the template is
+merged over its parent: an entry whose value is the word `inherit` is dropped from the own tree of the template, so the
+header or footer of the parent (not the `none` that a lower theme layer wrote for the same name) is what is bound. A
+word that is left when the header or footer is read (the `default` template, or a template whose parent is unknown) is a
+`PM0012` error at its node and gives no header or footer. The `Theme` keeps its own read-only copies of the dictionaries
+and lists that it is given, so the binder adds the styles of the table of contents to its dictionary of styles before it
+hands that dictionary to the theme for the last time. Because a template that inherits a template binds the problems of
+its parent again, `Bind` removes duplicate diagnostics that it added, keeping the first of each.
+
+The table of contents keys are read with the navigation section and the styles. `ReadNavigation` reads `page-numbers`
+(true or false) and the `connector` (`ReadTocConnector`: the word `none`, or a map whose `glyph` must be exactly one
+printable character, one code point and not white space or a control character, whose `color` is read like every color,
+and whose `levels` (`ReadConnectorLevels`) is `all`, one level, or a list of levels from 1 to 6, kept in ascending order
+without repeats); a wrong glyph, color, or level reports `PM0012` at the node and leaves the connector that was in
+effect. `indent` is read by `ReadBlock` only for `toc-1` to `toc-6` (the other styles do not list the key, so it is an
+unknown key), as a number from 0 to 400 stored as the nullable `BlockStyle.Indent`. `text-transform` is read by
+`ReadTransform` in `ReadBlock` (body, headings, contents, furniture, custom styles, and the caption through it) and in
+`ReadTable`, as `none`, `uppercase`, or `lowercase`, with the transform of the baseline style kept when the key is not
+written or is wrong (`PM0012` at the node); the key lists of the code, quote, list, rule, and link styles do not include
+it. `letter-spacing` is the one style key still reported with `PM0017`.
+
+The table options are read by `ReadTable`, which keeps the value of the baseline style for every key that is not written
+or is wrong. `borders` accepts `horizontal`, `grid`, `box`, `vertical`, and `none` (the message names all five).
+`outer-border-color` is read like every color and is stored as an optional color; the style answers with the color of
+the lines (`OuterColor`) until one is stated. `valign` is read by the same helper as the cell alignment of a header or
+footer (`top`, `middle`, or `bottom`), and `stripe-start` is `even` or `odd`. `ReadPadding` reads one, two, or four
+numbers from 0 to 100 points, as a list or as text ("3 5"), and returns the four sides; when they are the same on top
+and bottom and on the left and right (the one and two number forms, or four numbers that say the same) the binder stores
+them as the vertical and horizontal padding the style always had and clears any padding of four sides, so that a
+restated default equals the style that does not state it, and only different sides are kept as `CellPadding`. `width` is
+`full` (the full width), `auto`, or a percentage greater than 0 and at most 100 read with the length parser (`100%` is
+the same as `full`; another percentage is stored as a share of the width of the content and the table is full width at
+that share); a unit other than a percentage, 0%, and a share above 100% are `PM0012` errors at the node.
 
 #### Error Handling
 

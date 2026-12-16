@@ -1,4 +1,5 @@
 using DemaConsulting.PrintMark.Layout;
+using DemaConsulting.PrintMark.Theming;
 using static DemaConsulting.PrintMark.Tests.Layout.LayoutTestSupport;
 
 namespace DemaConsulting.PrintMark.Tests.Layout;
@@ -515,5 +516,25 @@ public class LineBreakerTests
         Assert.Equal([text], Texts(whole));
         Assert.True(cut.Count > 1, "a line without a space is cut between characters");
         Assert.Equal("abcdefghijklmnopqrstuvwxyz", string.Concat(Texts(cut)));
+    }
+
+    /// <summary>
+    ///     Proves that runs that differ only in their text transform are not merged into one segment, because they are not
+    ///     drawn alike, while runs with the same transform are.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_Break_RunsWithDifferentTransform_AreNotMerged()
+    {
+        // Arrange
+        var upper = Style() with { Transform = TextTransform.Uppercase };
+
+        // Act
+        var same = LineBreaker.Break([Run("alpha ", upper), Run("beta", upper)], 500, false);
+        var mixed = LineBreaker.Break([Run("alpha ", upper), Run("beta", Style())], 500, false);
+
+        // Assert
+        Assert.Single(same[0].Segments);
+        Assert.Equal(2, mixed[0].Segments.Count);
+        Assert.Equal([TextTransform.Uppercase, TextTransform.None], mixed[0].Segments.Select(segment => segment.Style.Transform));
     }
 }

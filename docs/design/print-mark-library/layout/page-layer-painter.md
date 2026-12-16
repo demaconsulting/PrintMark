@@ -57,7 +57,8 @@ its own styles). Per kind:
   would give, which names the layer and the template, and the layer is left out. Otherwise a `PlacedPicture` clips to
   the box and draws the whole picture in the rectangle that `BoxMath.FitImage` gives.
 - **Text**: the paragraphs of the layer (each in its style, or the style of the template) have their fields expanded,
-  are made showable through `FurnitureContext.MakeShowable` (so that a replaced character is reported), split at line
+  change their letters as the `text-transform` of the style says, are made showable through
+  `FurnitureContext.MakeShowable` (so that a replaced character is reported), split at line
   feeds, and broken into lines by `LineBreaker` at the width of the box less its
   padding. The height of the box is the given height or the height of the text plus the padding; the text is placed from
   the top, middle, or bottom of the box by its vertical alignment, each paragraph aligned left, center, or right, with
@@ -82,7 +83,9 @@ then footer. `Paint` paints them in that order. A first page of a part whose slo
 (`SlotSet.SuppressFirst`) gets neither the row nor the rule of that slot (the rule belongs to the row); the height that
 the slot reserves stays, so the content starts at the same place on every page of the template. A row has up to three
 cells (left, center, right) of one or more lines. For each line the fields are expanded, white space is folded to single
-spaces so that the line stays on one line, the text is made showable through `FurnitureContext.MakeShowable`, and a line
+spaces so that the line stays on one line, the letters change as the `text-transform` of the style of the cell says (the
+fields are expanded first, so the text that is shown is what changes), the text is made showable through
+`FurnitureContext.MakeShowable`, and a line
 that is empty is dropped. The row spans the content width of the page frame (a mirrored gutter moves it), hangs from the
 top edge at the header distance or stands on the bottom edge at the footer distance, and is as high as its highest cell.
 Each cell is a block made of its box, its lines of text, and its rule; the free height of a cell is the row height less
@@ -92,19 +95,27 @@ by all of it for `bottom`, where the alignment is the `valign` of the cell, else
 background, every text line, and the cell rule are placed from the same shifted top, so the block moves as one. In a
 footer, which stands on the bottom edge, `bottom` therefore puts the last line of every cell on the bottom line of the
 footer. Only positions change: the row height, the space that is reserved, the widths, the clearing of the center cell,
-and the rule of the row are as without the alignment, and a cell without a `valign` is placed exactly as before.
-The cells share *one width budget*, the content width less a gap of 12 points between neighboring cells
-(`AllocateWidths`): when the natural widths of the cells (the width its text needs, and for a box the padding around the
-text, with a minimum or a fixed width) fit the budget each cell keeps its own; when they do not, the widest cells give
-way first until the widths together equal the budget, and no cell goes below the minimum width of its box unless even
-the minimums do not fit (they then share the budget in proportion). The left and right cells stand at the edges of the
-frame; the center cell is centered unless that would run into a neighbor, and then moves just clear of it
-(`CenterClear`), which the budget always allows. A text that is wider than its cell is shortened with an ellipsis. A
-cell with a box draws its background as a shape behind the text and centers the text in it, and a cell may have a rule
-under its text. The row text becomes `PlacedText` with the role header or footer and no structure element, and rules
-become `PlacedRule`, so that the renderer draws them as page decoration (vertical alignment keeps the roles). The rule
-of the row lies on the content side of
-the row, a small padding away from the text of the row (or where the row would have been when it is empty).
+and the rule of the row are as without the alignment, and a cell without a `valign` is placed exactly as before. The
+*inset* of the header or footer (`SlotSet.Inset`) narrows the content frame on the left and right for that row and its
+rule (`InsetFrame`; a negative value widens it), so the width budget, the centering of the center cell, the edges of the
+left and right cells, and the rule all use the narrowed frame, and the space that is reserved at the page edge does not
+change. The *alignment* of a cell (`SlotCell.Align`, else the position of the cell: left, centered, or right, and
+centered for a cell with a box) places each line inside the width of the cell, or inside its padding for a boxed cell;
+for the default alignments this is the same arithmetic as before, so the placed items are identical. The *offset* of the
+rule of a header or footer is the distance from the row to the rule (3 points when it is not written) on the row side,
+and the rule of a cell has its own offset under the cell (2 points when it is not written); `ReservedHeight` and the
+height of a cell block include the offset, so the content never meets the rule. The cells share *one width budget*, the
+content width less a gap of 12 points between neighboring cells (`AllocateWidths`): when the natural widths of the cells
+(the width its text needs, and for a box the padding around the text, with a minimum or a fixed width) fit the budget
+each cell keeps its own; when they do not, the widest cells give way first until the widths together equal the budget,
+and no cell goes below the minimum width of its box unless even the minimums do not fit (they then share the budget in
+proportion). The left and right cells stand at the edges of the frame; the center cell is centered unless that would run
+into a neighbor, and then moves just clear of it (`CenterClear`), which the budget always allows. A text that is wider
+than its cell is shortened with an ellipsis. A cell with a box draws its background as a shape behind the text and
+centers the text in it, and a cell may have a rule under its text. The row text becomes `PlacedText` with the role
+header or footer and no structure element, and rules become `PlacedRule`, so that the renderer draws them as page
+decoration (vertical alignment keeps the roles). The rule of the row lies on the content side of the row, a small
+padding away from the text of the row (or where the row would have been when it is empty).
 
 ##### LayerPainters.ReservedHeight(slots, template, context)
 

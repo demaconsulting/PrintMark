@@ -224,7 +224,9 @@ public class ThemeFileTests
         // Assert
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
         Assert.Contains(diagnostics, d => d.Code == DiagnosticCodes.UnknownKey && d.Message.Contains("typography", StringComparison.Ordinal));
-        Assert.True(diagnostics.Count(d => d.Code == DiagnosticCodes.LaterFeature) >= 3);
+        Assert.Equal(2, diagnostics.Count(d => d.Code == DiagnosticCodes.LaterFeature));
+        Assert.DoesNotContain(diagnostics, d => d.Message.Contains("text-transform", StringComparison.Ordinal));
+        Assert.Equal(TextTransform.Uppercase, theme.Headings[0].Text.Transform);
         Assert.True(theme.Typography.Kerning);
         Assert.Equal(20, theme.Headings[0].Text.Size);
         Assert.True(theme.Headings[0].StartsPage);

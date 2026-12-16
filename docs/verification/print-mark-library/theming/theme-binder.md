@@ -52,7 +52,8 @@ and header or footer, or a bad alignment that is not reported, is a failure.
 - `ThemeBinder_Bind_BadTypographyValues_AreErrorsAndDefaultsKept`: counts out of range, a switch that is not true or
   false, and a depth that is too deep are four errors and the defaults stay.
 - `ThemeBinder_Bind_TableAndCaptionStyles_AreBound`: every key of the table style and of the caption style is bound.
-- `ThemeBinder_Bind_BadTableValues_AreErrorsAndDefaultsKept`: a border kind, a width, a padding, a caption position, and
+- `ThemeBinder_Bind_BadTableValues_AreErrorsAndDefaultsKept`: a border kind (the message names horizontal, grid, box,
+  vertical, and none), a width, a padding, a caption position, and
   a color that are wrong are five errors, the table style is the default that follows the body, and a theme without a
   table style has none.
 - `ThemeBinder_Bind_FigureStyle_IsBound`: every key of the figure style is bound.
@@ -114,3 +115,48 @@ and header or footer, or a bad alignment that is not reported, is a failure.
   applies).
 - `ThemeBinder_Bind_BadValign_ReportsPm0012`: a value other than `top`, `middle`, or `bottom`, on a cell or a row, is
   one `PM0012` error and counts as top.
+- `ThemeBinder_Bind_RuleOffset_RangeAndUnits`: an offset of `10pt` on the rule of a header, `0.1in` and `2mm` on the
+  rule of a cell are bound in points, a rule without an offset has none, `-1pt`, `201pt`, `5%`, `1em`, and `wide` are
+  each one `PM0012` error at line 2 with the file and leave the offset unset, and a rule layer with an `offset` key is
+  an unknown key.
+- `ThemeBinder_Bind_Inset_SingleOrMapAndNegative`: `inset: 12pt` is 12 on both sides, a map gives its own sides with a
+  missing side zero and accepts negative values and the units of a length, a header without an inset has none, the
+  values `5%`, `2em`, `201pt`, `-300pt`, and `wide` are each one `PM0012` error, and a map with a bad side and an
+  unknown side reports both and keeps the good side.
+- `ThemeBinder_Bind_CellAlign_LeftCenterRightAndInvalid`: `left`, `center`, and `right` on a cell are bound, a cell
+  without one has none, and `justify` and `middle` are each one `PM0012` error and leave the alignment unset.
+- `ThemeBinder_Bind_InheritKeyword_ReplacesBuiltInNone`: a cover that inherits a body and says `header: inherit` has the
+  header of the body and, without the word, no footer; a contents template with both words has both; a template that
+  says `header: none` keeps none while it inherits the footer; and a cover that inherits the body without the words
+  keeps the none of the built-in cover.
+- `ThemeBinder_Bind_InheritKeyword_WithoutParent_Reports`: `header: inherit` on the default template is one `PM0012`
+  error with the file and line, gives no header, and `footer: inherit` on a template whose parent is not defined reports
+  the word as well as the unknown template.
+- `ThemeBinder_Bind_TocPageNumbersAndConnector_ReadValues`: a connector with a glyph, a color, and the levels
+  `[4, 2, 4]` is bound with the levels 2 and 4; a single level, `all`, and no levels give 3, 1 to 6, and 2 to 6, with no
+  color when none is written; `page-numbers: false` is bound, and a theme that writes none keeps the built-in contents
+  style.
+- `ThemeBinder_Bind_TocPageNumbersAndConnector_InvalidValues_Report`: for `page-numbers: yes`, a connector without a
+  glyph, with an empty glyph, with a glyph of two characters, with a space as glyph, with the levels 0 or 7 or the word
+  `first`, with a color that is not one, and a connector that is not a map, there is one `PM0012` error with the file
+  and line that names the key, and the page numbers stay on and no connector is bound.
+- `ThemeBinder_Bind_TocLevelIndent_ReadsOffsetAndRejectsBadValues`: the indents 0, 12.5, and 400 of `toc-1` to `toc-3`
+  are bound, -1 and a word are two `PM0012` errors at their lines that leave no indent, a level that does not write one
+  has none, and `indent` on `toc-title` and on `h2` is an unknown key at its line.
+- `ThemeBinder_Bind_TextTransform_ReadsValuesAndReportsInvalid`: `uppercase` and `lowercase` are bound on the body, a
+  heading, a custom style, and the table, `none` on the caption, a heading that writes none has none, and `capitalize`
+  and a number are two `PM0012` errors at their lines that keep the value in effect, with no later-feature note.
+- `ThemeBinder_Bind_TextTransform_OnStylesThatNeverChangeText_IsUnknownKey`: the key on the code, quote, list, rule, and
+  link styles is an unknown key at its line each and changes nothing, and `letter-spacing` on the body is the one
+  later-feature note.
+- `ThemeBinder_Bind_TableOptions_ReadValues`: `borders: vertical`, a frame color named from the palette,
+  `valign: bottom`, `stripe-start: odd`, and `width: 62.5%` are bound (the width as 0.625 of the content width with a
+  full width table), `width: 50%` with another mode keeps both, `100%` is the full width, and a style that writes no
+  frame color has none (the frame follows the lines).
+- `ThemeBinder_Bind_TablePadding_OneTwoOrFourValues_ArePerSide`: a padding of `4`, of `[2, 6]`, of the text `1 2 3 4`,
+  of the list `[1, 2, 3, 4]`, and of `[3, 5, 3, 5]` is read into the four sides, and only the two sides that differ keep
+  a padding of their own (a symmetric padding is the vertical and horizontal padding of the style).
+- `ThemeBinder_Bind_TableOptions_InvalidValues_ReportAndKeepDefaults`: a padding of three or five numbers, a map, or a
+  number beyond 100, a width of 0%, 101%, or `5em`, a `valign` of `center`, a `stripe-start` of `first`, and a frame
+  color `blue` each give one `PM0012` error at the line of the value that names the key, and the built-in table style
+  stays.

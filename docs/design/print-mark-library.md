@@ -172,7 +172,22 @@ destination inside the document.
   clipped, and a code block continues over page breaks without losing a line.
 - **Page furniture**: the default page template prints the document title and "Page N of M" on every page that uses it;
   a page template may define none (the templates of a cover, a contents page, and a back cover), and a page of such a
-  template carries no header and no footer.
+  template carries no header and no footer. A theme can place the rule of a header or footer at a stated distance from
+  its row, set the row and rule in from or out of the width of the body text, align the lines of a cell, and let a
+  cover or contents template show the header and footer of the template it inherits (`header: inherit`); a theme that
+  does not use these keys is drawn exactly as before.
+- **Contents and text transform**: a theme can print the table of contents and the lists of figures and tables without
+  page labels, put a glyph before the entries of chosen levels, and offset each level by its own length; a project can
+  leave the headings of a content, signatories, or revisions part out of the contents (`toc: false`); and a style can
+  draw its text in capitals or lower case (`text-transform`), which changes the text that is measured, drawn, and
+  extracted but never code, numbers, page labels, or the outline. A theme and a project that do not use these keys are
+  drawn exactly as before.
+- **Table options**: a theme can draw a table with the frame and the lines between its columns only
+  (`borders: vertical`), give the frame a color of its own (`outer-border-color`), align the text of the cells at the
+  top, middle, or bottom of the row (`valign`), pad each side separately (`padding` with four numbers), start the
+  stripes at the first body row (`stripe-start: odd`), and make a table a percentage of the content width
+  (`width: 80%`). A theme that states none of these, or states them at their defaults, produces the same file byte for
+  byte, which the tests prove for the tables of the text, the signatories, and the revision history.
 - **Accessibility**: everything drawn is tagged content or an artifact, headings follow the outline, and the title and
   language are always set; the result is checked with the accessibility checker of PdfKit (the PDF/UA checks that
   PdfKit implements, with the pass condition "no finding"), which finds common problems and is not a conformance

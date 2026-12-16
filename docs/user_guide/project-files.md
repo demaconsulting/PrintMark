@@ -119,6 +119,7 @@ so on by its position. The keys that a kind accepts are:
 | `files` | `content` | Markdown files or patterns, in document order |
 | `each-file` | `content` | `true` makes every matched file a part of its own |
 | `numbered` | `content` | `false` leaves the headings of the part without numbers |
+| `toc` | `content`, `signatories`, `revisions` | `false` leaves the part out of the table of contents; default `true` |
 | `template` | all | The page template of the part |
 | `first-template` | all except covers | The page template of the first page of the part |
 | `start` | all except covers | `any`, `next`, `recto`, or `verso` |
@@ -131,7 +132,9 @@ so on by its position. The keys that a kind accepts are:
 | `signature-fields` | `signatories` | `true` or `false` for empty PDF signature fields |
 
 A key that is valid for another kind but not for this one is an error. A `content` part needs `files`, and every input
-file may be listed once in the whole document.
+file may be listed once in the whole document. The `toc` key of a part only decides whether the headings of that part
+are listed in the generated table of contents; it is not the top-level `toc` key, which sets the depth and title of the
+contents. The part keeps its numbering, links, and bookmarks, see *Links, Contents, and Bookmarks*.
 
 ### Start Rules
 

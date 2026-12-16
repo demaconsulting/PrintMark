@@ -1,0 +1,87 @@
+---
+printmark-theme: 1
+name: Formal Report
+extends: default
+palette:
+  ink: "#1F2A22"
+  leaf: "#2F6B3A"
+  rule: "#7A8F72"
+  mist: "#EEF3EA"
+  line: "#B9C7B0"
+typography: {kerning: true, justify: false, widows: 2, orphans: 2}
+navigation:
+  toc:
+    page-numbers: false
+    connector: {glyph: "└", color: $leaf, levels: [2, 3]}
+styles:
+  body: {size: 10.5, color: $ink, line-height: 1.45, space-after: 7}
+  h1: {size: 20, color: $leaf, text-transform: uppercase, space-before: 22, space-after: 10}
+  h2: {size: 14, color: $ink, space-before: 16, space-after: 5}
+  h3: {size: 11.5, color: $ink, bold: true, space-before: 12, space-after: 4}
+  furn: {size: 8.5, color: "#4A5A4F", line-height: 1.25}
+  toc-title: {text-transform: uppercase}
+  toc-1: {text-transform: uppercase, bold: true, indent: 0}
+  toc-2: {indent: 18}
+  toc-3: {indent: 36}
+  badge: {size: 10, bold: true, color: "#FFFFFF"}
+  cover-title: {size: 34, bold: true, color: $leaf, line-height: 1.1, space-after: 8}
+  cover-sub: {size: 16, color: $ink}
+  table:
+    size: 9.5
+    line-height: 1.3
+    header-fill: $leaf
+    header-color: "#FFFFFF"
+    header-bold: true
+    header-rule-width: 0
+    stripe-fill: $mist
+    stripe-start: odd
+    borders: vertical
+    border-color: $line
+    border-width: 0.5
+    outer-border-color: $leaf
+    outer-border-width: 1
+    valign: middle
+    padding: [4, 8, 6, 6]
+    width: 96%
+    caption: above
+    space-before: 4
+    space-after: 12
+  caption: {size: 9.5, color: "#4A5A4F", space-before: 8, space-after: 4, label-bold: true}
+page-templates:
+  default:
+    size: a4
+    margins: {top: 28mm, bottom: 24mm, left: 25mm, right: 25mm}
+    header-distance: 12mm
+    footer-distance: 11mm
+    header:
+      rule: {color: $rule, thickness: 0.75pt, offset: 7pt}
+      inset: {left: -6pt, right: -6pt}
+      all:
+        left: {text: ["{company}", "{subtitle}"], style: furn, align: left}
+        right:
+          text: "{page}"
+          style: badge
+          box: {background: $leaf, padding: [3pt, 8pt], min-width: 28pt}
+          align: center
+    footer:
+      rule: {color: $rule, thickness: 0.5pt, offset: 5pt}
+      inset: 12pt
+      all:
+        left: {text: "{title}", style: furn}
+        right: {text: ["Revision {docrev}", "Issued {date}"], style: furn, align: right}
+  cover:
+    inherits: default
+    header: inherit
+    footer: inherit
+    layers:
+      - {id: stripe, kind: rect, fill: $leaf, box: {left: 25mm, top: 70mm, width: 22mm, height: 3mm}}
+      - id: title
+        kind: text
+        box: {left: 25mm, right: 25mm, top: 80mm, height: 70mm}
+        text:
+          - {style: cover-title, text: "{title}"}
+          - {style: cover-sub, text: "{subtitle}"}
+  toc:
+    inherits: default
+    header: inherit
+    footer: inherit

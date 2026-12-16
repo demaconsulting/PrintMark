@@ -58,6 +58,7 @@ public class SampleProjectTests
     [InlineData("technical-build-notes", true)]
     [InlineData("manual-badge", true)]
     [InlineData("book-chapters", false)]
+    [InlineData("formal-report", false)]
     public void NavigationSubsystem_SampleProject_Compile_IsCleanAndNavigable(string sample, bool hasContents)
     {
         // Arrange
@@ -80,6 +81,51 @@ public class SampleProjectTests
             Assert.True(pdf.Links(1).Count >= pdf.Document.Outline.Descendants().Count());
             Assert.True(Enumerable.Range(2, pdf.PageCount - 2).Sum(page => pdf.Links(page).Count) >= 2);
         }
+    }
+
+    /// <summary>
+    ///     Proves that the formal report sample shows the header and footer on its cover (the cover template says
+    ///     <c>header: inherit</c>), prints its contents without page numbers while every entry stays a link, keeps the
+    ///     revision history and the signatures out of the contents, and draws its tables with the frame and column lines.
+    /// </summary>
+    [Fact]
+    public void NavigationSubsystem_SampleProject_FormalReport_CoverShowsHeaderAndContentsHaveNoPageLabels()
+    {
+        // Arrange
+        var samples = RequireSamples();
+        using var scope = Scope.Trusted();
+        var project = PrintMarkProject.Load(scope, Path.Join(samples, "formal-report", "printmark.yaml"));
+
+        // Act
+        var bytes = new PrintMarkCompiler().Compile(project, out var result);
+
+        // Assert: the cover has the header and the footer of the report pages
+        Assert.False(project.HasErrors);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        using var pdf = PdfReadback.Open(bytes);
+        Assert.Empty(pdf.AccessibilityIssues);
+        Assert.Contains("Orchard Lane Cooperative", pdf.Text(0), StringComparison.Ordinal);
+        Assert.Contains("Revision A", pdf.Text(0), StringComparison.Ordinal);
+        Assert.Contains("Harvest Operations Report", pdf.Text(0), StringComparison.Ordinal);
+
+        // Assert: the entries of the contents (between the header and the footer) have no page label, and are links
+        var entries = pdf.Lines(1).Where(line => line.Top > 100 && line.Bottom < 740 && !line.Text.Equals("CONTENTS", StringComparison.Ordinal)).ToList();
+        Assert.True(entries.Count >= 10, $"{entries.Count} entries");
+        Assert.All(entries, entry => Assert.False(char.IsDigit(entry.Text[^1]), entry.Text));
+        Assert.Equal(entries.Count, pdf.Links(1).Count);
+        Assert.Contains(entries, entry => entry.Text.StartsWith("└ ", StringComparison.Ordinal));
+        Assert.Contains("SUMMARY", pdf.Text(1), StringComparison.Ordinal);
+        Assert.DoesNotContain("Revision History", pdf.Text(1), StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Signatures", pdf.Text(1), StringComparison.OrdinalIgnoreCase);
+
+        // Assert: the parts that are not in the contents are still in the file and its outline
+        Assert.Contains("First draft for the crew leads.", pdf.AllText, StringComparison.Ordinal);
+        var titles = pdf.Document.Outline.Descendants().Select(item => item.Title).ToList();
+        Assert.Contains("Revision History", titles);
+
+        // Assert: the tables have the lines between their columns (the first table has four columns and six rows)
+        var columnLines = pdf.Rectangles(2).Count(r => r.Width < 2 && r.Height > 5);
+        Assert.True(columnLines >= 6 * 5, $"{columnLines} vertical lines");
     }
 
     /// <summary>
