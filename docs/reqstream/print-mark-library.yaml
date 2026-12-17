@@ -135,7 +135,7 @@ sections:
 
       - id: PrintMark-Lib-Lists
         title: >-
-          The library shall render bulleted and numbered lists, nested to any depth, with a marker for every item.
+          The library shall render bulleted and numbered lists, nested up to 64 levels, with a marker for every item.
         tags: [system]
         justification: |
           Lists are how authors present steps and sets of items. Nesting and numbering must survive the

@@ -42,7 +42,7 @@ examples:
 
       Pandoc defaults files are also projects.
 ---
-A YAML file without a top-level `printmark: 1` line is read as a Pandoc defaults file, so that a document built with
+A YAML file without the top-level key `printmark: 1` is read as a Pandoc defaults file, so that a document built with
 Pandoc can move to PrintMark without a new project file. The example [[#defaults]] shows the keys that
 matter, with the input files [[#title]] and [[#intro]]. The example file is named `definition.yaml`,
 the name that Pandoc documents conventionally use.

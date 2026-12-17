@@ -60,7 +60,7 @@ only the cards about themes, or without the cards about hosting, filters on thes
 
 | Card | Tags (besides the area tag) | Content |
 | --- | --- | --- |
-| `project` | authoring | what a project is, detection by `printmark: 1`, where the details are |
+| `project` | authoring | what a project is, detection by the `printmark` key, where the details are |
 | `project/schema` | authoring | every top-level key, paths, output template, page runs, strict, the YAML subset |
 | `project/parts` | authoring | the kinds of parts and the keys of each |
 | `project/pandoc` | authoring | the keys of a Pandoc defaults file that are read or ignored |

@@ -79,7 +79,8 @@ defective example that the harness does not report are failures.
 #### Command-line text
 
 - `PrintMarkHelp_LibraryCards_HaveNoCommandLineText`: the rule finds nothing in the cards of the library.
-- `PrintMarkHelp_CommandLineTextScan_FindsWhatItLooksFor`: the tool name as a command and an option are found; the file
+- `PrintMarkHelp_CommandLineTextScan_FindsWhatItLooksFor`: the tool name as a command and an option (including a
+  one-character option such as `--x`) are found; the file
   name `printmark.yaml`, the key `printmark: 1`, the name `printmark-theme`, a rule, an arrow, and `PrintMark` are not.
 - `PrintMarkHelp_CommandLineTextRule_CardWithCommandText_ReportsEveryFinding`: a card with a command example, a command
   word, and an option in a source example gets one error for each.

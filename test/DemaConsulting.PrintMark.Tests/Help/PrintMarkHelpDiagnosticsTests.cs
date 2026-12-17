@@ -190,6 +190,7 @@ public partial class PrintMarkHelpDiagnosticsTests
     [Theory]
     [InlineData("Run printmark guide.md to compile.", 1)]
     [InlineData("Use --strict to fail on warnings.", 1)]
+    [InlineData("Use --x to fail on warnings.", 1)]
     [InlineData("Use printmark --pdfa a3u now.", 2)]
     [InlineData("The project file printmark.yaml starts with printmark: 1.", 0)]
     [InlineData("The theme starts with printmark-theme: 1.", 0)]

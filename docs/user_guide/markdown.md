@@ -16,7 +16,7 @@ of the content of a Markdown file.
 | Code spans | The fixed-pitch font of the `code` style, slightly smaller than the text |
 | `[text]` followed by `{.class}` | A span: the text in a character style of the theme, see *Character Styles* |
 | Hard and soft line breaks | A hard break starts a new line; a soft break is a space |
-| Bulleted and numbered lists | Nested to any depth, with a marker for every item; a numbered list may start anywhere |
+| Bulleted and numbered lists | Nested to 64 levels, with a marker for every item; a numbered list may start anywhere |
 | Block quotations | Indented with a bar, and may contain other blocks |
 | Fenced and indented code blocks | Fixed-pitch on a shaded panel, with color for a few languages |
 | Horizontal rules | A line across the text width |

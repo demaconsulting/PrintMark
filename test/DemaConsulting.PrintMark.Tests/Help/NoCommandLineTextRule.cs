@@ -34,7 +34,7 @@ internal sealed partial class NoCommandLineTextRule : IHelpCardRule
     ///     hyphen or a word character (so that <c>---</c> and <c>--&gt;</c> are not options).
     /// </summary>
     /// <returns>The regular expression.</returns>
-    [GeneratedRegex(@"(?<![\w-])--[a-z][a-z0-9-]+")]
+    [GeneratedRegex(@"(?<![\w-])--[a-z][a-z0-9-]*")]
     private static partial Regex OptionRegex();
 
     /// <summary>

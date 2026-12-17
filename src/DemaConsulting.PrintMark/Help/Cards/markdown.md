@@ -55,7 +55,8 @@ an image, a heading, a fence, or a caption itself). The document [[#document]] u
 - Headings 1 to 6. A custom anchor is written `## Title {#custom-id}` and is not printed; see [[markdown/links]].
   Numbering is a setting of the project or theme (`heading-numbers`), not Markdown.
 - Paragraphs, soft line breaks (a space) and hard line breaks, emphasis, strong text, strikethrough, and inline code.
-- Bulleted and numbered lists, nested to any depth; a numbered list may start at any number.
+- Bulleted and numbered lists, nested up to {{nestingDepth}} levels (see [[limits]]); a numbered list may start at any
+  number.
 - Block quotations that hold other blocks, horizontal rules, and fenced or indented code, see [[markdown/code]].
 - Tables, figures, spans, and links: [[markdown/tables]], [[markdown/figures]], [[markdown/spans]],
   [[markdown/links]].
