@@ -2293,3 +2293,43 @@ sections:
           it were right.
         tests:
           - PrintMarkLibrary_FidelityPolish_WrongValues_AreReportedWithFileAndLine
+
+      - id: PrintMark-Lib-HelpCards
+        title: >-
+          The library shall carry help cards, embedded in its assembly and exposed as a help source and a validated
+          catalog with a closed vocabulary of tags, that explain how to write a project file, Markdown, themes, page
+          templates, metadata and fields, signatory blocks and signature anchors, revision histories, attachments, and
+          PDF/A output, how to import a Pandoc defaults file, how every diagnostic code arises and is fixed, and which
+          limits and file-access rules apply, and a host shall be able to compose them with cards of its own.
+        tags: [system]
+        justification: |
+          People and AI tools that have only the installed library must be able to learn how to write what it reads and
+          how to read what it reports, without leaving the package. The cards are the documentation that travels with
+          the library, and a host (the command-line tool, an editor, or an agent) serves them as they are.
+        children:
+          - PrintMark-PrintMarkHelp-Source
+          - PrintMark-PrintMarkHelp-Roots
+          - PrintMark-PrintMarkHelp-Tags
+          - PrintMark-PrintMarkHelp-Tokens
+          - PrintMark-PrintMarkHelp-Structure
+          - PrintMark-PrintMarkHelp-Composition
+          - PrintMark-PrintMarkHelp-ValidCards
+          - PrintMark-PrintMarkHelp-NoCommandLine
+        tests:
+          - PrintMarkLibrary_Help_Catalog_TeachesProjectsMarkdownAndDiagnostics
+          - PrintMarkLibrary_Help_HostCatalog_ComposesLibraryAndHostCards
+          - PrintMarkLibrary_Help_Cards_StateTheCodeValues
+
+      - id: PrintMark-Lib-HelpExamples
+        title: >-
+          The library shall keep its help cards true: the complete examples of the cards shall compile in strict mode
+          without an error or a warning, and every diagnostic code of the compiler shall be documented in the cards.
+        tags: [system]
+        justification: |
+          Help that disagrees with the compiler is worse than no help; compiling every example and comparing the
+          documented codes with the codes of the compiler lets the tests fail on a card that has fallen behind.
+        children:
+          - PrintMark-PrintMarkHelp-ErrorCodes
+          - PrintMark-PrintMarkHelp-Examples
+        tests:
+          - PrintMarkLibrary_Help_Examples_CompileThroughThePublicCompiler

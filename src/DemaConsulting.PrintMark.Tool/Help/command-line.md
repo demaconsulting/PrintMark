@@ -5,7 +5,8 @@ aliases:
   - options
   - flags
 tags:
-  - reference
+  - hosting
+  - file-access
 order: 2
 see-also:
   - getting-started

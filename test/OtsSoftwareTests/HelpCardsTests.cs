@@ -162,4 +162,62 @@ public class HelpCardsTests
         Assert.Equal(2, differing.Problems.Count);
         Assert.All(differing.Problems, problem => Assert.Equal(HelpSeverity.Error, problem.Severity));
     }
+
+    /// <summary>
+    ///     Proves that the cards of an imported library source and the overlays and cards of a host source are merged into
+    ///     one catalog, as the tool merges the cards of the PrintMark library with its own: the roots of the library come
+    ///     first, an overlay adds a command example and text to a library card without changing the rest of it, a card of
+    ///     the host links to a library card by its bare id, and the library source alone is still valid.
+    /// </summary>
+    [Fact]
+    public void HelpCards_Composition_ImportedLibrarySourceAndOverlay_AreMergedIntoOneCatalog()
+    {
+        // Arrange: a library source with a source example, a host that imports it and extends its card, and a root of its own
+        var library = HelpSource.FromFiles(
+            new Dictionary<string, string>
+            {
+                ["_source.md"] = "---\nname: lib\nschema: 2\n---\nA library.\n",
+                ["build.md"] =
+                    "---\ntitle: Build\nsummary: Build a project.\ntags:\n  - reference\n"
+                    + "examples:\n  - name: file\n    kind: source\n    language: yaml\n    save-as: lib.yaml\n"
+                    + "    description: A project file.\n    content: 'limit: 10'\n---\nWrite the project file.\n",
+            },
+            null);
+        var host = HelpSource.FromFiles(
+            new Dictionary<string, string>
+            {
+                ["_source.md"] = "---\nname: host\nschema: 2\n---\nA host.\n",
+                ["build.md"] =
+                    "---\nextends: build\nexamples:\n  - name: run\n    kind: command\n    language: shell\n"
+                    + "    description: Run the build.\n    content: '{{tool}} build lib.yaml'\n    expect: 'Built'\n---\nThe host runs it.\n",
+                ["start.md"] = "---\ntitle: Start\nsummary: Start here.\ntags:\n  - tutorial\n---\nFirst see [[build]].\n",
+            },
+            null).Imports(library);
+
+        // Act: add the library first and the host second, and run the command of the overlay
+        var catalog = HelpCatalog.Create(builder => builder
+            .AddSource(library)
+            .AddSource(host)
+            .TagVocabulary(Tags, Tags)
+            .ExpectedRoots(["build", "start"])
+            .ToolName(ToolName));
+        var report = HelpExampleRunner.Run(
+            catalog,
+            invocation => new HelpExampleOutcome(0, File.Exists(Path.Join(invocation.WorkingDirectory, "lib.yaml")) ? "Built" : "Missing"),
+            ToolName);
+        var libraryOnly = Record.Exception(() => HelpCardValidator.AssertValid(library));
+
+        // Assert: the roots keep the order of the sources, the overlay joined the example and the text of the library
+        // card, the command found the file that the library example saved, and the library is valid on its own
+        Assert.Equal(["build", "start"], catalog.Roots.Select(card => card.Id));
+        var build = catalog.Find("build")!;
+        Assert.Equal(["file", "run"], build.Examples.Select(example => example.Name));
+        Assert.Equal("lib", build.SourceName);
+        Assert.StartsWith("Write the project file.", build.Body, StringComparison.Ordinal);
+        Assert.Contains("The host runs it.", build.Body, StringComparison.Ordinal);
+        Assert.Equal("host", catalog.Find("start")!.SourceName);
+        Assert.True(report.Succeeded, string.Join("; ", report.Problems.Select(problem => problem.Message)));
+        Assert.Equal(1, report.CommandsRun);
+        Assert.Null(libraryOnly);
+    }
 }

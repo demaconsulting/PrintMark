@@ -50,7 +50,9 @@
 
   <!-- Runtime Dependencies: the library compiles the Markdown; FileScope is the file and path access of every file the
        tool reads or writes; HelpCards and TestResults serve the built-in help topics and the self-validation results
-       files. -->
+       files. The tool keeps its own direct HelpCards reference although the library has one: only a direct reference
+       embeds the cards of a project, and the tool has cards of its own (overlays and tool-only topics) next to the cards
+       that the library embeds. -->
   <ItemGroup>
     <PackageReference Include="DemaConsulting.FileScope" Version="0.1.0-beta.5" />
     <PackageReference Include="DemaConsulting.HelpCards" Version="0.1.0" />

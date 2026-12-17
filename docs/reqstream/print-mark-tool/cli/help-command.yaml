@@ -1,8 +1,8 @@
 ---
 # Software Unit Requirements for the HelpCommand Class
 #
-# The HelpCommand class answers the `printmark help` command from the help cards that are
-# embedded in the tool assembly. It is the only unit that uses the HelpCards library.
+# The HelpCommand class answers the `printmark help` command from the help cards of the PrintMark library and the help
+# cards that are embedded in the tool assembly. It is the only unit of the tool that uses the HelpCards library.
 
 sections:
   - title: PrintMarkTool Requirements
@@ -59,16 +59,44 @@ sections:
               - id: PrintMark-HelpCommand-ValidCards
                 title: >-
                   The HelpCommand class shall serve only help cards that pass validation with warnings treated as
-                  errors, with exactly the root topics `getting-started`, `command-line`, and `self-validation`, and
-                  with every card tagged with one of the purpose tags `tutorial`, `reference`, or `troubleshooting`.
+                  errors, with exactly the root topics of the library followed by `getting-started`, `command-line`, and
+                  `self-validation`, and with every card tagged with at least one scope tag of the closed vocabulary of
+                  the library and no tag outside it.
                 justification: |
-                  A defective card, a missing topic, or a card without a purpose would give users wrong
-                  or hard-to-find guidance. Validating the shipped catalog keeps the help correct before release.
+                  A defective card, a missing topic, or a card that no view can find would give users wrong or
+                  hard-to-find guidance. Validating the shipped catalog keeps the help correct before release.
                 children:
                   - PrintMark-OTS-HelpCards-Testing
                 tests:
                   - HelpCommand_CreateOptions_ShippedCatalog_PassesValidation
-                  - HelpCommand_CreateOptions_ShippedCatalog_HasExpectedTopicsAndPurposeTags
+                  - HelpCommand_CreateOptions_ShippedCatalog_HasLibraryAndToolRootsAndScopeTags
+
+              - id: PrintMark-HelpCommand-LibraryCards
+                title: >-
+                  The HelpCommand class shall serve the help cards of the PrintMark library together with its own: the
+                  cards of the tool that extend a library card shall add command examples and a command-line section to
+                  it without changing the rest of the card, and the topic of a library card shall print the library text
+                  and the command line of the tool.
+                justification: |
+                  The files that a user writes are explained once, in the library, and the tool adds only what is
+                  specific to the command line; copying the text would let the two fall apart.
+                children:
+                  - PrintMark-OTS-HelpCards-Library
+                tests:
+                  - HelpCommand_CreateOptions_ShippedCatalog_MergesLibraryCardsAndOverlays
+                  - HelpCommand_TryRun_LibraryTopic_PrintsTheCardWithToolOverlay
+
+              - id: PrintMark-HelpCommand-CommandExamples
+                title: >-
+                  The HelpCommand class shall serve help cards whose every command example gives the exit code and the
+                  output that the card states when it is run against the built tool.
+                justification: |
+                  A command that a card shows and that does not work misleads the reader; the runner of HelpCards proves
+                  every example of the library cards that the tool extends and of the cards of the tool.
+                children:
+                  - PrintMark-OTS-HelpCards-Examples
+                tests:
+                  - PrintMarkTool_HelpExamples_AllCommandExamples_GiveStatedResults
 
               - id: PrintMark-HelpCommand-LineWidth
                 title: The HelpCommand class shall print every help card in lines of at most 120 characters.

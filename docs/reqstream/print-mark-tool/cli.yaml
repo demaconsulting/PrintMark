@@ -477,7 +477,8 @@ sections:
               - CliSubsystem_ResultAliasFlow_ContextAndProgram_WritesResultsFile
 
           - id: PrintMark-Cli-HelpTopics
-            title: The Cli subsystem shall answer the `help` command from built-in help cards.
+            title: The Cli subsystem shall answer the `help` command from the built-in help cards of the library and the
+              tool.
             justification: |
               Users and AI agents need help topics with worked examples from the installed tool.
             children:
@@ -488,5 +489,7 @@ sections:
               - PrintMark-HelpCommand-Errors
               - PrintMark-HelpCommand-OtherArguments
               - PrintMark-HelpCommand-CardAccuracy
+              - PrintMark-HelpCommand-LibraryCards
+              - PrintMark-HelpCommand-CommandExamples
             tests:
               - CliSubsystem_HelpCommand_TopicRequested_PrintsTopic

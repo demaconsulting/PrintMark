@@ -65,7 +65,7 @@ internal static class MarkdownParser
     ///     Deepest block nesting that is converted; deeper content is dropped with a diagnostic so that hostile
     ///     input cannot exhaust the stack.
     /// </summary>
-    private const int MaxNestingDepth = 64;
+    internal const int MaxNestingDepth = 64;
 
     /// <summary>
     ///     The longest line of a table in characters for which the column widths follow the content; a table with a

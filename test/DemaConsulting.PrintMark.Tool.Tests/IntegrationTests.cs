@@ -518,6 +518,45 @@ public class IntegrationTests
     }
 
     /// <summary>
+    ///     Test that the topic of a library card prints the library text with the command line of the tool added.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_HelpTopic_LibraryCard_PrintsTheCard()
+    {
+        // Arrange: (none — constructor initializes _dllPath)
+
+        // Act: ask for a topic that the library owns and the tool extends with an overlay
+        var exitCode = Runner.Run(out var output, "dotnet", _dllPath, "help", "project/schema");
+        var overlayExit = Runner.Run(out var overlayOutput, "dotnet", _dllPath, "help", "files");
+
+        // Assert: the library text is printed, and the overlay adds the command-line section, without the banner
+        Assert.Equal(0, exitCode);
+        Assert.Contains("Project keys", output);
+        Assert.Contains("printmark: 1", output);
+        Assert.DoesNotContain("Copyright", output);
+        Assert.Equal(0, overlayExit);
+        Assert.Contains("Scope.Create", overlayOutput);
+        Assert.Contains("--file-access", overlayOutput);
+    }
+
+    /// <summary>
+    ///     Test that <c>help --search</c> finds the cards of the library by the words of their text.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_HelpSearch_LibraryWords_FindsTheCards()
+    {
+        // Arrange: (none — constructor initializes _dllPath)
+
+        // Act: search for words that only library cards hold
+        var exitCode = Runner.Run(out var output, "dotnet", _dllPath, "help", "--search", "pandoc defaults");
+
+        // Assert: the card is listed (the search prints a path with a space, as `project pandoc`), and there is no banner
+        Assert.Equal(0, exitCode);
+        Assert.Contains("Which Pandoc defaults keys", output);
+        Assert.DoesNotContain("Copyright", output);
+    }
+
+    /// <summary>
     ///     Test that <c>help &lt;topic&gt; --example</c> prints one worked example of the topic.
     /// </summary>
     [Fact]

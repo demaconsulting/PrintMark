@@ -58,7 +58,9 @@ PrintMark provides:
 - ♻️ **Reproducible and Verifiable**: The same input and options give the same bytes on one .NET runtime, and
   `printmark --validate --results validation.trx` saves TRX or JUnit results for CI
 - ⚠️ **Diagnostics, Not Failures**: Stable `PM` codes for every problem; HTML and footnotes fall back to readable text
-- 🖥️ **Tool and Library**: `printmark book.md -o book.pdf`, help cards for people and AI agents, and a documented API
+- 🖥️ **Tool and Library**: `printmark book.md -o book.pdf`, a documented API, and built-in help cards (`printmark help`,
+  and `PrintMarkHelp` in the library) that teach people and AI agents how to write projects, Markdown, and themes and
+  how to read every diagnostic
 - 🔄 **Modern .NET**: Works with .NET 10 and .NET 11 on Windows, Linux, and macOS
 - 🛡️ **Continuous Compliance**: CI generates evidence using [Continuous Compliance][link-continuous-compliance]
 
@@ -181,6 +183,24 @@ if (!project.HasErrors)
     CompileResult result = new PrintMarkCompiler().Compile(project, scope);
     Console.WriteLine($"{result.PageCount} pages");
 }
+```
+
+## Help for AI Tools
+
+The library embeds help cards that explain how to write a project file, the Markdown of a document, a theme, signatory
+blocks, and PDF/A output, and how to read every diagnostic code. The cards hold no command-line text, so any host can
+serve them: `printmark help` prints them with the command line added, and an editor or an AI agent reads them through
+`PrintMarkHelp`, which gives a ready `HelpCatalog` and a `HelpSource` to compose with the cards of your own:
+
+```csharp
+using DemaConsulting.HelpCards.Catalog;
+using DemaConsulting.PrintMark.Help;
+
+HelpCatalog catalog = PrintMarkHelp.Catalog;
+Console.WriteLine(catalog.Render(catalog.Find("project")!));
+
+// A view of only the cards about the Markdown that a document contains, leaving out the cards for hosts
+HelpCatalog markdown = catalog.Filter([HelpTags.Markdown], [HelpTags.Hosting]);
 ```
 
 ## API Reference

@@ -15,7 +15,8 @@ scenarios.
 The runtime OTS items of the library are consumed by it at run time and verified differently: by integration tests in
 the fixed repository-level project `test/OtsSoftwareTests/`, one test file per item, that use the item directly (not
 through the library) and prove the functionality the library relies on. The runtime OTS items of the tool (HelpCards and
-TestResults) are verified the same way by their own test files in `test/OtsSoftwareTests/` and, as integration evidence,
+TestResults; HelpCards also serves the help cards of the library) are verified the same way by their own test files in
+`test/OtsSoftwareTests/` and, as integration evidence,
 by the tool's own tests in `test/DemaConsulting.PrintMark.Tool.Tests/`, which use the real packages through the tool,
 in-process and through the built tool. Each item's verification document (`docs/verification/ots/{ots-name}.md`) maps
 its requirements to those tests.
@@ -27,7 +28,7 @@ its requirements to those tests.
 | Markdig | Integration tests that parse Markdown with Markdig directly (`MarkdigTests.cs`) |
 | YamlDotNet | Integration tests that parse YAML with YamlDotNet directly (`YamlDotNetTests.cs`) |
 | Liberation Fonts | Integration tests that load, measure, and embed the shipped fonts (`LiberationFontsTests.cs`) |
-| HelpCards | Package tests with in-memory cards (`HelpCardsTests.cs`) and tool tests with the embedded cards |
+| HelpCards | Package tests with in-memory cards (`HelpCardsTests.cs`), and library and tool tests of the cards |
 | TestResults | Package tests (`TestResultsTests.cs`) and tool tests of the TRX and JUnit files the tool writes |
 
 ## OTS Tools

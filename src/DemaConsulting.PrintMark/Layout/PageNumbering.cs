@@ -13,7 +13,7 @@ internal static class PageNumbering
     /// <summary>
     ///     The highest number that is written as a Roman numeral; above it the decimal digits are used.
     /// </summary>
-    private const int MaximumRoman = 3999;
+    internal const int MaximumRoman = 3999;
 
     /// <summary>
     ///     The Roman digits from the largest to the smallest, including the subtractive forms (900 is <c>cm</c>).

@@ -205,6 +205,46 @@ of its subclasses. A source file that does not exist throws `FileNotFoundExcepti
 throws an `UnauthorizedAccessException`, and a file that cannot be written throws an `IOException` or an
 `UnauthorizedAccessException`. A project with errors throws an `InvalidOperationException` when it is compiled.
 
+## Help Cards
+
+The library embeds the same help cards that `printmark help` prints, so an editor, an agent, or your own tool can serve
+them. The static class `PrintMarkHelp` (namespace `DemaConsulting.PrintMark.Help`) exposes them:
+
+| Member | Meaning |
+| ------------------------------- | ------------------------------------------------------------------------------ |
+| `PrintMarkHelp.Source` | The `HelpSource` of the cards, named `printmark-library`, to add to your own catalog |
+| `PrintMarkHelp.Catalog` | A ready `HelpCatalog` of the library cards alone; it is built once and shared |
+| `PrintMarkHelp.Configure(builder)` | Adds the source and the closed vocabulary of tags to the builder you own |
+| `PrintMarkHelp.RootIds` | The ids of the root topics, in the order a host lists them |
+| `HelpTags` | The closed vocabulary of tags, described below |
+
+The cards say nothing about a command line, so every host can serve them, and the numbers they state (the limits of the
+YAML reader, the nesting depth, and the like) are read from the constants of the code. The tags of `HelpTags` are the
+areas `markdown`, `project`, and `theme`, and the scopes `authoring`, `design`, `diagnostics`, `limits`, `hosting`, and
+`file-access`. Every card has a scope tag, so a
+host shows the cards that fit it by filtering on tags:
+
+```csharp
+using DemaConsulting.HelpCards.Catalog;
+using DemaConsulting.HelpCards.Loading;
+using DemaConsulting.PrintMark.Help;
+
+// The cards of the library alone
+HelpCatalog catalog = PrintMarkHelp.Catalog;
+Console.WriteLine(catalog.Render(catalog.Find("errors/codes")!));
+
+// A view without the cards about what a host controls
+HelpCatalog authoring = catalog.Filter([HelpTags.Authoring], [HelpTags.Hosting]);
+
+// The cards of the library next to the cards of your own, which can link to a library card by its id
+HelpSource mine = HelpSource.FromAssembly(typeof(Program).Assembly).Imports(PrintMarkHelp.Source);
+HelpCatalog both = HelpCatalog.Create(builder => PrintMarkHelp.Configure(builder).AddSource(mine));
+```
+
+A card of yours may extend a library card with an overlay (`extends: project`), as the `printmark` tool does to add its
+command line. The complete examples in the cards are compiled by the tests of the library, so what the cards show is
+what the compiler accepts.
+
 ## Thread Safety
 
 A `PrintMarkCompiler` and its options are immutable. One instance is safe to use from several threads at once, and every

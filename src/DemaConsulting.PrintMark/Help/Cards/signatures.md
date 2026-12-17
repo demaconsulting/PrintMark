@@ -1,0 +1,101 @@
+---
+title: Signatures
+summary: Signatory blocks, DocuSign anchors, signature fields, and layouts.
+tags:
+  - authoring
+  - design
+  - project
+  - theme
+see-also:
+  - project/parts
+  - metadata/fields
+  - theme/layers
+  - pdfa
+  - errors/codes
+examples:
+  - name: project
+    kind: source
+    language: yaml
+    save-as: printmark.yaml
+    description: A project with a signatory part for authors and approvers, with the signers in the metadata.
+    content: |
+      printmark: 1
+      strict: true
+      theme: [sign.theme.yaml]
+      metadata:
+        title: Release Approval
+        author: [{name: Ada Quill, role: Author, company: Quill Ltd}]
+        approver: [{name: Sam Reed, role: Manager, company: Quill Ltd}, B. Editor]
+      parts:
+        - {id: body, files: [release.markdown]}
+        - {id: sign, kind: signatories, groups: [authors, approvers], signature-fields: true, start: next}
+  - name: theme
+    kind: source
+    language: yaml
+    save-as: sign.theme.yaml
+    description: A stacked layout with DocuSign anchors; single quotes keep the backslashes.
+    content: |
+      printmark-theme: 1
+      signatories:
+        title: Approvals
+        layout: stacked
+        rows: ["{signature-line:44ch} {date-line:120pt}", "{name}", "{role}"]
+        signer-gap: 18
+        anchors: {enabled: true, signature: '\s{n}\', date: '\d{n}\', size: 3}
+  - name: release
+    kind: source
+    language: markdown
+    save-as: release.markdown
+    description: The text that the signers approve.
+    content: |
+      # Release Approval
+
+      Release 2.4 is approved for production.
+---
+A `signatories` part prints a heading and, for each group, a block for the signers: lines to sign and date, and the
+names. The signers are not in the part but in the metadata, so one list can serve the PDF information and the
+block. The project [[#project]] shows the part and the signers, [[#theme]] styles it, and
+[[#release]] is the document.
+
+## The part
+
+The keys are the page keys of [[project/parts]], `title` (default `Signatures`), `groups`, `anchors`,
+`signature-fields`, and `toc`; the heading has the destination `part:<id>`. `groups` names groups of the theme; the
+default groups are:
+
+| Group id | Metadata key | When it has no signer |
+| --- | --- | --- |
+| `authors` | `author` | The text `N/A` |
+| `reviewers` | `reviewer` | Left out |
+| `approvers` | `approver` | The text `N/A` |
+
+A signer is a text (the name) or a map with `name`, `role`, `company`, and any key that a column or row reads.
+Another entry is left out with `PM0032`. Signers are numbered across all groups in the order of the groups, which
+is the `{n}` of the anchors and the fields.
+
+## Theme keys
+
+`signatories` in the theme has `title`, `groups` (`id`, `key`, `heading`, `empty`, `show-empty`), `columns`
+(`field`, `header`, `width`, `align`; default `name`, `role`, `company`, `signature`, `date`), `layout` (`table`,
+default, or `stacked`), `rows` (1 to {{maxSignatoryRows}} templates), `row-style`, `signer-gap`, `row-gap`,
+`row-height` (34), `line` (`color`, `width`, `inset`, `bottom-gap`, `style`, `length`, `drop`), and `empty-text`.
+A stacked row may hold `{signature-line}`, `{date-line}`, a width as in `{signature-line:44ch}` or
+`{date-line:120pt}`, and `{name}`, `{role}`, and `{company}`. The page layer of the same kind has no fields, see
+[[theme/layers]].
+
+## DocuSign anchors and signature fields
+
+- `anchors` writes invisible text that DocuSign finds: `signature` (default `\s{n}\`) and `date` (`\d{n}\`), also
+  with `{group}` and `{index}`; the `color` is white, the `size` 3 points (0.5 to 72), and `offset-x`, `offset-y`
+  are 0 (-200 to 200). `date: none` writes no date anchor. Write the backslashes in single quotes.
+- `signature-fields` (`enabled`, `name` default `Signature{n}`, `height` 1 to 200, default 22) adds an empty
+  signature field at the first signature line of each signer. On the part both keys are `true` or `false`, and the
+  part beats the theme.
+
+## Diagnostics
+
+- `PM0032`: a signer that is neither a name nor a map, a style that is not defined, a duplicate field name (the
+  field is left out), or a stacked row wider than the block.
+- `PM0032` is an error when a PDF/A level is set and the file has empty signature fields: they have no
+  appearance, so the file is written without the PDF/A claim. See [[pdfa]].
+- `PM0022`: signer rows of a page layer do not fit its box.

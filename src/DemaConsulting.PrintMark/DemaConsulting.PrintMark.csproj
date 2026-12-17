@@ -79,17 +79,30 @@ foreach (var diagnostic in result.Diagnostics)
 }
 ```
 
-Where to start: `PrintMarkCompiler` (compiles `MarkdownSource` values to a PDF file), `CompileOptions` (title, metadata, language, `PageSize`, justification, heading numbers, creation date), `CompileResult` (the page count and the `Diagnostic` values found), and `DiagnosticSeverity` (how serious a diagnostic is). Files are read and written only through a `Scope` of DemaConsulting.FileScope that you create and own (`Scope.Trusted()` for the behavior of a command-line tool, or `Scope.Create` with a link mode and roots for a boundary).</ApiMarkLibraryDescription>
+Where to start: `PrintMarkCompiler` (compiles `MarkdownSource` values to a PDF file), `CompileOptions` (title, metadata, language, `PageSize`, justification, heading numbers, creation date), `CompileResult` (the page count and the `Diagnostic` values found), and `DiagnosticSeverity` (how serious a diagnostic is). Files are read and written only through a `Scope` of DemaConsulting.FileScope that you create and own (`Scope.Trusted()` for the behavior of a command-line tool, or `Scope.Create` with a link mode and roots for a boundary).
+
+Help for people and AI tools: `PrintMarkHelp` (namespace `DemaConsulting.PrintMark.Help`) serves embedded help cards, as a `HelpSource` to compose into your own catalog or as a ready `HelpCatalog`, that explain how to write a project file, Markdown, themes, signatures, and how to read every diagnostic code.</ApiMarkLibraryDescription>
     <ApiMarkEnforceDocs>Public</ApiMarkEnforceDocs>
     <ApiMarkEnforceDocsSeverity>Error</ApiMarkEnforceDocsSeverity>
+  </PropertyGroup>
+
+  <!-- Help Cards: the library embeds Markdown help cards (how to write projects, Markdown, themes, signatures, and how to
+       read the diagnostics) that hosts and AI tools read through PrintMarkHelp. The HelpCards build files embed the cards
+       folder as resources named DemaConsulting.PrintMark.Help/{path}, which is the default prefix of the assembly. The
+       cards sit in Help\Cards because the Help folder also holds the C# of the unit. -->
+  <PropertyGroup>
+    <HelpCardsDirectory>Help\Cards</HelpCardsDirectory>
   </PropertyGroup>
 
   <!-- Runtime Dependencies: Markdig parses the Markdown source; DemaConsulting.PdfKit.Core (a prerelease, so
        this package can only be released as a prerelease while PdfKit is) writes the tagged PDF output;
        DemaConsulting.FileScope (also a prerelease) gives every file the library touches the scope and link policy of
-       the caller (its Scope type is part of the public API). -->
+       the caller (its Scope type is part of the public API); DemaConsulting.HelpCards serves the help cards of the
+       library (the public PrintMarkHelp exposes its HelpSource and HelpCatalog types, so it is a normal dependency and
+       never PrivateAssets; the reference must be direct, because only a direct reference embeds the cards). -->
   <ItemGroup>
     <PackageReference Include="Markdig" Version="1.6.0" />
+    <PackageReference Include="DemaConsulting.HelpCards" Version="0.1.0" />
     <PackageReference Include="DemaConsulting.PdfKit.Core" Version="0.1.0-beta.9" />
     <PackageReference Include="DemaConsulting.PdfKit.Signing" Version="0.1.0-beta.9" />
     <PackageReference Include="DemaConsulting.FileScope" Version="0.1.0-beta.5" />

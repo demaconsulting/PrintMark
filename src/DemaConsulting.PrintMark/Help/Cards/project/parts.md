@@ -1,0 +1,92 @@
+---
+title: Parts
+summary: The kinds of parts of a document and the keys of each kind.
+tags:
+  - authoring
+  - project
+see-also:
+  - project/schema
+  - markdown
+  - errors/codes
+examples:
+  - name: project
+    kind: source
+    language: yaml
+    save-as: printmark.yaml
+    description: A project with a cover, a contents page, a list of tables, and two chapters that each start a page.
+    content: |
+      printmark: 1
+      strict: true
+      metadata:
+        title: Pump Manual
+        author: A. Writer
+      parts:
+        - {id: cover, kind: cover}
+        - {id: contents, kind: toc, title: Contents, depth: 2, start: next}
+        - {id: tables, kind: list-of-tables, title: Tables}
+        - id: chapters
+          files: [setup.markdown, repair.markdown]
+          each-file: true
+          start: next
+  - name: setup
+    kind: source
+    language: markdown
+    save-as: setup.markdown
+    description: The first chapter file; it has a captioned table.
+    content: |
+      # Setup
+
+      Mount the pump on a flat base.
+
+      | Step | Torque |
+      |---|---|
+      | Base bolts | 20 Nm |
+
+      Table: Bolt torques
+  - name: repair
+    kind: source
+    language: markdown
+    save-as: repair.markdown
+    description: The second chapter file.
+    content: |
+      # Repair
+
+      Replace worn seals every year.
+---
+A document is a list of parts. Each part has a `kind`, an `id` (a part without one is named `part-N`, and ids are
+unique), and keys that depend on its kind; a key that is valid only for another kind is a `PM0012` error, and an
+unknown key is `PM0013`. A document needs at least one `content` part.
+
+## Kinds and their keys
+
+The page keys are `template`, `first-template`, `start`, `run`, and `restart`.
+
+| Kind | Keys besides `id` and `kind` |
+| --- | --- |
+| `content` (default) | The page keys, and `files`, `each-file`, `numbered`, `toc` |
+| `cover`, `back-cover` | `template` and `run` only |
+| `toc` | The page keys, `title`, and `depth` |
+| `list-of-figures`, `list-of-tables` | The page keys and `title` |
+| `signatories` | The page keys, `title`, `groups`, `anchors`, `signature-fields`, `toc` |
+| `revisions` | The page keys, `title`, and `toc` |
+
+## Values and defaults
+
+- `files`: paths or patterns, required for a `content` part. With `each-file: true` (default `false`) every file
+  becomes its own part with the ids `{id}-1`, `{id}-2`, and so on; `restart` then applies to the first file only.
+- `start`: `any` (default), `next` (a new page), `recto` (a right-hand page), or `verso` (a left-hand page).
+- `run`: the page run to join (default `main`); `restart: true` (default `false`) starts the numbering again.
+- `numbered`: `false` leaves the headings of a content part unnumbered (default `true`).
+- `toc`: `false` leaves the part out of the contents but keeps its bookmarks (default `true`); cover, back-cover,
+  contents, and list parts cannot have it.
+- `depth` (contents parts only): 1 to 6; the order is the part, then the project `toc`, then the theme, default 3.
+- `template`, `first-template`: names of page templates of the theme; an undefined name is `PM0023`, and a first-page
+  template whose content width differs from the part template is `PM0021`.
+- `title`: the heading of a contents, list, signatory, or revision part.
+
+## Generated parts
+
+The contents and the lists hold only what the document has: headings up to the depth, and captioned figures and
+tables. An empty one is reported as `PM0030` information. Signatory blocks and revision histories are generated from
+metadata; the example [[#project]] needs no theme, and the chapter files are [[#setup]] and
+[[#repair]].

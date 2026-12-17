@@ -819,7 +819,7 @@ internal sealed class ThemeBinder
     /// <summary>
     ///     The most row templates that one signer block may have.
     /// </summary>
-    private const int MaxSignatoryRows = 8;
+    internal const int MaxSignatoryRows = 8;
 
     /// <summary>
     ///     The largest <c>signer-gap</c> in points.

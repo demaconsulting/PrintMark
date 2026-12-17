@@ -13,7 +13,7 @@ internal sealed partial class BlockLayouter
     /// <summary>
     ///     The smallest size in points that a code block with <c>wrap=false</c> is shrunk to before its lines wrap after all.
     /// </summary>
-    private const double SmallestShrunkSize = 6;
+    internal const double SmallestShrunkSize = 6;
 
     /// <summary>
     ///     Width in points of the bar along the left side of an admonition box.

@@ -23,6 +23,7 @@ includes:
   - docs/reqstream/print-mark-library/navigation/anchor-slug.yaml
   - docs/reqstream/print-mark-library/navigation/link-targets.yaml
   - docs/reqstream/print-mark-library/code-highlighter.yaml
+  - docs/reqstream/print-mark-library/print-mark-help.yaml
   - docs/reqstream/print-mark-library/theming.yaml
   - docs/reqstream/print-mark-library/theming/theme.yaml
   - docs/reqstream/print-mark-library/theming/built-in-theme.yaml

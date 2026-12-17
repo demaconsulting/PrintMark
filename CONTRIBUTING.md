@@ -203,6 +203,44 @@ spell-checking failure. Doing so defeats the purpose of spell-checking and reduc
   correctly, raise a **proposal** (e.g. comment in a pull request) explaining why the word should be added. The
   proposal must be reviewed and approved before the word is added to the list.
 
+### Help Cards
+
+PrintMark ships help cards: Markdown files with a small block of front matter that people and AI tools read, embedded in
+the assemblies by the HelpCards package. The cards of the library are in `src/DemaConsulting.PrintMark/Help/Cards/`
+(`_source.md` names the source `printmark-library` and lists the root topics), and the cards of the tool are in
+`src/DemaConsulting.PrintMark.Tool/Help/` (the source `printmark-tool`). The unit is described in
+`docs/design/print-mark-library/print-mark-help.md`; read it before you add a card.
+
+- **One card, one file.** The path is the id: `markdown/tables.md` is the card `markdown/tables`, a child of `markdown`.
+  File names are lower-case letters, digits, and single hyphens. A root card that has children lists them in `children`,
+  and a root card is also added to `PrintMarkHelp.RootIds` and to `children` of `_source.md` (the test compares them).
+- **Front matter.** `title`, a `summary` (at most 100 characters; 80 for a root card), `tags`, `see-also` (every id must
+  exist), and `examples`. Tags come from the closed vocabulary in `HelpTags`: every card needs a scope tag (`authoring`,
+  `design`, `diagnostics`, `limits`, `hosting`, `file-access`), and the cards of a tree carry the area tag of their root
+  (`markdown`, `project`, `theme`).
+- **Body.** No level-one heading, a language on every fenced block, and lines of at most 120 columns after the links
+  have been expanded (leave room: a link prints as the words that name its target). A card has at most 6000 characters,
+  and a root card with children at most 3500, because it is an index page; the overlay of the tool counts too. Use US
+  spelling, and write the sections in the order purpose, keys or syntax, defaults, diagnostics, and links.
+- **No command line in a library card.** The cards of the library never use the name of the tool as a command, never
+  write an option such as `--strict`, and never have an example of the kind `command`; a test enforces it. The file
+  names `printmark.yaml`, the key `printmark: 1`, and `printmark-theme` are allowed. Commands belong to the overlay
+  cards of the tool (`extends: <library card id>` with `command` examples that state their `exit` and `expect`, and a
+  `## Command line` section), which the test of the tool runs against the built tool.
+- **Examples compile.** A card that shows files has examples of the kind `source` with inline `content` and a `save-as`
+  name: the complete project, theme, and Markdown files of the card, which must compile in strict mode with no warning
+  (the test compiles every card). A fragment is a `snippet`. A saved file cannot end in `.md`, so name Markdown files
+  `.markdown`. Do not use `{{` in an example without `tokens: false`; write `\{{` in a body for a literal `{{`.
+- **Numbers come from the code.** A limit that a card states is a token (`{{yamlMaxChars}}`) whose value is read from
+  the constant in `PrintMarkHelp.Tokens`; add the token there (and make the constant `internal`) instead of typing the
+  number.
+- **Keep the cards true.** A change to a key, a default, or a limit changes the card that describes it in the same pull
+  request. A new diagnostic code needs a row in the card `errors/codes` (a test compares the card with the codes of the
+  compiler), and a card that names a code must name a code that exists.
+
+Run the help tests with `dotnet test --project test/DemaConsulting.PrintMark.Tests --filter-namespace "*Tests.Help"` and
+the tests of the tool for the overlays; both are part of `pwsh ./build.ps1 -All`.
+
 ## Quality Checks
 
 Before submitting a pull request, ensure all quality checks pass.

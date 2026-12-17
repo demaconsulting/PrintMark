@@ -3,6 +3,7 @@ package PrintMarkLibrary {
     public import PrintMarkLibrary_MarkdownParser::*;
     public import PrintMarkLibrary_DocumentModel::*;
     public import PrintMarkLibrary_CodeHighlighter::*;
+    public import PrintMarkLibrary_PrintMarkHelp::*;
     public import PrintMarkLibrary_ProjectSubsystem::*;
     public import PrintMarkLibrary_NavigationSubsystem::*;
     public import PrintMarkLibrary_ThemingSubsystem::*;
@@ -28,6 +29,7 @@ package PrintMarkLibrary {
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryTextFidelityTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryFidelityPolishTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryLayoutTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryHelpTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/PdfReadback.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/SignatoryTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/SignatureFieldTests.cs");
@@ -40,6 +42,7 @@ package PrintMarkLibrary {
         part markdownParser : MarkdownParser;
         part documentModel : DocumentModel;
         part codeHighlighter : CodeHighlighter;
+        part printMarkHelp : PrintMarkHelp;
         part project : ProjectSubsystem;
         part navigation : NavigationSubsystem;
         part theming : ThemingSubsystem;
@@ -49,6 +52,7 @@ package PrintMarkLibrary {
         // Runtime OTS items and Shared Packages are parts of the system only
         part markdig : Markdig;
         part yamlDotNet : YamlDotNet;
+        part helpCards : HelpCards;
         part liberationFonts : LiberationFonts;
         part pdfKit : PdfKit;
         part fileScope : FileScope;

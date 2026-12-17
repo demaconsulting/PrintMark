@@ -4,10 +4,11 @@ summary: Prove that the installed tool works, and save the evidence as test resu
 aliases:
   - validate
 tags:
-  - reference
+  - hosting
 order: 3
 see-also:
   - command-line
+  - errors
 examples:
   - name: run
     kind: command

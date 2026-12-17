@@ -1,0 +1,77 @@
+---
+title: Links
+summary: External and relative links, links between files, anchors, and strict mode.
+tags:
+  - authoring
+  - markdown
+see-also:
+  - markdown
+  - project/schema
+  - errors/strict
+examples:
+  - name: project
+    kind: source
+    language: yaml
+    save-as: printmark.yaml
+    description: A strict project of two files with a contents page and a base address for files outside the document.
+    content: |
+      printmark: 1
+      strict: true
+      link-base-url: https://example.com/docs/
+      metadata: {title: Two Chapters}
+      heading-numbers: {enabled: true}
+      parts:
+        - {id: contents, kind: toc, title: Contents, depth: 2}
+        - {id: body, files: [alpha.markdown, beta.markdown], start: next}
+  - name: alpha
+    kind: source
+    language: markdown
+    save-as: alpha.markdown
+    description: The first file; it links to a heading and a file of the document and to a file outside it.
+    content: |
+      # Alpha
+
+      See [Storage](beta.markdown#storage), the [whole chapter](beta.markdown), and [Setup](#setup-steps).
+      Further reading is in [the extras](extras.markdown) and on the [web](https://example.com).
+
+      ## Setup Steps
+
+      Text.
+  - name: beta
+    kind: source
+    language: markdown
+    save-as: beta.markdown
+    description: The second file; it links back to a heading of the first.
+    content: |
+      # Beta
+
+      ## Storage
+
+      Back to [Alpha](alpha.markdown#setup-steps).
+---
+A link is `[text](target)`; autolinks and bare addresses are links too. The project [[#project]] shows each
+kind with the files [[#alpha]] and [[#beta]].
+
+## Targets
+
+- An `http`, `https`, or `mailto` address is an external link.
+- A heading of the same file: `#setup-steps`.
+- A file of the document, optionally with a heading: `beta.markdown#storage`. A file without a heading name links
+  to its first heading. The path is relative to the file that holds the link, and a `?query` is dropped.
+- A file outside the document: the project key `link-base-url` plus the relative path and the heading, which makes a web
+  address. Without `link-base-url` it is `PM0006`.
+- An empty target, one with another scheme, one that starts with `/` or `\`, or a drive letter is `PM0006`.
+
+## Anchors
+
+A heading anchor is its text in lower case: letters, digits, `_`, and `-` are kept, spaces and tabs become `-`, and
+anything else is dropped. Runs of `-` are not merged, and an empty result is `heading`. A repeated anchor gets
+`-1`, `-2`, and so on in document order. A custom `{#id}` replaces the anchor, and the automatic one still works as
+an alias. A heading is found by its exact anchor, then by the automatic anchor, then ignoring case.
+
+## Diagnostics
+
+- `PM0006` (warning): the target cannot be linked; the text is written without a link.
+- `PM0028` (warning): the heading does not exist, or the file has no heading to link to.
+- Both are errors when the project is strict, so a build that must have working links sets `strict: true`.
+- `PM0010` (warning): a link could not be written into the PDF because its destination or address is not valid.

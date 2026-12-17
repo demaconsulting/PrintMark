@@ -535,6 +535,8 @@ sections:
           - PrintMark-Cli-HelpTopics
         tests:
           - PrintMarkTool_HelpTopics_HelpVerb_ListsTopics
+          - PrintMarkTool_HelpTopic_LibraryCard_PrintsTheCard
+          - PrintMarkTool_HelpSearch_LibraryWords_FindsTheCards
 
       - id: PrintMark-Tool-HelpUnknownTopic
         title: >-

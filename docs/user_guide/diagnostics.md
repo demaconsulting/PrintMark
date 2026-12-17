@@ -2,7 +2,8 @@
 
 PrintMark never fails because of what a Markdown file says. A construct that it cannot render is replaced by readable
 text, and a problem in a project or theme is reported with the file and the line. Every report is a diagnostic with a
-severity, a stable code, a message, and, where it applies, the source file and the line.
+severity, a stable code, a message, and, where it applies, the source file and the line. `printmark help errors/codes`
+prints the table of every code with its cause and its fix, and the library serves the same card as `errors/codes`.
 
 ## Severities
 

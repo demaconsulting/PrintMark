@@ -1,8 +1,8 @@
 ---
 # HelpCards OTS Software Requirements
 #
-# Requirements for the DemaConsulting.HelpCards library, which serves the built-in help
-# of the tool from Markdown help cards embedded in the tool assembly.
+# Requirements for the DemaConsulting.HelpCards library, which serves the built-in help of the library and of the tool
+# from Markdown help cards embedded in their assemblies.
 
 sections:
   - title: OTS Software Requirements
@@ -23,17 +23,31 @@ sections:
               - HelpCommand_TryRun_HelpVerb_PrintsTopicIndexAndReturnsZero
               - PrintMarkTool_HelpTopics_HelpVerb_ListsTopics
 
+          - id: PrintMark-OTS-HelpCards-Library
+            title: >-
+              HelpCards shall merge the cards of a library source that a host source imports with the overlay cards and
+              the cards of the host into one catalog, in the order in which the sources were added.
+            justification: |
+              The PrintMark library ships help cards of its own, and the tool adds the command line to them with overlay
+              cards; the package must compose the two without copying a card, and must give the same result for a
+              host that composes them differently.
+            tags: [ots]
+            tests:
+              - HelpCards_Composition_ImportedLibrarySourceAndOverlay_AreMergedIntoOneCatalog
+              - PrintMarkHelp_HostSource_OverlayAndOwnCardAreLayeredOnLibraryCards
+
           - id: PrintMark-OTS-HelpCards-Testing
             title: >-
               HelpCards shall report defects in help cards (such as invalid structure, tags, or links) to the tests
-              of a tool.
+              of a library and of a tool.
             justification: |
-              Help that disagrees with the tool is worse than no help. The validator of the package lets the test
-              suite fail on a defective card instead of shipping it.
+              Help that disagrees with the product is worse than no help. The validator of the package lets the test
+              suites of the library and of the tool fail on a defective card instead of shipping it.
             tags: [ots]
             tests:
               - HelpCards_Validator_DefectiveCard_IsReportedAsAnError
               - HelpCommand_CreateOptions_ShippedCatalog_PassesValidation
+              - PrintMarkHelp_LibraryCards_PassTheStrictValidation
 
           - id: PrintMark-OTS-HelpCards-Examples
             title: >-

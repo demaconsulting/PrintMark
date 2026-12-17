@@ -18,6 +18,9 @@ PrintMarkLibrary is a pipeline of independent stages that communicate only throu
   options, and admonitions), replacing every construct that cannot be rendered by readable text and a diagnostic.
 - **DocumentModel (unit)**: the format-independent description of a document (blocks and inlines).
 - **CodeHighlighter (unit)**: the dependency-free scanner that splits code into colored tokens for the layout.
+- **PrintMarkHelp (unit)**: the help of the library, embedded Markdown help cards with a closed vocabulary of tags
+  (`PrintMarkHelp` and `HelpTags`) that explain how to write projects, Markdown, and themes and how to read every
+  diagnostic. It is not a stage of the pipeline; it never compiles anything, and a host serves its cards.
 - **Project (subsystem)**: describes one document as a project: a native project file or a Pandoc defaults file is read
   through the file scope of the caller (`YamlReader`, `ProjectFile`, `ProjectLoader`, `PandocImport`), with the
   metadata of the document resolved by precedence (`DocumentMetadata`). Every mistake in the project files is a
@@ -39,7 +42,8 @@ PrintMarkLibrary is a pipeline of independent stages that communicate only throu
 
 The public types of the system are `PrintMarkCompiler`, `CompileOptions`, `CompileResult`, `MarkdownSource`,
 `Diagnostic`, `DiagnosticSeverity`, `PageSize`, `PdfALevel`, `PrintMarkProject`, and `ProjectOverrides`, all described
-by *Compiler Design*. Every other type is internal, so that the model, theme, and the stages can evolve without an API
+by *Compiler Design*, and `PrintMarkHelp` and `HelpTags`, described by *PrintMarkHelp Design*. Every other type is
+internal, so that the model, theme, and the stages can evolve without an API
 commitment. Each source file of the system is described by the design document of the unit that owns it. Layout only
 reads the document model and the theme, and rendering only reads the layout, which is why those are plain immutable
 values.
@@ -76,6 +80,11 @@ values.
 - **`DiagnosticSeverity`** (outbound, enumeration `Info`, `Warning`, `Error`): ordered from least to most serious.
 - **`PageSize`** (inbound, enumeration `Letter`, `A4`): only the listed values are supported.
 - **`PdfALevel`** (inbound, enumeration `None`, `A3a`, `A3b`, `A3u`): the PDF/A-3 conformance level to write.
+- **`PrintMarkHelp`** and **`HelpTags`** (outbound, static classes): `PrintMarkHelp.Source` is the `HelpSource` of the
+  help cards that are embedded in the assembly, `PrintMarkHelp.Catalog` is a ready, immutable `HelpCatalog` of them,
+  `PrintMarkHelp.Configure(builder)` adds the source and the closed tag vocabulary to the catalog builder of a host, and
+  `HelpTags` lists the tags. Reading them performs no file access and no compilation, and they are safe to use from
+  several threads.
 - **PDF file** (outbound): a tagged PDF file with embedded font subsets, the title, language, and metadata that were
   asked for, bookmarks, named destinations, page labels, and optionally PDF/A-3 identification, attachments, and empty
   signature fields, and no date unless one was given (the exception is PDF/A and attachments, which record the date of
@@ -91,9 +100,13 @@ and the other public types make no further promise.
 
 ## Dependencies
 
-PrintMarkLibrary has six runtime dependencies and one bundled data set, each described in its own document:
+PrintMarkLibrary has seven runtime dependencies and one bundled data set, each described in its own document:
 
 - **Markdig** (runtime OTS): parses Markdown; see *Markdig Integration Design* (`docs/design/ots/markdig.md`).
+- **HelpCards** (runtime OTS): loads the help cards that are embedded in the assembly and serves them as a source and a
+  catalog (the `PrintMarkHelp` unit); the library references the package directly because only a direct reference
+  embeds the cards, and its public API exposes the types of the package; see *HelpCards Integration Design*
+  (`docs/design/ots/help-cards.md`).
 - **YamlDotNet** (runtime OTS): parses the YAML of project files, Pandoc defaults, and themes into events that the
   project reader turns into a tree; see *YamlDotNet Integration Design* (`docs/design/ots/yaml-dot-net.md`).
 - **Liberation Fonts** (runtime OTS): the bundled typefaces that the default theme names, shipped unmodified inside the

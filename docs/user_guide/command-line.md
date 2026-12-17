@@ -213,12 +213,18 @@ The `help` command prints help topics with worked examples:
 ```bash
 printmark help
 printmark help command-line
+printmark help project/schema
+printmark help errors/codes
 printmark help --search "file access"
 ```
 
-The topics are `getting-started`, `command-line`, and `self-validation`. `help` is a command, not an option: it must be
-the first argument, and `--silent` and `--log` do not apply to it. An unknown topic exits with code 1. The help command
-accepts these options:
+The topics about the files that you write come from the PrintMark library and are `project`, `metadata`, `markdown`,
+`navigation`, `theme`, `signatures`, `revisions`, `attachments`, `pdfa`, `errors`, `limits`, and `files`; most have
+subtopics, such as `project/schema`, `markdown/tables`, and `errors/codes` (every diagnostic code). Where the tool
+controls what a topic describes, the topic also prints the command line, such as `--project` or `--pdfa`. The topics
+`getting-started`, `command-line`, and `self-validation` are about the tool itself. `help` is a command, not an option:
+it must be the first argument, and `--silent` and `--log` do not apply to it. An unknown topic exits with code 1. The
+help command accepts these options:
 
 | Option | Meaning |
 | ------------------------- | --------------------------------------------------------------------------------- |

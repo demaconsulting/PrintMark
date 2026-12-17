@@ -22,6 +22,7 @@ using System.Text.RegularExpressions;
 using DemaConsulting.HelpCards.Catalog;
 using DemaConsulting.HelpCards.Integration;
 using DemaConsulting.HelpCards.Testing;
+using DemaConsulting.PrintMark.Help;
 using DemaConsulting.PrintMark.Tool.Cli;
 
 namespace DemaConsulting.PrintMark.Tool.Tests.Cli;
@@ -92,7 +93,7 @@ public class HelpCommandTests
 
     /// <summary>
     ///     Test that the shipped catalog passes validation with warnings treated as errors; the
-    ///     validation covers the expected topics, the purpose tags, and the command examples.
+    ///     validation covers the expected topics, the tag vocabulary, and the command examples.
     /// </summary>
     [Fact]
     public void HelpCommand_CreateOptions_ShippedCatalog_PassesValidation()
@@ -219,7 +220,10 @@ public class HelpCommandTests
         Assert.Equal(1, exitCode);
         Assert.Equal(string.Empty, output.ToString());
         Assert.Contains("no-such-topic", error.ToString());
-        Assert.Contains("getting-started", error.ToString());
+
+        // The list of known topics is cut after ten, so it names the first topics and points to the full list
+        Assert.Contains("project", error.ToString());
+        Assert.Contains("printmark help", error.ToString());
     }
 
     /// <summary>
@@ -294,24 +298,88 @@ public class HelpCommandTests
     }
 
     /// <summary>
-    ///     Test that the shipped catalog lists exactly the expected topics with their purpose tags.
+    ///     Test that the shipped catalog lists exactly the library roots followed by the three tool topics, and that every
+    ///     card carries a scope tag of the closed vocabulary of the library and no tag outside it.
     /// </summary>
     [Fact]
-    public void HelpCommand_CreateOptions_ShippedCatalog_HasExpectedTopicsAndPurposeTags()
+    public void HelpCommand_CreateOptions_ShippedCatalog_HasLibraryAndToolRootsAndScopeTags()
     {
         // Arrange: the catalog the tool ships
         var catalog = HelpCatalog.Create(HelpCommand.CreateOptions().GetCatalogConfiguration());
 
-        // Act: read the root topics, in order, with their tags
-        var roots = catalog.Cards.Where(card => HelpCommand.RootCardIds.Contains(card.Id)).ToList();
+        // Act: read the root topics, in order
+        var roots = catalog.Roots.Select(card => card.Id).ToList();
 
-        // Assert: the three topics are there, each with one of the purpose tags and no other tag
-        Assert.Equal(HelpCommand.RootCardIds.Order(StringComparer.Ordinal), roots.Select(card => card.Id).Order(StringComparer.Ordinal));
+        // Assert: the library roots come first, then the tool topics, and the constant is the same list
+        Assert.Equal(HelpCommand.RootCardIds, roots);
+        Assert.Equal([.. PrintMarkHelp.RootIds, "getting-started", "command-line", "self-validation"], roots);
         Assert.All(catalog.Cards, card =>
         {
-            Assert.NotEmpty(card.Tags);
-            Assert.All(card.Tags, tag => Assert.Contains(tag, new[] { "tutorial", "reference", "troubleshooting" }));
+            Assert.Contains(card.Tags, tag => HelpTags.ScopeTags.Contains(tag));
+            Assert.All(card.Tags, tag => Assert.Contains(tag, HelpTags.All));
         });
+        Assert.All(
+            catalog.Cards.Where(card => card.SourceName == "printmark-tool"),
+            card => Assert.Contains(HelpTags.Hosting, card.Tags));
+    }
+
+    /// <summary>
+    ///     Test that the tool merges the cards of the library with its own: an overlay extends a library card and adds only
+    ///     command examples and a command-line section, and the library cards keep their own examples and text.
+    /// </summary>
+    [Fact]
+    public void HelpCommand_CreateOptions_ShippedCatalog_MergesLibraryCardsAndOverlays()
+    {
+        // Arrange: the merged catalog and the library alone
+        var catalog = HelpCatalog.Create(HelpCommand.CreateOptions().GetCatalogConfiguration());
+        var overlays = new[] { "project", "metadata", "errors", "files", "theme", "pdfa", "attachments" };
+
+        // Act and assert: each overlay card is a library card with the command line added to it
+        foreach (var id in overlays)
+        {
+            var merged = catalog.Find(id)!;
+            var library = PrintMarkHelp.Catalog.Find(id)!;
+            Assert.Equal(PrintMarkHelp.SourceName, merged.SourceName);
+            Assert.Equal(library.Title, merged.Title);
+            Assert.StartsWith(library.Body, merged.Body, StringComparison.Ordinal);
+            Assert.Contains("## Command line", merged.Body, StringComparison.Ordinal);
+            Assert.Equal(
+                library.Examples.Select(e => e.Name),
+                merged.Examples.Take(library.Examples.Count).Select(e => e.Name));
+            var added = merged.Examples.Skip(library.Examples.Count).ToList();
+            Assert.NotEmpty(added);
+            Assert.All(added, example =>
+            {
+                Assert.Equal(HelpExample.CommandKind, example.Kind);
+                Assert.NotEmpty(example.Expect);
+            });
+        }
+
+        // Assert: a library card without an overlay is unchanged
+        Assert.Equal(PrintMarkHelp.Catalog.Find("markdown")!.Body, catalog.Find("markdown")!.Body);
+    }
+
+    /// <summary>
+    ///     Test that the topic of a library card prints the card with the command line of the tool added.
+    /// </summary>
+    [Fact]
+    public void HelpCommand_TryRun_LibraryTopic_PrintsTheCardWithToolOverlay()
+    {
+        // Arrange
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var command = HelpCommand.Create(output, error);
+
+        // Act: print the project topic
+        var answered = command.TryRun(["help", "project"], out var exitCode);
+
+        // Assert: the library text (the first line of a project) and the overlay (the project option) are both printed
+        Assert.True(answered);
+        Assert.Equal(0, exitCode);
+        var text = output.ToString();
+        Assert.Contains("printmark: 1", text, StringComparison.Ordinal);
+        Assert.Contains("--project <file>", text, StringComparison.Ordinal);
+        Assert.Equal(string.Empty, error.ToString());
     }
 
     /// <summary>

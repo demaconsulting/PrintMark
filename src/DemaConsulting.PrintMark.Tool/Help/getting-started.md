@@ -6,11 +6,15 @@ aliases:
   - quickstart
   - examples
 tags:
-  - tutorial
+  - hosting
 order: 1
 see-also:
   - command-line
   - self-validation
+  - project
+  - markdown
+  - theme
+  - errors
 examples:
   - name: install-local
     kind: snippet
@@ -113,9 +117,12 @@ other program and no network.
    `--theme`) defines the page templates with headers, footers, and fields such as `{title}` and `{page}`, the
    layers, and the styles; its `constants` are fixed texts that fields read as `{theme.name}`. The command that
    [[#project]] prints builds it, and the one that [[#themed]] prints adds a
-   theme and more options. A Pandoc defaults file also works as a project.
+   theme and more options. A Pandoc defaults file also works as a project. The look of the pages is the topic
+   [[theme]].
 5. **Learn the options.** [[command-line]] lists every option, the diagnostics, and how to make the output
-   reproducible.
+   reproducible. The topics about the files that you write are [[project]] (and its parts, keys, and Pandoc import),
+   [[metadata]], [[markdown]], [[navigation]], [[theme]], [[signatures]], [[revisions]], [[attachments]], [[pdfa]], and
+   [[errors]] with the list of every diagnostic code in [[errors/codes]].
 
 Print any help topic with `{{tool}} help <topic>`, as in the command that [[#topic]] prints. Add
 `--search <words>` to find a topic, and `--json` to get any help answer as JSON.

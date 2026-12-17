@@ -384,6 +384,15 @@ that HelpCards would use), and standard error, not standard output, names the to
 with code 0, the output lists the `command-line` topic, and there is no banner. This scenario is tested by
 `PrintMarkTool_HelpSearch_Words_ListsMatchingTopics`.
 
+**PrintMarkTool_HelpTopic_LibraryCard_PrintsTheCard**: The arguments `help project/schema` and `help files` are passed;
+the tool exits with code 0 for both, the first answer has the title and the version line of a project from the library
+card and no banner, and the second has the text of the library card and the file access option that the overlay of the
+tool adds. This scenario is tested by `PrintMarkTool_HelpTopic_LibraryCard_PrintsTheCard`.
+
+**PrintMarkTool_HelpSearch_LibraryWords_FindsTheCards**: The arguments `help --search "pandoc defaults"` are passed; the
+tool exits with code 0, the output lists the card `project/pandoc` of the library, and there is no banner. This scenario
+is tested by `PrintMarkTool_HelpSearch_LibraryWords_FindsTheCards`.
+
 **PrintMarkTool_HelpExample_NamedExample_PrintsTheExample**: The arguments `help command-line --example compile` are
 passed; the tool exits with code 0 and prints the command of that example. This scenario is tested by
 `PrintMarkTool_HelpExample_NamedExample_PrintsTheExample`.

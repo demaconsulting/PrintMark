@@ -63,6 +63,10 @@ Read *Getting Started* first. The remaining chapters are references that you can
 | *Library Usage* | Call PrintMark from C# |
 | *Diagnostics* | Look up a code that PrintMark reported |
 
+The tool and the library also carry this knowledge as built-in help cards, which people and AI agents can read without
+this guide: `printmark help` lists the topics (`project`, `metadata`, `markdown`, `theme`, `errors`, and more), and
+`PrintMarkHelp` serves the same cards from the library (see *Library Usage*).
+
 ## References
 
 - [REF-1] Continuous Compliance Methodology (<https://github.com/demaconsulting/ContinuousCompliance>)

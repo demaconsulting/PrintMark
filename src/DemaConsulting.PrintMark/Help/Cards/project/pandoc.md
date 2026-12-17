@@ -1,0 +1,79 @@
+---
+title: Pandoc defaults
+summary: Which Pandoc defaults keys PrintMark reads, which it ignores, and how paths work.
+tags:
+  - authoring
+  - project
+see-also:
+  - project/schema
+  - metadata
+  - errors/codes
+examples:
+  - name: defaults
+    kind: source
+    language: yaml
+    save-as: definition.yaml
+    description: A Pandoc defaults file with a contents page, numbered sections, and metadata.
+    content: |
+      input-files:
+        - title.txt
+        - intro.txt
+      table-of-contents: true
+      toc-depth: 2
+      number-sections: true
+      metadata:
+        author: A. Writer
+  - name: title
+    kind: source
+    language: markdown
+    save-as: title.txt
+    description: An ordinary input file whose front matter is the lowest level of the metadata.
+    content: |
+      ---
+      title: Imported Guide
+      ---
+  - name: intro
+    kind: source
+    language: markdown
+    save-as: intro.txt
+    description: The Markdown text of the document.
+    content: |
+      # Introduction
+
+      Pandoc defaults files are also projects.
+---
+A YAML file without a top-level `printmark: 1` line is read as a Pandoc defaults file, so that a document built with
+Pandoc can move to PrintMark without a new project file. The example [[#defaults]] shows the keys that
+matter, with the input files [[#title]] and [[#intro]]. The example file is named `definition.yaml`,
+the name that Pandoc documents conventionally use.
+
+## Keys that are read
+
+| Key | Meaning |
+| --- | --- |
+| `input-files` | Required. The files, joined into one content part with the id `body`. |
+| `metadata-files`, `resource-path` | As in a native project. |
+| `metadata`, `variables` | Metadata maps; `variables` has the lower priority. |
+| `number-sections` | Numbers the headings, like `heading-numbers`. |
+| `table-of-contents` or `toc` | Adds a contents part with the id `toc` before the body. |
+| `toc-depth` | Depth 1 to 6; read only when the contents page is on. |
+| `template` | Read but ignored: the warning `PM0014`. |
+
+## Keys that are ignored or unknown
+
+Many keys of Pandoc have no meaning here, for example `filters`, `pdf-engine`, `from`, `to`, `css`, `wrap`,
+`citeproc`, `bibliography`, `highlight-style`, `reference-doc`, `columns`, and `shift-heading-level-by`. Each is
+reported once as `PM0014` information. Any other key is the warning `PM0013`, except keys that start with `x-`. A
+defaults file cannot set `output`, `theme`, `pdfa`, `language`, `strict`, or `attachments`; a host sets them through
+its options.
+
+## Paths
+
+Paths in a defaults file are relative to the working folder of the host (the base folder of its file scope), not to the
+folder of the defaults file. `${.}` is the folder of the defaults file. A host that needs another base folder creates
+its file scope with that folder.
+
+## Diagnostics
+
+A defaults file without `input-files` is a `PM0012` error. A file whose root is not a map is a `PM0012` error. In strict
+mode the warnings become errors and the information stays information.
