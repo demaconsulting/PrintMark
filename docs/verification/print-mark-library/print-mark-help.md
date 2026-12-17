@@ -36,8 +36,8 @@ defective example that the harness does not report are failures.
 
 - `PrintMarkHelp_Source_LoadsEmbeddedCardsAndNamesTheSource`: a catalog of the source alone has cards, all from the
   source `printmark-library`.
-- `PrintMarkHelp_Catalog_HasTheRootsInOrder`: the roots of the catalog, the constant `RootIds`, and the `children` of
-  the source file `_source.md` are the same list in the same order.
+- `PrintMarkHelp_Catalog_HasTheRootsInOrder`: the roots of the catalog, which the source file `_source.md` orders, and
+  the constant `RootIds` are the same list in the same order, no root is listed twice, and every root has no parent.
 - `PrintMarkHelp_Catalog_IsThreadSafeAndTheSameInstance`: sixteen threads reading `Catalog` get the one instance.
 - `PrintMarkHelp_Configure_AppliesTheTagVocabulary`: a host card with a tag outside the vocabulary fails with the rule
   `tag-unknown`, and a host card with only an area tag fails with `tag-required`.
@@ -70,8 +70,11 @@ defective example that the harness does not report are failures.
   the card `errors/codes` names every one and no other.
 - `PrintMarkHelp_ErrorCodes_CheckFindsAMissingCode`: the comparison reports `PM0007` when the card text lacks it and
   `PM0099` when the text names it without a constant.
-- `PrintMarkHelp_ErrorCodes_NoCardNamesAnUnknownCode`: no body and no example of any card names a code that the compiler
-  does not define.
+- `PrintMarkHelp_ErrorCodes_NoCardNamesAnUnknownCode`: no title, summary, body, or example (name, file name,
+  description, content, or expected output) of any card names a code that the compiler does not define.
+- `PrintMarkHelp_ErrorCodes_ScanFindsAnInventedCodeInEveryField`: the scan of that text finds an invented code
+  placed in the title, the summary, the body, the description of an example, or the content of an example (the
+  negative controls).
 
 #### Command-line text
 
@@ -100,5 +103,11 @@ defective example that the harness does not report are failures.
   tags hides the cards of hosting.
 - `PrintMarkLibrary_Help_Examples_CompileThroughThePublicCompiler`: the project of the card `project` is saved, loaded
   strictly, and compiled through the public loader and compiler into a PDF file with at least three pages.
+- `PrintMarkLibrary_Help_Cards_PassValidationWithTheClosedTagVocabulary`: the composition that a host creates passes the
+  validation of HelpCards with warnings as errors, every card has a scope tag, and no tag is outside the vocabulary.
+- `PrintMarkLibrary_Help_Examples_EveryCardCompilesStrictlyThroughThePublicCompiler`: the files of every card that shows
+  files are loaded strictly and compiled through the public API without anything above information.
+- `PrintMarkLibrary_Help_Codes_ReportedDiagnosticsAreDocumented`: the codes that a project with several kinds of problem
+  reports are all named in the card `errors/codes`.
 - `PrintMarkLibrary_Help_Cards_StateTheCodeValues`: the cards state the version line, the PDF/A level `a3u`, the last
   code, and the YAML limits (1048576 characters, 32 levels, 50000 nodes).

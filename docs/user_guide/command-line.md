@@ -122,7 +122,8 @@ file and exits with code 1:
   (`PM0014`), a file pattern that matches no file (`PM0012`), and the other loader warnings.
 - A finding of the PDF/A checker (`PM0034`).
 
-A field that has no value (`PM0015`) is reported as a warning instead of a note. The warnings that are found while the
+A field that has no value (`PM0015`) in the output file name of a project is an error. A field that has no value in a
+page header or footer is reported as a warning instead of a note. The warnings that are found while the
 pages are laid out stay warnings, because they depend on the content of the pages and not on the input: a picture that
 was not found (`PM0024`), a character that the fonts lack (`PM0008`, `PM0035`), text that does not fit a layer
 (`PM0022`), and the like. Without the flag, the same findings are warnings, the exit code stays 0, and the PDF file is

@@ -186,10 +186,11 @@ sections:
           - id: PrintMark-Cli-Strict
             title: >-
               The Cli subsystem shall make the findings that strict mode covers (a link or anchor that has no target,
-              the warnings about the project, metadata, and theme files, a missing template field, and a PDF/A finding)
-              errors when `--strict` is given, for a project and for Markdown files alike: the error is reported on the
-              error channel with exit code 1 and no PDF file is written, while without the flag the same findings leave
-              the exit code at 0; the warnings that arise while the pages are laid out stay warnings.
+              the warnings about the project, metadata, and theme files, a missing field of the output file name
+              template, and a PDF/A finding) errors when `--strict` is given, for a project and for Markdown files
+              alike: the error is reported on the error channel with exit code 1 and no PDF file is written, while
+              without the flag the same findings leave the exit code at 0; the warnings that arise while the pages are
+              laid out stay warnings.
             justification: |
               A release build must fail for a broken link or an ignored key, and a draft build must keep succeeding.
               The scope is stated exactly so that nobody expects the flag to catch what it does not.
@@ -484,12 +485,18 @@ sections:
             children:
               - PrintMark-HelpCommand-HelpVerb
               - PrintMark-HelpCommand-ValidCards
+              - PrintMark-HelpCommand-Roots
+              - PrintMark-HelpCommand-Tags
               - PrintMark-HelpCommand-LineWidth
               - PrintMark-HelpCommand-Options
               - PrintMark-HelpCommand-Errors
+              - PrintMark-HelpCommand-ErrorExitCode
               - PrintMark-HelpCommand-OtherArguments
-              - PrintMark-HelpCommand-CardAccuracy
+              - PrintMark-HelpCommand-LocalToolInvocation
+              - PrintMark-HelpCommand-DeterminismContract
+              - PrintMark-HelpCommand-StrictScope
+              - PrintMark-HelpCommand-OptionInventory
               - PrintMark-HelpCommand-LibraryCards
-              - PrintMark-HelpCommand-CommandExamples
+              - PrintMark-HelpCommand-LibraryTopic
             tests:
               - CliSubsystem_HelpCommand_TopicRequested_PrintsTopic

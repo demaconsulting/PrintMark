@@ -24,6 +24,11 @@ N/A - standard test environment.
 - The shipped catalog passes validation with warnings treated as errors, has exactly the roots of the library and the
   three root topics of the tool, and tags every card with a scope tag of the closed vocabulary.
 - The topics of the library cards that the tool extends print the library text with the command line of the tool.
+- The topic `command-line` lists every option that the tool accepts and states what `--strict` makes an error; no card
+  gives an unqualified promise of identical output.
+- The command examples of the cards give the stated exit codes and output against the built tool; that is verified at
+  the system level (see *PrintMark Tool Verification*,
+  `PrintMarkTool_HelpExamples_AllCommandExamples_GiveStatedResults`), not by the unit tests.
 - Every card prints in lines of at most 120 characters, through `HelpCommand.TryRun`.
 
 #### Test Scenarios
@@ -44,7 +49,8 @@ answer starts a JSON document, and the error writer stays empty. This scenario i
 
 **HelpCommand_TryRun_UnknownTopic_ReturnsOneAndWritesError**: `TryRun` is called with `help no-such-topic`; it answers
 with exit code 1, the output writer is empty, and the error writer names the topic and lists the known topics. This
-scenario is tested by `HelpCommand_TryRun_UnknownTopic_ReturnsOneAndWritesError`.
+scenario is tested by `HelpCommand_TryRun_UnknownTopic_ReturnsOneAndWritesError`; it gives the evidence for the errors
+and for the exit code.
 
 **HelpCommand_TryRun_UnknownOption_ReturnsOneAndWritesError**: `TryRun` is called with an option that does not exist and
 with `--example` that lacks its value; both answer with exit code 1, the output writer is empty, and the error writer
@@ -67,20 +73,33 @@ tool. This scenario is tested by `HelpCommand_CreateOptions_ShippedCatalog_Passe
 is not a valid way to run a local tool. This scenario is tested by
 `HelpCommand_TryRun_GettingStartedTopic_UsesDotnetToolRunForLocalTools`.
 
-**HelpCommand_TryRun_CommandLineTopic_StatesStrictScopeAndResultAlias**: `TryRun` is called with `help command-line` and
-with `help self-validation`; the answers state what `--strict` makes an error (unresolved links, PDF/A findings) and
-name the `--result` alias. This scenario is tested by
-`HelpCommand_TryRun_CommandLineTopic_StatesStrictScopeAndResultAlias`.
+**HelpCommand_TryRun_CommandLineTopic_ListsEveryOption**: `TryRun` is called with `help command-line`; the answer names
+every option that the tool accepts (the document options, `--strict`, `--theme`, the general options with `--log`, the
+file access options, and `--validate` with `--results`, the legacy alias `--result`, and `--depth`), and the checks are
+aggregated so that one run reports every option that is missing. This scenario is tested by
+`HelpCommand_TryRun_CommandLineTopic_ListsEveryOption`.
 
-**HelpCommand_Cards_SourceDescription_StatesQualifiedDeterminism**: The source card embedded in the tool assembly is
-read; it names `SOURCE_DATE_EPOCH` and the same input files, options, and .NET runtime, and no longer says "identical
-for identical input". This scenario is tested by `HelpCommand_Cards_SourceDescription_StatesQualifiedDeterminism`.
+**HelpCommand_TryRun_CommandLineTopic_StatesStrictScope**: `TryRun` is called with `help command-line`; the answer
+states that a link or anchor without a target, the warnings found while the project, its metadata, and its themes are
+loaded, a field without a value in the `output` file name, and a PDF/A finding are errors that exit 1 and write no PDF
+file, and that the warnings found while the pages are laid out stay warnings. This scenario is tested by
+`HelpCommand_TryRun_CommandLineTopic_StatesStrictScope`.
 
-**HelpCommand_CreateOptions_ShippedCatalog_HasLibraryAndToolRootsAndScopeTags**: The shipped catalog is built; its root
-topics are exactly the roots of the library followed by `getting-started`, `command-line`, and `self-validation`, every
-card has a scope tag of the closed vocabulary of the library and no tag outside it, and every card of the tool carries
-the tag `hosting`. This scenario is tested by
-`HelpCommand_CreateOptions_ShippedCatalog_HasLibraryAndToolRootsAndScopeTags`.
+**HelpCommand_TryRun_SelfValidationTopic_NamesTheResultAlias**: `TryRun` is called with `help self-validation`; the
+answer names `--results <file>` and its alias `--result`. This scenario is tested by
+`HelpCommand_TryRun_SelfValidationTopic_NamesTheResultAlias`.
+
+**HelpCommand_TryRun_Topics_StateQualifiedDeterminism**: `TryRun` prints the topic `command-line` and every card of the
+shipped catalog; the topic names `SOURCE_DATE_EPOCH` and the same input, options, and .NET runtime, and no card says
+"identical for identical input". This scenario is tested by `HelpCommand_TryRun_Topics_StateQualifiedDeterminism`.
+
+**HelpCommand_CreateOptions_ShippedCatalog_HasLibraryAndToolRoots**: The shipped catalog is built; its root topics are
+exactly the roots of the library followed by `getting-started`, `command-line`, and `self-validation`. This scenario is
+tested by `HelpCommand_CreateOptions_ShippedCatalog_HasLibraryAndToolRoots`.
+
+**HelpCommand_CreateOptions_ShippedCatalog_EveryCardHasAScopeTag**: Every card of the shipped catalog has a scope tag of
+the closed vocabulary of the library and no tag outside it, and every card of the tool carries the tag `hosting`. This
+scenario is tested by `HelpCommand_CreateOptions_ShippedCatalog_EveryCardHasAScopeTag`.
 
 **HelpCommand_CreateOptions_ShippedCatalog_MergesLibraryCardsAndOverlays**: For each of the overlays of the tool, the
 merged card comes from the source of the library, has the title and the body of the library card followed by a

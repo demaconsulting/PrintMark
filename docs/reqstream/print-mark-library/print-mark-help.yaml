@@ -27,7 +27,7 @@ sections:
             title: >-
               The PrintMarkHelp unit shall offer its cards through the root topics `project`, `metadata`, `markdown`,
               `navigation`, `theme`, `signatures`, `revisions`, `attachments`, `pdfa`, `errors`, `limits`, and `files`,
-              listed in that order by the property that names them and by the source file of the cards, and shall build
+              listed in that order by the property that names them and by the roots of the catalog, and shall build
               its own catalog once, as one immutable instance that several threads may read.
             justification: |
               A host that requires its roots to be exactly the roots of the library needs the list, and the order is

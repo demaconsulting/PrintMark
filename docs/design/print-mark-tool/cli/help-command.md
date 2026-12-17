@@ -44,13 +44,14 @@ section: the options that control what the card describes (`--project`, `--outpu
 are in the *Help Cards* section of `CONTRIBUTING.md`. The `command-line` card is the reference for the options of the
 tool: the Markdown and project file arguments, `--project`, `--output`, the document options (`--title`, `--author`,
 `--subject`, `--keywords`, `--language`, `--meta`), `--strict`, `--theme`, `--page-size`, `--justify`,
-`--number-headings`, `--pdfa`, `--attach-sources`, the general options, and the file access options (`--file-access` and
-`--allow-root`), so it must change whenever an option of `Context` is added or changed; the short usage text of
+`--number-headings`, `--pdfa`, `--attach-sources`, the general options (`--version`, `--help`, `--silent`, `--log`, and
+`--validate` with `--results`, its legacy alias `--result`, and `--depth`), and the file access options (`--file-access`
+and `--allow-root`), so it must change whenever an option of `Context` is added or changed; the short usage text of
 `Program.PrintHelp` lists the same options. The cards state the determinism contract with its qualifications (the same
 input files, options, and .NET runtime, with the same `SOURCE_DATE_EPOCH` or none, give an identical file), say exactly
-what `--strict` makes an error (see *CompileCommand*), name the legacy `--result` alias, and show a restored local tool
-as `dotnet tool run printmark` and a global tool as `printmark`; `dotnet printmark` is not a valid way to run a local
-tool and must not appear in a card (the tests check for it).
+what `--strict` makes an error and what stays a warning (see *CompileCommand*), name the legacy `--result` alias, and
+show a restored local tool as `dotnet tool run printmark` and a global tool as `printmark`; `dotnet printmark` is not a
+valid way to run a local tool and must not appear in a card (the tests check for it).
 
 #### Key Methods
 

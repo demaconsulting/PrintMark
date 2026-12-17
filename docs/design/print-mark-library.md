@@ -100,7 +100,8 @@ and the other public types make no further promise.
 
 ## Dependencies
 
-PrintMarkLibrary has seven runtime dependencies and one bundled data set, each described in its own document:
+PrintMarkLibrary has six runtime package dependencies (Markdig, HelpCards, YamlDotNet, PdfKit, FileScope, and CanvasNet)
+and one bundled data set (the Liberation Fonts), seven items in all, each described in its own document:
 
 - **Markdig** (runtime OTS): parses Markdown; see *Markdig Integration Design* (`docs/design/ots/markdig.md`).
 - **HelpCards** (runtime OTS): loads the help cards that are embedded in the assembly and serves them as a source and a
@@ -109,8 +110,9 @@ PrintMarkLibrary has seven runtime dependencies and one bundled data set, each d
   (`docs/design/ots/help-cards.md`).
 - **YamlDotNet** (runtime OTS): parses the YAML of project files, Pandoc defaults, and themes into events that the
   project reader turns into a tree; see *YamlDotNet Integration Design* (`docs/design/ots/yaml-dot-net.md`).
-- **Liberation Fonts** (runtime OTS): the bundled typefaces that the default theme names, shipped unmodified inside the
-  assembly with their license; see *Liberation Fonts Integration Design* (`docs/design/ots/liberation-fonts.md`).
+- **Liberation Fonts** (runtime OTS, the bundled data set): the bundled typefaces that the default theme names, shipped
+  unmodified inside the assembly with their license; see *Liberation Fonts Integration Design*
+  (`docs/design/ots/liberation-fonts.md`).
 - **PdfKit** (Shared Package): writes the PDF output, loads and subsets the fonts, and provides outlines, named
   destinations, page labels, attachments, PDF/A-3, and (through `PdfKit.Signing`) empty signature fields; see *PdfKit
   Integration Design* (`docs/design/shared/pdf-kit.md`).

@@ -40,14 +40,16 @@ Strict mode is for builds that must be clean, such as a release or a pull reques
 ## What becomes an error
 
 - Every warning found while loading the project, its metadata, and its themes: `PM0013` (unknown key), `PM0017`, the
-  `PM0012` warnings (a pattern that matches no file, a broken front matter block), and the `PM0014` warning.
+  `PM0012` warnings (a pattern that matches no file, a broken front matter block), the `PM0014` warning, and `PM0015`
+  for a field without a value in the `output` file name of the project.
 - `PM0006` and `PM0028`: a link that cannot be resolved.
 - `PM0034`: a finding of the PDF/A check.
 
 ## What changes level without becoming an error
 
-`PM0015` (a field without a value) is information normally and a warning in strict mode. It is not an error, so a
-header that reads an optional field does not fail a strict build.
+`PM0015` (a field without a value) is information normally and a warning in strict mode when a header, a footer, or
+another page layer reads it. It is not an error there, so a header that reads an optional field does not fail a strict
+build. Only the `output` file name of a project, which is expanded while the project loads, makes it an error.
 
 ## What stays as it is
 

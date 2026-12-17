@@ -550,6 +550,7 @@ sections:
         children:
           - PrintMark-Program-HelpCommand
           - PrintMark-HelpCommand-Errors
+          - PrintMark-HelpCommand-ErrorExitCode
         tests:
           - PrintMarkTool_HelpTopics_UnknownTopic_ReturnsOne
 

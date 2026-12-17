@@ -73,7 +73,10 @@ A Pandoc defaults file is the exception: its paths start at the base folder of t
 ## Writing
 
 The compiler writes the PDF file through the scope, completely or not at all, so an existing file is replaced only by a
-finished one. The output must not be an input, project, or theme file. Remote addresses are never fetched.
+finished one. The `output` key of a project is refused (`PM0012`) when it names an input Markdown file, whatever the
+spelling of the path. A path that the host passes to the compiler is used as written, so the host must choose one that
+is not a source, project, or theme file; the command-line tool of PrintMark makes that check for its own runs.
+Remote addresses are never fetched.
 
 ## Diagnostics
 

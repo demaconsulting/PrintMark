@@ -71,31 +71,20 @@ public class PrintMarkHelpTests
     }
 
     /// <summary>
-    ///     Test that the catalog has exactly the root cards of <see cref="PrintMarkHelp.RootIds"/>, in that order, and that
-    ///     the <c>_source.md</c> lists the same roots as its children.
+    ///     Test that the catalog has exactly the root cards of <see cref="PrintMarkHelp.RootIds"/>, in that order, with no
+    ///     root listed twice, and that every root has no parent.
     /// </summary>
     [Fact]
     public void PrintMarkHelp_Catalog_HasTheRootsInOrder()
     {
-        // Arrange: the children that the source file of the cards lists
-        var assembly = typeof(PrintMarkHelp).Assembly;
-        var resource = assembly.GetManifestResourceNames().Single(n => n == "DemaConsulting.PrintMark.Help/_source.md");
-        using var stream = assembly.GetManifestResourceStream(resource)!;
-        using var reader = new StreamReader(stream);
-        var lines = reader.ReadToEnd().Split('\n').Select(line => line.TrimEnd('\r')).ToList();
-        var start = lines.IndexOf("children:") + 1;
-        var children = lines.Skip(start).TakeWhile(line => line.StartsWith("  - ", StringComparison.Ordinal))
-            .Select(line => line[4..]).ToList();
-
         // Act: read the roots of the catalog
-        var roots = PrintMarkHelp.Catalog.Roots.Select(card => card.Id).ToList();
+        var roots = PrintMarkHelp.Catalog.Roots;
 
-        // Assert: the roots, the constant, and the source file agree
-        Assert.Equal(PrintMarkHelp.RootIds, roots);
-        Assert.Equal(PrintMarkHelp.RootIds, children);
+        // Assert: the roots agree with the constant, in order, and each one is a top-level card
+        Assert.Equal(PrintMarkHelp.RootIds, roots.Select(card => card.Id).ToList());
         Assert.Equal(PrintMarkHelp.RootIds.Count, PrintMarkHelp.RootIds.Distinct().Count());
+        Assert.All(roots, card => Assert.Null(card.ParentId));
     }
-
     /// <summary>
     ///     Test that the catalog is built once, is the same instance on every call, and may be read from several threads.
     /// </summary>

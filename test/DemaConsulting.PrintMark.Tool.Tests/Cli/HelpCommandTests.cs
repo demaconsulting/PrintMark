@@ -45,6 +45,18 @@ public class HelpCommandTests
     private const string RepresentativeVersion = "10.0.0-preview.123+0123456789abcdef0123456789abcdef01234567";
 
     /// <summary>
+    ///     The options that the tool accepts, as the command-line card must list them: every name of every option, with
+    ///     the short form and the legacy alias.
+    /// </summary>
+    private static readonly string[] AllOptions =
+    [
+        "--project", "-o", "--output", "--title", "--author", "--subject", "--keywords", "--language", "--meta",
+        "--strict", "--theme", "--page-size", "--justify", "--number-headings", "--pdfa", "--attach-sources",
+        "-v", "--version", "-?", "-h", "--help", "--silent", "--log", "--file-access", "--allow-root",
+        "--validate", "--results", "--result", "--depth"
+    ];
+
+    /// <summary>
     ///     Test that the help verb alone prints the topic index and exits with code 0.
     /// </summary>
     [Fact]
@@ -82,13 +94,12 @@ public class HelpCommandTests
             "\n",
             lines.Skip(headerIndex + 1).TakeWhile(line => line.Trim().Length > 0));
 
-        // Every root topic is a row: its id, at least two blanks, then the start of its description
-        foreach (var id in HelpCommand.RootCardIds)
-        {
-            Assert.True(
+        // Every root topic is a row: its id, at least two blanks, then the start of its description; the checks are
+        // aggregated so that one run reports every topic that is missing or malformed
+        Assert.Multiple(
+            [.. HelpCommand.RootCardIds.Select(id => (Action)(() => Assert.True(
                 Regex.IsMatch(indexSection, $"(?m)^[ \\t]*{Regex.Escape(id)}[ \\t]{{2,}}\\S"),
-                $"The help index does not list topic '{id}'.");
-        }
+                $"The help index does not list topic '{id}'.")))]);
     }
 
     /// <summary>
@@ -133,52 +144,89 @@ public class HelpCommandTests
     }
 
     /// <summary>
-    ///     Test that the command-line card states the scope of <c>--strict</c> and the <c>--result</c> alias, and the
-    ///     self-validation card names the alias, so the cards match what the tool does.
+    ///     Prints a help topic and returns its text with every run of white space reduced to one blank, so that the
+    ///     checks do not depend on where a line was wrapped.
     /// </summary>
-    [Fact]
-    public void HelpCommand_TryRun_CommandLineTopic_StatesStrictScopeAndResultAlias()
+    /// <param name="topic">The topic to print.</param>
+    /// <returns>The normalized text.</returns>
+    private static string PrintTopic(string topic)
     {
-        // Arrange
         using var output = new StringWriter();
         using var error = new StringWriter();
-        var command = HelpCommand.Create(output, error);
-
-        // Act
-        var answered = command.TryRun(["help", "command-line"], out _);
-        var validationAnswered = command.TryRun(["help", "self-validation"], out _);
-
-        // Assert
+        var answered = HelpCommand.Create(output, error).TryRun(["help", topic], out var exitCode);
         Assert.True(answered);
-        Assert.True(validationAnswered);
-        var text = output.ToString();
-        Assert.Contains("unresolved links", text, StringComparison.Ordinal);
-        Assert.Contains("PDF/A findings", text, StringComparison.Ordinal);
-        Assert.Contains("--result", text, StringComparison.Ordinal);
+        Assert.Equal(0, exitCode);
+        Assert.Equal(string.Empty, error.ToString());
+        return Regex.Replace(output.ToString(), "\\s+", " ");
     }
 
     /// <summary>
-    ///     Test that the tool description (the source card) states the qualified determinism contract: same input,
-    ///     options, runtime, and <c>SOURCE_DATE_EPOCH</c>, instead of "identical for identical input".
+    ///     Test that the command-line card lists every option that the tool accepts, including the legacy
+    ///     <c>--result</c> alias, <c>--results</c>, <c>--depth</c>, and <c>--log</c>.
     /// </summary>
     [Fact]
-    public void HelpCommand_Cards_SourceDescription_StatesQualifiedDeterminism()
+    public void HelpCommand_TryRun_CommandLineTopic_ListsEveryOption()
     {
-        // Arrange: the source card is embedded in the tool assembly
-        var assembly = typeof(HelpCommand).Assembly;
-        var name = assembly.GetManifestResourceNames().Single(n => n.EndsWith("_source.md", StringComparison.Ordinal));
+        // Act: print the command-line topic
+        var text = PrintTopic("command-line");
 
-        // Act
-        using var stream = assembly.GetManifestResourceStream(name)!;
-        using var reader = new StreamReader(stream);
-        var text = Regex.Replace(reader.ReadToEnd(), "\\s+", " ");
-
-        // Assert
-        Assert.Contains("SOURCE_DATE_EPOCH", text, StringComparison.Ordinal);
-        Assert.Contains("same input files, options, and .NET runtime", text, StringComparison.Ordinal);
-        Assert.DoesNotContain("identical for identical input", text, StringComparison.Ordinal);
+        // Assert: every option is named, and one run reports all that are missing
+        Assert.Multiple([.. AllOptions.Select(option => (Action)(() => Assert.True(
+            Regex.IsMatch(text, $"`{Regex.Escape(option)}[` ]"),
+            $"The command-line topic does not list the option '{option}'.")))]);
+        Assert.Contains("legacy alias", text, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    ///     Test that the command-line card states the complete scope of <c>--strict</c>: what becomes an error and what
+    ///     stays a warning.
+    /// </summary>
+    [Fact]
+    public void HelpCommand_TryRun_CommandLineTopic_StatesStrictScope()
+    {
+        // Act: print the command-line topic
+        var text = PrintTopic("command-line");
+
+        // Assert: the findings that become errors, and the warnings of the page layout that stay warnings
+        Assert.Multiple(
+            () => Assert.Contains("a link or anchor without a target", text, StringComparison.Ordinal),
+            () => Assert.Contains("while the project, its metadata, and its themes are loaded", text, StringComparison.Ordinal),
+            () => Assert.Contains("a field without a value in the `output` file name", text, StringComparison.Ordinal),
+            () => Assert.Contains("PDF/A finding", text, StringComparison.Ordinal),
+            () => Assert.Contains("exits 1 and writes no PDF file", text, StringComparison.Ordinal),
+            () => Assert.Contains("while the pages are laid out (such as a missing picture) stay warnings", text, StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Test that the self-validation card names the <c>--result</c> alias of <c>--results</c>.
+    /// </summary>
+    [Fact]
+    public void HelpCommand_TryRun_SelfValidationTopic_NamesTheResultAlias()
+    {
+        // Act: print the self-validation topic
+        var text = PrintTopic("self-validation");
+
+        // Assert: the option and its alias are both named
+        Assert.Contains("`--results <file>` (alias `--result`)", text, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Test that the command-line card states the qualified determinism contract (same input files, options, runtime,
+    ///     and <c>SOURCE_DATE_EPOCH</c>) and that no card that the tool serves promises "identical for identical input".
+    /// </summary>
+    [Fact]
+    public void HelpCommand_TryRun_Topics_StateQualifiedDeterminism()
+    {
+        // Act: print the topic that states the contract, and every card of the shipped catalog
+        var commandLine = PrintTopic("command-line");
+        var catalog = HelpCatalog.Create(HelpCommand.CreateOptions().GetCatalogConfiguration());
+        var allText = string.Join(" ", catalog.Cards.Select(card => PrintTopic(card.Id)));
+
+        // Assert: the contract names its qualifications, and no card gives the unqualified promise
+        Assert.Contains("SOURCE_DATE_EPOCH", commandLine, StringComparison.Ordinal);
+        Assert.Contains("the same input, options, and .NET runtime give the same file", commandLine, StringComparison.Ordinal);
+        Assert.DoesNotContain("identical for identical input", allText, StringComparison.Ordinal);
+    }
     /// <summary>
     ///     Test that an argument list that does not start with the help verb is not answered and writes nothing.
     /// </summary>
@@ -298,11 +346,10 @@ public class HelpCommandTests
     }
 
     /// <summary>
-    ///     Test that the shipped catalog lists exactly the library roots followed by the three tool topics, and that every
-    ///     card carries a scope tag of the closed vocabulary of the library and no tag outside it.
+    ///     Test that the shipped catalog lists exactly the library roots followed by the three tool topics.
     /// </summary>
     [Fact]
-    public void HelpCommand_CreateOptions_ShippedCatalog_HasLibraryAndToolRootsAndScopeTags()
+    public void HelpCommand_CreateOptions_ShippedCatalog_HasLibraryAndToolRoots()
     {
         // Arrange: the catalog the tool ships
         var catalog = HelpCatalog.Create(HelpCommand.CreateOptions().GetCatalogConfiguration());
@@ -313,6 +360,19 @@ public class HelpCommandTests
         // Assert: the library roots come first, then the tool topics, and the constant is the same list
         Assert.Equal(HelpCommand.RootCardIds, roots);
         Assert.Equal([.. PrintMarkHelp.RootIds, "getting-started", "command-line", "self-validation"], roots);
+    }
+
+    /// <summary>
+    ///     Test that every card of the shipped catalog carries a scope tag of the closed vocabulary of the library and no
+    ///     tag outside it, and that every card of the tool carries the tag <c>hosting</c>.
+    /// </summary>
+    [Fact]
+    public void HelpCommand_CreateOptions_ShippedCatalog_EveryCardHasAScopeTag()
+    {
+        // Arrange: the catalog the tool ships
+        var catalog = HelpCatalog.Create(HelpCommand.CreateOptions().GetCatalogConfiguration());
+
+        // Act and assert: each card has a scope tag and only tags of the vocabulary
         Assert.All(catalog.Cards, card =>
         {
             Assert.Contains(card.Tags, tag => HelpTags.ScopeTags.Contains(tag));
@@ -322,7 +382,6 @@ public class HelpCommandTests
             catalog.Cards.Where(card => card.SourceName == "printmark-tool"),
             card => Assert.Contains(HelpTags.Hosting, card.Tags));
     }
-
     /// <summary>
     ///     Test that the tool merges the cards of the library with its own: an overlay extends a library card and adds only
     ///     command examples and a command-line section, and the library cards keep their own examples and text.

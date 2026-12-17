@@ -89,7 +89,31 @@ public partial class PrintMarkHelpDiagnosticsTests
     }
 
     /// <summary>
-    ///     Test that no card, in its body or its examples, names a code that the compiler does not define.
+    ///     Gets the text that a reader of a card can see: the title, the summary, the aliases, the body, and, for each
+    ///     example, the name, the file name, the description, the content, and the expected output fragments.
+    /// </summary>
+    /// <param name="card">The card.</param>
+    /// <returns>The text of every user-visible field, one field to a line group.</returns>
+    internal static string VisibleText(HelpCard card) =>
+        string.Join(
+            "\n",
+            [
+                card.Title,
+                card.Summary,
+                .. card.Aliases,
+                card.Body,
+                .. card.Examples.SelectMany(e => (string[])
+                [
+                    e.Name,
+                    e.FileName ?? string.Empty,
+                    e.Description,
+                    e.Content,
+                    .. e.Expect
+                ])
+            ]);
+
+    /// <summary>
+    ///     Test that no card, in any field that a reader can see, names a code that the compiler does not define.
     /// </summary>
     [Fact]
     public void PrintMarkHelp_ErrorCodes_NoCardNamesAnUnknownCode()
@@ -97,13 +121,46 @@ public partial class PrintMarkHelpDiagnosticsTests
         // Arrange: the codes that exist
         var defined = DefinedCodes();
 
-        // Act and assert: every code that any card names exists
+        // Act and assert: every code that any card names, in any visible field, exists
         foreach (var card in PrintMarkHelp.Catalog.Cards)
         {
-            var text = card.Body + "\n" + string.Join("\n", card.Examples.Select(e => e.Content));
-            var (_, unknown) = CompareCodes(text, defined);
+            var (_, unknown) = CompareCodes(VisibleText(card), defined);
             Assert.True(unknown.Count == 0, $"Card '{card.Id}' names unknown codes: {string.Join(", ", unknown)}");
         }
+    }
+
+    /// <summary>
+    ///     Test that the scan of the visible text finds an invented code in each field that can carry one: the title, the
+    ///     summary, the body, and the description and content of an example (the negative controls of the scan).
+    /// </summary>
+    /// <param name="field">The field that holds the invented code.</param>
+    [Theory]
+    [InlineData("title")]
+    [InlineData("summary")]
+    [InlineData("body")]
+    [InlineData("example-description")]
+    [InlineData("example-content")]
+    public void PrintMarkHelp_ErrorCodes_ScanFindsAnInventedCodeInEveryField(string field)
+    {
+        // Arrange: a card that has an invented code in exactly one field
+        const string Invented = "PM0099";
+        string Pick(string name, string fallback) => name == field ? $"{fallback} {Invented}" : fallback;
+        var content = new Dictionary<string, string>
+        {
+            ["_source.md"] = "---\nname: probe\nschema: 2\n---\n",
+            ["card.md"] = $"---\ntitle: {Pick("title", "Probe")}\nsummary: {Pick("summary", "A probe.")}\n"
+                + "examples:\n  - name: ex\n    kind: snippet\n    language: text\n    save-as: a.txt\n"
+                + $"    description: {Pick("example-description", "A file.")}\n    content: {Pick("example-content", "text")}\n"
+                + $"---\n{Pick("body", "Body.")}\n",
+        };
+        var card = HelpCatalog.Create(builder => builder.AddSource(HelpSource.FromFiles(content, "probe"))).Find("card")!;
+        var text = VisibleText(card);
+
+        // Act: scan the visible text
+        var (_, unknown) = CompareCodes(text, DefinedCodes());
+
+        // Assert: the invented code is found, wherever it sits
+        Assert.Equal([Invented], unknown);
     }
 
     /// <summary>
