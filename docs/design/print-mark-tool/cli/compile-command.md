@@ -203,14 +203,14 @@ compilation with an error diagnostic. The exit code of the program is then 1, wh
 message, and the message is in the log file when `--log` is given. Warnings are written with `Context.WriteWarning` and
 do not change the exit code, unless `--strict` makes the library report them as errors. Strict mode (owner decision D4)
 makes errors of the findings of the load of the project and of the references of the Markdown files: a link or anchor
-that has no target, the warnings about the project, metadata, and theme files, a missing template field, and a PDF/A
-finding; the warnings that arise while the pages are laid out stay warnings. It is applied when a project is loaded, and
-Markdown files with `--strict` are loaded as a project of one part for that reason (step 3 of *Run*), so the flag has
-the same effect with and without a project file. File-system exceptions while reading an input file, creating the
-folder, or writing or replacing the output (`IOException`, `UnauthorizedAccessException` for a path that the scope
-refuses, or `ArgumentException` for a malformed path) propagate to `Program.Main`, which reports them as one `Error:`
-line with exit code 1; the scope has removed its temporary file and left an existing output file untouched by then. An
-unexpected exception of the library is not caught.
+that has no target, the warnings about the project, metadata, and theme files, a missing field of the output file name
+template, and a PDF/A finding; the warnings that arise while the pages are laid out stay warnings. It is applied when a
+project is loaded, and Markdown files with `--strict` are loaded as a project of one part for that reason (step 3 of
+*Run*), so the flag has the same effect with and without a project file. File-system exceptions while reading an input
+file, creating the folder, or writing or replacing the output (`IOException`, `UnauthorizedAccessException` for a path
+that the scope refuses, or `ArgumentException` for a malformed path) propagate to `Program.Main`, which reports them as
+one `Error:` line with exit code 1; the scope has removed its temporary file and left an existing output file untouched
+by then. An unexpected exception of the library is not caught.
 
 **Determinism**: the unit adds no clock, machine, or random value (the temporary file name is random but never part of
 the output), so the same inputs, options, and `SOURCE_DATE_EPOCH` give byte-identical files on the same .NET runtime;

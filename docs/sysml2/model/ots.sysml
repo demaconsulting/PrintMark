@@ -34,7 +34,7 @@ package OtsDependencies {
     }
 
     part def HelpCards {
-        doc /* Runtime OTS: DemaConsulting.HelpCards, which serves the help command of the tool from the help cards embedded in the tool assembly. */
+        doc /* Runtime OTS: DemaConsulting.HelpCards, which serves the help cards of the library and the help command of the tool from the help cards embedded in their assemblies. */
 
         metadata info : SoftwareInfo {
             designFiles = ("docs/design/ots/help-cards.md");

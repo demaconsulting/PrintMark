@@ -1,0 +1,142 @@
+## PrintMarkHelp
+
+![PrintMarkLibrary Structure](PrintMarkLibraryView.svg)
+
+The PrintMarkHelp unit is the help of the library: Markdown help cards, embedded in the library assembly, that teach a
+person or an AI tool how to write a project file, the Markdown of a document, a theme, signatory blocks, revision
+histories, attachments, and PDF/A output, how to read every diagnostic code, and which limits and file-access rules
+apply. Its source files are `Help/PrintMarkHelp.cs` (the source, the catalog, and the tokens), `Help/HelpTags.cs` (the
+closed vocabulary of tags), `Help/NamespaceDoc.cs` (the landing text of the namespace in the API reference), and the
+cards themselves below `Help/Cards/` (`_source.md` and one Markdown file for each card).
+
+### Purpose
+
+The unit lets a host (the command-line tool, an editor, or an AI agent) explain PrintMark without a second copy of the
+text. The cards are authored once, next to the code, they never contain command-line text, and the host adds what is its
+own: the tool adds the command line to the cards that it controls with overlay cards and has topics of its own (see
+*HelpCommand Design*). The unit uses the HelpCards package for everything about cards (loading, links, validation, and
+rendering) and adds only the content, the closed set of tags, the tokens, and the rules that keep the content true. The
+unit does not compile anything and takes no part in the pipeline.
+
+### Data Model
+
+All types are in the `DemaConsulting.PrintMark.Help` namespace and public, except the tokens.
+
+| Member | Meaning |
+| --- | --- |
+| `PrintMarkHelp.SourceName` | the name of the source, `printmark-library`, which links from other sources use |
+| `PrintMarkHelp.RootIds` | the ids of the root cards, in the order in which a host lists them |
+| `PrintMarkHelp.Tokens` | (internal) the values of the `{{token}}` names of the cards, from the code constants |
+| `PrintMarkHelp.Source` | the `HelpSource` of the embedded cards, with the tokens |
+| `PrintMarkHelp.Catalog` | the catalog of the cards of the library alone, built on first use and shared |
+| `HelpTags` | the constants and lists of the closed tag vocabulary |
+
+The embedded resources are named `DemaConsulting.PrintMark.Help/{path of the card file}`. The package build files of
+HelpCards embed the folder that the project property `HelpCardsDirectory` names (`Help\Cards`, because `Help` also holds
+C#); only a project with its own direct package reference embeds cards, so the library references HelpCards itself and
+exposes `HelpSource` and `HelpCatalog` in its public API.
+
+**Tags.** The vocabulary is closed (`Configure` gives it to the catalog builder) and has two groups. The area tags say
+which authored format a card is about; the scope tags say what kind of information it gives, and every card needs at
+least one of them.
+
+| Tag | Group | Meaning |
+| --- | --- | --- |
+| `markdown` | area | the Markdown of a document |
+| `project` | area | the project file and its parts, metadata, and options |
+| `theme` | area | themes: page templates, styles, fonts, everything about the look |
+| `authoring` | scope | what to write in a file: keys, syntax, defaults |
+| `design` | scope | how the document looks, which a theme decides |
+| `diagnostics` | scope | what the compiler reports, and strict mode |
+| `limits` | scope | hard limits |
+| `hosting` | scope | what the host controls (options, strict mode, loading from code) |
+| `file-access` | scope | which files are read or written, and how links are treated |
+
+Every card of a tree carries the area tag of its root (`markdown/*` carry `markdown`, `project/*` carry `project`, and
+`theme/*` carry `theme`); the other roots carry the areas in which they are configured. A host that wants a view with
+only the cards about themes, or without the cards about hosting, filters on these tags.
+
+**Cards.** The roots, in the order of `RootIds` and of the `children` of `_source.md`, and their children:
+
+| Card | Tags (besides the area tag) | Content |
+| --- | --- | --- |
+| `project` | authoring | what a project is, detection by the `printmark` key, where the details are |
+| `project/schema` | authoring | every top-level key, paths, output template, page runs, strict, the YAML subset |
+| `project/parts` | authoring | the kinds of parts and the keys of each |
+| `project/pandoc` | authoring | the keys of a Pandoc defaults file that are read or ignored |
+| `project/api` | hosting | loading and compiling from code, the overrides, what throws |
+| `metadata` | authoring | the levels of metadata, the PDF information, dates |
+| `metadata/fields` | authoring, design | the syntax of `{field}` and the fields that exist |
+| `metadata/constants` | authoring, design | the theme constants read as `{theme.name}` |
+| `markdown` | authoring | what is supported, admonitions, what is reported |
+| `markdown/tables`, `figures`, `code`, `spans`, `links` | authoring | one construct each, with its diagnostics |
+| `navigation` | authoring, design | contents, lists, bookmarks, heading numbers, page runs and labels |
+| `theme` | design | the structure of a theme file, layering, `extends`, palette, fonts, typography |
+| `theme/page-templates`, `header-footer`, `layers`, `typography`, `tables`, `toc` | design | the keys of each part |
+| `signatures` | authoring, design | signatory parts, anchors for signing services, signature fields |
+| `revisions` | authoring, design | revision history parts and their theme keys |
+| `attachments` | authoring | files embedded in the PDF file |
+| `pdfa` | authoring, hosting | PDF/A levels, dates, and the checks |
+| `errors` | diagnostics, hosting | how problems are reported, severities, what throws |
+| `errors/codes` | diagnostics | every diagnostic code with severity and fix |
+| `errors/strict` | diagnostics, hosting | what strict mode changes |
+| `limits` | limits | the hard limits and what happens at them |
+| `files` | authoring, file-access, hosting | file scope, link modes, where paths start, where files are found |
+
+**Conventions of a card.** The file name is the last segment of the id (lower-case letters, digits, single hyphens). The
+front matter has `title`, a `summary` (at most 100 characters, 80 for a root), `tags`, `see-also` (every id exists),
+`examples`, and for a root with children `children`. The body has no level-one heading, gives every fenced block a
+language, keeps lines to 120 columns (printed, so after links expand), and stays below 6000 characters (3500 for a root
+that has children, because it is an index page). Sections run in the order purpose, keys or syntax, defaults,
+diagnostics, and links to other cards (`see-also`). Every number that comes from the code is a token. The spelling is US
+English.
+
+**Examples.** A card that shows a file has examples of the kind `source`, with inline `content` and a `save-as` name:
+the smallest complete files (a project, the Markdown files and themes that it names, and a picture) that compile in
+strict mode without any diagnostic above information; a fragment that is not complete is a `snippet`. The files of one
+card form one project: `printmark.yaml` (or a Pandoc `definition.yaml`) is the project, and a card without a project
+file is compiled as a list of its Markdown files. HelpCards does not allow a file name that ends in `.md` for a saved
+example, so the Markdown files of the examples end in `.markdown`, which PrintMark reads as it reads any other
+extension. The cards of the library have no example of the kind `command`: the overlays of the tool hold every command
+and the results that it must give.
+
+### Key Methods
+
+#### PrintMarkHelp.Configure(builder)
+
+Precondition: the builder is not null (otherwise `ArgumentNullException`). Adds `Source` to the builder and closes the
+tag vocabulary to `HelpTags.All`, requiring one of `HelpTags.ScopeTags` on every card. Returns the same builder so that
+the host can add its own source and settings, such as the tool name and the expected roots.
+
+#### PrintMarkHelp.Catalog
+
+Builds the catalog of the library alone on first use with `Configure` and the expected roots `RootIds`, and keeps the
+one instance (`Lazy` with execution and publication locking, so several threads share it and the catalog is built once).
+It throws `HelpCatalogException` only when an embedded card is defective, which the tests exclude before release.
+
+#### Tokens
+
+`Tokens` maps each token name to the text of a constant: `yamlMaxChars`, `yamlMaxDepth`, `yamlMaxNodes` (the YAML
+reader), `maxExtendsDepth` (the theme), `nestingDepth` (the Markdown parser), `codeMinSize` (the block layouter),
+`maxRasterPixels` and `maxVectorPixels` (the image library), `maxRoman` (page numbering), `maxSignatoryRows` (the theme
+binder), and `maxTocPasses` (the default of the layout options). Numbers use the invariant culture and no thousands
+separators. The constants that were private are internal now (visibility only); no behavior changed.
+
+### Error Handling
+
+The unit throws `ArgumentNullException` for a null builder and nothing else. A defective card is a defect of the product
+and is caught by the tests (`HelpCatalogException`, with the file and line of the problem), never at run time of a host.
+The cards themselves report nothing; they describe diagnostics that the compiler raises.
+
+### Dependencies
+
+The unit uses the HelpCards package (OTS item `HelpCards`) and reads constants of the `YamlReader`, `ThemeLayers`,
+`MarkdownParser`, `BlockLayouter`, `ImageLibrary`, `PageNumbering`, `ThemeBinder`, and `LayoutOptions` code for its
+tokens.
+
+### Callers
+
+The `HelpCommand` of the tool imports `PrintMarkHelp.Source` into its own source and adds its roots after the library
+roots (see *HelpCommand Design*). A library user composes `PrintMarkHelp.Source` or `PrintMarkHelp.Catalog` into the
+help of an editor or an AI agent. The tests of the library validate the cards, compile the examples, and compare the
+codes in the cards with the codes of the compiler.

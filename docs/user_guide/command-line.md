@@ -122,7 +122,8 @@ file and exits with code 1:
   (`PM0014`), a file pattern that matches no file (`PM0012`), and the other loader warnings.
 - A finding of the PDF/A checker (`PM0034`).
 
-A field that has no value (`PM0015`) is reported as a warning instead of a note. The warnings that are found while the
+A field that has no value (`PM0015`) in the output file name of a project is an error. A field that has no value in a
+page header or footer is reported as a warning instead of a note. The warnings that are found while the
 pages are laid out stay warnings, because they depend on the content of the pages and not on the input: a picture that
 was not found (`PM0024`), a character that the fonts lack (`PM0008`, `PM0035`), text that does not fit a layer
 (`PM0022`), and the like. Without the flag, the same findings are warnings, the exit code stays 0, and the PDF file is
@@ -213,12 +214,18 @@ The `help` command prints help topics with worked examples:
 ```bash
 printmark help
 printmark help command-line
+printmark help project/schema
+printmark help errors/codes
 printmark help --search "file access"
 ```
 
-The topics are `getting-started`, `command-line`, and `self-validation`. `help` is a command, not an option: it must be
-the first argument, and `--silent` and `--log` do not apply to it. An unknown topic exits with code 1. The help command
-accepts these options:
+The topics about the files that you write come from the PrintMark library and are `project`, `metadata`, `markdown`,
+`navigation`, `theme`, `signatures`, `revisions`, `attachments`, `pdfa`, `errors`, `limits`, and `files`; most have
+subtopics, such as `project/schema`, `markdown/tables`, and `errors/codes` (every diagnostic code). Where the tool
+controls what a topic describes, the topic also prints the command line, such as `--project` or `--pdfa`. The topics
+`getting-started`, `command-line`, and `self-validation` are about the tool itself. `help` is a command, not an option:
+it must be the first argument, and `--silent` and `--log` do not apply to it. An unknown topic exits with code 1. The
+help command accepts these options:
 
 | Option | Meaning |
 | ------------------------- | --------------------------------------------------------------------------------- |

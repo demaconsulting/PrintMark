@@ -20,24 +20,25 @@ of the glyphs, the rectangles of the page content, the metadata, and the finding
 platform requirements are proven by the compile scenario that writes a file, on each operating system and target
 framework.
 
-The system requirements that concern projects, themes, navigation, and the larger content constructs (the project
-file, the Pandoc import, the metadata layers, themes, page templates, header fields, page numbering, part starts,
-tables, images, diagrams, numbering, code highlighting, admonitions, the table of contents, bookmarks, cross-file
-links, signatories, the revision history, attachments, PDF/A, and custom fonts) are verified the same way, by scenarios
-that compile a project that is written to a scratch folder (or Markdown text) and read the PDF file back. The scenarios
-are in `PrintMarkLibraryFeatureTests.cs`; the scenarios of signatories, signature fields, and the revision history are
-in the classes `SignatoryTests.cs` and `SignatureFieldTests.cs` of the Layout folder, whose tests carry the system
-prefix `PrintMarkLibrary_` and use only the public API. The scenarios of the text fidelity features (letter spacing, the
-gap between a number and its title, inline code and list typography, the content gap of the rules, character styles,
-the stacked layout of the signatories, their restated defaults, and the maintenance procedure sample) are in
+The system requirements that concern projects, themes, navigation, and the larger content constructs (the project file,
+the Pandoc import, the metadata layers, themes, page templates, header fields, page numbering, part starts, tables,
+images, diagrams, numbering, code highlighting, admonitions, the table of contents, bookmarks, cross-file links,
+signatories, the revision history, attachments, PDF/A, and custom fonts) are verified the same way, by scenarios that
+compile a project that is written to a scratch folder (or Markdown text) and read the PDF file back. The scenarios are
+in `PrintMarkLibraryFeatureTests.cs`; the scenarios of signatories, signature fields, and the revision history are in
+the classes `SignatoryTests.cs` and `SignatureFieldTests.cs` of the Layout folder, whose tests carry the system prefix
+`PrintMarkLibrary_` and use only the public API. The scenarios of the text fidelity features (letter spacing, the gap
+between a number and its title, inline code and list typography, the content gap of the rules, character styles, the
+stacked layout of the signatories, their restated defaults, and the maintenance procedure sample) are in
 `PrintMarkLibraryTextFidelityTests.cs`, with those of `PrintMarkLibraryFeatureTests.cs` that belong to the same
 requirements. The scenarios of the fidelity polish features (the drawn connector and the leader spacing of the table of
 contents, the number gap below the old floor, the row gap of the stacked signatories, small capitals, the space kept at
-the top of a page, their restated defaults, and their wrong values) are in `PrintMarkLibraryFidelityPolishTests.cs`.
-The scenarios of the themed-project features (the furniture, rules, and mirrored frame of a sample theme,
-the section field, page templates of parts, heading numbers, kerning, and custom fonts) are in
-`PrintMarkLibraryLayoutTests.cs`. A system requirement cites only tests with the
-prefix `PrintMarkLibrary_`; the tests of a subsystem or a unit (for example the page-flow and the
+the top of a page, their restated defaults, and their wrong values) are in `PrintMarkLibraryFidelityPolishTests.cs`. The
+scenarios of the themed-project features (the furniture, rules, and mirrored frame of a sample theme, the section field,
+page templates of parts, heading numbers, kerning, and custom fonts) are in `PrintMarkLibraryLayoutTests.cs`. The
+scenarios of the help cards of the library (what the catalog teaches, how a host composes it, and that the examples
+compile through the public compiler) are in `PrintMarkLibraryHelpTests.cs`. A system requirement cites only tests with
+the prefix `PrintMarkLibrary_`; the tests of a subsystem or a unit (for example the page-flow and the
 PDF/A-and-attachment scenarios of the Layout and Rendering areas) are never cited from here, and they are named in the
 verification documents of the subsystem and the unit.
 
@@ -900,3 +901,29 @@ reads the PDF file back.
   without a diagnostic.
 - `PrintMarkLibrary_CustomFonts_FontOutsideTheScope_IsRefused` (`PrintMark-Lib-CustomFonts`): A font file outside the
   allowed roots of the file scope is an error of the project.
+- `PrintMarkLibrary_Help_Catalog_TeachesProjectsMarkdownAndDiagnostics` (`PrintMark-Lib-HelpCards`,
+  `PrintMark-Lib-HelpTopics`): The catalog of the help cards of the library, read through its public API, has the cards
+  for projects, tables, the diagnostic codes, and fields, each with the facts that matter, and its roots are the list
+  that the library publishes.
+- `PrintMarkLibrary_Help_Cards_StateTheCodeValues` (`PrintMark-Lib-HelpTopics`): The cards state the version line of a
+  project, the PDF/A level a3u, the last diagnostic code, and the limits of the YAML reader exactly as the code has
+  them.
+- `PrintMarkLibrary_Help_Cards_PassValidationWithTheClosedTagVocabulary` (`PrintMark-Lib-HelpValidation`): The
+  composition that a host creates from the cards passes the validation of HelpCards with warnings treated as errors,
+  every card has a scope tag, and no card has a tag outside the closed vocabulary.
+- `PrintMarkLibrary_Help_HostCatalog_ComposesLibraryAndHostCards` (`PrintMark-Lib-HelpHosting`): A host that imports the
+  source of the library composes its own card, which links to a library card, with the library cards; a view by tags
+  leaves out the cards about hosting and the card of the host.
+- `PrintMarkLibrary_Help_Examples_CompileThroughThePublicCompiler` (`PrintMark-Lib-HelpExamples`): The files of the
+  example of the project card are saved to a scratch folder, loaded strictly through the public loader, and compiled
+  through the public compiler; nothing above information is reported and the PDF file has at least three pages.
+- `PrintMarkLibrary_Help_Examples_EveryCardCompilesStrictlyThroughThePublicCompiler` (`PrintMark-Lib-HelpExamples`): The
+  files of every card that shows files are saved to a scratch folder, loaded strictly through the public loader (as a
+  project file, a Pandoc defaults file, or Markdown files), and compiled through the public compiler; no card reports
+  anything above information and every compilation makes at least one page.
+- `PrintMarkLibrary_Help_Codes_ReportedDiagnosticsAreDocumented` (`PrintMark-Lib-HelpCodes`): A project with an unknown
+  key and a document with raw HTML, an unknown span class, and a link to a missing heading is loaded and compiled
+  through the public API; every diagnostic code that is reported is named in the card `errors/codes`. The diagnostic
+  codes themselves are internal, so the comparison of the complete set of codes with the card, in both directions, is
+  verified by the unit scenarios of the `PrintMarkHelp` unit, which the requirement `PrintMark-PrintMarkHelp-ErrorCodes`
+  cites.

@@ -15,11 +15,11 @@ subsystems (`Cli` and `SelfTest`), and three dependencies that the SysML2 model 
 | `Program` | unit | Entry point: answers the `help` command, creates the `Context`, dispatches, returns the exit code |
 | `Cli` | subsystem | The command-line interface: `Context`, `HelpCommand`, and `CompileCommand` |
 | `Context` | unit of `Cli` | Parses the arguments, owns the file scope, the output channels, and the exit code |
-| `HelpCommand` | unit of `Cli` | Answers `printmark help` from the help cards embedded in the tool assembly |
+| `HelpCommand` | unit of `Cli` | Answers `printmark help` from the help cards of the library and of the tool |
 | `CompileCommand` | unit of `Cli` | Compiles the inputs or the project with the library and writes the PDF file |
 | `SelfTest` | subsystem | The self-validation that `--validate` runs: `Validation` |
 | `FileScope` | Shared Package | The scope of every file access: link policy, roots, atomic writes, identity |
-| `HelpCards` | OTS item | Loads and serves the built-in help cards for the `help` command |
+| `HelpCards` | OTS item | Loads and serves the help cards of the library and of the tool for the `help` command |
 | `TestResults` | OTS item | Collects the self-validation results and writes TRX or JUnit XML |
 
 `Program` is the entry point. It first offers the arguments to `HelpCommand`, which answers the `help` command from the
@@ -126,14 +126,17 @@ options and project overrides and library diagnostics into messages.
 - *Constraints*: Any other value is an error (exit code 1) that names the variable, the range, and the value, and
   nothing is written.
 
-**Help Command**: Built-in help, answered from help cards embedded in the tool assembly.
+**Help Command**: Built-in help, answered from the help cards of the library and the help cards embedded in the tool
+assembly.
 
 - *Type*: CLI.
 - *Role*: Provider.
-- *Contract*: `printmark help` prints the topic index and `printmark help <topic>` prints a topic card with its
-  examples; HelpCards adds `--search <words>`, `--example <name>`, and `--json`. Follows the exit code rule above:
-  0 for success and 1 for a wrong help argument, an unknown topic, or a defective card catalog (the tool maps the
-  defaults of HelpCards, 2 and 70, to 1 with `HelpCliOptions.ExitCodes`).
+- *Contract*: `printmark help` prints the topic index (the topics of the library about the files that a user writes,
+  then the topics of the tool) and `printmark help <topic>` prints a topic card with its examples; a library topic that
+  the tool controls is printed with the command line of the tool added; HelpCards adds `--search <words>`,
+  `--example <name>`, and `--json`. Follows the exit code rule above: 0 for success and 1 for a wrong help argument, an
+  unknown topic, or a defective card catalog (the tool maps the defaults of HelpCards, 2 and 70, to 1 with
+  `HelpCliOptions.ExitCodes`).
 - *Constraints*: `help` must be the first argument. It is answered before the options are parsed, so `--silent` and
   `--log` do not apply and no banner is printed. Errors of the help command are written to standard error.
 
@@ -198,8 +201,8 @@ options and project overrides and library diagnostics into messages.
 - **DemaConsulting.TestResults**: provides `TestResults`, `TestResult`, and `TestOutcome` for accumulating
   self-validation results, and `TrxSerializer` and `JUnitSerializer` (`DemaConsulting.TestResults.IO`) for writing
   results files (see *TestResults*, the OTS integration design).
-- **DemaConsulting.HelpCards**: loads, validates, and serves the built-in help cards for the `help` command (see
-  *HelpCards*, the OTS integration design).
+- **DemaConsulting.HelpCards**: loads, validates, and serves the help cards of the library and of the tool for the
+  `help` command (see *HelpCards*, the OTS integration design).
 
 The OTS tools that build, test, and document the tool never ship; they are described in *OTS Integration Design*.
 

@@ -20,18 +20,22 @@
 
 using DemaConsulting.HelpCards.Integration;
 using DemaConsulting.HelpCards.Loading;
+using DemaConsulting.PrintMark.Help;
 
 namespace DemaConsulting.PrintMark.Tool.Cli;
 
 /// <summary>
-///     Answers the <c>printmark help</c> command from the help cards embedded in the tool assembly.
+///     Answers the <c>printmark help</c> command from the help cards of the PrintMark library and the help cards embedded
+///     in the tool assembly.
 /// </summary>
 /// <remarks>
-///     The only unit that references HelpCards. Creating an instance performs no I/O, and the catalog is
-///     built only when the first argument is <c>help</c>. Exit codes follow the one rule of the tool: 0 for
-///     success and 1 for every failure (a wrong argument, an unknown topic, or a defective catalog), where
-///     HelpCards would use 2 and 70 by default. The bypass of <see cref="Context"/> is described in the
-///     HelpCommand design.
+///     The only unit of the tool that references HelpCards. The cards of the library (<see cref="PrintMarkHelp"/>) say
+///     how to write projects, Markdown, and themes without any command-line text; the cards of the tool add the command
+///     line to them: overlay cards that extend a library card with command examples and a command-line section, and the
+///     tool-only topics. Creating an instance performs no I/O, and the catalog is built only when the first argument is
+///     <c>help</c>. Exit codes follow the one rule of the tool: 0 for success and 1 for every failure (a wrong argument,
+///     an unknown topic, or a defective catalog), where HelpCards would use 2 and 70 by default. The bypass of
+///     <see cref="Context"/> is described in the HelpCommand design.
 /// </remarks>
 internal sealed class HelpCommand
 {
@@ -41,21 +45,18 @@ internal sealed class HelpCommand
     internal const string ToolName = "printmark";
 
     /// <summary>
-    ///     Ids of the root cards: the topics that <c>printmark help</c> lists. A missing or extra root card
-    ///     fails the catalog.
+    ///     Ids of the root cards: the topics that <c>printmark help</c> lists, the roots of the library first and then the
+    ///     topics of the tool. A missing or extra root card fails the catalog.
     /// </summary>
-    internal static readonly string[] RootCardIds = ["getting-started", "command-line", "self-validation"];
+    internal static readonly string[] RootCardIds = [.. PrintMarkHelp.RootIds, "getting-started", "command-line", "self-validation"];
 
     /// <summary>
-    ///     The closed tag vocabulary: every card carries one of these purpose tags, and no other tag.
-    /// </summary>
-    private static readonly string[] PurposeTags = ["tutorial", "reference", "troubleshooting"];
-
-    /// <summary>
-    ///     The cards embedded in the tool assembly; declared before <see cref="Default"/> so that it is
+    ///     The cards embedded in the tool assembly, which import the source of the library so that their overlays can
+    ///     extend library cards and their links can name them; declared before <see cref="Default"/> so that it is
     ///     initialized first. Creating the source reads nothing.
     /// </summary>
-    private static readonly HelpSource Cards = HelpSource.FromAssembly(typeof(HelpCommand).Assembly);
+    private static readonly HelpSource Cards =
+        HelpSource.FromAssembly(typeof(HelpCommand).Assembly).Imports(PrintMarkHelp.Source);
 
     /// <summary>
     ///     The underlying command-line helper.
@@ -94,9 +95,8 @@ internal sealed class HelpCommand
         {
             ToolName = ToolName,
             Version = version ?? Program.Version,
-            ConfigureCatalog = (builder, _) => builder
+            ConfigureCatalog = (builder, _) => PrintMarkHelp.Configure(builder)
                 .AddSource(Cards)
-                .TagVocabulary(PurposeTags, PurposeTags)
                 .ExpectedRoots(RootCardIds),
             UsageLines = [$"{ToolName} help [topic]", $"{ToolName} help --search <words>"],
             IndexPreamble = $"Start with '{ToolName} help getting-started'.",

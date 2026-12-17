@@ -1,0 +1,143 @@
+---
+# Software Unit Requirements for PrintMarkHelp
+#
+# These requirements describe what the PrintMarkHelp unit must provide: the help cards of the library, embedded in its
+# assembly and exposed as a help source and a validated catalog, that teach how to write projects, Markdown, themes,
+# signatory blocks, revision histories, attachments, and PDF/A output and how to read every diagnostic. Each describes
+# one observable behavior and is a child of the PrintMarkLibrary system requirement it helps satisfy.
+
+sections:
+  - title: PrintMarkLibrary Requirements
+    sections:
+      - title: PrintMarkHelp Requirements
+        requirements:
+          - id: PrintMark-PrintMarkHelp-Source
+            title: >-
+              The PrintMarkHelp unit shall expose the help cards that are embedded in the library assembly as a help
+              source named `printmark-library`, without reading any card before a catalog is built.
+            justification: |
+              A host (a command-line tool, an editor, or an AI agent) composes the cards of the library with its own;
+              it needs one cheap source with a stable name, because other sources link to the cards by that name.
+            children:
+              - PrintMark-OTS-HelpCards-Library
+            tests:
+              - PrintMarkHelp_Source_LoadsEmbeddedCardsAndNamesTheSource
+
+          - id: PrintMark-PrintMarkHelp-Roots
+            title: >-
+              The PrintMarkHelp unit shall offer its cards through the root topics `project`, `metadata`, `markdown`,
+              `navigation`, `theme`, `signatures`, `revisions`, `attachments`, `pdfa`, `errors`, `limits`, and `files`,
+              listed in that order by the property that names them and by the roots of the catalog, and shall build
+              its own catalog once, as one immutable instance that several threads may read.
+            justification: |
+              A host that requires its roots to be exactly the roots of the library needs the list, and the order is
+              the order in which a person reads the topics. A catalog that every caller builds again would read and
+              validate every card again.
+            tests:
+              - PrintMarkHelp_Catalog_HasTheRootsInOrder
+              - PrintMarkHelp_Catalog_IsThreadSafeAndTheSameInstance
+
+          - id: PrintMark-PrintMarkHelp-Tags
+            title: >-
+              The PrintMarkHelp unit shall close the tags of the cards to the vocabulary of its area tags (`markdown`,
+              `project`, `theme`) and scope tags (`authoring`, `design`, `diagnostics`, `limits`, `hosting`,
+              `file-access`), require every card to have a scope tag, and let a host apply that vocabulary to its own
+              catalog builder.
+            justification: |
+              A host or an AI skill shows the cards that fit its purpose by filtering on tags, which works only when
+              the tags are a closed set that every card follows; a view must never point at a card it hides.
+            tests:
+              - PrintMarkHelp_Configure_AppliesTheTagVocabulary
+              - PrintMarkHelp_Configure_NullBuilder_Throws
+              - PrintMarkHelp_FilteredView_NeverPointsAtAHiddenCard
+
+          - id: PrintMark-PrintMarkHelp-Tokens
+            title: >-
+              The PrintMarkHelp unit shall state the numbers of the limits that its cards describe (the YAML reader
+              limits, the theme extension depth, the Markdown nesting depth, the image pixel limits, the smallest code
+              size, the contents passes, the Roman number limit, and the signatory rows) by reading them from the
+              constants of the code, not from text.
+            justification: |
+              A card that repeats a number can fall behind the code; reading the number from the constant keeps the
+              card true by construction.
+            tests:
+              - PrintMarkHelp_Tokens_AreTheCodeConstants
+              - PrintMarkLibrary_Help_Cards_StateTheCodeValues
+
+          - id: PrintMark-PrintMarkHelp-Structure
+            title: >-
+              The PrintMarkHelp unit shall serve a card tree in which every card is found by its path, has the parent,
+              children, and see-also cards that it names, lists its children, carries the tags of its area and a scope
+              tag, shows at least one complete example (apart from the cards that only tabulate codes and limits), and
+              renders as text, Markdown, and JSON.
+            justification: |
+              A person or an AI agent navigates the cards by their links and tags; a broken link or an unreachable card
+              would leave a topic undiscoverable or send the reader nowhere.
+            tests:
+              - PrintMarkHelp_Catalog_EveryCardResolvesByItsPathAndRendersAsTextAndJson
+              - PrintMarkHelp_Catalog_StructureAndLinks
+              - PrintMarkLibrary_Help_Catalog_TeachesProjectsMarkdownAndDiagnostics
+
+          - id: PrintMark-PrintMarkHelp-Composition
+            title: >-
+              The PrintMarkHelp unit shall let a host add a source that imports the cards of the library, extends them
+              with overlay cards, and links to them by their local ids, and shall report a broken link of the host with
+              its file and line.
+            justification: |
+              The command-line tool adds the command line to the cards of the library without copying them; a host
+              must be able to do the same and must learn at once when its own cards break.
+            tests:
+              - PrintMarkHelp_HostSource_OverlayAndOwnCardAreLayeredOnLibraryCards
+              - PrintMarkHelp_HostSource_BrokenLink_FailsWithFileAndLine
+              - PrintMarkLibrary_Help_HostCatalog_ComposesLibraryAndHostCards
+
+          - id: PrintMark-PrintMarkHelp-ValidCards
+            title: >-
+              The PrintMarkHelp unit shall serve only cards that pass validation with warnings treated as errors, with
+              the limits for the size of a card, a summary, and a line, with the tag vocabulary, and with exactly its
+              own root topics.
+            justification: |
+              A defective card, an oversized card, or a missing topic gives wrong or hard-to-find guidance; validating
+              the shipped cards keeps the help correct before release.
+            tests:
+              - PrintMarkHelp_LibraryCards_PassTheStrictValidation
+
+          - id: PrintMark-PrintMarkHelp-NoCommandLine
+            title: >-
+              The PrintMarkHelp unit shall not contain command-line text in its cards: no use of the name of the tool as
+              a command, no option written with two hyphens, and no example of the kind command.
+            justification: |
+              The cards are served by every kind of host, including editors and AI agents that run no command line; the
+              command line belongs to the overlay cards of the tool.
+            tests:
+              - PrintMarkHelp_LibraryCards_HaveNoCommandLineText
+              - PrintMarkHelp_CommandLineTextScan_FindsWhatItLooksFor
+              - PrintMarkHelp_CommandLineTextRule_CardWithCommandText_ReportsEveryFinding
+
+          - id: PrintMark-PrintMarkHelp-ErrorCodes
+            title: >-
+              The PrintMarkHelp unit shall document every diagnostic code of the compiler in the card `errors/codes`,
+              and no card shall name a code that the compiler does not define.
+            justification: |
+              A diagnostic that the help does not explain leaves the reader with a code and no cause; a code that
+              exists only in the help misleads. Comparing the card with the constants keeps both directions true when a
+              code is added or removed.
+            tests:
+              - PrintMarkHelp_ErrorCodes_EveryDiagnosticCodeIsDocumented
+              - PrintMarkHelp_ErrorCodes_CheckFindsAMissingCode
+              - PrintMarkHelp_ErrorCodes_NoCardNamesAnUnknownCode
+
+          - id: PrintMark-PrintMarkHelp-Examples
+            title: >-
+              The PrintMarkHelp unit shall show the complete files of its examples (projects, themes, and Markdown) in a
+              form that the compiler accepts: every card that shows files shall compile in strict mode with no error and
+              no warning, deterministically, and a defective example shall be reported by the check that compiles them.
+            justification: |
+              An example that does not compile teaches the reader something false; compiling every example in strict
+              mode proves that the help describes what the compiler accepts.
+            tests:
+              - PrintMarkHelp_SourceExamples_CompileWithoutErrorsOrWarnings
+              - PrintMarkHelp_SourceExamples_AreComplete
+              - PrintMarkHelp_ExampleHarness_DefectiveExamples_AreReported
+              - PrintMarkHelp_SourceExamples_CompileDeterministically
+              - PrintMarkLibrary_Help_Examples_CompileThroughThePublicCompiler

@@ -135,7 +135,7 @@ sections:
 
       - id: PrintMark-Lib-Lists
         title: >-
-          The library shall render bulleted and numbered lists, nested to any depth, with a marker for every item.
+          The library shall render bulleted and numbered lists, nested up to 64 levels, with a marker for every item.
         tags: [system]
         justification: |
           Lists are how authors present steps and sets of items. Nesting and numbering must survive the
@@ -2293,3 +2293,90 @@ sections:
           it were right.
         tests:
           - PrintMarkLibrary_FidelityPolish_WrongValues_AreReportedWithFileAndLine
+
+      - id: PrintMark-Lib-HelpCards
+        title: >-
+          The library shall provide help cards that a host can read and serve without any file beside the library, as a
+          help source with a stable name and as a catalog of cards.
+        tags: [system]
+        justification: |
+          People and AI tools that have only the installed library must be able to learn it without leaving the
+          package. The cards are the documentation that travels with the library, and a host (the command-line tool, an
+          editor, or an agent) serves them as they are.
+        children:
+          - PrintMark-PrintMarkHelp-Source
+          - PrintMark-PrintMarkHelp-Roots
+        tests:
+          - PrintMarkLibrary_Help_Catalog_TeachesProjectsMarkdownAndDiagnostics
+
+      - id: PrintMark-Lib-HelpTopics
+        title: >-
+          The help cards of the library shall explain how to write a project file, Markdown, themes, page templates,
+          metadata and fields, signatory blocks and signature anchors, revision histories, attachments, and PDF/A
+          output, how to import a Pandoc defaults file, how every diagnostic code arises and is fixed, and which limits
+          and file-access rules apply, with the numbers of the limits that the compiler enforces.
+        tags: [system]
+        justification: |
+          People and AI tools must be able to learn how to write what the library reads and how to read what it
+          reports; a number in a card that differs from the compiler would send them to a failure.
+        children:
+          - PrintMark-PrintMarkHelp-Tokens
+          - PrintMark-PrintMarkHelp-Structure
+        tests:
+          - PrintMarkLibrary_Help_Catalog_TeachesProjectsMarkdownAndDiagnostics
+          - PrintMarkLibrary_Help_Cards_StateTheCodeValues
+
+      - id: PrintMark-Lib-HelpValidation
+        title: >-
+          The help cards of the library shall pass validation with warnings treated as errors, carry only tags of a
+          closed vocabulary and at least one scope tag, and contain no command-line text.
+        tags: [system]
+        justification: |
+          A defective card, a tag that no view knows, or command-line text in a card that an editor or an agent serves
+          gives wrong or hard-to-find guidance; validating the shipped cards keeps the help correct before release.
+        children:
+          - PrintMark-PrintMarkHelp-ValidCards
+          - PrintMark-PrintMarkHelp-Tags
+          - PrintMark-PrintMarkHelp-NoCommandLine
+        tests:
+          - PrintMarkLibrary_Help_Cards_PassValidationWithTheClosedTagVocabulary
+
+      - id: PrintMark-Lib-HelpHosting
+        title: >-
+          The library shall let a host compose its help cards with cards of its own, link to them by their ids, and
+          show only the cards that fit the purpose of the host.
+        tags: [system]
+        justification: |
+          The command-line tool adds the command line to the cards of the library, and an editor or an agent adds its
+          own topics; each must do so without copying a card and without offering a topic that it cannot support.
+        children:
+          - PrintMark-PrintMarkHelp-Composition
+        tests:
+          - PrintMarkLibrary_Help_HostCatalog_ComposesLibraryAndHostCards
+
+      - id: PrintMark-Lib-HelpExamples
+        title: >-
+          The complete examples of the help cards of the library shall compile through the public loader and compiler in
+          strict mode without an error or a warning.
+        tags: [system]
+        justification: |
+          Help that disagrees with the compiler is worse than no help; compiling every example the way a user would
+          lets the tests fail on a card that has fallen behind.
+        children:
+          - PrintMark-PrintMarkHelp-Examples
+        tests:
+          - PrintMarkLibrary_Help_Examples_CompileThroughThePublicCompiler
+          - PrintMarkLibrary_Help_Examples_EveryCardCompilesStrictlyThroughThePublicCompiler
+
+      - id: PrintMark-Lib-HelpCodes
+        title: >-
+          The help cards of the library shall document every diagnostic code that the library reports, and no card shall
+          name a code that the library does not define.
+        tags: [system]
+        justification: |
+          A diagnostic that the help does not explain leaves the reader with a code and no cause, and a code that exists
+          only in the help misleads.
+        children:
+          - PrintMark-PrintMarkHelp-ErrorCodes
+        tests:
+          - PrintMarkLibrary_Help_Codes_ReportedDiagnosticsAreDocumented

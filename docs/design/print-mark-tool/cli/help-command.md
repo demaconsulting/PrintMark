@@ -4,8 +4,10 @@
 
 #### Purpose
 
-`HelpCommand` answers the `printmark help` command from the help cards that are embedded in the tool assembly. It is the
-only unit that references the HelpCards library.
+`HelpCommand` answers the `printmark help` command from the help cards of the PrintMark library (`PrintMarkHelp`) and
+the help cards that are embedded in the tool assembly. It is the only unit of the tool that references the HelpCards
+library. The library cards explain the files that a user writes, without any command-line text; the tool adds the
+command line.
 
 #### Data Model
 
@@ -13,33 +15,43 @@ only unit that references the HelpCards library.
 preamble, and the `{{tool}}` token of the cards are derived from it; `CompileCommand` and `Program` use it in their
 usage messages.
 
-**RootCardIds**: `string[]` — the ids of the root cards, which are the topics that `printmark help` lists:
-`getting-started`, `command-line`, and `self-validation`. It is the one list of topics; a missing or extra root card
-fails the catalog.
+**RootCardIds**: `string[]` — the ids of the root cards, which are the topics that `printmark help` lists: the roots of
+the library (`PrintMarkHelp.RootIds`: `project`, `metadata`, `markdown`, `navigation`, `theme`, `signatures`,
+`revisions`, `attachments`, `pdfa`, `errors`, `limits`, and `files`) followed by `getting-started`, `command-line`, and
+`self-validation`. It is the one list of topics; a missing or extra root card fails the catalog. The library roots come
+first because HelpCards orders the roots of each source separately, in the order in which the sources were added.
 
-**PurposeTags**: `string[]` (private) — `tutorial`, `reference`, and `troubleshooting`; the closed tag vocabulary.
-Every card carries one of these tags and no other tag.
+**Tags**: the closed tag vocabulary is the one of the library (`HelpTags`, applied with `PrintMarkHelp.Configure`):
+every card needs a scope tag, and the three topics of the tool carry `hosting` (`command-line` also `file-access`).
 
-**Cards**: `HelpSource` (private, static) — the cards embedded in the tool assembly. Creating the source reads
-nothing.
+**Cards**: `HelpSource` (private, static) — the cards embedded in the tool assembly, which import the source of the
+library (`HelpSource.Imports`) so that an overlay can extend a library card and a link can name a library card by its
+local id. Creating the source reads nothing. The source is named `printmark-tool`; the source of the library is named
+`printmark-library`.
 
 **Default**: `HelpCommand` (static) — the instance used by the tool; it writes to the console.
 
 **_cli**: `HelpCli` — the command-line helper of HelpCards, created from `CreateOptions`. It is immutable and keeps no
 state between calls.
 
-**Help cards**: the Markdown files under `src/DemaConsulting.PrintMark.Tool/Help/` (`_source.md`, `getting-started.md`,
-`command-line.md`, and `self-validation.md`), embedded by the HelpCards build targets. The rules for writing them are in
-the *Help Cards* section of `CONTRIBUTING.md`. The `command-line` card is the reference for the options of the tool: the
-Markdown and project file arguments, `--project`, `--output`, the document options (`--title`, `--author`, `--subject`,
-`--keywords`, `--language`, `--meta`), `--strict`, `--theme`, `--page-size`, `--justify`, `--number-headings`, `--pdfa`,
-`--attach-sources`, the general options, and the file access options (`--file-access` and `--allow-root`), so it must
-change whenever an option of `Context` is added or changed; the short usage text of `Program.PrintHelp` lists the same
-options. The cards state the determinism contract with its qualifications (the same input files, options, and .NET
-runtime, with the same `SOURCE_DATE_EPOCH` or none, give an identical file), say exactly what `--strict` makes an error
-(see *CompileCommand*), name the legacy `--result` alias, and show a restored local tool as `dotnet tool run printmark`
-and a global tool as `printmark`; `dotnet printmark` is not a valid way to run a local tool and must not appear in a
-card (the tests check for it).
+**Help cards**: the Markdown files under `src/DemaConsulting.PrintMark.Tool/Help/`, embedded by the HelpCards build
+targets: `_source.md`, the topics `getting-started.md`, `command-line.md`, and `self-validation.md`, and the overlay
+cards that extend a library card (`extends: <card id>`): `project.md`, `metadata.md`, `theme.md`, `pdfa.md`,
+`attachments.md`, `errors.md`, and `files.md`. An overlay adds only `command` examples (each states its `exit` and
+`expect`, and runs in a scratch folder that holds the `source` examples of the card it extends) and a `## Command line`
+section: the options that control what the card describes (`--project`, `--output`, `--title`, `--author`, `--meta`,
+`--theme`, `--pdfa`, `--attach-sources`, `--strict`, `--file-access`, and `--allow-root`). The rules for writing cards
+are in the *Help Cards* section of `CONTRIBUTING.md`. The `command-line` card is the reference for the options of the
+tool: the Markdown and project file arguments, `--project`, `--output`, the document options (`--title`, `--author`,
+`--subject`, `--keywords`, `--language`, `--meta`), `--strict`, `--theme`, `--page-size`, `--justify`,
+`--number-headings`, `--pdfa`, `--attach-sources`, the general options (`--version`, `--help`, `--silent`, `--log`, and
+`--validate` with `--results`, its legacy alias `--result`, and `--depth`), and the file access options (`--file-access`
+and `--allow-root`), so it must change whenever an option of `Context` is added or changed; the short usage text of
+`Program.PrintHelp` lists the same options. The cards state the determinism contract with its qualifications (the same
+input files, options, and .NET runtime, with the same `SOURCE_DATE_EPOCH` or none, give an identical file), say exactly
+what `--strict` makes an error and what stays a warning (see *CompileCommand*), name the legacy `--result` alias, and
+show a restored local tool as `dotnet tool run printmark` and a global tool as `printmark`; `dotnet printmark` is not a
+valid way to run a local tool and must not appear in a card (the tests check for it).
 
 #### Key Methods
 
@@ -60,8 +72,8 @@ Delegates to `HelpCli.TryRun`, which builds the catalog only after the verb was 
 
 - *Parameters*: optional `TextWriter` output and error writers (`null` for the console) and an optional version.
 - *Returns*: `HelpCliOptions` — the tool name, the version (`Program.Version` unless given), the catalog configuration
-  (the embedded cards, `PurposeTags`, and `RootCardIds`), the usage lines, the index preamble, the exit codes (0 and
-  1), and the writers.
+  (`PrintMarkHelp.Configure`, the embedded cards of the tool, and `RootCardIds`), the usage lines, the index preamble,
+  the exit codes (0 and 1), and the writers.
 - *Preconditions*: None.
 - *Postconditions*: `GetCatalogConfiguration` of the options gives the tests the composition that the tool ships.
 
@@ -86,6 +98,8 @@ help.
 
 - **HelpCards** (OTS) — `HelpCli`, `HelpCliOptions`, `HelpSource`, and `HelpCatalogBuilder`; see *HelpCards*, the OTS
   integration design.
+- **PrintMarkHelp** (library) — `PrintMarkHelp.Source` (imported by the cards of the tool), `PrintMarkHelp.RootIds`, and
+  `PrintMarkHelp.Configure` (the closed vocabulary of tags); see *PrintMarkHelp Design*.
 - **Program** — `Program.Version` supplies the version shown in the index and the `{{version}}` token.
 
 #### Callers

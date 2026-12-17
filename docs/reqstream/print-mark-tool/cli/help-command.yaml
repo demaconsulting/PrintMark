@@ -1,8 +1,8 @@
 ---
 # Software Unit Requirements for the HelpCommand Class
 #
-# The HelpCommand class answers the `printmark help` command from the help cards that are
-# embedded in the tool assembly. It is the only unit that uses the HelpCards library.
+# The HelpCommand class answers the `printmark help` command from the help cards of the PrintMark library and the help
+# cards that are embedded in the tool assembly. It is the only unit of the tool that uses the HelpCards library.
 
 sections:
   - title: PrintMarkTool Requirements
@@ -45,12 +45,23 @@ sections:
 
               - id: PrintMark-HelpCommand-Errors
                 title: >-
-                  The HelpCommand class shall write an error for an unknown topic, an unknown option, or an option
-                  without its value to the error writer, nothing to the output writer, and return exit code 1, the
-                  one failure code of the tool.
+                  The HelpCommand class shall write an error that names the offending topic or option to the error
+                  writer, and nothing to the output writer, when the help command is given an unknown topic, an unknown
+                  option, or an option without its value.
                 justification: |
-                  Scripts must tell a mistyped topic from a successful answer. The tool has one failure code, so
-                  the codes of HelpCards for usage errors (2) and a defective catalog (70) are mapped to 1.
+                  Scripts and people must tell a mistyped topic or option from a successful answer, and the output
+                  stream must stay clean for the answers that programs read.
+                tests:
+                  - HelpCommand_TryRun_UnknownTopic_ReturnsOneAndWritesError
+                  - HelpCommand_TryRun_UnknownOption_ReturnsOneAndWritesError
+
+              - id: PrintMark-HelpCommand-ErrorExitCode
+                title: >-
+                  The HelpCommand class shall return exit code 1, the one failure code of the tool, for every failure of
+                  the help command, and exit code 0 for an answer.
+                justification: |
+                  The tool has one failure code, so the codes of HelpCards for usage errors (2) and a defective catalog
+                  (70) are mapped to 1; a script then needs to test for one failure value only.
                 tests:
                   - HelpCommand_TryRun_UnknownTopic_ReturnsOneAndWritesError
                   - HelpCommand_TryRun_UnknownOption_ReturnsOneAndWritesError
@@ -59,16 +70,57 @@ sections:
               - id: PrintMark-HelpCommand-ValidCards
                 title: >-
                   The HelpCommand class shall serve only help cards that pass validation with warnings treated as
-                  errors, with exactly the root topics `getting-started`, `command-line`, and `self-validation`, and
-                  with every card tagged with one of the purpose tags `tutorial`, `reference`, or `troubleshooting`.
+                  errors.
                 justification: |
-                  A defective card, a missing topic, or a card without a purpose would give users wrong
-                  or hard-to-find guidance. Validating the shipped catalog keeps the help correct before release.
+                  A defective card, an oversized card, or a command example that does not parse would give users wrong
+                  guidance. Validating the shipped catalog keeps the help correct before release.
                 children:
                   - PrintMark-OTS-HelpCards-Testing
                 tests:
                   - HelpCommand_CreateOptions_ShippedCatalog_PassesValidation
-                  - HelpCommand_CreateOptions_ShippedCatalog_HasExpectedTopicsAndPurposeTags
+
+              - id: PrintMark-HelpCommand-Roots
+                title: >-
+                  The HelpCommand class shall offer exactly the root topics of the library, followed by
+                  `getting-started`, `command-line`, and `self-validation`.
+                justification: |
+                  A missing topic leaves a task undiscoverable, and an extra one is help that nobody planned; the list
+                  of topics is the one that `printmark help` prints.
+                tests:
+                  - HelpCommand_CreateOptions_ShippedCatalog_HasLibraryAndToolRoots
+
+              - id: PrintMark-HelpCommand-Tags
+                title: >-
+                  The HelpCommand class shall tag every help card with at least one scope tag of the closed vocabulary
+                  of the library and with no tag outside it.
+                justification: |
+                  A card that no view can find, or a tag that the vocabulary does not know, would hide guidance from
+                  the people and AI agents that filter by tag.
+                tests:
+                  - HelpCommand_CreateOptions_ShippedCatalog_EveryCardHasAScopeTag
+
+              - id: PrintMark-HelpCommand-LibraryCards
+                title: >-
+                  The HelpCommand class shall serve the help cards of the PrintMark library together with its own, so
+                  that a card of the tool that extends a library card adds command examples and a command-line section
+                  to it without changing the rest of the card.
+                justification: |
+                  The files that a user writes are explained once, in the library, and the tool adds only what is
+                  specific to the command line; copying the text would let the two fall apart.
+                children:
+                  - PrintMark-OTS-HelpCards-Library
+                tests:
+                  - HelpCommand_CreateOptions_ShippedCatalog_MergesLibraryCardsAndOverlays
+
+              - id: PrintMark-HelpCommand-LibraryTopic
+                title: >-
+                  The HelpCommand class shall print the topic of a library card that the tool extends as the library
+                  text followed by the command line of the tool.
+                justification: |
+                  A reader of a topic needs the files and the command that builds them in one answer, without asking
+                  twice.
+                tests:
+                  - HelpCommand_TryRun_LibraryTopic_PrintsTheCardWithToolOverlay
 
               - id: PrintMark-HelpCommand-LineWidth
                 title: The HelpCommand class shall print every help card in lines of at most 120 characters.
@@ -78,16 +130,44 @@ sections:
                 tests:
                   - HelpCommand_TryRun_EveryCard_FitsMaximumLineWidth
 
-              - id: PrintMark-HelpCommand-CardAccuracy
+              - id: PrintMark-HelpCommand-LocalToolInvocation
                 title: >-
-                  The HelpCommand class shall serve help cards that show a restored local tool as
-                  `dotnet tool run printmark` (and never as `dotnet printmark`), state the determinism contract with
-                  its qualifications (the same input files, options, and .NET runtime, with the same
-                  `SOURCE_DATE_EPOCH` or none), state what `--strict` makes an error, and name the `--result` alias.
+                  The HelpCommand class shall show a restored local tool in its help cards as `dotnet tool run
+                  printmark` and never as `dotnet printmark`.
                 justification: |
-                  A card that shows an invocation that does not work, or promises more than the tool does, sends
-                  users and CI scripts to failures; the cards are the documentation that travels with the tool.
+                  `dotnet printmark` is not a valid way to run a local tool; a card that shows it sends users and CI
+                  scripts to a failure.
                 tests:
                   - HelpCommand_TryRun_GettingStartedTopic_UsesDotnetToolRunForLocalTools
-                  - HelpCommand_TryRun_CommandLineTopic_StatesStrictScopeAndResultAlias
-                  - HelpCommand_Cards_SourceDescription_StatesQualifiedDeterminism
+
+              - id: PrintMark-HelpCommand-DeterminismContract
+                title: >-
+                  The HelpCommand class shall state the determinism contract of the tool in its help cards with its
+                  qualifications (the same input files, options, and .NET runtime, with the same `SOURCE_DATE_EPOCH` or
+                  none), and shall not promise an identical file for identical input without them.
+                justification: |
+                  An unqualified promise of identical output is false when the creation date or the runtime differs, and
+                  regulated builds rely on the stated contract.
+                tests:
+                  - HelpCommand_TryRun_Topics_StateQualifiedDeterminism
+
+              - id: PrintMark-HelpCommand-StrictScope
+                title: >-
+                  The HelpCommand class shall state in the topic `command-line` what `--strict` makes an error and what
+                  stays a warning.
+                justification: |
+                  A release build must fail for a broken link or an ignored key, and nobody should expect the flag to
+                  catch what it does not; the topic is the documentation that travels with the tool.
+                tests:
+                  - HelpCommand_TryRun_CommandLineTopic_StatesStrictScope
+
+              - id: PrintMark-HelpCommand-OptionInventory
+                title: >-
+                  The HelpCommand class shall list in the topic `command-line` every option that the tool accepts,
+                  including the legacy alias `--result`, and name that alias in the topic `self-validation`.
+                justification: |
+                  An option that the reference omits cannot be found by a user or an AI agent, and the legacy alias is
+                  still accepted in scripts that exist.
+                tests:
+                  - HelpCommand_TryRun_CommandLineTopic_ListsEveryOption
+                  - HelpCommand_TryRun_SelfValidationTopic_NamesTheResultAlias

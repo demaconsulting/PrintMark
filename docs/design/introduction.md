@@ -29,6 +29,7 @@ software items, specifically:
 - **MarkdownParser (Unit)** — Turns Markdown sources into the document model, with fallbacks and diagnostics
 - **DocumentModel (Unit)** — The format-independent document description
 - **CodeHighlighter (Unit)** — The dependency-free token scanner for C#, PowerShell, JSON, YAML, and XML code
+- **PrintMarkHelp (Unit)** — The help cards of the library, with their closed tag vocabulary, for hosts and AI tools
 - **Project (Subsystem)** — The project file, the Pandoc import, and the document metadata, with the **YamlReader**,
   **ProjectFile**, **ProjectLoader**, **PandocImport**, and **DocumentMetadata** units
 - **Navigation (Subsystem)** — Heading anchors and cross-file link targets, with the **AnchorSlug** and **LinkTargets**
@@ -48,16 +49,16 @@ software items, specifically:
 
 The following runtime OTS items and Shared Packages are also covered. They are consumed by the library or the tool at
 run time, but PrintMark delivers only some of them itself: the Liberation Fonts are shipped inside the library assembly
-(with their license) and the help cards inside the tool assembly, while Markdig, YamlDotNet, HelpCards, TestResults,
-PdfKit, FileScope, and CanvasNet are packages that NuGet restores as dependencies of the PrintMark packages and that
-PrintMark does not redistribute:
+(with their license) and the help cards inside the library and tool assemblies, while Markdig, YamlDotNet, HelpCards,
+TestResults, PdfKit, FileScope, and CanvasNet are packages that NuGet restores as dependencies of the PrintMark packages
+and that PrintMark does not redistribute:
 
 - **Markdig** — Markdown parser (a package dependency of the library)
 - **YamlDotNet** — YAML parser whose events the project reader turns into a small tree (a package dependency of the
   library)
 - **Liberation Fonts** — bundled typefaces, shipped in the library assembly and embedded in the output
-- **HelpCards** — built-in help of the tool, served from help cards embedded in the tool assembly (the HelpCards
-  package renders them)
+- **HelpCards** — built-in help of the library and of the tool, served from help cards embedded in their assemblies (the
+  HelpCards package loads, validates, and renders them)
 - **TestResults** — writes the self-validation results of the tool as TRX or JUnit XML (a package dependency of the
   tool)
 - **PdfKit** (Shared Package) — PDF writing, font embedding, navigation, attachments, PDF/A-3, and empty signature
@@ -110,18 +111,20 @@ the OTS tools listed in Scope never ship, so they are the parts of the `Toolchai
 ![Software Structure](SoftwareStructureView.svg)
 
 The structure view shows the two systems of the repository, PrintMarkLibrary and PrintMarkTool. PrintMarkLibrary
-consists of four units directly under it (`Compiler`, `MarkdownParser`, `DocumentModel`, and `CodeHighlighter`), the
+consists of five units directly under it (`Compiler`, `MarkdownParser`, `DocumentModel`, `CodeHighlighter`, and
+`PrintMarkHelp`), the
 `Project` subsystem with its five units (`YamlReader`, `ProjectFile`, `ProjectLoader`, `PandocImport`, and
 `DocumentMetadata`), the `Navigation` subsystem with its two units (`AnchorSlug` and `LinkTargets`), the `Theming`
 subsystem with its six units (`Theme`, `BuiltInTheme`, `ThemeLayers`, `ThemeBinder`, `PageTemplate`, and
 `FieldTemplate`), the `Layout` subsystem with its eleven units (`FontLibrary`, `LineBreaker`, `BlockLayouter`,
 `TableLayouter`, `ImageLibrary`, `SignatoryModel`, `Paginator`, `PageNumbering`, `PageLayerPainter`, `BoxMath`, and
 `PageLayout`), and the `Rendering` subsystem with its two units (`PdfRenderer` and `StructureTagger`). Its runtime OTS
-items (Markdig, YamlDotNet, and the Liberation Fonts) and its Shared Packages (PdfKit, FileScope, and CanvasNet) are
+items (Markdig, YamlDotNet, HelpCards, and the Liberation Fonts) and its Shared Packages (PdfKit, FileScope, and
+CanvasNet) are
 parts of the system in the model. PrintMarkTool consists of one unit directly under it (`Program`), the `Cli` subsystem
 with its three units (`Context`, `HelpCommand`, and `CompileCommand`), and the `SelfTest` subsystem with its unit
 `Validation`; its runtime OTS items are HelpCards and TestResults, and its Shared Package is FileScope. The tool uses
-the library only through the public API of the `Compiler` unit.
+the library only through its public API: the `Compiler` unit and the help of the `PrintMarkHelp` unit.
 
 The diagram below complements the structure view by showing the library in its run-time context: the `printmark` tool or
 an application calls the public entry point of the library (`Compiler`) with Markdown files, a project file or Pandoc
@@ -163,6 +166,12 @@ src/DemaConsulting.PrintMark/
 ├── MarkdownParser.cs           — Markdig tree to document model conversion (MarkdownParser unit)
 ├── MetaValue.cs                — Metadata value types (DocumentMetadata unit)
 ├── NamespaceDoc.cs             — Namespace documentation that ApiMark turns into the API reference landing page
+├── Help/
+│   ├── PrintMarkHelp.cs        — The help source, the catalog, and the tokens (PrintMarkHelp unit)
+│   ├── HelpTags.cs             — The closed vocabulary of the tags of the cards (PrintMarkHelp unit)
+│   ├── NamespaceDoc.cs         — Namespace documentation of the help namespace (PrintMarkHelp unit)
+│   └── Cards/                  — The help cards of the library: `_source.md` and one Markdown file for each card
+│                                 (PrintMarkHelp unit)
 ├── Highlighting/
 │   ├── CodeHighlighter.cs      — Entry point: language lookup and token scanning, code tokens (CodeHighlighter unit)
 │   ├── CodeToken.cs            — Token kinds, which decide the color (CodeHighlighter unit)
@@ -223,7 +232,9 @@ src/DemaConsulting.PrintMark/
 ```
 
 Folders mirror subsystems (`Project/`, `Navigation/`, `Theming/`, `Layout/`, `Rendering/`); units directly under the
-system sit at the top of the project folder, except the `CodeHighlighter` unit, whose files are in `Highlighting/`. The
+system sit at the top of the project folder, except the `CodeHighlighter` unit, whose files are in `Highlighting/`, and
+the `PrintMarkHelp` unit, whose code is in `Help/` and whose cards are in `Help/Cards/` (the cards sit one level deeper
+because the folder also holds C#, and the project property `HelpCardsDirectory` names it). The
 `Layout/Fonts/thirdparty/` folder is data of the Liberation Fonts OTS item, not a software unit. The documents of the
 repository itself are described by project files (`docs/*/printmark.yaml`) that the `printmark` tool compiles, with the
 theme `docs/theme/printmark-docs.theme.yaml`.
@@ -235,13 +246,16 @@ src/DemaConsulting.PrintMark.Tool/
 │   ├── Context.cs              — Argument parsing, output channels, and exit code (Context unit)
 │   ├── HelpCommand.cs          — The built-in `help` command (HelpCommand unit)
 │   └── CompileCommand.cs       — Compiles the Markdown files into one PDF file (CompileCommand unit)
-├── Help/                       — Help cards embedded in the assembly (data of the HelpCommand unit)
+├── Help/                       — Help cards embedded in the assembly: the overlays of library cards and the topics of
+│                                 the tool (data of the HelpCommand unit)
 └── SelfTest/
     └── Validation.cs           — The self-validation suite behind `--validate` (Validation unit)
 ```
 
 The tool follows the same rule: `Cli/` and `SelfTest/` are subsystems, and `Program.cs` is the unit
-directly under the system. The `Help/` folder holds the help cards, which are data of the `HelpCommand` unit.
+directly under the system. The `Help/` folder holds the help cards, which are data of the `HelpCommand` unit; the cards
+about the files that a user writes are in the library (`PrintMarkHelp`), and the folder of the tool holds only overlays
+that add the command line to them and the topics about the tool itself.
 
 ## Document Conventions
 

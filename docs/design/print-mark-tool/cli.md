@@ -136,7 +136,7 @@ compile (Markdown files, or a project file with `--project`), the document optio
   console. `HelpCommand.Default` is the instance of the tool, created with the console writers.
 - *Constraints*: Does not read the catalog; the catalog is built when the verb is first recognized.
 
-**HelpCommand.TryRun**: Answers the `help` command from the built-in help cards.
+**HelpCommand.TryRun**: Answers the `help` command from the help cards of the library and the tool.
 
 - *Type*: In-process .NET instance method (on the shared `HelpCommand.Default` instance or on one from `Create`).
 - *Role*: Provider.

@@ -58,12 +58,12 @@ internal sealed class ImageLibrary
     /// <summary>
     ///     The most pixels (width times height) that a picture drawn from a vector source may have.
     /// </summary>
-    private const long MaxVectorPixels = 16_000_000;
+    internal const long MaxVectorPixels = 16_000_000;
 
     /// <summary>
     ///     The most pixels that CanvasNet may decode for one raster file.
     /// </summary>
-    private const long MaxDecodedPixels = 40_000_000;
+    internal const long MaxDecodedPixels = 40_000_000;
 
     /// <summary>
     ///     The fraction by which the wanted resolution of a vector picture may differ from the one it was drawn at before

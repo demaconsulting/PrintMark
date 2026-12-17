@@ -28,6 +28,7 @@ constituent software items, specifically:
 - **MarkdownParser (Unit)** — Turns Markdown sources into the document model, with fallbacks and diagnostics
 - **DocumentModel (Unit)** — The format-independent document description
 - **CodeHighlighter (Unit)** — The dependency-free token scanner for C#, PowerShell, JSON, YAML, and XML code
+- **PrintMarkHelp (Unit)** — The help cards of the library, with their closed tag vocabulary, for hosts and AI tools
 - **Project (Subsystem)** — The project file, the Pandoc import, and the document metadata, with the **YamlReader**,
   **ProjectFile**, **ProjectLoader**, **PandocImport**, and **DocumentMetadata** units
 - **Navigation (Subsystem)** — Heading anchors and cross-file link targets, with the **AnchorSlug** and **LinkTargets**
@@ -48,8 +49,8 @@ constituent software items, specifically:
 
 The following runtime OTS items and Shared Packages are also covered. The library or the tool consumes them at run time;
 PrintMark does not redistribute them, except that the Liberation Fonts are shipped inside the library assembly (with
-their license) and the help cards inside the tool assembly. NuGet restores the other items as dependencies of the
-PrintMark packages:
+their license) and the help cards inside the library and tool assemblies. NuGet restores the other items as dependencies
+of the PrintMark packages:
 
 - **Markdig** — Markdown parser (library)
 - **YamlDotNet** — YAML parser (library)
@@ -58,7 +59,7 @@ PrintMark packages:
   (library)
 - **FileScope** (Shared Package) — file and path access with a caller-chosen link policy (library and tool)
 - **CanvasNet** (Shared Package) — drawing of SVG pictures and diagrams (library)
-- **HelpCards** — built-in help library (tool)
+- **HelpCards** — built-in help library (library and tool)
 - **TestResults** — test-results serialization library (tool)
 
 The following OTS items are also covered. All of them are OTS tools that build, test, and

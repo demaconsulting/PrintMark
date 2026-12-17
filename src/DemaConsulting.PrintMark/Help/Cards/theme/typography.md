@@ -1,0 +1,99 @@
+---
+title: Typography and styles
+summary: Text and block styles, spans, letter spacing, and fonts.
+tags:
+  - design
+  - theme
+see-also:
+  - theme
+  - theme/tables
+  - markdown/spans
+  - errors/codes
+examples:
+  - name: theme
+    kind: source
+    language: yaml
+    save-as: type.theme.yaml
+    description: Styles for the body, headings, code, and quotes, a span class, and a custom style in the header.
+    content: |
+      printmark-theme: 1
+      palette: {accent: "#2F6B3A"}
+      typography: {justify: true, widows: 3, orphans: 3}
+      styles:
+        body: {size: 10.5, line-height: 1.5, space-after: 6}
+        h1: {size: 24, color: $accent, text-transform: uppercase, letter-spacing: 0.04em}
+        h2: {font-variant: small-caps, small-caps-size: 85%}
+        callout: {italic: true, color: $accent, size: 9}
+        code: {size: 9, padding: 8}
+        quote: {indent: 24}
+        spans:
+          label: {bold: true, color: $accent}
+      page-templates:
+        default:
+          header:
+            all:
+              center: {text: Internal, style: callout}
+  - name: project
+    kind: source
+    language: yaml
+    save-as: printmark.yaml
+    description: A strict project that applies the theme.
+    content: |
+      printmark: 1
+      strict: true
+      theme: [type.theme.yaml]
+      metadata: {title: Style Sheet}
+      files: [sheet.markdown]
+  - name: sheet
+    kind: source
+    language: markdown
+    save-as: sheet.markdown
+    description: A document that uses the span class; the custom style is used by the header.
+    content: |
+      # Style Sheet
+
+      ## Notes
+
+      A [new]{.label} paragraph in the body style.
+---
+The look of every kind of text is a style under `styles`. The theme [[#theme]] changes some of them;
+[[#project]] applies it to [[#sheet]].
+
+## Keys
+
+- Text keys, for every style: `font`, `size` (1 to 400), `color`, `line-height` (0.5 to 5), `bold`, `italic`.
+- Block keys add `space-before` and `space-after` (0 to 1000), `align` (`left`, `center`, `right`, `justify`),
+  `keep-with-next`, `keep-space-at-top`, `start` (`any`, `next`, `recto`, `verso`), `letter-spacing`,
+  `text-transform` (`none`, `uppercase`, `lowercase`), `font-variant` (`normal`, `small-caps`), and
+  `small-caps-size`.
+- `letter-spacing` is a number of points or a length such as `0.08em`, from -5 to 50 points; a percentage is an
+  error. `small-caps-size` is 50% to 100% (or 0.5em to 1em), default 80%.
+- A color is `#RRGGBB` or `$name` from the palette, see [[theme]].
+
+## Names of styles
+
+| Name | What it styles |
+| --- | --- |
+| `body`, `h1` to `h6` | Paragraphs, and the headings. Built in: Liberation Sans 11 points, headings 26 to 11. |
+| `furn` | Headers, footers, and layer text: 9 points, `#4B5563`. |
+| `toc-title`, `toc-1` to `toc-6` | The title and the entries of a contents page. |
+| `table`, `code`, `quote`, `list` | The blocks; `code`, `quote`, and `list` have keys of their own. |
+| `rule`, `link`, `caption`, `figure` | Rules, links (`color`, `underline`), the table caption, and figures. |
+| `admonitions`, `inline-code` | Boxes per kind, and the text in backticks (`scale` 0.3 to 3, or `size`). |
+| `spans` | Classes for `[text]{.class}`: `font`, `size`, `bold`, `italic`, `color`, `background`, and more. |
+| any other name | A custom block style, based on `furn`, that a cell or a layer names in its `style`. |
+
+The contents styles are described in [[theme/toc]], and the table style in [[theme/tables]].
+
+## Fonts
+
+The bundled families are Liberation Sans, Serif, and Mono. `fonts` maps a family name to the files of its `regular`,
+`bold`, `italic`, and `bold-italic` faces; `regular` is required, and paths are relative to the theme file, then to
+`resource-path`. A `font` that is neither bundled nor defined is `PM0018`, and the previous font stays.
+
+## Diagnostics
+
+- `PM0012`: a style that is not a map (a key such as `x-note` under `styles` is a style name), or a bad value.
+- `PM0036` (warning): a Markdown span class that `styles.spans` does not define; see [[markdown/spans]].
+- `PM0035` (warning): a symbol that the fonts lack is replaced by a look-alike glyph.
+- `PM0018`: an unknown font family or a font file that cannot be used.

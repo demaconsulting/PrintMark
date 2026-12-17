@@ -19,6 +19,7 @@ parts:
       - print-mark-library/markdown-parser.md
       - print-mark-library/document-model.md
       - print-mark-library/code-highlighter.md
+      - print-mark-library/print-mark-help.md
       - print-mark-library/project.md
       - print-mark-library/project/yaml-reader.md
       - print-mark-library/project/project-file.md

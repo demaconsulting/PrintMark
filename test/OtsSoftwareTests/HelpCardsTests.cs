@@ -2,6 +2,7 @@ using DemaConsulting.HelpCards.Catalog;
 using DemaConsulting.HelpCards.Composition;
 using DemaConsulting.HelpCards.Integration;
 using DemaConsulting.HelpCards.Loading;
+using DemaConsulting.HelpCards.Presentation;
 using DemaConsulting.HelpCards.Testing;
 
 namespace OtsSoftwareTests;
@@ -59,6 +60,21 @@ public class HelpCardsTests
         };
         return HelpSource.FromFiles(files, null);
     }
+
+    /// <summary>
+    ///     Builds a help source in memory whose one root card has the given file text, so that a test can break the card in
+    ///     one way.
+    /// </summary>
+    /// <param name="cardFile">The complete text of the file of the card <c>getting-started</c>.</param>
+    /// <returns>The help source.</returns>
+    private static HelpSource CreateSourceWithCard(string cardFile) =>
+        HelpSource.FromFiles(
+            new Dictionary<string, string>
+            {
+                ["_source.md"] = "---\nname: demo\nschema: 2\ntitle: Demo\nsummary: Built-in help of the demo tool.\n---\n{{tool}} greets.\n",
+                ["getting-started.md"] = cardFile
+            },
+            null);
 
     /// <summary>
     ///     Configures a catalog builder the way the tool does: the source, the closed tag vocabulary, and the expected root
@@ -140,6 +156,32 @@ public class HelpCardsTests
     }
 
     /// <summary>
+    ///     Proves that the validator reports each kind of defect that the requirement names with the rule of that defect,
+    ///     the error severity, and the file of the card: invalid structure (front matter that is never closed and a card
+    ///     without a summary) and a link to a card that does not exist.
+    /// </summary>
+    /// <param name="cardFile">The complete text of the defective card file.</param>
+    /// <param name="ruleId">The rule that the validator must report.</param>
+    /// <param name="mention">A text that the message of the problem must contain.</param>
+    [Theory]
+    [InlineData("---\ntitle: Getting started\nsummary: Greet.\ntags:\n  - tutorial\n\nNo closing marker.\n", "syntax", "")]
+    [InlineData("---\ntitle: Getting started\ntags:\n  - tutorial\n---\nBody.\n", "key-missing", "summary")]
+    [InlineData("---\ntitle: Getting started\nsummary: Greet.\ntags:\n  - tutorial\n---\nSee [[no-such-card]].\n", "link-target", "no-such-card")]
+    public void HelpCards_Validator_StructureAndLinkDefects_AreReportedWithTheirRule(string cardFile, string ruleId, string mention)
+    {
+        // Arrange: a source whose only card has exactly one defect
+        var source = CreateSourceWithCard(cardFile);
+
+        // Act: validate the composition
+        var problems = HelpCardValidator.Validate(Configure(source), null);
+
+        // Assert: the defect is reported with its own rule, as an error, and names the card file and the cause
+        var failure = Assert.Single(problems, problem => problem.RuleId == ruleId);
+        Assert.Equal(HelpSeverity.Error, failure.Severity);
+        Assert.Contains("getting-started", failure.File, StringComparison.Ordinal);
+        Assert.Contains(mention, failure.Message, StringComparison.Ordinal);
+    }
+    /// <summary>
     ///     Proves that the example runner runs each command example and reports nothing when the exit code and the output
     ///     are the stated ones, and reports a problem for the exit code and one for the missing output fragment when they
     ///     differ.
@@ -161,5 +203,100 @@ public class HelpCardsTests
         Assert.False(differing.Succeeded);
         Assert.Equal(2, differing.Problems.Count);
         Assert.All(differing.Problems, problem => Assert.Equal(HelpSeverity.Error, problem.Severity));
+        var exitProblem = Assert.Single(differing.Problems, problem => problem.RuleId == "example-exit-code");
+        var outputProblem = Assert.Single(differing.Problems, problem => problem.RuleId == "example-output");
+        Assert.StartsWith("The command example 'hello' of 'getting-started' exited with 1 but its 'exit' is 0.", exitProblem.Message, StringComparison.Ordinal);
+        Assert.StartsWith("The output of the command example 'hello' of 'getting-started' does not contain 'Hello'.", outputProblem.Message, StringComparison.Ordinal);
+        Assert.Contains("Goodbye", outputProblem.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the cards of an imported library source and the overlays and cards of a host source are merged into
+    ///     one catalog, as the tool merges the cards of the PrintMark library with its own: the roots of the library come
+    ///     first, an overlay adds a command example and text to a library card without changing the rest of it, a card of
+    ///     the host links to a library card by its bare id, and the library source alone is still valid.
+    /// </summary>
+    [Fact]
+    public void HelpCards_Composition_ImportedLibrarySourceAndOverlay_AreMergedIntoOneCatalog()
+    {
+        // Arrange: a library source with a source example, a host that imports it and extends its card, and a root of its own
+        var library = HelpSource.FromFiles(
+            new Dictionary<string, string>
+            {
+                ["_source.md"] = "---\nname: lib\nschema: 2\n---\nA library.\n",
+                ["build.md"] =
+                    "---\ntitle: Build\nsummary: Build a project.\ntags:\n  - reference\n"
+                    + "examples:\n  - name: file\n    kind: source\n    language: yaml\n    save-as: lib.yaml\n"
+                    + "    description: A project file.\n    content: 'limit: 10'\n---\nWrite the project file.\n",
+            },
+            null);
+        var host = HelpSource.FromFiles(
+            new Dictionary<string, string>
+            {
+                ["_source.md"] = "---\nname: host\nschema: 2\n---\nA host.\n",
+                ["build.md"] =
+                    "---\nextends: build\nexamples:\n  - name: run\n    kind: command\n    language: shell\n"
+                    + "    description: Run the build.\n    content: '{{tool}} build lib.yaml'\n    expect: 'Built'\n---\nThe host runs it.\n",
+                ["start.md"] = "---\ntitle: Start\nsummary: Start here.\ntags:\n  - tutorial\n---\nFirst see [[build]].\n",
+            },
+            null).Imports(library);
+
+        // Act: add the library first and the host second, and run the command of the overlay
+        var catalog = HelpCatalog.Create(builder => builder
+            .AddSource(library)
+            .AddSource(host)
+            .TagVocabulary(Tags, Tags)
+            .ExpectedRoots(["build", "start"])
+            .ToolName(ToolName));
+        var report = HelpExampleRunner.Run(
+            catalog,
+            invocation => new HelpExampleOutcome(0, File.Exists(Path.Join(invocation.WorkingDirectory, "lib.yaml")) ? "Built" : "Missing"),
+            ToolName);
+        var libraryOnly = Record.Exception(() => HelpCardValidator.AssertValid(library));
+
+        // Assert: the roots keep the order of the sources, the overlay joined the example and the text of the library
+        // card, the command found the file that the library example saved, and the library is valid on its own
+        Assert.Equal(["build", "start"], catalog.Roots.Select(card => card.Id));
+        var build = catalog.Find("build")!;
+        Assert.Equal(["file", "run"], build.Examples.Select(example => example.Name));
+        Assert.Equal("lib", build.SourceName);
+        Assert.StartsWith("Write the project file.", build.Body, StringComparison.Ordinal);
+        Assert.Contains("The host runs it.", build.Body, StringComparison.Ordinal);
+        var start = catalog.Find("start")!;
+        Assert.Equal("host", start.SourceName);
+        var resolved = new List<string?>();
+        var formatted = catalog.FormatBody(
+            start,
+            new HelpRenderOptions
+            {
+                LinkFormatter = link =>
+                {
+                    resolved.Add(link.CardId);
+                    return $"<{link.CardId}>";
+                }
+            });
+        Assert.Equal(["build"], resolved);
+        Assert.Contains("First see <build>.", formatted, StringComparison.Ordinal);
+        Assert.Equal("lib", catalog.Find("build")!.SourceName);
+        Assert.True(report.Succeeded, string.Join("; ", report.Problems.Select(problem => problem.Message)));
+        Assert.Equal(1, report.CommandsRun);
+        Assert.Null(libraryOnly);
+
+        // Assert: a host card whose link names a card that no source has is a defect of the catalog, with the rule of the
+        // link target and the file of the host card
+        var broken = HelpSource.FromFiles(
+            new Dictionary<string, string>
+            {
+                ["_source.md"] = "---\nname: broken\nschema: 2\n---\nA host.\n",
+                ["start.md"] = "---\ntitle: Start\nsummary: Start here.\ntags:\n  - tutorial\n---\nFirst see [[missing-card]].\n",
+            },
+            null).Imports(library);
+        var exception = Assert.Throws<HelpCatalogException>(() => HelpCatalog.Create(builder => builder
+            .AddSource(library)
+            .AddSource(broken)
+            .TagVocabulary(Tags, Tags)));
+        var problem = Assert.Single(exception.Problems, p => p.RuleId == "link-target");
+        Assert.Equal("broken", problem.SourceName);
+        Assert.Contains("missing-card", problem.Message, StringComparison.Ordinal);
     }
 }

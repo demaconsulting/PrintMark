@@ -2,7 +2,8 @@
 
 PrintMark never fails because of what a Markdown file says. A construct that it cannot render is replaced by readable
 text, and a problem in a project or theme is reported with the file and the line. Every report is a diagnostic with a
-severity, a stable code, a message, and, where it applies, the source file and the line.
+severity, a stable code, a message, and, where it applies, the source file and the line. `printmark help errors/codes`
+prints the table of every code with its cause and its fix, and the library serves the same card as `errors/codes`.
 
 ## Severities
 
@@ -19,8 +20,9 @@ released, so scripts can match on them, and a message may be reworded between re
 In strict mode (`--strict`, or `strict: true` in a project) an unresolved link (`PM0006`) or anchor (`PM0028`) is an
 error, in plain Markdown files as well as in a project, the warnings that are found while a project or theme is loaded
 become errors (an unknown key, a file pattern that matches no file, and the like), a finding of the PDF/A checker
-(`PM0034`) is an error, and a field without a value (`PM0015`) is a warning instead of a note. Warnings that are found
-later, while the pages are laid out, stay warnings. See *Command-Line Reference*.
+(`PM0034`) is an error, and a field without a value (`PM0015`) in the output file name of a project is an error. A field
+without a value in a page header or footer is a warning instead of a note. Warnings that are found later, while the
+pages are laid out, stay warnings. See *Command-Line Reference*.
 
 ## The Codes
 
