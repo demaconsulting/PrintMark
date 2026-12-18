@@ -37,8 +37,12 @@ that changes when a copy is made, or a wrong mapping to the PDF information is a
 - `MetaMap_TryWith_IndexThatCannotApply_IsRefusedWithReasonAndTreeIsUnchanged`: a theory of an index past the end of a
   list (also of an empty list and a number too large for an integer), a nonzero index where nothing exists (also below
   an existing map, which proves that nothing is created partly), an index into a text (also the empty text that `none`
-  gives), an index into a map (also a map that has that numeric key), a word and a negative number on a list, and an
+  gives), a numeric segment on a map that does not have that key (also below a numeric key that the map has), a word and
+  a negative number on a list, and an
   index at the root; each is refused with the reason that names the node, and the same tree comes back.
+- `MetaMap_TryWith_NumericKeyOfExistingMap_SetsThatKey`: a numeric segment that names a key the map has is set as that
+  map key (also deeper in that entry, as a text value, and at the root), the other keys stay, no list is made, and the
+  original is unchanged.
 - `MetaMap_TryWith_NonIndexPaths_BehaveAsBefore`: keys are set and created, nested maps are created, a map is extended,
   and a text at a key segment is replaced by a map.
 - `MetaMap_With_IndexThatCannotApply_ThrowsArgumentException`: the public method throws with the reason for a refused

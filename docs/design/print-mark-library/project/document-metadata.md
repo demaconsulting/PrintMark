@@ -50,8 +50,9 @@ walked from the root, and one rule applies to the node that a segment reaches:
 
 - **A list of *n* items**: an index below *n* changes that item; an index equal to *n* appends an item; an index above
   *n* is refused. A key segment is refused, because it is not a list index.
-- **A map**: an index is refused, because an index cannot be added to a map (not even when the map has that numeric
-  key); a key segment sets or creates the key.
+- **A map**: an index that names a key the map already has is just that key, so it is set (and a path may go on into
+  that entry) exactly as a key segment is; any other index is refused, because an index never creates a map key. A key
+  segment sets or creates the key.
 - **A text**: an index is refused, because a text has no index; a key segment replaces the text by a map.
 - **Nothing (no key yet)**: index `0` creates a list with one item; an index above 0 is refused; a key segment creates
   a map.

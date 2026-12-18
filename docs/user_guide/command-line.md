@@ -88,7 +88,8 @@ print as fields. See *Metadata and Fields* for the order in which the levels of 
 
 A number in the key is a list index. It sets an item of an existing list, appends an item when it equals the length of
 the list (`--meta revisions.3.version=4.0` on three revisions), or creates the list when it is 0 and the key holds none.
-Any other index is ignored with the warning `PM0037`, which names the path and the reason; the options apply in the
+Any other index is ignored with the warning `PM0037`, which names the path and the reason (a number on a map that
+already has that key is just that map key); the options apply in the
 order that you write them, so add an item before you set another field of it. See *Metadata and Fields* for the rules.
 
 ```bash

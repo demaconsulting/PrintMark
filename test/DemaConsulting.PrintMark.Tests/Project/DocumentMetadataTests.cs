@@ -181,7 +181,8 @@ public class DocumentMetadataTests
     /// <summary>
     ///     Proves that an index that cannot be applied is refused with a reason that names the node and the cause, that the
     ///     result is the original tree, and that nothing is partly created: past the end of a list, a nonzero index where
-    ///     nothing exists, an index into a text or a map (even a map that has that numeric key), a segment that is not a
+    ///     nothing exists, an index into a text, a numeric segment on a map that does not have that key (an index never
+    ///     creates a map key, even below a numeric key that the map has), a segment that is not a
     ///     list index on a list, a number too large for an integer, and an index at the root.
     /// </summary>
     [Theory]
@@ -191,7 +192,9 @@ public class DocumentMetadataTests
     [InlineData("title: T", "title.0", "'title' holds a text, not a list, so it has no index 0")]
     [InlineData("subtitle: none", "subtitle.0", "'subtitle' holds a text, not a list, so it has no index 0")]
     [InlineData("co: {name: N}", "co.0", "'co' is a map with no key '0'; an index cannot be added to a map")]
-    [InlineData("co: {1: a}", "co.1", "'co' is a map with no key '1'; an index cannot be added to a map")]
+    [InlineData("co: {1: a}", "co.2", "'co' is a map with no key '2'; an index cannot be added to a map")]
+    [InlineData("m: {1: {x: 1}}", "m.1.y.5.q", "'m.1.y' does not exist, so only index 0 can create the list")]
+    [InlineData("m: {1: {x: 1}}", "m.1.x.0", "'m.1.x' holds a text, not a list, so it has no index 0")]
     [InlineData("keywords: [a, b]", "keywords.x", "'keywords' is a list and 'x' is not a list index")]
     [InlineData("keywords: [a, b]", "keywords.-1", "'keywords' is a list and '-1' is not a list index")]
     [InlineData("keywords: [a, b]", "keywords.99999999999999999999", "index 99999999999999999999 is past the end of the list 'keywords'")]
@@ -214,6 +217,34 @@ public class DocumentMetadataTests
         Assert.Same(meta, result);
         Assert.Equal(before, meta.Flatten().ToDictionary(pair => pair.Key, pair => pair.Value));
         Assert.Equal(meta.Entries.Keys, Meta(yaml).Entries.Keys);
+    }
+
+    /// <summary>
+    ///     Proves that a numeric segment that names a key the map already has is just that map key, at any depth and at the
+    ///     root: it is set as before, the other keys and the original stay, and no list is made from it.
+    /// </summary>
+    [Fact]
+    public void MetaMap_TryWith_NumericKeyOfExistingMap_SetsThatKey()
+    {
+        // Arrange: a map with the numeric key 1 (a map of its own), a map with a text under 1, and a root with the key 0
+        var meta = Meta("versions: {1: {name: One, date: d1}, 2: {name: Two}}\nco: {1: a}\n0: root\n");
+
+        // Act
+        Assert.True(meta.TryWith("versions.1.name", new MetaScalar("Uno"), out var deeper, out var reason));
+        Assert.True(meta.TryWith("co.1", new MetaScalar("b"), out var leaf, out _));
+        Assert.True(meta.TryWith("0", new MetaScalar("changed"), out var root, out _));
+
+        // Assert: only the named key changed, as a map key, and the original is untouched
+        Assert.Null(reason);
+        var flat = deeper.Flatten();
+        Assert.Equal("Uno", flat["versions.1.name"]);
+        Assert.Equal("d1", flat["versions.1.date"]);
+        Assert.Equal("Two", flat["versions.2.name"]);
+        Assert.IsType<MetaMap>(deeper.Entries["versions"]);
+        Assert.Equal("b", leaf.Flatten()["co.1"]);
+        Assert.Equal("changed", root.Flatten()["0"]);
+        Assert.Equal("One", meta.Flatten()["versions.1.name"]);
+        Assert.Equal("a", meta.Flatten()["co.1"]);
     }
 
     /// <summary>

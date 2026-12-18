@@ -403,7 +403,7 @@ public class ProjectLoaderTests
         Write(scratch, "printmark.yaml", IndexProject);
         Write(scratch, "a.md", "x\n");
 
-        // Act: past the end, into a text, into a map, a nonzero index with no key, a word on a list, and valid entries
+        // Act: past the end, into a text, a number on a map without that key, a nonzero index with no key, a word on a list, and valid entries
         var project = Load(scratch, "printmark.yaml", MetaOf(
             ("subject", "Before"),
             ("revisions.5.version", "x"),
@@ -434,6 +434,34 @@ public class ProjectLoaderTests
         Assert.False(project.Metadata.Entries.ContainsKey("approver"));
         Assert.Equal("Before", Scalar(project, "subject"));
         Assert.Equal("1.1", Scalar(project, "revisions.0.version"));
+    }
+
+    /// <summary>
+    ///     Proves that a numeric segment that names a key of a map that the project holds is just that map key (it is set
+    ///     without a diagnostic), while a numeric segment for a key the map lacks is a PM0037 warning and creates nothing.
+    /// </summary>
+    [Fact]
+    public void ProjectLoader_Load_MetaIndexOverrides_NumericKeyOfExistingMap_IsSetAndMissingOneIsRefused()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "printmark.yaml", IndexProject.Replace("co: {name: Acme}", "versions: {1: {name: One}, 2: Two}", StringComparison.Ordinal));
+        Write(scratch, "a.md", "x\n");
+
+        // Act
+        var project = Load(scratch, "printmark.yaml", MetaOf(
+            ("versions.1.name", "Uno"),
+            ("versions.2", "Dos"),
+            ("versions.3.name", "Tres")));
+
+        // Assert: the existing numeric keys are set as map keys, and the missing one is refused and not created
+        var warning = Assert.Single(project.Diagnostics);
+        Assert.Equal((DiagnosticSeverity.Warning, DiagnosticCodes.MetaOverrideIgnored), (warning.Severity, warning.Code));
+        Assert.Contains("'versions.3.name' was ignored: 'versions' is a map with no key '3'", warning.Message, StringComparison.Ordinal);
+        Assert.Equal("Uno", Scalar(project, "versions.1.name"));
+        Assert.Equal("Dos", Scalar(project, "versions.2"));
+        var versions = Assert.IsType<MetaMap>(project.Metadata.Entries["versions"]);
+        Assert.Equal(["1", "2"], versions.Entries.Keys);
     }
 
     /// <summary>

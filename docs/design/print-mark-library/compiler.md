@@ -51,7 +51,8 @@ All public types are immutable and safe to share between threads.
   the images of the page layers, the attachments, and the scope for links. The unit that reads the files is
   *ProjectLoader Design*.
 - `ProjectOverrides` (sealed class): the command-line settings `Title`, `Author`, `Meta` (a copy; dotted paths that
-  apply in order, a list index setting an item, appending, or creating a list, and any other index ignored with PM0037),
+  apply in order, a list index setting an item, appending, or creating a list, a numeric key of an existing map being
+  that key, and any other index ignored with PM0037),
   `Strict`, `Output`,
   `ThemeFiles` (a copy), and `Themes` (the themes given as text for a project, a copy, null entries rejected).
 - `Diagnostic` (record): `Severity`, `Code`, `Message`, and the optional `Source` and `Line`. It enforces its

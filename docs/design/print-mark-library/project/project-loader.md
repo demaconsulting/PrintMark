@@ -50,7 +50,8 @@ before:
    3, the language and the inline metadata of the project; level 4, the command line (each `Meta` entry set by dotted
    path in the order of the dictionary, then `Title` and `Author`). `SetFromCommandLine` sets an entry with
    `MetaMap.TryWith`: an index within a list sets the item, the index equal to the length appends, and index 0 where
-   the key has no list creates one; any other index leaves the metadata unchanged and adds a PM0037 warning, "The
+   the key has no list creates one, and a number that names a key a map already has is just that map key; any other
+   index leaves the metadata unchanged and adds a PM0037 warning, "The
    metadata override '{key}' was ignored: {reason}. The metadata is unchanged.", and a malformed key (an empty
    segment) adds the PM0012 error. The source of both is the project file, or null for a list of Markdown files, whose
    model has an empty path (a diagnostic never has an empty source). `DocumentMetadata.Layer` merges the levels. The

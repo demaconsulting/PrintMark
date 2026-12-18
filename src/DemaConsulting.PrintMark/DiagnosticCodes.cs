@@ -219,8 +219,8 @@ internal static class DiagnosticCodes
     /// <summary>
     ///     A metadata override from <see cref="ProjectOverrides.Meta"/> (the <c>--meta</c> option) was ignored (Warning; an
     ///     error in a strict project): its path uses a list index that cannot be applied, such as an index past the end of
-    ///     a list, an index into a text or a map, or a nonzero index where no list exists yet. The message names the path
-    ///     and the reason; the metadata is left unchanged.
+    ///     a list, an index into a text, a numeric key that a map does not have, or a nonzero index where no list exists
+    ///     yet. The message names the path and the reason; the metadata is left unchanged.
     /// </summary>
     public const string MetaOverrideIgnored = "PM0037";
 }

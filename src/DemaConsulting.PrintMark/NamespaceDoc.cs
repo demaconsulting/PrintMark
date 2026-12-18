@@ -239,9 +239,10 @@ namespace DemaConsulting.PrintMark;
 ///         in that metadata. A path with an index (<c>approver.0.name</c>) changes an item of a list that the project
 ///         metadata already holds; the index equal to the length of the list (<c>approver.1.name</c> for one signer)
 ///         adds an item; and index <c>0</c> where the key holds no list creates a list with one item, so a project
-///         needs no placeholder signer. Every other index (past the end of a list, into a text or a map, or above 0
-///         where nothing exists) cannot be applied: the entry is ignored, an existing list or map is never replaced,
-///         and a <c>PM0037</c> warning (an error in strict mode) names the path and the reason. The entries apply in
+///         needs no placeholder signer. A number on a map that already has that key is just the map key. Every other
+///         index (past the end of a list, into a text, a numeric key that a map does not have, or above 0 where nothing
+///         exists) cannot be applied: the entry is ignored, an existing list or map is never replaced, no map key is
+///         created from an index, and a <c>PM0037</c> warning (an error in strict mode) names the path and the reason. The entries apply in
 ///         the order of the dictionary, so add an item before you set a later field of it. A revision entry has the
 ///         fields <c>version</c>, <c>date</c>, <c>description</c>, and <c>author</c>, so a host sets the second entry of the
 ///         history with paths such as <c>revisions.1.version</c> and <c>revisions.1.description</c>, and adds a fourth to

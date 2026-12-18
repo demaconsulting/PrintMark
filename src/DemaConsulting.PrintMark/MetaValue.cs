@@ -310,8 +310,10 @@ public sealed class MetaMap : MetaValue
     /// <param name="path">
     ///     The dotted path, such as <c>author.0.name</c>. A segment of digits is a list index: it sets the item of an
     ///     existing list, appends an item when it equals the length of the list, or creates a list with one item when it is
-    ///     <c>0</c> and nothing exists at that key. Any other index (past the end of a list, into a text or a map, or
-    ///     other than <c>0</c> where nothing exists) cannot be applied. Any other segment is a map key.
+    ///     <c>0</c> and nothing exists at that key. On a map, a numeric segment that names a key the map already has is
+    ///     that map key, as before. Any other index (past the end of a list, into a text, a key a map does not have, or
+    ///     other than <c>0</c> where nothing exists) cannot be applied; an index never creates a map key. Any other
+    ///     segment is a map key.
     /// </param>
     /// <param name="value">The value to set. Must not be null.</param>
     /// <returns>The new map; this map is never changed.</returns>
@@ -391,7 +393,7 @@ public sealed class MetaMap : MetaValue
                 reason = $"{Name(segments, index)} is a list and '{segment}' is not a list index";
                 return null;
 
-            case MetaMap when isIndex:
+            case MetaMap missing when isIndex && !missing.Entries.ContainsKey(segment):
                 reason = $"{Name(segments, index)} is a map with no key '{segment}'; an index cannot be added to a map";
                 return null;
 
@@ -410,7 +412,7 @@ public sealed class MetaMap : MetaValue
                 return first is null ? null : new MetaList([first]);
 
             default:
-                // A key segment: a map is extended, and anything else that is not a list is replaced by a map
+                // A key segment (or a numeric key the map already has): a map is extended, and a text is replaced by a map
                 var entries = node is MetaMap existing
                     ? new OrderedDictionary<string, MetaValue>(existing.Entries, StringComparer.Ordinal)
                     : new OrderedDictionary<string, MetaValue>(StringComparer.Ordinal);

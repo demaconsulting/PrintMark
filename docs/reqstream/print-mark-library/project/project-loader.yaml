@@ -112,8 +112,10 @@ sections:
               - id: PrintMark-ProjectLoader-MetaOverrideIndexes
                 title: >-
                   The ProjectLoader shall apply the values of the command line in the order they are given, a value
-                  whose path has a list index setting an item, appending an item, or creating a list, and shall, for an
-                  index that cannot be applied, ignore the value, leave the metadata unchanged, and report a warning
+                  whose path has a list index setting an item, appending an item, or creating a list, a numeric key
+                  that a map already has being set as that map key, and shall, for an
+                  index that cannot be applied (including a numeric key that a map does not have), ignore the value,
+                  leave the metadata unchanged, and report a warning
                   PM0037 that names the path and the reason (an error in strict mode), for a project file and for a
                   list of Markdown files alike, the diagnostic of a list of files having no source.
                 justification: |
@@ -124,6 +126,7 @@ sections:
                 tests:
                   - ProjectLoader_Load_MetaIndexOverrides_SetAppendAndCreateList
                   - ProjectLoader_Load_MetaIndexOverrides_IndexThatCannotApply_WarnsAndIgnores
+                  - ProjectLoader_Load_MetaIndexOverrides_NumericKeyOfExistingMap_IsSetAndMissingOneIsRefused
                   - ProjectLoader_Load_MetaIndexOverrides_OrderOfTheEntries_DecidesWhetherAnIndexIsReached
                   - ProjectLoader_Load_MetaIndexOverrides_Strict_IsAnError
                   - ProjectLoader_LoadFiles_MetaIndexOverrides_WarnsWithoutSource

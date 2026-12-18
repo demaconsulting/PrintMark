@@ -132,7 +132,8 @@ by the parser of the context (the last one wins).
 
 A key with a list index (`revisions.1.version`, `approver.0.name`) is passed on in the same way, in command-line order:
 the tool does not decide what an index means. The library sets an item, appends an item (the index equals the length
-of the list), creates a list (index 0 where the key has none), or ignores the value and reports the warning PM0037,
+of the list), creates a list (index 0 where the key has none), sets a numeric key that a map already has as that key, or
+ignores the value and reports the warning PM0037,
 which `ReportDiagnostics` writes like any other diagnostic (to the error channel, with no file name for Markdown
 files, which have no project file) and which strict mode makes an error.
 

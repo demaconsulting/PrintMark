@@ -59,10 +59,13 @@ diagnostic is a failure.
   values set a field of the second revision, append a fourth (version, then date), append a keyword, and create a list
   of approvers, and nothing is reported.
 - `ProjectLoader_Load_MetaIndexOverrides_IndexThatCannotApply_WarnsAndIgnores`: an index past the end of the revisions,
-  an index into the title text, an index into a map, a nonzero index where nothing exists, and a word on a list give
-  one PM0037 warning each, in order, with the path, the reason, and the project file as the source, and no other
-  diagnostic; the lists, the map, and the text are as written, nothing is created, and the valid values before and
+  an index into the title text, a number on a map without that key, a nonzero index where nothing exists, and a word on
+  a list give one PM0037 warning each, in order, with the path, the reason, and the project file as the source, and no
+  other diagnostic; the lists, the map, and the text are as written, nothing is created, and the valid values before and
   after still apply.
+- `ProjectLoader_Load_MetaIndexOverrides_NumericKeyOfExistingMap_IsSetAndMissingOneIsRefused`: in a project whose
+  metadata holds a map with the keys 1 and 2, the values for the keys 1 (below it) and 2 are set as map keys with no
+  diagnostic, and the value for the missing key 3 gives one PM0037 warning ("a map with no key '3'") and creates no key.
 - `ProjectLoader_Load_MetaIndexOverrides_OrderOfTheEntries_DecidesWhetherAnIndexIsReached`: the indexes 3 and 4 given in
   that order are both applied, and given in the other order the index 4 is refused with one warning.
 - `ProjectLoader_Load_MetaIndexOverrides_Strict_IsAnError`: the same refused index is an error, and the load has

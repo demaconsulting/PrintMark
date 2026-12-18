@@ -75,9 +75,12 @@ The entries of `Meta` apply one by one in the order of the dictionary, so an ent
 - An index equal to the length of the list appends an item: with three revisions, `revisions.3.version` adds a fourth.
   Add the item first, then set its other fields (`revisions.3.date`).
 - Index `0` where the key holds no list creates a list with one item, so `approver.0.name` needs no placeholder.
-- Any other index is refused: past the end of a list, into a text or a map, a nonzero index where nothing exists, or a
-  segment that is not a number on a list. The entry is ignored, an existing list or map is never replaced or changed,
-  and the warning `PM0037` names the path and the reason. It is an error in strict mode.
+- A number on a map that already has that key is just that map key and works as it always did
+  (`versions.1.name` where `versions` has the key `1`).
+- Any other index is refused: past the end of a list, into a text, a numeric key that a map does not have (an index
+  never creates a map key), a nonzero index where nothing exists, or a segment that is not a number on a list. The
+  entry is ignored, an existing list or map is never replaced or changed, and the warning `PM0037` names the path and
+  the reason. It is an error in strict mode.
 
 A path without an index sets or creates map keys. A host that sorts the dictionary must remember that the text `10`
 sorts before `2`.

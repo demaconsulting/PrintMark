@@ -90,8 +90,10 @@ public sealed class ProjectOverrides
     ///         <item><description>an index within an existing list (lower than its length) sets that item or one of its fields;</description></item>
     ///         <item><description>an index equal to the length of the list appends a new item;</description></item>
     ///         <item><description>index <c>0</c> where the key holds no list at all creates a list with one item (so <c>approver.0.name</c> works on a project without <c>approver</c>);</description></item>
-    ///         <item><description>any other index cannot be applied: an index past the end of a list, an index into a text or a map, a nonzero index where nothing exists yet, or a segment that is not a number on a list. The override is ignored, an existing list or map is never replaced or changed, and a PM0037 warning names the path and the reason (an error in a strict project).</description></item>
+    ///         <item><description>any other index cannot be applied: an index past the end of a list, an index into a text, a numeric segment on a map that does not have that key (an index never creates a map key), a nonzero index where nothing exists yet, or a segment that is not a number on a list. The override is ignored, an existing list or map is never replaced or changed, and a PM0037 warning names the path and the reason (an error in a strict project).</description></item>
     ///     </list>
+    ///     A numeric segment on a map that already has that key is just that map key (<c>versions.1.name</c> where the map
+    ///     <c>versions</c> has the key <c>1</c>), and it behaves as before this rule existed.
     ///     Because the entries apply in order, an item must be added before a later entry sets a field of it: with three
     ///     revisions, <c>revisions.3.version</c> must come before <c>revisions.3.date</c>, and a host that passes a sorted
     ///     dictionary must remember that an ordinal sort puts <c>10</c> before <c>2</c>. A segment that is not a number
