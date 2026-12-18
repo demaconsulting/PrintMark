@@ -34,15 +34,7 @@ internal sealed record ThemeKeySet(
     IReadOnlyList<string> Keys,
     string? Kind = null,
     IReadOnlyList<string>? Ignored = null,
-    bool Open = false)
-{
-    /// <summary>
-    ///     Makes a set for the same place with further keys.
-    /// </summary>
-    /// <param name="extra">The keys to add.</param>
-    /// <returns>The new set.</returns>
-    public ThemeKeySet Plus(params string[] extra) => this with { Keys = [.. Keys, .. extra] };
-}
+    bool Open = false);
 
 /// <summary>
 ///     The table of the keys that a theme file accepts, by place: the single list that <see cref="ThemeBinder"/> checks

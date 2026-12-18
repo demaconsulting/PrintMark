@@ -72,7 +72,7 @@ example [[#theme]] is applied by [[#project]] to [[#plan]].
 
 The file starts with `printmark-theme: 1` (else `PM0012`). The other root keys are `extends`, `name` (unused),
 `palette`, `fonts`, `constants`, `typography`, `heading-numbers`, `navigation`, `signatories`, `revisions`, `styles`,
-`defaults`, and `page-templates`. An unknown key is `PM0013`; `x-` keys are free at the root only.
+`defaults`, and `page-templates`. An unknown key is `PM0013`; `x-` keys are free everywhere.
 
 ## Layers
 
