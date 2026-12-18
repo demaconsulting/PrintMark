@@ -175,6 +175,12 @@ navigation:
     connector: {style: line, color: $rule, width: 0.5pt, length: 8pt, levels: [2, 3]}
 ```
 
+The figure shows the same entries without a connector, with a glyph connector on the second level, and with the hairline
+connector of the example `line-connector` of the help card `printmark help theme toc`.
+
+![Three lists of contents entries: without a connector, with a green corner glyph before each second-level number, and
+with second-level entries that hang from a thin gray line](gallery-toc-connectors.png)
+
 `width` and `length` belong to the style `line`, and `glyph` to the style `glyph`; the other is an error (`PM0012`),
 as is any style but `glyph` and `line`, a `width` or `length` outside its range, or one in `%` or `em`.
 
@@ -193,6 +199,12 @@ navigation:
   toc:
     leader: {glyph: ".", spacing: 0}
 ```
+
+The figure compares three leaders on the same contents page: the default dots, dots that stand 4 points apart, and no
+leader and no page numbers at all (`page-numbers: false`).
+
+![Three lists of contents entries with different leaders: dots with a space between them, dots spaced 4 points apart,
+and entries without a leader or page numbers](gallery-toc-leaders.png)
 
 `glyph` is one printable character (the dot when it is not written; a space for none). "One printable character" is
 exactly one Unicode character, so a character outside the basic plane counts as one; it is not a control or format

@@ -1,0 +1,4 @@
+---
+printmark-theme: 1
+styles:
+  h2: {font-variant: small-caps, small-caps-size: 65%}

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1616" height="356"
+     viewBox="0 0 1616 356">
+  <title>Small capitals and capitals in a heading</title>
+  <rect width="1616" height="356" fill="#FFFFFF"/>
+  <text x="24" y="26" font-family="Liberation Mono" font-size="21" font-weight="bold" fill="#1B4F72">no font-variant</text>
+  <image href="gallery-caps-normal.png" x="24" y="38" width="769" height="118"/>
+  <text x="823" y="26" font-family="Liberation Mono" font-size="21" font-weight="bold" fill="#1B4F72">font-variant: small-caps (80%)</text>
+  <image href="gallery-caps-small.png" x="823" y="38" width="769" height="118"/>
+  <text x="24" y="204" font-family="Liberation Mono" font-size="21" font-weight="bold" fill="#1B4F72">small-caps, small-caps-size: 65%</text>
+  <image href="gallery-caps-small-65.png" x="24" y="216" width="769" height="118"/>
+  <text x="823" y="204" font-family="Liberation Mono" font-size="21" font-weight="bold" fill="#1B4F72">text-transform: uppercase</text>
+  <image href="gallery-caps-upper.png" x="823" y="216" width="769" height="118"/>
+</svg>

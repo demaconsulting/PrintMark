@@ -1,0 +1,5 @@
+---
+printmark-theme: 1
+navigation:
+  toc:
+    connector: {style: line, width: 0.5, length: 6, color: "#6B7280", levels: [2, 3]}

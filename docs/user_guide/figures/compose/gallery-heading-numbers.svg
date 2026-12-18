@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1956" height="1010"
+     viewBox="0 0 1956 1010">
+  <title>Three ways to number headings</title>
+  <rect width="1956" height="1010" fill="#FFFFFF"/>
+  <text x="24" y="26" font-family="Liberation Mono" font-size="21" font-weight="bold" fill="#1B4F72">enabled: false</text>
+  <image href="gallery-numbers-off.png" x="24" y="38" width="616" height="950"/>
+  <text x="670" y="26" font-family="Liberation Mono" font-size="21" font-weight="bold" fill="#1B4F72">format: "{1}.{2}.{3}"</text>
+  <image href="gallery-numbers-dotted.png" x="670" y="38" width="616" height="950"/>
+  <text x="1316" y="26" font-family="Liberation Mono" font-size="21" font-weight="bold" fill="#1B4F72">format: "{1}-{2}-{3}", gap</text>
+  <image href="gallery-numbers-gap.png" x="1316" y="38" width="616" height="950"/>
+</svg>

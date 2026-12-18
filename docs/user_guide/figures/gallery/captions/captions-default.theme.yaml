@@ -1,0 +1,5 @@
+---
+printmark-theme: 1
+styles:
+  table: {caption: above}
+  figure: {caption: below}

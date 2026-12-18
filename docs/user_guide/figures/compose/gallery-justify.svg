@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1369" height="574"
+     viewBox="0 0 1369 574">
+  <title>A paragraph with a ragged and with a justified right edge</title>
+  <rect width="1369" height="574" fill="#FFFFFF"/>
+  <text x="24" y="26" font-family="Liberation Mono" font-size="21" font-weight="bold" fill="#1B4F72">justify: false (the default)</text>
+  <image href="gallery-justify-left.png" x="24" y="38" width="1321" height="235"/>
+  <text x="24" y="305" font-family="Liberation Mono" font-size="21" font-weight="bold" fill="#1B4F72">justify: true</text>
+  <image href="gallery-justify-full.png" x="24" y="317" width="1321" height="235"/>
+</svg>

@@ -1,0 +1,10 @@
+---
+printmark: 1
+strict: true
+metadata: {title: Orchard Notes}
+heading-numbers: {enabled: true, depth: 2}
+parts:
+  - {id: contents, kind: toc, title: Contents, depth: 2}
+  - {id: one, files: [one.markdown], start: next}
+  - {id: two, files: [two.markdown], start: next}
+  - {id: three, files: [three.markdown], start: next}

@@ -125,7 +125,7 @@ try {
         # A theme file that is copied from a built-in help card is the same as the example of the card
         foreach ($card in $manifestData.Cards) {
             $json = Invoke-Checked "printmark help $($card.Topic)" $pmCommand (
-                $pmPrefix + ($card.Topic -split ' ') + @('--examples', '--json')) | Out-String
+                $pmPrefix + @('help') + ($card.Topic -split ' ') + @('--examples', '--json')) | Out-String
             $example = ($json | ConvertFrom-Json).examples | Where-Object { $_.name -eq $card.Example }
             if (-not $example) {
                 $failures += "The help card '$($card.Topic)' has no example '$($card.Example)'"
@@ -202,8 +202,12 @@ try {
             # The composite embeds the PNG files by name, so it is drawn from the work folder
             $source = Join-Path $work ($figure.Name + '.svg')
             Copy-Item -LiteralPath (Join-Path $here $figure.Compose) -Destination $source -Force
-            Invoke-Checked "canvasnet render $($figure.Name)" 'dotnet' @(
-                'canvasnet', 'render', $source, '--width', [string]$figure.Width, '--strict', '-o', $final) | Out-Null
+            $arguments = @('canvasnet', 'render', $source)
+            if ($figure.ContainsKey('Width')) {
+                $arguments += @('--width', [string]$figure.Width)
+            }
+            $arguments += @('--strict', '-o', $final)
+            Invoke-Checked "canvasnet render $($figure.Name)" 'dotnet' $arguments | Out-Null
             Assert-Png $final
         }
 

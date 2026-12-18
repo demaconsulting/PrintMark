@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1369" height="490"
+     viewBox="0 0 1369 490">
+  <title>Three vertical alignments of the cells of a header</title>
+  <rect width="1369" height="490" fill="#FFFFFF"/>
+  <text x="24" y="26" font-family="Liberation Mono" font-size="21" font-weight="bold" fill="#1B4F72">valign: top</text>
+  <image href="gallery-valign-top.png" x="24" y="38" width="1321" height="106"/>
+  <text x="24" y="188" font-family="Liberation Mono" font-size="21" font-weight="bold" fill="#1B4F72">valign: middle</text>
+  <image href="gallery-valign-middle.png" x="24" y="200" width="1321" height="106"/>
+  <text x="24" y="350" font-family="Liberation Mono" font-size="21" font-weight="bold" fill="#1B4F72">valign: bottom</text>
+  <image href="gallery-valign-bottom.png" x="24" y="362" width="1321" height="106"/>
+</svg>

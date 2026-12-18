@@ -227,6 +227,12 @@ The page number now stands on the second line, level with the template identity.
 on the `footer` itself belongs to the base that `all` merges over, so `all: none` takes it away with the rest of the
 row; write the `valign` in `odd` and `even` then. A value other than the three is an error (`PM0012`).
 
+The figure shows one header, with a cell of two lines on the left (right-aligned with `align: right`), a short cell in
+the middle, and a page number on the right, for each of the three values of `valign`. Only the two short cells move.
+
+![The same header drawn three times: the short cells stand at the top of the row, in the middle of it, and on the last
+line of the row, level with the second line of the left cell](gallery-hf-valign.png)
+
 ## Layers
 
 A layer is a piece of decoration on a page: a rectangle, a picture, text, a line, a watermark, or a block of signatures.

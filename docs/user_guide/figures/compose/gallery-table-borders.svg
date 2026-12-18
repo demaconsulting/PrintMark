@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1796" height="770"
+     viewBox="0 0 1796 770">
+  <title>Four table styles</title>
+  <rect width="1796" height="770" fill="#FFFFFF"/>
+  <text x="24" y="26" font-family="Liberation Mono" font-size="21" font-weight="bold" fill="#1B4F72">borders: none</text>
+  <image href="gallery-borders-none.png" x="24" y="38" width="854" height="323"/>
+  <text x="918" y="26" font-family="Liberation Mono" font-size="21" font-weight="bold" fill="#1B4F72">borders: horizontal (the default)</text>
+  <image href="gallery-borders-horizontal.png" x="918" y="38" width="854" height="323"/>
+  <text x="24" y="412" font-family="Liberation Mono" font-size="21" font-weight="bold" fill="#1B4F72">borders: grid</text>
+  <image href="gallery-borders-grid.png" x="24" y="424" width="854" height="323"/>
+  <text x="918" y="412" font-family="Liberation Mono" font-size="21" font-weight="bold" fill="#1B4F72">header-fill and stripe-fill, borders: none</text>
+  <image href="gallery-borders-striped.png" x="918" y="424" width="854" height="323"/>
+</svg>

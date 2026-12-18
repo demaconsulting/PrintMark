@@ -1,0 +1,4 @@
+---
+printmark-theme: 1
+styles:
+  h2: {text-transform: uppercase}
