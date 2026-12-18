@@ -346,9 +346,9 @@ Releases are managed by project maintainers. The process includes:
 5. It publishes the packages to NuGet using Trusted Publishing
 
 Both packages depend on the prerelease `DemaConsulting.PdfKit.Core`, `DemaConsulting.PdfKit.Signing`, and
-`DemaConsulting.FileScope` (and on `DemaConsulting.CanvasNet.Viewer`). NuGet refuses to
+`DemaConsulting.CanvasNet.Viewer` (`DemaConsulting.FileScope` is already a stable release). NuGet refuses to
 pack a stable version of a package that has a prerelease dependency (warning NU5104, an error in this repository), so
-release versions must be prerelease versions such as `0.1.0-beta.1` until PdfKit and FileScope have a stable release.
+release versions must be prerelease versions such as `0.1.0-beta.1` until PdfKit and CanvasNet have a stable release.
 Builds on push use versions such as `0.0.0-run.123`, which are prerelease versions too.
 
 ## Getting Help
