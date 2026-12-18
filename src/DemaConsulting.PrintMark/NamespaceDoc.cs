@@ -6,27 +6,14 @@ namespace DemaConsulting.PrintMark;
 /// </summary>
 /// <remarks>
 ///     <para>
-///         Start at <c>PrintMarkCompiler</c>: create one with <c>CompileOptions</c> (title, author, subject, keywords,
-///         language, paper size, justification, heading numbers, and optionally a creation date), then call
-///         <c>Compile</c> with a list of <c>MarkdownSource</c> values (named Markdown text, optionally read from a file)
-///         and a stream, a file path, or nothing to get the bytes of the PDF file. The <c>CompileResult</c> reports the
-///         page count and the <c>Diagnostic</c> values found. PrintMark degrades Markdown it cannot render (tables,
-///         images, HTML, footnotes) to readable text and reports it with a stable code instead of failing.
+///         Quick start. Create a <c>PrintMarkCompiler</c> with <c>CompileOptions</c>, hand it <c>MarkdownSource</c>
+///         values (named Markdown text, from memory or read from a file), and get a PDF file as a file, a stream, or an
+///         array of bytes. The <c>CompileResult</c> reports the page count and the <c>Diagnostic</c> values found.
+///         PrintMark never fails on the content of the Markdown: a construct it cannot render is replaced by readable
+///         text and reported with a stable code. This page is the map of the whole API; the types and members have the
+///         details, and the help cards (namespace <c>DemaConsulting.PrintMark.Help</c>) are the reference for everything
+///         an author writes: theme keys, Markdown extensions, the project file, the metadata, and every diagnostic code.
 ///     </para>
-///     <para>
-///         The library reads and writes a file only through a <c>Scope</c> of DemaConsulting.FileScope that the caller
-///         creates and owns, so the caller chooses the base folder of relative paths, the link mode (follow, within, or
-///         block), and the allowed roots for every file the library touches.
-///     </para>
-///     <para>
-///         The PDF file is tagged for accessibility (headings, paragraphs, lists, quotations, code, and links), embeds
-///         the bundled Liberation fonts as subsets, and is identical for identical input and options (on the same .NET
-///         runtime). All types are immutable and safe to share between threads. This namespace documentation is read by
-///         ApiMark when it generates the API reference; there is one <c>NamespaceDoc</c> class per public namespace.
-///     </para>
-/// </remarks>
-/// <example>
-///     Compile a Markdown file to a PDF file and print what the compiler reports.
 ///     <code language="csharp">
 /// using System;
 /// using DemaConsulting.FileScope;
@@ -41,7 +28,333 @@ namespace DemaConsulting.PrintMark;
 ///     Console.WriteLine($"{diagnostic.Severity} {diagnostic.Code} {diagnostic.Source}:{diagnostic.Line}: {diagnostic.Message}");
 /// }
 /// </code>
-/// </example>
+///     <para>
+///         Markdown in memory. A source needs no file: <c>new MarkdownSource(name, text)</c> takes any text, and the
+///         name is what diagnostics, the default title, and links between sources use. The overload that takes an
+///         <c>out CompileResult</c> returns the bytes of the PDF file, and the overload that takes a stream writes the
+///         finished file to it in one piece (nothing is written when the compilation throws). Neither touches a file.
+///         Several sources are compiled as one document in the order given, and their names must be different. Image
+///         files named in the Markdown can only be read when the compilation has a file scope (the
+///         <c>CompileOptions.ImageScope</c> option); without one, a figure whose picture is a file is replaced by text and
+///         reported, while diagrams written in the Markdown are still drawn.
+///     </para>
+///     <code language="csharp">
+/// using System;
+/// using System.IO;
+/// using DemaConsulting.PrintMark;
+///
+/// var sources = new[]
+/// {
+///     new MarkdownSource("intro.md", "# Report\n\nGenerated in memory.\n"),
+///     new MarkdownSource("details.md", "## Details\n\n- first\n- second\n")
+/// };
+/// var compiler = new PrintMarkCompiler(new CompileOptions { Title = "Report" });
+///
+/// // The bytes of the file
+/// byte[] pdf = compiler.Compile(sources, out var result);
+/// Console.WriteLine($"{pdf.Length} bytes, {result.PageCount} page(s)");
+///
+/// // Or a stream, for example the body of an HTTP response
+/// using var output = new MemoryStream();
+/// var streamResult = compiler.Compile(sources, output);
+/// Console.WriteLine($"{output.Length} bytes, success: {streamResult.Success}");
+/// </code>
+///     <para>
+///         Themes from memory. A theme is YAML text that styles the pages; the theme keys are described by the help card
+///         <c>theme</c>. A host that holds a theme as text, or generates one, wraps it in a <c>ThemeSource</c> (a name
+///         for diagnostics, the text, and optionally a <c>BaseFolder</c>) and supplies it without writing a file:
+///         <c>CompileOptions.Themes</c> for a compilation of Markdown sources, and <c>ProjectOverrides.Themes</c> for a
+///         project. <c>ThemeSource.FromStream</c> reads the text from a stream (UTF-8) and <c>ThemeSource.FromFile</c>
+///         from a file through a scope. The themes are layers above the built-in theme, applied in list order (a later
+///         one wins for the keys they share, and keys that a theme does not mention keep the value of the layer below).
+///         The three layout options of <c>CompileOptions</c> (<c>PageSize</c>, <c>Justify</c>, <c>NumberHeadings</c>) still
+///         win over every theme. A theme source behaves like a theme file that lies in its <c>BaseFolder</c>: the font
+///         files and the images that it names are looked for there first and, for a project, then in the
+///         <c>resource-path</c> of the project, always through the file scope of the compilation (the scope of the
+///         overload that writes a file, else <c>CompileOptions.ImageScope</c>, else the scope that loaded the project).
+///         Without a scope such a file cannot be read and is reported (PM0018 for a font, PM0019 for an image). A theme
+///         that is text can extend only <c>default</c>. A project file itself cannot be given as text: a project is
+///         built around the path of its file, so a host writes a generated project file into the folder of its scope, or
+///         compiles sources with <c>CompileOptions</c> and <c>Themes</c>.
+///     </para>
+///     <code language="csharp">
+/// using System;
+/// using System.IO;
+/// using System.Text;
+/// using DemaConsulting.FileScope;
+/// using DemaConsulting.PrintMark;
+///
+/// // A theme from text, from a stream, and from a file that is read through a scope
+/// var fromText = new ThemeSource("brand", "printmark-theme: 1\ntypography:\n  justify: true\n");
+/// using var stream = new MemoryStream(Encoding.UTF8.GetBytes("printmark-theme: 1\ntypography:\n  widows: 3\n"));
+/// var fromStream = ThemeSource.FromStream("widows", stream);
+/// using var scope = Scope.Trusted();
+/// var fromFile = ThemeSource.FromFile(scope, "themes/company.yaml");
+///
+/// // Layered in list order above the built-in theme; the file theme looks for its fonts and images in "themes"
+/// var options = new CompileOptions { Themes = [fromText, fromStream, fromFile], ImageScope = scope };
+/// var pdf = new PrintMarkCompiler(options).Compile([new MarkdownSource("guide.md", "# Guide")], out var result);
+/// Console.WriteLine($"{pdf.Length} bytes, success: {result.Success}");
+///
+/// // The same text styles a project when it is loaded (CompileOptions.Themes is not used for projects)
+/// var project = PrintMarkProject.Load(scope, "printmark.yaml", new ProjectOverrides { Themes = [fromText] });
+/// Console.WriteLine($"project errors: {project.HasErrors}");
+/// </code>
+///     <para>
+///         Projects. A project is a document made of several files, with parts, metadata, themes, and output settings.
+///         <c>PrintMarkProject.Load(scope, path, overrides)</c> reads a project file and everything it names (the
+///         metadata files, the themes, and every input file) through the scope. A file that has the top-level key
+///         <c>printmark</c> is a native project; any other YAML file is read as a Pandoc defaults file, whose paths start
+///         at the base folder of the scope. <c>PrintMarkProject.LoadFiles(scope, files, overrides)</c> loads plain
+///         Markdown files as one part without a project file. Problems with the contents of files are diagnostics of the
+///         project (<c>Diagnostics</c>), never exceptions: even a project file that is missing or refused by the scope is
+///         a diagnostic. Check <c>HasErrors</c> before compiling, because compiling a
+///         project that has errors throws <c>InvalidOperationException</c>. The loaded project is immutable and has read
+///         everything, so it can be compiled any number of times, by compilers with different options, and its
+///         <c>Metadata</c>, <c>InputFiles</c>, and <c>ResolvedOutputPath</c> can be read before compiling. The help card
+///         <c>project</c> and its children describe the project file; <c>project/api</c> is the short form of this page.
+///     </para>
+///     <code language="csharp">
+/// using System;
+/// using System.Collections.Generic;
+/// using DemaConsulting.FileScope;
+/// using DemaConsulting.PrintMark;
+///
+/// using var scope = Scope.Trusted();
+///
+/// // A project file, with settings of the host above it
+/// var overrides = new ProjectOverrides { Title = "Release 2.1", Output = "out/release.pdf", Strict = true };
+/// var project = PrintMarkProject.Load(scope, "printmark.yaml", overrides);
+/// foreach (var diagnostic in project.Diagnostics)
+/// {
+///     Console.WriteLine($"{diagnostic.Severity} {diagnostic.Code}: {diagnostic.Message}");
+/// }
+///
+/// if (!project.HasErrors)
+/// {
+///     // Writes to the resolved output path of the project, here out/release.pdf
+///     var result = new PrintMarkCompiler().Compile(project, scope);
+///     Console.WriteLine($"{project.InputFiles.Count} files, {result.PageCount} pages, success: {result.Success}");
+/// }
+///
+/// // Plain Markdown files, no project file
+/// var files = new List&lt;string&gt; { "intro.md", "chapter-1.md" };
+/// var plain = PrintMarkProject.LoadFiles(scope, files, new ProjectOverrides { Title = "Handbook" });
+/// Console.WriteLine($"plain project errors: {plain.HasErrors}");
+/// </code>
+///     <para>
+///         Metadata. The title, author, subject, keywords, and language are written to the PDF file, and the project
+///         metadata also feeds the fields of headers, footers, covers, and the signatory and revision parts (see the help
+///         card <c>metadata</c> for the keys). For a project the levels, lowest first, are the front matter of the input
+///         files, the metadata files, the inline <c>metadata</c> of the project file, and then the
+///         <c>ProjectOverrides</c> (<c>Meta</c>, then <c>Title</c> and <c>Author</c>). <c>Meta</c> keys are dotted paths
+///         into the metadata tree (<c>author.0.name</c>) with text values. A compilation of Markdown sources has no
+///         project, so its metadata is the front matter of the sources. On top of all of this the metadata options of
+///         <c>CompileOptions</c> (<c>Title</c>, <c>Author</c>, <c>Subject</c>, <c>Keywords</c>, <c>Language</c>) win
+///         when they are set; the document title then falls back to the metadata, the first level-1 heading, the name of
+///         the first source, and the text <c>Untitled</c>.
+///     </para>
+///     <para>
+///         Defaults and precedence of the options. Every <c>CompileOptions</c> value is optional. The language is
+///         <c>en-US</c> and the streams are compressed unless set otherwise. <c>Title</c>, <c>Author</c>, <c>Subject</c>,
+///         <c>Keywords</c>, and <c>Language</c> that are left unset follow the metadata of the project (or the front
+///         matter), and a value that is set, also an empty keyword list or <c>en-US</c>, wins over it. <c>PageSize</c>,
+///         <c>Justify</c>, and <c>NumberHeadings</c> are <c>null</c> by default, which follows the project and the theme
+///         (US Letter, ragged right, and no heading numbers in the built-in theme); a value that is set is the highest
+///         level of the theme precedence and wins over every theme file and in-memory theme. <c>PdfA</c>,
+///         <c>AttachSources</c>, and <c>LinkBaseUrl</c> that are set win over what the project says, and unset they follow
+///         the project (none, off, and no base address when the project says nothing). <c>CreationDate</c> is
+///         <c>null</c>, which records no date. <c>ImageScope</c> and <c>Themes</c> apply to compilations without a
+///         project. Invalid options (a blank title, a language that is not a tag, an undefined enum value, a link base
+///         address that is not an absolute http or https address) throw when the compiler is created. The details and
+///         defaults of every option are on its property in <c>CompileOptions</c>, and those of the project settings are on
+///         <c>ProjectOverrides</c>.
+///     </para>
+///     <para>
+///         Diagnostics. Compiling never throws for what the author wrote. <c>CompileResult.Diagnostics</c> lists every
+///         <c>Diagnostic</c> found, each with a <c>Severity</c> (<c>Info</c>, <c>Warning</c>, or <c>Error</c>), a stable
+///         <c>Code</c> such as <c>PM0006</c>, a <c>Message</c> that says what is wrong and how to fix it, and the
+///         <c>Source</c> and <c>Line</c> when they are known. <c>CompileResult.Success</c> is true when there is no
+///         <c>Error</c>; a compilation of sources still returns the file when it reports an error, so a host that must
+///         not publish such a file checks <c>Success</c> first. Match on the <c>Code</c>, not on the message, which can
+///         change between releases. Strict mode turns the warnings of loading a project, unresolved links, and PDF/A
+///         findings into errors: set <c>ProjectOverrides.Strict</c> to <c>true</c> (a project that says
+///         <c>strict: true</c> stays strict; <c>false</c> does not switch it off). Strict mode is a property of a
+///         project, so a compilation of plain sources has none; a host that must fail on warnings checks the result.
+///         Programming mistakes (a null argument, an empty list of sources, two sources with one name, invalid options)
+///         are exceptions. The full list of codes, with what each means and how to fix it, is not part of this API
+///         reference: it is the help card <c>errors/codes</c>, served by <c>PrintMarkHelp</c> and by
+///         <c>printmark help errors/codes</c>.
+///     </para>
+///     <code language="csharp">
+/// using System;
+/// using System.Linq;
+/// using DemaConsulting.PrintMark;
+///
+/// var sources = new[] { new MarkdownSource("notes.md", "# Notes\n\nSee [the missing page](missing.md).\n") };
+/// var pdf = new PrintMarkCompiler().Compile(sources, out var result);
+///
+/// // Warnings and errors only, by severity
+/// foreach (var problem in result.Diagnostics.Where(d => d.Severity >= DiagnosticSeverity.Warning))
+/// {
+///     Console.WriteLine($"{problem.Severity} {problem.Code} {problem.Source}:{problem.Line}: {problem.Message}");
+/// }
+///
+/// // Decide by code, and by Success whether the file may be published
+/// bool brokenLink = result.Diagnostics.Any(d => d.Code == "PM0006");
+/// Console.WriteLine($"broken link: {brokenLink}, publishable: {result.Success}, {pdf.Length} bytes");
+/// </code>
+///     <para>
+///         PDF/A and attachments. <c>CompileOptions.PdfA</c> identifies the file as PDF/A-3 at a level of
+///         <c>PdfALevel</c> (the help card <c>pdfa</c> says what the identification promises and what it does not), and
+///         <c>CompileOptions.AttachSources</c> embeds the Markdown sources as associated files (the card
+///         <c>attachments</c> covers the files that a project embeds). Both need a document date and PrintMark never reads
+///         the clock, so the date comes from <c>CreationDate</c>, else from the <c>date</c> metadata of the project, else
+///         the fixed date 1970-01-01, which is reported as <c>PM0033</c>. The finished PDF/A file is checked, and the
+///         findings are reported as <c>PM0034</c>.
+///     </para>
+///     <code language="csharp">
+/// using System;
+/// using DemaConsulting.PrintMark;
+///
+/// var options = new CompileOptions
+/// {
+///     PdfA = PdfALevel.A3b,
+///     AttachSources = true,
+///     CreationDate = new DateTimeOffset(2026, 1, 15, 0, 0, 0, TimeSpan.Zero)
+/// };
+/// var pdf = new PrintMarkCompiler(options).Compile([new MarkdownSource("spec.md", "# Specification")], out var result);
+/// Console.WriteLine($"{pdf.Length} bytes, findings: {result.Diagnostics.Count}");
+/// </code>
+///     <para>
+///         Signatories and revisions. They are parts of a project (<c>kind: signatories</c> and <c>kind: revisions</c>,
+///         described by the help cards <c>signatures</c> and <c>revisions</c>), and what they show is metadata: the
+///         signers are the <c>author</c>, <c>reviewer</c>, and <c>approver</c> lists, and the entries of the history are
+///         the <c>revisions</c> list. The layout, the groups, and the columns belong to the project file and its theme, so
+///         a host does not draw them; it supplies the values. <c>ProjectOverrides.Meta</c> sets a value by a dotted path
+///         in that metadata: a path with an index (<c>approver.0.name</c>) changes an item of a list that the project
+///         metadata already holds, and the index one past the end of the list (<c>approver.1.name</c>) adds an item. A
+///         path cannot create a list that is not there, so the project file names at least one placeholder signer (or
+///         revision) for the host to fill in; <c>Title</c> and <c>Author</c> replace the scalar values. The project file
+///         is never changed.
+///     </para>
+///     <code language="csharp">
+/// using System;
+/// using System.Collections.Generic;
+/// using System.IO;
+/// using DemaConsulting.FileScope;
+/// using DemaConsulting.PrintMark;
+///
+/// // A project that names one placeholder approver, written into the folder of the scope
+/// using var scope = Scope.Trusted(Path.Combine(Path.GetTempPath(), "printmark-release"));
+/// scope.WriteAllText("release.md", "# Release\n\nApproved for production.\n");
+/// scope.WriteAllText("printmark.yaml", """
+///     printmark: 1
+///     metadata:
+///       title: Release
+///       approver:
+///         - {name: Placeholder, role: Placeholder}
+///     parts:
+///       - {id: body, files: [release.md]}
+///       - {id: sign, kind: signatories, groups: [approvers], start: next}
+///     """);
+///
+/// // The host replaces the placeholder and adds a second signer
+/// var overrides = new ProjectOverrides
+/// {
+///     Meta = new Dictionary&lt;string, string&gt;
+///     {
+///         ["approver.0.name"] = "Sam Reed",
+///         ["approver.0.role"] = "Manager",
+///         ["approver.1.name"] = "Kim Lee"
+///     }
+/// };
+/// var project = PrintMarkProject.Load(scope, "printmark.yaml", overrides);
+/// var pdf = new PrintMarkCompiler().Compile(project, out var result);
+/// Console.WriteLine($"{pdf.Length} bytes, {result.PageCount} pages, success: {result.Success}");
+/// </code>
+///     <para>
+///         Reproducible output. PrintMark never reads the clock, the machine, the user, or a random value: the same
+///         sources, themes, and options give the same bytes on the same .NET runtime. A creation date is recorded only
+///         when <c>CompileOptions.CreationDate</c> (or, for PDF/A and attachments, the <c>date</c> metadata) supplies one;
+///         a host that wants the date of the source, as reproducible builds do, reads <c>SOURCE_DATE_EPOCH</c> itself.
+///         Two .NET runtimes can compress the streams of the file differently: for a file that is identical on every
+///         runtime set <c>CompressStreams</c> to <c>false</c> (a larger file).
+///     </para>
+///     <code language="csharp">
+/// using System;
+/// using DemaConsulting.PrintMark;
+///
+/// var epoch = Environment.GetEnvironmentVariable("SOURCE_DATE_EPOCH");
+/// DateTimeOffset? date = long.TryParse(epoch, out var seconds) ? DateTimeOffset.FromUnixTimeSeconds(seconds) : null;
+/// var options = new CompileOptions { CreationDate = date, CompressStreams = false };
+/// var sources = new[] { new MarkdownSource("a.md", "# Same input") };
+/// var first = new PrintMarkCompiler(options).Compile(sources, out _);
+/// var second = new PrintMarkCompiler(options).Compile(sources, out _);
+/// Console.WriteLine($"identical: {first.AsSpan().SequenceEqual(second)}");
+/// </code>
+///     <para>
+///         File access. The library reads and writes a file only through a <c>Scope</c> of DemaConsulting.FileScope that
+///         the caller creates, owns, and disposes (keep it open until the compilation ends). Everything goes through it:
+///         Markdown, metadata files, project files, themes, fonts, images, attachments, and the PDF file. A relative path
+///         is resolved against the base folder of the scope, never against the working folder of the process.
+///         <c>Scope.Trusted()</c> follows links and enforces no roots, which is how a command-line tool works. A host that
+///         reads files it does not trust (documents from users, a repository checkout, an agent) uses
+///         <c>Scope.Create</c> with a base folder, a <c>LinkMode</c> (<c>Within</c> follows a link only when its target is
+///         inside a root, and <c>Block</c> refuses every link), and the allowed <c>Roots</c>; <c>Scope.Contained</c> is a
+///         shorthand for it. A path that the scope refuses is an <c>UnauthorizedAccessException</c>, a malformed path is
+///         an <c>ArgumentException</c>, and a file that is missing is an <c>IOException</c>, all thrown by the members
+///         that read or write one file that the caller names (<c>MarkdownSource.FromFile</c>,
+///         <c>ThemeSource.FromFile</c>, and the compile overloads that write the PDF file). Loading a project reports
+///         every file problem, even the project file itself, as a diagnostic of the project, and an image, a font, or a
+///         file that a document names is a diagnostic of the compilation. Writing the PDF file is atomic: the file is
+///         complete or the existing one is untouched.
+///     </para>
+///     <code language="csharp">
+/// using System;
+/// using System.IO;
+/// using DemaConsulting.FileScope;
+/// using DemaConsulting.PrintMark;
+///
+/// // Create the workspace of the example
+/// var workspace = Path.GetFullPath("workspace");
+/// Directory.CreateDirectory(workspace);
+///
+/// // Within: links may be followed only when they stay inside the root; every path must be under a root
+/// using var boundary = Scope.Create(new ScopeOptions
+/// {
+///     BaseDirectory = workspace,
+///     LinkMode = LinkMode.Within,
+///     Roots = [workspace]
+/// });
+///
+/// var compiler = new PrintMarkCompiler();
+/// var sources = new[] { new MarkdownSource("a.md", "# Inside") };
+/// compiler.Compile(sources, boundary, "out/a.pdf");
+///
+/// try
+/// {
+///     compiler.Compile(sources, boundary, "../outside.pdf");
+/// }
+/// catch (UnauthorizedAccessException exception)
+/// {
+///     Console.WriteLine($"Refused by the scope: {exception.Message}");
+/// }
+/// </code>
+///     <para>
+///         Thread safety. <c>PrintMarkCompiler</c>, <c>CompileOptions</c>, <c>ProjectOverrides</c>,
+///         <c>MarkdownSource</c>, <c>ThemeSource</c>, <c>CompileResult</c>, <c>Diagnostic</c>, the metadata types, and a
+///         loaded <c>PrintMarkProject</c> are immutable and safe to share between threads; every compilation works on its
+///         own data, so one compiler can serve many requests at once. A <c>Scope</c> is the caller's: FileScope documents
+///         its own thread safety.
+///     </para>
+///     <para>
+///         Help for people and AI tools. The embedded help cards in <c>DemaConsulting.PrintMark.Help</c> are the
+///         authoritative reference for what this API reference leaves out: theme keys, Markdown extensions, the project
+///         schema, the metadata keys, and the diagnostic codes. There is one <c>NamespaceDoc</c> class per public
+///         namespace; ApiMark reads it when it generates this reference.
+///     </para>
+/// </remarks>
 internal static class NamespaceDoc
 {
 }

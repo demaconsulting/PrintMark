@@ -56,7 +56,7 @@
          - ApiMarkEnforceDocs fails the build on any public API member lacking an XML doc summary,
            so the shipped reference cannot silently develop gaps. -->
     <ApiMarkPackDocs>true</ApiMarkPackDocs>
-    <ApiMarkLibraryDescription>PrintMark compiles Markdown files into print-ready, tagged PDF documents in pure C#, without Pandoc, a headless browser, or any other external program. The PDF output is tagged for accessibility (headings, paragraphs, lists, quotations, code, links), embeds the bundled fonts as subsets, and is identical for identical input and options on the same .NET runtime.
+    <ApiMarkLibraryDescription>PrintMark compiles Markdown files into print-ready, tagged PDF documents in pure C#, without Pandoc, a headless browser, or any other external program. A document is Markdown text (from files or from memory) or a project file (`printmark.yaml`, or an imported Pandoc `definition.yaml`) with parts, metadata, themes, and output settings. It renders headings, paragraphs with inline formatting, lists, block quotations, code blocks with syntax highlighting, tables, figures and diagrams, admonitions, links (including links between files), a table of contents and lists of figures and tables, bookmarks, signatory blocks, and revision histories on US Letter or A4 pages, styled by YAML themes with page templates (running headers and footers with fields, covers, page numbering runs, landscape parts), with optional PDF/A-3 output and embedded attachments. The PDF output is tagged for accessibility (headings, paragraphs, lists, quotations, code, links), embeds the bundled fonts as subsets, and is identical for identical input and options on the same .NET runtime. Raw HTML and footnotes fall back to readable text and are reported as diagnostics.
 
 Install: `dotnet add package DemaConsulting.PrintMark` (targets .NET 10 and .NET 11).
 
@@ -79,9 +79,30 @@ foreach (var diagnostic in result.Diagnostics)
 }
 ```
 
-Where to start: `PrintMarkCompiler` (compiles `MarkdownSource` values to a PDF file), `CompileOptions` (title, metadata, language, `PageSize`, justification, heading numbers, creation date), `CompileResult` (the page count and the `Diagnostic` values found), and `DiagnosticSeverity` (how serious a diagnostic is). Files are read and written only through a `Scope` of DemaConsulting.FileScope that you create and own (`Scope.Trusted()` for the behavior of a command-line tool, or `Scope.Create` with a link mode and roots for a boundary).
+Markdown and themes in memory, without a file or a scope (the themes are YAML text, described by the help card `theme`):
 
-Help for people and AI tools: `PrintMarkHelp` (namespace `DemaConsulting.PrintMark.Help`) serves embedded help cards, as a `HelpSource` to compose into your own catalog or as a ready `HelpCatalog`, that explain how to write a project file, Markdown, themes, signatures, and how to read every diagnostic code.</ApiMarkLibraryDescription>
+```csharp
+using System;
+using DemaConsulting.PrintMark;
+
+// A theme given as text, layered above the built-in theme
+var brand = new ThemeSource("brand", "printmark-theme: 1\ntypography:\n  justify: true\n");
+var compiler = new PrintMarkCompiler(new CompileOptions { Title = "Report", Themes = [brand] });
+
+// The bytes of the PDF file (or compile to a stream), with a result that lists the problems found
+byte[] pdf = compiler.Compile([new MarkdownSource("report.md", "# Report\n\nGenerated in memory.\n")], out var result);
+Console.WriteLine($"{pdf.Length} bytes, {result.PageCount} page(s), success: {result.Success}");
+```
+
+Where to start:
+
+- `PrintMarkCompiler` compiles `MarkdownSource` values (named Markdown text, from memory or read from a file) or a loaded `PrintMarkProject` to a PDF file, a stream, or bytes. `CompileOptions` sets title, author, subject, keywords, language, `PageSize`, justification, heading numbers, creation date, `PdfA`, `AttachSources`, `LinkBaseUrl`, the image scope, and themes given as text; every option has a documented default and precedence.
+- `ThemeSource` is a theme given as text, from a stream, or from a file; supply it with `CompileOptions.Themes` for Markdown sources and `ProjectOverrides.Themes` for a project.
+- `PrintMarkProject.Load` and `LoadFiles` read a project file, a Pandoc defaults file, or plain Markdown files, with `ProjectOverrides` (title, author, metadata by dotted path, strict mode, output path, theme files, themes) above the project; check `HasErrors` before compiling. Signatory blocks and revision histories are project parts whose signers and entries are metadata, so a host supplies them through the project metadata or `ProjectOverrides.Meta`.
+- `CompileResult` (the page count and the `Diagnostic` values found) and `DiagnosticSeverity` report problems with stable `PM` codes; strict mode is a setting of a project. Programming mistakes are exceptions.
+- Files are read and written only through a `Scope` of DemaConsulting.FileScope that you create and own (`Scope.Trusted()` for the behavior of a command-line tool, or `Scope.Create` with a link mode and roots for a boundary). All types are immutable and safe to share between threads.
+
+Help for people and AI tools: `PrintMarkHelp` (namespace `DemaConsulting.PrintMark.Help`) serves the embedded help cards, which are the authoritative reference for the theme keys, the Markdown extensions, the project file, the metadata, and every diagnostic code. Take `PrintMarkHelp.Source` to compose the cards into the help catalog of your own host, `PrintMarkHelp.Catalog` for a ready catalog, and `PrintMarkHelp.Configure` to add them to a catalog builder; the `printmark` tool shows the same cards with `printmark help`.</ApiMarkLibraryDescription>
     <ApiMarkEnforceDocs>Public</ApiMarkEnforceDocs>
     <ApiMarkEnforceDocsSeverity>Error</ApiMarkEnforceDocsSeverity>
   </PropertyGroup>

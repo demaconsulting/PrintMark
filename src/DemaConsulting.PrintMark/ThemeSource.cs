@@ -36,6 +36,7 @@ namespace DemaConsulting.PrintMark;
 /// </remarks>
 /// <example>
 ///     <code language="csharp">
+/// using System;
 /// using DemaConsulting.PrintMark;
 ///
 /// var brand = new ThemeSource("brand-theme", """
@@ -93,12 +94,12 @@ public sealed record ThemeSource
     ///     Gets the folder that the font files and images named by the theme are looked for in, as a path of the file
     ///     scope.
     /// </summary>
-    /// <value>
+    /// <remarks>
     ///     The empty string by default, which is the base folder of the file scope. A relative folder is resolved against
     ///     the base folder of the scope (never the working directory of the process); a rooted folder is passed to the
     ///     scope unchanged, and the roots of the scope decide whether it may be read. A folder that does not exist is not
     ///     an error by itself: the files named by the theme are then simply not found and are reported.
-    /// </value>
+    /// </remarks>
     /// <exception cref="ArgumentNullException">Thrown when the value that is set is null.</exception>
     public string BaseFolder
     {
@@ -122,6 +123,21 @@ public sealed record ThemeSource
     ///     Thrown when <paramref name="name"/> is empty or <paramref name="stream"/> cannot be read.
     /// </exception>
     /// <exception cref="IOException">Thrown when reading the stream fails; the exception of the stream is not changed.</exception>
+    /// <example>
+    ///     Read a theme from a stream, for example a resource of the program, and style a compilation with it.
+    ///     <code language="csharp">
+    /// using System;
+    /// using System.IO;
+    /// using System.Text;
+    /// using DemaConsulting.PrintMark;
+    ///
+    /// using var stream = new MemoryStream(Encoding.UTF8.GetBytes("printmark-theme: 1\ntypography:\n  justify: true\n"));
+    /// var theme = ThemeSource.FromStream("brand-theme", stream);
+    /// var compiler = new PrintMarkCompiler(new CompileOptions { Themes = [theme] });
+    /// var pdf = compiler.Compile([new MarkdownSource("a.md", "# A")], out var result);
+    /// Console.WriteLine($"{pdf.Length} bytes, success: {result.Success}");
+    /// </code>
+    /// </example>
     public static ThemeSource FromStream(string name, Stream stream)
     {
         // Validate first so that a null argument is reported against the right parameter name
@@ -161,6 +177,22 @@ public sealed record ThemeSource
     ///     Thrown (as <see cref="FileNotFoundException"/> or another <see cref="IOException"/>) when the file cannot be
     ///     read; the caller decides how to report it.
     /// </exception>
+    /// <example>
+    ///     Read a theme file through a scope and use it with a base folder of its own for its fonts and images.
+    ///     <code language="csharp">
+    /// using System;
+    /// using DemaConsulting.FileScope;
+    /// using DemaConsulting.PrintMark;
+    ///
+    /// using var scope = Scope.Trusted();
+    /// var theme = ThemeSource.FromFile(scope, "themes/company.yaml");
+    /// Console.WriteLine($"{theme.Name}, resources in '{theme.BaseFolder}'");
+    ///
+    /// var compiler = new PrintMarkCompiler(new CompileOptions { Themes = [theme], ImageScope = scope });
+    /// var result = compiler.Compile([MarkdownSource.FromFile(scope, "guide.md")], scope, "guide.pdf");
+    /// Console.WriteLine($"{result.PageCount} pages");
+    /// </code>
+    /// </example>
     public static ThemeSource FromFile(Scope scope, string path)
     {
         // Validate first so that a null argument is reported against the right parameter name

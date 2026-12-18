@@ -8,12 +8,15 @@ The unit is verified by unit tests in `PrintMarkCompilerTests.cs`, `PrintMarkCom
 and `PrintMarkCompilerProjectTests.cs` that use the public API (`PrintMarkCompiler`, `CompileOptions`, `CompileResult`,
 `MarkdownSource`, `ThemeSource`, `Diagnostic`, `PrintMarkProject`, `ProjectOverrides`) and the internal accessibility
 and PDF/A checks, and read the compiled PDF files back with PdfKit (page count, title, language, dates, media box, text,
-structure, links, the PDF/A identification, and the embedded files). The stages behind the compiler (parser, theme,
-layout, renderer) are documented dependencies and are used for real; nothing is mocked. Tests that need a project write
-its files to a scratch folder and load it through a real trusted scope. Tests that touch the file system work in a
-scratch folder of the Shared Package FileScope (`ScratchDirectory`), whose scope is the one that the tests hand to the
-library, and delete what they create. Failures of the destination are provoked with real conditions, not mocks: a
-destination that is an existing folder, and a stream whose write throws.
+structure, links, the PDF/A identification, and the embedded files). `ApiExampleTests.cs` compiles every C# example of
+the API reference with Roslyn (`Microsoft.CodeAnalysis.CSharp`, a test-only package): the XML documentation file that
+the build copies next to the tests, and the project file of the library, which the test project copies as a `Content`
+link, as the source of the library description. The stages behind the compiler (parser, theme, layout, renderer) are
+documented dependencies and are used for real; nothing is mocked. Tests that need a project write its files to a scratch
+folder and load it through a real trusted scope. Tests that touch the file system work in a scratch folder of the Shared
+Package FileScope (`ScratchDirectory`), whose scope is the one that the tests hand to the library, and delete what they
+create. Failures of the destination are provoked with real conditions, not mocks: a destination that is an existing
+folder, and a stream whose write throws.
 
 ### Test Environment
 
@@ -124,11 +127,22 @@ the order of the stages is a failure.
   file.
 - `PrintMarkCompiler_Compile_NoThemes_OutputIsUnchanged`: an empty list of themes and the default options give the same
   bytes (fixed creation date, no compression), diagnostics, and page count.
+
 - `PrintMarkCompiler_Compile_Project_IgnoresTheThemesOfTheOptions`: the themes of the options do not change a project
   compilation.
 - `PrintMarkCompiler_CompileOptions_Themes_CopiesTheListAndRejectsNull`: the list is empty by default and copied when
   set, for the options and for the overrides; a null list and a null entry are rejected; the themes survive the merge of
   the front matter into the options.
+
+#### API examples
+
+- `PrintMarkCompiler_ApiExamples_XmlDocAndLibraryDescription_Compile`: the XML documentation file of the library (the
+  members and the `NamespaceDoc` classes of both public namespaces) and the library description of the project file are
+  read, and every C# example is compiled with Roslyn as a program of top-level statements against the assemblies of the
+  test host, with no namespace imported for the example. No example has a compile error; the namespace documentation of
+  each public namespace, a member of the help type, and the library description each have at least one example, and at
+  least thirty examples are found, so a rename or a lost link of the project file fails the test instead of passing with
+  nothing to check. A deliberately wrong example fails the test (checked once by hand when the test was written).
 
 #### Projects and options
 

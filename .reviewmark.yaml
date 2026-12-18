@@ -138,6 +138,7 @@ reviews:
       - "src/DemaConsulting.PrintMark/GeneratedParts.cs"                              # unit source
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerTests.cs"               # unit tests
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerThemeTests.cs"          # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/ApiExampleTests.cs"                      # unit tests
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerProjectTests.cs"        # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Rendering/PdfAAttachmentTests.cs"        # unit tests
 

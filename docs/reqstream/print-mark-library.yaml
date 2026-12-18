@@ -2377,6 +2377,7 @@ sections:
           own topics; each must do so without copying a card and without offering a topic that it cannot support.
         children:
           - PrintMark-PrintMarkHelp-Composition
+          - PrintMark-PrintMarkHelp-HostOperations
         tests:
           - PrintMarkLibrary_Help_HostCatalog_ComposesLibraryAndHostCards
 
@@ -2406,3 +2407,20 @@ sections:
           - PrintMark-PrintMarkHelp-ErrorCodes
         tests:
           - PrintMarkLibrary_Help_Codes_ReportedDiagnosticsAreDocumented
+
+      - id: PrintMark-Lib-ApiReference
+        title: >-
+          Every C# example in the API reference of the library, in its XML documentation (including the namespace
+          documentation) and its library description, shall compile against the public API, and the hosting operations
+          for the help cards that the reference describes shall work as described.
+        tags: [system]
+        justification: |
+          A program, a developer, or an AI tool that has only the package must be able to use the library from the
+          generated reference alone; an example that does not compile, or a described operation that behaves otherwise,
+          sends the reader to the source code. Documentation of every public member is enforced by the build of the
+          API reference (ApiMark with the enforcement of documentation comments set to public members).
+        children:
+          - PrintMark-Compiler-ApiExamples
+          - PrintMark-PrintMarkHelp-HostOperations
+        tests:
+          - PrintMarkCompiler_ApiExamples_XmlDocAndLibraryDescription_Compile

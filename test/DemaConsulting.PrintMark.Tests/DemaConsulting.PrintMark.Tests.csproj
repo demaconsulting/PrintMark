@@ -50,6 +50,15 @@
   <ItemGroup>
     <PackageReference Include="DemaConsulting.FileScope" Version="0.1.0-beta.5" />
   </ItemGroup>
+
+  <!-- API example check: ApiExampleTests compiles every C# example of the XML documentation and of the library
+       description with Roslyn, so the shipped API reference cannot show code that does not compile. The package is used by
+       this test project only and never reaches a consumer of the library. -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.6.0">
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+  </ItemGroup>
   <!-- Code Analysis Dependencies -->
   <ItemGroup>
     <!-- Analyzer packages use child-element form to configure both PrivateAssets and IncludeAssets:
@@ -81,6 +90,9 @@
     <Content Include="..\..\docs\user_guide\introduction.md" Link="Fixtures\docs\user_guide\introduction.md" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Samples\**" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Fixtures\Fonts\*.otf" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The project file of the library holds ApiMarkLibraryDescription, the landing text of the API reference, whose
+         examples ApiExampleTests compiles -->
+    <Content Include="..\..\src\DemaConsulting.PrintMark\DemaConsulting.PrintMark.csproj" Link="Fixtures\Api\DemaConsulting.PrintMark.csproj" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

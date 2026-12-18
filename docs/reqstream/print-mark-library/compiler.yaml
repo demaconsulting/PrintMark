@@ -356,6 +356,18 @@ sections:
             tests:
               - PrintMarkCompiler_Compile_NoThemes_OutputIsUnchanged
 
+          - id: PrintMark-Compiler-ApiExamples
+            title: >-
+              Every C# example in the XML documentation of the library, including the namespace documentation of both
+              public namespaces, and in the library description of the API reference shall compile against the public
+              API, using only the namespaces that the example itself imports.
+            justification: |
+              The XML documentation is the API reference that a reader copies from; an example that no longer compiles
+              after an API change would send the reader to the source code. Compiling every example with the compiler
+              platform in the tests makes such a change fail the build instead.
+            tests:
+              - PrintMarkCompiler_ApiExamples_XmlDocAndLibraryDescription_Compile
+
           - id: PrintMark-Compiler-OptionsApplied
             title: >-
               The Compiler shall apply the paper size, justification, heading number, and compression options to the

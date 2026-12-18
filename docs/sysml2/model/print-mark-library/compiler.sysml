@@ -123,6 +123,7 @@ package PrintMarkLibrary_Compiler {
             testFiles = (
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerThemeTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/ApiExampleTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerProjectTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Rendering/PdfAAttachmentTests.cs");
             designFiles = ("docs/design/print-mark-library/compiler.md");

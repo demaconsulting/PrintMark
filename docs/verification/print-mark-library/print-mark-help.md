@@ -60,6 +60,13 @@ defective example that the harness does not report are failures.
   and a root: the roots are the library roots and then the host root, and the overlay example and text join the card.
 - `PrintMarkHelp_HostSource_BrokenLink_FailsWithFileAndLine`: a host card with a link to a missing card fails the
   catalog with the rule `link-target`, the file name, and the line of the link.
+- `PrintMarkHelp_Catalog_ListSearchAndRender_WorkAsDocumented`: the operations that the namespace documentation shows
+  are run: the roots equal `RootIds`, `Find("errors/codes")` returns the card and an unknown id returns null, `Search`
+  finds the card about signatures first within the maximum with a title, a summary, and a positive score, the card
+  renders as text, Markdown, and valid JSON, `Filter` keeps only cards with the include tag and none with the exclude
+  tag, a host card that links by local id composes with the library (the roots are the library roots and then the root
+  of the host) and renders, and a host source that does not import the library and links by `printmark-library:project`
+  composes as well.
 - `PrintMarkHelp_LibraryCards_PassTheStrictValidation`: the composition of a host, with the expected roots, passes with
   the limits of 6000 characters for a card, 3500 for a root with children, 100 and 80 for a summary, 120 for a line, the
   rule that forbids command-line text, and warnings as errors.

@@ -18,6 +18,16 @@ own: the tool adds the command line to the cards that it controls with overlay c
 rendering) and adds only the content, the closed set of tags, the tokens, and the rules that keep the content true. The
 unit does not compile anything and takes no part in the pipeline.
 
+**Hosting documentation.** How a host serves the cards is documented in code, in the XML documentation that ApiMark
+turns into the API reference: `Help/NamespaceDoc.cs` is the guide (what `Source`, `Catalog`, and `Configure` are and
+which to use; listing, finding, searching, rendering as text, Markdown, or JSON, and filtering by tag; merging with the
+cards of a host that imports the library; the card map as the authoritative reference for theme keys, Markdown
+extensions, the project schema, metadata, and the PM codes; and the `printmark help` commands of the tool), and the
+members of `PrintMarkHelp` and `HelpTags` carry their own examples. The examples are compiled by `ApiExampleTests`, and
+the operations they show are executed by `PrintMarkHelp_Catalog_ListSearchAndRender_WorkAsDocumented`, so the guide
+cannot describe a call that does not work. The card `project/api` is the short form of the loading and compiling
+overview for the same readers and has to follow the public API of the compiler in the same change.
+
 ### Data Model
 
 All types are in the `DemaConsulting.PrintMark.Help` namespace and public, except the tokens.

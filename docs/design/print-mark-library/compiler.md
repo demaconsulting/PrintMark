@@ -237,6 +237,37 @@ as a theme file, and it is read by `ThemeLayers.FromSource` (see *ThemeLayers De
   a generated project writes the file into the folder of its scope; for in-memory Markdown it uses
   `Compile(sources, ...)` with `Themes`.
 
+#### API documentation and examples
+
+The XML documentation of the public types is the API reference that ApiMark generates and that ships in the package, and
+it is the reference that a program, a developer, or an AI tool reads first. It follows three rules, so the reference
+can be used without reading the code:
+
+- **Defaults and precedence at the member.** Every property of `CompileOptions` and `ProjectOverrides` states its
+  default (unset or `null` means "follow the project and the theme", or "no override") and where it ranks: the metadata
+  options win over the metadata of the front matter and the project, the layout options are the highest theme level, and
+  the overrides are the highest level of the metadata and sit below the options of the compiler. The text is in the
+  `<remarks>` of the property, not in `<value>`, because ApiMark renders the summary and the remarks of a member page
+  and leaves `<value>` out.
+- **Examples at the entry points.** The compiler overloads, `PrintMarkProject.Load` and `LoadFiles`, the options,
+  `ThemeSource`, `CompileResult`, `Diagnostic`, and the help types have a `<code language="csharp">` example, and the
+  `NamespaceDoc` class of each public namespace (`DemaConsulting.PrintMark` and `DemaConsulting.PrintMark.Help`) holds
+  the guide: the quick start, memory, themes, projects, metadata, options, diagnostics, PDF/A, signatories and
+  revisions, determinism, file access, and thread safety for the library, and how a host serves, merges, searches, and
+  renders the help cards for the help namespace. The namespace documents the code side only; theme keys, Markdown
+  extensions, the project schema, the metadata keys, and the diagnostic codes stay in the help cards, which the
+  documentation names as the authoritative reference.
+- **Examples compile.** `ApiExampleTests` reads the XML documentation file that the build copies next to the tests and
+  the library description of the project file of the library (a `Content` link copies the project file), and compiles
+  every C# block as a program of top-level statements with Roslyn (`Microsoft.CodeAnalysis.CSharp`, referenced by the
+  test project only) against the assemblies of the test host. Only the namespaces that the example itself imports are
+  available, so a reader can copy it. The statements that the documentation makes about behavior (the operations of the
+  help catalog, the signers from the overrides, the theme resources, strict mode, and the precedence) are pinned by
+  executed tests, not by the compile check.
+
+The `ApiMarkLibraryDescription` property of the project file is XML text, so it contains no angle bracket or ampersand;
+generic types are avoided in its prose.
+
 #### PDF/A and attachments
 
 The level is `options.PdfA ?? project.pdfa ?? None`; with a level, the renderer records the identification and, because

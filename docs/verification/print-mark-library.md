@@ -923,6 +923,13 @@ reads the PDF file back.
 - `PrintMarkLibrary_Help_HostCatalog_ComposesLibraryAndHostCards` (`PrintMark-Lib-HelpHosting`): A host that imports the
   source of the library composes its own card, which links to a library card, with the library cards; a view by tags
   leaves out the cards about hosting and the card of the host.
+- `PrintMarkHelp_Catalog_ListSearchAndRender_WorkAsDocumented` (`PrintMark-Lib-ApiReference`): The hosting operations
+  that the API reference describes for the help cards run as described: list the roots, find a card by id, search,
+  render as text, Markdown, and JSON, filter by tag, and merge with the cards of a host by the local id and by the
+  qualified id of the library source.
+- `PrintMarkCompiler_ApiExamples_XmlDocAndLibraryDescription_Compile` (`PrintMark-Lib-ApiReference`): Every C# example
+  of the XML documentation (both namespace documentation classes included) and of the library description of the API
+  reference compiles against the public API with no namespace imported but the ones that the example names.
 - `PrintMarkLibrary_Help_Examples_CompileThroughThePublicCompiler` (`PrintMark-Lib-HelpExamples`): The files of the
   example of the project card are saved to a scratch folder, loaded strictly through the public loader, and compiled
   through the public compiler; nothing above information is reported and the PDF file has at least three pages.
