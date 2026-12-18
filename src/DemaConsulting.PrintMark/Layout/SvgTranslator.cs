@@ -263,13 +263,20 @@ internal sealed partial class SvgTranslator
             XmlResolver = null,
             MaxCharactersInDocument = MaxSvgLength,
             IgnoreComments = true,
-            IgnoreProcessingInstructions = true,
             CloseInput = false
         };
 
         using var stringReader = new StringReader(svg);
         using var reader = XmlReader.Create(stringReader, settings);
-        reader.MoveToContent();
+        // Everything before the root element is skipped, except a reference to a style sheet, which would change the drawing
+        while (reader.Read() && reader.NodeType != XmlNodeType.Element)
+        {
+            if (reader.NodeType == XmlNodeType.ProcessingInstruction && reader.Name == "xml-stylesheet")
+            {
+                throw new SvgUnsupportedException("the SVG refers to a style sheet");
+            }
+        }
+
         if (reader.NodeType != XmlNodeType.Element || reader.LocalName != "svg" || reader.NamespaceURI != SvgNamespace)
         {
             throw new SvgUnsupportedException("the document is not an SVG picture");
@@ -385,7 +392,15 @@ internal sealed partial class SvgTranslator
 
         // Elements of other namespaces (editor data) and the elements that draw nothing are skipped with their content
         var name = r.LocalName;
-        if (r.NamespaceURI != SvgNamespace || name is "title" or "desc" or "metadata" or "defs")
+        if (r.NamespaceURI == SvgNamespace && name == "defs")
+        {
+            // Nothing in definitions is drawn unless it is used, and every use (a paint server, a clip path, a marker, a
+            // filter, use) returns a reason; a style sheet in them would change how shapes are drawn without being used
+            SkipDefinitions(r);
+            return;
+        }
+
+        if (r.NamespaceURI != SvgNamespace || name is "title" or "desc" or "metadata")
         {
             r.Skip();
             return;
@@ -426,6 +441,35 @@ internal sealed partial class SvgTranslator
                 r.Skip();
                 return;
         }
+    }
+
+    /// <summary>
+    ///     Skips a <c>defs</c> element with its content, after checking that it holds no style sheet.
+    /// </summary>
+    /// <param name="r">The reader, on the <c>defs</c> start element; it is after the end tag afterwards.</param>
+    /// <exception cref="SvgUnsupportedException">Thrown when the definitions contain a <c>style</c> element, whose rules the translator does not apply.</exception>
+    private static void SkipDefinitions(XmlReader r)
+    {
+        using (var subtree = r.ReadSubtree())
+        {
+            var depth = 0;
+            while (subtree.Read())
+            {
+                depth = Math.Max(depth, subtree.Depth);
+                if (depth > MaxDepth)
+                {
+                    throw new SvgUnsupportedException("the SVG is nested too deeply");
+                }
+
+                if (subtree.NodeType == XmlNodeType.Element && subtree.NamespaceURI == SvgNamespace && subtree.LocalName == "style")
+                {
+                    throw new SvgUnsupportedException("the SVG uses the element 'style'");
+                }
+            }
+        }
+
+        // ReadSubtree leaves the reader on the end tag of the element
+        r.Read();
     }
 
     /// <summary>

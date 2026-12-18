@@ -750,6 +750,7 @@ public class SvgTranslatorTests
     [InlineData("<image href=\"x.png\" width=\"9\" height=\"9\"/>", "image")]
     [InlineData("<use href=\"#a\"/>", "use")]
     [InlineData("<style>.a{fill:red}</style>", "style")]
+    [InlineData("<defs><g><style>.a{fill:red}</style></g></defs>", "style")]
     [InlineData("<foreignObject width=\"9\" height=\"9\"/>", "foreignObject")]
     [InlineData("<svg width=\"9\" height=\"9\"/>", "svg")]
     [InlineData("<switch/>", "switch")]
@@ -788,6 +789,20 @@ public class SvgTranslatorTests
 
         // Assert
         Assert.Contains(expected, reason, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a reference to a style sheet before the root element returns a reason, because the sheet would change
+    ///     how shapes are drawn.
+    /// </summary>
+    [Fact]
+    public void SvgTranslator_TryTranslate_StyleSheetReference_ReasonNoDrawing()
+    {
+        // Act
+        var reason = Refused("<?xml version=\"1.0\"?><?xml-stylesheet href=\"x.css\" type=\"text/css\"?>" + Svg("<rect width=\"5\" height=\"5\"/>"));
+
+        // Assert
+        Assert.Contains("style sheet", reason, StringComparison.Ordinal);
     }
 
     /// <summary>
