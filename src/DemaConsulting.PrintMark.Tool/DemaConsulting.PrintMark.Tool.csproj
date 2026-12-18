@@ -54,9 +54,9 @@
        embeds the cards of a project, and the tool has cards of its own (overlays and tool-only topics) next to the cards
        that the library embeds. -->
   <ItemGroup>
-    <PackageReference Include="DemaConsulting.FileScope" Version="0.1.0-beta.5" />
-    <PackageReference Include="DemaConsulting.HelpCards" Version="0.1.0" />
-    <PackageReference Include="DemaConsulting.TestResults" Version="1.10.0" />
+    <PackageReference Include="DemaConsulting.FileScope" Version="0.1.0" />
+    <PackageReference Include="DemaConsulting.HelpCards" Version="0.1.1" />
+    <PackageReference Include="DemaConsulting.TestResults" Version="1.11.1" />
   </ItemGroup>
 
   <!-- Project References -->
@@ -67,7 +67,7 @@
   <!-- Build Tool Dependencies -->
   <ItemGroup>
     <PackageReference Include="Microsoft.Sbom.Targets" Version="4.1.13" PrivateAssets="All" />
-    <PackageReference Include="Microsoft.SourceLink.GitHub" Version="10.0.403" PrivateAssets="All" />
+    <PackageReference Include="Microsoft.SourceLink.GitHub" Version="11.0.101" PrivateAssets="All" />
   </ItemGroup>
 
   <!-- Code Analysis Dependencies -->
@@ -77,7 +77,7 @@
            in packages that consume this tool.
          - IncludeAssets lists all asset types (including 'analyzers' and 'buildtransitive') to ensure
            Roslyn analyzers and MSBuild targets are fully activated during the build. -->
-    <PackageReference Include="Microsoft.CodeAnalysis.NetAnalyzers" Version="10.0.403">
+    <PackageReference Include="Microsoft.CodeAnalysis.NetAnalyzers" Version="11.0.101">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
@@ -87,7 +87,7 @@
     </PackageReference>
     <!-- Banned-API analyzer: FileScope's shipped list (FileScopeBannedApis) bans direct System.IO file-system access so
          that all file and path access goes through DemaConsulting.FileScope (see docs/design/shared/file-scope.md) -->
-    <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="4.14.0">
+    <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="5.6.0">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>

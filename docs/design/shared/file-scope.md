@@ -140,9 +140,9 @@ tool parses `--file-access` and `--allow-root` itself, following the command-lin
   fails it. The library tests and the direct tests of the package do the same with a private helper. The tests that back
   a requirement through a hard link or a junction need no privilege on Windows and run everywhere; the symbolic link
   tests are additional evidence where the machine allows them.
-- **Framework and prerelease.** FileScope targets `net10.0` and `net11.0` among others, the same as PrintMark, and has
-  no runtime dependencies. The package is a prerelease, so PrintMark is a prerelease
-  version (see *Shared Package Integration Design*).
+- **Framework and release status.** FileScope targets `net10.0` and `net11.0` among others, the same as PrintMark, and
+  has no runtime dependencies. The package is a stable release (0.1.0), so it does not force PrintMark to be a
+  prerelease version; PdfKit and CanvasNet still do (see *Shared Package Integration Design*).
 - **Package references.** The library project, the tool project, the library and tool test projects, and the OTS test
   project reference the package directly.
 
