@@ -182,6 +182,7 @@ sections:
               - PrintMarkHelp_ThemeKeys_EveryAcceptedKeyIsExplainedInTheCardThatShowsIt
               - PrintMarkHelp_ThemeKeys_CheckFindsAKeyThatNoProseExplains
               - PrintMarkHelp_ThemeKeys_LaterFeatureKeyNeedsNoExampleButIsNamedInTheText
+              - PrintMarkHelp_ThemeKeys_LaterFeatureKeyIsNotExplainedByACardOutsideTheTheme
 
           - id: PrintMark-PrintMarkHelp-ThemeExamples
             title: >-

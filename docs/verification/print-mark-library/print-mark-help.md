@@ -136,14 +136,19 @@ control of the key check or of the fact check that does not fail are failures.
   one of its keys.
 - `PrintMarkHelp_ThemeKeys_EveryAcceptedKeyIsExplainedInTheCardThatShowsIt`
   (`PrintMark-PrintMarkHelp-ThemeKeyExplanation`): for every key of every set, the card whose example shows the key
-  names it in an inline code span of its text, and a later-release key is named in the text of some card.
+  names it in an inline code span of its text, and a later-release key is named in the text of a theme card.
 - `PrintMarkHelp_ThemeKeys_CheckFindsAKeyThatNoProseExplains` (`PrintMark-PrintMarkHelp-ThemeKeyExplanation`): the real
   cards with the backticks of `max-pixel-width` removed are reported for exactly that key, as not named in an inline
   code span, and a map of keys in one span (`{dpi, max-height: 1}`) explains each of its members.
 - `PrintMarkHelp_ThemeKeys_LaterFeatureKeyNeedsNoExampleButIsNamedInTheText` (`PrintMark-PrintMarkHelp-ThemeKeyCoverage`
   and `PrintMark-PrintMarkHelp-ThemeKeyExplanation`): the key `content.columns` is marked as a later feature, no card
   shows it, and the real cards pass both checks for it. The cards without the explanations of `columns` are reported
-  for exactly that key, as not named in any card; the same set without the mark is reported as shown by no example.
+  for exactly that key, as not named in any theme card; the same set without the mark is reported as shown by no
+  example.
+- `PrintMarkHelp_ThemeKeys_LaterFeatureKeyIsNotExplainedByACardOutsideTheTheme`
+  (`PrintMark-PrintMarkHelp-ThemeKeyExplanation`): with the explanations of `columns` removed from the theme cards, a
+  card of another subject (`project/pandoc`) that names `columns` in a code span does not explain the key and the key is
+  reported, while a child of the theme card that names it does.
 - `PrintMarkHelp_ThemeKeys_EveryThemeExampleBindsWithoutProblems` (`PrintMark-PrintMarkHelp-ThemeExamples`): every
   example theme of every card (a source example or a snippet) is read and bound on top of the built-in theme, and
   nothing above information is reported; this holds the snippets that cannot be compiled (fonts, the pictures of a

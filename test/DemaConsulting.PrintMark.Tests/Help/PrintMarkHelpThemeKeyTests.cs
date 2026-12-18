@@ -91,12 +91,37 @@ public class PrintMarkHelpThemeKeyTests
         // Assert: without the text the key is reported as not named in any card, and as nothing else
         var problem = Assert.Single(unexplainedProblems);
         Assert.Contains("content.columns", problem, StringComparison.Ordinal);
-        Assert.Contains("any card", problem, StringComparison.Ordinal);
+        Assert.Contains("any theme card", problem, StringComparison.Ordinal);
 
         // Assert: a key that is not marked as a later feature must be shown by an example, and no card shows this one
         var unmarkedProblem = Assert.Single(unmarkedProblems);
         Assert.Contains("content.columns", unmarkedProblem, StringComparison.Ordinal);
         Assert.Contains("no example theme shows", unmarkedProblem, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Test the control for the card that explains a later-feature key: a card outside the theme subtree that names
+    ///     the key in an inline code span does not explain it, while a child of the theme card does.
+    /// </summary>
+    [Fact]
+    public void PrintMarkHelp_ThemeKeys_LaterFeatureKeyIsNotExplainedByACardOutsideTheTheme()
+    {
+        // Arrange: the theme cards without the explanations of the key, then the same cards with an unrelated card, and
+        // with a theme child card, that name the key
+        var unexplained = LibraryCards()
+            .Select(card => card with { Body = ThemeKeyCoverage.RemoveExplanations(card.Body, "columns") })
+            .ToList();
+        var outside = new ThemeKeyCoverage.CardText("project/pandoc", [], "The `columns` option of a Pandoc project.");
+        var inside = new ThemeKeyCoverage.CardText("theme/page-templates", [], "The `columns` key is a later feature.");
+
+        // Act
+        var withOutsideCard = ThemeKeyCoverage.CheckExplained([ThemeKeys.Content], [.. unexplained, outside]);
+        var withInsideCard = ThemeKeyCoverage.CheckExplained([ThemeKeys.Content], [.. unexplained, inside]);
+
+        // Assert: only the card of the theme subtree satisfies the check
+        var problem = Assert.Single(withOutsideCard);
+        Assert.Contains("content.columns", problem, StringComparison.Ordinal);
+        Assert.Empty(withInsideCard);
     }
 
     /// <summary>

@@ -139,14 +139,16 @@ check decides from the path of the key in the YAML tree (`styles.table.border-co
 that shows it names the key in an inline code span of its text (`` `key` ``, `` `key: value` ``, or the member of a map
 such as `` `{x, y}` ``), so a word in another card does not count either. A key that the binder accepts only to report
 that it belongs to a later release (`content.columns`) cannot be in an example theme that loads without a problem, so it
-is exempt from the example check, and it must be named in an inline code span of the text of some theme card: the text
+is exempt from the example check, and it must be named in an inline code span of the text of the `theme` card or one
+of its child cards (`theme/...`; a card of another subject that uses the same word does not count): the text
 is its only documentation. The check reports the two problems apart (`CheckShown` for the example, `CheckExplained`
 for the text), so that each requirement of the unit has its own tests.
 
 The test code is `Help/ThemeKeyCoverage.cs` (the check, on plain data: the example themes and the text of each card),
 `Help/PrintMarkHelpThemeKeyTests.cs`, and `Help/PrintMarkHelpThemeFactTests.cs`. The tests prove the check with negative
 controls: a key that is added to a set but shown nowhere, a key that sits at the wrong place, a key whose backticks are
-removed from the card, a later-feature key that no card names (and the same key unmarked, which then needs an
+removed from the card, a later-feature key that no theme card names, including one that only a card of another
+subject names (and the same key unmarked, which then needs an
 example), and a set with a misspelled key or place are each reported. A second test binds every example theme on its
 own, on top of the built-in theme (as the loader does), and accepts nothing above information, so that the snippets
 that are not compiled are still working themes. The coverage check proves that a key is present and placed, not that

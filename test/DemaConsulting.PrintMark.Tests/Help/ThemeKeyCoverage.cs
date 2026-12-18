@@ -191,10 +191,12 @@ internal static partial class ThemeKeyCoverage
                 continue;
             }
 
-            var explaining = (mustBeShown ? showing : cards).Where(card => spans[card].Contains(requirement.Key)).ToList();
+            // A key that no example can show is explained by the theme card or one of its child cards, never by a card of
+            // another subject that happens to use the same word
+            var explaining = (mustBeShown ? showing : cards.Where(IsThemeCard)).Where(card => spans[card].Contains(requirement.Key)).ToList();
             if (explaining.Count == 0)
             {
-                var where = mustBeShown ? string.Join(", ", showing.Select(card => card.Id)) : "any card";
+                var where = mustBeShown ? string.Join(", ", showing.Select(card => card.Id)) : "any theme card";
                 findings.Add(new Finding(null, $"{requirement.Label}: not named in an inline code span of {where}"));
             }
         }
@@ -211,6 +213,14 @@ internal static partial class ThemeKeyCoverage
     /// <returns>The text without the backticks of the spans that name the key.</returns>
     public static string RemoveExplanations(string body, string key) =>
         CodeSpan().Replace(body, match => Names(match.Groups[1].Value).Contains(key) ? match.Groups[1].Value : match.Value);
+
+    /// <summary>
+    ///     Gets a value that tells whether a card belongs to the theme subtree: the <c>theme</c> card or one of its children.
+    /// </summary>
+    /// <param name="card">The card.</param>
+    /// <returns><see langword="true"/> for the theme card and its child cards.</returns>
+    private static bool IsThemeCard(CardText card) =>
+        card.Id == "theme" || card.Id.StartsWith("theme/", StringComparison.Ordinal);
 
     /// <summary>
     ///     Gets a value that tells whether a text starts a theme file: it has the version key at the root.
