@@ -37,58 +37,10 @@ namespace DemaConsulting.PrintMark.Theming;
 internal sealed class ThemeBinder
 {
     /// <summary>
-    ///     The keys that the root of a theme file may have; any other key is reported as unknown.
-    /// </summary>
-    private static readonly string[] TopKeys =
-        ["printmark-theme", "extends", "name", "palette", "fonts", "constants", "typography", "heading-numbers", "navigation", "signatories", "revisions", "styles", "defaults", "page-templates"];
-
-    /// <summary>
-    ///     The keys of a text style: font, size, color, line height, bold, and italic.
-    /// </summary>
-    private static readonly string[] TextKeys = ["font", "size", "color", "line-height", "bold", "italic"];
-
-    /// <summary>
-    ///     The keys of a block style: the text keys plus spacing, alignment, page-start, and letter keys.
-    /// </summary>
-    private static readonly string[] BlockKeys =
-        [.. TextKeys, "space-before", "space-after", "align", "keep-with-next", "start", "letter-spacing", "text-transform", "font-variant", "small-caps-size", "keep-space-at-top"];
-
-    /// <summary>
-    ///     The keys of a page template; any other key is reported as unknown.
-    /// </summary>
-    private static readonly string[] TemplateKeys =
-        ["inherits", "size", "orientation", "margins", "style", "header-distance", "footer-distance", "content", "header", "footer", "background", "styles", "layers"];
-
-    /// <summary>
-    ///     The keys of a header or footer: its style, rule, the vertical alignment of its cells, and the rows and cells.
-    /// </summary>
-    private static readonly string[] SlotKeys = ["style", "rule", "valign", "inset", "all", "odd", "even", "first", "left", "center", "right"];
-
-    /// <summary>
-    ///     The keys of a header or footer row: the three cells and the vertical alignment of the cells of the row.
-    /// </summary>
-    private static readonly string[] RowKeys = ["left", "center", "right", "valign"];
-
-    /// <summary>
-    ///     The keys of one cell of a header or footer row.
-    /// </summary>
-    private static readonly string[] CellKeys = ["text", "style", "box", "rule", "valign", "align"];
-
-    /// <summary>
     ///     The word that makes a page template take the header or footer of the template it inherits, ignoring a
     ///     <c>none</c> that a lower theme layer wrote for the same template.
     /// </summary>
     private const string Inherit = "inherit";
-
-    /// <summary>
-    ///     The names of the six heading styles, in level order.
-    /// </summary>
-    private static readonly string[] HeadingNames = ["h1", "h2", "h3", "h4", "h5", "h6"];
-
-    /// <summary>
-    ///     The names of the table-of-contents styles: the title and one for each of the six levels.
-    /// </summary>
-    private static readonly string[] TocStyleNames = ["toc-title", "toc-1", "toc-2", "toc-3", "toc-4", "toc-5", "toc-6"];
 
     /// <summary>
     ///     Receives every problem found while the theme is read.
@@ -132,6 +84,19 @@ internal sealed class ThemeBinder
     }
 
     /// <summary>
+    ///     Reports every key of a map that the key table does not list for its place.
+    /// </summary>
+    /// <remarks>
+    ///     Every check of the binder goes through here, so that the table of <see cref="ThemeKeys"/> is the only list of
+    ///     the keys that a theme file accepts.
+    /// </remarks>
+    /// <param name="map">The map to check.</param>
+    /// <param name="keys">The keys that are valid at the place of the map.</param>
+    /// <param name="place">Names the place in the message.</param>
+    private void CheckKeys(YamlMap map, ThemeKeySet keys, string place) =>
+        _binder.CheckKeys(map, keys.Keys, place);
+
+    /// <summary>
     ///     Types a merged theme tree.
     /// </summary>
     /// <param name="tree">The merged tree.</param>
@@ -152,7 +117,7 @@ internal sealed class ThemeBinder
     /// <returns>The bound theme.</returns>
     private Theme BindRoot(YamlMap root)
     {
-        _binder.CheckKeys(root, TopKeys, "the theme");
+        CheckKeys(root, ThemeKeys.Root, "the theme");
         ReadPalette(root);
         ReadFonts(root);
         var constants = ReadConstants(root);
@@ -227,7 +192,7 @@ internal sealed class ThemeBinder
                 continue;
             }
 
-            _binder.CheckKeys(faces, ["regular", "bold", "italic", "bold-italic"], $"the font '{family.Key}'");
+            CheckKeys(faces, ThemeKeys.Fonts, $"the font '{family.Key}'");
             string? Face(string key) => faces.Find(key) is { } entry ? _binder.AsText(entry.Value, $"'{key}' of the font '{family.Key}'") : null;
             var regular = Face("regular");
             if (regular is null)
@@ -326,7 +291,7 @@ internal sealed class ThemeBinder
             return result;
         }
 
-        _binder.CheckKeys(map, ["kerning", "justify", "widows", "orphans"], "'typography'");
+        CheckKeys(map, ThemeKeys.Typography, "'typography'");
         return new Typography(
             map.Find("kerning") is { } kerning ? _binder.AsBool(kerning.Value, "'kerning'") ?? result.Kerning : result.Kerning,
             map.Find("justify") is { } justify ? _binder.AsBool(justify.Value, "'justify'") ?? result.Justify : result.Justify,
@@ -347,7 +312,7 @@ internal sealed class ThemeBinder
             return result;
         }
 
-        _binder.CheckKeys(map, ["format", "depth", "enabled", "gap"], "'heading-numbers'");
+        CheckKeys(map, ThemeKeys.HeadingNumbers, "'heading-numbers'");
         return new HeadingNumbering(
             map.Find("enabled") is { } enabled ? _binder.AsBool(enabled.Value, "'enabled'") ?? result.Enabled : result.Enabled,
             map.Find("format") is { } format ? _binder.AsText(format.Value, "'format'") ?? result.Format : result.Format,
@@ -455,11 +420,11 @@ internal sealed class ThemeBinder
             return result;
         }
 
-        _binder.CheckKeys(map, ["bookmarks", "toc"], "'navigation'");
+        CheckKeys(map, ThemeKeys.Navigation, "'navigation'");
         var baseline = result.Bookmarks;
         if (map.Find("bookmarks")?.Value is { } bookmarksNode && _binder.AsMap(bookmarksNode, "'navigation.bookmarks'") is { } bookmarks)
         {
-            _binder.CheckKeys(bookmarks, ["enabled", "depth", "open-depth"], "'navigation.bookmarks'");
+            CheckKeys(bookmarks, ThemeKeys.Bookmarks, "'navigation.bookmarks'");
             result = result with
             {
                 Bookmarks = new BookmarkStyle(
@@ -471,7 +436,7 @@ internal sealed class ThemeBinder
 
         if (map.Find("toc")?.Value is { } tocNode && _binder.AsMap(tocNode, "'navigation.toc'") is { } toc)
         {
-            _binder.CheckKeys(toc, ["depth", "leader", "indent", "page-gap", "title", "page-numbers", "connector", "number-gap"], "'navigation.toc'");
+            CheckKeys(toc, ThemeKeys.Toc, "'navigation.toc'");
             var start = result.Toc;
             var (leader, leaderSpacing) = toc.Find("leader") is { } leaderEntry
                 ? ReadTocLeader(leaderEntry.Value, start.Leader, start.LeaderSpacing)
@@ -494,11 +459,6 @@ internal sealed class ThemeBinder
 
         return result;
     }
-
-    /// <summary>
-    ///     The keys of the map form of the <c>leader</c> of the table of contents.
-    /// </summary>
-    private static readonly string[] LeaderKeys = ["glyph", "spacing"];
 
     /// <summary>
     ///     The largest <c>spacing</c> of a table of contents leader in points.
@@ -525,7 +485,7 @@ internal sealed class ThemeBinder
             return (ReadLeaderGlyph(node) ?? glyphInEffect, spacingInEffect);
         }
 
-        _binder.CheckKeys(map, LeaderKeys, "'navigation.toc.leader'");
+        CheckKeys(map, ThemeKeys.TocLeader, "'navigation.toc.leader'");
         var glyph = map.Find("glyph") is { } glyphEntry ? ReadLeaderGlyph(glyphEntry.Value) ?? glyphInEffect : ".";
         var spacing = map.Find("spacing") is { } spacingEntry
             ? AbsolutePoints(spacingEntry.Value, "'spacing'", 0, MaxLeaderSpacing) ?? spacingInEffect
@@ -574,11 +534,6 @@ internal sealed class ThemeBinder
     }
 
     /// <summary>
-    ///     The keys of the <c>connector</c> of the table of contents.
-    /// </summary>
-    private static readonly string[] ConnectorKeys = ["glyph", "color", "levels", "style", "width", "length"];
-
-    /// <summary>
     ///     Reads the <c>connector</c> of the table of contents: <c>none</c>, or a map with a style (<c>glyph</c> or
     ///     <c>line</c>), the glyph or the width and length of the hairline, a color, and the levels that get the connector.
     /// </summary>
@@ -604,7 +559,7 @@ internal sealed class ThemeBinder
             return fallback;
         }
 
-        _binder.CheckKeys(map, ConnectorKeys, "'navigation.toc.connector'");
+        CheckKeys(map, ThemeKeys.TocConnector, "'navigation.toc.connector'");
 
         // Every member is checked before the fallback is chosen, so that a connector with several wrong members reports each
         var valid = true;
@@ -808,15 +763,6 @@ internal sealed class ThemeBinder
     }
 
     /// <summary>
-    ///     The keys of the <c>signatories</c> section.
-    /// </summary>
-    private static readonly string[] SignatoryKeys =
-    [
-        "title", "groups", "columns", "column-headers", "row-height", "group-heading-style", "empty-style", "line", "repeat-headings", "anchors",
-        "signature-fields", "layout", "rows", "row-style", "signer-gap", "row-gap", "empty-text"
-    ];
-
-    /// <summary>
     ///     The most row templates that one signer block may have.
     /// </summary>
     internal const int MaxSignatoryRows = 8;
@@ -844,7 +790,7 @@ internal sealed class ThemeBinder
             return result;
         }
 
-        _binder.CheckKeys(map, SignatoryKeys, "'signatories'");
+        CheckKeys(map, ThemeKeys.Signatories, "'signatories'");
         if (map.Find("title") is { Value: YamlScalar titleNode })
         {
             _pendingSpanTexts.Add((titleNode, titleNode.Value));
@@ -1003,7 +949,7 @@ internal sealed class ThemeBinder
             return baseline;
         }
 
-        _binder.CheckKeys(map, ["align", "inset", "columns"], "'signatories.empty-text'");
+        CheckKeys(map, ThemeKeys.EmptyText, "'signatories.empty-text'");
         var align = baseline.Align;
         if (map.Find("align") is { } alignEntry)
         {
@@ -1016,7 +962,7 @@ internal sealed class ThemeBinder
         {
             if (insetEntry.Value is YamlMap insetMap)
             {
-                _binder.CheckKeys(insetMap, ["left", "right"], "'inset' of 'signatories.empty-text'");
+                CheckKeys(insetMap, ThemeKeys.EmptyTextInset, "'inset' of 'signatories.empty-text'");
                 left = insetMap.Find("left") is { } leftEntry ? AbsolutePoints(leftEntry.Value, "'inset' left", 0, MaxEmptyTextInset) ?? left : 0;
                 right = insetMap.Find("right") is { } rightEntry ? AbsolutePoints(rightEntry.Value, "'inset' right", 0, MaxEmptyTextInset) ?? right : 0;
             }
@@ -1064,7 +1010,7 @@ internal sealed class ThemeBinder
                 continue;
             }
 
-            _binder.CheckKeys(entry, ["id", "key", "heading", "empty", "show-empty"], "a signatory group");
+            CheckKeys(entry, ThemeKeys.SignatoryGroup, "a signatory group");
             var id = entry.Find("id") is { } idEntry ? _binder.AsText(idEntry.Value, "'id'") : null;
             if (string.IsNullOrWhiteSpace(id))
             {
@@ -1123,7 +1069,7 @@ internal sealed class ThemeBinder
                 continue;
             }
 
-            _binder.CheckKeys(entry, ["field", "header", "width", "align"], $"a column of {what}");
+            CheckKeys(entry, ThemeKeys.Columns, $"a column of {what}");
             var field = entry.Find("field") is { } fieldEntry ? _binder.AsText(fieldEntry.Value, "'field'") : null;
             if (string.IsNullOrWhiteSpace(field))
             {
@@ -1168,7 +1114,7 @@ internal sealed class ThemeBinder
             return baseline;
         }
 
-        _binder.CheckKeys(map, ["color", "width", "inset", "bottom-gap", "style", "length", "drop"], "'signatories.line'");
+        CheckKeys(map, ThemeKeys.SignatoryLine, "'signatories.line'");
         return new SignatoryLine(
             map.Find("color") is { } color ? Color(color.Value, "'color'") ?? baseline.Color : baseline.Color,
             map.Find("width") is { } width ? Number(width.Value, "'width'", 0.1, 20) ?? baseline.Width : baseline.Width,
@@ -1213,7 +1159,7 @@ internal sealed class ThemeBinder
             return baseline;
         }
 
-        _binder.CheckKeys(map, ["enabled", "signature", "date", "color", "size", "offset-x", "offset-y"], "'signatories.anchors'");
+        CheckKeys(map, ThemeKeys.Anchors, "'signatories.anchors'");
         var date = baseline.Date;
         if (map.Find("date") is { } dateEntry)
         {
@@ -1250,7 +1196,7 @@ internal sealed class ThemeBinder
             return baseline;
         }
 
-        _binder.CheckKeys(map, ["enabled", "name", "height"], "'signatories.signature-fields'");
+        CheckKeys(map, ThemeKeys.SignatureFields, "'signatories.signature-fields'");
         return new SignatureFieldStyle(
             map.Find("enabled") is { } enabled ? _binder.AsBool(enabled.Value, "'enabled'") ?? baseline.Enabled : baseline.Enabled,
             map.Find("name") is { } name ? _binder.AsText(name.Value, "'name'") ?? baseline.Name : baseline.Name,
@@ -1270,7 +1216,7 @@ internal sealed class ThemeBinder
             return result;
         }
 
-        _binder.CheckKeys(map, ["title", "key", "columns", "empty", "newest-first"], "'revisions'");
+        CheckKeys(map, ThemeKeys.Revisions, "'revisions'");
         var columns = map.Find("columns") is { } columnsEntry ? ReadColumns(columnsEntry.Value, "'revisions.columns'") : null;
         return result with
         {
@@ -1311,50 +1257,50 @@ internal sealed class ThemeBinder
 
             switch (entry.Key)
             {
-                case "body":
+                case ThemeKeys.StyleBody:
                     theme = theme with { Body = ReadBlock(map, theme.Body, entry.Key) };
                     break;
-                case "code":
+                case ThemeKeys.StyleCode:
                     theme = theme with { Code = ReadCode(map, theme.Code), InlineCode = theme.InlineCode with { Family = ReadText(map, theme.Code.Text, "code").Family } };
                     break;
-                case "quote":
+                case ThemeKeys.StyleQuote:
                     theme = theme with { Quote = ReadQuote(map, theme.Quote) };
                     break;
-                case "list":
+                case ThemeKeys.StyleList:
                     theme = theme with { List = ReadList(map, theme.List) };
                     break;
-                case "rule":
+                case ThemeKeys.StyleRule:
                     theme = theme with { Rule = ReadRule(map, theme.Rule) };
                     break;
-                case "link":
+                case ThemeKeys.StyleLink:
                     theme = theme with { Link = ReadLink(map, theme.Link) };
                     break;
-                case "table":
+                case ThemeKeys.StyleTable:
                     tableMap = map;
                     break;
-                case "caption":
+                case ThemeKeys.StyleCaption:
                     captionMap = map;
                     break;
-                case "admonitions":
+                case ThemeKeys.StyleAdmonitions:
                     theme = theme with { Admonitions = ReadAdmonitions(map, theme.Admonitions) };
                     break;
-                case "inline-code":
+                case ThemeKeys.StyleInlineCode:
                     // Read after the loop, so that it wins over the family of 'code' whatever the order of the keys
                     inlineCodeMap = map;
                     break;
-                case "spans":
+                case ThemeKeys.StyleSpans:
                     theme = theme with { Spans = ReadSpans(map, theme.Spans) };
                     break;
-                case "figure":
+                case ThemeKeys.StyleFigure:
                     theme = theme with { Figure = ReadFigure(map, theme.Figure) };
                     break;
                 default:
-                    var index = Array.IndexOf(HeadingNames, entry.Key);
+                    var index = Array.IndexOf(ThemeKeys.HeadingNames, entry.Key);
                     if (index >= 0)
                     {
                         headings[index] = ReadBlock(map, headings[index], entry.Key);
                     }
-                    else if (TocStyleNames.Contains(entry.Key))
+                    else if (ThemeKeys.TocStyleNames.Contains(entry.Key))
                     {
                         // Read once the body and headings are final, because these styles follow them
                         tocMaps.Add((entry.Key, map));
@@ -1383,7 +1329,7 @@ internal sealed class ThemeBinder
                 tocMap,
                 custom.TryGetValue(name, out var existingToc) ? existingToc : withTables.DefaultTocStyle(name),
                 name,
-                name == "toc-title" ? null : ["indent"]);
+                name == ThemeKeys.StyleTocTitle ? null : ThemeKeys.TocBlock);
         }
 
         // The theme keeps its own copy of the styles, so the table of contents styles are added to it afterwards
@@ -1406,17 +1352,6 @@ internal sealed class ThemeBinder
     }
 
     /// <summary>
-    ///     The keys of a table style.
-    /// </summary>
-    private static readonly string[] TableKeys =
-    [
-        .. TextKeys,
-        "header-fill", "header-color", "header-bold", "header-size", "stripe-fill", "border-color", "border-width",
-        "outer-border-width", "outer-border-color", "header-rule-width", "header-rule-color", "borders", "padding", "width",
-        "valign", "stripe-start", "space-before", "space-after", "repeat-header", "caption", "number", "label", "text-transform", "letter-spacing", "font-variant", "small-caps-size"
-    ];
-
-    /// <summary>
     ///     Reads a table style.
     /// </summary>
     /// <param name="map">The map that holds the settings.</param>
@@ -1424,7 +1359,7 @@ internal sealed class ThemeBinder
     /// <returns>The table style.</returns>
     private TableStyle ReadTable(YamlMap map, TableStyle baseline)
     {
-        _binder.CheckKeys(map, TableKeys, "the style 'table'");
+        CheckKeys(map, ThemeKeys.Table, "the style 'table'");
 
         Rgb? OptionalColor(string key, Rgb? fallback)
         {
@@ -1591,14 +1526,6 @@ internal sealed class ThemeBinder
     }
 
     /// <summary>
-    ///     The keys of a figure style.
-    /// </summary>
-    private static readonly string[] FigureKeys =
-    [
-        "align", "max-height", "caption", "number", "label", "space-before", "space-after", "dpi", "max-pixel-width"
-    ];
-
-    /// <summary>
     ///     Reads a figure style.
     /// </summary>
     /// <param name="map">The map that holds the settings.</param>
@@ -1606,7 +1533,7 @@ internal sealed class ThemeBinder
     /// <returns>The figure style.</returns>
     private FigureStyle ReadFigure(YamlMap map, FigureStyle baseline)
     {
-        _binder.CheckKeys(map, FigureKeys, "the style 'figure'");
+        CheckKeys(map, ThemeKeys.Figure, "the style 'figure'");
 
         var align = baseline.Align;
         if (map.Find("align") is { } alignEntry)
@@ -1756,8 +1683,8 @@ internal sealed class ThemeBinder
     /// <returns>The caption style.</returns>
     private CaptionStyle ReadCaption(YamlMap map, CaptionStyle baseline)
     {
-        _binder.CheckKeys(map, [.. BlockKeys.Where(key => key is not ("start" or "keep-with-next" or "keep-space-at-top")), "label-bold"], "the style 'caption'");
-        var block = ReadBlock(map, baseline.Block, "caption", ["label-bold"]);
+        CheckKeys(map, ThemeKeys.Caption, "the style 'caption'");
+        var block = ReadBlock(map, baseline.Block, ThemeKeys.StyleCaption, ThemeKeys.CaptionBlock);
         var labelBold = map.Find("label-bold") is { } bold ? _binder.AsBool(bold.Value, "'label-bold'") ?? baseline.LabelBold : baseline.LabelBold;
         return new CaptionStyle(block, labelBold, baseline.AlignGiven || map.Find("align") is not null);
     }
@@ -1820,11 +1747,12 @@ internal sealed class ThemeBinder
     /// <param name="map">The map that holds the settings.</param>
     /// <param name="baseline">The values that anything the file leaves out keeps.</param>
     /// <param name="place">Names the style in messages.</param>
-    /// <param name="extraKeys">Further keys this kind of block accepts.</param>
+    /// <param name="keys">The keys that this kind of block accepts; the keys of a block style unless the caller gives others.</param>
     /// <returns>The block style.</returns>
-    private BlockStyle ReadBlock(YamlMap map, BlockStyle baseline, string place, string[]? extraKeys = null)
+    private BlockStyle ReadBlock(YamlMap map, BlockStyle baseline, string place, ThemeKeySet? keys = null)
     {
-        _binder.CheckKeys(map, extraKeys is null ? BlockKeys : [.. BlockKeys, .. extraKeys], $"the style '{place}'");
+        keys ??= ThemeKeys.Block;
+        CheckKeys(map, keys, $"the style '{place}'");
 
         var alignment = baseline.Alignment;
         if (map.Find("align") is { } align)
@@ -1883,8 +1811,8 @@ internal sealed class ThemeBinder
             startsPage,
             map.Find("keep-with-next") is { } keep ? _binder.AsBool(keep.Value, "'keep-with-next'") ?? baseline.KeepWithNext : baseline.KeepWithNext,
             startSide,
-            map.Find("indent") is { } indent && extraKeys?.Contains("indent") == true ? Number(indent.Value, "'indent'", 0, 400) ?? baseline.Indent : baseline.Indent,
-            place != "caption" && map.Find("keep-space-at-top") is { } keepSpace ? _binder.AsBool(keepSpace.Value, "'keep-space-at-top'") ?? baseline.KeepSpaceAtTop : baseline.KeepSpaceAtTop);
+            map.Find("indent") is { } indent && keys.Keys.Contains("indent") ? Number(indent.Value, "'indent'", 0, 400) ?? baseline.Indent : baseline.Indent,
+            place != ThemeKeys.StyleCaption && map.Find("keep-space-at-top") is { } keepSpace ? _binder.AsBool(keepSpace.Value, "'keep-space-at-top'") ?? baseline.KeepSpaceAtTop : baseline.KeepSpaceAtTop);
     }
 
     /// <summary>
@@ -2007,7 +1935,7 @@ internal sealed class ThemeBinder
     /// <returns>The code style.</returns>
     private CodeStyle ReadCode(YamlMap map, CodeStyle baseline)
     {
-        _binder.CheckKeys(map, [.. TextKeys, "background", "padding", "space-before", "space-after", "tokens", "highlight", "line-number-color", "number", "label"], "the style 'code'");
+        CheckKeys(map, ThemeKeys.Code, "the style 'code'");
         var tokens = map.Find("tokens") is { } tokenEntry && _binder.AsMap(tokenEntry.Value, "'tokens'") is { } tokenMap
             ? ReadTokens(tokenMap, baseline.EffectiveTokens)
             : baseline.Tokens;
@@ -2025,11 +1953,6 @@ internal sealed class ThemeBinder
     }
 
     /// <summary>
-    ///     The keys of the token colors of highlighted code.
-    /// </summary>
-    private static readonly string[] TokenKeys = ["keyword", "type", "string", "comment", "number", "preprocessor", "property", "tag", "variable", "punctuation"];
-
-    /// <summary>
     ///     Reads the colors of the code tokens.
     /// </summary>
     /// <param name="map">The map that holds the settings.</param>
@@ -2037,7 +1960,7 @@ internal sealed class ThemeBinder
     /// <returns>The token colors.</returns>
     private TokenColors ReadTokens(YamlMap map, TokenColors baseline)
     {
-        _binder.CheckKeys(map, TokenKeys, "the style 'code' tokens");
+        CheckKeys(map, ThemeKeys.CodeTokens, "the style 'code' tokens");
         Rgb? Read(string key, Rgb? fallback) => map.Find(key) is { } entry ? Color(entry.Value, $"'{key}'") ?? fallback : fallback;
         return new TokenColors(
             Read("keyword", baseline.Keyword),
@@ -2068,7 +1991,7 @@ internal sealed class ThemeBinder
                 continue;
             }
 
-            _binder.CheckKeys(style, ["fill", "border", "bar", "title", "title-color"], $"the admonition '{entry.Key}'");
+            CheckKeys(style, ThemeKeys.Admonition, $"the admonition '{entry.Key}'");
             var name = entry.Key.ToLowerInvariant();
             var start = result.TryGetValue(name, out var existing) ? existing : AdmonitionStyle.Defaults["note"] with { Title = string.Empty };
             result[name] = new AdmonitionStyle(
@@ -2090,7 +2013,7 @@ internal sealed class ThemeBinder
     /// <returns>The quotation style.</returns>
     private QuoteStyle ReadQuote(YamlMap map, QuoteStyle baseline)
     {
-        _binder.CheckKeys(map, ["color", "bar-color", "bar-width", "indent", "space-before", "space-after"], "the style 'quote'");
+        CheckKeys(map, ThemeKeys.Quote, "the style 'quote'");
         return new QuoteStyle(
             map.Find("color") is { } color ? Color(color.Value, "'color'") ?? baseline.TextColor : baseline.TextColor,
             map.Find("bar-color") is { } bar ? Color(bar.Value, "'bar-color'") ?? baseline.BarColor : baseline.BarColor,
@@ -2108,7 +2031,7 @@ internal sealed class ThemeBinder
     /// <returns>The list style.</returns>
     private ListStyle ReadList(YamlMap map, ListStyle baseline)
     {
-        _binder.CheckKeys(map, ["indent", "bullets", "item-spacing", "loose-item-spacing", "space-before", "space-after", "line-height"], "the style 'list'");
+        CheckKeys(map, ThemeKeys.List, "the style 'list'");
         var bullets = baseline.Bullets;
         if (map.Find("bullets") is { } bulletsEntry)
         {
@@ -2142,7 +2065,7 @@ internal sealed class ThemeBinder
     /// <returns>The inline code style.</returns>
     private InlineCodeStyle ReadInlineCode(YamlMap map, InlineCodeStyle baseline)
     {
-        _binder.CheckKeys(map, ["font", "size", "scale", "color", "background"], "the style 'inline-code'");
+        CheckKeys(map, ThemeKeys.InlineCode, "the style 'inline-code'");
         var family = baseline.Family;
         if (map.Find("font") is { } font && _binder.AsText(font.Value, "'font' of 'inline-code'") is { } name)
         {
@@ -2176,11 +2099,6 @@ internal sealed class ThemeBinder
 
         return new InlineCodeStyle(family, scale, background, size, color);
     }
-
-    /// <summary>
-    ///     The keys of a character style.
-    /// </summary>
-    private static readonly string[] SpanKeys = ["font", "size", "bold", "italic", "color", "background", "text-transform", "letter-spacing", "font-variant", "small-caps-size"];
 
     /// <summary>
     ///     Reads the character styles of <c>styles.spans</c>: one map for each class.
@@ -2229,7 +2147,7 @@ internal sealed class ThemeBinder
     /// <returns>The character style.</returns>
     private SpanStyle ReadSpan(YamlMap map, SpanStyle baseline, string name)
     {
-        _binder.CheckKeys(map, SpanKeys, $"the span class '{name}'");
+        CheckKeys(map, ThemeKeys.Span, $"the span class '{name}'");
         var family = baseline.Family;
         if (map.Find("font") is { } font && _binder.AsText(font.Value, $"'font' of the span class '{name}'") is { } fontName
             && CheckFamily(fontName, font.Value, string.Empty) is { Length: > 0 } checkedFamily)
@@ -2367,7 +2285,7 @@ internal sealed class ThemeBinder
     /// <returns>The rule style.</returns>
     private RuleStyle ReadRule(YamlMap map, RuleStyle baseline)
     {
-        _binder.CheckKeys(map, ["color", "thickness", "space-before", "space-after"], "the style 'rule'");
+        CheckKeys(map, ThemeKeys.Rule, "the style 'rule'");
         return new RuleStyle(
             map.Find("color") is { } color ? Color(color.Value, "'color'") ?? baseline.Color : baseline.Color,
             map.Find("thickness") is { } thickness ? Number(thickness.Value, "'thickness'", 0.1, 50) ?? baseline.Thickness : baseline.Thickness,
@@ -2383,7 +2301,7 @@ internal sealed class ThemeBinder
     /// <returns>The link style.</returns>
     private LinkStyle ReadLink(YamlMap map, LinkStyle baseline)
     {
-        _binder.CheckKeys(map, ["color", "underline"], "the style 'link'");
+        CheckKeys(map, ThemeKeys.Link, "the style 'link'");
         return new LinkStyle(
             map.Find("color") is { } color ? Color(color.Value, "'color'") ?? baseline.Color : baseline.Color,
             map.Find("underline") is { } underline ? _binder.AsBool(underline.Value, "'underline'") ?? baseline.Underline : baseline.Underline);
@@ -2402,7 +2320,7 @@ internal sealed class ThemeBinder
             return result;
         }
 
-        _binder.CheckKeys(map, ["parts", "blank-template"], "'defaults'");
+        CheckKeys(map, ThemeKeys.Defaults, "'defaults'");
         string? blankTemplate = map.Find("blank-template") is { } blank ? _binder.AsText(blank.Value, "'defaults.blank-template'") : null;
 
         if (map.Find("parts")?.Value is not { } partsNode || _binder.AsMap(partsNode, "'defaults.parts'") is not { } parts)
@@ -2410,7 +2328,7 @@ internal sealed class ThemeBinder
             return result with { BlankTemplate = blankTemplate };
         }
 
-        _binder.CheckKeys(parts, ["content", "cover", "back-cover", "toc"], "'defaults.parts'");
+        CheckKeys(parts, ThemeKeys.DefaultsParts, "'defaults.parts'");
         string Name(string key, string fallback) => parts.Find(key) is { } entry ? _binder.AsText(entry.Value, $"'{key}'") ?? fallback : fallback;
         return new ThemeDefaults(Name("content", result.ContentTemplate), Name("cover", result.CoverTemplate), Name("toc", result.TocTemplate), blankTemplate, Name("back-cover", result.BackCoverTemplate));
     }
@@ -2543,7 +2461,7 @@ internal sealed class ThemeBinder
     /// <returns>The template.</returns>
     private PageTemplate BindTemplate(string name, YamlMap map, Theme theme)
     {
-        _binder.CheckKeys(map, TemplateKeys, $"the page template '{name}'");
+        CheckKeys(map, ThemeKeys.Template, $"the page template '{name}'");
 
         var geometry = ReadGeometry(map);
         var margins = ReadMargins(map, geometry);
@@ -2600,7 +2518,7 @@ internal sealed class ThemeBinder
             return content;
         }
 
-        _binder.CheckKeys(contentMap, ["valign", "columns"], "'content'");
+        CheckKeys(contentMap, ThemeKeys.Content, "'content'");
         if (contentMap.Find("columns") is { } columns)
         {
             _binder.Later(columns.Value, "'content.columns' (PrintMark has no multi-column flow)");
@@ -2639,16 +2557,6 @@ internal sealed class ThemeBinder
     }
 
     /// <summary>
-    ///     The keys that every kind of layer has.
-    /// </summary>
-    private static readonly string[] LayerCommonKeys = ["id", "kind", "box", "z", "on", "when", "enabled", "opacity"];
-
-    /// <summary>
-    ///     The kinds of layers that a template may have.
-    /// </summary>
-    private static readonly string[] LayerKinds = ["rect", "image", "text", "rule", "watermark", "signatories"];
-
-    /// <summary>
     ///     The names of the nine anchor points of a box.
     /// </summary>
     private static readonly string[] AnchorNames =
@@ -2671,7 +2579,7 @@ internal sealed class ThemeBinder
             return;
         }
 
-        _binder.CheckKeys(map, ["color", "image", "fit", "focus", "opacity"], "'background'");
+        CheckKeys(map, ThemeKeys.Background, "'background'");
         var page = new EdgeBox(BoxReference.Page, null, null, null, null, null, null);
         var opacity = map.Find("opacity") is { } opacityEntry ? Number(opacityEntry.Value, "'opacity'", 0, 1) ?? 1 : 1;
         if (map.Find("color") is { } colorEntry && Color(colorEntry.Value, "'color'") is { } color)
@@ -2681,7 +2589,7 @@ internal sealed class ThemeBinder
 
         if (map.Find("image") is { } imageEntry && _binder.AsText(imageEntry.Value, "'image'") is { } source)
         {
-            var (fx, fy) = ReadFocus(map);
+            var (fx, fy) = ReadFocus(map, ThemeKeys.BackgroundFocus);
             layers.Add(new ImageLayer("background", LayerZ.Under, null, null, opacity, page, source, ReadFit(map), fx, fy, 0));
         }
     }
@@ -2725,16 +2633,17 @@ internal sealed class ThemeBinder
     /// <summary>
     ///     Reads which part of an overflowing image stays visible.
     /// </summary>
-    /// <param name="map">The image layer map.</param>
+    /// <param name="map">The map that holds the focus: the background or an image layer.</param>
+    /// <param name="keys">The keys that the focus has at this place.</param>
     /// <returns>The horizontal and vertical focus.</returns>
-    private (double X, double Y) ReadFocus(YamlMap map)
+    private (double X, double Y) ReadFocus(YamlMap map, ThemeKeySet keys)
     {
         if (map.Find("focus") is not { } entry || _binder.AsMap(entry.Value, "'focus'") is not { } focus)
         {
             return (0.5, 0.5);
         }
 
-        _binder.CheckKeys(focus, ["x", "y"], "'focus'");
+        CheckKeys(focus, keys, "'focus'");
         return (FocusAxis(focus, "x"), FocusAxis(focus, "y"));
     }
 
@@ -2802,24 +2711,15 @@ internal sealed class ThemeBinder
         }
 
         var kind = map.Find("kind") is { } kindEntry ? _binder.AsText(kindEntry.Value, "'kind'") : null;
-        if (kind is null || !LayerKinds.Contains(kind))
+        if (kind is null || !ThemeKeys.LayerKinds.Contains(kind))
         {
             _binder.Error(map.Find("kind")?.Value ?? map, kind is null
-                ? $"A layer needs a 'kind': {string.Join(", ", LayerKinds)}."
-                : $"The layer kind '{kind}' is not known; the kinds are {string.Join(", ", LayerKinds)}.");
+                ? $"A layer needs a 'kind': {string.Join(", ", ThemeKeys.LayerKinds)}."
+                : $"The layer kind '{kind}' is not known; the kinds are {string.Join(", ", ThemeKeys.LayerKinds)}.");
             return null;
         }
 
-        string[] own = kind switch
-        {
-            "rect" => ["fill", "stroke", "radius"],
-            "image" => ["src", "fit", "focus", "rotate"],
-            "text" => ["text", "style", "align", "valign", "gap", "background", "padding", "rotate", "artifact", "radius"],
-            "rule" => ["style", "color", "thickness", "gap"],
-            "signatories" => ["groups", "columns", "title", "title-style", "anchors", "padding", "border", "layout", "rows"],
-            _ => ["src", "fit", "focus", "text", "style", "align", "valign", "gap", "background", "padding", "rotate", "artifact", "radius"]
-        };
-        _binder.CheckKeys(map, [.. LayerCommonKeys, .. own], $"a '{kind}' layer");
+        CheckKeys(map, ThemeKeys.Layer(kind), $"a '{kind}' layer");
 
         var id = map.Find("id") is { } idEntry ? _binder.AsText(idEntry.Value, "'id'") : null;
         var z = LayerZ.Under;
@@ -2929,7 +2829,7 @@ internal sealed class ThemeBinder
         var borderWidth = 0.75;
         if (map.Find("border") is { } borderEntry && borderEntry.Value is not YamlScalar { IsNone: true } && _binder.AsMap(borderEntry.Value, "'border'") is { } border)
         {
-            _binder.CheckKeys(border, ["color", "width"], "'border'");
+            CheckKeys(border, ThemeKeys.LayerBorder, "'border'");
             borderColor = border.Find("color") is { } colorEntry ? Color(colorEntry.Value, "'color'") ?? Grey : Grey;
             borderWidth = border.Find("width") is { } widthEntry ? Points(widthEntry.Value, "'width'", 0, 0, 100) ?? borderWidth : borderWidth;
         }
@@ -2961,7 +2861,7 @@ internal sealed class ThemeBinder
             return null;
         }
 
-        var (fx, fy) = ReadFocus(map);
+        var (fx, fy) = ReadFocus(map, ThemeKeys.LayerFocus);
         var rotate = map.Find("rotate") is { } rotateEntry ? Number(rotateEntry.Value, "'rotate'", -360, 360) ?? 0 : 0;
         return new ImageLayer(id, z, on, when, opacity, box, source, ReadFit(map), fx, fy, rotate);
     }
@@ -2999,7 +2899,7 @@ internal sealed class ThemeBinder
             }
             else if (_binder.AsMap(item, "An entry of 'text'") is { } entryMap)
             {
-                _binder.CheckKeys(entryMap, ["text", "style", "align"], "an entry of 'text'");
+                CheckKeys(entryMap, ThemeKeys.LayerTextEntry, "an entry of 'text'");
                 if (entryMap.Find("text") is not { } entryText || _binder.AsText(entryText.Value, "'text'") is not { } text)
                 {
                     _binder.Error(entryMap, "An entry of 'text' needs 'text'.");
@@ -3092,7 +2992,7 @@ internal sealed class ThemeBinder
             return null;
         }
 
-        _binder.CheckKeys(stroke, ["color", "width"], "'stroke'");
+        CheckKeys(stroke, ThemeKeys.LayerStroke, "'stroke'");
         if (stroke.Find("width") is { } widthEntry)
         {
             width = Points(widthEntry.Value, "'width'", 0, 0, 100) ?? width;
@@ -3166,7 +3066,7 @@ internal sealed class ThemeBinder
             return whole;
         }
 
-        _binder.CheckKeys(map, ["of", "left", "right", "top", "bottom", "width", "height", "inset", "anchor", "x", "y"], "'box'");
+        CheckKeys(map, ThemeKeys.LayerBox, "'box'");
         var of = BoxReference.Page;
         if (map.Find("of") is { } ofEntry)
         {
@@ -3334,7 +3234,7 @@ internal sealed class ThemeBinder
             }
             else if (_binder.AsMap(size.Value, "'size'") is { } sizeMap)
             {
-                _binder.CheckKeys(sizeMap, ["width", "height"], "'size'");
+                CheckKeys(sizeMap, ThemeKeys.Size, "'size'");
                 width = sizeMap.Find("width") is { } w ? Points(w.Value, "'width'", 0, 20, 5000) ?? width : width;
                 height = sizeMap.Find("height") is { } h ? Points(h.Value, "'height'", 0, 20, 5000) ?? height : height;
             }
@@ -3392,7 +3292,7 @@ internal sealed class ThemeBinder
         }
         else if (_binder.AsMap(entry.Value, "'margins'") is { } marginMap)
         {
-            _binder.CheckKeys(marginMap, ["top", "right", "bottom", "left", "gutter", "mirror"], "'margins'");
+            CheckKeys(marginMap, ThemeKeys.Margins, "'margins'");
             Length Side(string key, Length fallback) =>
                 marginMap.Find(key) is { Value: YamlScalar scalar } && TryMargin(scalar, $"'{key}'", out var length) ? length : fallback;
             top = Side("top", top);
@@ -3451,7 +3351,7 @@ internal sealed class ThemeBinder
             return null;
         }
 
-        _binder.CheckKeys(map, SlotKeys, $"'{key}'");
+        CheckKeys(map, ThemeKeys.Slot, $"'{key}'");
         string? style = map.Find("style") is { } styleEntry ? _binder.AsText(styleEntry.Value, "'style'") : null;
         if (style is not null && !theme.Styles.ContainsKey(style) && style != "furn")
         {
@@ -3490,7 +3390,7 @@ internal sealed class ThemeBinder
     {
         if (node is YamlMap map)
         {
-            _binder.CheckKeys(map, ["left", "right"], "'inset'");
+            CheckKeys(map, ThemeKeys.SlotInset, "'inset'");
             var left = map.Find("left") is { } leftEntry ? AbsolutePoints(leftEntry.Value, "'inset' left", -InsetLimit, InsetLimit) ?? 0 : 0;
             var right = map.Find("right") is { } rightEntry ? AbsolutePoints(rightEntry.Value, "'inset' right", -InsetLimit, InsetLimit) ?? 0 : 0;
             return new SlotInset(left, right);
@@ -3532,7 +3432,7 @@ internal sealed class ThemeBinder
     /// <returns>The row, or <see langword="null"/> when there is none.</returns>
     private SlotRow? ReadRow(YamlMap map, Theme theme)
     {
-        _binder.CheckKeys(map, RowKeys, "a header or footer row");
+        CheckKeys(map, ThemeKeys.Row, "a header or footer row");
         ContentValign? valign = map.Find("valign") is { } valignEntry ? ReadValign(valignEntry.Value, ContentValign.Top) : null;
         var row = new SlotRow(ReadCell(map, "left", theme), ReadCell(map, "center", theme), ReadCell(map, "right", theme), valign);
         return row.Left is null && row.Center is null && row.Right is null ? null : row;
@@ -3560,7 +3460,7 @@ internal sealed class ThemeBinder
         var node = entry.Value;
         if (node is YamlMap cell)
         {
-            _binder.CheckKeys(cell, CellKeys, $"the cell '{key}'");
+            CheckKeys(cell, ThemeKeys.Cell, $"the cell '{key}'");
             if (cell.Find("valign") is { } valignEntry)
             {
                 valign = ReadValign(valignEntry.Value, ContentValign.Top);
@@ -3626,7 +3526,7 @@ internal sealed class ThemeBinder
             return null;
         }
 
-        _binder.CheckKeys(map, ["background", "padding", "min-width", "width", "height", "radius"], "the box of a cell");
+        CheckKeys(map, ThemeKeys.CellBox, "the box of a cell");
         var background = map.Find("background") is { } backgroundEntry ? Color(backgroundEntry.Value, "'background'") : null;
         var padding = map.Find("padding") is { } paddingEntry ? ReadInsets(paddingEntry.Value, "'padding'") : new Insets(0, 0, 0, 0);
         var minWidth = map.Find("min-width") is { } minEntry ? Points(minEntry.Value, "'min-width'", 0, 0, 2000) ?? 0 : 0;
@@ -3656,7 +3556,7 @@ internal sealed class ThemeBinder
             return null;
         }
 
-        _binder.CheckKeys(rule, allowContentGap ? ["style", "color", "thickness", "gap", "offset", "content-gap"] : ["style", "color", "thickness", "gap", "offset"], "'rule'");
+        CheckKeys(rule, allowContentGap ? ThemeKeys.SlotRule : ThemeKeys.CellRule, "'rule'");
         var style = RuleLineStyle.Single;
         if (rule.Find("style") is { } styleEntry)
         {
