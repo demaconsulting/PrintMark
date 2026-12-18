@@ -77,6 +77,11 @@ The script cannot let a missing or broken figure into the guide unnoticed:
   every theme file copied from a built-in help card equals the card, so the text and the figures cannot drift apart.
 - It validates the numbers of the manifest: a page that does not exist is refused by CanvasNet, and a crop that is not
   four percentages or that reaches outside the page (which CanvasNet would clip without a word) fails the script.
+- It starts from an empty output: before building, it deletes the PNG files and the work folder of earlier runs in
+  the output folder, so a renamed or dropped figure cannot stay behind and be embedded by the guide. It refuses an
+  output folder that is, holds, or lies inside a source folder (the repository, the guide, the figure sources, the
+  images), so the cleanup cannot reach a source. After building, it fails when a chapter embeds a PNG picture that
+  neither the figures of the manifest nor the source folders provide.
 - The build compiles the user guide with `--strict`, but that covers only project, theme, and link diagnostics: a figure
   that is missing (`PM0024`) or cannot be read (`PM0025`) stays a warning. The guard for the pictures in the guide is
   the FileAssert test `PrintMark_UserGuidePdf`, which requires a minimum page count, the captions of at least twenty

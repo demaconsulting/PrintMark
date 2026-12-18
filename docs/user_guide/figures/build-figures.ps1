@@ -34,7 +34,9 @@
     repository, which is built first.
 
 .PARAMETER OutDir
-    The output folder (default docs/user_guide/generated/figures, relative to the repository).
+    The output folder (default docs/user_guide/generated/figures, relative to the repository). The script deletes the
+    PNG files and the work folder of earlier runs in it before it builds (with -Only, only the PNG files of the named
+    figures), and it refuses a folder that is, holds, or lies inside a source folder.
 
 .PARAMETER Only
     The names of the figures to build (default: all).
@@ -154,7 +156,44 @@ try {
 
     # --- Figures -----------------------------------------------------------------------------------------------------
     $out = if ([System.IO.Path]::IsPathRooted($OutDir)) { $OutDir } else { Join-Path $repo $OutDir }
+    $out = [System.IO.Path]::GetFullPath($out).TrimEnd('\', '/')
     $work = Join-Path $out 'work'
+
+    function Test-SameOrInside {
+        # True when $Path is $Folder or lies inside it
+        param([string]$Path, [string]$Folder)
+        $p = [System.IO.Path]::GetFullPath($Path).TrimEnd('\', '/')
+        $f = [System.IO.Path]::GetFullPath($Folder).TrimEnd('\', '/')
+        return ($p -ieq $f) -or $p.StartsWith($f + [System.IO.Path]::DirectorySeparatorChar, [System.StringComparison]::OrdinalIgnoreCase) -or
+            $p.StartsWith($f + [System.IO.Path]::AltDirectorySeparatorChar, [System.StringComparison]::OrdinalIgnoreCase)
+    }
+
+    # The output folder is cleaned below, so it must be a folder that only this script fills: never the repository, a
+    # folder that holds the repository or a source folder (the figure sources, the guide, the images), and never a
+    # folder at the top of a drive.
+    $protected = @($repo, $guide, $here, (Join-Path $repo 'docs'), (Join-Path $repo 'docs/images'))
+    foreach ($folder in $protected) {
+        if (Test-SameOrInside $folder $out) {
+            throw "The output folder '$out' is or holds the source folder '$folder'; choose a separate folder"
+        }
+    }
+    foreach ($folder in @($here, (Join-Path $repo 'docs/images'))) {
+        if (Test-SameOrInside $out $folder) {
+            throw "The output folder '$out' lies inside the source folder '$folder'; choose a separate folder"
+        }
+    }
+    if ($null -eq [System.IO.Path]::GetDirectoryName($out)) {
+        throw "The output folder '$out' is the top of a drive"
+    }
+
+    # Clean the results of earlier runs, so that a renamed or dropped figure cannot stay behind and be embedded by the
+    # guide. Only the PNG files of the output folder and its work folder go; with -Only the other figures stay.
+    if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -Force }
+    if (Test-Path -LiteralPath $out) {
+        $stale = Get-ChildItem -LiteralPath $out -File -Filter '*.png'
+        if ($Only) { $stale = $stale | Where-Object { $Only -contains $_.BaseName } }
+        $stale | Remove-Item -Force
+    }
     New-Item -ItemType Directory -Force -Path $work | Out-Null
 
     $compiled = @{}
@@ -251,6 +290,29 @@ try {
 
     if ($Only -and $built -ne @($Only).Count) {
         throw 'A name of -Only is not a figure of figures.psd1'
+    }
+
+    if (-not $Only) {
+        # Every PNG picture that a chapter of the guide embeds must exist: the output folder holds the figures of this
+        # run only, so a picture that no figure of the manifest makes (a renamed or dropped one) is found here.
+        $missing = @()
+        foreach ($chapter in Get-ChildItem -LiteralPath $guide -File -Filter '*.md') {
+            $text = Get-Content -LiteralPath $chapter.FullName -Raw
+            # Examples in code (a fenced block or code span) show the syntax and embed nothing
+            $text = [regex]::Replace($text, '(?ms)^(```|~~~).*?^\1', '')
+            $text = [regex]::Replace($text, '`[^`\r\n]*`', '')
+            foreach ($match in [regex]::Matches($text, '!\[[^\]]*\]\(([^)\s]+\.png)')) {
+                $name = $match.Groups[1].Value
+                $places = @((Join-Path $out $name), (Join-Path $guide $name), (Join-Path $repo "docs/images/$name"))
+                if (-not ($places | Where-Object { Test-Path -LiteralPath $_ })) {
+                    $missing += "$($chapter.Name) embeds $name, which no figure of figures.psd1 makes"
+                }
+            }
+        }
+        if ($missing.Count -gt 0) {
+            $missing | ForEach-Object { Write-Host "FAIL  $_" }
+            throw "$($missing.Count) embedded figure(s) missing"
+        }
     }
     Write-Host "Built $built figure(s) in $OutDir"
 }
