@@ -222,6 +222,17 @@ sections:
                   - ThemeBinder_Bind_UnknownKeys_AreWarningsWithSuggestionAndOthersApply
                   - ThemeBinder_Bind_UnknownKeyOfAnEarlierLayer_NamesItsOwnFile
                   - ThemeBinder_Bind_BadSignatoryAndRevisionValues_AreReportedAndDefaultsKept
+                  - ThemeKeys_Table_EveryKeyIsAcceptedAndABogusKeyIsReportedAtEveryPlace
+                  - ThemeKeys_Table_DetectsADoctoredSet
+                  - ThemeKeys_All_ContainsEveryStaticSetOfTheTable
+                  - ThemeKeys_All_ReportsASetThatIsNeitherListedNorAProbedHelper
+                  - ThemeKeys_CaptionBlock_AddsOnlyTheThreeUnusedKeysAndTheBinderReportsEachOnce
+                  - ThemeKeys_CaptionBlock_DetectsADoctoredBlockSet
+                  - ThemeKeys_Diagnostics_SeveralUnknownKeysAreReportedOnceEachInOrderWithDetails
+                  - ThemeKeys_Baseline_EveryKeyThatTheOriginalBinderAcceptedIsStillInTheTable
+                  - ThemeKeys_Baseline_DetectsARemovedKeyPlaceOrOpenSet
+                  - ThemeKeys_Baseline_TheBinderAcceptsEveryKeyOfTheBaselineAtEveryFormOfItsPlace
+                  - ThemeKeys_Baseline_DetectsAKeyThatTheBinderRejectsAndAPlaceThatItNamesDifferently
 
               - id: PrintMark-ThemeBinder-LaterFeatures
                 title: >-
@@ -232,6 +243,7 @@ sections:
                   release instead of failing.
                 tests:
                   - ThemeBinder_Bind_KeysOfLaterReleases_AreWarningsAndIgnored
+                  - ThemeKeys_Ignored_ContentColumnsIsOneLaterFeatureWarningWithItsDetails
 
               - id: PrintMark-ThemeBinder-Constants
                 title: >-

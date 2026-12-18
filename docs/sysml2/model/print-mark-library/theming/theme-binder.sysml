@@ -5,9 +5,14 @@ package PrintMarkLibrary_ThemeBinder {
         doc /* Types a merged theme tree into a complete theme: it binds every key that a theme file can use, keeps the built-in value for every key that is missing or wrong, and reports unknown keys, keys of later releases, and wrong values as diagnostics with their place. */
 
         metadata info : SoftwareInfo {
-            sourceFiles = ("src/DemaConsulting.PrintMark/Theming/ThemeBinder.cs");
+            sourceFiles = (
+                "src/DemaConsulting.PrintMark/Theming/ThemeBinder.cs",
+                "src/DemaConsulting.PrintMark/Theming/ThemeKeys.cs");
             testFiles = (
                 "test/DemaConsulting.PrintMark.Tests/Theming/ThemeBinderTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Theming/ThemeKeysTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Theming/ThemeKeysBaselineTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Theming/ThemeKeysBaseline.cs",
                 "test/DemaConsulting.PrintMark.Tests/Theming/SignatoryThemeTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Theming/SignatoryOptionChecks.cs");
             designFiles = ("docs/design/print-mark-library/theming/theme-binder.md");

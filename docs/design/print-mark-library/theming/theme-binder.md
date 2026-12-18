@@ -3,8 +3,8 @@
 ![Theming Structure](ThemingView.svg)
 
 The ThemeBinder unit types a merged theme tree: it reads every key of the tree that a theme file can use, checks it, and
-produces a complete `Theme`, reporting every problem as a diagnostic with its place. Its source file is
-`Theming/ThemeBinder.cs`.
+produces a complete `Theme`, reporting every problem as a diagnostic with its place. Its source files are
+`Theming/ThemeBinder.cs` and `Theming/ThemeKeys.cs` (the key table).
 
 #### Purpose
 
@@ -64,6 +64,25 @@ style takes `text-transform`, `letter-spacing`, `font-variant`, and `small-caps-
 (`styles.spans.<class>`) takes `font`, `size`, `bold`, `italic`, `color`, `background`, `text-transform`,
 `letter-spacing`, `font-variant`, and `small-caps-size`. The page template keys are bound into
 the values that *PageTemplate Design* describes.
+
+**The key table** (`Theming/ThemeKeys.cs`) is the one list of the keys that a theme file accepts. It is a static class
+of sets, one for each place of the file at which the binder checks keys (the root, a font family, `typography`, a style
+of each kind, a page template, a header or footer and its rows, cells, boxes, and rules, a layer of each kind, and the
+maps inside a layer; fifty-nine in all). A set is a record of the path of its place, its keys, the layer kind that a
+place inside a layer needs, the keys that are accepted but only reported as a later feature (`content.columns`), and
+whether any other key is accepted too (only the set of style names, where a name that is not a fixed style is a custom
+style). A path joins its segments with `.`; `*` is a name that the author chooses, `name[]` is a list of maps,
+`(a|b)` lists alternatives (which may be sub-paths, as in `(styles|page-templates.*.styles)`), `{custom}` is a style
+name that is not a fixed one, and a `?` after a segment makes it optional. The table also holds the names of the fixed
+styles as constants, which the switch of `ReadStyles` uses, so that the names and the sets cannot drift apart.
+`ThemeBinder` holds no list of keys of its own: every check goes through the private `CheckKeys`, which takes the set
+from the table. A key that starts with `x-` is free everywhere and is in no set. The sets are immutable (an
+`ImmutableArray` of keys in each record and in the list `All`, and in the lists of style names and layer kinds), so no
+code can change the accepted vocabulary after the table is built. The set `CaptionBlock` is the one set that is not a
+place of its own: it is the keys that `ReadBlock` accepts for a caption (wider than those of the caption check, which
+reports `start`, `keep-with-next`, and `keep-space-at-top` first, so each of the three is reported once), kept apart
+from the listed sets so that the diagnostics of a caption are those of the lists that came before the table. It is not
+in `All`, so the tests name it as a probed helper and check it by itself.
 
 The diagnostics that the unit reports:
 
@@ -258,6 +277,14 @@ not state it, and only different sides are kept as `CellPadding`. `width` is `fu
 percentage greater than 0 and at most 100 read with the length parser (`100%` is the same as `full`; another percentage
 is stored as a share of the width of the content and the table is full width at that share); a unit other than a
 percentage, 0%, and a share above 100% are `PM0012` errors at the node.
+
+##### ThemeBinder.CheckKeys(map, keys, place)
+
+Reports every key of a map that is not in a set of the key table (and does not start with `x-`) as `PM0013`, naming the
+key and the place, with a suggestion of the closest key of the set. It forwards the keys of the set to the typed binder
+of the YAML reader, so the message, the source, and the line are those of every other unknown key. Every key check of
+the unit calls it with a set of `ThemeKeys`; a check with a list of keys written at the call would bypass the table, and
+the tests of the table (see *ThemeBinder Verification*) would not see that place.
 
 #### Error Handling
 

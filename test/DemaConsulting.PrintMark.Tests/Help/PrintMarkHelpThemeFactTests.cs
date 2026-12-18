@@ -1,0 +1,430 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+using DemaConsulting.FileScope;
+using DemaConsulting.PrintMark.Help;
+using DemaConsulting.PrintMark.Theming;
+
+namespace DemaConsulting.PrintMark.Tests.Help;
+
+/// <summary>
+///     Unit tests for the PrintMarkHelp unit that check the facts the theme cards state, not only that a key is named: the
+///     range and the default of a number, and which setting controls what. The coverage check proves that every key is
+///     shown and explained, but a card that states a false range or default would still pass it, so each test here reads
+///     the statement from the text of the card and compares it with what the real theme binder and the built-in theme
+///     do, and a false statement fails the test.
+/// </summary>
+public partial class PrintMarkHelpThemeFactTests
+{
+    /// <summary>
+    ///     The name that the theme text of the tests is read under.
+    /// </summary>
+    private const string Source = "fact.yaml";
+
+    /// <summary>
+    ///     A number that a card states for a key of a theme, with the theme text that sets the key.
+    /// </summary>
+    /// <param name="CardId">The id of the card that states it.</param>
+    /// <param name="Section">The title of the section of the card that has the key.</param>
+    /// <param name="Key">The key, as the first word of a bullet of the section.</param>
+    /// <param name="Template">The theme text without the header line, with <c>{0}</c> where the value goes.</param>
+    /// <param name="Baseline">The theme text without the header line that gives the default, or an empty text.</param>
+    /// <param name="ReadValue">Reads the value of the key from a bound theme; not a number when the key is not set.</param>
+    private sealed record Fact(string CardId, string Section, string Key, string Template, string Baseline, Func<Theme, double> ReadValue);
+
+    /// <summary>
+    ///     Matches the range of a number in a bullet of a card: the least, then <c>to</c>, then the largest.
+    /// </summary>
+    [GeneratedRegex(@"(?<min>-?\d+(?:\.\d+)?) to (?<max>\d+(?:\.\d+)?)", RegexOptions.CultureInvariant)]
+    private static partial Regex RangeText();
+
+    /// <summary>
+    ///     Matches the default of a key in a bullet of a card: the word <c>default</c> and then the value.
+    /// </summary>
+    [GeneratedRegex(@"default `?(?<value>[#A-Za-z0-9]+(?:\.[0-9]+)?)", RegexOptions.CultureInvariant)]
+    private static partial Regex DefaultText();
+
+    /// <summary>
+    ///     Gets the numbers that the cards state, each with the theme text that exercises it.
+    /// </summary>
+    /// <returns>The facts.</returns>
+    private static List<Fact> Facts() =>
+    [
+        new("theme/inline", "Inline code", "size", "styles:\n  inline-code: {size: {0}}\n", string.Empty, t => t.InlineCode.Size ?? double.NaN),
+        new("theme/inline", "Inline code", "scale", "styles:\n  inline-code: {scale: {0}}\n", string.Empty, t => t.InlineCode.SizeScale),
+        new("theme/signatories", "Stacked layout", "signer-gap", "signatories: {signer-gap: {0}}\n", string.Empty, t => t.Signatories.SignerGap),
+        new("theme/signatories", "Stacked layout", "row-gap", "signatories: {row-gap: {0}}\n", string.Empty, t => t.Signatories.RowGap),
+        new("theme/signatories-details", "Columns", "width", "signatories:\n  columns:\n    - {field: name, width: {0}}\n", "signatories:\n  columns:\n    - {field: name}\n", t => t.Signatories.Columns[0].Weight),
+        new("theme/signatories-details", "Columns", "row-height", "signatories: {row-height: {0}}\n", string.Empty, t => t.Signatories.RowHeight),
+        new("theme/signatories-details", "Empty text", "inset", "signatories:\n  empty-text: {inset: {0}}\n", string.Empty, t => t.Signatories.EmptyText.InsetLeft),
+        new("theme/signatories-details", "Signing line", "width", "signatories:\n  line: {width: {0}}\n", string.Empty, t => t.Signatories.Line.Width),
+        new("theme/signatories-details", "Signing line", "inset", "signatories:\n  line: {inset: {0}}\n", string.Empty, t => t.Signatories.Line.Inset),
+        new("theme/signatories-details", "Signing line", "bottom-gap", "signatories:\n  line: {bottom-gap: {0}}\n", string.Empty, t => t.Signatories.Line.BottomGap),
+        new("theme/signatories-details", "Signing line", "length", "signatories:\n  line: {length: {0}}\n", string.Empty, t => t.Signatories.Line.Length),
+        new("theme/signatories-details", "Signing line", "drop", "signatories:\n  line: {drop: {0}}\n", string.Empty, t => t.Signatories.Line.Drop)
+    ];
+
+    /// <summary>
+    ///     Test that the range and the default that a card states for a number are the range and the default of the binder:
+    ///     the least and the largest value are accepted and set, a value a little outside either end is one error (PM0012)
+    ///     that leaves the default in effect, and the default that the card names is the value of an empty theme.
+    /// </summary>
+    [Fact]
+    public void PrintMarkHelpThemeFacts_Numbers_RangesAndDefaultsOfTheCardsAreThoseOfTheBinder()
+    {
+        // Arrange: the numbers that the cards state
+        var facts = Facts();
+        var failures = new List<string>();
+
+        // Act: compare each statement of a card with the binder
+        foreach (var fact in facts)
+        {
+            failures.AddRange(Check(fact));
+        }
+
+        // Assert: every statement is true; the number of facts shows that none was skipped
+        Assert.Equal(12, facts.Count);
+        Assert.Empty(failures);
+    }
+
+    /// <summary>
+    ///     Test that the check of the numbers is not blind (the negative controls): a card that states a range or a default
+    ///     that the binder does not have is reported.
+    /// </summary>
+    [Fact]
+    public void PrintMarkHelpThemeFacts_Numbers_AFalseRangeOrDefaultIsReported()
+    {
+        // Arrange: the fact for the width of the signing line, with the statement of the card replaced
+        var fact = Facts().Single(f => f.CardId == "theme/signatories-details" && f.Section == "Signing line" && f.Key == "width");
+
+        // Act: a range that is too wide, a range that is too narrow, and a default that is not the default
+        var wide = Check(fact, "- `width`: 0.1 to 30 points, default 0.75.");
+        var narrow = Check(fact, "- `width`: 0.1 to 10 points, default 0.75.");
+        var wrongDefault = Check(fact, "- `width`: 0.1 to 20 points, default 1.");
+
+        // Assert: each false statement is named, and the statement of the card has no failure
+        Assert.Contains(wide, p => p.Contains("30", StringComparison.Ordinal));
+        Assert.Contains(narrow, p => p.Contains("10", StringComparison.Ordinal));
+        Assert.Contains(wrongDefault, p => p.Contains("default", StringComparison.Ordinal));
+        Assert.Empty(Check(fact));
+    }
+
+    /// <summary>
+    ///     Test the inline code style as the card states it: the built-in default has the scale 0.9, no size, no color, no
+    ///     panel, and the family of the code style, and a map that gives both a size and a scale is one error that applies
+    ///     neither.
+    /// </summary>
+    [Fact]
+    public void PrintMarkHelpThemeFacts_InlineCode_DefaultsAndTheExclusionOfSizeAndScale()
+    {
+        // Arrange: the card, the built-in theme, and a theme that gives a size and a scale together
+        var body = Flat("theme/inline");
+        var builtIn = BuiltInTheme.Create(PageSize.Letter);
+
+        // Act
+        var both = Bind("styles:\n  inline-code: {size: 9, scale: 1.2}\n", out var diagnostics);
+        var followsCode = Bind("styles:\n  code: {font: Liberation Serif}\n", out _);
+
+        // Assert: the defaults that the card states are those of the built-in theme
+        Assert.Contains("default `0.9`", body, StringComparison.Ordinal);
+        Assert.Equal(0.9, builtIn.InlineCode.SizeScale);
+        Assert.Null(builtIn.InlineCode.Size);
+        Assert.Null(builtIn.InlineCode.Color);
+        Assert.Null(builtIn.InlineCode.Background);
+        Assert.Contains("Liberation Mono", body, StringComparison.Ordinal);
+        Assert.Equal(builtIn.Code.Text.Family, builtIn.InlineCode.Family);
+        Assert.Equal("Liberation Mono", builtIn.InlineCode.Family);
+
+        // Assert: the family follows the code style, as the card says
+        Assert.Equal(followsCode.Code.Text.Family, followsCode.InlineCode.Family);
+
+        // Assert: a size with a scale is one PM0012 error, and neither value is applied, as the card says
+        Assert.Contains("both in one map is a `PM0012` error", body, StringComparison.Ordinal);
+        var error = Assert.Single(diagnostics);
+        Assert.Equal(DiagnosticCodes.ProjectFileProblem, error.Code);
+        Assert.Equal(DiagnosticSeverity.Error, error.Severity);
+        Assert.Null(both.InlineCode.Size);
+        Assert.Equal(0.9, both.InlineCode.SizeScale);
+    }
+
+    /// <summary>
+    ///     Test the number of a code block as the card states it: <c>number</c> numbers the caption of a block and not its
+    ///     lines (the lines are numbered by the fence option <c>line-numbers</c>), the built-in values are the ones that the
+    ///     card names, and a theme with <c>number: false</c> drops the caption number but still shows the line numbers
+    ///     that the fence asks for.
+    /// </summary>
+    [Fact]
+    public void PrintMarkHelpThemeFacts_CodeNumber_NumbersTheCaptionAndNotTheLines()
+    {
+        // Arrange: the card, the built-in values, and one fence with a caption, with and without line numbers
+        var body = Flat("theme/code");
+        var code = BuiltInTheme.Create(PageSize.Letter).Code;
+        const string Numbered = "```csharp {caption=\"Count trees\" line-numbers}\nvar a = 1;\nreturn a;\n```\n";
+        const string Plain = "```csharp {caption=\"Count trees\"}\nvar a = 1;\nreturn a;\n```\n";
+
+        // Act: compile with the caption number on and off, and with and without the fence option
+        var on = Compile("styles:\n  code: {number: true}\n", Numbered);
+        var off = Compile("styles:\n  code: {number: false}\n", Numbered);
+        var offPlain = Compile("styles:\n  code: {number: false}\n", Plain);
+
+        // Assert: the card states the defaults of the built-in theme
+        Assert.True(code.Number);
+        Assert.Contains("default `true`", body, StringComparison.Ordinal);
+        Assert.Equal(CodeStyle.DefaultLabel, code.Label);
+        Assert.Contains("default `Listing {n}: `", body, StringComparison.Ordinal);
+        Assert.Equal(Rgb.FromHex("#5F6672"), code.EffectiveLineNumberColor);
+        Assert.Contains("default `#5F6672`", body, StringComparison.Ordinal);
+
+        // Assert: the card says that the lines are numbered by the fence, and the theme only numbers the caption
+        Assert.Contains("`line-numbers`", body, StringComparison.Ordinal);
+        Assert.Contains("It does not number the lines", body, StringComparison.Ordinal);
+        Assert.Contains("Listing 1: Count trees", on.AllText, StringComparison.Ordinal);
+        Assert.Contains("Count trees", off.AllText, StringComparison.Ordinal);
+        Assert.DoesNotContain("Listing 1:", off.AllText, StringComparison.Ordinal);
+
+        // Assert: the fence option still adds the numbers when the theme does not number the caption, so the two differ
+        Assert.NotEqual(off.Bytes, offPlain.Bytes);
+    }
+
+    /// <summary>
+    ///     Test <c>show-empty</c> as the cards state it: it leaves an empty group out only when the groups are chosen by
+    ///     the theme, and a part that names its groups prints the empty group anyway.
+    /// </summary>
+    [Fact]
+    public void PrintMarkHelpThemeFacts_ShowEmpty_AppliesToThemeGroupsAndNotToNamedGroups()
+    {
+        // Arrange: the cards, and the built-in group that has show-empty off and a project whose metadata has no reviewer
+        var signatories = Flat("theme/signatories");
+        var signatures = Flat("signatures");
+        var reviewers = new SignatoryStyle().Groups.Single(group => group.Id == "reviewers");
+
+        // Act: a signatory part without groups, and one that names the reviewers
+        var chosenByTheme = CompileProject("  - {id: sign, kind: signatories, start: next}\n");
+        var named = CompileProject("  - {id: sign, kind: signatories, groups: [reviewers], start: next}\n");
+
+        // Assert: the group is empty with show-empty off
+        Assert.False(reviewers.ShowEmpty);
+
+        // Assert: the theme leaves the empty group out, and the part that names it prints it
+        Assert.DoesNotContain("Reviewers", chosenByTheme.AllText, StringComparison.Ordinal);
+        Assert.Contains("Authors", chosenByTheme.AllText, StringComparison.Ordinal);
+        Assert.Contains("Reviewers", named.AllText, StringComparison.Ordinal);
+
+        // Assert: the cards say so
+        Assert.Contains("only when the groups are chosen by the theme", signatories, StringComparison.Ordinal);
+        Assert.Contains("even an empty one", signatories, StringComparison.Ordinal);
+        Assert.Contains("is printed even when it has no signer", signatures, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Test the sets of keys that the card of the typography states: the text keys and the block keys are not accepted
+    ///     by every style, so the styles that the card names as having their own key sets report the keys of the other set
+    ///     as unknown, while the styles that the card gives the two sets accept them.
+    /// </summary>
+    [Fact]
+    public void PrintMarkHelpThemeFacts_TypographyKeys_AreNotSharedByEveryStyle()
+    {
+        // Arrange: the card, the styles that it says share the sets, and the styles that it says have their own
+        var body = Flat("theme/typography");
+        string[] sharing = ["body", "h1", "h6", "toc-title", "toc-1", "toc-6", "callout"];
+        string[] own = ["code", "quote", "list", "rule", "link", "inline-code", "figure", "table", "caption"];
+        string[] withTextKeys = ["code", "table", "caption"];
+        string[] withoutTextKeys = ["quote", "list", "rule", "link", "figure"];
+
+        // Act: write a key at a style, and read the unknown-key warnings
+        static string Unknown(string style, string key)
+        {
+            Bind($"styles:\n  {style}: {{{key}: 1}}\n", out var diagnostics);
+            return string.Join(',', diagnostics.Where(d => d.Code == DiagnosticCodes.UnknownKey).Select(d => d.Message));
+        }
+
+        // Assert: the card names every style with its own sets, and says that the sets are not shared by them
+        Assert.All(own, style => Assert.Contains($"`{style}`", body, StringComparison.Ordinal));
+        Assert.Contains("have key sets of their own", body, StringComparison.Ordinal);
+
+        // Assert: the styles that share the sets accept a text key and a block key
+        Assert.All(sharing, style => Assert.Equal(string.Empty, Unknown(style, "size") + Unknown(style, "keep-with-next")));
+
+        // Assert: none of the styles with their own sets takes the block keys of the shared set
+        Assert.All(own, style => Assert.Contains("'keep-with-next'", Unknown(style, "keep-with-next"), StringComparison.Ordinal));
+
+        // Assert: some of them take the text keys, as the card says, and the others do not
+        Assert.All(withTextKeys, style => Assert.Equal(string.Empty, Unknown(style, "font")));
+        Assert.All(withoutTextKeys, style => Assert.Contains("'font'", Unknown(style, "font"), StringComparison.Ordinal));
+
+        // Assert: the styles of the contents levels have an indent that the body lacks
+        Assert.Equal(string.Empty, Unknown("toc-3", "indent"));
+        Assert.Contains("'indent'", Unknown("body", "indent"), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Gets the text of a card.
+    /// </summary>
+    /// <param name="id">The id of the card.</param>
+    /// <returns>The body of the card.</returns>
+    private static string Card(string id) => PrintMarkHelp.Catalog.Find(id)!.Body;
+
+    /// <summary>
+    ///     Gets the text of a card with every run of white space (a line break included) as one space, so that a phrase
+    ///     that wraps over two lines of the card is found.
+    /// </summary>
+    /// <param name="id">The id of the card.</param>
+    /// <returns>The text of the card on one line.</returns>
+    private static string Flat(string id) => Whitespace().Replace(Card(id), " ");
+
+    /// <summary>
+    ///     Matches a run of white space.
+    /// </summary>
+    [GeneratedRegex(@"\s+", RegexOptions.CultureInvariant)]
+    private static partial Regex Whitespace();
+
+    /// <summary>
+    ///     Binds a theme text over nothing (as the binder tests do) and returns the theme.
+    /// </summary>
+    /// <param name="body">The theme text without the header line.</param>
+    /// <param name="diagnostics">Receives every diagnostic of reading and binding.</param>
+    /// <returns>The bound theme.</returns>
+    private static Theme Bind(string body, out List<Diagnostic> diagnostics)
+    {
+        diagnostics = [];
+        var tree = ThemeLayers.FromText("printmark-theme: 1\n" + body, Source, diagnostics)
+            ?? throw new InvalidOperationException($"Not a valid theme: {string.Join("; ", diagnostics.Select(d => d.Message))}");
+        return ThemeBinder.Bind(tree, diagnostics);
+    }
+
+    /// <summary>
+    ///     Compiles a Markdown document with a theme given as text.
+    /// </summary>
+    /// <param name="theme">The theme text without the header line.</param>
+    /// <param name="markdown">The Markdown of the document.</param>
+    /// <returns>The PDF file, read back.</returns>
+    private static PdfReadback Compile(string theme, string markdown)
+    {
+        var options = new CompileOptions { Themes = [new ThemeSource("fact-theme", "printmark-theme: 1\n" + theme)] };
+        var bytes = new PrintMarkCompiler(options).Compile([new MarkdownSource("a.md", markdown)], out _);
+        return PdfReadback.Open(bytes);
+    }
+
+    /// <summary>
+    ///     Compiles a project that has a chapter, one author, and the given signatory part.
+    /// </summary>
+    /// <param name="part">The line of the signatory part, as the entry of a list.</param>
+    /// <returns>The PDF file, read back.</returns>
+    private static PdfReadback CompileProject(string part)
+    {
+        using var scratch = ScratchDirectory.Create("printmark_help_facts_");
+        File.WriteAllText(Path.Join(scratch.Path, "a.markdown"), "# Sheet\n\nText.\n");
+        File.WriteAllText(
+            Path.Join(scratch.Path, "printmark.yaml"),
+            "printmark: 1\nmetadata:\n  title: Sheet\n  author: [{name: Ada Quill, role: Author}]\nparts:\n  - {id: body, files: [a.markdown]}\n" + part);
+        using var scope = Scope.Trusted(scratch.Path);
+        var project = PrintMarkProject.Load(scope, "printmark.yaml");
+        Assert.False(project.HasErrors, string.Join("; ", project.Diagnostics.Select(d => d.Message)));
+        return PdfReadback.Open(new PrintMarkCompiler().Compile(project, out _));
+    }
+
+    /// <summary>
+    ///     Finds the bullet of a key in a section of a card: the line that starts with the key in backticks and the lines
+    ///     that continue it.
+    /// </summary>
+    /// <param name="body">The text of the card.</param>
+    /// <param name="section">The title of the section.</param>
+    /// <param name="key">The key.</param>
+    /// <returns>The text of the bullet on one line, or <see langword="null"/> when the section has no such bullet.</returns>
+    private static string? Bullet(string body, string section, string key)
+    {
+        var lines = body.Split('\n').Select(line => line.TrimEnd('\r')).ToList();
+        var start = lines.IndexOf("## " + section);
+        if (start < 0)
+        {
+            return null;
+        }
+
+        var end = lines.FindIndex(start + 1, line => line.StartsWith("## ", StringComparison.Ordinal));
+        end = end < 0 ? lines.Count : end;
+        var first = lines.FindIndex(start + 1, end - start - 1, line => line.StartsWith($"- `{key}`:", StringComparison.Ordinal));
+        if (first < 0)
+        {
+            return null;
+        }
+
+        var text = lines[first];
+        for (var i = first + 1; i < end && lines[i].StartsWith("  ", StringComparison.Ordinal); i++)
+        {
+            text += " " + lines[i].Trim();
+        }
+
+        return text;
+    }
+
+    /// <summary>
+    ///     Compares what a card states for a number with what the binder does.
+    /// </summary>
+    /// <param name="fact">The number.</param>
+    /// <param name="statement">The text to read instead of the bullet of the card (for the negative controls), or <see langword="null"/>.</param>
+    /// <returns>The problems; empty when the statement is true.</returns>
+    private static List<string> Check(Fact fact, string? statement = null)
+    {
+        var problems = new List<string>();
+        var label = $"{fact.CardId} {fact.Section} '{fact.Key}'";
+        var bullet = statement ?? Bullet(Card(fact.CardId), fact.Section, fact.Key);
+        var range = bullet is null ? null : RangeText().Match(bullet);
+        if (range is not { Success: true })
+        {
+            problems.Add($"{label}: the card states no range");
+            return problems;
+        }
+
+        var least = double.Parse(range.Groups["min"].Value, CultureInfo.InvariantCulture);
+        var largest = double.Parse(range.Groups["max"].Value, CultureInfo.InvariantCulture);
+
+        // The default of the empty theme, and the default that the card names
+        var baseline = Read(fact, fact.Baseline, out _);
+        var named = DefaultText().Match(bullet!);
+        if (named.Success && !Same(double.Parse(named.Groups["value"].Value, CultureInfo.InvariantCulture), baseline))
+        {
+            problems.Add($"{label}: the card gives the default {named.Groups["value"].Value} but the binder uses {baseline.ToString(CultureInfo.InvariantCulture)}");
+        }
+
+        // The two ends of the range are accepted and set
+        foreach (var edge in new[] { least, largest })
+        {
+            var value = Read(fact, fact.Template.Replace("{0}", edge.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal), out var diagnostics);
+            if (diagnostics.Count != 0 || !Same(value, edge))
+            {
+                problems.Add($"{label}: the card gives the range {least} to {largest} but {edge.ToString(CultureInfo.InvariantCulture)} is not accepted ({diagnostics.Count} diagnostics, value {value.ToString(CultureInfo.InvariantCulture)})");
+            }
+        }
+
+        // A value a little outside either end is one error and leaves the default in effect
+        foreach (var outside in new[] { least - 0.01, largest + 0.01 })
+        {
+            var value = Read(fact, fact.Template.Replace("{0}", outside.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal), out var diagnostics);
+            var error = diagnostics.Count == 1 && diagnostics[0].Code == DiagnosticCodes.ProjectFileProblem;
+            if (!error || !Same(value, baseline))
+            {
+                problems.Add($"{label}: the card gives the range {least} to {largest} but {outside.ToString(CultureInfo.InvariantCulture)} is not one error that keeps the default");
+            }
+        }
+
+        return problems;
+    }
+
+    /// <summary>
+    ///     Binds a theme text and reads one value from the theme.
+    /// </summary>
+    /// <param name="fact">The number.</param>
+    /// <param name="body">The theme text without the header line.</param>
+    /// <param name="diagnostics">Receives the diagnostics.</param>
+    /// <returns>The value; not a number when the key is not set.</returns>
+    private static double Read(Fact fact, string body, out List<Diagnostic> diagnostics) =>
+        fact.ReadValue(Bind(body, out diagnostics));
+
+    /// <summary>
+    ///     Compares two numbers, two values that are not numbers being the same.
+    /// </summary>
+    /// <param name="a">The first number.</param>
+    /// <param name="b">The second number.</param>
+    /// <returns><see langword="true"/> when both are not numbers or differ by less than a millionth.</returns>
+    private static bool Same(double a, double b) =>
+        (double.IsNaN(a) && double.IsNaN(b)) || Math.Abs(a - b) < 1e-6;
+}

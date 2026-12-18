@@ -1,0 +1,111 @@
+---
+title: Signatory columns and lines
+summary: Columns, row height, empty text, and signing lines.
+aliases:
+  - signatory-lines
+tags:
+  - design
+  - theme
+see-also:
+  - theme/signatories
+  - signatures
+  - revisions
+  - errors/codes
+examples:
+  - name: theme
+    kind: source
+    language: yaml
+    save-as: details.theme.yaml
+    description: A table layout with four columns, a taller row, a centered empty text, and the signing line.
+    content: |
+      printmark-theme: 1
+      styles:
+        sig-empty: {italic: true, color: "#6B7280"}
+      signatories:
+        layout: table
+        column-headers: true
+        row-height: 40
+        columns:
+          - {field: name, header: Signer, width: 3, align: left}
+          - {field: role, header: Role, width: 2, align: center}
+          - {field: signature, header: Signature, width: 4, align: right}
+          - {field: date, header: Date, width: 2}
+        empty-style: sig-empty
+        empty-text: {align: center, inset: {left: 6, right: 6}, columns: [name, date]}
+        line: {color: "#4B5563", width: 0.75, inset: 4, bottom-gap: 7, style: rule, length: 160, drop: 1.5}
+  - name: project
+    kind: source
+    language: yaml
+    save-as: printmark.yaml
+    description: A strict project with a chapter and a signatory part.
+    content: |
+      printmark: 1
+      strict: true
+      theme: [details.theme.yaml]
+      metadata:
+        title: Sign-off Sheet
+        author: [{name: Ada Quill, role: Author}]
+      parts:
+        - {id: plan, files: [plan.markdown]}
+        - {id: sign, kind: signatories, groups: [authors], start: next}
+  - name: plan
+    kind: source
+    language: markdown
+    save-as: plan.markdown
+    description: The text that the signer approves.
+    content: |
+      # Sign-off Sheet
+
+      The plan is ready for sign-off.
+---
+The `signatories` section styles the table of signers, the text of a group without signers, and the line that a
+signature is written on. The theme [[#theme]] sets all of them; [[#project]]
+applies it to [[#plan]]. The groups, the rows of the stacked layout, and the page layer are in
+[[theme/signatories]].
+
+## Columns
+
+`columns` is a list of entries (the table layout; the revision history takes the same keys, see [[revisions]]):
+
+- `field`: the field of the signer to show (`name`, `role`, `company`, `signature`, `date`, or any key of the
+  signer). Required.
+- `header`: the header text; the default is the field with a capital first letter.
+- `width`: a relative weight, 0.1 to 1000 (a number, or a number with `%`), default 1. The columns share the width
+  of the block in proportion to their weights.
+- `align`: `left` (default), `center`, or `right`.
+
+The built-in columns are `name` (26), `role` (20), `company` (20), `signature` (24), and `date` (10). Two more keys
+belong to the table:
+
+- `column-headers`: `true` (default) shows the header row.
+- `row-height`: 1 to 400 points, default 34: the least height of a signer row; a row grows when its text wraps.
+
+## Empty text
+
+`empty-text` places the text of a group that has no signer, styled by `empty-style`:
+
+- `align`: `left`, `center`, or `right`; by default the alignment of the empty style.
+- `inset`: 0 to 400 points, default 0: how far the text stays inside the block. Give one length for both sides, or
+  `{left, right}` (a side that the map leaves out is 0). The unit is `pt`, `mm`, `cm`, or `in` (a plain number is
+  points); `%` and `em` are errors.
+- `columns`: two field names, the first and the last column that the text spans, as in `[name, date]`. By default the
+  text spans the whole width. The stacked layout has no columns and ignores it.
+
+## Signing line
+
+`line` draws the line that a signature or a date is written on; its numbers are points:
+
+- `color`: default `#333333`.
+- `width`: 0.1 to 20 points, default 0.75.
+- `inset`: 0 to 100 points, default 4: the space between the edge of the cell and the end of the line (table layout).
+- `bottom-gap`: 0 to 100 points, default 7: the space between the line and the bottom of the row (table layout).
+- `style`: `rule` (the default, a drawn rule) or `underscore` (underscore characters), for the stacked layout.
+- `length`: 1 to 2000 points, default 160: the length of a line token such as `{signature-line}` that gives none. It
+  is an absolute length (`pt`, `mm`, `cm`, `in`), never `%` or `em`.
+- `drop`: 0 to 20 points, default 1.5: how far a `rule` hangs below the baseline of its row.
+
+## Diagnostics
+
+`PM0012`: a column without a `field`, an `align` or `style` that is not one of the choices, a number outside its
+range, an `empty-text` with `columns` that are not two names, or a `%` or `em` where only an absolute length is
+accepted. A wrong value is ignored and the earlier value stays.

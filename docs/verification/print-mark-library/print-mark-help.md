@@ -4,16 +4,29 @@ This document describes the unit-level verification strategy for the `PrintMarkH
 
 ### Verification Approach
 
-The unit is verified by unit tests in `Help/PrintMarkHelpTests.cs`, `Help/PrintMarkHelpDiagnosticsTests.cs`, and
-`Help/PrintMarkHelpExampleTests.cs`, and by the system tests in `PrintMarkLibraryHelpTests.cs`, which use only the
-public API. The tests use the real embedded cards, the real HelpCards package (its catalog, validator, and example
-saving), and the real compiler; nothing is mocked. A host is simulated with a source that is held in memory
-(`HelpSource.FromFiles`) and that imports the source of the library. The check that the cards are true works on three
-levels: the validator (sizes, summaries, lines, links, tokens, tags, roots, and a rule of the product that forbids
-command-line text), the comparison of the diagnostic codes in the cards with the constants of the compiler (by
-reflection), and the compilation of every complete example in strict mode. Each of these checks has a negative control
-that proves that it can fail: a card text without a code, a card text with an invented code, text with a command word or
-an option, and examples that are defective in three different ways.
+The unit is verified by unit tests in `Help/PrintMarkHelpTests.cs`, `Help/PrintMarkHelpDiagnosticsTests.cs`,
+`Help/PrintMarkHelpExampleTests.cs`, `Help/PrintMarkHelpThemeKeyTests.cs` (with its helper
+`Help/ThemeKeyCoverage.cs`), and `Help/PrintMarkHelpThemeFactTests.cs`, and by the system tests in
+`PrintMarkLibraryHelpTests.cs`, which use only the public API.
+The tests use the real embedded cards, the real HelpCards package (its catalog, validator, and example saving), and the
+real compiler; nothing is mocked. A host is simulated with a source that is held in memory (`HelpSource.FromFiles`) and
+that imports the source of the library. The check that the cards are true works on three levels: the validator (sizes,
+summaries, lines, links, tokens, tags, roots, and a rule of the product that forbids command-line text), the comparison
+of the diagnostic codes in the cards with the constants of the compiler (by reflection), and the compilation of every
+complete example in strict mode. Each of these checks has a negative control that proves that it can fail: a card text
+without a code, a card text with an invented code, text with a command word or an option, and examples that are
+defective in three different ways. The completeness of the theme cards is checked against the key table of the theme
+binder (`ThemeKeys`): the check derives what every key needs from the table, so a key that is added there must be shown
+and explained in a card, and its negative controls prove that an invented key, a key at the wrong place, a key that the
+text does not name, and a doctored set are each reported. The check reports the two halves apart (`CheckShown` and
+`CheckExplained`), so that the requirement of the examples and the requirement of the explanation each have their own
+tests. A key that the binder accepts only to report a later release (`content.columns`) cannot be in an example theme
+that loads without a problem; it is exempt from the example half and must be named in the text of some theme card, and
+a test with a negative control (the cards without its explanation, and the set without the mark) proves both. The
+coverage check proves that a key is present and placed, not that its card is true, so
+`Help/PrintMarkHelpThemeFactTests.cs` reads the statements that authors rely on (the range and the default of a number,
+what a setting controls) from the text of the cards and compares each with the behavior of the real binder, the
+built-in theme, and the compiler; a card that states a false range or default fails.
 
 ### Test Environment
 
@@ -27,8 +40,12 @@ All scenarios below pass on every target framework. A card that the validator re
 is missing from or extra in the list, a tag outside the vocabulary or a card without a scope tag, a link or see-also
 entry that points nowhere or at a card that a view hides, a diagnostic code that is missing from the card of the codes
 or that a card names without the compiler defining it, command-line text in a card, a token that differs from its
-constant, an example that does not compile in strict mode or whose bytes change between two compilations, and a
-defective example that the harness does not report are failures.
+constant, an example that does not compile in strict mode or whose bytes change between two compilations, a
+defective example that the harness does not report, a theme key that no example shows at its place (apart from a key
+that is accepted only to report a later release), a key that the card showing it does not name (or that no theme card
+names, for a later-release key), a card that states a range, a default, or an effect of a theme key that differs from
+the behavior of the binder or the compiler, an example theme that does not bind without a problem, and a negative
+control of the key check or of the fact check that does not fail are failures.
 
 ### Test Scenarios
 
@@ -102,6 +119,63 @@ defective example that the harness does not report are failures.
 - `PrintMarkHelp_ExampleHarness_DefectiveExamples_AreReported`: a project with the version 2 is an error and is not
   compiled, a document with an HTML block gives `PM0003`, and a document with an undefined span class gives `PM0036`.
 - `PrintMarkHelp_SourceExamples_CompileDeterministically`: the same card compiled twice gives the same bytes.
+
+#### Theme keys
+
+- `PrintMarkHelp_ThemeKeys_EveryAcceptedKeyIsShownByAnExample` (`PrintMark-PrintMarkHelp-ThemeKeyCoverage`): for every
+  key of every set of the key table of the theme binder (and, for a page layer, every kind of layer), an example theme
+  of a card has the key at the place of the set; a key that is accepted only to report a later release is exempt. A
+  failure names each place and key.
+- `PrintMarkHelp_ThemeKeys_CheckFindsAKeyThatNoExampleShows` (`PrintMark-PrintMarkHelp-ThemeKeyCoverage`): the table
+  with the invented key `zz-invented` added to the table style is reported for exactly that key, as shown by no example.
+- `PrintMarkHelp_ThemeKeys_CheckFindsAKeyAtTheWrongPlace` (`PrintMark-PrintMarkHelp-ThemeKeyCoverage`): a card with the
+  key `header-fill` under the quote style does not document the key of the table style, and the same card with the key
+  under the table style does.
+- `PrintMarkHelp_ThemeKeys_CheckFindsADoctoredKeySet` (`PrintMark-PrintMarkHelp-ThemeKeyCoverage`): the typography set
+  with a misspelled key is reported for exactly that key, and the same set at a misspelled place is reported for every
+  one of its keys.
+- `PrintMarkHelp_ThemeKeys_EveryAcceptedKeyIsExplainedInTheCardThatShowsIt`
+  (`PrintMark-PrintMarkHelp-ThemeKeyExplanation`): for every key of every set, the card whose example shows the key
+  names it in an inline code span of its text, and a later-release key is named in the text of a theme card.
+- `PrintMarkHelp_ThemeKeys_CheckFindsAKeyThatNoProseExplains` (`PrintMark-PrintMarkHelp-ThemeKeyExplanation`): the real
+  cards with the backticks of `max-pixel-width` removed are reported for exactly that key, as not named in an inline
+  code span, and a map of keys in one span (`{dpi, max-height: 1}`) explains each of its members.
+- `PrintMarkHelp_ThemeKeys_LaterFeatureKeyNeedsNoExampleButIsNamedInTheText` (`PrintMark-PrintMarkHelp-ThemeKeyCoverage`
+  and `PrintMark-PrintMarkHelp-ThemeKeyExplanation`): the key `content.columns` is marked as a later feature, no card
+  shows it, and the real cards pass both checks for it. The cards without the explanations of `columns` are reported
+  for exactly that key, as not named in any theme card; the same set without the mark is reported as shown by no
+  example.
+- `PrintMarkHelp_ThemeKeys_LaterFeatureKeyIsNotExplainedByACardOutsideTheTheme`
+  (`PrintMark-PrintMarkHelp-ThemeKeyExplanation`): with the explanations of `columns` removed from the theme cards, a
+  card of another subject (`project/pandoc`) that names `columns` in a code span does not explain the key and the key is
+  reported, while a child of the theme card that names it does.
+- `PrintMarkHelp_ThemeKeys_EveryThemeExampleBindsWithoutProblems` (`PrintMark-PrintMarkHelp-ThemeExamples`): every
+  example theme of every card (a source example or a snippet) is read and bound on top of the built-in theme, and
+  nothing above information is reported; this holds the snippets that cannot be compiled (fonts, the pictures of a
+  background and of an image layer, and the line connector of the contents page) to the same standard as the compiled
+  ones.
+- `PrintMarkHelpThemeFacts_Numbers_RangesAndDefaultsOfTheCardsAreThoseOfTheBinder`
+  (`PrintMark-PrintMarkHelp-ThemeKeyFacts`): for twelve numeric keys (the size and scale of inline code, the gaps of the
+  signers and rows, the width of a column, the row height, the inset of the empty text, and the width, inset, bottom
+  gap, length, and drop of the signing line), the range and the default that the bullet of the card states are read from
+  the text; the least and the largest value are accepted and applied, a value a little outside either end is one
+  `PM0012` error that leaves the default, and the default is that of an empty theme.
+- `PrintMarkHelpThemeFacts_Numbers_AFalseRangeOrDefaultIsReported` (`PrintMark-PrintMarkHelp-ThemeKeyFacts`): a
+  statement with a range that is too wide, one that is too narrow, and a wrong default are each reported.
+- `PrintMarkHelpThemeFacts_InlineCode_DefaultsAndTheExclusionOfSizeAndScale` (`PrintMark-PrintMarkHelp-ThemeKeyFacts`):
+  the built-in inline code style has the scale 0.9, no size, color, or panel, and the family of the code style, as the
+  card states, and a size with a scale is one error that applies neither.
+- `PrintMarkHelpThemeFacts_CodeNumber_NumbersTheCaptionAndNotTheLines` (`PrintMark-PrintMarkHelp-ThemeKeyFacts`): the
+  card of the code style states the built-in defaults of `number`, `label`, and `line-number-color`; compiled, the
+  theme with `number: true` prints `Listing 1: Count trees` and `number: false` prints the caption without the number,
+  and a fence with `line-numbers` still differs from one without it when the theme does not number the caption.
+- `PrintMarkHelpThemeFacts_ShowEmpty_AppliesToThemeGroupsAndNotToNamedGroups` (`PrintMark-PrintMarkHelp-ThemeKeyFacts`):
+  a signatory part without `groups` leaves the empty `reviewers` group out (its `show-empty` is off), a part that names
+  `groups: [reviewers]` prints it, and the cards say so.
+- `PrintMarkHelpThemeFacts_TypographyKeys_AreNotSharedByEveryStyle` (`PrintMark-PrintMarkHelp-ThemeKeyFacts`): the
+  styles that the card says share the text and block keys accept them; `code`, `table`, and `caption` accept the text
+  keys, and none of the styles with key sets of their own accepts the block keys; `quote`, `list`, `rule`, `link`, and
+  `figure` report `font` as unknown; the styles of the contents levels accept `indent` and the body does not.
 
 #### System tests through the public API
 

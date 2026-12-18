@@ -6,6 +6,8 @@ tags:
   - theme
 see-also:
   - theme/page-templates
+  - theme/backgrounds
+  - theme/signatories
   - metadata/fields
   - theme/typography
   - signatures
@@ -15,7 +17,7 @@ examples:
     kind: source
     language: yaml
     save-as: cover.theme.yaml
-    description: A cover with a colored band, a title block, and a watermark that shows only for drafts.
+    description: A cover with a band, a frame, a title block, a rule, a note, and a watermark that shows only for drafts.
     content: |
       printmark-theme: 1
       palette: {accent: "#2F6B3A"}
@@ -25,15 +27,38 @@ examples:
       page-templates:
         cover:
           layers:
-            - {id: band, kind: rect, fill: $accent, box: {left: 0, right: 0, top: 0, height: 1in}}
+            - id: band
+              kind: rect
+              enabled: true
+              fill: $accent
+              stroke: {color: "#1F4D2B", width: 2}
+              radius: 4
+              box: {left: 0, right: 0, top: 0, height: 1in}
+            - {id: frame, kind: rect, stroke: {color: "#9CA3AF"}, opacity: 0.8, box: {inset: [0.4in, 0.5in]}}
             - id: title
               kind: text
               box: {left: 1in, right: 1in, top: 3in, height: 2.4in}
+              style: cover-title
+              align: left
               valign: bottom
+              gap: 6
+              background: "#F6F7F9"
+              padding: [6, 10]
+              rotate: 0
+              artifact: false
+              radius: 6
               text:
-                - {style: cover-title, text: "{title|Untitled}"}
-                - {style: cover-sub, text: "{subtitle|}"}
-            - {id: draft, kind: watermark, text: DRAFT, when: "{draft|}"}
+                - {text: "{title|Untitled}", align: left}
+                - {style: cover-sub, text: "{subtitle|}", align: right}
+            - {id: line, kind: rule, style: double, color: $accent, thickness: 2, gap: 1, box: {of: content, bottom: 2in}}
+            - id: note
+              kind: text
+              text: Orchard Lane Press
+              z: over
+              on: recto
+              box: {anchor: bottom-right, x: 0.6in, y: 0.6in, width: 3in, height: 0.3in}
+              align: right
+            - {id: draft, kind: watermark, text: DRAFT, when: "{draft|}", z: over, opacity: 0.2}
   - name: project
     kind: source
     language: yaml
@@ -78,15 +103,16 @@ that field text is not empty, so use `{name|}` to avoid `PM0015` for a missing v
 | `text`, more | `padding`, `background`, `radius`, `rotate` (-360 to 360), `artifact` (not tagged for readers). |
 | `rule` | `style`, `color`, `thickness`, `gap`; the box gives the place. |
 | `watermark` | The keys of `image` or `text`; centered, rotated 45 degrees, `artifact` on by default. |
-| `signatories` | A signature block, see [[signatures]]. It writes no signature fields. |
+| `signatories` | The signers of the document, see [[theme/signatories]]. It writes no signature fields. |
 
 ## Boxes
 
-A `box` has either edges (`left`, `right`, `top`, `bottom`, `inset`) or an `anchor` with `x` and `y`, not both. On
-each axis it takes at most two of the edges and the size (`left`, `right`, `width`; `top`, `bottom`, `height`).
-`of` is `page` (default) or `content`; `width` and `height` may not be negative. The anchors are `top-left`,
-`top`, `top-right`, `left`, `center`, `right`, `bottom-left`, `bottom`, and `bottom-right`. With no box a layer
-covers the page. Images are found next to the theme file, then in `resource-path`.
+A `box` has either edges (`left`, `right`, `top`, `bottom`, `inset`) or an `anchor` with `x` and `y`, the
+offsets inward from the anchor, not both. `inset` is one length, two (vertical, horizontal), or four. On
+each axis a box takes at most two of the edges and the size (`left`, `right`, `width`; `top`, `bottom`,
+`height`). `of` is `page` (default) or `content`; `width` and `height` may not be negative. The anchors
+are `top-left`, `top`, `top-right`, `left`, `center`, `right`, `bottom-left`, `bottom`, and
+`bottom-right`. With no box a layer covers the page. Pictures are described in [[theme/backgrounds]].
 
 ## Diagnostics
 

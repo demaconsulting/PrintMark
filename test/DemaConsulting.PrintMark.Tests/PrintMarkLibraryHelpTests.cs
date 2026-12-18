@@ -202,6 +202,77 @@ public class PrintMarkLibraryHelpTests
         Assert.All(codes, code => Assert.Contains(code, card, StringComparison.Ordinal));
     }
     /// <summary>
+    ///     Test that the cards of the theme tree document every section of a theme file through the public API: the sections
+    ///     that the card <c>theme</c> lists are all used at the root of an example theme of one of the theme cards, and the
+    ///     example files of every theme card compile strictly, so that a theme can be written from the help alone.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Help_ThemeCards_ExampleThemesCompileAndNameEveryRootSection()
+    {
+        // Arrange: the sections that the card of the themes lists, and the cards that show themes: the theme cards, the cards
+        // of the signatories and the revisions, and the one of the navigation
+        var catalog = PrintMarkHelp.Catalog;
+        var root = catalog.Find("theme")!;
+        string[] sections =
+        [
+            "extends", "name", "palette", "fonts", "constants", "typography", "heading-numbers", "navigation", "signatories",
+            "revisions", "styles", "defaults", "page-templates"
+        ];
+        var cards = new List<HelpCard> { root };
+        cards.AddRange(root.ChildIds.Select(id => catalog.Find(id)!));
+        cards.AddRange(new[] { "signatures", "revisions", "navigation" }.Select(id => catalog.Find(id)!));
+
+        // Act: read the root keys of every example theme (a source example or a snippet), and compile the files of each card
+        var rootKeys = cards
+            .SelectMany(card => card.Examples)
+            .Where(e => e.Kind is HelpExample.SourceKind or HelpExample.SnippetKind
+                && e.Content.StartsWith("printmark-theme:", StringComparison.Ordinal))
+            .SelectMany(e => e.Content.Split('\n').Where(line => line.Length > 0 && char.IsLetter(line[0])))
+            .Select(line => line[..line.IndexOf(':', StringComparison.Ordinal)])
+            .ToHashSet(StringComparer.Ordinal);
+        var failures = cards
+            .Where(card => card.Examples.Any(e => e.Kind == HelpExample.SourceKind))
+            .Select(card => (card.Id, Problems: CompileStrictly(card)))
+            .Where(result => result.Problems.Length > 0)
+            .Select(result => $"{result.Id}: {result.Problems}")
+            .ToList();
+
+        // Assert: the card of the themes names every section, an example theme uses every section, and every card compiles
+        Assert.True(root.ChildIds.Count >= 13, "The theme card lists its subtopics.");
+        Assert.All(sections, section => Assert.Contains($"`{section}`", root.Body, StringComparison.Ordinal));
+        Assert.Empty(sections.Except(rootKeys));
+        Assert.Empty(failures);
+    }
+
+    /// <summary>
+    ///     Compiles the source examples of a card strictly through the public loader and compiler.
+    /// </summary>
+    /// <param name="card">The card.</param>
+    /// <returns>The problems that the load or the compilation reported, or an empty text when there are none.</returns>
+    private static string CompileStrictly(HelpCard card)
+    {
+        using var scratch = ScratchDirectory.Create("printmark_help_themes_");
+        var names = new List<string>();
+        foreach (var example in card.Examples.Where(e => e.Kind == HelpExample.SourceKind))
+        {
+            var path = Path.Join(scratch.Path, example.FileName);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, example.Content + "\n");
+            names.Add(example.FileName!);
+        }
+
+        using var scope = Scope.Trusted(scratch.Path);
+        var project = PrintMarkProject.Load(scope, "printmark.yaml", new ProjectOverrides { Strict = true });
+        if (project.HasErrors)
+        {
+            return string.Join("; ", project.Diagnostics.Select(d => d.Message));
+        }
+
+        new PrintMarkCompiler().Compile(project, out var result);
+        return string.Join("; ", result.Diagnostics.Where(d => d.Severity != DiagnosticSeverity.Info).Select(d => $"{d.Code} {d.Message}"));
+    }
+
+    /// <summary>
     ///     Test that the cards state the values of the code: the version line of a project, the PDF/A levels, the last code
     ///     of the table, and the limits of the YAML reader, which come from the constants through the tokens.
     /// </summary>

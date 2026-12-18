@@ -2401,6 +2401,24 @@ sections:
           - PrintMarkLibrary_Help_Examples_CompileThroughThePublicCompiler
           - PrintMarkLibrary_Help_Examples_EveryCardCompilesStrictlyThroughThePublicCompiler
 
+      - id: PrintMark-Lib-HelpThemeSections
+        title: >-
+          The help cards of the library shall name every section of a theme file in the card of the themes and show each
+          section in an example theme, and the complete example files of the theme cards shall compile through the
+          public loader and compiler in strict mode without an error or a warning.
+        tags: [system]
+        justification: |
+          A theme is written from the sections of the theme file; a section that the help leaves out is a section nobody
+          finds or uses, and an example theme that does not compile teaches something false. The keys inside each
+          section are documented by the requirements of the unit that its children give.
+        children:
+          - PrintMark-PrintMarkHelp-ThemeKeyCoverage
+          - PrintMark-PrintMarkHelp-ThemeKeyExplanation
+          - PrintMark-PrintMarkHelp-ThemeExamples
+          - PrintMark-PrintMarkHelp-ThemeKeyFacts
+        tests:
+          - PrintMarkLibrary_Help_ThemeCards_ExampleThemesCompileAndNameEveryRootSection
+
       - id: PrintMark-Lib-HelpCodes
         title: >-
           The help cards of the library shall document every diagnostic code that the library reports, and no card shall

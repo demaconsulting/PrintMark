@@ -217,7 +217,14 @@ printmark help command-line
 printmark help project/schema
 printmark help errors/codes
 printmark help --search "file access"
+printmark help --all
+printmark help --tag theme
+printmark help theme/tables --examples
 ```
+
+`help --all` lists every topic with its subtopics, `help --tag theme` lists the topics with a tag, and `--examples`
+prints every example of a topic. When PrintMark is a local tool, write `dotnet printmark help ...`. An AI agent finds
+the topic for a task with `--all`, `--tag`, or `--search`, as *Working with an AI Agent* in the *Introduction* shows.
 
 The topics about the files that you write come from the PrintMark library and are `project`, `metadata`, `markdown`,
 `navigation`, `theme`, `signatures`, `revisions`, `attachments`, `pdfa`, `errors`, `limits`, and `files`; most have

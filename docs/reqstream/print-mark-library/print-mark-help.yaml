@@ -153,3 +153,60 @@ sections:
               - PrintMarkHelp_ExampleHarness_DefectiveExamples_AreReported
               - PrintMarkHelp_SourceExamples_CompileDeterministically
               - PrintMarkLibrary_Help_Examples_CompileThroughThePublicCompiler
+
+          - id: PrintMark-PrintMarkHelp-ThemeKeyCoverage
+            title: >-
+              The PrintMarkHelp unit shall show every key that a theme file accepts, at the place where it is accepted,
+              in an example theme of one of its cards, except a key that a theme file accepts only to report that it
+              belongs to a later release.
+            justification: |
+              A key that no example shows is a key that an author or an AI tool never learns, and an example that puts a
+              key at the wrong place teaches an error that a theme file only reports as a warning. A key that is kept
+              only to report a later release cannot be in an example that loads without a problem.
+            tests:
+              - PrintMarkHelp_ThemeKeys_EveryAcceptedKeyIsShownByAnExample
+              - PrintMarkHelp_ThemeKeys_CheckFindsAKeyThatNoExampleShows
+              - PrintMarkHelp_ThemeKeys_CheckFindsAKeyAtTheWrongPlace
+              - PrintMarkHelp_ThemeKeys_CheckFindsADoctoredKeySet
+              - PrintMarkHelp_ThemeKeys_LaterFeatureKeyNeedsNoExampleButIsNamedInTheText
+
+          - id: PrintMark-PrintMarkHelp-ThemeKeyExplanation
+            title: >-
+              The PrintMarkHelp unit shall explain every key that a theme file accepts in the text of the card whose
+              example shows it, and shall name a key that a theme file accepts only to report a later release in the
+              text of a theme card.
+            justification: |
+              A key that appears only in an example is a key without a meaning; the reader needs the text of the same
+              card to learn what the key does. A key that no example can show is documented by its text alone.
+            tests:
+              - PrintMarkHelp_ThemeKeys_EveryAcceptedKeyIsExplainedInTheCardThatShowsIt
+              - PrintMarkHelp_ThemeKeys_CheckFindsAKeyThatNoProseExplains
+              - PrintMarkHelp_ThemeKeys_LaterFeatureKeyNeedsNoExampleButIsNamedInTheText
+              - PrintMarkHelp_ThemeKeys_LaterFeatureKeyIsNotExplainedByACardOutsideTheTheme
+
+          - id: PrintMark-PrintMarkHelp-ThemeExamples
+            title: >-
+              The PrintMarkHelp unit shall show only example themes that load without a problem.
+            justification: |
+              An example theme with a key at the wrong place or a wrong value teaches an error that a theme file only
+              reports as a warning or a message; every example, also one that cannot be compiled with its card, must
+              work when it is adapted.
+            tests:
+              - PrintMarkHelp_ThemeKeys_EveryThemeExampleBindsWithoutProblems
+
+          - id: PrintMark-PrintMarkHelp-ThemeKeyFacts
+            title: >-
+              The PrintMarkHelp unit shall state the range and the default of the numeric keys of the signatory, inline
+              code, and signing-line settings, the effect of the number setting of a code block (it numbers the caption,
+              not the lines), which signatory groups a part or a layer prints when it names its groups, and which
+              styles share the text and block keys, as the compiler applies them.
+            justification: |
+              A card that names a key but states a wrong range, a wrong default, or a wrong effect sends the author to a
+              theme that does not do what the help says; the statements that authors rely on must be true.
+            tests:
+              - PrintMarkHelpThemeFacts_Numbers_RangesAndDefaultsOfTheCardsAreThoseOfTheBinder
+              - PrintMarkHelpThemeFacts_Numbers_AFalseRangeOrDefaultIsReported
+              - PrintMarkHelpThemeFacts_InlineCode_DefaultsAndTheExclusionOfSizeAndScale
+              - PrintMarkHelpThemeFacts_CodeNumber_NumbersTheCaptionAndNotTheLines
+              - PrintMarkHelpThemeFacts_ShowEmpty_AppliesToThemeGroupsAndNotToNamedGroups
+              - PrintMarkHelpThemeFacts_TypographyKeys_AreNotSharedByEveryStyle

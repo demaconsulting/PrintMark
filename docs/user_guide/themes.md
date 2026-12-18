@@ -5,6 +5,11 @@ headers, footers, and covers. A theme is a YAML file, and PrintMark layers sever
 organization can be refined by a theme for one document. This chapter describes the theme keys that style the content.
 *Page Templates and Numbering* describes the pages.
 
+Every theme key is also documented in the built-in help cards, each with a working example (most compile; the ones that
+need font or picture files, or that exclude each other, are checked by binding them as a theme):
+`printmark help theme` lists the child cards, `printmark help --tag theme` lists them all, and
+`printmark help --search "table border"` finds the card for a key.
+
 ## A Theme File
 
 A theme file starts with the version line, then any of these keys:
